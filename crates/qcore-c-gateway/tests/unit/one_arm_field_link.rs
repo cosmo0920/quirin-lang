@@ -13,12 +13,11 @@
 // limitations under the License.
 
 //! Unit tests for card **W44-CALL-RESULT-ONE-ARM-LINK** (`one_arm_field_link.rs`),
-//! including parity checks against `proof/QCore/OneArmFieldLink.lean`.
+//! with the decision vectors shared with
+//! `proof/QCore/OneArmFieldLink.lean`.
 
 use super::*;
 use crate::field_link_join::{CONTAINED_BIT, RELEASED_BIT};
-
-const LEAN: &str = include_str!("../../../../proof/QCore/OneArmFieldLink.lean");
 
 fn parse_link(name: &str) -> OneArmLink {
     match name {
@@ -40,39 +39,46 @@ fn parse_reach(name: &str) -> Reach {
 }
 
 #[test]
-fn join_vectors_hold_in_rust() {
-    for &(left, lp, right, rp, expected) in JOIN_VECTORS {
-        let got = join_link(parse_link(left), lp, parse_link(right), rp);
-        assert_eq!(
-            got.code(),
-            expected,
-            "join_link({left}, {lp}, {right}, {rp})"
-        );
-    }
-}
-
-#[test]
-fn escape_vectors_hold_in_rust() {
-    for &((reach, tracked, live, released, escaped, contained), expected) in ESCAPE_VECTORS {
-        let status = tracked.then(|| {
-            let mut bits = 0u8;
-            if live {
-                bits |= LIVE;
-            }
-            if released {
-                bits |= RELEASED_BIT;
-            }
-            if escaped {
-                bits |= ESCAPED;
-            }
-            if contained {
-                bits |= CONTAINED_BIT;
-            }
-            bits
-        });
-        let got = escape_step(parse_reach(reach), status);
-        assert_eq!(got.code(), expected, "escape_step({reach}, {status:?})");
-    }
+fn decision_vectors_hold() {
+    let vectors = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/one_arm_field_link.vectors.json"
+    ));
+    let mut harness = vectors.harness();
+    let rows = harness.assert_table(
+        "join_link",
+        |row| {
+            join_link(
+                parse_link(row.str("left")),
+                row.bool("left_present"),
+                parse_link(row.str("right")),
+                row.bool("right_present"),
+            )
+        },
+        |row| parse_link(row.expected_str()),
+    );
+    assert_eq!(rows.len(), 15);
+    let rows = harness.assert_table(
+        "escape_step",
+        |row| {
+            let status = row.bool("tracked").then(|| {
+                [
+                    ("live", LIVE),
+                    ("released", RELEASED_BIT),
+                    ("escaped", ESCAPED),
+                    ("contained", CONTAINED_BIT),
+                ]
+                .into_iter()
+                .filter(|(name, _)| row.bool(name))
+                .fold(0u8, |bits, (_, bit)| bits | bit)
+            });
+            escape_step(parse_reach(row.str("reach")), status)
+                .code()
+                .to_owned()
+        },
+        |row| row.expected_str().to_owned(),
+    );
+    assert_eq!(rows.len(), 12);
+    harness.finish();
 }
 
 #[test]
@@ -121,77 +127,5 @@ fn join_semilattice_laws_hold_exhaustively() {
                 );
             }
         }
-    }
-}
-
-#[test]
-fn lean_join_vectors_match_rust() {
-    let table = LEAN
-        .split("def joinVectors : List (OneArmLink × Bool × OneArmLink × Bool × OneArmLink) := [")
-        .nth(1)
-        .expect("joinVectors header");
-    let table = &table[..table.find("\n]").expect("end of joinVectors")];
-    let rows: Vec<Vec<String>> = table
-        .lines()
-        .map(str::trim)
-        .filter(|line| line.starts_with('('))
-        .map(|row| {
-            row.trim_end_matches(',')
-                .trim_start_matches('(')
-                .trim_end_matches(')')
-                .split(',')
-                .map(|cell| cell.trim().trim_start_matches('.').replace(['«', '»'], ""))
-                .collect()
-        })
-        .collect();
-    assert_eq!(rows.len(), JOIN_VECTORS.len());
-    for (lean_row, &(l1, p1, l2, p2, j)) in rows.iter().zip(JOIN_VECTORS) {
-        assert_eq!(
-            lean_row,
-            &vec![
-                l1.to_owned(),
-                p1.to_string(),
-                l2.to_owned(),
-                p2.to_string(),
-                j.to_owned()
-            ]
-        );
-    }
-}
-
-#[test]
-fn lean_escape_vectors_match_rust() {
-    let table = LEAN
-        .split("def escapeVectors : List (Reach × Bool × Bool × Bool × Bool × Bool × Step) := [")
-        .nth(1)
-        .expect("escapeVectors header");
-    let table = &table[..table.find("\n]").expect("end of escapeVectors")];
-    let rows: Vec<Vec<String>> = table
-        .lines()
-        .map(str::trim)
-        .filter(|line| line.starts_with('('))
-        .map(|row| {
-            row.trim_end_matches(',')
-                .trim_start_matches('(')
-                .trim_end_matches(')')
-                .split(',')
-                .map(|cell| cell.trim().trim_start_matches('.').replace(['«', '»'], ""))
-                .collect()
-        })
-        .collect();
-    assert_eq!(rows.len(), ESCAPE_VECTORS.len());
-    for (lean_row, &((r, t, l, rel, e, c), step)) in rows.iter().zip(ESCAPE_VECTORS) {
-        assert_eq!(
-            lean_row,
-            &vec![
-                r.to_owned(),
-                t.to_string(),
-                l.to_string(),
-                rel.to_string(),
-                e.to_string(),
-                c.to_string(),
-                step.to_owned()
-            ]
-        );
     }
 }

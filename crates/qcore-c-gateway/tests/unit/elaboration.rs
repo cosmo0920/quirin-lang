@@ -826,48 +826,32 @@ fn cg07_lifetime_vectors_match_commutes() {
     assert!(rows >= 6);
 }
 
-/// Card `ELABORATION-PATH-REVERSED-SUBSCRIPT`: `proof/QCore/ElaborationPathReversedSubscript.lean`'s
-/// `subscriptVectors` match `select_subscript_side` and `SUBSCRIPT_VECTORS`.
+/// Card `ELABORATION-PATH-REVERSED-SUBSCRIPT`: `select_subscript_side` over the
+/// decision vectors shared with `QCore.ElaborationPathReversedSubscript`.
 #[test]
-fn reversed_subscript_vectors_match_lean_and_rust() {
-    for &(lhs, rhs, expected) in SUBSCRIPT_VECTORS {
-        assert_eq!(select_subscript_side(lhs, rhs), expected, "{lhs:?} {rhs:?}");
-    }
-    let lean = include_str!("../../../../proof/QCore/ElaborationPathReversedSubscript.lean");
-    let body = lean
-        .split("def subscriptVectors : List (SubscriptOperand × SubscriptOperand × Option SubscriptSide) := [")
-        .nth(1)
-        .expect("subscriptVectors table");
-    let body = &body[..body.find("\n]").expect("closing bracket")];
-    let parse_op = |text: &str| match text.trim() {
-        ".pointer" => SubscriptOperand::Pointer,
-        ".integer" => SubscriptOperand::Integer,
-        ".other" => SubscriptOperand::Other,
+fn reversed_subscript_decision_vectors_hold() {
+    let vectors = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/elaboration.vectors.json"
+    ));
+    let mut harness = vectors.harness();
+    let operand = |name: &str| match name {
+        "pointer" => SubscriptOperand::Pointer,
+        "integer" => SubscriptOperand::Integer,
+        "other" => SubscriptOperand::Other,
         other => panic!("unknown operand {other}"),
     };
-    let parse_side = |text: &str| match text.trim() {
-        "some .lhs" => Some(SubscriptSide::Lhs),
-        "some .rhs" => Some(SubscriptSide::Rhs),
-        "none" => None,
-        other => panic!("unknown side {other}"),
-    };
-    let mut rows = 0;
-    for line in body.lines().map(str::trim).filter(|l| l.starts_with('(')) {
-        let fields = line
-            .trim_start_matches('(')
-            .trim_end_matches(',')
-            .trim_end_matches(')')
-            .split(", ")
-            .collect::<Vec<_>>();
-        let (lhs, rhs, expected) = (
-            parse_op(fields[0]),
-            parse_op(fields[1]),
-            parse_side(fields[2]),
-        );
-        assert_eq!(select_subscript_side(lhs, rhs), expected, "{line}");
-        rows += 1;
-    }
-    assert_eq!(rows, 9);
+    let rows = harness.assert_table(
+        "subscript_side",
+        |row| select_subscript_side(operand(row.str("lhs")), operand(row.str("rhs"))),
+        |row| match row.expected_str() {
+            "lhs" => Some(SubscriptSide::Lhs),
+            "rhs" => Some(SubscriptSide::Rhs),
+            "refused" => None,
+            other => panic!("unknown side {other}"),
+        },
+    );
+    assert_eq!(rows.len(), 9);
+    harness.finish();
 }
 
 /// Card `ELABORATION-PATH-REVERSED-SUBSCRIPT`: `path_place` resolves reversed

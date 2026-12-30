@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.OneArmFieldLink
+import QCore.Vectors.OneArmFieldLinkVectors
 
 /-! Audited companion to W44-CALL-RESULT-ONE-ARM-LINK (one-arm conditional field links at owner escape). -/
 
@@ -24,8 +25,8 @@ import QCore.OneArmFieldLink
 #print axioms QCore.OneArmFieldLink.one_arm_present_other_side_is_partial
 #print axioms QCore.OneArmFieldLink.overwrite_on_one_arm_downgrades_conditional_to_partial
 #print axioms QCore.OneArmFieldLink.conditional_stays_partial_for_read
-#print axioms QCore.OneArmFieldLink.join_vectors_hold
-#print axioms QCore.OneArmFieldLink.escape_vectors_hold
+#print axioms QCore.Vectors.OneArmFieldLinkVectors.join_link_vectors_hold
+#print axioms QCore.Vectors.OneArmFieldLinkVectors.escape_step_vectors_hold
 #print axioms QCore.OneArmFieldLink.escape_only_when_not_partial_and_live_only
 #print axioms QCore.OneArmFieldLink.partial_never_escapes_live
 #print axioms QCore.OneArmFieldLink.mixed_status_never_escapes

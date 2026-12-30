@@ -69,22 +69,19 @@ def selectBase (lhs rhs : SubscriptOperand) : Option SubscriptSide :=
   | .integer, .pointer => some .rhs
   | _, _ => none
 
-/-- Exhaustive 9-entry decision table mirroring `elaboration::SUBSCRIPT_VECTORS`. -/
-def subscriptVectors : List (SubscriptOperand × SubscriptOperand × Option SubscriptSide) := [
-  (.pointer, .integer, some .lhs),
-  (.integer, .pointer, some .rhs),
-  (.pointer, .pointer, none),
-  (.integer, .integer, none),
-  (.pointer, .other, none),
-  (.other, .pointer, none),
-  (.integer, .other, none),
-  (.other, .integer, none),
-  (.other, .other, none)
-]
+/-- `selectBase`'s answer as one enumeration, for the shared decision vectors
+(`elaboration.vectors.json`). -/
+inductive SubscriptChoice where
+  | lhs
+  | rhs
+  | refused
+  deriving DecidableEq, Repr
 
-theorem subscript_vectors_hold :
-    subscriptVectors.all (fun (l, r, expected) => selectBase l r == expected) = true := by
-  decide
+def chooseBase (lhs rhs : SubscriptOperand) : SubscriptChoice :=
+  match selectBase lhs rhs with
+  | some .lhs => .lhs
+  | some .rhs => .rhs
+  | none => .refused
 
 theorem normal_selects_lhs :
     selectBase .pointer .integer = some .lhs := rfl

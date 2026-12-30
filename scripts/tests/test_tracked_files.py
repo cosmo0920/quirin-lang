@@ -47,7 +47,7 @@ REVIEWED_WALKS = {
     "compiler/tests/unit/pinned_lifecycle.rs": 1,  # the vendored fixture tree, copied
     "crates/qcore-audit/tests/configured_cli.rs": 6,  # .qc artifacts in its own temporary fixture
     "crates/qcore-c-gateway/tests/unit/audit_ir_fragments.rs": 1,  # its own temporary object store
-    "crates/qcore-audit/tests/checkpoint_cli.rs": 1,  # checkpoint files in its own temporary fixture
+    "crates/qcore-audit/tests/checkpoint_cli.rs": 2,  # checkpoint and report files in its own temporary fixture
     "crates/qcore-audit/tests/link_audit_cli.rs": 2,  # fragment manifests and objects in its own temporary scratch directory
     "crates/qcore-audit/tests/user_contract_plugins.rs": 2,  # fixture copy; its scratch copy
     "crates/qcore-contract/tests/contract_inherit.rs": 1,  # its fixture crates

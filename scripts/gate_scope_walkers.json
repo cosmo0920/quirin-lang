@@ -1079,6 +1079,36 @@
     "contract/profiles/cmetrics-counter/**"
    ],
    "why": "its units load the profile directory through load_profile_directory, so a new file there can change what they see: the whole directory"
+  },
+  {
+   "source": "crates/qcore-audit/tests/libevent_core_memory_contracts_lock.rs",
+   "literal": "crates",
+   "reads": [],
+   "why": "a word of the repository-root expectation message; no file under it is opened"
+  },
+  {
+   "source": "crates/qcore-audit/tests/libevent_core_memory_contracts_lock.rs",
+   "literal": "contract/profiles/libevent-core",
+   "reads": [
+    "contract/profiles/libevent-core/**"
+   ],
+   "why": "the profile directory: its contracts.json names the modules the loader reads, and the test copies the module and its lock"
+  },
+  {
+   "source": "crates/qcore-audit/tests/uninit_arg_relational_contract_route.rs",
+   "literal": "providers/quirin-provider-ctraces",
+   "reads": [
+    "providers/quirin-provider-ctraces/**"
+   ],
+   "why": "loads the provider's resource view, which reads its settings and every contract module it lists"
+  },
+  {
+   "source": "crates/qcore-audit/tests/uninit_arg_relational_contract_route.rs",
+   "literal": "providers/quirin-provider-cmetrics",
+   "reads": [
+    "providers/quirin-provider-cmetrics/**"
+   ],
+   "why": "loads the provider's resource view, which reads its settings and every contract module it lists"
   }
  ],
  "expansions": [

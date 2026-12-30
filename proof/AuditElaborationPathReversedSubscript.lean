@@ -13,7 +13,8 @@
 -- limitations under the License.
 
 import QCore.ElaborationPathReversedSubscript
-#print axioms QCore.ElaborationPathReversedSubscript.subscript_vectors_hold
+import QCore.Vectors.ElaborationPathReversedSubscriptVectors
+#print axioms QCore.Vectors.ElaborationPathReversedSubscriptVectors.subscript_side_vectors_hold
 #print axioms QCore.ElaborationPathReversedSubscript.normal_selects_lhs
 #print axioms QCore.ElaborationPathReversedSubscript.reversed_selects_rhs
 #print axioms QCore.ElaborationPathReversedSubscript.both_pointers_refused

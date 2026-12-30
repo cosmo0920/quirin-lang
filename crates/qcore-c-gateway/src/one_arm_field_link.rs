@@ -165,48 +165,6 @@ pub(crate) const fn escape_step(reach: Reach, status: Option<u8>) -> EscapeStep 
     }
 }
 
-/// `(left, left_present, right, right_present, joined)`, shared with
-/// `QCore.OneArmFieldLink.joinVectors`.
-#[cfg(test)]
-pub(crate) const JOIN_VECTORS: &[(&str, bool, &str, bool, &str)] = &[
-    ("absent", false, "absent", false, "absent"),
-    ("absent", true, "absent", false, "absent"),
-    ("must", true, "must", true, "must"),
-    ("must", true, "absent", false, "conditional"),
-    ("absent", false, "must", true, "conditional"),
-    ("must", true, "absent", true, "partial"),
-    ("absent", true, "must", true, "partial"),
-    ("conditional", true, "absent", false, "conditional"),
-    ("conditional", true, "must", true, "conditional"),
-    ("conditional", true, "conditional", true, "conditional"),
-    ("conditional", true, "absent", true, "partial"),
-    ("absent", true, "conditional", true, "partial"),
-    ("partial", true, "absent", false, "partial"),
-    ("partial", true, "must", true, "partial"),
-    ("partial", true, "conditional", true, "partial"),
-];
-
-/// `(reach, tracked, live, released, escaped, contained)` and the step, shared
-/// with `QCore.OneArmFieldLink.escapeVectors`.
-#[cfg(test)]
-pub(crate) type EscapeVector = ((&'static str, bool, bool, bool, bool, bool), &'static str);
-
-#[cfg(test)]
-pub(crate) const ESCAPE_VECTORS: &[EscapeVector] = &[
-    (("must", false, false, false, false, false), "keep"),
-    (("conditional", false, false, false, false, false), "keep"),
-    (("partial", false, false, false, false, false), "keep"),
-    (("must", true, true, false, false, false), "escape"),
-    (("conditional", true, true, false, false, false), "escape"),
-    (("partial", true, true, false, false, false), "refuse"),
-    (("conditional", true, true, true, false, false), "refuse"),
-    (("conditional", true, true, false, true, false), "refuse"),
-    (("conditional", true, true, false, false, true), "refuse"),
-    (("conditional", true, false, false, true, false), "keep"),
-    (("conditional", true, false, true, false, false), "withdraw"),
-    (("conditional", true, false, false, false, true), "withdraw"),
-];
-
 #[cfg(test)]
 #[path = "../tests/unit/one_arm_field_link.rs"]
 mod tests;

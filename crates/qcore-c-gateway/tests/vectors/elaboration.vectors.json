@@ -1,0 +1,101 @@
+{
+  "lean_audit": "AuditElaborationPathReversedSubscript.lean",
+  "lean_module": "QCore.ElaborationPathReversedSubscript",
+  "module": "elaboration",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "SubscriptOperand",
+          "name": "lhs"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "SubscriptOperand",
+          "name": "rhs"
+        }
+      ],
+      "lean_fn": "chooseBase",
+      "lean_output_type": "SubscriptChoice",
+      "name": "subscript_side",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "lhs",
+          "id": "pointer_integer",
+          "input": {
+            "lhs": "pointer",
+            "rhs": "integer"
+          }
+        },
+        {
+          "expected": "rhs",
+          "id": "integer_pointer",
+          "input": {
+            "lhs": "integer",
+            "rhs": "pointer"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "pointer_pointer",
+          "input": {
+            "lhs": "pointer",
+            "rhs": "pointer"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "integer_integer",
+          "input": {
+            "lhs": "integer",
+            "rhs": "integer"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "pointer_other",
+          "input": {
+            "lhs": "pointer",
+            "rhs": "other"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "other_pointer",
+          "input": {
+            "lhs": "other",
+            "rhs": "pointer"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "integer_other",
+          "input": {
+            "lhs": "integer",
+            "rhs": "other"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "other_integer",
+          "input": {
+            "lhs": "other",
+            "rhs": "integer"
+          }
+        },
+        {
+          "expected": "refused",
+          "id": "other_other",
+          "input": {
+            "lhs": "other",
+            "rhs": "other"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -938,6 +938,7 @@ import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.DescriptorOutBindingVectors
 import QCore.Vectors.DistinctTypeDisjointnessVectors
 import QCore.Vectors.DuplicateTypedefReadingVectors
+import QCore.Vectors.ElaborationPathReversedSubscriptVectors
 import QCore.Vectors.EventLoopConcurrencyVectors
 import QCore.Vectors.FieldInvarianceAcrossCallVectors
 import QCore.Vectors.FragmentLinkStandingVectors
@@ -967,6 +968,7 @@ import QCore.Vectors.NonNullArgumentPremiseVectors
 import QCore.Vectors.NullConfigurationTravelVectors
 import QCore.Vectors.NullMemberCopyVectors
 import QCore.Vectors.NullMemberWholeObjectVectors
+import QCore.Vectors.OneArmFieldLinkVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
 import QCore.Vectors.OtherAdjacencyWriteReadersVectors
 import QCore.Vectors.OutParamWrittenBodyCheckVectors

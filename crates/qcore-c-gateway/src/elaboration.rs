@@ -2032,33 +2032,6 @@ pub(crate) fn select_subscript_side(
     }
 }
 
-/// Exhaustive operand-pair table mirrored by
-/// `QCore.ElaborationPathReversedSubscript.subscriptVectors`.
-#[cfg(test)]
-pub(crate) const SUBSCRIPT_VECTORS: &[(
-    SubscriptOperand,
-    SubscriptOperand,
-    Option<SubscriptSide>,
-)] = &[
-    (
-        SubscriptOperand::Pointer,
-        SubscriptOperand::Integer,
-        Some(SubscriptSide::Lhs),
-    ),
-    (
-        SubscriptOperand::Integer,
-        SubscriptOperand::Pointer,
-        Some(SubscriptSide::Rhs),
-    ),
-    (SubscriptOperand::Pointer, SubscriptOperand::Pointer, None),
-    (SubscriptOperand::Integer, SubscriptOperand::Integer, None),
-    (SubscriptOperand::Pointer, SubscriptOperand::Other, None),
-    (SubscriptOperand::Other, SubscriptOperand::Pointer, None),
-    (SubscriptOperand::Integer, SubscriptOperand::Other, None),
-    (SubscriptOperand::Other, SubscriptOperand::Integer, None),
-    (SubscriptOperand::Other, SubscriptOperand::Other, None),
-];
-
 fn is_subscript_pointer_type(text: &str) -> bool {
     let trimmed = text.trim_end();
     // Plain object pointer (`int *`, `union U *`, `const char *`, `int **`)

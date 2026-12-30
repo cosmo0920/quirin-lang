@@ -130,29 +130,6 @@ def isPartialForRead : OneArmLink → Bool
 theorem conditional_stays_partial_for_read :
     isPartialForRead .conditional = true := rfl
 
-/-- `JOIN_VECTORS` of `one_arm_field_link.rs`. -/
-def joinVectors : List (OneArmLink × Bool × OneArmLink × Bool × OneArmLink) := [
-  (.absent, false, .absent, false, .absent),
-  (.absent, true, .absent, false, .absent),
-  (.must, true, .must, true, .must),
-  (.must, true, .absent, false, .conditional),
-  (.absent, false, .must, true, .conditional),
-  (.must, true, .absent, true, .«partial»),
-  (.absent, true, .must, true, .«partial»),
-  (.conditional, true, .absent, false, .conditional),
-  (.conditional, true, .must, true, .conditional),
-  (.conditional, true, .conditional, true, .conditional),
-  (.conditional, true, .absent, true, .«partial»),
-  (.absent, true, .conditional, true, .«partial»),
-  (.«partial», true, .absent, false, .«partial»),
-  (.«partial», true, .must, true, .«partial»),
-  (.«partial», true, .conditional, true, .«partial»)
-]
-
-theorem join_vectors_hold :
-    joinVectors.all (fun (l1, p1, l2, p2, j) => joinLink l1 p1 l2 p2 == j) = true := by
-  decide
-
 /-! ## Reachability and the escape step -/
 
 inductive Reach where
@@ -202,26 +179,10 @@ def escapeStep (r : Reach) : Option Status → Step
 def vectorStatus (tracked live released escaped contained : Bool) : Option Status :=
   if tracked then some ⟨live, released, escaped, contained⟩ else none
 
-/-- `ESCAPE_VECTORS` of `one_arm_field_link.rs`. -/
-def escapeVectors : List (Reach × Bool × Bool × Bool × Bool × Bool × Step) := [
-  (.must, false, false, false, false, false, .keep),
-  (.conditional, false, false, false, false, false, .keep),
-  (.«partial», false, false, false, false, false, .keep),
-  (.must, true, true, false, false, false, .escape),
-  (.conditional, true, true, false, false, false, .escape),
-  (.«partial», true, true, false, false, false, .refuse),
-  (.conditional, true, true, true, false, false, .refuse),
-  (.conditional, true, true, false, true, false, .refuse),
-  (.conditional, true, true, false, false, true, .refuse),
-  (.conditional, true, false, false, true, false, .keep),
-  (.conditional, true, false, true, false, false, .withdraw),
-  (.conditional, true, false, false, false, true, .withdraw)
-]
-
-theorem escape_vectors_hold :
-    escapeVectors.all (fun (r, t, l, rel, e, c, step) =>
-      escapeStep r (vectorStatus t l rel e c) == step) = true := by
-  decide
+/-- `escapeStep` over the status bits, the call the shared decision vectors
+(`one_arm_field_link.vectors.json`) make. -/
+def escapeVectorStep (r : Reach) (tracked live released escaped contained : Bool) : Step :=
+  escapeStep r (vectorStatus tracked live released escaped contained)
 
 /-- The escape discharges a child only when it is reached without a leaky
 partial edge and its status is exactly `liveOnly`. -/

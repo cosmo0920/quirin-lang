@@ -1,0 +1,374 @@
+{
+  "lean_audit": "AuditOneArmFieldLink.lean",
+  "lean_module": "QCore.OneArmFieldLink",
+  "module": "one_arm_field_link",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "OneArmLink",
+          "name": "left"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "left_present"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "OneArmLink",
+          "name": "right"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "right_present"
+        }
+      ],
+      "lean_fn": "joinLink",
+      "lean_output_type": "OneArmLink",
+      "name": "join_link",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "absent",
+          "id": "absent_missing__absent_missing",
+          "input": {
+            "left": "absent",
+            "left_present": false,
+            "right": "absent",
+            "right_present": false
+          }
+        },
+        {
+          "expected": "absent",
+          "id": "absent_present__absent_missing",
+          "input": {
+            "left": "absent",
+            "left_present": true,
+            "right": "absent",
+            "right_present": false
+          }
+        },
+        {
+          "expected": "must",
+          "id": "must_present__must_present",
+          "input": {
+            "left": "must",
+            "left_present": true,
+            "right": "must",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "conditional",
+          "id": "must_present__absent_missing",
+          "input": {
+            "left": "must",
+            "left_present": true,
+            "right": "absent",
+            "right_present": false
+          }
+        },
+        {
+          "expected": "conditional",
+          "id": "absent_missing__must_present",
+          "input": {
+            "left": "absent",
+            "left_present": false,
+            "right": "must",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "partial",
+          "id": "must_present__absent_present",
+          "input": {
+            "left": "must",
+            "left_present": true,
+            "right": "absent",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "partial",
+          "id": "absent_present__must_present",
+          "input": {
+            "left": "absent",
+            "left_present": true,
+            "right": "must",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "conditional",
+          "id": "conditional_present__absent_missing",
+          "input": {
+            "left": "conditional",
+            "left_present": true,
+            "right": "absent",
+            "right_present": false
+          }
+        },
+        {
+          "expected": "conditional",
+          "id": "conditional_present__must_present",
+          "input": {
+            "left": "conditional",
+            "left_present": true,
+            "right": "must",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "conditional",
+          "id": "conditional_present__conditional_present",
+          "input": {
+            "left": "conditional",
+            "left_present": true,
+            "right": "conditional",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "partial",
+          "id": "conditional_present__absent_present",
+          "input": {
+            "left": "conditional",
+            "left_present": true,
+            "right": "absent",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "partial",
+          "id": "absent_present__conditional_present",
+          "input": {
+            "left": "absent",
+            "left_present": true,
+            "right": "conditional",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "partial",
+          "id": "partial_present__absent_missing",
+          "input": {
+            "left": "partial",
+            "left_present": true,
+            "right": "absent",
+            "right_present": false
+          }
+        },
+        {
+          "expected": "partial",
+          "id": "partial_present__must_present",
+          "input": {
+            "left": "partial",
+            "left_present": true,
+            "right": "must",
+            "right_present": true
+          }
+        },
+        {
+          "expected": "partial",
+          "id": "partial_present__conditional_present",
+          "input": {
+            "left": "partial",
+            "left_present": true,
+            "right": "conditional",
+            "right_present": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Reach",
+          "name": "reach"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "tracked"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "released"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "escaped"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "contained"
+        }
+      ],
+      "lean_fn": "escapeVectorStep",
+      "lean_output_type": "Step",
+      "name": "escape_step",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "keep",
+          "id": "must_untracked",
+          "input": {
+            "contained": false,
+            "escaped": false,
+            "live": false,
+            "reach": "must",
+            "released": false,
+            "tracked": false
+          }
+        },
+        {
+          "expected": "keep",
+          "id": "conditional_untracked",
+          "input": {
+            "contained": false,
+            "escaped": false,
+            "live": false,
+            "reach": "conditional",
+            "released": false,
+            "tracked": false
+          }
+        },
+        {
+          "expected": "keep",
+          "id": "partial_untracked",
+          "input": {
+            "contained": false,
+            "escaped": false,
+            "live": false,
+            "reach": "partial",
+            "released": false,
+            "tracked": false
+          }
+        },
+        {
+          "expected": "escape",
+          "id": "must_tracked_live",
+          "input": {
+            "contained": false,
+            "escaped": false,
+            "live": true,
+            "reach": "must",
+            "released": false,
+            "tracked": true
+          }
+        },
+        {
+          "expected": "escape",
+          "id": "conditional_tracked_live",
+          "input": {
+            "contained": false,
+            "escaped": false,
+            "live": true,
+            "reach": "conditional",
+            "released": false,
+            "tracked": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "partial_tracked_live",
+          "input": {
+            "contained": false,
+            "escaped": false,
+            "live": true,
+            "reach": "partial",
+            "released": false,
+            "tracked": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "conditional_tracked_live_released",
+          "input": {
+            "contained": false,
+            "escaped": false,
+            "live": true,
+            "reach": "conditional",
+            "released": true,
+            "tracked": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "conditional_tracked_live_escaped",
+          "input": {
+            "contained": false,
+            "escaped": true,
+            "live": true,
+            "reach": "conditional",
+            "released": false,
+            "tracked": true
+          }
+        },
+        {
+          "expected": "refuse",
+          "id": "conditional_tracked_live_contained",
+          "input": {
+            "contained": true,
+            "escaped": false,
+            "live": true,
+            "reach": "conditional",
+            "released": false,
+            "tracked": true
+          }
+        },
+        {
+          "expected": "keep",
+          "id": "conditional_tracked_escaped",
+          "input": {
+            "contained": false,
+            "escaped": true,
+            "live": false,
+            "reach": "conditional",
+            "released": false,
+            "tracked": true
+          }
+        },
+        {
+          "expected": "withdraw",
+          "id": "conditional_tracked_released",
+          "input": {
+            "contained": false,
+            "escaped": false,
+            "live": false,
+            "reach": "conditional",
+            "released": true,
+            "tracked": true
+          }
+        },
+        {
+          "expected": "withdraw",
+          "id": "conditional_tracked_contained",
+          "input": {
+            "contained": true,
+            "escaped": false,
+            "live": false,
+            "reach": "conditional",
+            "released": false,
+            "tracked": true
+          }
+        }
+      ]
+    }
+  ]
+}
