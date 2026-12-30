@@ -700,6 +700,303 @@ fn a_use_after_an_unseen_destroy_is_refused() {
     );
 }
 
+/// Card CONDVAR-NEW-OBJECT-THROUGH-OUT-PARAMETER: a callee that allocates and
+/// initialises a fresh object and stores it into `*out_param` (or returns it
+/// directly) on all success paths clears any earlier destroy on the caller's
+/// target pointer after the call succeeds. It stays strictly fail-closed when
+/// the callee may store/return an old/existing/global/parameter object, may
+/// leave `*out_param` untouched on a branch, or fails to initialise the condvar
+/// before storing/returning, or when the caller does not check success.
+#[test]
+fn a_fresh_object_through_out_parameter_or_return_clears_earlier_destroy() {
+    let start_out = r#"
+static int start_rt(struct box **out_rt)
+{
+    struct box *rt = flb_calloc(1, sizeof(struct box));
+    if (!rt) {
+        return -1;
+    }
+    if (pthread_cond_init(&rt->cond, NULL) != 0) {
+        flb_free(rt);
+        return -1;
+    }
+    if (next(0) > 10) {
+        pthread_cond_destroy(&rt->cond);
+        flb_free(rt);
+        return -1;
+    }
+    *out_rt = rt;
+    return 0;
+}
+static int start_rt_retvar(struct box **out_rt)
+{
+    int rc = -1;
+    struct box *rt = malloc(sizeof(struct box));
+    if (!rt) {
+        return rc;
+    }
+    if (pthread_cond_init(&rt->cond, NULL) != 0) {
+        free(rt);
+        return rc;
+    }
+    *out_rt = rt;
+    rc = 0;
+    return rc;
+}
+static void start_rt_void(struct box **out_rt)
+{
+    struct box *rt = calloc(1, sizeof(struct box));
+    if (!rt) {
+        exit(1);
+    }
+    if (pthread_cond_init(&rt->cond, NULL) != 0) {
+        free(rt);
+        exit(1);
+    }
+    *out_rt = rt;
+}
+static int start_rt_wrapper(struct box **out_rt)
+{
+    struct box *rt = NULL;
+    if (start_rt(&rt) != 0) {
+        return -1;
+    }
+    *out_rt = rt;
+    return 0;
+}
+static struct box *create_rt(void)
+{
+    struct box *rt = flb_calloc(1, sizeof(struct box));
+    if (!rt) {
+        return NULL;
+    }
+    if (pthread_cond_init(&rt->cond, NULL) != 0) {
+        flb_free(rt);
+        return NULL;
+    }
+    if (next(0) > 10) {
+        pthread_cond_destroy(&rt->cond);
+        flb_free(rt);
+        return NULL;
+    }
+    return rt;
+}
+static struct box *create_rt_or_exit(void)
+{
+    struct box *rt = malloc(sizeof(struct box));
+    if (!rt) {
+        exit(1);
+    }
+    pthread_cond_init(&rt->cond, NULL);
+    return rt;
+}
+"#;
+    let helpers = format!("{HELPERS}{start_out}");
+    let waits = |code: &str, body: &str| {
+        let body = format!("struct box b; {INIT} {body}");
+        sites(&census(code, &body), "wait", "waiter")
+    };
+
+    // Positive Discharged controls: out-parameter and direct return on success.
+    for body in [
+        "struct box *p = &b; kill(p); if (start_rt(&p) != 0) { return; } waiter(p);",
+        "struct box *p = &b; kill(p); ret = start_rt(&p); if (ret != 0) { return; } waiter(p);",
+        "struct box *p = &b; kill(p); if (start_rt(&p) == 0) { waiter(p); }",
+        "struct box *p = &b; kill(p); if (!start_rt(&p)) { waiter(p); }",
+        "struct box *p = &b; kill(p); if (start_rt_retvar(&p) != 0) { return; } waiter(p);",
+        "struct box *p = &b; kill(p); start_rt_void(&p); waiter(p);",
+        "struct box *p = &b; kill(p); if (start_rt_wrapper(&p) != 0) { return; } waiter(p);",
+        "struct box *p = NULL; for (i = 0; i < 2; i++) { if (start_rt(&p) != 0) { return; } \
+         waiter(p); kill(p); }",
+        "struct box *p = &b; kill(p); p = create_rt(); if (!p) { return; } waiter(p);",
+        "struct box *p = &b; kill(p); if ((p = create_rt()) != NULL) { waiter(p); }",
+        "struct box *p = &b; kill(p); p = create_rt_or_exit(); waiter(p);",
+        "struct box *p = NULL; for (i = 0; i < 2; i++) { p = create_rt(); if (!p) { return; } \
+         waiter(p); kill(p); }",
+    ] {
+        assert_eq!(waits(&helpers, body), [ADMITTED], "{body}");
+    }
+
+    // Signal after earlier destroy + fresh object via out-parameter.
+    let signal_body = format!(
+        "struct box b; {INIT} struct box *p = &b; kill(p); \
+         if (start_rt(&p) != 0) {{ return; }} \
+         mk_utils_worker_spawn(publish, p, &tid);"
+    );
+    assert_eq!(
+        sites(&census(&helpers, &signal_body), "signal", "publish"),
+        [ADMITTED]
+    );
+
+    // Destroy of a fresh object from out-parameter / direct return in a loop:
+    // existence_verdict admits (no earlier destroy reaches the new object).
+    let destroy_exists = |code: &str, body: &str| {
+        sites(&census(code, body), "destroy", "test_case")
+            .into_iter()
+            .map(|(exists, _)| exists)
+            .collect::<Vec<_>>()
+    };
+    let destroy_loop = "struct box *p = NULL; \
+                        for (i = 0; i < 2; i++) { \
+                            if (start_rt(&p) != 0) { return; } \
+                            pthread_cond_destroy(&p->cond); \
+                        }";
+    assert_eq!(destroy_exists(&helpers, destroy_loop), [true]);
+    let destroy_ret_loop = "struct box *p = NULL; \
+                            for (i = 0; i < 2; i++) { \
+                                p = create_rt(); \
+                                if (!p) { return; } \
+                                pthread_cond_destroy(&p->cond); \
+                            }";
+    assert_eq!(destroy_exists(&helpers, destroy_ret_loop), [true]);
+
+    // Negative fail-closed Unresolved controls: caller errors or aliasing.
+    for body in [
+        // Unchecked return value of fallible out-parameter callee.
+        "struct box *p = &b; kill(p); start_rt(&p); waiter(p);",
+        // Used on error arm (`!= 0`).
+        "struct box *p = &b; kill(p); if (start_rt(&p) != 0) { waiter(p); }",
+        // Unchecked nullable direct return.
+        "struct box *p = &b; kill(p); p = create_rt(); waiter(p);",
+        // Used on NULL arm.
+        "struct box *p = &b; kill(p); p = create_rt(); if (!p) { waiter(p); }",
+        // Another pointer `q` still pointing to the destroyed object is NOT cleared.
+        "struct box *p = &b; struct box *q = &b; kill(p); \
+         if (start_rt(&p) != 0) { return; } waiter(q);",
+        // Target pointer overwritten between call and status check.
+        "struct box *p = &b; kill(p); ret = start_rt(&p); p = &b; \
+         if (ret != 0) { return; } waiter(p);",
+        // Return code overwritten between call and status check.
+        "struct box *p = &b; kill(p); ret = start_rt(&p); ret = 0; \
+         if (ret != 0) { return; } waiter(p);",
+    ] {
+        assert_eq!(waits(&helpers, body), [REFUSED], "{body}");
+    }
+
+    // Negative fail-closed Unresolved controls: bad callees.
+    let bad_callees = [
+        // Stores a global object instead of a freshly allocated one.
+        (
+            "static struct box g;\n\
+             static int bad(struct box **out_rt) { *out_rt = &g; return 0; }\n",
+            "struct box *p = &b; kill(p); if (bad(&p) != 0) { return; } waiter(p);",
+        ),
+        // Stores a parameter (existing object).
+        (
+            "static int bad(struct box *old, struct box **out_rt) { *out_rt = old; return 0; }\n",
+            "struct box *p = &b; kill(p); if (bad(&b, &p) != 0) { return; } waiter(p);",
+        ),
+        // May store either fresh or existing parameter object.
+        (
+            "static int bad(struct box *old, struct box **out_rt, int flag) {\n\
+                 struct box *rt;\n\
+                 if (flag) { rt = old; } else { rt = calloc(1, sizeof(struct box)); }\n\
+                 if (!rt) { return -1; }\n\
+                 pthread_cond_init(&rt->cond, NULL);\n\
+                 *out_rt = rt;\n\
+                 return 0;\n\
+             }\n",
+            "struct box *p = &b; kill(p); if (bad(&b, &p, i) != 0) { return; } waiter(p);",
+        ),
+        // May leave `*out_rt` untouched on a success branch.
+        (
+            "static int bad(struct box **out_rt, int flag) {\n\
+                 if (flag) { return 0; }\n\
+                 struct box *rt = calloc(1, sizeof(struct box));\n\
+                 if (!rt) { return -1; }\n\
+                 pthread_cond_init(&rt->cond, NULL);\n\
+                 *out_rt = rt;\n\
+                 return 0;\n\
+             }\n",
+            "struct box *p = &b; kill(p); if (bad(&p, i) != 0) { return; } waiter(p);",
+        ),
+        // Void callee that only writes `*out_rt` on one branch.
+        (
+            "static void bad(struct box **out_rt, int flag) {\n\
+                 struct box *rt = calloc(1, sizeof(struct box));\n\
+                 if (!rt) { exit(1); }\n\
+                 pthread_cond_init(&rt->cond, NULL);\n\
+                 if (flag) { *out_rt = rt; }\n\
+             }\n",
+            "struct box *p = &b; kill(p); bad(&p, i); waiter(p);",
+        ),
+        // Allocates a fresh object but fails to initialise the condvar before storing.
+        (
+            "static int bad(struct box **out_rt) {\n\
+                 struct box *rt = calloc(1, sizeof(struct box));\n\
+                 if (!rt) { return -1; }\n\
+                 *out_rt = rt;\n\
+                 return 0;\n\
+             }\n",
+            "struct box *p = &b; kill(p); if (bad(&p) != 0) { return; } waiter(p);",
+        ),
+        // Only initialises the condvar on one branch before storing.
+        (
+            "static int bad(struct box **out_rt, int flag) {\n\
+                 struct box *rt = calloc(1, sizeof(struct box));\n\
+                 if (!rt) { return -1; }\n\
+                 if (flag) { pthread_cond_init(&rt->cond, NULL); }\n\
+                 *out_rt = rt;\n\
+                 return 0;\n\
+             }\n",
+            "struct box *p = &b; kill(p); if (bad(&p, i) != 0) { return; } waiter(p);",
+        ),
+        // Stores even when `pthread_cond_init` returned nonzero.
+        (
+            "static int bad(struct box **out_rt) {\n\
+                 struct box *rt = calloc(1, sizeof(struct box));\n\
+                 if (!rt) { return -1; }\n\
+                 if (pthread_cond_init(&rt->cond, NULL) != 0) { *out_rt = rt; return 0; }\n\
+                 *out_rt = rt;\n\
+                 return 0;\n\
+             }\n",
+            "struct box *p = &b; kill(p); if (bad(&p) != 0) { return; } waiter(p);",
+        ),
+        // Destroys the condvar after storing into `*out_rt`.
+        (
+            "static int bad(struct box **out_rt) {\n\
+                 struct box *rt = calloc(1, sizeof(struct box));\n\
+                 if (!rt) { return -1; }\n\
+                 pthread_cond_init(&rt->cond, NULL);\n\
+                 *out_rt = rt;\n\
+                 pthread_cond_destroy(&rt->cond);\n\
+                 return 0;\n\
+             }\n",
+            "struct box *p = &b; kill(p); if (bad(&p) != 0) { return; } waiter(p);",
+        ),
+        // Direct return of an existing parameter object on one branch.
+        (
+            "static struct box *bad(struct box *old, int flag) {\n\
+                 if (flag) { return old; }\n\
+                 struct box *rt = calloc(1, sizeof(struct box));\n\
+                 if (!rt) { return NULL; }\n\
+                 pthread_cond_init(&rt->cond, NULL);\n\
+                 return rt;\n\
+             }\n",
+            "struct box *p = &b; kill(p); p = bad(&b, i); if (!p) { return; } waiter(p);",
+        ),
+        // Direct return of a global object.
+        (
+            "static struct box g;\n\
+             static struct box *bad(void) { pthread_cond_init(&g.cond, NULL); return &g; }\n",
+            "struct box *p = &b; kill(p); p = bad(); if (!p) { return; } waiter(p);",
+        ),
+        // Direct return of a fresh object without initialising the condvar.
+        (
+            "static struct box *bad(void) {\n\
+                 struct box *rt = calloc(1, sizeof(struct box));\n\
+                 if (!rt) { return NULL; }\n\
+                 return rt;\n\
+             }\n",
+            "struct box *p = &b; kill(p); p = bad(); if (!p) { return; } waiter(p);",
+        ),
+    ];
+    for (bad_code, body) in bad_callees {
+        let code = format!("{HELPERS}{bad_code}");
+        assert_eq!(waits(&code, body), [REFUSED], "{bad_code}{body}");
+    }
+}
+
 /// Each test root runs in a process of its own.
 #[test]
 fn one_test_root_destroys_nothing_for_another() {

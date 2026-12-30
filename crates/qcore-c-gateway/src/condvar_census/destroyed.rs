@@ -65,13 +65,46 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::initialised::{Value, admits, constant, top_level};
 use super::unseen::{self, Unseen};
 use super::{
-    Definition, FileScan, KEYWORDS, Stmt, SyncTables, arguments, calls_in, evaluated, matching,
-    object_key, parse_body, struct_types, texts, values,
+    Definition, FileScan, KEYWORDS, Stmt, SyncTables, Val, arguments, calls_in, evaluated,
+    matching, object_key, parse_body, struct_types, texts, values,
 };
 use crate::legacy_c::{Token, is_identifier};
 use crate::thread_entry_census::{CensusReading, ReadHop};
+
+/// Sentinel target name for a freshly allocated and initialised object
+/// returned directly by a call, before the caller assigns it to a variable.
+const RETURNED: &str = "<return>";
+
+/// Per-return-value `(out_param -> keys, direct_return_keys)` accumulator.
+type CollectedReturns = BTreeMap<Value, (BTreeMap<usize, BTreeSet<String>>, BTreeSet<String>)>;
+
+/// What a single return value of a callee guarantees about freshly allocated
+/// and initialised condvars stored into out-parameters or returned directly.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct ReturnEffect {
+    value: Value,
+    /// Out-parameter position -> condvar keys freshly allocated & initialised
+    /// and stored into `*param` on every path returning `value`.
+    out_fresh: BTreeMap<usize, BTreeSet<String>>,
+    /// Condvar keys of a freshly allocated & initialised object returned
+    /// directly on every path returning `value`.
+    ret_fresh: BTreeSet<String>,
+}
+
+/// One way a call ended, by the value it returned, with the fresh initialised
+/// condvars it stored into out-parameters or returned directly.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Outcome {
+    value: Value,
+    /// `(target_name, condvar_key)` made fresh & initialised on this outcome.
+    fresh_made: BTreeSet<(String, String)>,
+    /// `(target_name, condvar_key)` whose `inited` must be undone if this
+    /// outcome is taken (e.g. `pthread_cond_init` returning nonzero).
+    undo_inited: BTreeSet<(String, String)>,
+}
 
 /// The condvars a destroy may be of.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -135,6 +168,19 @@ struct State {
     /// Site of an unread call or unread caller that may have destroyed any
     /// escaped or non-local condvar (tracked when `followed`).
     escaped_destroyed: Option<String>,
+    /// Local pointers that currently hold a freshly allocated object (from an
+    /// allocator or a callee returning a fresh object).
+    fresh: BTreeSet<String>,
+    /// `(name, key)` pairs where `pthread_cond_init` (or an initialising
+    /// callee) has run on `name` with no subsequent destroy.
+    inited: BTreeSet<(String, String)>,
+    /// Out-parameter position -> condvar keys of a freshly allocated and
+    /// initialised object stored into `*param` on every path so far.
+    out_stored: BTreeMap<usize, BTreeSet<String>>,
+    /// Tracked constant values of non-address-taken scalar locals.
+    consts: BTreeMap<String, Value>,
+    /// Call outcomes keyed by result variable name or `@<call_token>`.
+    results: BTreeMap<String, Vec<Outcome>>,
 }
 
 /// How one body names its objects.
@@ -144,6 +190,11 @@ pub(super) struct Frame {
     pub(super) objects: BTreeMap<String, String>,
     /// Pointers and arrays declared once whose own address is not taken.
     pub(super) pointers: BTreeSet<String>,
+    /// Pointer-to-pointer names (`**`), where `*p = ...` writes a pointer
+    /// rather than a whole struct.
+    pub(super) double_pointers: BTreeSet<String>,
+    /// Names whose address is taken with `&name`.
+    pub(super) taken: BTreeSet<String>,
     /// Names that stay equal to a parameter.
     pub(super) parameters: BTreeMap<String, usize>,
     /// `void *` names.
@@ -166,6 +217,7 @@ impl Frame {
         for found in &declared {
             *count.entry(at(found.name)).or_default() += 1;
         }
+        let declared_names: BTreeSet<usize> = declared.iter().map(|found| found.name).collect();
         let mut taken = BTreeSet::new();
         let mut adjacent: BTreeMap<&str, usize> = BTreeMap::new();
         let mut writes: BTreeMap<&str, usize> = BTreeMap::new();
@@ -186,7 +238,14 @@ impl Frame {
                 {
                     *adjacent.entry(at(index)).or_default() += 1;
                 }
-                if write_of(tokens, index).is_some() {
+                let mut lhs_start = index;
+                while lhs_start > open + 1 && at(lhs_start - 1) == "(" {
+                    lhs_start -= 1;
+                }
+                let is_deref = !declared_names.contains(&index)
+                    && lhs_start > open + 1
+                    && at(lhs_start - 1) == "*";
+                if !is_deref && write_of(tokens, index).is_some() {
                     *writes.entry(at(index)).or_default() += 1;
                 }
             }
@@ -198,6 +257,7 @@ impl Frame {
         };
         let mut objects = BTreeMap::new();
         let mut pointers = BTreeSet::new();
+        let mut double_pointers = BTreeSet::new();
         let mut untyped = BTreeSet::new();
         for found in &declared {
             let name = at(found.name);
@@ -206,6 +266,9 @@ impl Frame {
             }
             let array = at(found.name + 1) == "[";
             let words = texts(tokens, found.words);
+            let stars = (found.words.0..found.name)
+                .filter(|&i| at(i) == "*")
+                .count();
             if !found.pointer
                 && !array
                 && let Some(tag) = types.get(name)
@@ -214,6 +277,9 @@ impl Frame {
                 objects.insert(name.to_owned(), tag.clone());
             } else if (found.pointer || array) && !taken.contains(name) {
                 pointers.insert(name.to_owned());
+                if stars >= 2 {
+                    double_pointers.insert(name.to_owned());
+                }
                 if words.contains(&"void") {
                     untyped.insert(name.to_owned());
                 }
@@ -226,11 +292,14 @@ impl Frame {
         for (position, (name, _)) in definition.parameters.iter().enumerate() {
             if once(name) && !taken.contains(name.as_str()) {
                 pointers.insert(name.clone());
-                if list
-                    .get(position)
-                    .is_some_and(|range| texts(tokens, *range).contains(&"void"))
-                {
-                    untyped.insert(name.clone());
+                if let Some(range) = list.get(position) {
+                    let param_words = texts(tokens, *range);
+                    if param_words.contains(&"void") {
+                        untyped.insert(name.clone());
+                    }
+                    if param_words.iter().filter(|w| **w == "*").count() >= 2 {
+                        double_pointers.insert(name.clone());
+                    }
                 }
                 if !writes.contains_key(name.as_str()) {
                     parameters.insert(name.clone(), position);
@@ -241,6 +310,8 @@ impl Frame {
             types,
             objects,
             pointers,
+            double_pointers,
+            taken: taken.into_iter().map(str::to_owned).collect(),
             parameters,
             untyped,
             declared: declared.iter().map(|found| found.name).collect(),
@@ -538,6 +609,12 @@ struct Reader<'a> {
     hidden: BTreeMap<Object, String>,
     /// Definition -> parameters and keys every path through it leaves made.
     makes: BTreeMap<usize, BTreeSet<(usize, String)>>,
+    /// Definition -> per-return-value fresh initialised out-parameter / direct
+    /// return summary.
+    fresh_returns: BTreeMap<usize, Vec<ReturnEffect>>,
+    /// When summarizing `fresh_returns`, collects each return path's outcome
+    /// keyed by `Value`.
+    collecting_returns: Option<CollectedReturns>,
     /// Definition -> the destroys no `init` in it follows, once
     /// [`Reader::makes`] is complete.
     leaves: Option<BTreeMap<usize, Destroys<usize>>>,
@@ -623,6 +700,14 @@ impl State {
     /// An unread call that can reach any escaped or non-local condvar.
     fn destroy_escaped(&mut self, site: &str) {
         self.made.retain(|(name, _)| self.unescaped.contains(name));
+        self.inited
+            .retain(|(name, _)| self.unescaped.contains(name));
+        for outcome in self.results.values_mut().flatten() {
+            outcome
+                .fresh_made
+                .retain(|(name, _)| self.unescaped.contains(name));
+        }
+        self.out_stored.clear();
         if self.escaped_destroyed.is_none() {
             self.escaped_destroyed = Some(site.to_owned());
         }
@@ -651,6 +736,22 @@ impl State {
         };
         self.made
             .retain(|(name, key)| !object.may_be(&Object::Key(key.clone())) || apart_for(name));
+        self.inited
+            .retain(|(name, key)| !object.may_be(&Object::Key(key.clone())) || apart_for(name));
+        for outcome in self.results.values_mut().flatten() {
+            outcome
+                .fresh_made
+                .retain(|(name, key)| !object.may_be(&Object::Key(key.clone())) || apart_for(name));
+        }
+        let base_is_local_obj = base
+            .as_deref()
+            .is_some_and(|name| frame.objects.contains_key(name));
+        if !base_is_local_obj {
+            for keys in self.out_stored.values_mut() {
+                keys.retain(|key| !object.may_be(&Object::Key(key.clone())));
+            }
+            self.out_stored.retain(|_, keys| !keys.is_empty());
+        }
         let base =
             base.filter(|name| frame.objects.contains_key(name) || frame.pointers.contains(name));
         note(&mut self.destroyed, (object, base), site);
@@ -659,6 +760,14 @@ impl State {
     /// `name` is about to name another object.
     fn rename(&mut self, name: &str) {
         self.made.retain(|(made, _)| made != name);
+        self.inited.retain(|(inited, _)| inited != name);
+        self.fresh.remove(name);
+        self.consts.remove(name);
+        self.results.remove(name);
+        for outcome in self.results.values_mut().flatten() {
+            outcome.fresh_made.retain(|(of, _)| of != name);
+            outcome.undo_inited.retain(|(of, _)| of != name);
+        }
         self.unescaped.remove(name);
         self.aliases.remove(name);
         let of_name = |(_, base): &(Object, Option<String>)| base.as_deref() == Some(name);
@@ -677,7 +786,67 @@ impl State {
     fn destroy_elsewhere(&mut self, object: Object, site: &str) {
         self.made
             .retain(|(_, key)| !object.may_be(&Object::Key(key.clone())));
+        self.inited
+            .retain(|(_, key)| !object.may_be(&Object::Key(key.clone())));
+        for outcome in self.results.values_mut().flatten() {
+            outcome
+                .fresh_made
+                .retain(|(_, key)| !object.may_be(&Object::Key(key.clone())));
+        }
+        for keys in self.out_stored.values_mut() {
+            keys.retain(|key| !object.may_be(&Object::Key(key.clone())));
+        }
+        self.out_stored.retain(|_, keys| !keys.is_empty());
         note(&mut self.elsewhere, object, site);
+    }
+
+    /// Only the outcomes `admits` accepts remain for `result`; if every
+    /// surviving outcome agrees a fresh initialised object was stored or
+    /// returned, record it as made; if every surviving outcome agrees an
+    /// `init` failed, undo its `inited` mark.
+    fn settle(&mut self, result: &str, admits_fn: impl Fn(Value) -> bool) {
+        let Some(outcomes) = self.results.get(result) else {
+            return;
+        };
+        let left: Vec<Outcome> = outcomes
+            .iter()
+            .filter(|outcome| admits_fn(outcome.value))
+            .cloned()
+            .collect();
+        let Some(first) = left.first() else {
+            return;
+        };
+        let fresh_made: Vec<(String, String)> = first
+            .fresh_made
+            .iter()
+            .filter(|place| {
+                left.iter()
+                    .all(|outcome| outcome.fresh_made.contains(*place))
+            })
+            .cloned()
+            .collect();
+        let undo_inited: Vec<(String, String)> = first
+            .undo_inited
+            .iter()
+            .filter(|place| {
+                left.iter()
+                    .all(|outcome| outcome.undo_inited.contains(*place))
+            })
+            .cloned()
+            .collect();
+        for (name, key) in fresh_made {
+            if name != RETURNED && self.running(&Object::Key(key.clone())).is_none() {
+                self.destroyed
+                    .remove(&(Object::Key(key.clone()), Some(name.clone())));
+                self.made.insert((name.clone(), key.clone()));
+                self.inited.insert((name.clone(), key));
+                self.fresh.insert(name);
+            }
+        }
+        for place in undo_inited {
+            self.inited.remove(&place);
+        }
+        self.results.insert(result.to_owned(), left);
     }
 
     /// Both paths: what either may have destroyed, and what is made on each.
@@ -693,6 +862,35 @@ impl State {
             .cloned()
             .collect();
         self.made = made;
+        self.fresh.retain(|name| other.fresh.contains(name));
+        self.inited.retain(|pair| other.inited.contains(pair));
+        self.out_stored.retain(|pos, keys| {
+            let Some(other_keys) = other.out_stored.get(pos) else {
+                return false;
+            };
+            keys.retain(|k| other_keys.contains(k));
+            !keys.is_empty()
+        });
+        self.consts
+            .retain(|name, val| other.consts.get(name) == Some(val));
+        let results = std::mem::take(&mut self.results);
+        let names: BTreeSet<&String> = results.keys().chain(other.results.keys()).collect();
+        for name in names {
+            let mut all: BTreeSet<Outcome> = BTreeSet::new();
+            for side in [results.get(name), other.results.get(name)] {
+                match side {
+                    Some(outcomes) => all.extend(outcomes.iter().cloned()),
+                    None => {
+                        all.insert(Outcome {
+                            value: Value::Any,
+                            fresh_made: BTreeSet::new(),
+                            undo_inited: BTreeSet::new(),
+                        });
+                    }
+                }
+            }
+            self.results.insert(name.clone(), all.into_iter().collect());
+        }
         self.hid &= other.hid;
         self.unescaped.retain(|name| other.unescaped.contains(name));
         for (ptr, targets) in &other.aliases {
@@ -960,7 +1158,7 @@ impl<'a> Reader<'a> {
                 let addr_taken = before > range.0 && at(before - 1) == "&";
                 let deref = !addr_taken
                     && (matches!(at(index + 1), "->" | "[")
-                        || (index > range.0 && at(index - 1) == "*"));
+                        || (before > range.0 && at(before - 1) == "*"));
                 let void_cast = index >= range.0 + 3
                     && at(index - 1) == ")"
                     && at(index - 2) == "void"
@@ -968,6 +1166,10 @@ impl<'a> Reader<'a> {
                 let compared = matches!(at(index + 1), "==" | "!=" | "&&" | "||")
                     || (index > range.0
                         && matches!(at(index - 1), "!" | "==" | "!=" | "&&" | "||"))
+                    || (index >= range.0 + 2
+                        && at(index - 1) == "("
+                        && at(index + 1) == ")"
+                        && matches!(at(index - 2), "if" | "while"))
                     || uncast(tokens, range) == (index, index + 1);
                 if !deref && !void_cast && !compared {
                     out.push(name.to_owned());
@@ -1272,6 +1474,7 @@ impl<'a> Reader<'a> {
             self.destroys(definition, call, &mut state);
             let frame = &self.frames[&definition];
             let mut made = BTreeSet::new();
+            let mut inited = BTreeSet::new();
             if sure
                 && text == roles.cond_init
                 && let Some((Object::Key(key), Some(base), true)) = call
@@ -1279,7 +1482,32 @@ impl<'a> Reader<'a> {
                     .first()
                     .and_then(|range| frame.condvar(tokens, *range))
             {
-                made.insert((base, key));
+                made.insert((base.clone(), key.clone()));
+                inited.insert((base.clone(), key.clone()));
+                state.results.insert(
+                    format!("@{}", call.name),
+                    vec![
+                        Outcome {
+                            value: Value::Is(0),
+                            fresh_made: BTreeSet::new(),
+                            undo_inited: BTreeSet::new(),
+                        },
+                        Outcome {
+                            value: Value::NotZero,
+                            fresh_made: BTreeSet::new(),
+                            undo_inited: BTreeSet::from([(base, key)]),
+                        },
+                    ],
+                );
+            }
+            // Passing `&p` for a tracked pointer `p` may overwrite `p`.
+            let out_targets: Vec<Option<String>> = call
+                .arguments
+                .iter()
+                .map(|arg| out_arg_target(tokens, *arg, frame).map(str::to_owned))
+                .collect();
+            for target in out_targets.iter().flatten() {
+                state.rename(target);
             }
             if sure
                 && call.spawned.is_none()
@@ -1291,11 +1519,56 @@ impl<'a> Reader<'a> {
                         .get(*position)
                         .and_then(|range| frame.pointed(tokens, *range))
                     {
-                        made.insert((name, key.clone()));
+                        made.insert((name.clone(), key.clone()));
+                        inited.insert((name, key.clone()));
                     }
+                }
+                if let Some(effects) = self.fresh_returns.get(&callee)
+                    && !effects.is_empty()
+                {
+                    let outcomes: Vec<Outcome> = effects
+                        .iter()
+                        .map(|effect| {
+                            let mut fresh_made = BTreeSet::new();
+                            for (pos, keys) in &effect.out_fresh {
+                                if let Some(Some(target)) = out_targets.get(*pos) {
+                                    for key in keys {
+                                        if state.running(&Object::Key(key.clone())).is_none() {
+                                            fresh_made.insert((target.clone(), key.clone()));
+                                        }
+                                    }
+                                }
+                            }
+                            for key in &effect.ret_fresh {
+                                if state.running(&Object::Key(key.clone())).is_none() {
+                                    fresh_made.insert((RETURNED.to_owned(), key.clone()));
+                                }
+                            }
+                            Outcome {
+                                value: effect.value,
+                                fresh_made,
+                                undo_inited: BTreeSet::new(),
+                            }
+                        })
+                        .collect();
+                    if let Some(first) = outcomes.first() {
+                        for (target, key) in &first.fresh_made {
+                            if target != RETURNED
+                                && outcomes
+                                    .iter()
+                                    .all(|o| o.fresh_made.contains(&(target.clone(), key.clone())))
+                            {
+                                made.insert((target.clone(), key.clone()));
+                                inited.insert((target.clone(), key.clone()));
+                                state.fresh.insert(target.clone());
+                            }
+                        }
+                    }
+                    state.results.insert(format!("@{}", call.name), outcomes);
                 }
             }
             made.retain(|(_, key)| state.running(&Object::Key(key.clone())).is_none());
+            inited.retain(|(_, key)| state.running(&Object::Key(key.clone())).is_none());
             for (name, key) in &made {
                 // The object `name` was destroyed as, unless the expression
                 // changes `name` too.
@@ -1305,6 +1578,7 @@ impl<'a> Reader<'a> {
                 }
             }
             state.made.extend(made);
+            state.inited.extend(inited);
             live &= !(sure && self.tables.exits.contains(&text));
         }
         if unseen {
@@ -1419,13 +1693,21 @@ impl<'a> Reader<'a> {
                 .is_some_and(|close| at(close + 1) == "=");
             let write = write_of(tokens, index);
             let declared = frame.declared.contains(&index);
-            let pointee = index > 0 && at(index - 1) == "*" && write.is_some();
+            let mut lhs_start = index;
+            while lhs_start > range.0 && at(lhs_start - 1) == "(" {
+                lhs_start -= 1;
+            }
+            let pointee =
+                !declared && lhs_start > range.0 && at(lhs_start - 1) == "*" && write.is_some();
+            let double_ptr = frame.double_pointers.contains(name);
             let whole = if declared {
                 // `struct box b = {…}` holds no copy of a condvar.
                 frame.objects.contains_key(name)
                     && write.flatten().is_some_and(|value| at(value) != "{")
             } else {
-                element || pointee || (write.is_some() && frame.objects.contains_key(name))
+                element
+                    || (pointee && !double_ptr)
+                    || (write.is_some() && frame.objects.contains_key(name))
             };
             if whole
                 && !self.followed
@@ -1435,18 +1717,117 @@ impl<'a> Reader<'a> {
                 let object = Object::Struct(tag.clone());
                 state.destroy(frame, object, Some(name.to_owned()), &site, self.followed);
             }
-            if write.is_none() || !frame.pointers.contains(name) {
+            // Store into `*out_param = rt;` (single dereference of a double-pointer parameter).
+            if pointee && double_ptr {
+                if let Some(&param_pos) = frame.parameters.get(name) {
+                    let single_deref = (lhs_start < range.0 + 2 || at(lhs_start - 2) != "*")
+                        && texts(tokens, (range.0, lhs_start - 1))
+                            .iter()
+                            .all(|w| *w == "(");
+                    let stored_keys = write
+                        .flatten()
+                        .filter(|&value| {
+                            single_deref && initializer_end(tokens, value - 1, range.1) == range.1
+                        })
+                        .and_then(|value| {
+                            let rhs = uncast(tokens, (value, range.1));
+                            let rhs_words = texts(tokens, rhs);
+                            let [src] = rhs_words.as_slice() else {
+                                return None;
+                            };
+                            if !state.fresh.contains(*src) {
+                                return None;
+                            }
+                            let keys: BTreeSet<String> = self
+                                .keys
+                                .iter()
+                                .filter(|key| {
+                                    state.inited.contains(&((*src).to_owned(), (*key).clone()))
+                                        && state
+                                            .destroyer(
+                                                frame,
+                                                &Object::Key((*key).clone()),
+                                                Some(src),
+                                            )
+                                            .is_none()
+                                        && state.running(&Object::Key((*key).clone())).is_none()
+                                })
+                                .cloned()
+                                .collect();
+                            (!keys.is_empty()).then_some(keys)
+                        });
+                    match stored_keys {
+                        Some(keys) => {
+                            state.out_stored.insert(param_pos, keys);
+                        }
+                        None => {
+                            state.out_stored.remove(&param_pos);
+                        }
+                    }
+                }
+                continue;
+            }
+            if write.is_none() {
+                continue;
+            }
+            // Scalar local assignment: track return-code outcomes and constants.
+            if !frame.pointers.contains(name) {
+                if !pointee && !element && !frame.objects.contains_key(name) {
+                    state.results.remove(name);
+                    state.consts.remove(name);
+                    if !frame.taken.contains(name)
+                        && let Some(value) = write.flatten()
+                    {
+                        let value_end = initializer_end(tokens, value - 1, range.1);
+                        let rhs = uncast(tokens, (value, value_end));
+                        if rhs.0 + 1 < rhs.1
+                            && matching(tokens, rhs.0 + 1, "(", ")") == Some(rhs.1 - 1)
+                        {
+                            if let Some(outcomes) =
+                                state.results.get(&format!("@{}", rhs.0)).cloned()
+                            {
+                                state.results.insert(name.to_owned(), outcomes);
+                            }
+                        } else if value_end == range.1 {
+                            let words = texts(tokens, rhs);
+                            if let Some(c) = constant(&words) {
+                                state.consts.insert(name.to_owned(), Value::Is(c));
+                            } else if let [src] = words.as_slice() {
+                                if let Some(&v) = state.consts.get(*src) {
+                                    state.consts.insert(name.to_owned(), v);
+                                }
+                                if let Some(outcomes) = state.results.get(*src).cloned() {
+                                    state.results.insert(name.to_owned(), outcomes);
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+            if pointee {
                 continue;
             }
             let value = match write.flatten() {
-                // `NAME = VALUE` or `TYPE *NAME = VALUE`, and nothing else.
-                Some(value)
-                    if initializer_end(tokens, value - 1, range.1) == range.1
-                        && texts(tokens, (range.0, index))
-                            .iter()
-                            .all(|word| *word == "*" || is_identifier(word)) =>
-                {
-                    Some(uncast(tokens, (value, range.1)))
+                // `NAME = VALUE` or `TYPE *NAME = VALUE`, or `(NAME = CALL(...))`.
+                Some(value) => {
+                    let value_end = initializer_end(tokens, value - 1, range.1);
+                    let rhs = uncast(tokens, (value, value_end));
+                    let is_call = rhs.0 + 1 < rhs.1
+                        && matching(tokens, rhs.0 + 1, "(", ")") == Some(rhs.1 - 1);
+                    let plain_lhs = texts(tokens, (range.0, index))
+                        .iter()
+                        .all(|word| *word == "*" || is_identifier(word));
+                    if (value_end == range.1 && plain_lhs)
+                        || (is_call
+                            && texts(tokens, (range.0, index))
+                                .iter()
+                                .all(|word| *word == "("))
+                    {
+                        Some(rhs)
+                    } else {
+                        None
+                    }
                 }
                 _ => None,
             };
@@ -1455,8 +1836,50 @@ impl<'a> Reader<'a> {
                     && !self.unseen.macros.contains_key(at(start))
                     && matching(tokens, start + 1, "(", ")") == Some(end - 1)
             });
+            let direct_call = value.and_then(|(start, end)| {
+                (start + 1 < end && matching(tokens, start + 1, "(", ")") == Some(end - 1))
+                    .then_some(start)
+            });
+            let call_outcomes = direct_call
+                .and_then(|tok| state.results.get(&format!("@{tok}")).cloned())
+                .map(|outcomes| {
+                    outcomes
+                        .into_iter()
+                        .map(|mut o| {
+                            let mut rebound = BTreeSet::new();
+                            for (target, key) in o.fresh_made {
+                                if target == RETURNED {
+                                    rebound.insert((name.to_owned(), key));
+                                } else {
+                                    rebound.insert((target, key));
+                                }
+                            }
+                            o.fresh_made = rebound;
+                            o
+                        })
+                        .collect::<Vec<_>>()
+                });
+            let call_all_keys: BTreeSet<String> = call_outcomes
+                .as_ref()
+                .and_then(|outcomes| {
+                    let first = outcomes.first()?;
+                    let keys: BTreeSet<String> = first
+                        .fresh_made
+                        .iter()
+                        .filter(|(target, key)| {
+                            target == name
+                                && state.running(&Object::Key(key.clone())).is_none()
+                                && outcomes
+                                    .iter()
+                                    .all(|o| o.fresh_made.contains(&(name.to_owned(), key.clone())))
+                        })
+                        .map(|(_, key)| key.clone())
+                        .collect();
+                    Some(keys)
+                })
+                .unwrap_or_default();
             let source = value.and_then(|value| frame.pointed(tokens, value));
-            let made: Vec<(String, String)> = self
+            let mut made: Vec<(String, String)> = self
                 .keys
                 .iter()
                 .filter(|key| {
@@ -1470,6 +1893,23 @@ impl<'a> Reader<'a> {
                 })
                 .map(|key| (name.to_owned(), key.clone()))
                 .collect();
+            let mut inited_keys: Vec<(String, String)> = match &source {
+                Some((src, _)) => self
+                    .keys
+                    .iter()
+                    .filter(|key| state.inited.contains(&(src.clone(), (*key).clone())))
+                    .map(|key| (name.to_owned(), key.clone()))
+                    .collect(),
+                None => Vec::new(),
+            };
+            for key in &call_all_keys {
+                made.push((name.to_owned(), key.clone()));
+                inited_keys.push((name.to_owned(), key.clone()));
+            }
+            let is_fresh = match &source {
+                Some((src, _)) => state.fresh.contains(src),
+                None => fresh || !call_all_keys.is_empty(),
+            };
             let source_unescaped = match &source {
                 Some((source, _)) => state.unescaped.contains(source),
                 None => fresh,
@@ -1482,6 +1922,16 @@ impl<'a> Reader<'a> {
             };
             state.rename(name);
             state.made.extend(made);
+            state.inited.extend(inited_keys);
+            if is_fresh {
+                state.fresh.insert(name.to_owned());
+            }
+            if let Some(outcomes) = call_outcomes {
+                if let Some(tok) = direct_call {
+                    state.results.insert(format!("@{tok}"), outcomes.clone());
+                }
+                state.results.insert(name.to_owned(), outcomes);
+            }
             if self.followed {
                 if source_unescaped {
                     state.unescaped.insert(name.to_owned());
@@ -1512,6 +1962,167 @@ impl<'a> Reader<'a> {
         flow
     }
 
+    /// What a branch condition that came out `taken` says about call outcomes.
+    fn refine(&self, id: usize, range: (usize, usize), taken: bool, state: &mut State) {
+        let tokens = self.tokens(id);
+        let (mut start, mut end) = uncast(tokens, range);
+        let text = |index: usize| tokens[index].text.as_str();
+        if start >= end {
+            return;
+        }
+        if self.tables.truth_macros.contains(&text(start))
+            && !self.unseen.macros.contains_key(text(start))
+            && start + 1 < end
+            && matching(tokens, start + 1, "(", ")") == Some(end - 1)
+        {
+            return self.refine(id, (start + 2, end - 1), taken, state);
+        }
+        let operators = top_level(tokens, (start, end));
+        if text(start) == "!" && operators.is_empty() {
+            return self.refine(id, (start + 1, end), !taken, state);
+        }
+        for (all, whole) in [("||", false), ("&&", true)] {
+            if operators.iter().any(|(_, op)| *op == all) {
+                if taken == whole
+                    && operators.iter().all(|(_, op)| !matches!(*op, "?" | ","))
+                    && !operators
+                        .iter()
+                        .any(|(_, op)| matches!(*op, "||" | "&&") && *op != all)
+                {
+                    for (index, _) in operators.iter().filter(|(_, op)| *op == all) {
+                        self.refine(id, (start, *index), taken, state);
+                        start = index + 1;
+                    }
+                    self.refine(id, (start, end), taken, state);
+                }
+                return;
+            }
+        }
+        let mut test = ("!=", 0);
+        let compares = |op: &str| matches!(op, "==" | "!=" | "<" | ">" | "<=" | ">=");
+        let found: Vec<(usize, &str)> = operators
+            .iter()
+            .filter(|(_, op)| compares(op))
+            .copied()
+            .collect();
+        match found.as_slice() {
+            [] => {}
+            [(index, op)] => {
+                let const_val =
+                    |range: (usize, usize)| constant(&texts(tokens, uncast(tokens, range)));
+                if let Some(bound) = const_val((index + 1, end)) {
+                    test = (op, bound);
+                    end = *index;
+                } else if let Some(bound) = const_val((start, *index)) {
+                    let op = match *op {
+                        "<" => ">",
+                        ">" => "<",
+                        "<=" => ">=",
+                        ">=" => "<=",
+                        other => other,
+                    };
+                    test = (op, bound);
+                    start = index + 1;
+                } else {
+                    return;
+                }
+            }
+            _ => return,
+        }
+        let (mut first, last) = uncast(tokens, (start, end));
+        let mut result = None;
+        if first + 1 < last && text(first + 1) == "=" {
+            if initializer_end(tokens, first + 1, last) != last {
+                return;
+            }
+            result = Some(text(first));
+            first += 2;
+        } else if first + 1 == last {
+            result = Some(text(first));
+        }
+        let (first, last) = uncast(tokens, (first, last));
+        if let Some(name) = result {
+            state.settle(name, |value| admits(value, test, taken));
+        }
+        if first + 1 < last && matching(tokens, first + 1, "(", ")") == Some(last - 1) {
+            state.settle(&format!("@{first}"), |value| admits(value, test, taken));
+        }
+    }
+
+    /// Record a return path into [`Reader::collecting_returns`] when summarizing
+    /// `fresh_returns`.
+    fn record_return(&mut self, id: usize, expr: Option<(usize, usize)>, state: &State) {
+        if self.collecting_returns.is_none() {
+            return;
+        }
+        let (value, ret_fresh) = match expr {
+            None => (Value::Any, BTreeSet::new()),
+            Some((start, end)) => {
+                let tokens = self.tokens(id);
+                let frame = &self.frames[&id];
+                let range = uncast(tokens, (start, end));
+                let words = texts(tokens, range);
+                if words.is_empty() {
+                    (Value::Any, BTreeSet::new())
+                } else if let Some(c) = constant(&words) {
+                    let scan = &self.scans[self.definitions[id].file];
+                    let kept = values::result(scan, &self.definitions[id], &self.unseen.macros)
+                        .keep(Val::Const(c))
+                        .is_some();
+                    if kept {
+                        (Value::Is(c), BTreeSet::new())
+                    } else {
+                        (Value::Any, BTreeSet::new())
+                    }
+                } else if let [name] = words.as_slice() {
+                    if state.fresh.contains(*name) {
+                        let keys: BTreeSet<String> = self
+                            .keys
+                            .iter()
+                            .filter(|key| {
+                                state.inited.contains(&((*name).to_owned(), (*key).clone()))
+                                    && state
+                                        .destroyer(frame, &Object::Key((*key).clone()), Some(name))
+                                        .is_none()
+                                    && state.running(&Object::Key((*key).clone())).is_none()
+                            })
+                            .cloned()
+                            .collect();
+                        if !keys.is_empty() {
+                            (Value::NotZero, keys)
+                        } else {
+                            (Value::Any, BTreeSet::new())
+                        }
+                    } else if let Some(&val) = state.consts.get(*name) {
+                        (val, BTreeSet::new())
+                    } else {
+                        (Value::Any, BTreeSet::new())
+                    }
+                } else {
+                    (Value::Any, BTreeSet::new())
+                }
+            }
+        };
+        let Some(map) = self.collecting_returns.as_mut() else {
+            return;
+        };
+        match map.get_mut(&value) {
+            None => {
+                map.insert(value, (state.out_stored.clone(), ret_fresh));
+            }
+            Some((existing_out, existing_ret)) => {
+                existing_out.retain(|pos, keys| {
+                    let Some(other_keys) = state.out_stored.get(pos) else {
+                        return false;
+                    };
+                    keys.retain(|k| other_keys.contains(k));
+                    !keys.is_empty()
+                });
+                existing_ret.retain(|k| ret_fresh.contains(k));
+            }
+        }
+    }
+
     fn statement(&mut self, definition: usize, stmt: &Stmt, state: State) -> Flow {
         let normal = |normal| Flow {
             normal,
@@ -1528,10 +2139,16 @@ impl<'a> Reader<'a> {
                 ..Flow::default()
             },
             Stmt::Expr(start, end) => normal(self.expression(definition, (*start, *end), state)),
-            Stmt::Return(start, end) => Flow {
-                returns: self.expression(definition, (*start, *end), state),
-                ..Flow::default()
-            },
+            Stmt::Return(start, end) => {
+                let returned = self.expression(definition, (*start, *end), state);
+                if let Some(ref ret_state) = returned {
+                    self.record_return(definition, Some((*start, *end)), ret_state);
+                }
+                Flow {
+                    returns: returned,
+                    ..Flow::default()
+                }
+            }
             Stmt::Block(list) => self.block(definition, list, state),
             Stmt::Maybe(inner) => {
                 let mut flow = self.statement(definition, inner, state.clone());
@@ -1542,10 +2159,14 @@ impl<'a> Reader<'a> {
                 let Some(state) = self.expression(definition, *cond, state) else {
                     return Flow::default();
                 };
-                let left = self.statement(definition, then, state.clone());
+                let mut then_state = state.clone();
+                let mut else_state = state;
+                self.refine(definition, *cond, true, &mut then_state);
+                self.refine(definition, *cond, false, &mut else_state);
+                let left = self.statement(definition, then, then_state);
                 let right = match els {
-                    Some(els) => self.statement(definition, els, state),
-                    None => normal(Some(state)),
+                    Some(els) => self.statement(definition, els, else_state),
+                    None => normal(Some(else_state)),
                 };
                 let frame = &self.frames[&definition];
                 Flow {
@@ -1584,12 +2205,25 @@ impl<'a> Reader<'a> {
                         })
                     };
                     let first = *plain && !macro_loop;
-                    let head = if first {
-                        Some(entry.clone())
+                    let (head, mut exit) = if first {
+                        (Some(entry.clone()), Some(entry.clone()))
                     } else {
-                        run(self, Some(entry.clone()))
+                        let tested = run(self, Some(entry.clone()));
+                        let head = tested.clone().map(|mut s| {
+                            if let Some(test) = test {
+                                self.refine(definition, *test, true, &mut s);
+                            }
+                            s
+                        });
+                        let exit = tested.map(|mut s| {
+                            if let Some(test) = test {
+                                self.refine(definition, *test, false, &mut s);
+                            }
+                            s
+                        });
+                        (head, exit)
                     };
-                    let flow = match head.clone() {
+                    let flow = match head {
                         Some(head) => self.statement(definition, body, head),
                         None => Flow::default(),
                     };
@@ -1599,10 +2233,20 @@ impl<'a> Reader<'a> {
                     if let Some(step) = step {
                         back = back.and_then(|state| self.expression(definition, *step, state));
                     }
-                    let mut exit = head;
                     if first {
-                        back = run(self, back);
-                        exit.clone_from(&back);
+                        let tested = run(self, back);
+                        back = tested.clone().map(|mut s| {
+                            if let Some(test) = test {
+                                self.refine(definition, *test, true, &mut s);
+                            }
+                            s
+                        });
+                        exit = tested.map(|mut s| {
+                            if let Some(test) = test {
+                                self.refine(definition, *test, false, &mut s);
+                            }
+                            s
+                        });
                     }
                     let frame = &self.frames[&definition];
                     let exit = join(frame, exit, flow.breaks);
@@ -1637,6 +2281,9 @@ impl<'a> Reader<'a> {
         match tree {
             Ok(tree) if self.unseen.included_code(id).is_none() => {
                 let flow = self.block(id, tree, state);
+                if let Some(ref normal_state) = flow.normal {
+                    self.record_return(id, None, normal_state);
+                }
                 join(&self.frames[&id], flow.normal, flow.returns)
             }
             // A body that is not read runs its calls in any order.
@@ -1688,6 +2335,8 @@ impl<'a> Reader<'a> {
         self.effects.clear();
         self.hidden.clear();
         self.makes.clear();
+        self.fresh_returns.clear();
+        self.collecting_returns = None;
         self.leaves = None;
         self.entries.clear();
         self.close_effects(callers);
@@ -1707,8 +2356,17 @@ impl<'a> Reader<'a> {
         let mut work = self.relevant.clone();
         while let Some(id) = work.pop_first() {
             let made = self.made_by(id);
+            let mut updated = false;
             if !made.is_empty() && self.makes.get(&id) != Some(&made) {
                 self.makes.insert(id, made);
+                updated = true;
+            }
+            let fresh_ret = self.fresh_returns_of(id);
+            if !fresh_ret.is_empty() && self.fresh_returns.get(&id) != Some(&fresh_ret) {
+                self.fresh_returns.insert(id, fresh_ret);
+                updated = true;
+            }
+            if updated {
                 work.extend(callers.get(&id).into_iter().flatten().copied());
             }
         }
@@ -1821,6 +2479,165 @@ impl<'a> Reader<'a> {
             .filter_map(|(name, key)| Some((*frame.parameters.get(name)?, key.clone())))
             .collect()
     }
+
+    /// Per-return-value summary of freshly allocated and initialised condvars
+    /// that `id` stores into `*out_param` or returns directly on every path
+    /// returning that value.
+    fn fresh_returns_of(&mut self, id: usize) -> Vec<ReturnEffect> {
+        let trees = self.trees;
+        let parsed;
+        let scan = &self.scans[self.definitions[id].file];
+        let tree = match trees.get(&id) {
+            Some(tree) => tree,
+            None => {
+                parsed = parse_body(scan, &self.definitions[id]);
+                &parsed
+            }
+        };
+        if tree.is_err() || self.unseen.included_code(id).is_some() {
+            return Vec::new();
+        }
+        let mut worst = State::default();
+        note(&mut worst.destroyed, (Object::Any, None), "");
+        self.collecting_returns = Some(BTreeMap::new());
+        let _ = self.run(id, worst);
+        let collected = self.collecting_returns.take().unwrap_or_default();
+        let has_any_fresh = collected
+            .values()
+            .any(|(out, ret)| !out.is_empty() || !ret.is_empty());
+        if !has_any_fresh {
+            return Vec::new();
+        }
+        collected
+            .into_iter()
+            .map(|(value, (out_fresh, ret_fresh))| ReturnEffect {
+                value,
+                out_fresh,
+                ret_fresh,
+            })
+            .collect()
+    }
+
+    /// Track local pointer variables whose address `&p` is only ever taken as
+    /// a direct argument to a read callee that does not escape that parameter.
+    fn extend_out_param_pointers(&mut self) {
+        let ids: Vec<usize> = self.relevant.iter().copied().collect();
+        for id in ids {
+            let definition = &self.definitions[id];
+            let tokens = self.tokens(id);
+            let (open, close) = definition.body;
+            let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
+            let declared = unseen::declarators(tokens, definition.body);
+            let calls = self.calls(id, definition.body);
+            let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+            for (name, _) in &definition.parameters {
+                *count.entry(name).or_default() += 1;
+            }
+            for found in &declared {
+                *count.entry(at(found.name)).or_default() += 1;
+            }
+            let mut adjacent: BTreeMap<&str, usize> = BTreeMap::new();
+            for index in open + 1..close {
+                if is_identifier(at(index))
+                    && !matches!(at(index - 1), "." | "->")
+                    && is_identifier(at(index - 1))
+                    && !matches!(at(index - 1), "return" | "else" | "do" | "case" | "sizeof")
+                {
+                    *adjacent.entry(at(index)).or_default() += 1;
+                }
+            }
+            let mut to_add: Vec<(String, bool, bool)> = Vec::new();
+            for found in &declared {
+                let name = at(found.name);
+                if !found.plain
+                    || !found.pointer
+                    || at(found.name + 1) == "["
+                    || count.get(name) != Some(&1)
+                    || adjacent.get(name).copied().unwrap_or(0) > 1
+                    || self.unseen.macros.contains_key(name)
+                    || self.frames[&id].pointers.contains(name)
+                {
+                    continue;
+                }
+                let mut saw_addr = false;
+                let mut all_safe = true;
+                for index in open + 1..close {
+                    if at(index) != "&" {
+                        continue;
+                    }
+                    let mut var = index + 1;
+                    while at(var) == "(" {
+                        var += 1;
+                    }
+                    if at(var) != name || matches!(at(var + 1), "->" | "." | "[") {
+                        continue;
+                    }
+                    saw_addr = true;
+                    let safe_out_arg = calls.iter().any(|call| {
+                        if call.spawned.is_some() || self.unseen.macros.contains_key(at(call.name))
+                        {
+                            return false;
+                        }
+                        let [callee] = call.callees[..] else {
+                            return false;
+                        };
+                        call.arguments.iter().enumerate().any(|(pos, arg)| {
+                            let (s, e) = uncast(tokens, *arg);
+                            if s != index || s >= e {
+                                return false;
+                            }
+                            let inner = uncast(tokens, (s + 1, e));
+                            inner == (var, var + 1)
+                                && !self
+                                    .escapes_param
+                                    .get(&callee)
+                                    .is_some_and(|set| set.contains(&pos))
+                        })
+                    });
+                    if !safe_out_arg {
+                        all_safe = false;
+                        break;
+                    }
+                }
+                if saw_addr && all_safe {
+                    let words = texts(tokens, found.words);
+                    let stars = (found.words.0..found.name)
+                        .filter(|&i| at(i) == "*")
+                        .count();
+                    to_add.push((name.to_owned(), stars >= 2, words.contains(&"void")));
+                }
+            }
+            if let Some(frame) = self.frames.get_mut(&id) {
+                for (name, double_ptr, is_void) in to_add {
+                    frame.pointers.insert(name.clone());
+                    if double_ptr {
+                        frame.double_pointers.insert(name.clone());
+                    }
+                    if is_void {
+                        frame.untyped.insert(name);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// If `range` is `&target` (behind casts/parens) for a tracked pointer
+/// `target` in `frame.pointers`, return `Some(target)`.
+fn out_arg_target<'a>(
+    tokens: &'a [Token],
+    range: (usize, usize),
+    frame: &Frame,
+) -> Option<&'a str> {
+    let (start, end) = uncast(tokens, range);
+    if start >= end || tokens[start].text != "&" {
+        return None;
+    }
+    let inner = uncast(tokens, (start + 1, end));
+    match texts(tokens, inner).as_slice() {
+        [name] if frame.pointers.contains(*name) => Some(*name),
+        _ => None,
+    }
 }
 
 /// Token index of the variable named in a simple argument (`x`, `&x`, `&x.f`,
@@ -1883,6 +2700,8 @@ pub(super) fn read(
         effects: BTreeMap::new(),
         hidden: BTreeMap::new(),
         makes: BTreeMap::new(),
+        fresh_returns: BTreeMap::new(),
+        collecting_returns: None,
         leaves: None,
         entries: BTreeMap::new(),
         changed: BTreeSet::new(),
@@ -1895,19 +2714,6 @@ pub(super) fn read(
     };
     for id in reader.relevant.clone() {
         let frame = Frame::new(&scans[definitions[id].file], &definitions[id], unseen);
-        let tokens = reader.tokens(id);
-        for call in reader.calls(id, definitions[id].body) {
-            if tables
-                .condvar_calls()
-                .contains(&tokens[call.name].text.as_str())
-                && let Some((Object::Key(key), ..)) = call
-                    .arguments
-                    .first()
-                    .and_then(|range| frame.condvar(tokens, *range))
-            {
-                reader.keys.insert(key);
-            }
-        }
         reader.frames.insert(id, frame);
     }
     let mut work: Vec<usize> = reader.hides.iter().copied().collect();
@@ -1999,6 +2805,23 @@ pub(super) fn read(
                     .filter(|caller| reachable.contains(caller))
                     .copied(),
             );
+        }
+    }
+    reader.extend_out_param_pointers();
+    for id in reader.relevant.clone() {
+        let frame = &reader.frames[&id];
+        let tokens = reader.tokens(id);
+        for call in reader.calls(id, definitions[id].body) {
+            if tables
+                .condvar_calls()
+                .contains(&tokens[call.name].text.as_str())
+                && let Some((Object::Key(key), ..)) = call
+                    .arguments
+                    .first()
+                    .and_then(|range| frame.condvar(tokens, *range))
+            {
+                reader.keys.insert(key);
+            }
         }
     }
     let of = |ids: &BTreeSet<usize>| ids.intersection(&graph.relevant).copied().collect();
