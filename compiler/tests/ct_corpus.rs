@@ -8749,6 +8749,14 @@ fn ct37_retains_sequential_transferred_payload_control() {
 /// the proof plan sets for no case today (`StagePlan::executed(executor, 1,
 /// None)`), so every proof-leg `cfg` is refused. Each arm shown red by mutation
 /// in `docs/reports/fq-59-proof-gated-liveness-check-file-scoped/`.
+///
+/// Card `PROOF-LEG-LIVENESS-HELPER-CFG` extends the same check across the full
+/// transitive closure of helpers, constants, and enclosing inline modules that
+/// the named test reaches (closing the `CTP-4` gap where the test delegates its
+/// work to `ctNN::run()`): no reached helper or constant body may use `cfg` or
+/// `cfg_attr` (no proof leg in the corpus uses a host-neutral `cfg`), and no
+/// reached item or enclosing `mod` may carry `#[cfg_attr(...)]` or a
+/// `#[cfg(...)]` outside the case's recorded proof `host_gate`.
 #[test]
 fn proof_gated_cases_name_a_live_test_that_reads_the_cases_own_fixture() {
     let manifest = load_manifest();
@@ -8910,23 +8918,209 @@ fn proof_leg_liveness_check_admits_and_refuses_the_named_shapes() {
         None,
         "more than once",
     );
+
+    // Card `PROOF-LEG-LIVENESS-HELPER-CFG`: reached helpers, constants, and
+    // enclosing inline modules.
+    //
+    // Positive controls: an unreached sibling helper with `cfg`, a reached
+    // helper/module whose `target_os` scope equals the recorded `host_gate`,
+    // and comments/strings mentioning `cfg` inside a reached helper are all
+    // admitted.
+    let unreached_sibling_cfg = format!(
+        "{module_path}\n#[cfg(unix)]\nfn unrelated() {{ if cfg!(windows) {{ return; }} }}\n"
+    );
+    assert_eq!(admitted(&unreached_sibling_cfg, None), None);
+    let helper_comment_cfg = module_path.replace(
+        "pub fn run() { derive(SRC); }",
+        "pub fn run() {\n        // no cfg!(windows) here\n        let _ = \"#[cfg(unix)]\";\n        derive(SRC);\n    }",
+    );
+    assert_eq!(admitted(&helper_comment_cfg, None), None);
+    let helper_host_scoped = via_helper.replace(
+        "fn artifact()",
+        "#[cfg(target_os = \"linux\")]\nfn artifact()",
+    );
+    assert_eq!(
+        admitted(&helper_host_scoped, Some(&hosts(&["linux"]))),
+        None
+    );
+    let mod_host_scoped =
+        module_path.replace("mod ct99 {", "#[cfg(target_os = \"linux\")]\nmod ct99 {");
+    assert_eq!(admitted(&mod_host_scoped, Some(&hosts(&["linux"]))), None);
+
+    // Mutation refusals on reached helpers, constants, and enclosing modules:
+    // 1. `cfg!(...)` early return inside `ct99::run()` (CTP-4 shape).
+    let run_cfg_macro = module_path.replace(
+        "pub fn run() { derive(SRC); }",
+        "pub fn run() { if cfg!(windows) { return; } derive(SRC); }",
+    );
+    refused(
+        &run_cfg_macro,
+        None,
+        "reached helper `fn ct99::run` uses `cfg`",
+    );
+    // 2. Statement-level `#[cfg(...)]` inside `ct99::run()`.
+    let run_stmt_cfg = module_path.replace(
+        "pub fn run() { derive(SRC); }",
+        "pub fn run() { #[cfg(unix)] derive(SRC); }",
+    );
+    refused(
+        &run_stmt_cfg,
+        None,
+        "reached helper `fn ct99::run` uses `cfg`",
+    );
+    // 3. `#[cfg_attr(...)]` inside `ct99::run()`.
+    let run_stmt_cfg_attr = module_path.replace(
+        "pub fn run() { derive(SRC); }",
+        "pub fn run() { #[cfg_attr(windows, allow(unused))] derive(SRC); }",
+    );
+    refused(
+        &run_stmt_cfg_attr,
+        None,
+        "reached helper `fn ct99::run` uses `cfg_attr`",
+    );
+    // 4. Transitive helper (two levels deep, even after `SRC` already reached
+    //    the fixture): must not short-circuit on reaching `fixture`.
+    let transitive_helper_cfg = module_path.replace(
+        "fn derive(s: &str) {}",
+        "fn derive(s: &str) { if cfg!(windows) { return; } let _ = s; }",
+    );
+    refused(
+        &transitive_helper_cfg,
+        None,
+        "reached helper `fn ct99::derive` uses `cfg`",
+    );
+    // 5. Outer `#[cfg(...)]` on a reached helper (including `pub const fn`).
+    let helper_outer_cfg =
+        via_helper.replace("fn artifact()", "#[cfg(unix)]\npub const fn artifact()");
+    refused(
+        &helper_outer_cfg,
+        None,
+        "reached helper `fn artifact` carries `#[cfg(unix)]`",
+    );
+    // 6. Outer `#[cfg_attr(...)]` on a reached helper.
+    let helper_outer_cfg_attr = via_helper.replace(
+        "fn artifact()",
+        "#[cfg_attr(windows, allow(dead_code))]\nfn artifact()",
+    );
+    refused(
+        &helper_outer_cfg_attr,
+        None,
+        "reached helper `fn artifact` carries `#[cfg_attr(windows,allow(dead_code))]`",
+    );
+    // 7. Outer `#[cfg(target_os = ...)]` on a reached helper with no gate or
+    //    mismatched gate.
+    refused(
+        &helper_host_scoped,
+        None,
+        "reached helper `fn artifact` carries",
+    );
+    refused(
+        &helper_host_scoped,
+        Some(&hosts(&["linux", "macos"])),
+        "reached helper `fn artifact` carries",
+    );
+    // 8. Dual-`#[cfg]` definitions of a called helper alongside a direct
+    //    fixture read.
+    let dual_cfg_helper = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                           #[cfg(unix)]\nfn check(_s: &str) {}\n\
+                           #[cfg(not(unix))]\nfn check(_s: &str) {}\n\
+                           #[test]\nfn leg() { check(SRC); }\n";
+    refused(
+        dual_cfg_helper,
+        None,
+        "reached helper `fn check` carries `#[cfg(unix)]`",
+    );
+    // 9. Outer `#[cfg(...)]` on a reached `const`.
+    let const_outer_cfg = format!("#[cfg(unix)]\n{via_const}");
+    refused(
+        &const_outer_cfg,
+        None,
+        "reached item `SRC` carries `#[cfg(unix)]`",
+    );
+    // 10. `cfg!(...)` inside a reached `const` initializer.
+    let const_body_cfg = "const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n\
+                          const SKIP: bool = cfg!(windows);\n\
+                          #[test]\nfn leg() { if SKIP { return; } run(SRC); }\n";
+    refused(const_body_cfg, None, "reached item `SKIP` uses `cfg`");
+    // 11. Outer `#[cfg(...)]` on an enclosing inline `mod` (direct and nested).
+    refused(&mod_host_scoped, None, "enclosing `mod ct99` carries");
+    let nested_mod_cfg = "#[cfg(unix)]\nmod outer {\n    pub mod ct99 {\n        \
+                          const SRC: &str = include_str!(\"fixtures/ct/CT99/case.qr\");\n        \
+                          pub fn run() { load(SRC); }\n    }\n}\n\
+                          #[test]\nfn leg() { outer::ct99::run(); }\n";
+    refused(
+        nested_mod_cfg,
+        None,
+        "enclosing `mod outer` carries `#[cfg(unix)]`",
+    );
+    // 12. Outer `#[cfg_attr(...)]` on an enclosing inline `mod`.
+    let mod_cfg_attr = module_path.replace(
+        "mod ct99 {",
+        "#[cfg_attr(windows, allow(dead_code))]\nmod ct99 {",
+    );
+    refused(
+        &mod_cfg_attr,
+        None,
+        "enclosing `mod ct99` carries `#[cfg_attr(windows,allow(dead_code))]`",
+    );
+    // 13. Real `ctp4_proof_legs.rs` mutation controls (in-memory, no disk
+    //     mutation): baseline is admitted, and mutating `ct06::run`,
+    //     `ct06::derive_loans_and_release`, or `mod ct06` each turns red.
+    let ctp4_text = fs::read_to_string(repo_root().join("compiler/tests/ctp4_proof_legs.rs"))
+        .expect("ctp4_proof_legs.rs must be readable");
+    let ct06_test = "ct06_artifact_is_the_lean_proved_alias_identity_shape";
+    let ct06_fixture = "include_str!(\"fixtures/ct/CT06/case.qr\")";
+    assert_eq!(
+        proof_leg_liveness_refusal(ct06_test, &ctp4_text, ct06_fixture, None),
+        None
+    );
+    let mutated_run = ctp4_text.replacen(
+        "    pub fn run() {\n        // 1. Derive loans and release directly from CT06's own fixture.",
+        "    pub fn run() {\n        if cfg!(windows) { return; }\n        // 1. Derive loans and release directly from CT06's own fixture.",
+        1,
+    );
+    assert_ne!(mutated_run, ctp4_text);
+    let r = proof_leg_liveness_refusal(ct06_test, &mutated_run, ct06_fixture, None)
+        .expect("mutated ct06::run must be refused");
+    assert!(r.contains("ct06::run") && r.contains("`cfg`"), "{r}");
+    let mutated_helper = ctp4_text.replacen(
+        "    fn derive_loans_and_release(source: &str) -> (Vec<Loan>, (String, u64)) {",
+        "    #[cfg(unix)]\n    fn derive_loans_and_release(source: &str) -> (Vec<Loan>, (String, u64)) {",
+        1,
+    );
+    assert_ne!(mutated_helper, ctp4_text);
+    let r = proof_leg_liveness_refusal(ct06_test, &mutated_helper, ct06_fixture, None)
+        .expect("mutated ct06::derive_loans_and_release must be refused");
+    assert!(
+        r.contains("ct06::derive_loans_and_release") && r.contains("#[cfg(unix)]"),
+        "{r}"
+    );
+    let mutated_mod = ctp4_text.replacen("mod ct06 {", "#[cfg(unix)]\nmod ct06 {", 1);
+    assert_ne!(mutated_mod, ctp4_text);
+    let r = proof_leg_liveness_refusal(ct06_test, &mutated_mod, ct06_fixture, None)
+        .expect("mutated mod ct06 must be refused");
+    assert!(r.contains("mod ct06") && r.contains("#[cfg(unix)]"), "{r}");
 }
 
-/// Card `FQ-59`: `None` when `test` in the Rust source `text` is a live,
-/// host-unconditional (or recorded-host-scoped) `#[test]` whose own body
-/// reaches the `fixture` literal; otherwise the reason it is refused.
+/// Card `FQ-59` + `PROOF-LEG-LIVENESS-HELPER-CFG`: `None` when `test` in the
+/// Rust source `text` is a live, host-unconditional (or recorded-host-scoped)
+/// `#[test]` whose own body reaches the `fixture` literal and neither the test
+/// nor any reached helper, constant, or enclosing inline module uses an
+/// unrecorded `cfg` / `cfg_attr`; otherwise the reason it is refused.
 ///
 /// The parse is lexical and deliberately conservative: comments and literal
 /// contents are masked before any structure is read; the test must be a single
 /// top-level `fn test()` whose own body names no `cfg`; "reaches" follows,
-/// from the test's body, the words that resolve to exactly one item of this
-/// file — in the word's own module, or along a `self`/`super`/`crate`/child
-/// module path, never through an import or a method — a `const` or `static`
-/// whose initializer is examined, or a function it calls (`name(`) whose body
-/// is examined in turn; and it is satisfied only by the literal itself in
-/// code. A shape it cannot read is a refusal, never an admission. A `cfg`
-/// inside a helper the body reaches is not read (follow-up
-/// `PROOF-LEG-LIVENESS-HELPER-CFG`).
+/// from the test's body, the full transitive closure of words that resolve to
+/// items of this file — in the word's own module, or along a
+/// `self`/`super`/`crate`/child module path, never through an import or a
+/// method — a `const` or `static` whose initializer is examined, or a function
+/// it calls (`name(`) whose body is examined in turn. Every reached item and
+/// every enclosing inline `mod` is checked for `#[cfg(...)]` /
+/// `#[cfg_attr(...)]` attributes and for `cfg` / `cfg_attr` inside its body or
+/// initializer. Fixture reachability is satisfied only by the literal itself in
+/// code via unambiguous single-definition items. A shape it cannot read is a
+/// refusal, never an admission.
 fn proof_leg_liveness_refusal(
     test: &str,
     text: &str,
@@ -8978,24 +9172,8 @@ fn proof_leg_liveness_refusal(
              {attributes:?}"
         ));
     }
-    for attribute in &attributes {
-        if attribute.starts_with("#[cfg_attr(") {
-            return Some(format!(
-                "`fn {test}()` carries `{attribute}`, which makes its test-ness host-conditional"
-            ));
-        }
-        if attribute.starts_with("#[cfg(") {
-            let scope = target_os_scope(attribute);
-            let accepted =
-                matches!((&scope, host_gate), (Some(scope), Some(gate)) if scope == gate);
-            if !accepted {
-                return Some(format!(
-                    "`fn {test}()` carries `{attribute}`, which can compile the proof leg out \
-                     while the proof numerator counts it; only a `target_os` scope equal to the \
-                     case's recorded proof `host_gate` ({host_gate:?}) is accepted"
-                ));
-            }
-        }
+    if let Some(refusal) = check_cfg_attributes(&format!("`fn {test}()`"), &attributes, host_gate) {
+        return Some(refusal);
     }
     // A `cfg` inside the test's own body can compile out or return before
     // the leg's work on some host while the attribute block reads clean.
@@ -9010,13 +9188,21 @@ fn proof_leg_liveness_refusal(
             word.name
         ));
     }
-    // Reachability from the test's own body.
+    // Reachability from the test's own body. Traverse the full transitive
+    // closure of reached items so a `cfg` in any reached helper, constant, or
+    // enclosing module is refused even if an earlier branch already reached
+    // `fixture`.
     let mut pending = vec![(Vec::<String>::new(), body.clone())];
     let mut seen: BTreeSet<ItemKey> = BTreeSet::from([(Vec::new(), test.to_owned())]);
+    let mut checked_modules: BTreeSet<Vec<String>> = BTreeSet::new();
+    let mut reached_fixture = false;
     while let Some((module, span)) = pending.pop() {
-        for at in find_all(&code[span.clone()], b"include_str!") {
-            if text[span.start + at..].starts_with(fixture) {
-                return None;
+        if !reached_fixture {
+            for at in find_all(&code[span.clone()], b"include_str!") {
+                if text[span.start + at..].starts_with(fixture) {
+                    reached_fixture = true;
+                    break;
+                }
             }
         }
         for word in identifiers(code, span) {
@@ -9026,21 +9212,148 @@ fn proof_leg_liveness_refusal(
             if seen.contains(&key) {
                 continue;
             }
-            let Some([(kind, at, body)]) = items.get(&key).map(Vec::as_slice) else {
+            let Some(defs) = items.get(&key) else {
                 continue;
             };
-            if *kind == ItemKind::Function && !word.call {
-                continue;
+            match defs.as_slice() {
+                [(kind, at, item_body)] => {
+                    if *kind == ItemKind::Function && !word.call {
+                        continue;
+                    }
+                    if let Some(refusal) = check_reached_item(
+                        text,
+                        code,
+                        &modules,
+                        &mut checked_modules,
+                        &key,
+                        *kind,
+                        *at,
+                        item_body,
+                        host_gate,
+                    ) {
+                        return Some(refusal);
+                    }
+                    pending.push((enclosing_module(&modules, *at), item_body.clone()));
+                    seen.insert(key);
+                }
+                many => {
+                    // Multiple definitions in the same module (e.g. dual-`#[cfg]`
+                    // helpers): never count an ambiguous item as reaching the
+                    // fixture, but inspect every module-level definition matching
+                    // this reference so conditional helpers cannot slip past.
+                    let mut inspected = false;
+                    for (kind, at, item_body) in many {
+                        if *kind == ItemKind::Function && !word.call {
+                            continue;
+                        }
+                        if brace_depth(code, *at) != key.0.len() {
+                            continue;
+                        }
+                        inspected = true;
+                        if let Some(refusal) = check_reached_item(
+                            text,
+                            code,
+                            &modules,
+                            &mut checked_modules,
+                            &key,
+                            *kind,
+                            *at,
+                            item_body,
+                            host_gate,
+                        ) {
+                            return Some(refusal);
+                        }
+                    }
+                    if inspected {
+                        seen.insert(key);
+                    }
+                }
             }
-            pending.push((enclosing_module(&modules, *at), body.clone()));
-            seen.insert(key);
         }
+    }
+    if reached_fixture {
+        return None;
     }
     Some(format!(
         "the body of `fn {test}()` does not reach `{fixture}` (directly, through a `const` it \
          names, or through a helper it calls), so the test it names is not lowering this case's \
          own fixture"
     ))
+}
+
+fn check_cfg_attributes(
+    subject: &str,
+    attributes: &[String],
+    host_gate: Option<&BTreeSet<String>>,
+) -> Option<String> {
+    for attribute in attributes {
+        if attribute.starts_with("#[cfg_attr(") {
+            return Some(format!(
+                "{subject} carries `{attribute}`, which makes it host-conditional"
+            ));
+        }
+        if attribute.starts_with("#[cfg(") {
+            let scope = target_os_scope(attribute);
+            let accepted =
+                matches!((&scope, host_gate), (Some(scope), Some(gate)) if scope == gate);
+            if !accepted {
+                return Some(format!(
+                    "{subject} carries `{attribute}`, which can compile the proof leg out \
+                     while the proof numerator counts it; only a `target_os` scope equal to the \
+                     case's recorded proof `host_gate` ({host_gate:?}) is accepted"
+                ));
+            }
+        }
+    }
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn check_reached_item(
+    text: &str,
+    code: &[u8],
+    modules: &[(Vec<String>, usize, Span)],
+    checked_modules: &mut BTreeSet<Vec<String>>,
+    key: &ItemKey,
+    kind: ItemKind,
+    at: usize,
+    item_body: &Span,
+    host_gate: Option<&BTreeSet<String>>,
+) -> Option<String> {
+    for (mod_path, mod_at, mod_span) in modules {
+        if mod_span.contains(&at) && checked_modules.insert(mod_path.clone()) {
+            let mod_attrs = attributes_before(text, code, *mod_at);
+            let subject = format!("enclosing `mod {}`", mod_path.join("::"));
+            if let Some(refusal) = check_cfg_attributes(&subject, &mod_attrs, host_gate) {
+                return Some(refusal);
+            }
+        }
+    }
+    let item_path = if key.0.is_empty() {
+        key.1.clone()
+    } else {
+        format!("{}::{}", key.0.join("::"), key.1)
+    };
+    let label = match kind {
+        ItemKind::Function => format!("reached helper `fn {item_path}`"),
+        ItemKind::Constant => format!("reached item `{item_path}`"),
+    };
+    let attrs = attributes_before(text, code, at);
+    if let Some(refusal) = check_cfg_attributes(&label, &attrs, host_gate) {
+        return Some(refusal);
+    }
+    if let Some(word) = identifiers(code, item_body.clone())
+        .into_iter()
+        .find(|word| matches!(word.name.as_str(), "cfg" | "cfg_attr"))
+    {
+        let line = text[..word.at].lines().count();
+        return Some(format!(
+            "the body of {label} uses `{}` (line {line}), which can disable the leg's work on \
+             some host while the proof numerator counts it",
+            word.name
+        ));
+    }
+    None
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -9294,10 +9607,10 @@ fn identifiers(code: &[u8], span: Span) -> Vec<Word> {
     out
 }
 
-/// Every inline `mod NAME { … }` of the masked file, as its module path and
-/// the span of its block, outermost first.
-fn module_blocks(code: &[u8], words: &[Word]) -> Vec<(Vec<String>, Span)> {
-    let mut modules: Vec<(Vec<String>, Span)> = Vec::new();
+/// Every inline `mod NAME { … }` of the masked file, as its module path,
+/// keyword offset, and the span of its block, outermost first.
+fn module_blocks(code: &[u8], words: &[Word]) -> Vec<(Vec<String>, usize, Span)> {
+    let mut modules: Vec<(Vec<String>, usize, Span)> = Vec::new();
     for (index, word) in words.iter().enumerate() {
         let Some(name) = words.get(index + 1) else {
             continue;
@@ -9321,18 +9634,18 @@ fn module_blocks(code: &[u8], words: &[Word]) -> Vec<(Vec<String>, Span)> {
         };
         let mut path = enclosing_module(&modules, word.at);
         path.push(name.name.clone());
-        modules.push((path, span));
+        modules.push((path, word.at, span));
     }
     modules
 }
 
 /// The module path of the innermost inline module whose block holds `at`.
-fn enclosing_module(modules: &[(Vec<String>, Span)], at: usize) -> Vec<String> {
+fn enclosing_module(modules: &[(Vec<String>, usize, Span)], at: usize) -> Vec<String> {
     modules
         .iter()
-        .filter(|(_, span)| span.contains(&at))
-        .max_by_key(|(_, span)| span.start)
-        .map(|(path, _)| path.clone())
+        .filter(|(_, _, span)| span.contains(&at))
+        .max_by_key(|(_, _, span)| span.start)
+        .map(|(path, _, _)| path.clone())
         .unwrap_or_default()
 }
 
@@ -9340,7 +9653,7 @@ fn enclosing_module(modules: &[(Vec<String>, Span)], at: usize) -> Vec<String> {
 /// initializer) defined anywhere in the masked file, keyed by its module path
 /// and name; each entry keeps the item keyword's offset so its depth and
 /// attributes can be read.
-fn item_definitions(code: &[u8]) -> (Items, Vec<(Vec<String>, Span)>) {
+fn item_definitions(code: &[u8]) -> (Items, Vec<(Vec<String>, usize, Span)>) {
     let mut items = Items::new();
     let words = identifiers(code, 0..code.len());
     let modules = module_blocks(code, &words);
@@ -9452,8 +9765,9 @@ fn resolve_word(word: &Word, module: &[String]) -> Option<ItemKey> {
 }
 
 /// The outer attributes immediately above the item whose keyword is at
-/// `start`, whitespace removed, read upward over whitespace, masked comments
-/// and a `pub`/`pub(…)` visibility.
+/// `start`, whitespace removed, read upward over whitespace, masked comments,
+/// visibility (`pub`/`pub(…)`), and item qualifiers (`const`/`unsafe`/
+/// `async`/`extern`).
 fn attributes_before(text: &str, code: &[u8], start: usize) -> Vec<String> {
     let mut attributes = Vec::new();
     let mut at = start;
@@ -9463,16 +9777,33 @@ fn attributes_before(text: &str, code: &[u8], start: usize) -> Vec<String> {
         }
         at
     };
-    at = skip_space(at);
-    if code[..at].ends_with(b")") {
-        if let Some(open) = code[..at].iter().rposition(|&b| b == b'(')
-            && skip_space(open) >= 3
-            && code[..skip_space(open)].ends_with(b"pub")
-        {
-            at = skip_space(open) - 3;
+    loop {
+        at = skip_space(at);
+        if code[..at].ends_with(b")") {
+            if let Some(open) = code[..at].iter().rposition(|&b| b == b'(')
+                && skip_space(open) >= 3
+                && code[..skip_space(open)].ends_with(b"pub")
+                && !ident_byte_before(code, skip_space(open) - 3)
+            {
+                at = skip_space(open) - 3;
+                continue;
+            }
+            break;
         }
-    } else if code[..at].ends_with(b"pub") && !ident_byte_before(code, at - 3) {
-        at -= 3;
+        let mut stripped = false;
+        for qualifier in [b"pub".as_slice(), b"const", b"unsafe", b"async", b"extern"] {
+            if at >= qualifier.len()
+                && code[..at].ends_with(qualifier)
+                && !ident_byte_before(code, at - qualifier.len())
+            {
+                at -= qualifier.len();
+                stripped = true;
+                break;
+            }
+        }
+        if !stripped {
+            break;
+        }
     }
     loop {
         at = skip_space(at);
