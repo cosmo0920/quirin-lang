@@ -555,13 +555,56 @@ pub(super) fn assignments(texts: &[&str], range: (usize, usize), name: &str) -> 
         .collect()
 }
 
+/// Card LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS: the positions `name` is stepped
+/// (`name++`, `++name`, `name--`, `--name`) or compound-assigned
+/// (`name += …`, `name <<= …`, etc.) in `range`, without matching members
+/// (`b.name`, `b->name`) or prefix steps of a member (`++name->f`, `++name.f`).
+/// Kept separate from [`assignments`] because `loop_owner_property_keys`
+/// reads an index that is incremented once on purpose.
+pub(super) fn stepped_or_compound_assignments(
+    texts: &[&str],
+    range: (usize, usize),
+    name: &str,
+) -> Vec<usize> {
+    let at = |i: usize| texts.get(i).copied().unwrap_or("");
+    (range.0..=range.1)
+        .filter(|&k| {
+            if texts[k] != name
+                || k.checked_sub(1)
+                    .is_some_and(|prev| matches!(texts[prev], "." | ">"))
+            {
+                return false;
+            }
+            let member_base = at(k + 1) == "." || (at(k + 1) == "-" && at(k + 2) == ">");
+            let pre_step = !member_base
+                && k >= 2
+                && matches!((texts[k - 2], texts[k - 1]), ("+", "+") | ("-", "-"));
+            let post_step = matches!((at(k + 1), at(k + 2)), ("+", "+") | ("-", "-"));
+            let compound = matches!(
+                (at(k + 1), at(k + 2)),
+                ("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^", "=")
+            ) || matches!(
+                (at(k + 1), at(k + 2), at(k + 3)),
+                ("<", "<", "=") | (">", ">", "=")
+            );
+            pre_step || post_step || compound
+        })
+        .collect()
+}
+
+/// Rule 74e: whether the run of `&` tokens ending just before `at` ends in a
+/// single `&` operator (an odd run).
+pub(super) fn ends_in_address(texts: &[&str], at: usize) -> bool {
+    crate::ampersand_runs::ends_in_address(texts, at)
+}
+
 /// Whether `&name` occurs in `range`. Rule 74e: after an odd run of `&`
 /// tokens (`&name`, `p && &name`), never after an even one (`p && name`); the
 /// old reading took only a run of exactly one and missed `p && &name`.
 pub(super) fn address_taken(texts: &[&str], range: (usize, usize), name: &str) -> bool {
     (range.0..=range.1).any(|k| {
         texts[k] == name
-            && crate::ampersand_runs::ends_in_address(texts, k)
+            && ends_in_address(texts, k)
             && !matches!(texts.get(k + 1), Some(&"." | &"-"))
     })
 }
@@ -1082,6 +1125,7 @@ impl StepB<'_> {
             Some(index)
                 if end == start + 1
                     && assignments(&texts, body, parameter).is_empty()
+                    && stepped_or_compound_assignments(&texts, body, parameter).is_empty()
                     && !address_taken(&texts, body, parameter) =>
             {
                 Ok(index)
@@ -1179,7 +1223,10 @@ impl StepB<'_> {
             let [at] = assigned[..] else {
                 return not_tied(format!("the head `{local}` is not assigned once"));
             };
-            if at > start || address_taken(&texts, body, local) || !declared_local(&texts, g, local)
+            if at > start
+                || !stepped_or_compound_assignments(&texts, body, local).is_empty()
+                || address_taken(&texts, body, local)
+                || !declared_local(&texts, g, local)
             {
                 return not_tied(format!("the head `{local}` is not a local read before"));
             }
@@ -1205,7 +1252,10 @@ impl StepB<'_> {
         let [at] = assigned[..] else {
             return not_tied(format!("`{root}` is not assigned once"));
         };
-        if at > read_at || address_taken(&texts, body, &root) {
+        if at > read_at
+            || !stepped_or_compound_assignments(&texts, body, &root).is_empty()
+            || address_taken(&texts, body, &root)
+        {
             return not_tied(format!("`{root}` is not assigned once before the read"));
         }
         let maker = texts[at + 2];
@@ -1710,7 +1760,10 @@ impl StepB<'_> {
         let Some(local) = local else {
             return Err(format!("`{}` returns no context holder", f.name));
         };
-        if !declared_local(&texts, f, local) || address_taken(&texts, body, local) {
+        if !declared_local(&texts, f, local)
+            || !stepped_or_compound_assignments(&texts, body, local).is_empty()
+            || address_taken(&texts, body, local)
+        {
             return Err(format!("`{local}` is not a local of `{}`", f.name));
         }
         let mut made = 0;
@@ -1964,14 +2017,18 @@ impl StepB<'_> {
                         && texts.get(at + 4) == Some(&">")
                         && texts.get(at + 5) == Some(&plugin_field)
                         && texts.get(at + 6) == Some(&";")
+                        && stepped_or_compound_assignments(&texts, body, q).is_empty()
                         && !address_taken(&texts, body, q)
-                        && assignments(&texts, (at, k), first).is_empty())
+                        && assignments(&texts, (at, k), first).is_empty()
+                        && stepped_or_compound_assignments(&texts, (at, k), first).is_empty())
                 };
             // The callback itself, on its own unassigned first parameter.
             let own = site.caller == p
                 && p_definition.first_parameter.as_deref() == Some(first)
-                && assignments(&texts, body, first).is_empty();
-            let stable = assignments(&texts, body, first).len() <= 1;
+                && assignments(&texts, body, first).is_empty()
+                && stepped_or_compound_assignments(&texts, body, first).is_empty();
+            let stable = assignments(&texts, body, first).len() <= 1
+                && stepped_or_compound_assignments(&texts, body, first).is_empty();
             if !((direct && stable) || through_local || own) {
                 return underived(format!(
                     "the dispatch of `{}` at {path}:{line} does not pass the instance whose \
@@ -2045,7 +2102,10 @@ impl StepB<'_> {
                         .iter()
                         .any(|(s, e)| e - s == 1 && texts[*s] == first)
                 });
-                if !passes || !assignments(&texts, definition.body, first).is_empty() {
+                if !passes
+                    || !assignments(&texts, definition.body, first).is_empty()
+                    || !stepped_or_compound_assignments(&texts, definition.body, first).is_empty()
+                {
                     return underived(format!(
                         "`{registration}` does not pass its unassigned first parameter to `{}`",
                         tables.collector_constructor
@@ -2101,5 +2161,34 @@ mod other_adjacency_write_reader_tests {
         assert_eq!(count("{ ( x ) + + ; }"), 1);
         assert_eq!(count("{ g ( & ( x ) ) ; }"), 1);
         assert_eq!(count("{ g ( x ) ; ( x ) - > f = 1 ; }"), 0);
+    }
+}
+
+#[cfg(test)]
+mod plain_step_and_compound_assignment_tests {
+    use super::stepped_or_compound_assignments;
+
+    /// Card LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS: plain steps (`x++`, `++x`,
+    /// `x--`, `--x`) and compound assignments (`x += 1`, `x <<= 1`, …) are
+    /// recorded separately from simple `=` assignments.
+    #[test]
+    fn plain_steps_and_compound_assignments_are_recorded() {
+        let count = |text: &str| {
+            let texts = text.split(' ').collect::<Vec<_>>();
+            stepped_or_compound_assignments(&texts, (1, texts.len() - 1), "x").len()
+        };
+        assert_eq!(count("{ x + + ; }"), 1);
+        assert_eq!(count("{ + + x ; }"), 1);
+        assert_eq!(count("{ x - - ; }"), 1);
+        assert_eq!(count("{ - - x ; }"), 1);
+        assert_eq!(count("{ x + = 1 ; }"), 1);
+        assert_eq!(count("{ x - = 1 ; }"), 1);
+        assert_eq!(count("{ x * = 2 ; }"), 1);
+        assert_eq!(count("{ x < < = 1 ; }"), 1);
+        assert_eq!(count("{ x > > = 1 ; }"), 1);
+        assert_eq!(count("{ x | = 1 ; }"), 1);
+        assert_eq!(count("{ x = 1 ; }"), 0);
+        assert_eq!(count("{ b - > x + + ; b . x + = 1 ; }"), 0);
+        assert_eq!(count("{ + + x - > f ; + + x . f ; }"), 0);
     }
 }

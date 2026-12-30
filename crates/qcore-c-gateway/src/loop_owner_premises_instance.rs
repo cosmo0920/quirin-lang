@@ -71,6 +71,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::loop_owner_instance::{
     address_taken, assignments, call_arguments, loops, ordered_parameters,
+    stepped_or_compound_assignments,
 };
 use super::{CensusReading, Definition, ReadHop, StepB};
 use crate::legacy_c::{is_identifier, tokenize};
@@ -550,6 +551,7 @@ impl StepB<'_> {
         if texts.get(at + 2) != Some(&tables.allocator)
             || texts.get(at + 3) != Some(&"(")
             || depth.get(&at) != Some(&1)
+            || !stepped_or_compound_assignments(&texts, body, config).is_empty()
             || address_taken(&texts, body, config)
         {
             return underived(format!(
@@ -666,6 +668,7 @@ impl StepB<'_> {
                 let local_assigned = assignments(&c_texts, c_body, local);
                 matches!(local_assigned[..], [k] if k + 2 == call
                     && c_texts.get(call + 1..call + 4) == Some(&["(", ")", ";"][..]))
+                    && stepped_or_compound_assignments(&c_texts, c_body, local).is_empty()
                     && !address_taken(&c_texts, c_body, local)
                     && store > call
             }
@@ -682,7 +685,10 @@ impl StepB<'_> {
         let [made] = holder_made[..] else {
             return underived(format!("`{holder}` is not assigned once"));
         };
-        if c_texts.get(made + 2) != Some(&tables.allocator) || made > store {
+        if c_texts.get(made + 2) != Some(&tables.allocator)
+            || made > store
+            || !stepped_or_compound_assignments(&c_texts, c_body, holder).is_empty()
+        {
             return underived(format!(
                 "`{holder}` is not a fresh `{}` allocation before its `{field}` store",
                 tables.allocator
@@ -1084,8 +1090,12 @@ impl StepB<'_> {
                 "`{constructor}`'s `return {instance};` is not its last statement"
             ));
         }
-        if address_taken(&texts, body, instance) {
-            return underived(format!("the address of `{instance}` is taken"));
+        if address_taken(&texts, body, instance)
+            || !stepped_or_compound_assignments(&texts, body, instance).is_empty()
+        {
+            return underived(format!(
+                "the address of `{instance}` is taken or it is stepped"
+            ));
         }
         // `instance` is a local initialised to a null pointer (or not at all)
         // and assigned once from the allocator.
@@ -1116,7 +1126,9 @@ impl StepB<'_> {
             ));
         }
         let config = definition.first_parameter.as_deref().unwrap_or("");
-        if !assignments(&texts, body, config).is_empty() {
+        if !assignments(&texts, body, config).is_empty()
+            || !stepped_or_compound_assignments(&texts, body, config).is_empty()
+        {
             return underived(format!("`{config}` is reassigned"));
         }
         let append = [
@@ -1413,6 +1425,7 @@ impl StepB<'_> {
         }
         let parameter = texts[start];
         if !assignments(&texts, definition.body, parameter).is_empty()
+            || !stepped_or_compound_assignments(&texts, definition.body, parameter).is_empty()
             || address_taken(&texts, definition.body, parameter)
         {
             return SitePremise::Refuted(format!(

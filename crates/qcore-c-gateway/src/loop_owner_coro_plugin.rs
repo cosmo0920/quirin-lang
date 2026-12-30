@@ -65,10 +65,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::loop_owner_instance::{address_taken, assignments, call_arguments, ordered_parameters};
+use super::loop_owner_instance::{
+    address_taken, assignments, call_arguments, ends_in_address, ordered_parameters,
+    stepped_or_compound_assignments,
+};
 use super::{Definition, HopTables, Keyed, StepB};
 use crate::legacy_c::is_identifier;
-use crate::lexical_nested_assignment::member_written_around;
+use crate::lexical_nested_assignment::{member_written_around, postfix_start};
 use crate::typed_dispatch_census::{ArgumentCall, TypedFacts, member_key};
 
 /// A member holding an input coroutine's handle or collector (P-CORO-HANDLE).
@@ -345,6 +348,24 @@ fn assigned_after(texts: &[&str], k: usize) -> bool {
     }
 }
 
+/// Card LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS: whether the member named at
+/// `member` has its address taken (`&b->f`, `&b.f`, `&(b->f)`, `p && &b->f`).
+/// An even run of `&` (`p && b->f`) is a logical AND, not an address.
+fn member_addressed(texts: &[&str], member: usize) -> bool {
+    let (mut start, mut end) = (postfix_start(texts, member), member);
+    if ends_in_address(texts, start) {
+        return true;
+    }
+    while start > 0 && texts[start - 1] == "(" && texts.get(end + 1) == Some(&")") {
+        start -= 1;
+        end += 1;
+        if ends_in_address(texts, start) {
+            return true;
+        }
+    }
+    false
+}
+
 /// The member tokens `B -> F` / `B . F` of `field` on `line` inside `range`.
 fn member_tokens(
     texts: &[&str],
@@ -480,7 +501,8 @@ impl StepB<'_> {
                     && (texts[k - 1] == "." || (texts[k - 1] == ">" && texts[k - 2] == "-"))
                     && (!writes_only
                         || assigned_after(&texts, k + 1)
-                        || member_written_around(&texts, k))
+                        || member_written_around(&texts, k)
+                        || member_addressed(&texts, k))
             });
             if let Some(k) = found {
                 return Some(format!(
@@ -1083,7 +1105,10 @@ impl StepB<'_> {
             let Some(end) = matching_brace(&texts, close + 1) else {
                 return false;
             };
-            close + 1 < k && k < end && assignments(&texts, (close, k), collector).is_empty()
+            close + 1 < k
+                && k < end
+                && assignments(&texts, (close, k), collector).is_empty()
+                && stepped_or_compound_assignments(&texts, (close, k), collector).is_empty()
         })
     }
 
@@ -1113,7 +1138,10 @@ impl StepB<'_> {
         let [a] = assigned[..] else {
             return Err(format!("`{base}` is not assigned exactly once"));
         };
-        if a > w || address_taken(&texts, definition.body, base) {
+        if a > w
+            || !stepped_or_compound_assignments(&texts, definition.body, base).is_empty()
+            || address_taken(&texts, definition.body, base)
+        {
             return Err(format!("`{base}` is not a fresh object at the write"));
         }
         let mut rhs = a + 2;
@@ -1275,6 +1303,7 @@ impl StepB<'_> {
             return Err(format!("`{name}` has no parameter {index}"));
         };
         if !assignments(&texts, definition.body, parameter).is_empty()
+            || !stepped_or_compound_assignments(&texts, definition.body, parameter).is_empty()
             || address_taken(&texts, definition.body, parameter)
         {
             return Err(format!(
@@ -1655,6 +1684,7 @@ impl StepB<'_> {
                     .get(key_argument)
                     .ok_or_else(|| format!("`{setter}` has no key parameter"))?;
                 if !assignments(&texts, definition.body, key).is_empty()
+                    || !stepped_or_compound_assignments(&texts, definition.body, key).is_empty()
                     || address_taken(&texts, definition.body, key)
                 {
                     return Err(format!("`{setter}` reassigns its key parameter `{key}`"));
@@ -1824,7 +1854,10 @@ impl StepB<'_> {
                 "the written instance `{base}` is not assigned exactly once"
             ));
         };
-        if a > w || address_taken(&texts, definition.body, base) {
+        if a > w
+            || !stepped_or_compound_assignments(&texts, definition.body, base).is_empty()
+            || address_taken(&texts, definition.body, base)
+        {
             return Err(format!(
                 "the written instance `{base}` is not created before the write"
             ));
@@ -1905,4 +1938,33 @@ fn matching_brace(texts: &[&str], open: usize) -> Option<usize> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod member_addressed_tests {
+    use super::member_addressed;
+
+    /// Card LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS: `&b->flags` (and parenthesised
+    /// or odd-run `&` spellings) is a possible write in an unread unit;
+    /// `p && b->flags` and `b->flags & mask` are not.
+    #[test]
+    fn member_address_forms_are_detected() {
+        let addressed = |text: &str| {
+            let texts = text.split(' ').collect::<Vec<_>>();
+            let member = texts
+                .iter()
+                .position(|t| *t == "flags")
+                .expect("flags token");
+            member_addressed(&texts, member)
+        };
+        assert!(addressed("{ g ( & b - > flags ) ; }"));
+        assert!(addressed("{ g ( & b . flags ) ; }"));
+        assert!(addressed("{ g ( & ( b - > flags ) ) ; }"));
+        assert!(addressed("{ g ( & ( ( b - > flags ) ) ) ; }"));
+        assert!(addressed("{ g ( & a - > b - > flags ) ; }"));
+        assert!(addressed("{ if ( p & & & b - > flags ) { } }"));
+        assert!(!addressed("{ if ( p & & b - > flags ) { } }"));
+        assert!(!addressed("{ if ( b - > flags & mask ) { } }"));
+        assert!(!addressed("{ if ( ( b - > flags ) & & on ) { } }"));
+    }
 }

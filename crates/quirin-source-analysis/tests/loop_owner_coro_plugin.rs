@@ -745,6 +745,134 @@ fn nc_a_parenthesised_flag_write_in_an_unread_unit_is_not_derived() {
     }
 }
 
+/// Card LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS: plain steps (`x++`, `++x`, `x--`,
+/// `--x`) and compound assignments (`x += 1`, `x -= 1`) on a freshly allocated
+/// instance local must refuse freshness, just like `x = live`.
+#[test]
+fn nc_a_plain_step_or_compound_assignment_makes_no_fresh_instance() {
+    let fresh = flag_write_after("plain-step-pos", "");
+    assert_eq!(premise(&fresh, "immutable threaded flag")[0], "derived");
+    discharged_on_the_owners(&verdicts(&fresh, "in_dummy_collect"));
+    for (name, rebind) in [
+        ("plain-post-inc", "if (live) made++;"),
+        ("plain-pre-inc", "if (live) ++made;"),
+        ("plain-post-dec", "if (live) made--;"),
+        ("plain-pre-dec", "if (live) --made;"),
+        ("plain-add-assign", "if (live) made += 1;"),
+        ("plain-sub-assign", "if (live) made -= 1;"),
+    ] {
+        let census = flag_write_after(name, rebind);
+        not_derived(
+            &census,
+            "immutable threaded flag",
+            "is not created before the write",
+        );
+        unresolved_with(
+            &verdicts(&census, "in_dummy_collect"),
+            "the threaded flag is not derived immutable after start",
+        );
+    }
+}
+
+/// Card LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS: stepping or compound-assigning an
+/// instance parameter in a plugin helper keeps `P-PLUGIN-DIR` underived.
+#[test]
+fn nc_a_plain_step_on_instance_parameter_keeps_the_route() {
+    let run_helper = |name: &str, step: &str| {
+        let helper = format!(
+            "static void helper(struct flb_input_instance *ins, void *config)\n{{\n    {step}\n    flb_input_set_collector_time(ins, in_dummy_collect, 1, 0, config);\n}}\n"
+        );
+        let plugin = format!(
+            "#include \"fluent-bit/flb_input.h\"\nstatic int in_dummy_collect(struct flb_input_instance *ins, void *config, void *context)\n{{\n    flb_input_collector_running(1, ins);\n    flb_io_net_write(0);\n    return 0;\n}}\n{helper}static int in_dummy_init(struct flb_input_instance *ins, void *config, void *data)\n{{\n    helper(ins, config);\n    return 0;\n}}\nstruct flb_input_plugin in_dummy_plugin = {{\n    .name = \"dummy\",\n    .cb_init = in_dummy_init,\n    .flags = 0,\n}};\n"
+        );
+        run(&make_fixture(name, &plugin, &test_file(""), &[]))
+    };
+    let clean = run_helper("param-step-pos", "");
+    assert_eq!(premise(&clean, "P-PLUGIN-DIR")[0], "derived");
+    discharged_on_the_owners(&verdicts(&clean, "in_dummy_collect"));
+    for (name, step) in [
+        ("param-post-inc", "ins++;"),
+        ("param-pre-inc", "++ins;"),
+        ("param-add-assign", "ins += 1;"),
+    ] {
+        let census = run_helper(name, step);
+        not_derived(&census, "P-PLUGIN-DIR", "reassigns its instance parameter");
+    }
+}
+
+/// Card LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS: taking the address of a flag member
+/// (`&b->flags`, `&b->is_threaded`, `&(b->flags)`, `on && &b->flags`) in a unit
+/// Clang could not read must be treated as a possible write (fail-closed),
+/// while `on && b->flags` and `b->flags & on` stay reads.
+#[test]
+fn nc_a_member_address_in_an_unread_unit_is_not_derived() {
+    let census = |name: &str, statement: &str| {
+        let broken = format!(
+            "#include \"fluent-bit/flb_input.h\"\n#include \"absent.h\"\nvoid mutate_int(int *p);\nvoid toggle(struct flb_input_instance *ins, int on)\n{{\n    {statement}\n}}\n"
+        );
+        let fixture = make_fixture(
+            name,
+            &dummy_plugin("", "", ""),
+            &test_file(""),
+            &[("plugins/in_broken/broken.c", &broken)],
+        );
+        let typed = facts_with_failures(&fixture);
+        assert_eq!(typed.failures.len(), 1, "{:#?}", typed.failures);
+        run_typed(&fixture, &typed)
+    };
+    // Positive controls: logical AND and bitwise AND are reads, not addresses.
+    for (name, statement) in [
+        (
+            "unread-addr-pos-land",
+            "if (on && ins->is_threaded && ins->p->flags) return;",
+        ),
+        (
+            "unread-addr-pos-band",
+            "if ((ins->is_threaded & on) || (ins->p->flags & on)) return;",
+        ),
+    ] {
+        let read = census(name, statement);
+        assert_eq!(premise(&read, "immutable threaded flag")[0], "derived");
+        assert_eq!(
+            premise(&read, "P-PLUGIN-DIR descriptor flags")[0],
+            "derived"
+        );
+    }
+    // Negative controls for `&ins->is_threaded`.
+    for (name, statement) in [
+        ("unread-addr-threaded", "mutate_int(&ins->is_threaded);"),
+        (
+            "unread-addr-threaded-paren",
+            "mutate_int(&(ins->is_threaded));",
+        ),
+        (
+            "unread-addr-threaded-odd-amp",
+            "if (on && &ins->is_threaded) return;",
+        ),
+    ] {
+        not_derived(
+            &census(name, statement),
+            "immutable threaded flag",
+            "has no typed reading",
+        );
+    }
+    // Negative controls for `&ins->p->flags`.
+    for (name, statement) in [
+        ("unread-addr-flags", "mutate_int(&ins->p->flags);"),
+        ("unread-addr-flags-paren", "mutate_int(&(ins->p->flags));"),
+        (
+            "unread-addr-flags-odd-amp",
+            "if (on && &ins->p->flags) return;",
+        ),
+    ] {
+        not_derived(
+            &census(name, statement),
+            "P-PLUGIN-DIR descriptor flags",
+            "has no typed reading",
+        );
+    }
+}
+
 /// A plugin registering its collector on another plugin's instance.
 #[test]
 fn nc_a_registration_on_another_plugins_instance_keeps_the_route() {

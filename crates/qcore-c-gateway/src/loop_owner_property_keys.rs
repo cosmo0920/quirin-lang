@@ -84,6 +84,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::StepB;
 use super::loop_owner_instance::{
     NOT_CALLS, address_taken, assignments, call_arguments, declared_local, ordered_parameters,
+    stepped_or_compound_assignments,
 };
 use crate::legacy_c::is_identifier;
 use crate::typed_dispatch_census::{ArgumentCall, literal_call_key};
@@ -580,6 +581,7 @@ impl StepB<'_> {
                 || !is_identifier(local)
                 || !declared_local(&texts, s, local)
                 || assignments(&texts, body, local) != [at]
+                || !stepped_or_compound_assignments(&texts, body, local).is_empty()
                 || address_taken(&texts, body, local)
             {
                 return fail("the key or value is not a local assigned only by its `va_arg`");
@@ -783,18 +785,13 @@ impl StepB<'_> {
                 &[kv, "=", table, "[", "0", "]", ".", key_field, ";"],
             )
             .is_none()
+            || !stepped_or_compound_assignments(&texts, body, kv).is_empty()
             || address_taken(&texts, body, kv)
         {
             return fail("the table key does not start at the table's first element".to_owned());
         }
         let index_assigned = assignments(&texts, body, index);
-        let increments = (body.0..=body.1)
-            .filter(|&i| {
-                texts[i] == index
-                    && ((matches!(texts[i - 1], "+" | "-") && texts[i - 2] == texts[i - 1])
-                        || (matches!(texts[i + 1], "+" | "-") && texts[i + 2] == texts[i + 1]))
-            })
-            .collect::<Vec<_>>();
+        let increments = stepped_or_compound_assignments(&texts, body, index);
         if !matches!(index_assigned[..], [at] if at < w && shape(&texts, at, &[index, "=", "0", ";"]).is_some())
             || increments != [step + 6]
             || address_taken(&texts, body, index)
@@ -815,7 +812,10 @@ impl StepB<'_> {
             return fail("the key's length is not `strnlen(K, N)`".to_owned());
         };
         let key_bound = number(len_slots[0]).ok_or("the key's bound is not a number")?;
-        if len_at >= w || address_taken(&texts, body, len) {
+        if len_at >= w
+            || !stepped_or_compound_assignments(&texts, body, len).is_empty()
+            || address_taken(&texts, body, len)
+        {
             return fail("the key's length is not read before the loop".to_owned());
         }
         let table_bound = self.comparison_shape(p.file, cmp)?;

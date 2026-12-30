@@ -385,7 +385,7 @@ pub(crate) fn unfused<'a>(body: &[&'a str]) -> Vec<&'a str> {
 
 /// The first token of the postfix expression whose last member name stands at
 /// `member`: `b` of `b . a [ i ] - > f`, the `(` of `( b ) - > f`.
-fn postfix_start(body: &[&str], member: usize) -> usize {
+pub(crate) fn postfix_start(body: &[&str], member: usize) -> usize {
     let mut start = member;
     loop {
         let Some(mut at) = start.checked_sub(1) else {

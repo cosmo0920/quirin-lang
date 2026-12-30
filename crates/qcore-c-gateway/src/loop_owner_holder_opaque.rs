@@ -366,8 +366,18 @@ impl StepB<'_> {
                     && texts.get(at + 4) == Some(&">")
                     && texts.get(at + 5) == Some(&plugin_field)
                     && texts.get(at + 6) == Some(&";")
+                    && super::loop_owner_instance::stepped_or_compound_assignments(
+                        &texts, from.body, q,
+                    )
+                    .is_empty()
                     && !super::loop_owner_instance::address_taken(&texts, from.body, q)
-                    && super::loop_owner_instance::assignments(&texts, (at, k), x).is_empty())
+                    && super::loop_owner_instance::assignments(&texts, (at, k), x).is_empty()
+                    && super::loop_owner_instance::stepped_or_compound_assignments(
+                        &texts,
+                        (at, k),
+                        x,
+                    )
+                    .is_empty())
             };
         if !(direct || through_local) {
             return None;
