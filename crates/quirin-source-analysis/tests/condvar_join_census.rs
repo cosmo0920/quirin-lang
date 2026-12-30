@@ -435,10 +435,14 @@ void test_nc8(void)
 }
 
 #[test]
-fn nc2_the_publish_await_join_path_is_admitted() {
+fn nc2_the_await_join_path_is_admitted_and_the_public_signal_is_not() {
     let census = program(&[NC2], r#"    { "nc2", test_nc2 },"#, &[]);
+    // `publish` has external linkage, so code that is not read may call it on
+    // a condvar it destroyed (card CONDVAR-USE-AFTER-UNSEEN-DESTROY).
+    let signal = &sites(&census, "publish", "signal")[0].verdict;
     assert!(
-        sites(&census, "publish", "signal")[0].verdict.admits(),
+        matches!(signal, SyncVerdict::Unresolved { reasons }
+            if reasons.iter().all(|why| why.contains("destroyed already, by an unread caller"))),
         "{:#?}",
         census.sites
     );
@@ -656,7 +660,8 @@ fn the_worker_status_handshake_is_admitted_under_the_derived_single_signal() {
 }
 
 /// A function that is not read and is given the instance may signal or wait on
-/// its condvar from a thread of its own.
+/// its condvar from a thread of its own, or destroy it before the caller waits
+/// (card CONDVAR-USE-AFTER-UNSEEN-DESTROY).
 #[test]
 fn nc_an_unread_call_withholds_the_handshakes_destroy() {
     let census = program(
@@ -674,7 +679,12 @@ fn nc_an_unread_call_withholds_the_handshakes_destroy() {
             "{site:#?}"
         );
     }
-    assert!(sites(&census, "get_status", "wait")[0].verdict.admits());
+    let wait = &sites(&census, "get_status", "wait")[0];
+    assert!(
+        matches!(&wait.verdict, SyncVerdict::Unresolved { reasons }
+            if reasons.iter().any(|why| why.contains("destroyed already"))),
+        "{wait:#?}"
+    );
 }
 
 #[test]

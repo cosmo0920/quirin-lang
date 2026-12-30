@@ -199,13 +199,13 @@ fn an_init_after_a_static_initialiser_is_refused() {
         global,
         "struct box *p = &g; pthread_cond_init(&p->cond, NULL);",
     );
-    assert_eq!(inits(&found, "test_case")[0].0, false);
+    assert!(!inits(&found, "test_case")[0].0);
     // Destroy after static initialiser allows re-init.
     let destroyed = census(
         global,
         "struct box *p = &g; pthread_cond_destroy(&p->cond); pthread_cond_init(&p->cond, NULL);",
     );
-    assert_eq!(inits(&destroyed, "test_case")[0].0, true);
+    assert!(inits(&destroyed, "test_case")[0].0);
     assert_inits(
         &[ADMITTED],
         &[
@@ -316,16 +316,16 @@ fn a_reinit_after_a_failed_init_is_admitted() {
 fn calls_recursion_and_threads_follow_earlier_inits() {
     // Helper called twice without destroy.
     let twice = census("", "struct box b; make(&b); make(&b);");
-    assert_eq!(inits(&twice, "make")[0].0, false);
+    assert!(!inits(&twice, "make")[0].0);
     // Helper then direct init.
     let after_helper = census("", "struct box b; make(&b); INIT");
-    assert_eq!(inits(&after_helper, "test_case")[0].0, false);
+    assert!(!inits(&after_helper, "test_case")[0].0);
     // Direct init then helper.
     let before_helper = census("", "struct box b; INIT make(&b);");
-    assert_eq!(inits(&before_helper, "make")[0].0, false);
+    assert!(!inits(&before_helper, "make")[0].0);
     // Helper, destroy helper, helper again: admitted!
     let with_destroy = census("", "struct box b; make(&b); kill(&b); make(&b);");
-    assert_eq!(inits(&with_destroy, "make")[0].0, true);
+    assert!(inits(&with_destroy, "make")[0].0);
     // Maybe-destroy helper does not destroy on every path.
     let maybe_destroy = census("", "struct box b; INIT maybe_kill(&b); INIT");
     assert_eq!(
@@ -337,29 +337,29 @@ fn calls_recursion_and_threads_follow_earlier_inits() {
     );
     // Maybe-init helper may initialise.
     let maybe_init = census("", "struct box b; maybe_make(&b); INIT");
-    assert_eq!(inits(&maybe_init, "test_case")[0].0, false);
+    assert!(!inits(&maybe_init, "test_case")[0].0);
     // Recursion without destroy.
     let rec_bad = "static void rec(struct box *b) \
                    { pthread_cond_init(&b->cond, NULL); if (b->done) { rec(b); } }\n";
     let found = census(rec_bad, "struct box b; rec(&b);");
-    assert_eq!(inits(&found, "rec")[0].0, false);
+    assert!(!inits(&found, "rec")[0].0);
     // Recursion with destroy before the recursive call.
     let rec_ok = "static void rec(struct box *b) \
                   { pthread_cond_init(&b->cond, NULL); pthread_cond_destroy(&b->cond); \
                     if (b->done) { rec(b); } }\n";
     let found = census(rec_ok, "struct box b; rec(&b);");
-    assert_eq!(inits(&found, "rec")[0].0, true);
+    assert!(inits(&found, "rec")[0].0);
     // Spawned thread initialises after caller already did.
     let worker = "static void w(void *data) { struct box *b = data; make(b); }\n";
     let after_init = census(
         worker,
         "struct box b; INIT mk_utils_worker_spawn(w, &b, &tid);",
     );
-    assert_eq!(inits(&after_init, "make")[0].0, false);
+    assert!(!inits(&after_init, "make")[0].0);
     // Spawned thread may initialise concurrently with caller's init.
     let before_init = census(
         worker,
         "struct box b; mk_utils_worker_spawn(w, &b, &tid); INIT",
     );
-    assert_eq!(inits(&before_init, "test_case")[0].0, false);
+    assert!(!inits(&before_init, "test_case")[0].0);
 }

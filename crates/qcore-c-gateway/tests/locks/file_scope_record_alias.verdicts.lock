@@ -1038,8 +1038,33 @@
         "unknown_alias:q"
       ],
       "entry": "w",
+      "input_rewritten_under": "5f",
+      "rule_citation": null,
+      "source_sha256": "2f46e5e5ae8b03515a18686591d261bab024fad232207dabff0a53f493186603",
+      "verdict": "Unknown"
+    },
+    "a_file_scope_type_that_is_not_read_is_not_unrelated#03": {
+      "contracts": "file_scope_record_alias",
+      "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
+      "diagnostics": [
+        "unknown_alias:g/q",
+        "unknown_alias:q"
+      ],
+      "entry": "w",
       "rule_citation": null,
       "source_sha256": "6a6000c5a6a241db92dffbace770ecc1b77847bd3e2826895c11a17763385f91",
+      "verdict": "Unknown"
+    },
+    "a_file_scope_type_that_is_not_read_is_not_unrelated#04": {
+      "contracts": "file_scope_record_alias",
+      "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
+      "diagnostics": [
+        "unknown_alias:g/q",
+        "unknown_alias:q"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "765e986bb2ea526af718dd36447fe3c458e8bd98f947d85b8e2fb929ae6797b2",
       "verdict": "Unknown"
     },
     "a_read_that_may_follow_the_release_is_refused#01": {
@@ -1445,7 +1470,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "2f46e5e5ae8b03515a18686591d261bab024fad232207dabff0a53f493186603",
+      "source_sha256": "14442895f2d86d1e0645c47d046c4944a73db72930090c75d2effdf0037899c0",
       "verdict": "Safe"
     },
     "an_unrelated_or_earlier_file_scope_read_keeps_its_answer#09": {
@@ -1535,7 +1560,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "765e986bb2ea526af718dd36447fe3c458e8bd98f947d85b8e2fb929ae6797b2",
+      "source_sha256": "9f4c260bcb7fd039013f2aff6ab5d5091376315a9c2def4c86f0620dc9d52b3f",
       "verdict": "Safe"
     },
     "an_unrelated_or_earlier_file_scope_read_keeps_its_answer#19": {

@@ -63,10 +63,14 @@ const DEDICATED_CLAUSE_HEADS: &[&str] = &[
     "resource_hypothesis",
     "resource_guarded_symbol_v1",
     "resource_guarded_document_v1",
+    "resource_guarded_decomposition_v1",
     "resource_lifecycle_v1",
     "resource_premise_flow_v1",
     "resource_library_version",
 ];
+
+/// Clause heads whose arguments may be value sets.
+const SET_CLAUSE_HEADS: &[&str] = &["result_set", "written_set"];
 
 /// Returns true if `word` is a recognized single-word QCore effect capability.
 #[must_use]
@@ -399,6 +403,10 @@ impl<'a> ClauseExprParser<'a> {
 
     fn parse_whole(&mut self) -> Result<(), SourceDiagnostic> {
         self.parse_expr()?;
+        // The default arm of a set of `when` clauses ends in `otherwise`.
+        if self.cursor + 1 == self.tokens.len() && self.peek_word("otherwise") {
+            self.cursor += 1;
+        }
         if let Some(extra) = self.peek() {
             return Err(refusal(
                 extra.span,
@@ -411,8 +419,16 @@ impl<'a> ClauseExprParser<'a> {
     fn parse_expr(&mut self) -> Result<(), SourceDiagnostic> {
         self.parse_or()?;
         while self.peek_word("when") || self.peek_word("where") {
+            let qualifier = self.peek_word("where");
             self.cursor += 1;
-            self.parse_or()?;
+            if !qualifier {
+                self.skip_typed_subject();
+            }
+            if qualifier && self.peek_word("quant") {
+                self.parse_quant_qualifier()?;
+            } else {
+                self.parse_or()?;
+            }
         }
         Ok(())
     }
@@ -497,7 +513,11 @@ impl<'a> ClauseExprParser<'a> {
     }
 
     fn parse_postfix(&mut self) -> Result<(), SourceDiagnostic> {
+        let set = SET_CLAUSE_HEADS.iter().any(|head| self.peek_word(head));
         self.parse_primary()?;
+        if set && self.peek_symbol(Symbol::LeftParen) {
+            return self.parse_set_arguments();
+        }
         loop {
             if self.peek_symbol(Symbol::Dot) || self.peek_symbol(Symbol::ColonColon) {
                 self.cursor += 1;
@@ -539,6 +559,107 @@ impl<'a> ClauseExprParser<'a> {
                 break;
             }
         }
+        Ok(())
+    }
+
+    /// The parenthesised arguments of a [`SET_CLAUSE_HEADS`] clause: intervals
+    /// `[LO, HI]` and single values joined by `|`, `&` and `^`. The operators
+    /// and the interval are read here only; in any other clause they stay
+    /// refused.
+    fn parse_set_arguments(&mut self) -> Result<(), SourceDiagnostic> {
+        self.cursor += 1;
+        self.parse_set()?;
+        while self.peek_symbol(Symbol::Comma) {
+            self.cursor += 1;
+            self.parse_set()?;
+        }
+        if !self.peek_symbol(Symbol::RightParen) {
+            return Err(self.error_here("expected `)` to close a set clause"));
+        }
+        self.cursor += 1;
+        Ok(())
+    }
+
+    fn parse_set(&mut self) -> Result<(), SourceDiagnostic> {
+        self.parse_set_item()?;
+        while self.peek_symbol(Symbol::Pipe)
+            || self.peek_symbol(Symbol::Ampersand)
+            || self.peek_symbol(Symbol::Caret)
+        {
+            self.cursor += 1;
+            self.parse_set_item()?;
+        }
+        Ok(())
+    }
+
+    fn parse_set_item(&mut self) -> Result<(), SourceDiagnostic> {
+        if self.peek_symbol(Symbol::LeftParen) {
+            self.cursor += 1;
+            self.parse_set()?;
+            if !self.peek_symbol(Symbol::RightParen) {
+                return Err(self.error_here("expected `)` to close a parenthesized set"));
+            }
+            self.cursor += 1;
+            return Ok(());
+        }
+        if self.peek_symbol(Symbol::LeftBracket) {
+            self.cursor += 1;
+            self.parse_add()?;
+            if !self.peek_symbol(Symbol::Comma) {
+                return Err(self.error_here("expected `,` between the bounds of an interval"));
+            }
+            self.cursor += 1;
+            self.parse_add()?;
+            if !self.peek_symbol(Symbol::RightBracket) {
+                return Err(self.error_here("expected `]` to close an interval"));
+            }
+            self.cursor += 1;
+            return Ok(());
+        }
+        self.parse_add()
+    }
+
+    /// The subject `#NAME:` of a guard that reads a field of the record a
+    /// parameter points at (`when #data: mk_event.fd == #r_fd`).
+    fn skip_typed_subject(&mut self) {
+        let subject = [
+            |kind: &TokenKind| matches!(kind, TokenKind::Symbol(Symbol::Hash)),
+            |kind: &TokenKind| matches!(kind, TokenKind::Word(_)),
+            |kind: &TokenKind| matches!(kind, TokenKind::Symbol(Symbol::Colon)),
+        ];
+        let rest = &self.tokens[self.cursor..];
+        if rest.len() > subject.len() && subject.iter().zip(rest).all(|(is, token)| is(&token.kind))
+        {
+            self.cursor += subject.len();
+        }
+    }
+
+    /// The qualifier `quant #WORD [[WORD]]` after `where`
+    /// (`where quant #scope [[stable]]`).
+    fn parse_quant_qualifier(&mut self) -> Result<(), SourceDiagnostic> {
+        self.cursor += 1;
+        self.expect_qualifier_symbol(Symbol::Hash)?;
+        self.expect_qualifier_word()?;
+        self.expect_qualifier_symbol(Symbol::LeftBracket)?;
+        self.expect_qualifier_symbol(Symbol::LeftBracket)?;
+        self.expect_qualifier_word()?;
+        self.expect_qualifier_symbol(Symbol::RightBracket)?;
+        self.expect_qualifier_symbol(Symbol::RightBracket)
+    }
+
+    fn expect_qualifier_symbol(&mut self, symbol: Symbol) -> Result<(), SourceDiagnostic> {
+        if !self.peek_symbol(symbol) {
+            return Err(self.error_here("expected `quant #NAME [[VALUE]]` after `where`"));
+        }
+        self.cursor += 1;
+        Ok(())
+    }
+
+    fn expect_qualifier_word(&mut self) -> Result<(), SourceDiagnostic> {
+        if !matches!(self.peek().map(|t| &t.kind), Some(TokenKind::Word(_))) {
+            return Err(self.error_here("expected `quant #NAME [[VALUE]]` after `where`"));
+        }
+        self.cursor += 1;
         Ok(())
     }
 

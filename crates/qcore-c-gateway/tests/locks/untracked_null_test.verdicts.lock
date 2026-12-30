@@ -75,7 +75,6 @@
       "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
       "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
       "diagnostics": [
-        "UnknownAlias { variable: \"o/t\" }",
         "UnknownAlias { variable: \"r\" }"
       ],
       "entry": "subject",
@@ -172,7 +171,6 @@
       "diagnostics": [
         "UnknownAlias { variable: \"r\" }",
         "UnknownAlias { variable: \"r/c\" }",
-        "UnknownAlias { variable: \"r/t\" }",
         "UnknownAlias { variable: \"t\" }",
         "UnknownAlias { variable: \"t/c\" }",
         "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
@@ -277,7 +275,7 @@
       "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
       "diagnostics": [],
       "entry": "subject",
-      "rule_citation": "CG10-UNTRACKED-ALIAS-RETURN",
+      "rule_citation": "QCore.UntrackedNullTest",
       "source_sha256": "fadf8c6046e7cc46ec6a7e8ddac84a31dd74435c9b46751656ec1fb8360b76dd",
       "verdict": "Safe"
     },

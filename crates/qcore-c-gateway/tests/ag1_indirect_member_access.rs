@@ -247,15 +247,26 @@ fn an_alias_that_does_not_name_one_struct_keeps_the_refusal() {
         return;
     }
     // Two declarations of the alias naming different structs cannot compile;
-    // an alias of a union and an alias of a pointer type are the near-misses.
+    // an alias of a union and an alias of a pointer to one are the near-misses.
     assert_gate_refusal(
         "union_new",
         "typedef union u_s { int id; char *host; } u_t;\nu_t *union_new(const char *host) {\n  u_t *ret = calloc(1, sizeof(*ret));\n  if (ret == NULL) return NULL;\n  ret->host = strdup(host);\n  return ret;\n}",
     );
     assert_gate_refusal(
-        "pointer_alias",
-        "struct p_s { int id; char *host; };\ntypedef struct p_s *p_t;\np_t pointer_alias(const char *host) {\n  p_t ret = calloc(1, sizeof(struct p_s));\n  if (ret == NULL) return NULL;\n  ret->host = strdup(host);\n  return ret;\n}",
+        "union_pointer_alias",
+        "union u_s { int id; char *host; };\ntypedef union u_s *u_p;\nu_p union_pointer_alias(const char *host) {\n  u_p ret = calloc(1, sizeof(union u_s));\n  if (ret == NULL) return NULL;\n  ret->host = strdup(host);\n  return ret;\n}",
     );
+    // Deliberate pin update, card K4-TYPEDEF-POINTER-LOCAL-ELEMENT (rule
+    // 68a): a local declared `p_t ret` is read as `struct p_s *ret`, so both
+    // spellings have one answer.
+    for spelled in ["p_t", "struct p_s *"] {
+        assert_safe(
+            "pointer_alias",
+            &format!(
+                "struct p_s {{ int id; char *host; }};\ntypedef struct p_s *p_t;\np_t pointer_alias(const char *host) {{\n  {spelled} ret = calloc(1, sizeof(struct p_s));\n  if (ret == NULL) return NULL;\n  ret->host = strdup(host);\n  return ret;\n}}"
+            ),
+        );
+    }
     // Two declarators in one declaration. Deliberate pin update, card
     // LATER-DECLARATOR-INITIALISER-UNREAD (rule 74k): the declaration was
     // refused by the access gate (its `* spare` read as a dereference); it is

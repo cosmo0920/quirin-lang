@@ -123,6 +123,10 @@ pub(crate) fn decide(facts: Facts) -> Decision {
 pub(crate) struct ReturnFacts {
     /// Rule 77a's five state facts for the local entering the `return`.
     pub(crate) base: Facts,
+    /// Every write of the local is a load of a member or element, a null
+    /// pointer constant, a literal or a copy of another such local
+    /// ([`crate::borrowed_path_local::loads_only`]).
+    pub(crate) loaded: bool,
     /// Whether the function's contract in force claims an owned-return custody
     /// result (`Owned`, `Removed`, `Reallocated`, or `ArenaOrOwned`).
     pub(crate) owned_return_contract: bool,
@@ -136,6 +140,10 @@ pub(crate) enum ReturnDecision {
     Decided,
     /// One of rule 77a's five premises failed.
     Base(Decision),
+    /// Some write is no load: an interior address (rule 5j), pointer
+    /// arithmetic, a call's result, or a load rooted at a static or
+    /// thread-local object (rule 54).
+    NotLoaded,
     /// The function has an owned-return custody contract: an untracked alias
     /// cannot satisfy an owned-return obligation.
     OwnedReturnContract,
@@ -146,7 +154,9 @@ pub(crate) enum ReturnDecision {
 pub(crate) fn decide_return(facts: ReturnFacts) -> ReturnDecision {
     match decide(facts.base) {
         Decision::Decided => {
-            if facts.owned_return_contract {
+            if !facts.loaded {
+                ReturnDecision::NotLoaded
+            } else if facts.owned_return_contract {
                 ReturnDecision::OwnedReturnContract
             } else {
                 ReturnDecision::Decided
@@ -187,13 +197,13 @@ mod tests {
         }
     }
 
-    /// Exhaustive check of all 64 combinations of `ReturnFacts`: decided
-    /// exactly when all five rule 77a premises hold and the function has no
-    /// owned-return custody contract.
+    /// Exhaustive check of all 128 combinations of `ReturnFacts`: decided
+    /// exactly when all five rule 77a premises hold, the local holds only
+    /// loads and the function has no owned-return custody contract.
     #[test]
     fn return_decision_holds_exhaustively() {
         let mut decided_count = 0usize;
-        for bits in 0u8..64 {
+        for bits in 0u8..128 {
             let base = Facts {
                 eligible: (bits & 1) != 0,
                 target_free: (bits & 2) != 0,
@@ -202,8 +212,10 @@ mod tests {
                 tracks: (bits & 16) != 0,
             };
             let owned_return_contract = (bits & 32) != 0;
+            let loaded = (bits & 64) != 0;
             let answer = decide_return(ReturnFacts {
                 base,
+                loaded,
                 owned_return_contract,
             });
             let expected_decided = base.eligible
@@ -211,13 +223,18 @@ mod tests {
                 && !base.rooted
                 && !base.path_refused
                 && !base.tracks
+                && loaded
                 && !owned_return_contract;
             assert_eq!(answer == ReturnDecision::Decided, expected_decided);
             if expected_decided {
                 decided_count += 1;
             }
-            if owned_return_contract && decide(base) == Decision::Decided {
-                assert_eq!(answer, ReturnDecision::OwnedReturnContract);
+            if decide(base) == Decision::Decided {
+                if !loaded {
+                    assert_eq!(answer, ReturnDecision::NotLoaded);
+                } else if owned_return_contract {
+                    assert_eq!(answer, ReturnDecision::OwnedReturnContract);
+                }
             }
         }
         assert_eq!(decided_count, 1);

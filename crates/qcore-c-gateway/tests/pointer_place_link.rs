@@ -15,6 +15,9 @@
 //! Integration tests for card **CROSS-MODULE-POINTER-LINK**
 //! (`qcore_c_gateway::pointer_place_link`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeSet;
 
 use qcore_c_gateway::pointer_place_identity::{
@@ -23,8 +26,8 @@ use qcore_c_gateway::pointer_place_identity::{
     match_record_field_place,
 };
 use qcore_c_gateway::pointer_place_link::{
-    LinkPointerPlaceConfig, PointerPlaceLinkRefusal, is_general_purpose_record, link_pointer_place,
-    link_pointer_place_opt, link_pointer_places,
+    LinkPointerPlaceConfig, PointerPlaceLinkDecision, PointerPlaceLinkRefusal,
+    is_general_purpose_record, link_pointer_place_opt, link_pointer_places,
 };
 use qcore_c_gateway::pointer_place_summary::{
     GuardContext, PlaceUseKind, PlaceUseSite, SummaryOpenCause, ThreadContext,
@@ -34,6 +37,26 @@ use qcore_schemas::verdict::Verdict;
 
 const TARGET: &str = "x86_64-unknown-linux-gnu";
 const CONFIG_ID: &str = "cfg-default";
+
+/// Links the place, and reports the case to the lock replay.
+fn link_pointer_place(
+    config: &LinkPointerPlaceConfig,
+    place: &PointerPlaceIdentity,
+    summaries: &[UnitPointerPlaceSummary],
+) -> PointerPlaceLinkDecision {
+    let decision =
+        qcore_c_gateway::pointer_place_link::link_pointer_place(config, place, summaries);
+    verdict_lock::record_running_case(
+        &format!("{config:#?}\n{place:#?}\n{summaries:#?}"),
+        &format!("{:?}", decision.verdict),
+        decision
+            .refusal()
+            .map(|refusal| format!("{refusal:?}"))
+            .into_iter()
+            .collect(),
+    );
+    decision
+}
 
 fn make_record_place(record_tag: &str, field_name: &str) -> PointerPlaceIdentity {
     let mut layouts = UnitRecordLayouts::new();
@@ -646,4 +669,63 @@ fn monotonicity_adding_unit_never_promotes_unknown_to_safe() {
             assert_ne!(after.verdict, Verdict::Unsafe);
         }
     }
+}
+
+/// Every case above, replayed and pinned by `locks/pointer_place_link.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(true) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "pointer_place_link",
+        "place",
+        "none",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "opt_in_off_is_byte_identical_noop",
+                opt_in_off_is_byte_identical_noop as fn(),
+            ),
+            (
+                "single_owner_with_cross_unit_readers_discharges_safe",
+                single_owner_with_cross_unit_readers_discharges_safe as fn(),
+            ),
+            (
+                "single_owner_with_guarded_worker_readers_discharges_safe",
+                single_owner_with_guarded_worker_readers_discharges_safe as fn(),
+            ),
+            (
+                "open_unit_and_unit_wide_open_stay_unknown",
+                open_unit_and_unit_wide_open_stay_unknown as fn(),
+            ),
+            (
+                "missing_unit_stays_unknown",
+                missing_unit_stays_unknown as fn(),
+            ),
+            (
+                "runtime_plugin_stays_unknown",
+                runtime_plugin_stays_unknown as fn(),
+            ),
+            (
+                "general_purpose_records_refused_fail_closed",
+                general_purpose_records_refused_fail_closed as fn(),
+            ),
+            (
+                "cross_unit_conflicting_release_and_store_stay_unknown_never_unsafe",
+                cross_unit_conflicting_release_and_store_stay_unknown_never_unsafe as fn(),
+            ),
+            (
+                "digest_tamper_escape_global_and_unguarded_worker_stay_unknown",
+                digest_tamper_escape_global_and_unguarded_worker_stay_unknown as fn(),
+            ),
+            (
+                "monotonicity_adding_unit_never_promotes_unknown_to_safe",
+                monotonicity_adding_unit_never_promotes_unknown_to_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/pointer_place_link.verdicts.lock"));
 }

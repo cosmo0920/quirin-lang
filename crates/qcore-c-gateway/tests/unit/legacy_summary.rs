@@ -1569,7 +1569,7 @@ fn forwarded_outputs_keep_nullability_and_dont_invent_unresolved_handback() {
     let Some((status, param0)) = read(source, |source| {
         (
             analyze(source, modules).status,
-            summary_in(source, modules, "fill").parameters[0].clone(),
+            summary_in(source, modules, "fill").parameters[0],
         )
     }) else {
         return;
@@ -1786,7 +1786,7 @@ fn immutable_out_aliases_compose_and_preserve_nullable_exit_checks() {
     let (status, param0) = read(source, |source| {
         (
             analyze(source, modules).status,
-            summary_in(source, modules, "fill").parameters[0].clone(),
+            summary_in(source, modules, "fill").parameters[0],
         )
     })
     .unwrap();

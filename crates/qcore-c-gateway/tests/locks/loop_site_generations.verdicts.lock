@@ -1,0 +1,304 @@
+{
+  "cases": {
+    "a_descriptor_acquisition_in_a_loop#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "94732bfe9ef09dc958d87f7e39d33ca60ac9e46057e0230aff8755aee46fd5c0",
+      "verdict": "Safe"
+    },
+    "a_descriptor_acquisition_in_a_loop#02": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b6f0956adf74bffa701c78d6203122dd5ab9c7b4f702e7455d93ad3191df0f88",
+      "verdict": "Unsafe"
+    },
+    "a_generation_released_in_its_iteration_stays_safe#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "979b3b97ae0928772b8643935b61b9caa75e760eec2cf194a6fdaaa5371e880f",
+      "verdict": "Safe"
+    },
+    "a_generation_released_in_its_iteration_stays_safe#02": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6b3f5a2cced0ed2021a6eca30ac0984c19597726ff657c6afa20ed52a7dcfbd3",
+      "verdict": "Safe"
+    },
+    "a_generation_released_in_its_iteration_stays_safe#03": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "808160873ec53b025e856dfa17b512f17dfabdb0fbb40992333fd8c0a1ef9650",
+      "verdict": "Safe"
+    },
+    "a_reallocation_in_a_loop#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ab8788394eca8b85cf52dee4dac85bd377b2d8fa424043d4d7b60362686ba6a3",
+      "verdict": "Safe"
+    },
+    "a_reallocation_in_a_loop#02": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"q\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6322073036fa3c4b6cc197bc065ac6d59fd1a1b84a1cc251b9094cb5b0369c12",
+      "verdict": "Unknown"
+    },
+    "a_release_after_the_loop_reports_the_earlier_generations#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ba54840c60ab4a76de3929ebe6c535627db2bd20f9c60ba4ef672d5966d55444",
+      "verdict": "Unsafe"
+    },
+    "an_out_parameter_acquisition_in_a_loop#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2b2bb684e818e8f4930e814bf62935781b5caff7388962f0ff45c7b547d42158",
+      "verdict": "Safe"
+    },
+    "an_out_parameter_acquisition_in_a_loop#02": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e47132529336fb7994952b5e693485b3361d89d9b134224e4f5e9bf7410e3370",
+      "verdict": "Unsafe"
+    },
+    "the_condition_form_is_split_on_a_cycle#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea25c77fb433bffa6ec6bb281390bc82d7d6500389671db8ba6fd9f2219c6337",
+      "verdict": "Safe"
+    },
+    "the_condition_form_is_split_on_a_cycle#02": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "97cab0e5bd214a3f76c2ef2a2eeb57a05f42ed2243d84e91168196ceddd0b46c",
+      "verdict": "Unsafe"
+    },
+    "the_condition_form_is_split_on_a_cycle#03": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5a663ee95f91a0f865f10ab0482defb823be23334dc008ab5ae0c3262cac2139",
+      "verdict": "Unsafe"
+    },
+    "the_condition_form_is_split_on_a_cycle#04": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7b61917a3477acd4bd74774a2b22b3bf85217d1e3d641f2bb68aa54921234513",
+      "verdict": "Safe"
+    },
+    "the_condition_form_is_split_on_a_cycle#05": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b7dd3f35d4bb46cbf92821fac35d16e9a10436561388ac134771edab536a31a5",
+      "verdict": "Safe"
+    },
+    "the_condition_form_is_split_on_a_cycle#06": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9aec4d835fd5179539f1918a42b7aeeedfb1d1fd6c0e5c60878dcebb260a8d7e",
+      "verdict": "Unsafe"
+    },
+    "the_condition_form_is_split_on_a_cycle#07": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d8a8b83c90ae59c9929dbb92a369eb736448eb9f6033c619fccfe2c3c50c7449",
+      "verdict": "Unsafe"
+    },
+    "the_field_link_join_sibling_stays_fixed#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Unsupported { description: \"release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3dab62089e9e22fd9bb3536722a303fab31453d2f735a9e70414efc164d8310f",
+      "verdict": "Unknown"
+    },
+    "the_field_link_join_sibling_stays_fixed#02": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Unsupported { description: \"release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2aacdef19791166abaad5c97df7a79a22946c3f31a8e15308313f8c247635fa7",
+      "verdict": "Unknown"
+    },
+    "the_field_link_join_sibling_stays_fixed#03": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Unsupported { description: \"release of `b` through `k_drop` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5d7e52253d9a19242c00932d0989e5b49f46cae33b0e16b6d8024f63b994466c",
+      "verdict": "Unknown"
+    },
+    "the_field_link_join_sibling_stays_fixed#04": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 1 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6f52d4d7329969cc5a4872d49900c9e02c853a71a6bcdf968c3889756add0030",
+      "verdict": "Unsafe"
+    },
+    "the_field_link_join_sibling_stays_fixed#05": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 1 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "545c1facf217d8c097ea4ad8d3bf06447afc4244cbe62aaa4d9744e4c42cee14",
+      "verdict": "Unsafe"
+    },
+    "the_field_link_join_sibling_stays_fixed#06": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 1 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f8a311ad96daf28111818e3216cdda567b5a422bae5a4b8167bb35c4faab6b77",
+      "verdict": "Unsafe"
+    },
+    "the_pinned_shapes_decide_as_the_model#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "80957bfaa49e1402197a1a5bc6ef5adf532772203b07246f7b84c9372685c650",
+      "verdict": "Unsafe"
+    },
+    "the_pinned_shapes_decide_as_the_model#02": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6ed9dcf9e71f48fcac9795801f2d19e738c32425502a5afc04bb536b6daa8c5d",
+      "verdict": "Unsafe"
+    },
+    "the_pinned_shapes_decide_as_the_model#03": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "56a0f070a33a0b606cee74a79b56a4becfd164b4b62178e254e36867a78af537",
+      "verdict": "Safe"
+    },
+    "the_pinned_shapes_decide_as_the_model#04": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "749ace605b9c7e9f12e385af9930e96ea76e0b35331089fdf8d29a925673b883",
+      "verdict": "Unsafe"
+    },
+    "the_previous_generation_is_released_precisely#01": {
+      "contracts": "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+      "contracts_sha256": "8d92907a3d70d4e7f4540388e5cfa0810167bc29fff294d367dc1ca17e1b399b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a73f965fe7af26f53262b13c8f68e58c337258e8a732766fbc44e08e2f516cb1",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "loop_site_generations"
+}

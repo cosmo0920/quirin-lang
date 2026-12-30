@@ -1,0 +1,105 @@
+{
+  "cases": {
+    "double_release_before_refused_hand_on_of_widened_binding_stays_unsafe#01": {
+      "contracts": "refused_hand_on_widened_binding",
+      "contracts_sha256": "3e9ebc459a88ad738d73454184ff9705a96213f98c317b3e2cc17c0546ae7632",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 6 }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"call to uncontracted function `unknown_sink`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "593c66159604ab32f38e75e140577293a82292c8653f0d03b5e0664e803a8d8e",
+      "verdict": "Unsafe"
+    },
+    "known_binding_handed_to_refused_call_keeps_other_live_leak#01": {
+      "contracts": "refused_hand_on_widened_binding",
+      "contracts_sha256": "3e9ebc459a88ad738d73454184ff9705a96213f98c317b3e2cc17c0546ae7632",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }",
+        "Unsupported { description: \"call to uncontracted function `unknown_sink`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e47c6fb2b0db4be87f695c14ae3d2332ab06f3fac3edd3acbf958959ad4d4480",
+      "verdict": "Unsafe"
+    },
+    "leak_acquired_after_refused_hand_on_of_widened_binding_stays_unsafe#01": {
+      "contracts": "refused_hand_on_widened_binding",
+      "contracts_sha256": "3e9ebc459a88ad738d73454184ff9705a96213f98c317b3e2cc17c0546ae7632",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"call to uncontracted function `unknown_sink`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c2429d9250f792c69dd02562b8fffcfca65b605a6a927137229b5084e89e6fe0",
+      "verdict": "Unsafe"
+    },
+    "widened_binding_handed_to_refused_b08_owner_store_is_unknown#01": {
+      "contracts": "refused_hand_on_widened_binding",
+      "contracts_sha256": "3e9ebc459a88ad738d73454184ff9705a96213f98c317b3e2cc17c0546ae7632",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1b339eee473dd67c34d00eebf0b7150a9c23ce7fd303c3b72210475674edd58d",
+      "verdict": "Unknown"
+    },
+    "widened_binding_handed_to_refused_cast_return_is_unknown#01": {
+      "contracts": "refused_hand_on_widened_binding",
+      "contracts_sha256": "3e9ebc459a88ad738d73454184ff9705a96213f98c317b3e2cc17c0546ae7632",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"cast of a possibly tracked value to another carrier in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f90ad3de1b75032636fc668b48d93c1dade14f170d4b972b5c63471223663eb5",
+      "verdict": "Unknown"
+    },
+    "widened_binding_handed_to_refused_member_store_is_unknown#01": {
+      "contracts": "refused_hand_on_widened_binding",
+      "contracts_sha256": "3e9ebc459a88ad738d73454184ff9705a96213f98c317b3e2cc17c0546ae7632",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1fcc515191083c2f792a5b0a9902427198c53941eb852ed249836f4821656942",
+      "verdict": "Unknown"
+    },
+    "widened_binding_handed_to_refused_uncontracted_call_is_unknown#01": {
+      "contracts": "refused_hand_on_widened_binding",
+      "contracts_sha256": "3e9ebc459a88ad738d73454184ff9705a96213f98c317b3e2cc17c0546ae7632",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"call to uncontracted function `unknown_sink`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "48e08a7e4fe4cf9567e45d52cf17cb3b69781fb0c5d67c6ebd89c5b411de93cf",
+      "verdict": "Unknown"
+    },
+    "widened_binding_not_handed_to_refused_statement_keeps_leak#01": {
+      "contracts": "refused_hand_on_widened_binding",
+      "contracts_sha256": "3e9ebc459a88ad738d73454184ff9705a96213f98c317b3e2cc17c0546ae7632",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }",
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"call to uncontracted function `unknown_sink`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1d017cfd4da4d92b5ce1d0d2f16d9ac6314577b54f5998ec6ee37fa90da05757",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refused_hand_on_widened_binding"
+}

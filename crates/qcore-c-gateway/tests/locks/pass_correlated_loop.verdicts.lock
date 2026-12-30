@@ -76,7 +76,6 @@
       "diagnostics": [
         "UnknownAlias { variable: \"d\" }",
         "UnknownAlias { variable: \"d\" }",
-        "UnknownAlias { variable: \"safe\" }",
         "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
         "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
         "Unsupported { description: \"possibly-null resource `safe` returned under a non-null result mode\" }"
@@ -92,7 +91,6 @@
       "diagnostics": [
         "UnknownAlias { variable: \"d\" }",
         "UnknownAlias { variable: \"d\" }",
-        "UnknownAlias { variable: \"safe\" }",
         "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
         "Unsupported { description: \"loop re-acquisition: only the counted loop's first pass runs the acquisition, and the passes are not correlated\" }",
         "Unsupported { description: \"possibly-null resource `safe` returned under a non-null result mode\" }"
@@ -273,9 +271,7 @@
       "contracts": "clang_gap",
       "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
       "diagnostics": [
-        "Leak { acquisition_line: 13 }",
-        "UnknownAlias { variable: \"safe\" }",
-        "Unsupported { description: \"nullable resource `safe` used by a non-null contract\" }"
+        "Leak { acquisition_line: 13 }"
       ],
       "entry": "subject",
       "rule_citation": null,

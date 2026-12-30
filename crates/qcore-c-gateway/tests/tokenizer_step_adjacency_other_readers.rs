@@ -19,6 +19,9 @@
 //! All fixture declarations are LLP64-safe (`__SIZE_TYPE__`, `int`, no plain
 //! `long` at contract positions, no hosted headers).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::layout_extents::{BoundClass, layout_report};
@@ -84,15 +87,26 @@ fn status_of(body: &str) -> &'static str {
         &contracts(),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
-    match &run {
+    let (status, summary) = match &run {
         UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(certificate)
                 .expect("a Safe result carries a certificate that rechecks");
-            "Safe"
+            ("Safe", Some(&certificate.summary))
         }
-        UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
-        UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
-    }
+        UnrestrictedLegacyResult::Unsafe(summary) => ("Unsafe", Some(summary)),
+        UnrestrictedLegacyResult::Unknown { partial, .. } => ("Unknown", partial.as_ref()),
+    };
+    let diagnostics = summary
+        .and_then(|summary| summary.functions.get("w"))
+        .map(|row| {
+            row.diagnostics
+                .iter()
+                .map(|diagnostic| format!("{:?}", diagnostic.kind))
+                .collect()
+        })
+        .unwrap_or_default();
+    verdict_lock::record_running_case(&source, status, diagnostics);
+    status
 }
 
 #[test]
@@ -235,4 +249,45 @@ fn separated_signs_in_vla_bound_are_reads_only_and_adjacent_is_effect() {
         panic!("expected one VLA: {adjacent:?}");
     };
     assert_eq!(vla_adj.bound_class, BoundClass::Effect);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/tokenizer_step_adjacency_other_readers.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "tokenizer_step_adjacency_other_readers",
+        "w",
+        "tokenizer_step_adjacency_other_readers",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "tokenizer_step_adjacency_other_readers.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "separated_signs_in_conditions_returns_and_opaque_sizeof_are_admitted",
+                separated_signs_in_conditions_returns_and_opaque_sizeof_are_admitted as fn(),
+            ),
+            (
+                "separated_signs_in_condition_calls_and_record_stores_are_admitted",
+                separated_signs_in_condition_calls_and_record_stores_are_admitted as fn(),
+            ),
+            (
+                "separated_signs_in_subscripts_and_call_arguments_are_admitted",
+                separated_signs_in_subscripts_and_call_arguments_are_admitted as fn(),
+            ),
+            (
+                "separated_signs_in_vla_bound_are_reads_only_and_adjacent_is_effect",
+                separated_signs_in_vla_bound_are_reads_only_and_adjacent_is_effect as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/tokenizer_step_adjacency_other_readers.verdicts.lock"
+    ));
 }

@@ -298,8 +298,9 @@ fn a_same_type_local_copy_is_refused_in_both_directions() {
 }
 
 /// A release recorded on one arm reaches the join, because `released_names` is
-/// joined by union. `one` is a body-made acquisition and `b` a formal, so the
-/// pair is in scope in v1.
+/// joined by union. `one` may be a formal's object, so the pair is in scope.
+/// Released on that arm after its own acquisition there, `one` is younger than
+/// `b` and the pair is discharged (card MAY-ALIAS-RELEASED-HERE).
 ///
 /// BASE: `Safe`, no diagnostics.
 #[test]
@@ -309,16 +310,31 @@ fn a_release_on_one_arm_reaches_the_join() {
     }
     refused(
         "released on one arm only",
+        "void w(struct b_handle *b, struct b_handle *a, int n) { \
+         struct b_handle *one; one = 0; if (n) { one = a; b_release(one); } \
+         b_probe(b); }",
+        &["b/one"],
+    );
+    refused(
+        "acquired on one arm only, released after the join",
+        "void w(struct b_handle *b, int n) { struct b_handle *one; one = b; \
+         if (n) { one = b_open(0, 0, n); if (!one) { return; } } b_release(one); \
+         b_probe(b); }",
+        &["b/one"],
+    );
+    admitted(
+        "acquired and released on one arm only",
         "void w(struct b_handle *b, int n) { struct b_handle *one; one = 0; \
          if (n) { one = b_open(0, 0, n); if (!one) { return; } b_release(one); } \
          b_probe(b); }",
-        &["b/one"],
     );
 }
 
 /// Rebinding the *releasing* name does not resurrect the object it released,
 /// so the peer stays refused. This is why `released_names` is monotone and is
-/// deliberately not cleared by `AbstractState::rebind`.
+/// deliberately not cleared by `AbstractState::rebind`. When every object the
+/// name released is younger than `b`, no release is `b`'s (card
+/// MAY-ALIAS-RELEASED-HERE).
 ///
 /// BASE: `Safe`, no diagnostics.
 #[test]
@@ -328,10 +344,16 @@ fn rebinding_the_releasing_name_does_not_discharge_its_peers() {
     }
     refused(
         "the releasing name is reassigned afterwards",
+        "void w(struct b_handle *b, struct b_handle *a, int n) { \
+         struct b_handle *one; one = a; b_release(one); \
+         one = b_open(0, 0, n); if (!one) { return; } b_probe(b); b_close(one); }",
+        &["b/one"],
+    );
+    admitted(
+        "both objects the name held are younger",
         "void w(struct b_handle *b, int n) { struct b_handle *one; \
          one = b_open(0, 0, n); if (!one) { return; } b_release(one); \
          one = b_open(0, 0, n); if (!one) { return; } b_probe(b); b_close(one); }",
-        &["b/one"],
     );
 }
 

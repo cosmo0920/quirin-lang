@@ -224,6 +224,7 @@ pub(crate) const READERS: &[(&str, usize, &str)] = &[
     ("legacy_call_instantiation.rs", 2, "fail-closed+cast"),
     ("legacy_return_family.rs", 1, "fail-closed+cast"),
     ("legacy_member_move_out.rs", 1, "fail-closed"),
+    ("call_result_union_path.rs", 1, "fail-closed"),
 ];
 
 /// `(tokens, index of the operand, run ends in an & operator?, run ends in

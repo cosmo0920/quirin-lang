@@ -17,6 +17,9 @@
 //! leaves `q` alone (`Safe`), while any release where `q` could alias the
 //! released object stays fail-closed (`Unknown`/`Unsafe`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -100,6 +103,7 @@ fn outcome(unit: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -220,4 +224,31 @@ fn aliased_or_non_fresh_releases_stay_fail_closed() {
             "expected non-Safe (fail-closed) for:\n{source}\ngot {status} {keys:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by `locks/may_alias_released_here.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "may_alias_released_here",
+        "w",
+        "may_alias_released_here",
+        &verdict_lock::canonical_contracts_sha256(&[("may_alias_released_here.qv", CONTRACTS)]),
+        &[
+            (
+                "fresh_acquired_release_leaves_older_formal_and_local_safe",
+                fresh_acquired_release_leaves_older_formal_and_local_safe as fn(),
+            ),
+            (
+                "aliased_or_non_fresh_releases_stay_fail_closed",
+                aliased_or_non_fresh_releases_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/may_alias_released_here.verdicts.lock"));
 }

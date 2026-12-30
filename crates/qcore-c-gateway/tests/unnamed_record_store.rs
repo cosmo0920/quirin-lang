@@ -19,6 +19,9 @@
 //! the body's counts, while one that holds a declared counter or protocol cell
 //! (directly or transitively) stays `Unknown`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -142,6 +145,7 @@ fn outcome(statement: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -255,4 +259,43 @@ fn unnamed_member_record_address_handed_to_callee_stays_sound() {
             "{stmt} should trigger declared_member_fill: {keys:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by `locks/unnamed_record_store.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "unnamed_record_store",
+        "w",
+        "unnamed_record_store",
+        &verdict_lock::canonical_contracts_sha256(&[("unnamed_record_store.qv", CONTRACTS)]),
+        &[
+            (
+                "unnamed_member_record_without_declared_field_stays_safe",
+                unnamed_member_record_without_declared_field_stays_safe as fn(),
+            ),
+            (
+                "unnamed_member_record_holding_declared_counter_stays_unknown",
+                unnamed_member_record_holding_declared_counter_stays_unknown as fn(),
+            ),
+            (
+                "unnamed_member_record_holding_declared_cell_stays_unknown",
+                unnamed_member_record_holding_declared_cell_stays_unknown as fn(),
+            ),
+            (
+                "unnamed_member_record_holding_pointer_stays_unknown",
+                unnamed_member_record_holding_pointer_stays_unknown as fn(),
+            ),
+            (
+                "unnamed_member_record_address_handed_to_callee_stays_sound",
+                unnamed_member_record_address_handed_to_callee_stays_sound as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/unnamed_record_store.verdicts.lock"));
 }

@@ -6367,13 +6367,14 @@ pub(super) fn transfer_base(
         // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
         // Card CG10-UNTRACKED-ALIAS-RETURN: returning an eligible automatic
         // pointer local under rule 77a's conditions (target-free, no rooted
-        // place, no reaching path refused, nothing tracked) when the function
+        // place, no reaching path refused, nothing tracked), holding only
+        // loads (no interior address, arithmetic or static root), when the function
         // does not have an owned-return custody contract escapes nothing.
         LegacyInstruction::EscapeIfOwned { source }
             if super::untracked_null_test_route::return_decides(
                 &state,
                 source,
-                &context.traversal.null_tested,
+                &context.traversal,
                 context.owned_return_contract,
             ) => {}
         // QCore.ConstScalarCursor: returning an unbound read-only `const` scalar

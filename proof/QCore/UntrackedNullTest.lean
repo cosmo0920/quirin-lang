@@ -231,6 +231,9 @@ theorem a_rebound_name_may_be_null (st : State) (x : Nat) :
 /-- `untracked_null_test::ReturnFacts`. -/
 structure ReturnFacts where
   base : Facts
+  /-- Every write of the local is a load, null, a literal or a copy of another
+  such local (`borrowed_path_local::loads_only`). -/
+  loaded : Bool
   ownedReturnContract : Bool
   deriving DecidableEq, Repr
 
@@ -238,6 +241,7 @@ structure ReturnFacts where
 inductive ReturnDecision where
   | decided
   | base (d : Decision)
+  | notLoaded
   | ownedReturnContract
   deriving DecidableEq, Repr
 
@@ -245,21 +249,33 @@ inductive ReturnDecision where
 def decideReturn (f : ReturnFacts) : ReturnDecision :=
   match decide f.base with
   | .decided =>
-      if f.ownedReturnContract then .ownedReturnContract else .decided
+      if !f.loaded then .notLoaded
+      else if f.ownedReturnContract then .ownedReturnContract else .decided
   | d => .base d
 
 theorem the_return_is_decided_exactly_under_its_premises (f : ReturnFacts) :
     decideReturn f = .decided ↔
       f.base.eligible = true ∧ f.base.targetFree = true ∧ f.base.rooted = false ∧
         f.base.pathRefused = false ∧ f.base.tracks = false ∧
-        f.ownedReturnContract = false := by
-  rcases f with ⟨⟨e, t, r, p, k⟩, o⟩
-  cases e <;> cases t <;> cases r <;> cases p <;> cases k <;> cases o <;>
+        f.loaded = true ∧ f.ownedReturnContract = false := by
+  rcases f with ⟨⟨e, t, r, p, k⟩, l, o⟩
+  cases e <;> cases t <;> cases r <;> cases p <;> cases k <;> cases l <;> cases o <;>
     simp [decideReturn, decide]
 
 theorem an_owned_return_contract_refuses_untracked_return (f : ReturnFacts)
     (h : f.ownedReturnContract = true) : decideReturn f ≠ .decided := by
   simp [the_return_is_decided_exactly_under_its_premises, h]
+
+/-- The fact `loaded` as rule 77 reads it: every written value admissible and
+every use admitted (`QCore.BorrowedPathLocal.admits`). An interior address,
+pointer arithmetic, a call's result and a load rooted at a static or
+thread-local object are all `Written.other`. -/
+theorem a_value_that_is_no_load_refuses_untracked_return (f : ReturnFacts)
+    (values : List QCore.BorrowedPathLocal.Written) (uses : List QCore.BorrowedPathLocal.Use)
+    (hf : f.loaded = QCore.BorrowedPathLocal.admits values uses)
+    (h : QCore.BorrowedPathLocal.Written.other ∈ values) : decideReturn f ≠ .decided := by
+  rw [QCore.BorrowedPathLocal.an_other_value_withholds values uses h] at hf
+  simp [the_return_is_decided_exactly_under_its_premises, hf]
 
 theorem a_tracking_path_refuses_untracked_return (f : ReturnFacts)
     (h : f.base.tracks = true) : decideReturn f ≠ .decided := by

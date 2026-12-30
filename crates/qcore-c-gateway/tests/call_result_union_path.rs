@@ -27,6 +27,9 @@
 //! bitfield record, and ambiguous record stays non-`Safe` (fail-closed).
 //! All declarations are LLP64-safe.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -170,6 +173,15 @@ fn row_with_extra(extra_decls: &str, body: &str) -> (AnalysisStatus, Vec<String>
         }
     };
     let function = &summary.functions["w"];
+    verdict_lock::record_running_case(
+        &text,
+        &format!("{:?}", function.status),
+        function
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     (
         function.status,
         function
@@ -470,4 +482,40 @@ fn non_admitted_shapes_and_custody_violations_stay_non_safe() {
         let (status, _) = assert_not_safe(body);
         assert_eq!(status, AnalysisStatus::Unknown, "{body}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/call_result_union_path.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "call_result_union_path",
+        "w",
+        "call_result_union_path",
+        &verdict_lock::canonical_contracts_sha256(&[("call_result_union_path.qv", CONTRACTS)]),
+        &[
+            (
+                "plain_member_of_record_with_inline_union_is_admitted",
+                plain_member_of_record_with_inline_union_is_admitted as fn(),
+            ),
+            (
+                "exclusive_union_member_paths_are_admitted",
+                exclusive_union_member_paths_are_admitted as fn(),
+            ),
+            (
+                "overlapping_union_arms_and_aliasing_stay_fail_closed",
+                overlapping_union_arms_and_aliasing_stay_fail_closed as fn(),
+            ),
+            (
+                "non_admitted_shapes_and_custody_violations_stay_non_safe",
+                non_admitted_shapes_and_custody_violations_stay_non_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/call_result_union_path.verdicts.lock"));
 }

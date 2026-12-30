@@ -1322,6 +1322,10 @@ pub struct TraversalNames {
     /// automatic pointer locals rule 11d calls eligible roots.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub null_tested: BTreeSet<String>,
+    /// Card CG10-UNTRACKED-ALIAS-RETURN (rule 77a): the returned locals of
+    /// `null_tested` every write of which is a load, null or a literal.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub loaded_returns: BTreeSet<String>,
 }
 
 /// Card **AOM-BINDING-POISON**. What a refused statement may do to the binding
@@ -5463,12 +5467,14 @@ fn build_function_cfg_unscoped(
     // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
     // Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (rule 77a).
     let null_tested = parser.null_tested_locals(&cfg, &scalars);
+    let loaded_returns = parser.loaded_returns(&cfg, &null_tested);
     cfg.traversal = TraversalNames {
         scalars,
         pointers,
         custody_free,
         borrowed_path,
         null_tested,
+        loaded_returns,
     };
     // Card THREAD-LOCAL-CUSTODY-FREE-READ (rule 54). Asked only where the
     // unit spells a thread-local storage class before the body's end, so a

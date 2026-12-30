@@ -120,7 +120,7 @@ fn unit_functions(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 const DECLS: &str = "void *q_alloc(void); void q_free(void *); void q_nullable_free(void *);\n";
 
 const RECORD: &str = "struct inner { int n; };\n\
-     struct node { void *buf; struct node *next; struct inner in; int n; struct inner *side; };\n";
+     struct node { struct inner *buf; struct node *next; struct inner in; int n; struct inner *side; void *data; };\n";
 
 const DESTROY: &str = "static void node_destroy(struct node *n) {\n\
      if (n->buf) q_nullable_free(n->buf);\n\
@@ -247,6 +247,26 @@ fn the_neighbours_of_the_hole_stay_safe() {
             AnalysisStatus::Safe,
             "{reason}: {:?}",
             descriptions(&summary, "subject")
+        );
+    }
+}
+
+/// Card MAY-ALIAS-VOID-RELEASE: a `void *` member may be the address of its own
+/// node, so the destructor that releases both may release one object twice.
+#[test]
+fn a_destructor_of_a_void_member_has_no_summary() {
+    let plain = load(&[]);
+    let destroy = "static void node_destroy_data(struct node *n) {\n\
+        \x20   q_nullable_free(n->data);\n    q_nullable_free(n);\n}\n";
+    for (helpers, body) in [
+        (destroy, "node_destroy_data(n);"),
+        ("", "q_nullable_free(n->data); q_nullable_free(n);"),
+    ] {
+        let summary = member(helpers, body, &plain);
+        assert_eq!(
+            status(&summary, "subject"),
+            AnalysisStatus::Unknown,
+            "{body}"
         );
     }
 }

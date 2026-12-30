@@ -136,7 +136,10 @@ pub(super) fn mark_indirect_loop_exit_edges(
     }
     for (i, node) in plan.nodes.iter().enumerate() {
         let cfg_id = plan_start + i;
-        if nodes[cfg_id].loop_exit_edge.is_some()
+        // Only a decision has an edge a value may prune: a call of the plan
+        // has one successor and leaves no loop.
+        if node.successors.len() < 2
+            || nodes[cfg_id].loop_exit_edge.is_some()
             || nodes[cfg_id].successors.len() != node.successors.len()
         {
             continue;

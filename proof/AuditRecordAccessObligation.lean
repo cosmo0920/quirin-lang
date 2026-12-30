@@ -58,6 +58,10 @@ import QCore.Vectors.MayAliasVectors
 #print axioms QCore.MayAlias.a_callee_released_member_is_in_place_classes
 #print axioms QCore.MayAlias.a_callee_released_member_refuses_matching_read
 #print axioms QCore.MayAlias.a_callee_released_member_transitively_refuses
+#print axioms QCore.MayAlias.an_assigned_fresh_result_is_the_initialised_one
+#print axioms QCore.MayAlias.another_assigned_value_withholds_the_fresh_local
+#print axioms QCore.MayAlias.a_mutated_or_otherwise_declared_local_is_not_fresh
+#print axioms QCore.MayAlias.an_unassigned_local_is_not_fresh
 #print axioms QCore.MayAlias.a_callee_released_member_does_not_refuse_unrelated_record
 #print axioms QCore.MayAlias.provenance_discharges_a_callee_released_member
 #print axioms QCore.MayAlias.callee_released_member_only_adds_refusals

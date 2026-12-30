@@ -210,7 +210,7 @@
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [],
       "entry": "w",
-      "rule_citation": "DECLARED-MEMBER-READING-VIEW",
+      "rule_citation": "10e",
       "source_sha256": "f5a757b7b3f67b721272cda9d1f2c78f5f013e6378a563d8e8c2680350acd61b",
       "verdict": "Safe"
     },
@@ -781,7 +781,8 @@
       "contracts": "declared_member",
       "contracts_sha256": "8acd7512e75159c26798df38af299b04d0b5644889db3736bc8ddebd75adaeb7",
       "diagnostics": [
-        "unsupported:counted users undecided: a counter may be written through `struct x_task * seen as int *`"
+        "unsupported:counted users undecided: a counter may be written through `struct x_task * seen as int *`",
+        "unsupported:pointer view of plain name at call actual refused by rule 12h/10k"
       ],
       "entry": "w",
       "rule_citation": null,

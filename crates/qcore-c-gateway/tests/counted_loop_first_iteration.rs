@@ -20,6 +20,9 @@
 //!
 //! Uses `__SIZE_TYPE__` for `size_t` so every fixture is LLP64-safe.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -85,6 +88,15 @@ fn analyze(body: &str) -> (AnalysisStatus, Vec<LegacyDiagnosticKind>) {
     }
     let summary = summary_of(&outcome);
     let result = &summary.functions["subject"];
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     (
         result.status,
         result
@@ -214,4 +226,34 @@ fn negative_controls_keep_zero_iteration_exit_and_real_leaks() {
         AnalysisStatus::Unknown,
         "volatile_index: {diagnostics:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/counted_loop_first_iteration.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "counted_loop_first_iteration",
+        "subject",
+        "resource_kinds_generic",
+        &verdict_lock::canonical_contracts_sha256(&[("resource_kinds_generic.qv", CONTRACTS)]),
+        &[
+            (
+                "positive_constant_entry_suppresses_zero_iteration_leak",
+                positive_constant_entry_suppresses_zero_iteration_leak as fn(),
+            ),
+            (
+                "negative_controls_keep_zero_iteration_exit_and_real_leaks",
+                negative_controls_keep_zero_iteration_exit_and_real_leaks as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/counted_loop_first_iteration.verdicts.lock"
+    ));
 }

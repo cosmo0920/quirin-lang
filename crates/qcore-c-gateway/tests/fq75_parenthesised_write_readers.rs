@@ -215,13 +215,16 @@ const CASES: &[(&str, &str, AnalysisStatus)] = &[
          mk_list_foreach(it, &q->items) { struct item *x = q_alloc(); REBIND(it, &x->_head); q_free(x); } }",
         AnalysisStatus::Unknown,
     ),
+    // Rule 5l (card REFUSED-HAND-ON-WIDENED-BINDING): the refused entry
+    // expression hands on `it`, whose binding is unknown, so the leak of `x` is
+    // no longer accused here or in the parenthesised twin.
     (
         "iter_plain_02_element_name_rebound",
         "void subject(struct queue *q) { struct mk_list *it; struct item *e; struct item *x;
          x = mk_list_entry(q->done.next, struct item, _head); x = q_alloc();
          q_link(&x->_head, &q->items);
          mk_list_foreach(it, &q->items) { e = mk_list_entry(it, struct item, _head); q_use(e); } }",
-        AnalysisStatus::Unsafe,
+        AnalysisStatus::Unknown,
     ),
     (
         "iter_neg_04_element_name_parenthesised",
@@ -229,7 +232,7 @@ const CASES: &[(&str, &str, AnalysisStatus)] = &[
          x = mk_list_entry(q->done.next, struct item, _head); REBIND(x, q_alloc());
          q_link(&x->_head, &q->items);
          mk_list_foreach(it, &q->items) { e = mk_list_entry(it, struct item, _head); q_use(e); } }",
-        AnalysisStatus::Unsafe,
+        AnalysisStatus::Unknown,
     ),
     (
         "iter_keep_02_element_name_only",

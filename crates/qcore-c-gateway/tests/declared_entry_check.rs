@@ -90,6 +90,9 @@ const W_RELEASE_USERS: &str = "extern fn w(p: ptr<mut, u8>) -> unit\ncontract {\
 /// `w` returns a fresh allocation, which may be null.
 const W_ALLOC: &str = "extern fn w(n: usize) -> ptr<mut, u8>\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(n);\n    ensures normal resource_return_owned(nullable);\n};\n";
 
+/// The same with a counted-user clause.
+const W_ALLOC_USERS: &str = "extern fn w(n: usize) -> ptr<mut, u8>\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(n);\n    ensures normal resource_user_neutral();\n    ensures normal resource_return_owned(nullable);\n};\n";
+
 /// `w` returns its formal, never null.
 const W_ALIAS: &str = "extern fn w(p: ptr<mut, u8>) -> ptr<mut, u8>\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(p);\n    ensures normal resource_return_alias(p, nonnull);\n};\n";
 
@@ -405,8 +408,11 @@ fn the_check_is_evidence_only() {
         .expect("unchecked user's log");
     assert_eq!(user, unchecked_user);
     // For a `13m`-validated wrapper called with a destination (`W_ALLOC`),
-    // `guard_unit_callees` does not inspect `w`'s body, so `user`'s log must
-    // contain neither `malloc` nor `__assert_fail` from `w`'s body check.
+    // `guard_unit_callees` does not inspect `w`'s body. `user` releases what
+    // `w` returned, so card MAY-ALIAS-RELEASED-IN-CALLEE reads which records
+    // `w`'s body releases and consults the calls it makes. As above, a run
+    // where `13m` is ineligible (`W_ALLOC_USERS`) shows that the
+    // declared-entry check adds nothing to that.
     let alloc_header = "extern void __assert_fail(const char *, const char *, unsigned int, const char *) __attribute__((__noreturn__));\n\
          static inline void *w(size_t n) { void *p = malloc(n); \
          if (!p) __assert_fail(\"p\", \"w.h\", 1, \"w\"); return p; }";
@@ -428,9 +434,18 @@ fn the_check_is_evidence_only() {
         .functions
         .get("user")
         .expect("alloc user's log");
-    assert!(!alloc_user.found.contains("malloc"), "{alloc_user:?}");
-    assert!(
-        !alloc_user.found.contains("__assert_fail"),
-        "{alloc_user:?}"
+    let unchecked_alloc = run(
+        "only-alloc-c",
+        alloc_header,
+        alloc_main,
+        &contracts(W_ALLOC_USERS),
+        true,
     );
+    assert!(!evidence(&unchecked_alloc.record, "w").contains("13m"));
+    let unchecked_alloc_user = unchecked_alloc
+        .record
+        .functions
+        .get("user")
+        .expect("unchecked alloc user's log");
+    assert_eq!(alloc_user, unchecked_alloc_user);
 }

@@ -23,6 +23,9 @@
 //! `dafdf395f`, which added `if (!tmp) return CFL_FALSE;` before
 //! `*output_value = tmp; return CFL_TRUE;`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -84,11 +87,20 @@ fn analyse(body: &str, entry: &str) -> LegacyFunctionSummary {
         } => summary,
         other => panic!("no projection at all: {other:?}"),
     };
-    summary
+    let row = summary
         .functions
         .get(entry)
         .unwrap_or_else(|| panic!("missing function `{entry}`"))
-        .clone()
+        .clone();
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{source}"),
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+    row
 }
 
 fn arms(n: usize, otherwise: &str) -> String {
@@ -285,4 +297,60 @@ fn decided_single_arm_null_guard_remains_safe() {
     let body = "int f(void) { char *t = x_alloc(1); if (!t) { return 0; } x_free(t); return 1; }";
     let row = analyse(body, "f");
     assert_eq!(row.status, AnalysisStatus::Safe, "{:?}", row.diagnostics);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/widened_null_guard.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "widened_null_guard",
+        "subject",
+        "widened_null_guard",
+        &verdict_lock::canonical_contracts_sha256(&[("widened_null_guard.qv", CONTRACTS)]),
+        &[
+            (
+                "widened_null_guard_before_out_slot_store_is_unknown_without_leaks",
+                widened_null_guard_before_out_slot_store_is_unknown_without_leaks as fn(),
+            ),
+            (
+                "widened_null_guard_keeps_real_leak_on_non_null_edge",
+                widened_null_guard_keeps_real_leak_on_non_null_edge as fn(),
+            ),
+            (
+                "widened_null_guard_keeps_non_null_leak_across_join",
+                widened_null_guard_keeps_non_null_leak_across_join as fn(),
+            ),
+            (
+                "widened_null_guard_keeps_unrelated_live_leak_on_null_edge",
+                widened_null_guard_keeps_unrelated_live_leak_on_null_edge as fn(),
+            ),
+            (
+                "widened_null_guard_keeps_overwritten_site_leak_on_null_edge",
+                widened_null_guard_keeps_overwritten_site_leak_on_null_edge as fn(),
+            ),
+            (
+                "widened_null_guard_keeps_double_release_before_guard",
+                widened_null_guard_keeps_double_release_before_guard as fn(),
+            ),
+            (
+                "widened_null_guard_keeps_double_release_on_null_edge",
+                widened_null_guard_keeps_double_release_on_null_edge as fn(),
+            ),
+            (
+                "address_taken_widened_binding_stays_fail_closed",
+                address_taken_widened_binding_stays_fail_closed as fn(),
+            ),
+            (
+                "decided_single_arm_null_guard_remains_safe",
+                decided_single_arm_null_guard_remains_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/widened_null_guard.verdicts.lock"));
 }

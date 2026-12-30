@@ -256,6 +256,10 @@ fn pure(node: &Value) -> bool {
 struct Names<'a> {
     roots: &'a BTreeSet<String>,
     locals: &'a BTreeSet<String>,
+    /// The locals a place may be reached through. Rule 77 takes `locals`;
+    /// rule 77a's return ([`loads_only`]) takes every automatic pointer local,
+    /// whose value the state entering the `return` answers for.
+    bases: &'a BTreeSet<String>,
 }
 
 impl Names<'_> {
@@ -277,7 +281,7 @@ impl Names<'_> {
                 };
                 match Self::declaration(place) {
                     Some((name, "ParmVarDecl")) => self.roots.contains(name),
-                    Some((name, "VarDecl")) => self.locals.contains(name),
+                    Some((name, "VarDecl")) => self.bases.contains(name),
                     Some(_) => false,
                     None => self.load(node, place),
                 }
@@ -365,6 +369,26 @@ struct Reference<'a> {
 /// and every custody use of it is decided on its binding, which has no target
 /// (a custody-taking actual refuses at the call, as rule 11d records).
 pub(crate) fn read(function: &Value, pointer_root: &dyn Fn(&str) -> bool) -> BorrowedPathLocals {
+    read_over(function, Some(pointer_root))
+}
+
+/// The automatic object-pointer locals holding **only loads** (card
+/// CG10-UNTRACKED-ALIAS-RETURN, rule 77a's return): every write is a null
+/// pointer constant, a literal, a copy of another such local, or a load of a
+/// member or element reached from *any* pointer formal or automatic pointer
+/// local, and no use steps the local or takes its address.
+///
+/// The bases are not asked whether they are untracked: the state entering the
+/// `return` is (nothing tracked, nothing refused on any reaching path). What
+/// this withholds is the shape of the value, exactly what rule 77 withholds:
+/// an interior address (rule 5j), arithmetic on a pointer, an array decay, a
+/// call's result, a formal's whole value, and a load whose root is a static,
+/// thread-local or file-scope object (rule 54).
+pub(crate) fn loads_only(function: &Value) -> BorrowedPathLocals {
+    read_over(function, None)
+}
+
+fn read_over(function: &Value, pointer_root: Option<&dyn Fn(&str) -> bool>) -> BorrowedPathLocals {
     let mut visits: Vec<Visit<'_>> = Vec::new();
     visit(function, &mut Vec::new(), &mut visits);
     let mut parameters: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
@@ -413,7 +437,8 @@ pub(crate) fn read(function: &Value, pointer_root: &dyn Fn(&str) -> bool) -> Bor
                 .all(|reference| reference.id == id)
         })
     };
-    // Roots: formals whose every reference is a read the table admits.
+    // Roots: formals whose every reference is a read the table admits; for
+    // `loads_only`, any formal declared once and spelled by no local.
     let roots: BTreeSet<String> = parameters
         .iter()
         .filter(|(name, declarations)| {
@@ -423,15 +448,17 @@ pub(crate) fn read(function: &Value, pointer_root: &dyn Fn(&str) -> bool) -> Bor
             !variables.contains_key(*name)
                 && type_of(declaration).is_some_and(single_level_pointer)
                 && single(name, declaration)
-                && pointer_root(name)
-                && references
-                    .get(*name)
-                    .into_iter()
-                    .flatten()
-                    .all(|reference| {
-                        let (used, _) = classify(&visits[reference.at], &|_| None);
-                        decide(Subject::Root, used) == Decision::Admit
-                    })
+                && pointer_root.is_none_or(|pointer_root| {
+                    pointer_root(name)
+                        && references
+                            .get(*name)
+                            .into_iter()
+                            .flatten()
+                            .all(|reference| {
+                                let (used, _) = classify(&visits[reference.at], &|_| None);
+                                decide(Subject::Root, used) == Decision::Admit
+                            })
+                })
         })
         .map(|(name, _)| (*name).to_owned())
         .collect();
@@ -450,12 +477,14 @@ pub(crate) fn read(function: &Value, pointer_root: &dyn Fn(&str) -> bool) -> Bor
         })
         .map(|(name, _)| (*name).to_owned())
         .collect();
+    let automatic = pointer_root.is_none().then(|| locals.clone());
     // The greatest fixed point: drop a local any of whose writes or uses the
     // current set does not admit, until nothing changes.
     loop {
         let names = Names {
             roots: &roots,
             locals: &locals,
+            bases: automatic.as_ref().unwrap_or(&locals),
         };
         let copies_into = |node: &Value| -> Option<String> {
             let name = match kind(node) {

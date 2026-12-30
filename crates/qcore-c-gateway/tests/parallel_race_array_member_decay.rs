@@ -15,12 +15,61 @@
 //! Integration regression tests for soundness card
 //! `PARALLEL-RACE-ARRAY-MEMBER-DECAY` (`c.parallel.race.v1`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
-use qcore_c_gateway::parallel_race::{ParallelVerdict, analyze_c_units_parallel};
+use qcore_c_gateway::parallel_race::{self, ParallelVerdict};
 use qcore_contract::parallel_contract::{
     ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
 };
+
+const INSPECT_QV: &str = r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn inspect_buf_ro(b: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel read_only #b;
+};
+"#;
+
+const DISCIPLINES_QV: &str = r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.buf, #ctx.lock;
+    quant #parallel immutable #ctx.ro_buf;
+};
+"#;
+
+/// Analyzes the units, and reports the case to the lock replay.
+fn analyze_c_units_parallel(
+    units: &[(String, String)],
+    contracts: &ParallelContractTable,
+) -> parallel_race::ParallelAuditReport {
+    let report = parallel_race::analyze_c_units_parallel(units, contracts);
+    let source = units
+        .iter()
+        .map(|(name, text)| format!("// unit: {name}\n{text}"))
+        .collect::<String>();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", report.verdict),
+        report
+            .diagnostics
+            .iter()
+            .map(|one| format!("{one:?}"))
+            .collect(),
+    );
+    report
+}
 
 fn contracts_with(extra_qv: &str) -> ParallelContractTable {
     let mut contracts = builtin_parallel_contracts().unwrap();
@@ -37,18 +86,7 @@ fn contracts_with(extra_qv: &str) -> ParallelContractTable {
 
 #[test]
 fn array_member_decay_mutating_calls_and_pointer_escapes_are_caught() {
-    let contracts = contracts_with(
-        r#"
-module contract;
-#import std.contract.parallel;
-
-extern fn inspect_buf_ro(b: ptr<const, u8>) -> i32
-contract {
-    requires parallel_contract_v1;
-    quant #parallel read_only #b;
-};
-"#,
-    );
+    let contracts = contracts_with(INSPECT_QV);
 
     let make_src = |worker_body: &str, master_body: &str| {
         format!(
@@ -293,20 +331,7 @@ int run_box(box_t *b) {
 
 #[test]
 fn array_member_decay_respects_disciplines_and_unknown_struct_fallback() {
-    let contracts = contracts_with(
-        r#"
-module contract;
-#import std.contract.parallel;
-
-extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
-contract {
-    requires parallel_contract_v1;
-    quant #parallel for #ctx;
-    quant #parallel guarded_by #ctx.buf, #ctx.lock;
-    quant #parallel immutable #ctx.ro_buf;
-};
-"#,
-    );
+    let contracts = contracts_with(DISCIPLINES_QV);
 
     let with_struct = |body: &str| {
         format!(
@@ -446,4 +471,40 @@ int run_master(struct job *ctx) {{
             report.diagnostics
         );
     }
+}
+
+/// Every case above, replayed and pinned by `locks/parallel_race_array_member_decay.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(true) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "parallel_race_array_member_decay",
+        "units",
+        "inspect+disciplines",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("inspect.qv", INSPECT_QV),
+            ("disciplines.qv", DISCIPLINES_QV),
+        ]),
+        &[
+            (
+                "array_member_decay_mutating_calls_and_pointer_escapes_are_caught",
+                array_member_decay_mutating_calls_and_pointer_escapes_are_caught as fn(),
+            ),
+            (
+                "array_member_decay_works_across_typedefs_unions_and_cross_tu",
+                array_member_decay_works_across_typedefs_unions_and_cross_tu as fn(),
+            ),
+            (
+                "array_member_decay_respects_disciplines_and_unknown_struct_fallback",
+                array_member_decay_respects_disciplines_and_unknown_struct_fallback as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/parallel_race_array_member_decay.verdicts.lock"
+    ));
 }

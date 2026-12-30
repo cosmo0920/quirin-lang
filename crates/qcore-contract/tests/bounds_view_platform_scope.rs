@@ -260,20 +260,20 @@ contract {
 ";
     let table = load_parallel_contracts(&one("par.qv", src)).expect("loads");
     // Unspecialized: neither scoped lock is in force.
-    assert!(table.functions.get("win_lock").is_none());
-    assert!(table.functions.get("linux_lock").is_none());
+    assert!(!table.functions.contains_key("win_lock"));
+    assert!(!table.functions.contains_key("linux_lock"));
 
     let linux = table.specialize_for_target(LINUX);
-    assert!(linux.functions.get("win_lock").is_none());
-    assert!(linux.functions.get("linux_lock").is_some());
+    assert!(!linux.functions.contains_key("win_lock"));
+    assert!(linux.functions.contains_key("linux_lock"));
 
     let windows = table.specialize_for_target(WINDOWS);
-    assert!(windows.functions.get("win_lock").is_some());
-    assert!(windows.functions.get("linux_lock").is_none());
+    assert!(windows.functions.contains_key("win_lock"));
+    assert!(!windows.functions.contains_key("linux_lock"));
 
     let unknown = table.specialize_for_target(ParallelContractTable::UNKNOWN_TARGET);
-    assert!(unknown.functions.get("win_lock").is_none());
-    assert!(unknown.functions.get("linux_lock").is_none());
+    assert!(!unknown.functions.contains_key("win_lock"));
+    assert!(!unknown.functions.contains_key("linux_lock"));
 
     // Overlapping scopes are rejected fail-closed.
     let overlap = "module contract;

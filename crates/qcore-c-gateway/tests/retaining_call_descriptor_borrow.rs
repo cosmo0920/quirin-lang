@@ -27,6 +27,9 @@
 //! `Released` descriptor position of a retaining declaration, or to an
 //! undeclared helper, keeps the refusal (`Unknown`, never `Safe`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -159,7 +162,12 @@ fn analyze(body: &str) -> (&'static str, Vec<LegacyDiagnosticKind>) {
         .diagnostics
         .iter()
         .map(|d| d.kind.clone())
-        .collect();
+        .collect::<Vec<_>>();
+    verdict_lock::record_running_case(
+        &source,
+        status,
+        diagnostics.iter().map(|kind| format!("{kind:?}")).collect(),
+    );
     (status, diagnostics)
 }
 
@@ -298,4 +306,64 @@ fn tracked_descriptor_passed_to_undeclared_callee_still_refuses_fail_closed() {
         )),
         "expected W43 descriptor guard refusal, got {diagnostics:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/retaining_call_descriptor_borrow.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "retaining_call_descriptor_borrow",
+        "w",
+        "retaining_call_descriptor_borrow+event_loop",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("retaining_call_descriptor_borrow.qv", CONTRACTS),
+            (
+                "monkey/event_loop.qv",
+                include_str!(
+                    "../../../providers/qcore-provider-libevent/contracts/monkey/event_loop.qv"
+                ),
+            ),
+        ]),
+        &[
+            (
+                "tracked_descriptor_borrowed_by_retaining_declaration_is_safe",
+                tracked_descriptor_borrowed_by_retaining_declaration_is_safe as fn(),
+            ),
+            (
+                "tracked_descriptor_borrowed_by_mk_event_add_passes_descriptor_guard",
+                tracked_descriptor_borrowed_by_mk_event_add_passes_descriptor_guard as fn(),
+            ),
+            (
+                "tracked_descriptor_use_after_close_at_retaining_borrow_is_unsafe",
+                tracked_descriptor_use_after_close_at_retaining_borrow_is_unsafe as fn(),
+            ),
+            (
+                "tracked_descriptor_leaked_after_retaining_borrow_is_unsafe",
+                tracked_descriptor_leaked_after_retaining_borrow_is_unsafe as fn(),
+            ),
+            (
+                "tracked_descriptor_at_consuming_position_of_retaining_call_refuses_fail_closed",
+                tracked_descriptor_at_consuming_position_of_retaining_call_refuses_fail_closed
+                    as fn(),
+            ),
+            (
+                "tracked_descriptor_at_released_position_of_retaining_call_refuses_fail_closed",
+                tracked_descriptor_at_released_position_of_retaining_call_refuses_fail_closed
+                    as fn(),
+            ),
+            (
+                "tracked_descriptor_passed_to_undeclared_callee_still_refuses_fail_closed",
+                tracked_descriptor_passed_to_undeclared_callee_still_refuses_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/retaining_call_descriptor_borrow.verdicts.lock"
+    ));
 }

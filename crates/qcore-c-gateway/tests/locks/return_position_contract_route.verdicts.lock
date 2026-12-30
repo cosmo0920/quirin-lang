@@ -49,6 +49,10 @@
       "contracts": "q_base+q_container_remove+q_container_store+z_detach",
       "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
       "diagnostics": [
+        "UnknownAlias { variable: \"other->head/item\" }",
+        "UnknownAlias { variable: \"other->head/owner\" }",
+        "UnknownAlias { variable: \"other/item\" }",
+        "UnknownAlias { variable: \"other/owner\" }",
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",

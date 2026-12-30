@@ -21,6 +21,9 @@
 //! assumptions and promotes nothing. "Before" in a comment is the base
 //! `ca634dc1`, measured with the generation shift disabled.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -137,6 +140,15 @@ fn analyze(body: &str) -> Run {
         check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
     }
     let result = &summary_of(&outcome).functions["subject"];
+    verdict_lock::record_running_case(
+        &format!("// entry: subject\n{source}"),
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result
@@ -440,6 +452,15 @@ fn analyze_k(body: &str) -> Run {
     )
     .unwrap_or_else(|error| panic!("valid fixture rejected by Clang: {error:?}\n{source}"));
     let result = &summary_of(&outcome).functions["k_chain"];
+    verdict_lock::record_running_case(
+        &format!("// entry: k_chain\n{source}"),
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result
@@ -506,14 +527,16 @@ fn the_field_link_join_sibling_stays_fixed() {
          for (i = 0; i < n; i++) { it = k_take(n); if (!it) break; b->item = it; } \
          k_drop(b); }",
     );
-    // The loop form keeps its answer: only the last generation is linked at
-    // `k_drop` and withdrawn; the overwritten earlier generations still leak.
+    // Deliberate pin update, card REFUSED-HAND-ON-WIDENED-BINDING (rule 5l):
+    // the loop leaves `b->item` widened, so the refused `k_drop(b)` may hand on
+    // any live identity and every leak accusation is withdrawn. The raw `free`
+    // twin below, which is not refused, keeps the overwritten generations.
     assert_eq!(
         looped_plain.status,
-        AnalysisStatus::Unsafe,
+        AnalysisStatus::Unknown,
         "{looped_plain:?}"
     );
-    assert!(looped_plain.leaks() >= 1, "{looped_plain:?}");
+    assert_eq!(looped_plain.leaks(), 0, "{looped_plain:?}");
     let straight = analyze_k(
         "void k_chain(int n) { struct k_item *it; struct k_box *b; \
          b = k_make(n); if (!b) return; \
@@ -547,4 +570,80 @@ fn the_field_link_join_sibling_stays_fixed() {
             .refused("loop re-acquisition: an earlier generation that may be live is still held"),
         "{looped:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/loop_site_generations.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "loop_site_generations",
+        "subject",
+        "q_base+q_rich_modes+q_realloc+q_nullable+descriptor_generic+o04_b08_generic+raw_free",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("q_base.qv", include_str!("fixtures/contracts/q_base.qv")),
+            (
+                "q_rich_modes.qv",
+                include_str!("fixtures/contracts/q_rich_modes.qv"),
+            ),
+            (
+                "q_realloc.qv",
+                include_str!("fixtures/contracts/q_realloc.qv"),
+            ),
+            (
+                "q_nullable.qv",
+                include_str!("fixtures/contracts/q_nullable.qv"),
+            ),
+            (
+                "descriptor_generic.qv",
+                include_str!("fixtures/contracts/descriptor_generic.qv"),
+            ),
+            (
+                "o04_b08_generic.qv",
+                include_str!("fixtures/contracts/o04_b08_generic.qv"),
+            ),
+            ("raw_free.qv", RAW_FREE),
+        ]),
+        &[
+            (
+                "the_pinned_shapes_decide_as_the_model",
+                the_pinned_shapes_decide_as_the_model as fn(),
+            ),
+            (
+                "a_generation_released_in_its_iteration_stays_safe",
+                a_generation_released_in_its_iteration_stays_safe as fn(),
+            ),
+            (
+                "the_previous_generation_is_released_precisely",
+                the_previous_generation_is_released_precisely as fn(),
+            ),
+            (
+                "a_release_after_the_loop_reports_the_earlier_generations",
+                a_release_after_the_loop_reports_the_earlier_generations as fn(),
+            ),
+            ("a_reallocation_in_a_loop", a_reallocation_in_a_loop as fn()),
+            (
+                "an_out_parameter_acquisition_in_a_loop",
+                an_out_parameter_acquisition_in_a_loop as fn(),
+            ),
+            (
+                "a_descriptor_acquisition_in_a_loop",
+                a_descriptor_acquisition_in_a_loop as fn(),
+            ),
+            (
+                "the_condition_form_is_split_on_a_cycle",
+                the_condition_form_is_split_on_a_cycle as fn(),
+            ),
+            (
+                "the_field_link_join_sibling_stays_fixed",
+                the_field_link_join_sibling_stays_fixed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/loop_site_generations.verdicts.lock"));
 }

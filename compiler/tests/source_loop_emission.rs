@@ -2386,9 +2386,7 @@ fn a_maximum_in_an_arm_is_joined_and_emitted() {
 /// joined summary.
 #[test]
 fn a_parameter_bounded_loop_in_either_arm_runs_natively() {
-    let second = CHURN
-        .replace("0..n", "0..n")
-        .replace("qcore_acquire(2,", "qcore_acquire(3,");
+    let second = CHURN.replace("qcore_acquire(2,", "qcore_acquire(3,");
     for (ty, counts, maximum) in [
         ("u8", [0_i128, 1, 5, 255], 255_u64),
         ("i8", [-3, 0, 1, 127], 127),

@@ -126,10 +126,7 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         "libc/unistd.qv",
         include_str!("../contracts/libc/unistd.qv"),
     ),
-    (
-        "libc/wchar.qv",
-        include_str!("../contracts/libc/wchar.qv"),
-    ),
+    ("libc/wchar.qv", include_str!("../contracts/libc/wchar.qv")),
     (
         "libc/win32/win32_handles.qv",
         include_str!("../contracts/libc/win32/win32_handles.qv"),

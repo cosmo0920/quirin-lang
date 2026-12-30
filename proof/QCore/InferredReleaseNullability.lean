@@ -166,6 +166,29 @@ theorem conflict_cleared_iff_sound_nullable (hasNullBranch nullArmValid : Bool) 
       hasNullBranch = true ∧ nullArmValid = true := by
   cases hasNullBranch <;> cases nullArmValid <;> decide
 
+/-- Rust `weaken_null_guarded_releases` with `ExitClassInference`: the mode of
+one exit class of a body is never weakened; only a whole body's is. -/
+def weakenOnRoute (exitClass : Bool) (mode : ReleaseNullability)
+    (hasNullBranch nullArmValid : Bool) : ReleaseNullability :=
+  if exitClass then mode else weakenRelease mode hasNullBranch nullArmValid
+
+/-- The exit classes of a body are published together only when they agree on
+the formal's nullability. -/
+def classesAgree (a b : ReleaseNullability) : Bool := decide (a = b)
+
+theorem an_exit_class_keeps_its_validated_mode (m : ReleaseNullability) (b v : Bool) :
+    weakenOnRoute true m b v = m := rfl
+
+theorem a_whole_body_is_weakened_as_before (m : ReleaseNullability) (b v : Bool) :
+    weakenOnRoute false m b v = weakenRelease m b v := rfl
+
+/-- `if (err) return -1; if (h != 0) CloseHandle(h); return 0;`: weakening the
+releasing class alone withdrew a summary both classes validated. -/
+theorem weakening_one_class_broke_the_agreement :
+    classesAgree .nonNull (weakenRelease .nonNull true true) = false ∧
+      classesAgree .nonNull (weakenOnRoute true .nonNull true true) = true := by
+  decide
+
 /-- Weakening is idempotent. -/
 theorem weakenRelease_idempotent (m : ReleaseNullability) (b v : Bool) :
     weakenRelease (weakenRelease m b v) b v = weakenRelease m b v := by

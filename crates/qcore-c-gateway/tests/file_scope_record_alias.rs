@@ -296,7 +296,7 @@ fn an_unrelated_or_earlier_file_scope_read_keeps_its_answer() {
             "%s g; int w(%s *q) { k_free(q); return g.n; }",
             "int g; int w(%s *q) { k_free(q); return g; }",
             "%s *g; int w(%s *q) { k_free(q); return sizeof(*g) == 4; }",
-            "%s *g; int w(void *q) { k_free(q); return g->n; }",
+            "%s *g; int w(struct r *r) { k_free((void *)r); return g->n; }",
             "%s *g; int w(%s *q, int g) { k_free(q); return g; }",
             "%s *g; int w(%s *q) { k_look(q); return g->n; }",
         ]),
@@ -308,7 +308,10 @@ fn an_unrelated_or_earlier_file_scope_read_keeps_its_answer() {
 #[test]
 fn a_file_scope_type_that_is_not_read_is_not_unrelated() {
     expect_all(
-        &spelled(&["__typeof__(%s) *g; int w(%s *q) { k_free(q); return g->n; }"]),
+        &spelled(&[
+            "__typeof__(%s) *g; int w(%s *q) { k_free(q); return g->n; }",
+            "%s *g; int w(void *q) { k_free(q); return g->n; }",
+        ]),
         aliased("g", "q"),
     );
 }
@@ -352,6 +355,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 156);
+    assert_eq!(session.len(), 158);
     session.verify_or_emit(include_str!("locks/file_scope_record_alias.verdicts.lock"));
 }

@@ -1410,6 +1410,50 @@ theorem a_callee_released_member_is_in_place_classes {c : Classes}
     p ∈ (calleeSummaryClasses c calleePlace releasedRecords).pointed calleePlace := by
   simp [calleeSummaryClasses, List.mem_append, hp]
 
+/-- How a callee's automatic local is declared: initialised by a call that
+    returns a fresh owned object, without an initialiser, or otherwise (another
+    initialiser, or a static, extern or thread-local object). -/
+inductive CalleeDeclared where
+  | freshCall
+  | noInitialiser
+  | other
+  deriving DecidableEq, Repr
+
+/-- `legacy_source_record_reads::collect_fresh_locals`: the local holds only
+    objects the callee itself acquired. `assigned` says of each assignment
+    whether its value is a fresh owned call's result; `mutated` is a step, a
+    compound assignment or a taken address. A release of such a local states no
+    record to the caller. -/
+def holdsFresh (declared : CalleeDeclared) (assigned : List Bool) (mutated : Bool) : Bool :=
+  !mutated && assigned.all id &&
+    match declared with
+    | .freshCall => true
+    | .noInitialiser => !assigned.isEmpty
+    | .other => false
+
+/-- `T *ch = k_new();` and `T *ch; ch = k_new();` are read alike. -/
+theorem an_assigned_fresh_result_is_the_initialised_one :
+    holdsFresh .noInitialiser [true] false = holdsFresh .freshCall [] false := rfl
+
+/-- One assignment of any other value withholds the local. -/
+theorem another_assigned_value_withholds_the_fresh_local (declared : CalleeDeclared)
+    (assigned : List Bool) (mutated : Bool) (h : false ∈ assigned) :
+    holdsFresh declared assigned mutated = false := by
+  have : assigned.all id = false := by
+    rw [List.all_eq_false]
+    exact ⟨false, h, by decide⟩
+  simp [holdsFresh, this]
+
+theorem a_mutated_or_otherwise_declared_local_is_not_fresh (declared : CalleeDeclared)
+    (assigned : List Bool) (mutated : Bool) (h : mutated = true ∨ declared = .other) :
+    holdsFresh declared assigned mutated = false := by
+  rcases h with h | h <;> subst h <;> simp [holdsFresh]
+
+/-- A local never given a value is not fresh: nothing says what it holds. -/
+theorem an_unassigned_local_is_not_fresh (mutated : Bool) :
+    holdsFresh .noInitialiser [] mutated = false := by
+  cases mutated <;> rfl
+
 /-- **Fail-closed**: `d(h); return q->n;` where `d` releases a member `p->m`
     whose record `t` matches `q`'s read, and `q` has no fresh provenance. -/
 theorem a_callee_released_member_refuses_matching_read {c : Classes}

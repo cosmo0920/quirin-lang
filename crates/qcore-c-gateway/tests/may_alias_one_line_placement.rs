@@ -19,6 +19,9 @@
 //! `Safe` here is `Safe` over synthetic trusted declarations and promotes
 //! nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -111,6 +114,7 @@ fn outcome(unit: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -215,4 +219,36 @@ int w(struct h *h, struct s *p) { if (!p) { k_free(h->m); return 0; } k_free(h->
 struct s { int n; };
 int w(struct s *q, struct s *r) { struct s *p = k_new(); if (!p) { k_free(q); return 0; } k_free(p); p = r; k_free(q); return p->n; }";
     assert_aliased(provenance_overwritten, "p", "q");
+}
+
+/// Every case above, replayed and pinned by `locks/may_alias_one_line_placement.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "may_alias_one_line_placement",
+        "w",
+        "may_alias_one_line_placement",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "may_alias_one_line_placement.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "single_line_two_equal_calls_with_provenance_is_safe",
+                single_line_two_equal_calls_with_provenance_is_safe as fn(),
+            ),
+            (
+                "single_line_unproved_reads_stay_fail_closed_unknown",
+                single_line_unproved_reads_stay_fail_closed_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/may_alias_one_line_placement.verdicts.lock"
+    ));
 }

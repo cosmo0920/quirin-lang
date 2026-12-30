@@ -1853,6 +1853,15 @@ a path that tracks no custody and refused nothing.
     (`an_admitted_store_is_disjoint_from_every_declared_member`,
     `an_escaping_view_is_never_held`);
     [report](../reports/declared-member-indirect-writes/README.md).
+    **Amended by card DECLARED-MEMBER-READING-VIEW:** two kept views only read,
+    and are admitted. (1) One held by a local of a pointer-to-`const` type,
+    never address-taken, stored elsewhere, returned or cast to a pointer
+    without `const`. (2) One handed to a body in this unit that, followed the
+    same way, only reads through it. A recursive body, one not read and an
+    unmodeled callee still refuse. **Do not** admit a view whose `const` is
+    cast away, even only to read. `QCore.DeclaredMemberView` (`View.read`)
+    proves the admitted class; that a use belongs to it is not modelled;
+    controls in `tests/declared_member_view.rs`.
 
 <a id="constraint-10f"></a>
 
@@ -16149,12 +16158,16 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      when `SPEC` resolves to a scalar it gets the element `SPEC * NAME` gets.
      The declared type of the formal is `Opaque` under both spellings
      already, so after this reading the two declarations differ in no fact
-     the reader records. **Do not** read under this rule a qualified or
+     the reader records. Card **K4-TYPEDEF-POINTER-LOCAL-ELEMENT** reads a
+     block-scope local the same way (`read_declaration`), and gives a formal
+     or local whose `SPEC` resolves to a struct the declared type
+     `struct TAG * NAME` has
+     (`TypedAccessModel::pointer_typedef_record_pointer`), so
+     `p_t ret = calloc(..)` is decided as `struct p_s *ret`. **Do not** read under this rule a qualified or
      storage-classed formal (`const A NAME` is `SPEC * const NAME`, which the
      spelled reader refuses as well), a pointer to the alias (`A * NAME`), an
-     array of it, a disagreeing alias, a `void`, record, union or unresolved
-     pointee, or a block-scope local (follow-up
-     K4-TYPEDEF-POINTER-LOCAL-ELEMENT). Premises stated, not proved: faithful
+     array of it, a disagreeing alias, or a `void`, union or unresolved
+     pointee. Premises stated, not proved: faithful
      tokenisation of the unit's typedef declarations and the formal's
      declaration (trust boundary 28). `QCore.PointerTypedefFormal`
      (`an_agreeing_alias_formal_is_its_pointer_spelling`,
@@ -16162,7 +16175,9 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
      `a_starred_or_array_formal_reads_nothing`,
      `a_non_scalar_pointee_reads_nothing`,
      `an_admitted_reading_is_the_pointer_element`,
-     `the_decision_fails_closed`, `the_decision_is_the_models`), bound to
+     `the_decision_fails_closed`, `the_decision_is_the_models`,
+     `an_admitted_declared_type_is_record_pointer`,
+     `record_decision_fails_closed`, `record_decision_is_the_models`), bound to
      `formal_scalar_element` by the `decision-vectors/1` rows of
      `tests/vectors/pointer_typedef_formal.vectors.json`
      (`QCore.Vectors.PointerTypedefFormalVectors`);
@@ -18280,8 +18295,17 @@ through `ampersand_runs`.
     premise; `r || k` leaves a known null and refuses; and the null-dereference
     property reads none of this. **Do not** decide the test of a formal, a
     static or address-taken name, or of any name once something is tracked or
-    refused on a reaching path; do not discharge a release, a transfer or a
-    `return` of `r` from it. Premises stated, not proved: an acquisition is
+    refused on a reaching path; do not discharge a release or a transfer of `r`
+    from it. **A `return` of `r`** (card CG10-UNTRACKED-ALIAS-RETURN;
+    `decide_return`) escapes nothing under the same five conditions only where
+    also (6) `r` holds **only loads** (`borrowed_path_local::loads_only`: every
+    write a null pointer constant, a literal, a copy of another such local, or
+    a load of an object-pointer member or element reached from a formal or an
+    automatic pointer local) and (7) no contract in force claims an owned
+    result. **Do not** drop (6): an interior address (rule [5j](#constraint-5j)),
+    pointer arithmetic, a call's result, or a load rooted at a static or
+    thread-local object (rule [54](#constraint-54)) keeps the old report. Premises
+    stated, not proved: an acquisition is
     distinct from every pointer value the frame holds; a statement the
     projection refuses is recorded on its path; faithful Clang extraction (trust
     boundary 28). Parity runs record every settled test of an unknown binding
@@ -18291,9 +18315,11 @@ through `ampersand_runs`.
     `a_refused_test_is_the_old_guard`, `the_test_moves_no_obligation`,
     `a_value_held_before_any_acquisition_is_never_tracked`,
     `a_tracked_start_admits_an_alias`,
-    `a_join_with_an_untested_path_may_be_null`), bound by
+    `a_join_with_an_untested_path_may_be_null`,
+    `the_return_is_decided_exactly_under_its_premises`,
+    `a_value_that_is_no_load_refuses_untracked_return`), bound by
     `tests/vectors/untracked_null_test.vectors.json`; controls in
-    `tests/untracked_null_test.rs`;
+    `tests/untracked_null_test.rs` and `tests/untracked_alias_return.rs`;
     [report](../reports/cg10-bound-root-nullable/README.md).
 
 <a id="constraint-78"></a>

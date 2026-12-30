@@ -653,22 +653,18 @@ fn a_call_that_is_not_a_declaration_does_not_retire_the_fact() {
     // vectors in `typed_field_access`'s own unit tests, because end to end a
     // *different* reader answers first.
     //
-    // MEASURED, and recorded rather than repaired
-    // (`CONSTRUCTOR-RESIDUALS-ABI-EXPRESSION`): card LOADER-ABI's independent
-    // ABI reader has no such guard, so in a unit that also contains
-    // `return * d_slot ( ) ;` it reads a second, differing "declaration" of
-    // `d_slot`, composes it as ambiguous, and **withdraws** the contract. The
-    // admission then refuses at premise N3 — the fail-closed direction — and
-    // the statement keeps its existing `indirect memory access`. Repairing that
-    // reader would un-withdraw contracts corpus-wide and is out of this card's
-    // scope; it is asserted here so it cannot change unobserved.
-    let refused = summary_of(
+    // Deliberate pin update, card AG3-ERRNO-RETURN-BARE-SPELLING: LOADER-ABI's
+    // independent reader took `return *d_slot ();` for a second, differing
+    // declaration of `d_slot` and withdrew its contract
+    // (`CONSTRUCTOR-RESIDUALS-ABI-EXPRESSION`). It no longer does, so the
+    // accessor is read here as in the control below.
+    let returned = summary_of(
         "int d_peek(void) { return *d_slot (); } \
          void d_run(int n) { d_report((*d_slot ()), \"x\"); (void) n; }",
         "d_run",
     );
-    assert_eq!(unsupported(&refused), vec![INDIRECT]);
-    assert_ne!(refused.status, AnalysisStatus::Safe);
+    assert_eq!(unsupported(&returned), Vec::<&str>::new());
+    assert_eq!(returned.status, AnalysisStatus::Safe);
 
     // The control: the same dereference of the same accessor in the same unit,
     // with the expression written so that neither reader can mistake it for a

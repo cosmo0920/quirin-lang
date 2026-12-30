@@ -256,8 +256,8 @@ fn the_refusal_selects_positions_by_declared_mode() {
 /// is per-actual rather than per-function.
 ///
 /// The two names are also same-tagged locals, so ALIAS-LOCALS relates them and
-/// its `one/two` and `two/one` obligations are present too. Both halves are
-/// asserted: this card adds `one` and `two`, and removes nothing.
+/// its `two/one` obligation is present too. `one/two` is discharged since card
+/// MAY-ALIAS-RELEASED-HERE: `two` is acquired after `one` was last bound.
 ///
 /// BASE: `Unknown`, `[unknown_alias:one/two, unknown_alias:two/one]`.
 #[test]
@@ -273,7 +273,6 @@ fn each_released_actual_refuses_on_its_own() {
          b_probe(one); b_probe(two); (void) k; }",
         &[
             "unknown_alias:one",
-            "unknown_alias:one/two",
             "unknown_alias:two",
             "unknown_alias:two/one",
         ],

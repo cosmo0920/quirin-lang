@@ -1,0 +1,111 @@
+{
+  "cases": {
+    "separated_signs_in_condition_calls_and_record_stores_are_admitted#01": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3e92eb2d3b2ab0644b82c42c68bc24ed6be8ee85d546c242bde703e9b8eeb2cf",
+      "verdict": "Safe"
+    },
+    "separated_signs_in_condition_calls_and_record_stores_are_admitted#02": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "99881327c4cb532eff81b511a32e73d6591b4a52c4f2c8ea8141cb48bc79b2f6",
+      "verdict": "Unknown"
+    },
+    "separated_signs_in_condition_calls_and_record_stores_are_admitted#03": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled expression may mutate a formal resource identity\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b009ff5decf425b2c60dec4fc89e5e8441ded71e457d3c66fe7ce2683ea970aa",
+      "verdict": "Unknown"
+    },
+    "separated_signs_in_condition_calls_and_record_stores_are_admitted#04": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled expression may mutate a formal resource identity\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "df34c6de2f7f6518f6148238554f6f62382552bee3023a592e6ce379b1bd1021",
+      "verdict": "Unknown"
+    },
+    "separated_signs_in_conditions_returns_and_opaque_sizeof_are_admitted#01": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6f8603b522a653f7275b2ef7587e88b0eef28fce178018aa63357c28f95a01d1",
+      "verdict": "Safe"
+    },
+    "separated_signs_in_conditions_returns_and_opaque_sizeof_are_admitted#02": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1d311170f4b7e11e63d9c0645b32ceb337caa0a87916e8674b4c7eb00da178ae",
+      "verdict": "Unknown"
+    },
+    "separated_signs_in_conditions_returns_and_opaque_sizeof_are_admitted#03": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3f1f8f623b276ebddca593a60619751809514fa26c47a1992fe98972ad0fee81",
+      "verdict": "Unknown"
+    },
+    "separated_signs_in_conditions_returns_and_opaque_sizeof_are_admitted#04": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8e3894101108baac1f7582839037d25e72d713ff2e6590d95f87a7fd2d113e7c",
+      "verdict": "Unknown"
+    },
+    "separated_signs_in_subscripts_and_call_arguments_are_admitted#01": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2ab3ba5d8b5d09dad00e217827b6f57d662d717c83b69daed132aba2a5c674dc",
+      "verdict": "Safe"
+    },
+    "separated_signs_in_subscripts_and_call_arguments_are_admitted#02": {
+      "contracts": "tokenizer_step_adjacency_other_readers",
+      "contracts_sha256": "73432a6c54921114750cfabb902fa35622425a7b7de0450118ba54cc4f0ab73c",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "79b1b7b1346eb0dc28413573547d4eda6baa0788f244857926e78407dff53d81",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "tokenizer_step_adjacency_other_readers"
+}

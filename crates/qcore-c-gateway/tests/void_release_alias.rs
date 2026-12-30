@@ -22,6 +22,9 @@
 //! non-void typed pointer keeps its existing behavior. `Safe` here is `Safe`
 //! over synthetic trusted declarations and promotes nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -129,6 +132,7 @@ fn outcome(unit: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -351,6 +355,50 @@ fn aliased_or_stored_fresh_void_pointer_is_never_safe() {
     );
 }
 
+/// `free(h->buf)` with `char *buf` converts to `void *` at the call. The object
+/// is still typed, so it is not an unread record.
+#[test]
+fn an_implicit_conversion_to_void_releases_no_unread_record() {
+    let units = [
+        "struct o { char *a; char *b; struct o *next; int n; };",
+        "typedef struct o { char *a; char *b; struct o *next; int n; } O;",
+    ]
+    .map(|record| {
+        format!(
+            "{record} int w(struct o *o, struct o *q) {{ k_free(o->a); k_free(o->b); return q->n; }}"
+        )
+    });
+    if !clang_available() {
+        return;
+    }
+    for unit in units {
+        let (_, keys) = outcome(&unit);
+        assert!(
+            !keys.iter().any(|key| key.starts_with("unknown_alias:")),
+            "{unit}: {keys:?}"
+        );
+    }
+    // The member is `void *`: a cast at the call hides nothing.
+    expect_all(
+        &spelled(&["int w(%h *h, %s *q) { k_free((char *)h->v); return q->n; }"]),
+        aliased("q", "h->v"),
+    );
+}
+
+/// A `void *` in the body does not relate a plain read to a released record:
+/// only the release of the `void *` itself is unread.
+#[test]
+fn a_void_name_relates_no_plain_read_to_a_released_record() {
+    expect_all(
+        &spelled(&["int w(void *v, %s *q, int *p) { k_look(v); k_free(q); return *p; }"]),
+        safe,
+    );
+    expect_all(
+        &spelled(&["int w(void *v, %s *q, int *p) { k_look(q); k_free(v); return *p; }"]),
+        aliased("p", "v"),
+    );
+}
+
 /// Discharges, non-void typed pointers, and reads that do not follow the
 /// release keep their existing `Safe` behavior.
 #[test]
@@ -388,4 +436,55 @@ fn discharges_and_non_void_typed_records_keep_existing_behavior() {
         ]),
         |_, keys| !keys.iter().any(|k| k == "unknown_alias:q/v"),
     );
+}
+
+/// Every case above, replayed and pinned by `locks/void_release_alias.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "void_release_alias",
+        "w",
+        "void_release_alias",
+        &verdict_lock::canonical_contracts_sha256(&[("void_release_alias.qv", CONTRACTS)]),
+        &[
+            (
+                "released_void_pointer_without_provenance_refuses_record_read",
+                released_void_pointer_without_provenance_refuses_record_read as fn(),
+            ),
+            (
+                "mixed_provenance_void_pointer_stays_refused",
+                mixed_provenance_void_pointer_stays_refused as fn(),
+            ),
+            (
+                "file_scope_and_place_void_releases_refuse_reads",
+                file_scope_and_place_void_releases_refuse_reads as fn(),
+            ),
+            (
+                "freshly_locally_acquired_void_pointer_keeps_safe_behavior",
+                freshly_locally_acquired_void_pointer_keeps_safe_behavior as fn(),
+            ),
+            (
+                "aliased_or_stored_fresh_void_pointer_is_never_safe",
+                aliased_or_stored_fresh_void_pointer_is_never_safe as fn(),
+            ),
+            (
+                "an_implicit_conversion_to_void_releases_no_unread_record",
+                an_implicit_conversion_to_void_releases_no_unread_record as fn(),
+            ),
+            (
+                "a_void_name_relates_no_plain_read_to_a_released_record",
+                a_void_name_relates_no_plain_read_to_a_released_record as fn(),
+            ),
+            (
+                "discharges_and_non_void_typed_records_keep_existing_behavior",
+                discharges_and_non_void_typed_records_keep_existing_behavior as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/void_release_alias.verdicts.lock"));
 }

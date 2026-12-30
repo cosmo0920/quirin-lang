@@ -21,6 +21,9 @@
 //! `(*(p + 1)).n`, `(p + i)[0].n`, `(&p[i])->n`, `(++p)->n`) keep the
 //! may-alias obligation (`Unknown`, `unknown_alias:p/q`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -113,6 +116,7 @@ fn outcome(unit: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -223,4 +227,36 @@ fn exact_zero_offsets_and_controls_keep_their_discharge() {
         ]),
         safe,
     );
+}
+
+/// Every case above, replayed and pinned by `locks/may_alias_element_inequality.verdicts.lock`. The
+/// inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "may_alias_element_inequality",
+        "w",
+        "may_alias_element_inequality",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "may_alias_element_inequality.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "nonzero_and_variable_offsets_are_not_discharged_by_inequality",
+                nonzero_and_variable_offsets_are_not_discharged_by_inequality as fn(),
+            ),
+            (
+                "exact_zero_offsets_and_controls_keep_their_discharge",
+                exact_zero_offsets_and_controls_keep_their_discharge as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/may_alias_element_inequality.verdicts.lock"
+    ));
 }

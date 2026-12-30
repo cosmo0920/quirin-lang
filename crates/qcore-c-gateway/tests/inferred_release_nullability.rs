@@ -19,6 +19,9 @@
 //! keeping genuine release conflicts and unguarded wrappers strictly refused
 //! fail-closed.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -79,14 +82,14 @@ fn contracts(extra: &str) -> ResourceContracts {
     .unwrap_or_else(|error| panic!("contract text rejected: {error}"))
 }
 
-fn analyze(source: &str, contracts: &ResourceContracts, entry: &str) -> LegacyProgramSummary {
+fn analyze(source: &str, declared: &str, entry: &str) -> LegacyProgramSummary {
     let full = format!("{PRELUDE}{source}");
     let unit = C11TranslationUnit {
         source: &full,
         function_scope: LegacyFunctionScope::MainSourceDefinitions,
         ..C11TranslationUnit::default()
     };
-    match analyze_unrestricted_c11(&unit, entry, contracts)
+    let summary = match analyze_unrestricted_c11(&unit, entry, &contracts(declared))
         .unwrap_or_else(|error| panic!("fixture rejected: {error:?}\n{full}"))
     {
         UnrestrictedLegacyResult::Safe(certificate) => certificate.summary,
@@ -96,7 +99,17 @@ fn analyze(source: &str, contracts: &ResourceContracts, entry: &str) -> LegacyPr
             ..
         } => summary,
         other => panic!("expected an analysable unit: {other:?}"),
-    }
+    };
+    let row = &summary.functions[entry];
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n// declared: {declared}\n{full}"),
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+    summary
 }
 
 fn has_summary_conflict(summary: &LegacyProgramSummary, function: &str) -> bool {
@@ -139,7 +152,7 @@ void otlp_kvpair_destroy(struct kvpair *kvpair) {\n\
     }\n\
     flb_free(kvpair);\n\
 }\n";
-    let summary = analyze(source, &contracts(declared), "otlp_kvpair_destroy");
+    let summary = analyze(source, declared, "otlp_kvpair_destroy");
     let row = &summary.functions["otlp_kvpair_destroy"];
     assert_eq!(row.status, AnalysisStatus::Safe, "{row:?}");
     assert!(
@@ -166,7 +179,7 @@ void destroy_if(void *p) {\n\
         flb_free(p);\n\
     }\n\
 }\n";
-    let summary = analyze(source, &contracts(declared), "destroy_if");
+    let summary = analyze(source, declared, "destroy_if");
     let row = &summary.functions["destroy_if"];
     assert_eq!(row.status, AnalysisStatus::Safe, "{row:?}");
     assert!(!has_summary_conflict(&summary, "destroy_if"), "{row:?}");
@@ -191,7 +204,7 @@ void destroy_guarded_sink(void *p) {\n\
     }\n\
     sink_nonnull(p);\n\
 }\n";
-    let summary = analyze(source, &contracts(declared), "destroy_guarded_sink");
+    let summary = analyze(source, declared, "destroy_guarded_sink");
     let row = &summary.functions["destroy_guarded_sink"];
     assert_eq!(row.status, AnalysisStatus::Safe, "{row:?}");
     assert!(
@@ -216,7 +229,7 @@ void caller(void) {\n\
     void *p = flb_malloc(16);\n\
     my_destroy(p);\n\
 }\n";
-    let summary = analyze(source, &contracts(""), "caller");
+    let summary = analyze(source, "", "caller");
     let row = &summary.functions["caller"];
     assert_eq!(row.status, AnalysisStatus::Safe, "{row:?}");
 }
@@ -243,7 +256,7 @@ void pair_destroy(void *a, void *b) {\n\
         flb_free(b);\n\
     }\n\
 }\n";
-    let summary = analyze(source, &contracts(declared), "pair_destroy");
+    let summary = analyze(source, declared, "pair_destroy");
     let row = &summary.functions["pair_destroy"];
     assert_eq!(row.status, AnalysisStatus::Safe, "{row:?}");
     assert!(!has_summary_conflict(&summary, "pair_destroy"), "{row:?}");
@@ -264,7 +277,7 @@ contract {\n\
     ensures normal resource_return_none();\n\
 };\n";
     let source = "void rd_free_shape(void *p) { flb_free(p); }\n";
-    let summary = analyze(source, &contracts(declared), "rd_free_shape");
+    let summary = analyze(source, declared, "rd_free_shape");
     let row = &summary.functions["rd_free_shape"];
     assert_eq!(row.status, AnalysisStatus::Unknown, "{row:?}");
     assert!(has_summary_conflict(&summary, "rd_free_shape"), "{row:?}");
@@ -283,7 +296,7 @@ contract {\n\
     ensures normal resource_return_none();\n\
 };\n";
     let source = "void bad_destroy(void *p) { sink_nonnull(p); }\n";
-    let summary = analyze(source, &contracts(declared), "bad_destroy");
+    let summary = analyze(source, declared, "bad_destroy");
     let row = &summary.functions["bad_destroy"];
     assert_ne!(row.status, AnalysisStatus::Safe, "{row:?}");
     assert!(has_summary_conflict(&summary, "bad_destroy"), "{row:?}");
@@ -309,7 +322,7 @@ void bad_null_arm(void *p) {\n\
     }\n\
     flb_free(p);\n\
 }\n";
-    let summary = analyze(source, &contracts(declared), "bad_null_arm");
+    let summary = analyze(source, declared, "bad_null_arm");
     let row = &summary.functions["bad_null_arm"];
     assert_ne!(row.status, AnalysisStatus::Safe, "{row:?}");
     assert!(has_summary_conflict(&summary, "bad_null_arm"), "{row:?}");
@@ -336,7 +349,7 @@ void leak_on_null_arm(void *p) {\n\
     }\n\
     flb_free(p);\n\
 }\n";
-    let summary = analyze(source, &contracts(declared), "leak_on_null_arm");
+    let summary = analyze(source, declared, "leak_on_null_arm");
     let row = &summary.functions["leak_on_null_arm"];
     assert_ne!(row.status, AnalysisStatus::Safe, "{row:?}");
     assert!(
@@ -365,7 +378,7 @@ void opaque_on_null_arm(void *p) {\n\
     }\n\
     flb_free(p);\n\
 }\n";
-    let summary = analyze(source, &contracts(declared), "opaque_on_null_arm");
+    let summary = analyze(source, declared, "opaque_on_null_arm");
     let row = &summary.functions["opaque_on_null_arm"];
     assert_eq!(row.status, AnalysisStatus::Unknown, "{row:?}");
     assert!(
@@ -392,8 +405,74 @@ void no_release(void *p) {\n\
         return;\n\
     }\n\
 }\n";
-    let summary = analyze(source, &contracts(declared), "no_release");
+    let summary = analyze(source, declared, "no_release");
     let row = &summary.functions["no_release"];
     assert_ne!(row.status, AnalysisStatus::Safe, "{row:?}");
     assert!(has_summary_conflict(&summary, "no_release"), "{row:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/inferred_release_nullability.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "inferred_release_nullability",
+        "subject",
+        "base+declared",
+        &verdict_lock::canonical_contracts_sha256(&[("fixture/fq77.qv", BASE_CONTRACTS)]),
+        &[
+            (
+                "otlp_kvpair_destroy_shape_clears_spurious_summary_conflict",
+                otlp_kvpair_destroy_shape_clears_spurious_summary_conflict as fn(),
+            ),
+            (
+                "guarded_if_nonnull_release_shape_clears_spurious_summary_conflict",
+                guarded_if_nonnull_release_shape_clears_spurious_summary_conflict as fn(),
+            ),
+            (
+                "guarded_nonnull_sink_behind_null_return_clears_spurious_summary_conflict",
+                guarded_nonnull_sink_behind_null_return_clears_spurious_summary_conflict as fn(),
+            ),
+            (
+                "undeclared_null_guarded_release_wrapper_accepts_nullable_caller",
+                undeclared_null_guarded_release_wrapper_accepts_nullable_caller as fn(),
+            ),
+            (
+                "two_null_guarded_released_formals_both_weaken",
+                two_null_guarded_released_formals_both_weaken as fn(),
+            ),
+            (
+                "unguarded_release_wrapper_keeps_nonnull_summary_conflict",
+                unguarded_release_wrapper_keeps_nonnull_summary_conflict as fn(),
+            ),
+            (
+                "unguarded_nonnull_sink_keeps_summary_conflict",
+                unguarded_nonnull_sink_keeps_summary_conflict as fn(),
+            ),
+            (
+                "null_arm_calling_nonnull_sink_refuses_weakening",
+                null_arm_calling_nonnull_sink_refuses_weakening as fn(),
+            ),
+            (
+                "null_arm_leaking_allocation_refuses_weakening",
+                null_arm_leaking_allocation_refuses_weakening as fn(),
+            ),
+            (
+                "null_arm_calling_uncontracted_function_refuses_weakening",
+                null_arm_calling_uncontracted_function_refuses_weakening as fn(),
+            ),
+            (
+                "body_not_releasing_formal_keeps_contradiction",
+                body_not_releasing_formal_keeps_contradiction as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/inferred_release_nullability.verdicts.lock"
+    ));
 }

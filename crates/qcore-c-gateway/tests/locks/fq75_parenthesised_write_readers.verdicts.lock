@@ -62,7 +62,6 @@
       "contracts": "q_base+list",
       "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
       "diagnostics": [
-        "leak",
         "unknown_alias:it",
         "unsupported:`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
         "unsupported:indirect memory access is outside the resource projection"
@@ -70,7 +69,7 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "107c4b32e350501d76534b5dfb48fb5567de7b903568a65088e9ac9ccac93cc8",
-      "verdict": "Unsafe"
+      "verdict": "Unknown"
     },
     "iter_neg_05_cursor_into_released_macro": {
       "contracts": "q_base+list",
@@ -100,7 +99,6 @@
       "contracts": "q_base+list",
       "contracts_sha256": "6d5249c255b354ae2c3420b2b6ae1037527ead72f85a7f02696cc1089caaf2b3",
       "diagnostics": [
-        "leak",
         "unknown_alias:it",
         "unsupported:`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models",
         "unsupported:indirect memory access is outside the resource projection"
@@ -108,7 +106,7 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "88d070969faa7b423e5365a467930515ade1ddeec5012a1a077eca63cfc02f1a",
-      "verdict": "Unsafe"
+      "verdict": "Unknown"
     },
     "iter_plain_03_cursor_reallocated": {
       "contracts": "q_base+list",

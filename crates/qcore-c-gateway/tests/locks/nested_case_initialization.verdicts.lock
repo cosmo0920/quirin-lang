@@ -1,0 +1,174 @@
+{
+  "cases": {
+    "nested_switch_labels_join_enclosing_switch_entry_state#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:222: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "9a893d5302304145d450fa42bce9323b78fc34b4d27ce53fd57f8b6afbe8ffb5",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#02": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "3a024d4c8f46eb743af5e1a1dd34ee256228520bebd3759e9f9a643e3031181d",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#03": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:68: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "eec12dd0109efd00d5b39b70f476660b1ca627c7c146b65f6ffb7c3e1191f665",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#04": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:55: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "4b78e1848e76fcc78476062c7d66f8136552016665162eba913510e998152de9",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#05": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:135: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "add87f7ffdec364c650b337251d2351ad60b4cb21768015b12873c0ec8813bb1",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#06": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:148: argument 1 of sink_int: initialization of automatic i is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "290b4f71f54082ed0b79f3ddaf5975faa98b9393d4d5d9ca4986dbaa35ae1065",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#07": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:13: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "e676ee652a6ecb15175c285ef0b3a6faf7221989389609e800b2a524f9769f36",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#08": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:27: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "6ecc63ff1f84fe6e2c20b549a8ed7fdafd42b6d50ecb3017134eceb7ec723b31",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#09": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:40: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "cce6e541adb6e0e7d1c8561b547b4829d6826986cfb806fd5134f4ae0406e9fb",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#10": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:81: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "0cee3b029d305ec1f3cb17c30fa10b3c3328dec75e7187b36170cbf9904074f8",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#11": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:96: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "51eb6374acbef369ee074fa8d0a14a2942f7c6a7ec9467911980b52546aada28",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#12": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "2755fc078deb022b7da7e83a9de30b5a6611cbe1e255fc3db616fd391f3e417a",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#13": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:108: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "ad35bd0fddd8580877e46d10a80152e9a7196f82d72400a84b39e49f98decaa3",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#14": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "d9af7e39828a749771258a25d38a86fd0384a3e6f6c50107c64eae0899fb03c3",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#15": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "54949bb4a1c1696bcb12e8599c16b2b897b93605f0007fa25644988a4a0a7029",
+      "verdict": "Unknown"
+    },
+    "nested_switch_labels_join_enclosing_switch_entry_state#16": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unknown UninitializedCallArgument nested_case_init.c:162: argument 1 of sink: initialization of automatic k is unproved"
+      ],
+      "entry": "nested_case_init.c",
+      "rule_citation": null,
+      "source_sha256": "8ebf81386e8b5f7f6b498be4e23ad33cc84e99caf867148415bc24fc825008f7",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "nested_case_initialization"
+}

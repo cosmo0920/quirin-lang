@@ -32,6 +32,9 @@
 //! - a refused hand-on of a *known* (non-widened) binding does not withdraw
 //!   an unrelated live object's leak (`Unsafe`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -103,6 +106,15 @@ fn analyze(body: &str) -> (AnalysisStatus, Vec<LegacyDiagnosticKind>) {
         other => panic!("no projection at all: {other:?}"),
     };
     let result = &summary.functions["subject"];
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     (
         result.status,
         result
@@ -275,4 +287,61 @@ fn known_binding_handed_to_refused_call_keeps_other_live_leak() {
     let (status, diagnostics) = analyze(&body);
     assert_eq!(status, AnalysisStatus::Unsafe, "{diagnostics:?}");
     assert!(leaks(&diagnostics) >= 1, "{diagnostics:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/refused_hand_on_widened_binding.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "refused_hand_on_widened_binding",
+        "subject",
+        "refused_hand_on_widened_binding",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "refused_hand_on_widened_binding.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "widened_binding_handed_to_refused_uncontracted_call_is_unknown",
+                widened_binding_handed_to_refused_uncontracted_call_is_unknown as fn(),
+            ),
+            (
+                "widened_binding_handed_to_refused_member_store_is_unknown",
+                widened_binding_handed_to_refused_member_store_is_unknown as fn(),
+            ),
+            (
+                "widened_binding_handed_to_refused_cast_return_is_unknown",
+                widened_binding_handed_to_refused_cast_return_is_unknown as fn(),
+            ),
+            (
+                "widened_binding_handed_to_refused_b08_owner_store_is_unknown",
+                widened_binding_handed_to_refused_b08_owner_store_is_unknown as fn(),
+            ),
+            (
+                "leak_acquired_after_refused_hand_on_of_widened_binding_stays_unsafe",
+                leak_acquired_after_refused_hand_on_of_widened_binding_stays_unsafe as fn(),
+            ),
+            (
+                "double_release_before_refused_hand_on_of_widened_binding_stays_unsafe",
+                double_release_before_refused_hand_on_of_widened_binding_stays_unsafe as fn(),
+            ),
+            (
+                "widened_binding_not_handed_to_refused_statement_keeps_leak",
+                widened_binding_not_handed_to_refused_statement_keeps_leak as fn(),
+            ),
+            (
+                "known_binding_handed_to_refused_call_keeps_other_live_leak",
+                known_binding_handed_to_refused_call_keeps_other_live_leak as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/refused_hand_on_widened_binding.verdicts.lock"
+    ));
 }
