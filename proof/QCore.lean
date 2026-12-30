@@ -443,6 +443,7 @@ import QCore.MonkeyWaitProjection
 import QCore.MonkeyWaitSourcePolicy
 import QCore.MsvcAbiReader
 import QCore.MultiParentBorrow
+import QCore.MutexCondvarWait
 import QCore.MutexInvariant
 import QCore.MutexShareCross
 import QCore.MutexShareCrossArms
@@ -921,6 +922,7 @@ import QCore.Vectors.MayAliasVectors
 import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MemberSlotOutParamVectors
 import QCore.Vectors.MultiParentBorrowVectors
+import QCore.Vectors.MutexCondvarWaitVectors
 import QCore.Vectors.MutexSyncKindsVectors
 import QCore.Vectors.MutexTryLockBranchVectors
 import QCore.Vectors.NestedClosureSpawnVectors

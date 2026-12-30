@@ -2221,6 +2221,12 @@ fn every_mutex_keying_event_kind_refuses_a_guard_local_join() {
             mutex: 1,
             kind: TryLockKind::TryLock,
         },
+        MutexInvariantEvent::CondvarWait {
+            task: 1,
+            mutex: 1,
+            old_guard: 10,
+            new_guard: 12,
+        },
         unlock(1, 10),
         MutexInvariantEvent::ErrorExit {
             task: 1,
@@ -2263,7 +2269,7 @@ fn every_mutex_keying_event_kind_refuses_a_guard_local_join() {
             invariant: GROWN,
         },
     ];
-    assert_eq!(kinds.len(), 17);
+    assert_eq!(kinds.len(), 18);
     for kind in kinds {
         let program = noisy(kind.clone());
         assert!(

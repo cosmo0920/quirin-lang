@@ -1,0 +1,215 @@
+{
+  "lean_audit": "AuditMutexCondvarWait.lean",
+  "lean_module": "QCore.MutexCondvarWait",
+  "module": "mutex_condvar_wait",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "task_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "mutex_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "mutex_destroyed"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "old_guard_live"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "old_guard_held_by_task"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "old_guard_on_target_mutex"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "old_guard_closed"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "old_guard_borrow_free"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "new_guard_fresh"
+        }
+      ],
+      "lean_fn": "condvarWaitAdmitted",
+      "lean_output_type": "Bool",
+      "name": "condvar_wait_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "cw_valid_admitted",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": true,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": true,
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_inactive_task_refused",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": true,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": true,
+            "task_live": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_unknown_mutex_refused",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": false,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": true,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": true,
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_destroyed_mutex_refused",
+          "input": {
+            "mutex_destroyed": true,
+            "mutex_live": true,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": true,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": true,
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_dead_old_guard_refused",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": true,
+            "old_guard_live": false,
+            "old_guard_on_target_mutex": true,
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_wrong_task_affinity_refused",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": false,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": true,
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_wrong_mutex_refused",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": true,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": false,
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_open_invariant_refused",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": false,
+            "old_guard_held_by_task": true,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": true,
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_active_borrow_refused",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "new_guard_fresh": true,
+            "old_guard_borrow_free": false,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": true,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": true,
+            "task_live": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cw_non_fresh_new_guard_refused",
+          "input": {
+            "mutex_destroyed": false,
+            "mutex_live": true,
+            "new_guard_fresh": false,
+            "old_guard_borrow_free": true,
+            "old_guard_closed": true,
+            "old_guard_held_by_task": true,
+            "old_guard_live": true,
+            "old_guard_on_target_mutex": true,
+            "task_live": true
+          }
+        }
+      ]
+    }
+  ]
+}

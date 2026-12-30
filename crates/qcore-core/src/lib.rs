@@ -69,6 +69,7 @@ pub mod library_custody;
 pub mod local_condition;
 pub mod module_imports;
 pub mod mutex_c_emit;
+pub mod mutex_condvar_wait;
 // Card NULL-SAFETY-PROPERTY (gateway rules 14k-14p).
 pub mod mutex_invariant;
 pub mod mutex_sync_kinds;
@@ -199,6 +200,11 @@ pub use disjoint_footprint::{
     FootprintEvent, FootprintExport, FootprintProfile, FootprintProgram, FootprintRecheckError,
     Generation, HandleId, LayoutContract, LayoutDefect, ProtocolCellId, RecordId,
     UnsupportedFootprint, check_disjoint_footprint_program, recheck_disjoint_footprint_certificate,
+};
+pub use mutex_condvar_wait::{
+    CondvarWaitCertificate, CondvarWaitPoint, CondvarWaitProgram, CondvarWaitRecheckError,
+    CondvarWaitRefusal, check_condvar_wait_program, condvar_wait_admitted,
+    recheck_condvar_wait_certificate,
 };
 pub use mutex_invariant::{
     AdmittedGuardLocalJoin, BorrowId, CertificateRecheckError, DerivedSyncEdge, FactId, GuardId,

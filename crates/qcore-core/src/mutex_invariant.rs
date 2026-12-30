@@ -366,6 +366,27 @@ pub enum MutexInvariantEvent {
         mutex: MutexId,
         kind: TryLockKind,
     },
+    /// Two-phase atomic condition-variable wait — card
+    /// `MUTEX-CONDVAR-WAIT-ADMISSION`.
+    ///
+    /// Phase 1 (release): requires `task` to be active, `mutex` generation to
+    /// be live, and `old_guard` to be an active, closed, borrow-free guard held
+    /// by `task` on `mutex`. Releases `old_guard`, retiring every guard-scoped
+    /// fact and borrow of the pre-wait section.
+    ///
+    /// Phase 2 (fresh acquire): acquires `mutex` under `new_guard`, which must
+    /// never have been minted before (including `new_guard != old_guard`).
+    /// Subsequent accesses are permitted only through `new_guard`; any stale
+    /// use of `old_guard` or pre-wait facts is refused fail-closed.
+    ///
+    /// Atomicity: all preconditions are checked before any state change, so a
+    /// refused wait leaves the pre-wait state unchanged.
+    CondvarWait {
+        task: TaskId,
+        mutex: MutexId,
+        old_guard: GuardId,
+        new_guard: GuardId,
+    },
     Unlock {
         task: TaskId,
         guard: GuardId,
@@ -1216,6 +1237,7 @@ const fn mutex_keying_task(event: &MutexInvariantEvent) -> Option<TaskId> {
         | MutexInvariantEvent::RegisterWaiter { task, .. }
         | MutexInvariantEvent::Lock { task, .. }
         | MutexInvariantEvent::TryLockBusy { task, .. }
+        | MutexInvariantEvent::CondvarWait { task, .. }
         | MutexInvariantEvent::Unlock { task, .. }
         | MutexInvariantEvent::ErrorExit { task, .. }
         | MutexInvariantEvent::OpenInvariant { task, .. }
@@ -1807,6 +1829,163 @@ pub fn check_mutex_invariant_program(
                     // Busy outcome: no guard minted, no state change, no
                     // happens-before edge (release_clock is deliberately not
                     // merged).
+                }
+                MutexInvariantEvent::CondvarWait {
+                    task,
+                    mutex,
+                    old_guard,
+                    new_guard,
+                } => {
+                    if !require_active(&clocks, &active, index, *task, &mut diagnostics) {
+                        break 'event;
+                    }
+                    if destroyed_mutexes.contains(mutex) {
+                        diagnostics.insert(MutexInvariantDiagnostic::DeadMutexGeneration {
+                            event: index,
+                            mutex: *mutex,
+                        });
+                        break 'event;
+                    }
+                    if !mutexes.contains_key(mutex) {
+                        diagnostics.insert(MutexInvariantDiagnostic::UnknownMutex {
+                            event: index,
+                            mutex: *mutex,
+                        });
+                        break 'event;
+                    }
+                    let Some(guard_state) = guards.get(old_guard) else {
+                        diagnostics.insert(MutexInvariantDiagnostic::DeadGuard {
+                            event: index,
+                            guard: *old_guard,
+                        });
+                        break 'event;
+                    };
+                    if guard_state.holder != *task || guard_state.mutex != *mutex {
+                        diagnostics.insert(MutexInvariantDiagnostic::WrongGuardAffinity {
+                            event: index,
+                            guard: *old_guard,
+                            task: *task,
+                        });
+                        break 'event;
+                    }
+                    let mut refused = false;
+                    if guard_state.phase == InvariantPhase::Open {
+                        diagnostics.insert(MutexInvariantDiagnostic::InvariantOpenAtUnlock {
+                            event: index,
+                            guard: *old_guard,
+                        });
+                        refused = true;
+                    }
+                    if let Some(borrow) = guard_state.borrows.iter().next().copied() {
+                        diagnostics.insert(MutexInvariantDiagnostic::GuardBorrowEscape {
+                            event: index,
+                            guard: *old_guard,
+                            borrow,
+                        });
+                        refused = true;
+                    }
+                    if minted_guards.contains(new_guard) {
+                        diagnostics.insert(MutexInvariantDiagnostic::IdentityNotFresh {
+                            event: index,
+                            kind: IdentityKind::Guard,
+                            id: *new_guard,
+                        });
+                        refused = true;
+                    }
+                    let rank_conflict = (!program.lock_ranks.is_empty())
+                        .then(|| {
+                            let acquiring = program.lock_ranks.get(mutex).copied();
+                            guards
+                                .iter()
+                                .filter(|(held_guard, state)| {
+                                    **held_guard != *old_guard && state.holder == *task
+                                })
+                                .filter_map(|(held_guard, state)| {
+                                    program
+                                        .lock_ranks
+                                        .get(&state.mutex)
+                                        .map(|held_rank| (*held_guard, state.mutex, *held_rank))
+                                })
+                                .find(|(_, _, held_rank)| match acquiring {
+                                    Some(rank) => *held_rank >= rank,
+                                    None => true,
+                                })
+                                .map(|(held_guard, held_mutex, held_rank)| {
+                                    (
+                                        acquiring.unwrap_or(held_rank),
+                                        held_guard,
+                                        held_mutex,
+                                        held_rank,
+                                    )
+                                })
+                        })
+                        .flatten();
+                    if let Some((rank, held_guard, held_mutex, held_rank)) = rank_conflict {
+                        diagnostics.insert(MutexInvariantDiagnostic::LockRankViolation {
+                            event: index,
+                            mutex: *mutex,
+                            rank,
+                            held_guard,
+                            held_mutex,
+                            held_rank,
+                        });
+                        refused = true;
+                    }
+                    if refused {
+                        break 'event;
+                    }
+
+                    // Phase 1: release `old_guard`, retiring every fact of the
+                    // pre-wait critical section.
+                    let retired_facts: Vec<FactId> = guard_state.facts.keys().copied().collect();
+                    for fact in retired_facts {
+                        live_facts.remove(&fact);
+                    }
+                    guards.remove(old_guard);
+                    tick(&mut clocks, *task);
+                    if let Some(mstate) = mutexes.get_mut(mutex) {
+                        mstate.holder = None;
+                        mstate.release_clock = Some(clocks[task].clone());
+                        mstate.release_history.push((*task, clocks[task].clone()));
+                    }
+                    transitions.push(InvariantTransition {
+                        event: index,
+                        mutex: *mutex,
+                        guard: *old_guard,
+                        from: InvariantPhase::Closed,
+                        to: InvariantPhase::Absent,
+                        witness: None,
+                    });
+
+                    // Phase 2: acquire `mutex` under the fresh `new_guard`.
+                    if let Some(mstate) = mutexes.get_mut(mutex) {
+                        if let Some(release) = mstate.release_clock.clone() {
+                            merge_clock(clocks.get_mut(task).expect("task was checked"), &release);
+                        }
+                        mstate.holder = Some(*new_guard);
+                        mstate.waiters.remove(task);
+                    }
+                    minted_guards.insert(*new_guard);
+                    guards.insert(
+                        *new_guard,
+                        GuardState {
+                            mutex: *mutex,
+                            holder: *task,
+                            phase: InvariantPhase::Closed,
+                            borrows: BTreeSet::new(),
+                            facts: BTreeMap::new(),
+                            writes_while_open: Vec::new(),
+                        },
+                    );
+                    transitions.push(InvariantTransition {
+                        event: index,
+                        mutex: *mutex,
+                        guard: *new_guard,
+                        from: InvariantPhase::Absent,
+                        to: InvariantPhase::Closed,
+                        witness: None,
+                    });
+                    tick(&mut clocks, *task);
                 }
                 MutexInvariantEvent::Unlock { task, guard }
                 | MutexInvariantEvent::ErrorExit { task, guard, .. } => {
