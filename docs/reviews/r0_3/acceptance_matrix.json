@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1037
+  "named_followups": 1031
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -14473,13 +14473,6 @@
    "recorded_by": "ONIGMO-PROVIDER-PLUGIN"
   },
   {
-   "id": "ONIGMO-RELEASER-KIND",
-   "title": "Onigmo's regex and region objects are heap custody: a plain free reads as their release",
-   "why": "quirin-provider-onigmo states onig_new's slot, onig_region_new's result and their releases in the heap kind (no kind clause), as the libcurl crate states curl_url/curl_url_cleanup. Heap custody does not name the releaser, so free(reg) after onig_new, or free(region) after onig_region_new, reads as a release while the body's interior allocations (onig_free_body, the region arrays) leak. Under rule 10h every row applying the crate is at most Pending. DISCHARGE: a pointer-carried resource kind per object (C04.6, `no kind is added without a declared use`), so a heap release of either is a kind mismatch, with Lean parity in QCore.KindedCustody.",
-   "source": "docs/reports/archive/contracts-and-premises/onigmo-provider-plugin/README.md",
-   "recorded_by": "ONIGMO-PROVIDER-PLUGIN"
-  },
-  {
    "id": "ONIGMO-OUT-SLOT-HOLDER",
    "title": "onig_new retains enc and syntax in the object its out slot receives, a holder C04.14 cannot name",
    "why": "regcomp.c:5849, :5851 store enc and syntax into the new regex_t. C04.14 has no out-slot holder and a retention cannot stand beside a return-code disposition, so quirin-provider-onigmo names the `global` holder (the refusing direction, QCore.OnigmoContractPlugin.global_admission_holds_for_every_holder). Fluent Bit's actuals &OnigEncodingUTF_8 and &OnigSyntaxRuby are addresses of file-scope objects, which rule 12t classes `other`, so str_to_regex's call is refused retention-undecided. DISCHARGE: either an out-slot holder (the slot's object as holder, ended by its release), or RETENTION-FILE-SCOPE-OBJECT-ADDRESS.",
@@ -14520,13 +14513,6 @@
    "why": "K6 re-census of the 2026-11-24 current run: clear_unit_test_data (14 leaves, three of them an array-member element `G.v[0] = 0`) and unit_test_telemetry_decoded_int64 (rdkafka_telemetry_decode.c) are freed alone by stores into `static struct ... unit_test_data`. A read of such a member and a condition on it are decided at the base (rule 11h (3)); the store is refused because rule 12j says not to read a file-scope root. Rule 11h (4) refuses a tracked identity stored into static storage, so a scalar store of `#value` with `#carries_identity(#value) == FALSE` changes no binding. DISCHARGE: a user decision whether rule 12j's storage boundary is lifted for scalar stores under rule 11h (3)-(4), then fixtures (a descriptor value, a pointer member, an element), Lean parity and a measured re-pin.",
    "source": "docs/reports/archive/wave-48/k6-direct-position-access/README.md",
    "recorded_by": "K6-DIRECT-POSITION-ACCESS"
-  },
-  {
-   "id": "CONNECT-BASELINE-SIDE-IDENTITY",
-   "title": "A native-comparison record does not carry a baseline side's analyzer or bundle identity, so `measure chain` refuses every link through a baseline side",
-   "why": "QUIRIN-AUDIT-CONNECT demonstration: landing-556460e31 -> MEMBER-EFFECT-COMPONENT-SCOPE and -> landing-777fba16e are refused with cx_refuse_unrecorded because a `baseline:` side's record carries `binary: null, bundles: null` (the baseline manifest has them; `measure` does not copy them into `sides`). Fail-closed and correct, but it keeps landings measured against a published baseline from joining the rev-measured cards. DISCHARGE: `measure` copies the verified baseline manifest's binary SHA-256, bundles and inputs into the side record; `measure chain` then joins on them (no re-measurement of committed records; new records only).",
-   "source": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md",
-   "recorded_by": "QUIRIN-AUDIT-CONNECT"
   },
   {
    "id": "CONNECT-CHAIN-SHARED-TIP-COMPARISONS",
@@ -14585,13 +14571,6 @@
    "recorded_by": "PRIORITY0-ATTRIBUTION"
   },
   {
-   "id": "RETURN-FAMILY-CONDITIONAL-GROUP-WALK-NESTED",
-   "title": "Rule 74x's conditional-group walk reads an outer conditional as the additive group around a nested conditional in an arm's sum",
-   "why": "RETURN-FAMILY-ARITH-WALK-CROSSES-CONDITIONAL (rule 82) fixed rule 74w's walk but left rule 74x's `conditional_group_access` (legacy_return_family.rs), which widens a conditional group with the same loop: when the group is a later term of an outer conditional's arm sum followed by an operator or `)`, it takes the outer conditional's parentheses as the additive group, finds `?` and returns `Unclassified`, so `conditional_roots` refuses `(c ? 1 + (d ? p : a) - n : b)->m` and `(c ? 1 + (d ? 1 + p - n : a) - n : b)->m` (unit pins in crates/qcore-c-gateway/tests/unit/legacy_return_family_arith_walk_conditional.rs). Fail-closed, a precision loss; end to end rule 10z's lowering reads these (`Unknown` over null roots). DISCHARGE: classify such a crossing within the outer arm as rule 82 does, keep the refusal when that arm is unclassified, and prove no refusal is lost except where rule 74x reads the outer arm.",
-   "source": "docs/reports/archive/gateway-and-clang/return-family-arith-walk-conditional/README.md",
-   "recorded_by": "RETURN-FAMILY-ARITH-WALK-CROSSES-CONDITIONAL"
-  },
-  {
    "id": "RETURN-FAMILY-UNTAKEN-ARM-DIRECT-BASES",
    "title": "Family S's old tests read the roots of a conditional's untaken arm under a constant condition",
    "why": "RETURN-FAMILY-CONDITIONAL-CONSTANT-PRUNING (rule 74z) prunes only rule 74x's bases of the arm C never evaluates. Family S's old tests (the direct tests and rules 74r's, 74t's and 74w's walks) still read every root of both arms. So `return 0 ? p->n : q->n;` and `return (0 ? p->next : q)->n;` with a null local `p` stay `Unknown` (`unknown_alias:p`), while rule 10z and the `if` routes prune the same constant (`if (0) return p->n;` is `Safe`). The declaration form `long v = (0 ? p : q)->n;` is `Unknown` too (report §2 probe). This is precision, not soundness. DISCHARGE: prune by token position at every conditional whose condition rule 74z decides, in the old tests and the may-bind refusal alike; prove that every dropped base lies in an unevaluated arm and that no refusal is lost.",
@@ -14611,13 +14590,6 @@
    "why": "OUT-SLOT-CONDITIONAL-DELIVERY reads `!*NAME`, `*NAME == NULL` and the like as BranchOnNull on the slot's binding only while its own validation builds the body (rule 85(1)). Every other build, W4's included, lowers the test as an IndirectScalarAccess whose unbound root reports UnknownAlias of the formal, so an every-exit Out body that tests its slot (rdkafka_request.c rd_kafka_handle_ApiVersion's `if (*apis)`) refuses. DISCHARGE: decide whether a slot null test may refine the slot's binding in every build where the formal is an Out slot (with the deref premise of the slot pointer stated), with Lean parity; re-measure.",
    "source": "docs/reports/archive/language-and-tooling/out-slot-conditional-delivery/README.md",
    "recorded_by": "OUT-SLOT-CONDITIONAL-DELIVERY"
-  },
-  {
-   "id": "LINKAGE-PREMISES-BLOCK-RERENDER",
-   "title": "A `premises { ... };` block is admitted only where the consumers compare block-free tokens",
-   "why": "MEASURED by card CONNECT-ADOPT-DECLARED-DEPENDENCIES: the resource v1 loader, the [[local]] re-rendering (local_condition::without_local) and the inheritance shape check (contract_inclusion::canonical_shape) compare a declaration's tokens with the blocks' openers and `};` removed (contract_dependency::without_linkage_blocks), so a grouped declaration loads; the shipped links use the single-clause form. The bounds, outer and model vocabularies reject a link (no QuantLink reading), so they reject a premises block holding one; a premises block holding only their own clauses has not been exercised there. DISCHARGE: a fixture per vocabulary for a premises block of its own clauses, or a refusal by name.",
-   "source": "docs/reports/connect-adopt-declared-dependencies/README.md",
-   "recorded_by": "CONNECT-ADOPT-DECLARED-DEPENDENCIES"
   },
   {
    "id": "FB-LEDGER-RECOMPUTED-CHARGE",
@@ -14813,13 +14785,6 @@
    "why": "Card W45-FB-BACKLOG-CIO-RETURN-CODES (base 1c948fa14, Fluent Bit 046accf6) landed the ChunkIO custody declarations OB-9 needed and showed that a return-code custody disposition for cio_chunk_up_force is inadmissible (every code leaves the chunk borrowed, so C04.13 invariant 5 rejects it). What varies with the code is state: residency (on CIO_RETRY/CIO_CORRUPTED _cio_file_up closes the descriptor it opened, and on CIO_ERROR from an already-mapped chunk the chunk stays up) and error_n (set by cio_error_set on the CORRUPTED arms of mmap_file). OB-9 ('each chunk ends the pass in exactly one state') is a per-element relation over stream->chunks in sb_segregate_chunks. At the tip that row is Unknown with 19 leaves: element chunk unresolved x5; context unresolved x4 with its indirect accesses and branch conditions x3 each; uncontracted sb_allocate_backlogs, sb_append_chunk_to_segregated_backlogs and cio_chunk_lock (W46 log-callback refusal); its own declared specification not established. DISCHARGE: a state clause family (residency/error_n post-states conditioned on the return code, with spec, parser, gateway consumer and Lean parity) and a per-element end-state relation the slice can check; and the row's other leaves cleared (W45-FB-BACKLOG-REFERENCE-VOCABULARY for the element). Then rerun ob_table.py. AMENDED (W45-FB-BACKLOG-CIO-RESIDENCY-STATE, base 49f268f62 with r105 merged; Fluent Bit 046accf6, lib/chunkio byte-identical at 66910c10; stopped at the brief's stop condition, probe only). The per-code residency post-state is not a function of the return code beyond one fact: cio_chunk_up_force returning 0 leaves the chunk up (both stores). On CIO_ERROR, residency is undetermined. The refusal arms leave it unchanged. cio_file_update_size and mmap_file's size, resize and map failures leave the descriptor open, and the map failure stores MAP_FAILED, so cio_chunk_is_up reads TRUE. CIO_CORRUPTED is down only if munmap(2) and close(2) succeed (both results are ignored). CIO_RETRY is never returned at 046accf6. cio_chunk_down returning 0 is down for a file chunk and up for a memory chunk. error_n is exact: 0 on CIO_OK/CIO_ERROR, and PERMISSION/BAD_LAYOUT/BAD_FILE_SIZE/BAD_CHECKSUM on CIO_CORRUPTED. No gateway rule reads residency. Descriptor cells (C04.6.2) and member-path states (C04.19.6) do not fit a descriptor reached through ch->backend (void *). A C04.13 state predicate cannot stand beside the member invocation r105 declared (invariant 7). PREREQUISITES before a state clause has a reader: the element identity of chunk in sb_segregate_chunks (W45-FB-BACKLOG-REFERENCE-VOCABULARY), the closed cio_options.log_cb set (MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL), and C04.13 invariant 7 widened to member invocations (rule 11r). OB-9's remainder is the per-element end-state relation over stream->chunks, which no clause states. DISCHARGE: once those land, decide by user decision whether residency enters the resource projection, as a state fact with a cio_chunk_is_up branch reader stating only 0 => up and the join elsewhere, with Lean parity, and remeasure. Then rerun ob_table.py.",
    "source": "docs/reports/w45-fb-backlog-cio-return-codes/README.md, docs/reports/w45-fb-backlog-cio-residency-state/README.md",
    "recorded_by": "W45-FB-BACKLOG-CIO-RETURN-CODES"
-  },
-  {
-   "id": "RSCM-E2E-AUDIT-ROUTE",
-   "title": "The testing-only contract crate reaches the gateway's rule-48 run but not a quirin-audit run",
-   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db; user decision 2026-11-29: Rust-side callee facts that cannot become provider contracts move to testing-only crates exercised by an end-to-end mechanism). Built: crates/qcore-e2e-contracts (publish = false, a [dev-dependencies] entry only, held by workspace_layering's e2e_contracts_are_a_dev_dependency_only; no test binary of its own) and one end-to-end test (qcore-c-gateway tests/list_length_bound.rs a_testing_only_fact_reaches_the_frame_end_to_end) binding its frame-effect module beside quirin-provider-libc's through analyze_loop_measures_c11_with_library. MISSING: a quirin-audit run under a test profile whose load path adds the testing-only crate (qcore_contract::load_path_manifest extension records, as user load paths do), without any production route or environment variable able to select it; a reader for each further retired fact. DISCHARGE: one audit-level end-to-end test over a fixture, production routes unchanged. SIZE: medium.",
-   "source": "docs/reports/rust-side-contract-migration-2/README.md",
-   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
   },
   {
    "id": "CALL-BOUNDARY-ACCOUNT-RECORD",
@@ -15089,12 +15054,6 @@
    "why": "CONF-20's re-census: production (fluent-bit-system, Fluent Bit 046accf6, FB-CHUNK-LIFECYCLE-CONTRACTS tree b8470dedb) leaves flb_input_chunk_create Unknown on four leaves, all on the success exit: an indirect memory access at msgpack_packer_init(&ic->mp_pck, ic, flb_input_chunk_write) (src/flb_input_chunk.c:2610), `ic` unresolved at mk_list_add(&ic->_head, &in->chunks) (2611), and `ic` unresolved and nullable at a non-null contract at `return ic` (2632). On the O04 byte-verbatim region with the production intrusive-list declarations, the publication is refused by rule 12d (`publication by mk_list_add of ic, which owns linked objects`) and the return by rule 3's return-of-published refusal; with production text the msgpack_packer_init declaration (CG22, retained_by + callback_registered) cannot be measured on the fixture because the reduced prelude declares its callback `void *`. DISCHARGE: attribute each of the four production leaves to its rule and either admit it soundly (a carried publication of an owner with field-linked children, a member-address actual of a retaining call, a result mode for a returned published owner - see FB-RETURN-LINKED-ELEMENT) with Lean parity, or record it as a boundary; re-run o00_premise_recensus.",
    "source": "docs/reports/conf-20-conf-o00-recensus/README.md",
    "recorded_by": "CONF-20"
-  },
-  {
-   "id": "CONDVAR-PATH-BUDGET-CUT-ROOTS",
-   "title": "367 of 569 test roots exhaust the C5 step budget, so every release they reach is unresolved",
-   "why": "Precision, rule 10q. Measured by SYNC-PREPASS-REMAINDER on Fluent Bit 1a9b0d532 (1,421 entries): 367 test roots and 3 spawned entries exhaust 200,000 steps and 7 of the roots also drop states at the 4,096 cap; at 5,000,000 steps 284 runs are still cut (138.6 s). A cut also opens releases that precede it: three first unlinks of the 046accf6 db tests under the lifecycle roles, which the complete reading discharges. DISCHARGE: merge path states that no later release distinguishes (or memoise a callee by the state it reads), or open only the sites inside skipped statements when no state was dropped, with the theorem extended to match and the cut count remeasured. RE-MEASURED by CONDVAR-RETAINER-PATHS (base 2e342f495): 373 test roots and 4 spawned entries are cut on Fluent Bit 1a9b0d532 (was 367 and 3), because a loop that starts or joins a thread now marks its states. RE-MEASURED by CONDVAR-THREAD-GAPS (base 61766de60): 368 test roots and 3 spawned entries are cut on Fluent Bit 1a9b0d532 (was 373 and 4); 40 and 1 on 046accf6, unchanged. RE-MEASURED by CONDVAR-REMAINING-GAPS (base f569fb9c4): the cut runs are unchanged, 371 on Fluent Bit 1a9b0d532 and 41 on 046accf6.",
-   "source": "docs/reports/sync-prepass-remainder/README.md, docs/reports/condvar-retainer-paths/README.md, docs/reports/condvar-thread-gaps/README.md, docs/reports/condvar-remaining-gaps/README.md"
   },
   {
    "id": "HEAVY-UNITS-SLOW-EACH-OTHER-IN-PROCESS",

@@ -544,8 +544,14 @@ fn a_baseline_side_carries_manifest_identity_and_joins_in_measure_chain() {
     assert_eq!(base_side["inputs"]["slice"], original_manifest["inputs"]);
 
     // Chaining step 1 -> step 2 joins cleanly through the `baseline:` side.
-    let step1_json = step1_out.join("record.json").display().to_string();
-    let step2_json = step2_out.join("record.json").display().to_string();
+    let step1_json = step1_out
+        .join("native-comparison.json")
+        .display()
+        .to_string();
+    let step2_json = step2_out
+        .join("native-comparison.json")
+        .display()
+        .to_string();
     let chain_ok_out = directory.join("chain-ok");
     let (chain_ok, _) = run(
         &["chain", "--step", &step1_json, "--step", &step2_json],
@@ -585,7 +591,10 @@ fn a_baseline_side_carries_manifest_identity_and_joins_in_measure_chain() {
         "{}",
         step2_mismatch_inv.stderr
     );
-    let step2_mismatch_json = step2_mismatch_out.join("record.json").display().to_string();
+    let step2_mismatch_json = step2_mismatch_out
+        .join("native-comparison.json")
+        .display()
+        .to_string();
     let chain_mismatch_out = directory.join("chain-mismatch");
     let (chain_mismatch, _) = run(
         &[
@@ -641,7 +650,7 @@ fn a_baseline_side_carries_manifest_identity_and_joins_in_measure_chain() {
             serde_json::Value::Null
         );
 
-        let bad_json = bad_out.join("record.json").display().to_string();
+        let bad_json = bad_out.join("native-comparison.json").display().to_string();
         let chain_bad_out = directory.join(format!("chain-{case}"));
         let (chain_bad, _) = run(
             &["chain", "--step", &step1_json, "--step", &bad_json],
