@@ -4609,6 +4609,16 @@ fn analyze_defined_function_unscoped(
                                 crate::contract_dependencies::validated(function, "entry");
                             }
                             candidate
+                        } else if derivation.has_type_switched_release_entry(function)
+                            && candidate.status == AnalysisStatus::Unsafe
+                        {
+                            // Card RK-OP-DESTROY-FORMAL-IDENTITY (rule 12o): a
+                            // validated violation under the declared released-formal
+                            // entry custody (e.g. double release, use-after-release,
+                            // or null release of a nullable formal) must stay
+                            // `Unsafe` rather than falling back to the unbound
+                            // contract-free analysis and downgrading to `Unknown`.
+                            candidate
                         } else if (derivation.inferred(function).is_some()
                             || derivation.environment().contract(function).is_some())
                             && contract
