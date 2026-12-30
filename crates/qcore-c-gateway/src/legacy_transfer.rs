@@ -11211,6 +11211,40 @@ pub(super) fn update_nonzero_scalar_flags(
         }
     }
 
+    // Card SCALAR-FLAG-ACQUIRE-BEFORE-FLAG-WRITE: a non-zero constant write
+    // `flag = k` (k != 0) establishes `flag != 0` unconditionally on every
+    // concrete path leaving this node, so for every site and live
+    // frame-interior entry already live after the transfer, `live ⇒ flag != 0`
+    // (and `live ⇒ flag == 1` when `is_one`). Joins intersect across live
+    // paths, and any subsequent zero/unknown/poisoning write clears `flag`.
+    if let Some((flag, is_one)) = nonzero_dest {
+        for (&site, &status) in &output.resources {
+            if status & LIVE != 0 {
+                output
+                    .site_nonzero_flags
+                    .entry(site)
+                    .or_default()
+                    .insert(flag.to_owned());
+            }
+        }
+        for (key, state) in &output.interior_limited {
+            if matches!(state, InteriorState::Live { .. }) {
+                output
+                    .interior_nonzero_flags
+                    .entry(key.clone())
+                    .or_default()
+                    .insert(flag.to_owned());
+                if is_one {
+                    output
+                        .interior_const_one_flags
+                        .entry(key.clone())
+                        .or_default()
+                        .insert(flag.to_owned());
+                }
+            }
+        }
+    }
+
     output.site_nonzero_flags.retain(|site, flags| {
         !flags.is_empty()
             && output

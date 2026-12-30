@@ -708,6 +708,7 @@ import QCore.ScalarCallsPrinting
 import QCore.ScalarCallsTyping
 import QCore.ScalarComposedString
 import QCore.ScalarEpochTasks
+import QCore.ScalarFlagCorrelation
 import QCore.ScalarGlobalAndMemberAddr
 import QCore.ScalarLoopBounds
 import QCore.ScalarMemberStore
