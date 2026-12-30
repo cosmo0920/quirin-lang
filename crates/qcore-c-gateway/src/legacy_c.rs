@@ -4753,7 +4753,7 @@ fn build_function_cfg_with(
         admit_reallocated_returns,
         own,
     };
-    cfg_reuse::build(&request, || {
+    cfg_reuse::build(&request, |contracts| {
         build_function_cfg_fresh(
             tokens,
             function,

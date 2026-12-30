@@ -187,20 +187,34 @@ pub(super) fn retaining_environment(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<ResourceContracts> {
-    let retaining = contracts.retaining();
-    if (retaining.is_empty()
-        && contracts.guarded_retaining().is_empty()
-        && contracts.lifetime_summaries().next().is_none())
-        || !tokens.iter().any(|token| {
-            retaining.contains_key(&token.text)
-                || contracts.guarded_retaining().contains_key(&token.text)
-                || contracts.lifetime_summary(&token.text).is_some()
-        })
-    {
+    let mut seen = BTreeSet::new();
+    let mut matched_retaining = Vec::new();
+    let mut matched_lifetime = Vec::new();
+    for token in tokens {
+        if !token
+            .text
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte == b'_' || byte.is_ascii_alphabetic())
+            || !seen.insert(token.text.as_str())
+        {
+            continue;
+        }
+        if let Some(declaration) = contracts.retaining_entry(&token.text) {
+            matched_retaining.push((token.text.as_str(), declaration));
+        }
+        if let Some(declaration) = contracts.guarded_retaining_entry(&token.text) {
+            matched_retaining.push((token.text.as_str(), declaration));
+        }
+        if let Some(summary) = contracts.lifetime_summary(&token.text) {
+            matched_lifetime.push((token.text.as_str(), summary));
+        }
+    }
+    if matched_retaining.is_empty() && matched_lifetime.is_empty() {
         return None;
     }
     let mut environment = contracts.clone();
-    for (name, declaration) in retaining.iter().chain(contracts.guarded_retaining()) {
+    for (name, declaration) in matched_retaining {
         // Card REFCOUNT-RESOURCE-KIND: a keep's alias result is the route's.
         // Card CFL-SDS-PRINTF-SLOT-MOVE-FORMS: a slot pointee result is the
         // slot's borrowed result.
@@ -212,7 +226,7 @@ pub(super) fn retaining_environment(
             ),
         );
     }
-    for (name, summary) in contracts.lifetime_summaries() {
+    for (name, summary) in matched_lifetime {
         environment.insert_contract(retained_name(name), summary.contract.clone());
     }
     Some(environment)

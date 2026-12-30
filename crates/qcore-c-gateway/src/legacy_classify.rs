@@ -2629,25 +2629,25 @@ impl Parser<'_> {
         if !is_auto {
             return false;
         }
-        self.contracts
-            .functions()
-            .iter()
-            .any(|(fn_name, contract)| {
-                contract.interior_limited.iter().any(|effect| {
-                    matches!(
-                        effect,
-                        qcore_schemas::contract::InteriorLimitedEffect::Init {
-                            member: init_member,
-                            ..
-                        } if init_member == member
-                    )
-                }) && self.tokens.windows(4).any(|w| {
-                    w[0].text == *fn_name
-                        && w[1].text == "("
-                        && w[2].text == "&"
-                        && w[3].text == container
-                })
-            })
+        self.tokens.windows(4).any(|w| {
+            w[1].text == "("
+                && w[2].text == "&"
+                && w[3].text == container
+                && self
+                    .contracts
+                    .function_entry(&w[0].text)
+                    .is_some_and(|contract| {
+                        contract.interior_limited.iter().any(|effect| {
+                            matches!(
+                                effect,
+                                qcore_schemas::contract::InteriorLimitedEffect::Init {
+                                    member: init_member,
+                                    ..
+                                } if init_member == member
+                            )
+                        })
+                    })
+        })
     }
 
     /// Pure-borrowed variadic data-tail call (e.g. `printf("[%zd] ", cnt++)`)

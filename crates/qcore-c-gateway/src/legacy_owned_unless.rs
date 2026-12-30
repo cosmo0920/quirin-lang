@@ -130,19 +130,30 @@ pub(super) fn minted_environment(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<ResourceContracts> {
-    let declarations = contracts.owned_unless_declarations();
-    if declarations.is_empty()
-        || !tokens
-            .iter()
-            .any(|token| declarations.contains_key(&token.text))
-    {
+    let mut seen = BTreeSet::new();
+    let mut minted = Vec::new();
+    for token in tokens {
+        if !token
+            .text
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte == b'_' || byte.is_ascii_alphabetic())
+            || !seen.insert(token.text.as_str())
+        {
+            continue;
+        }
+        if let Some(declaration) = contracts.owned_unless(&token.text)
+            && let Some(heap) = declaration.heap_reading()
+        {
+            minted.push((format!("{MINTED_PREFIX}{}", token.text), heap.clone()));
+        }
+    }
+    if minted.is_empty() {
         return None;
     }
     let mut environment = contracts.clone();
-    for (name, declaration) in declarations {
-        if let Some(heap) = declaration.heap_reading() {
-            environment.insert_contract(format!("{MINTED_PREFIX}{name}"), heap.clone());
-        }
+    for (name, heap) in minted {
+        environment.insert_contract(name, heap);
     }
     Some(environment)
 }

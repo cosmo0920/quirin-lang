@@ -134,13 +134,28 @@ pub(super) fn minted_environment(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<ResourceContracts> {
-    let effects = contracts.member_effects();
-    if effects.is_empty() || !tokens.iter().any(|token| effects.contains_key(&token.text)) {
+    let mut seen = BTreeSet::new();
+    let mut minted = Vec::new();
+    for token in tokens {
+        if !token
+            .text
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte == b'_' || byte.is_ascii_alphabetic())
+            || !seen.insert(token.text.as_str())
+        {
+            continue;
+        }
+        if let Some(summary) = contracts.member_effect(&token.text) {
+            minted.push((minted_name(&token.text), summary.contract.clone()));
+        }
+    }
+    if minted.is_empty() {
         return None;
     }
     let mut environment = contracts.clone();
-    for (name, summary) in effects {
-        environment.insert_contract(minted_name(name), summary.contract.clone());
+    for (name, contract) in minted {
+        environment.insert_contract(name, contract);
     }
     Some(environment)
 }

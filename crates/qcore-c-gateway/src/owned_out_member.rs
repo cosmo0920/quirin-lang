@@ -98,7 +98,7 @@ pub(crate) fn minted_contract(
         minted.parameters[slot] = ResourceParameterMode::Borrowed;
         minted
     };
-    let (minted, slot) = if let Some(contract) = contracts.functions().get(callee) {
+    let (minted, slot) = if let Some(contract) = contracts.function_entry(callee) {
         let slots = contract
             .parameters
             .iter()
@@ -174,9 +174,15 @@ pub(crate) fn minted_environment(
         if !seen.insert(token.text.as_str()) {
             continue;
         }
-        if !contracts.functions().contains_key(&token.text)
-            && !contracts.relational().contains_key(&token.text)
+        if !token
+            .text
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte == b'_' || byte.is_ascii_alphabetic())
         {
+            continue;
+        }
+        if !contracts.has_function(&token.text) && !contracts.has_relational(&token.text) {
             continue;
         }
         if let Some((contract, _)) = minted_contract(contracts, &token.text) {

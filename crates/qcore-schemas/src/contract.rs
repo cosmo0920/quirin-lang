@@ -1798,6 +1798,182 @@ pub struct ResourceContracts {
     active_target: Option<String>,
 }
 
+/// Card **UNIT-FINAL-ROWS-REBUILD-CFG**: a value-compared snapshot of a
+/// [`ResourceContracts`] restricted to the names and scalars (plus any
+/// handled per-table whole reads) that a CFG build actually read.
+///
+/// Comparing against another [`ResourceContracts`] via [`Self::matches`]
+/// records no reads and checks exact value equality on every queried name
+/// (both hits and misses), every scalar, the lookup-recorder identity, and any
+/// whole table that was read.
+#[derive(Clone)]
+pub struct RestrictedEnvironment {
+    lookups: RecorderSlot,
+    names: BTreeSet<String>,
+    functions: BTreeMap<String, ResourceFunctionContract>,
+    inferred_imports: BTreeMap<String, ResourceFunctionContract>,
+    cross_unit_import_identities: BTreeMap<String, CrossUnitImportIdentity>,
+    cross_unit_import_obligations: BTreeMap<String, BTreeSet<CrossUnitObligation>>,
+    cross_unit_relational_imports: BTreeMap<String, CrossUnitRelationalImport>,
+    link_resolution_sha256: Option<String>,
+    pending_review: BTreeMap<String, PendingHumanReview>,
+    revision: BTreeMap<String, crate::contract_revision::DeclaredRevision>,
+    pin_mismatch: BTreeMap<String, crate::contract_revision::PinMismatch>,
+    library_version: BTreeMap<String, crate::library_version::LibraryVersionBound>,
+    contract_dependency: BTreeMap<String, Vec<crate::connect::DeclaredDependency>>,
+    refuted_by_body: crate::contract_refutation::RefutationTable,
+    relational: BTreeMap<String, crate::relational_post::RelationalContract>,
+    quant_variants: BTreeMap<String, crate::quant_variant_contract::QuantVariantContract>,
+    retaining: BTreeMap<String, crate::retained_by::RetainingContract>,
+    guarded_retaining: BTreeMap<String, crate::retained_by::RetainingContract>,
+    declared_guarded: BTreeSet<String>,
+    inferred_lifetimes: BTreeMap<String, crate::loop_lifetime::InferredLifetimeSummary>,
+    lifetime_imports: BTreeMap<String, crate::loop_lifetime::InferredLifetimeSummary>,
+    cell_frames_accepted: bool,
+    superseded: BTreeMap<String, Vec<crate::contract_supersession::SupersededDeclaration>>,
+    contract_conflict: BTreeMap<String, crate::contract_supersession::ContractConflict>,
+    result_ranges: BTreeMap<String, crate::result_range::ResultRangeFact>,
+    member_effects: BTreeMap<String, crate::member_effect::MemberEffectSummary>,
+    keep_or_deliver: BTreeMap<String, crate::keep_or_deliver::KeepOrDeliverSummary>,
+    owned_unless: BTreeMap<String, crate::owned_unless::OwnedUnlessContract>,
+    written_on_return: BTreeMap<String, Vec<crate::relational_post::WrittenOnReturn>>,
+    platform_functions: BTreeMap<String, Vec<PlatformScopedContract>>,
+    active_target: Option<String>,
+    whole_relational: Option<BTreeMap<String, crate::relational_post::RelationalContract>>,
+    whole_quant_variants:
+        Option<BTreeMap<String, crate::quant_variant_contract::QuantVariantContract>>,
+    whole_retaining: Option<BTreeMap<String, crate::retained_by::RetainingContract>>,
+    whole_guarded_retaining: Option<BTreeMap<String, crate::retained_by::RetainingContract>>,
+    whole_inferred_lifetimes:
+        Option<BTreeMap<String, crate::loop_lifetime::InferredLifetimeSummary>>,
+    whole_lifetime_imports: Option<BTreeMap<String, crate::loop_lifetime::InferredLifetimeSummary>>,
+    whole_member_effects: Option<BTreeMap<String, crate::member_effect::MemberEffectSummary>>,
+    whole_keep_or_deliver: Option<BTreeMap<String, crate::keep_or_deliver::KeepOrDeliverSummary>>,
+    whole_owned_unless: Option<BTreeMap<String, crate::owned_unless::OwnedUnlessContract>>,
+}
+
+impl RestrictedEnvironment {
+    /// Whether `other` agrees with this restricted snapshot on the lookup
+    /// recorder, every scalar, every queried name (hits and misses) across
+    /// every name-keyed table, and any per-table whole-map reads recorded when
+    /// this snapshot was taken. Not a consumer read: records nothing.
+    #[must_use]
+    pub fn matches(&self, other: &ResourceContracts) -> bool {
+        let ResourceContracts {
+            lookups,
+            functions,
+            inferred_imports,
+            cross_unit_import_identities,
+            cross_unit_import_obligations,
+            cross_unit_relational_imports,
+            link_resolution_sha256,
+            source_assumptions: _,
+            inclusion_evidence: _,
+            pending_review,
+            revision,
+            pin_mismatch,
+            library_version,
+            contract_dependency,
+            refuted_by_body,
+            relational,
+            quant_variants,
+            retaining,
+            guarded_retaining,
+            declared_guarded,
+            inferred_lifetimes,
+            lifetime_imports,
+            cell_frames_accepted,
+            superseded,
+            contract_conflict,
+            result_ranges,
+            member_effects,
+            keep_or_deliver,
+            owned_unless,
+            written_on_return,
+            platform_functions,
+            active_target,
+        } = other;
+
+        if !self.lookups.same_recorder(lookups)
+            || self.link_resolution_sha256 != *link_resolution_sha256
+            || self.cell_frames_accepted != *cell_frames_accepted
+            || self.active_target != *active_target
+        {
+            return false;
+        }
+        if self
+            .whole_relational
+            .as_ref()
+            .is_some_and(|whole| whole != relational)
+            || self
+                .whole_quant_variants
+                .as_ref()
+                .is_some_and(|whole| whole != quant_variants)
+            || self
+                .whole_retaining
+                .as_ref()
+                .is_some_and(|whole| whole != retaining)
+            || self
+                .whole_guarded_retaining
+                .as_ref()
+                .is_some_and(|whole| whole != guarded_retaining)
+            || self
+                .whole_inferred_lifetimes
+                .as_ref()
+                .is_some_and(|whole| whole != inferred_lifetimes)
+            || self
+                .whole_lifetime_imports
+                .as_ref()
+                .is_some_and(|whole| whole != lifetime_imports)
+            || self
+                .whole_member_effects
+                .as_ref()
+                .is_some_and(|whole| whole != member_effects)
+            || self
+                .whole_keep_or_deliver
+                .as_ref()
+                .is_some_and(|whole| whole != keep_or_deliver)
+            || self
+                .whole_owned_unless
+                .as_ref()
+                .is_some_and(|whole| whole != owned_unless)
+        {
+            return false;
+        }
+        self.names.iter().all(|name| {
+            self.functions.get(name) == functions.get(name)
+                && self.inferred_imports.get(name) == inferred_imports.get(name)
+                && self.cross_unit_import_identities.get(name)
+                    == cross_unit_import_identities.get(name)
+                && self.cross_unit_import_obligations.get(name)
+                    == cross_unit_import_obligations.get(name)
+                && self.cross_unit_relational_imports.get(name)
+                    == cross_unit_relational_imports.get(name)
+                && self.pending_review.get(name) == pending_review.get(name)
+                && self.revision.get(name) == revision.get(name)
+                && self.pin_mismatch.get(name) == pin_mismatch.get(name)
+                && self.library_version.get(name) == library_version.get(name)
+                && self.contract_dependency.get(name) == contract_dependency.get(name)
+                && self.refuted_by_body.get(name) == refuted_by_body.get(name)
+                && self.relational.get(name) == relational.get(name)
+                && self.quant_variants.get(name) == quant_variants.get(name)
+                && self.retaining.get(name) == retaining.get(name)
+                && self.guarded_retaining.get(name) == guarded_retaining.get(name)
+                && self.declared_guarded.contains(name) == declared_guarded.contains(name)
+                && self.inferred_lifetimes.get(name) == inferred_lifetimes.get(name)
+                && self.lifetime_imports.get(name) == lifetime_imports.get(name)
+                && self.superseded.get(name) == superseded.get(name)
+                && self.contract_conflict.get(name) == contract_conflict.get(name)
+                && self.result_ranges.get(name) == result_ranges.get(name)
+                && self.member_effects.get(name) == member_effects.get(name)
+                && self.keep_or_deliver.get(name) == keep_or_deliver.get(name)
+                && self.owned_unless.get(name) == owned_unless.get(name)
+                && self.written_on_return.get(name) == written_on_return.get(name)
+                && self.platform_functions.get(name) == platform_functions.get(name)
+        })
+    }
+}
+
 /// Target platform tag from `[[quant #platform ...]]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -2428,6 +2604,245 @@ impl ResourceContracts {
     #[must_use]
     pub fn shares_lookup_recorder(&self, other: &Self) -> bool {
         self.lookups.same_recorder(&other.lookups)
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: replay a per-build lookup log into
+    /// this environment's attached recorder (no-op when none is attached).
+    pub fn record_lookup_log(&self, log: &crate::contract_lookup_record::LookupLog) {
+        self.lookups.merge(log);
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: raw `source_assumptions` for reuse
+    /// key comparison. Not a consumer read: records nothing.
+    #[must_use]
+    pub fn raw_source_assumptions(&self) -> &BTreeMap<String, String> {
+        &self.source_assumptions
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: non-consulting named membership check
+    /// in `functions`, recording only the lookup for `name`.
+    #[must_use]
+    pub fn has_function(&self, name: &str) -> bool {
+        let found = self.functions.contains_key(name);
+        self.lookups.name(name, found);
+        found
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: non-consulting named lookup in
+    /// `functions`, recording only the lookup for `name`.
+    #[must_use]
+    pub fn function_entry(&self, name: &str) -> Option<&ResourceFunctionContract> {
+        let found = self.functions.get(name);
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: non-consulting named lookup matching
+    /// [`Self::contract`] without recording a rule-13f consultation note.
+    #[must_use]
+    pub fn contract_entry(&self, name: &str) -> Option<&ResourceFunctionContract> {
+        let found = if self.has_guarded_interface(name) {
+            None
+        } else {
+            self.functions
+                .get(name)
+                .or_else(|| self.inferred_imports.get(name))
+        };
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: non-consulting named membership check
+    /// in `relational`, recording only the lookup for `name`.
+    #[must_use]
+    pub fn has_relational(&self, name: &str) -> bool {
+        let found = self.relational.contains_key(name);
+        self.lookups.name(name, found);
+        found
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: non-consulting named lookup in
+    /// `relational`, recording only the lookup for `name`.
+    #[must_use]
+    pub fn relational_entry(
+        &self,
+        name: &str,
+    ) -> Option<&crate::relational_post::RelationalContract> {
+        let found = self.relational.get(name);
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: non-consulting named lookup in
+    /// `quant_variants`, recording only the lookup for `name`.
+    #[must_use]
+    pub fn quant_variant_entry(
+        &self,
+        name: &str,
+    ) -> Option<&crate::quant_variant_contract::QuantVariantContract> {
+        let found = self.quant_variants.get(name);
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: non-consulting named lookup in
+    /// `retaining`, recording only the lookup for `name`.
+    #[must_use]
+    pub fn retaining_entry(&self, name: &str) -> Option<&crate::retained_by::RetainingContract> {
+        let found = self.retaining.get(name);
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: non-consulting named lookup in
+    /// `guarded_retaining`, recording only the lookup for `name`.
+    #[must_use]
+    pub fn guarded_retaining_entry(
+        &self,
+        name: &str,
+    ) -> Option<&crate::retained_by::RetainingContract> {
+        let found = self.guarded_retaining.get(name);
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: snapshot this environment restricted
+    /// to what `log` actually read (named hits & misses, scalars, and any
+    /// per-table whole-map reads that can be checked without comparing the
+    /// whole `functions` table). Returns `None` fail-closed when `log`
+    /// contains an unrestricted whole-map read (such as `functions`, `eq`,
+    /// `serialize`, `debug`, etc.).
+    ///
+    /// Also returns whether `source_assumptions` was read so the caller can
+    /// intern and compare `source_assumptions` once per pass rather than
+    /// cloning contract texts per entry. Not a consumer read: records nothing.
+    #[must_use]
+    pub fn restrict(
+        &self,
+        log: &crate::contract_lookup_record::LookupLog,
+    ) -> Option<(RestrictedEnvironment, bool)> {
+        let mut read_source_assumptions = false;
+        let mut read_relational = false;
+        let mut read_quant_variants = false;
+        let mut read_retaining = false;
+        let mut read_guarded_retaining = false;
+        let mut read_lifetime_summaries = false;
+        let mut read_member_effects = false;
+        let mut read_keep_or_deliver = false;
+        let mut read_owned_unless = false;
+        for accessor in &log.whole_map_reads {
+            match accessor.as_str() {
+                "source_assumptions" => read_source_assumptions = true,
+                "relational" => read_relational = true,
+                "quant_variants" => read_quant_variants = true,
+                "retaining" => read_retaining = true,
+                "guarded_retaining" => read_guarded_retaining = true,
+                "lifetime_declarations" | "cell_protocols" => {
+                    read_retaining = true;
+                    read_guarded_retaining = true;
+                }
+                "lifetime_summaries" => read_lifetime_summaries = true,
+                "member_effects" => read_member_effects = true,
+                "keep_or_deliver" => read_keep_or_deliver = true,
+                "owned_unless" => read_owned_unless = true,
+                _ => return None,
+            }
+        }
+        // Destructure every field so adding a new field to `ResourceContracts`
+        // fails to compile until `RestrictedEnvironment` accounts for it.
+        let Self {
+            lookups,
+            functions,
+            inferred_imports,
+            cross_unit_import_identities,
+            cross_unit_import_obligations,
+            cross_unit_relational_imports,
+            link_resolution_sha256,
+            source_assumptions: _,
+            inclusion_evidence: _,
+            pending_review,
+            revision,
+            pin_mismatch,
+            library_version,
+            contract_dependency,
+            refuted_by_body,
+            relational,
+            quant_variants,
+            retaining,
+            guarded_retaining,
+            declared_guarded,
+            inferred_lifetimes,
+            lifetime_imports,
+            cell_frames_accepted,
+            superseded,
+            contract_conflict,
+            result_ranges,
+            member_effects,
+            keep_or_deliver,
+            owned_unless,
+            written_on_return,
+            platform_functions,
+            active_target,
+        } = self;
+
+        fn pick<V: Clone>(
+            map: &BTreeMap<String, V>,
+            names: &BTreeSet<String>,
+        ) -> BTreeMap<String, V> {
+            names
+                .iter()
+                .filter_map(|name| map.get(name).map(|value| (name.clone(), value.clone())))
+                .collect()
+        }
+
+        let names = log.names();
+        let snapshot = RestrictedEnvironment {
+            lookups: lookups.clone(),
+            functions: pick(functions, &names),
+            inferred_imports: pick(inferred_imports, &names),
+            cross_unit_import_identities: pick(cross_unit_import_identities, &names),
+            cross_unit_import_obligations: pick(cross_unit_import_obligations, &names),
+            cross_unit_relational_imports: pick(cross_unit_relational_imports, &names),
+            link_resolution_sha256: link_resolution_sha256.clone(),
+            pending_review: pick(pending_review, &names),
+            revision: pick(revision, &names),
+            pin_mismatch: pick(pin_mismatch, &names),
+            library_version: pick(library_version, &names),
+            contract_dependency: pick(contract_dependency, &names),
+            refuted_by_body: pick(refuted_by_body, &names),
+            relational: pick(relational, &names),
+            quant_variants: pick(quant_variants, &names),
+            retaining: pick(retaining, &names),
+            guarded_retaining: pick(guarded_retaining, &names),
+            declared_guarded: names
+                .iter()
+                .filter(|name| declared_guarded.contains(*name))
+                .cloned()
+                .collect(),
+            inferred_lifetimes: pick(inferred_lifetimes, &names),
+            lifetime_imports: pick(lifetime_imports, &names),
+            cell_frames_accepted: *cell_frames_accepted,
+            superseded: pick(superseded, &names),
+            contract_conflict: pick(contract_conflict, &names),
+            result_ranges: pick(result_ranges, &names),
+            member_effects: pick(member_effects, &names),
+            keep_or_deliver: pick(keep_or_deliver, &names),
+            owned_unless: pick(owned_unless, &names),
+            written_on_return: pick(written_on_return, &names),
+            platform_functions: pick(platform_functions, &names),
+            active_target: active_target.clone(),
+            whole_relational: read_relational.then(|| relational.clone()),
+            whole_quant_variants: read_quant_variants.then(|| quant_variants.clone()),
+            whole_retaining: read_retaining.then(|| retaining.clone()),
+            whole_guarded_retaining: read_guarded_retaining.then(|| guarded_retaining.clone()),
+            whole_inferred_lifetimes: read_lifetime_summaries.then(|| inferred_lifetimes.clone()),
+            whole_lifetime_imports: read_lifetime_summaries.then(|| lifetime_imports.clone()),
+            whole_member_effects: read_member_effects.then(|| member_effects.clone()),
+            whole_keep_or_deliver: read_keep_or_deliver.then(|| keep_or_deliver.clone()),
+            whole_owned_unless: read_owned_unless.then(|| owned_unless.clone()),
+            names,
+        };
+        Some((snapshot, read_source_assumptions))
     }
 
     /// Card MEASURE-LOOKUP-RECORD-REUSE: SHA-256 of this environment

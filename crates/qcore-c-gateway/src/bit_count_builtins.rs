@@ -1303,9 +1303,10 @@ pub(crate) fn environment(
     if token_sites.is_empty() {
         return None;
     }
-    if token_sites.iter().any(|(_, name)| {
-        contracts.functions().contains_key(name) || contracts.relational().contains_key(name)
-    }) {
+    if token_sites
+        .iter()
+        .any(|(_, name)| contracts.has_function(name) || contracts.has_relational(name))
+    {
         return None;
     }
     let sites = crate::typed_access_path::with_indirect_call_unit(|unit| {
@@ -1498,9 +1499,7 @@ pub(crate) fn caller_tokens(
     // Only callees with a contract in force can be applied at a call.
     let premised = premised
         .into_iter()
-        .filter(|(name, _)| {
-            contracts.functions().contains_key(name) || contracts.relational().contains_key(name)
-        })
+        .filter(|(name, _)| contracts.has_function(name) || contracts.has_relational(name))
         .collect::<BTreeMap<_, _>>();
     if premised.is_empty() {
         return None;

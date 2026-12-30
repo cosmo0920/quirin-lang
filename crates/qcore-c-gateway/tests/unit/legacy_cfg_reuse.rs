@@ -237,7 +237,7 @@ fn a_hit_writes_what_a_build_would_under_the_functions_running_then() {
     let plain = notes(|| run(&|| writer(&tokens, &contracts)));
     let mut counts = Counts::default();
     let reused = notes(|| {
-        counts = counted(|| run(&|| build(&request, || writer(&tokens, &contracts))));
+        counts = counted(|| run(&|| build(&request, |env| writer(&tokens, env))));
     });
     assert_eq!((counts.asked, counts.hits), (3, 2));
     assert_eq!(plain, reused);
@@ -269,10 +269,10 @@ fn a_build_that_reads_unkeyed_state_or_unwinds_is_not_kept() {
     let builds = Cell::new(0);
     let counts = counted(|| {
         for _ in 0..2 {
-            let _ = build(&request, || {
+            let _ = build(&request, |env| {
                 builds.set(builds.get() + 1);
                 unkeyed_read();
-                fresh(&tokens, &contracts)
+                fresh(&tokens, env)
             });
         }
     });
@@ -281,7 +281,7 @@ fn a_build_that_reads_unkeyed_state_or_unwinds_is_not_kept() {
     let (record, _, _) = notes(|| {
         let scope = Scope::open();
         let unwound = catch_unwind(AssertUnwindSafe(|| {
-            let _ = build(&request, || {
+            let _ = build(&request, |_| {
                 within("inner", || log::note("before", true));
                 panic!("unwind");
             });
@@ -311,12 +311,12 @@ fn a_build_that_fills_a_scan_cache_slot_is_not_kept() {
     let _cache = crate::legacy_c::TuScanCacheGuard::open();
     let counts = counted(|| {
         for _ in 0..3 {
-            let _ = build(&request, || {
+            let _ = build(&request, |env| {
                 crate::legacy_c::tu_scan_cache_unit_definitions(|| {
                     log::note("filling", true);
                     BTreeSet::new()
                 });
-                fresh(&tokens, &contracts)
+                fresh(&tokens, env)
             });
         }
     });
@@ -373,10 +373,196 @@ fn a_scope_keeps_a_bounded_number_of_builds() {
         let kept = kept.borrow();
         let kept = kept.as_ref().unwrap();
         assert_eq!(kept.streams.len(), VALUES);
-        assert_eq!(kept.environments.len(), 1);
+        assert!(kept.environments.len() <= VALUES);
+        assert!(kept.source_assumptions.len() <= VALUES);
         assert_eq!(kept.entries.len(), BUILDS);
     });
     drop(scope);
+}
+
+/// Card UNIT-FINAL-ROWS-REBUILD-CFG: adding a summary for an unrelated
+/// function that a CFG build never queried hits the restricted cache, and
+/// checking mode proves byte-identical CFG and sink parity.
+#[test]
+fn unrelated_summary_addition_hits_restricted_cfg_cache() {
+    let tokens = tokenize(SOURCE);
+    let base = contracts();
+    let mut with_unrelated = base.clone();
+    with_unrelated.insert("other_fn", ResourceApiKind::Release);
+    with_unrelated.insert("another_fn", ResourceApiKind::Acquire);
+    let fresh_base = build_function_cfg(&tokens, "f", &base);
+    let fresh_unrelated = build_function_cfg(&tokens, "f", &with_unrelated);
+    assert_eq!(fresh_base, fresh_unrelated);
+
+    let counts = counted(|| {
+        assert_eq!(build_function_cfg(&tokens, "f", &base), fresh_base);
+        // Adding unrelated function summaries must hit the restricted cache.
+        assert_eq!(
+            build_function_cfg(&tokens, "f", &with_unrelated),
+            fresh_unrelated
+        );
+    });
+    assert_eq!((counts.asked, counts.hits, counts.unkeyed), (2, 1, 0));
+}
+
+/// Card UNIT-FINAL-ROWS-REBUILD-CFG: changing a queried callee (hit) OR
+/// adding a contract for a previously uncontracted queried callee (miss)
+/// invalidates the restricted cache fail-closed.
+#[test]
+fn queried_callee_change_or_miss_addition_invalidates_cfg_cache() {
+    let src = "void *malloc(__SIZE_TYPE__ n); void helper(void *p);\n\
+        void g(void) { void *p = malloc(4); helper(p); }\n";
+    let tokens = tokenize(src);
+    let base = contracts();
+    // 1. Adding a contract for `helper` (which `g` queried and missed) must miss.
+    let mut with_helper = base.clone();
+    with_helper.insert("helper", ResourceApiKind::Release);
+    let cfg_without_helper = build_function_cfg(&tokens, "g", &base);
+    let cfg_with_helper = build_function_cfg(&tokens, "g", &with_helper);
+    assert_ne!(cfg_without_helper, cfg_with_helper);
+
+    let counts = counted(|| {
+        assert_eq!(build_function_cfg(&tokens, "g", &base), cfg_without_helper);
+        assert_eq!(
+            build_function_cfg(&tokens, "g", &with_helper),
+            cfg_with_helper
+        );
+    });
+    assert_eq!((counts.asked, counts.hits, counts.unkeyed), (2, 0, 0));
+
+    // 2. Changing `free` (which `g` queried and hit) must miss.
+    let src_with_free = "void *malloc(__SIZE_TYPE__ n); void free(void *p);\n\
+        void g2(void) { void *p = malloc(4); free(p); }\n";
+    let tokens_free = tokenize(src_with_free);
+    let mut changed_free = base.clone();
+    changed_free.insert("free", ResourceApiKind::Neutral);
+    let cfg_free_base = build_function_cfg(&tokens_free, "g2", &base);
+    let cfg_free_changed = build_function_cfg(&tokens_free, "g2", &changed_free);
+    assert_ne!(cfg_free_base, cfg_free_changed);
+
+    let counts = counted(|| {
+        assert_eq!(build_function_cfg(&tokens_free, "g2", &base), cfg_free_base);
+        assert_eq!(
+            build_function_cfg(&tokens_free, "g2", &changed_free),
+            cfg_free_changed
+        );
+    });
+    assert_eq!((counts.asked, counts.hits, counts.unkeyed), (2, 0, 0));
+
+    // 3. Adding a contract for `g` itself (looked up as own_contract) must miss.
+    let mut with_own = base.clone();
+    with_own.insert("g", ResourceApiKind::Neutral);
+    let counts = counted(|| {
+        let _ = build_function_cfg(&tokens, "g", &base);
+        let _ = build_function_cfg(&tokens, "g", &with_own);
+    });
+    assert_eq!((counts.asked, counts.hits, counts.unkeyed), (2, 0, 0));
+}
+
+/// Card UNIT-FINAL-ROWS-REBUILD-CFG: a build that performs an unrestricted
+/// whole-map read (`contracts.functions()`) falls back fail-closed to whole-
+/// environment equality, so adding an unrelated function invalidates it.
+#[test]
+fn whole_map_read_invalidates_on_any_environment_change() {
+    let tokens = tokenize(SOURCE);
+    let base = contracts();
+    let mut with_unrelated = base.clone();
+    with_unrelated.insert("other_fn", ResourceApiKind::Release);
+
+    let req_base = Request {
+        tokens: &tokens,
+        function: "f",
+        contracts: &base,
+        admit_derived_returns: false,
+        admit_reallocated_returns: false,
+        own: None,
+    };
+    let req_unrelated = Request {
+        contracts: &with_unrelated,
+        ..req_base
+    };
+
+    let whole_reader = |env: &ResourceContracts| {
+        let _ = env.functions();
+        fresh(&tokens, env)
+    };
+
+    let counts = counted(|| {
+        let _ = build(&req_base, whole_reader);
+        // Same environment hits.
+        let _ = build(&req_base, whole_reader);
+        // Unrelated addition misses fail-closed because `functions()` was read.
+        let _ = build(&req_unrelated, whole_reader);
+    });
+    assert_eq!((counts.asked, counts.hits, counts.unkeyed), (3, 1, 0));
+}
+
+/// Card UNIT-FINAL-ROWS-REBUILD-CFG: when an outer `LookupRecorder` is
+/// attached to the environment, fresh builds forward all recorded lookups to
+/// it, and a restricted hit on a clone sharing that recorder succeeds.
+#[test]
+fn outer_lookup_recorder_receives_forwarded_lookups_and_allows_restricted_hit() {
+    let tokens = tokenize(SOURCE);
+    let (base, recorder) = contracts().with_lookup_recorder();
+    let mut derived = base.clone();
+    derived.insert("unrelated_summary", ResourceApiKind::Release);
+
+    let counts = counted(|| {
+        let first = build_function_cfg(&tokens, "f", &base);
+        let second = build_function_cfg(&tokens, "f", &derived);
+        assert_eq!(first, second);
+    });
+    let log = recorder.snapshot();
+    assert!(
+        log.found.contains("malloc") && log.found.contains("free") && log.missed.contains("f"),
+        "unexpected log: {log:?}"
+    );
+    assert_eq!(
+        (counts.asked, counts.hits, counts.unkeyed),
+        (2, 1, 0),
+        "whole_map_reads = {:?}",
+        log.whole_map_reads
+    );
+}
+
+/// Card UNIT-FINAL-ROWS-REBUILD-CFG: end-to-end translation-unit analysis
+/// reuses derivation CFG builds during the final-row pass even after later
+/// functions add summaries to the unit environment, with checking mode
+/// verifying byte-identical CFG and verdict parity on every hit.
+#[test]
+fn unit_analysis_reuses_derivation_cfg_builds_in_final_rows() {
+    let unit = "\
+        void *alloc_obj(void);\n\
+        void free_obj(void *p);\n\
+        void ext_uncontracted(void);\n\
+        int worker_a(int n) { void *p = alloc_obj(); free_obj(p); return n; }\n\
+        int worker_d(int n) { void *p = alloc_obj(); ext_uncontracted(); free_obj(p); return n + 1; }\n\
+        void *make_b(void) { return alloc_obj(); }\n\
+        void drop_c(void *p) { free_obj(p); }\n\
+        int main_entry(void) { void *p = make_b(); drop_c(p); return worker_a(1); }\n";
+    let base = ResourceContracts::new([
+        ("alloc_obj", ResourceApiKind::Acquire),
+        ("free_obj", ResourceApiKind::Release),
+    ]);
+    let analysis = crate::legacy_c::analyze_legacy_c_translation_unit(unit, "main_entry", &base)
+        .expect("translation unit analysis succeeds");
+    assert_eq!(
+        analysis.functions["main_entry"].status,
+        crate::legacy_c::AnalysisStatus::Safe
+    );
+    assert_eq!(
+        analysis.functions["worker_d"].status,
+        crate::legacy_c::AnalysisStatus::Unknown
+    );
+    // The unit pass opened and closed its own `Scope` and published its counts.
+    // `worker_d` derives no summary while `make_b` and `drop_c` add summaries
+    // to the unit environment; `worker_d`'s final-row CFG build reuses its
+    // derivation build under the evolved environment.
+    let counts = LAST.with(Cell::get);
+    assert!(
+        counts.hits > 0,
+        "expected CFG reuse hits across derivation and final rows, got {counts:?}"
+    );
 }
 
 /// Comparing keys is not one of the analysis's reads.

@@ -145,7 +145,13 @@ impl InPlaceNames {
     ) -> Self {
         let mut kinds: BTreeMap<String, BTreeSet<ResourceKind>> = BTreeMap::new();
         let mut static_keys = BTreeSet::new();
-        let any_in_place = contracts.functions().values().any(has_in_place_position);
+        let any_in_place = body.windows(2).any(|pair| {
+            pair[1] == "("
+                && is_identifier(pair[0])
+                && contracts
+                    .contract_entry(pair[0])
+                    .is_some_and(has_in_place_position)
+        });
         if !any_in_place {
             return Self::default();
         }

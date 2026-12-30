@@ -113,6 +113,21 @@ impl LookupRecorder {
         });
     }
 
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: merge another lookup log into this
+    /// recorder, preserving set-union semantics across nested per-build
+    /// recorders.
+    pub fn merge(&self, other: &LookupLog) {
+        if other.found.is_empty() && other.missed.is_empty() && other.whole_map_reads.is_empty() {
+            return;
+        }
+        self.with(|log| {
+            log.found.extend(other.found.iter().cloned());
+            log.missed.extend(other.missed.iter().cloned());
+            log.whole_map_reads
+                .extend(other.whole_map_reads.iter().cloned());
+        });
+    }
+
     /// A copy of what was recorded so far.
     #[must_use]
     pub fn snapshot(&self) -> LookupLog {
@@ -146,6 +161,15 @@ impl RecorderSlot {
     pub fn whole(&self, accessor: &str) {
         if let Some(recorder) = &self.0 {
             recorder.whole(accessor);
+        }
+    }
+
+    /// Card UNIT-FINAL-ROWS-REBUILD-CFG: merge `log` into the attached
+    /// recorder, if any.
+    #[inline]
+    pub fn merge(&self, log: &LookupLog) {
+        if let Some(recorder) = &self.0 {
+            recorder.merge(log);
         }
     }
 

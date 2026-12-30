@@ -98,27 +98,19 @@ impl DescriptorNames {
                 }
             }
         }
-        // A contract with no integer-kinded result anywhere makes the scan a
-        // no-op; skip it so a heap-only environment pays nothing.
-        let integer_callees = contracts
-            .functions()
-            .iter()
-            .filter(|(_, contract)| {
-                contract.result_kind.is_integer()
-                    && matches!(contract.result, ResourceReturnMode::Owned { .. })
-            })
-            .map(|(name, _)| name.as_str())
-            .collect::<BTreeSet<_>>();
-        if integer_callees.is_empty() && names.is_empty() {
-            return Self { names };
-        }
         let assignments = plain_assignments(body);
         for (destination, value) in &assignments {
             if let Some(callee) = called_after_cast(value)
-                && integer_callees.contains(callee)
+                && contracts.function_entry(callee).is_some_and(|contract| {
+                    contract.result_kind.is_integer()
+                        && matches!(contract.result, ResourceReturnMode::Owned { .. })
+                })
             {
                 names.insert((*destination).to_owned());
             }
+        }
+        if names.is_empty() {
+            return Self { names };
         }
         loop {
             let before = names.len();
@@ -227,44 +219,28 @@ pub(crate) fn result_witness_names(
     body: &[&str],
     contracts: &ResourceContracts,
 ) -> DescriptorNames {
-    let mut witnessed = BTreeSet::new();
-    if !contracts.result_ranges().is_empty() {
-        witnessed.extend(
-            contracts
-                .retaining()
-                .iter()
-                .filter(|(name, declaration)| {
-                    contracts.result_range_in_force(name).is_some()
-                        && declaration.descriptor_cells.states.iter().any(|state| {
-                            state.value == qcore_schemas::descriptor_cell::CellValue::Fresh
-                                && state.guard.is_some_and(|guard| !guard.is_validity())
-                        })
-                })
-                .map(|(name, _)| name.as_str()),
-        );
-    }
-    // Card U14 / X2 (§C04.19.5 / §C04.30) & Card U15 / Y1 (§C04.25.2 / §C04.31):
-    // callers of `callback_return_outs` or `conditional_releases` declarations
-    // may test the integer return code with any relational operator (`< 0`,
-    // `>= 0`, `<= 0`, `== k`, etc.).
-    witnessed.extend(
-        contracts
-            .functions()
-            .iter()
-            .filter(|(_, contract)| {
-                !contract.callback_return_outs.is_empty()
-                    || !contract.conditional_releases.is_empty()
-            })
-            .map(|(name, _)| name.as_str()),
-    );
-    if witnessed.is_empty() {
-        return DescriptorNames::default();
-    }
+    let is_witnessed = |callee: &str| {
+        let range_witnessed = contracts
+            .retaining_entry(callee)
+            .is_some_and(|declaration| {
+                contracts.result_range_in_force(callee).is_some()
+                    && declaration.descriptor_cells.states.iter().any(|state| {
+                        state.value == qcore_schemas::descriptor_cell::CellValue::Fresh
+                            && state.guard.is_some_and(|guard| !guard.is_validity())
+                    })
+            });
+        // Card U14 / X2 (§C04.19.5 / §C04.30) & Card U15 / Y1 (§C04.25.2 / §C04.31):
+        // callers of `callback_return_outs` or `conditional_releases` declarations
+        // may test the integer return code with any relational operator (`< 0`,
+        // `>= 0`, `<= 0`, `== k`, etc.).
+        let contract_witnessed = contracts.function_entry(callee).is_some_and(|contract| {
+            !contract.callback_return_outs.is_empty() || !contract.conditional_releases.is_empty()
+        });
+        range_witnessed || contract_witnessed
+    };
     let names = plain_assignments(body)
         .into_iter()
-        .filter(|(_, value)| {
-            called_after_cast(value).is_some_and(|callee| witnessed.contains(callee))
-        })
+        .filter(|(_, value)| called_after_cast(value).is_some_and(is_witnessed))
         .map(|(destination, _)| destination.to_owned())
         .collect();
     DescriptorNames { names }

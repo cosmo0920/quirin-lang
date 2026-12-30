@@ -106,21 +106,31 @@ pub(super) fn class_environment(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<ResourceContracts> {
-    let relational = contracts.relational();
-    let quant_variants = contracts.quant_variants();
-    let has_rel = !relational.is_empty()
-        && tokens
-            .iter()
-            .any(|token| relational.contains_key(&token.text));
-    let has_qv = !quant_variants.is_empty()
-        && tokens
-            .iter()
-            .any(|token| quant_variants.contains_key(&token.text));
-    if !has_rel && !has_qv {
+    let mut seen = BTreeSet::new();
+    let mut matched_rel = Vec::new();
+    let mut matched_qv = Vec::new();
+    for token in tokens {
+        if !token
+            .text
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte == b'_' || byte.is_ascii_alphabetic())
+            || !seen.insert(token.text.as_str())
+        {
+            continue;
+        }
+        if let Some(contract) = contracts.relational_entry(&token.text) {
+            matched_rel.push((token.text.as_str(), contract));
+        }
+        if let Some(qv) = contracts.quant_variant_entry(&token.text) {
+            matched_qv.push((token.text.as_str(), qv));
+        }
+    }
+    if matched_rel.is_empty() && matched_qv.is_empty() {
         return None;
     }
     let mut environment = contracts.clone();
-    for (name, contract) in relational {
+    for (name, contract) in matched_rel {
         if contract.withdrawn.is_some() {
             continue;
         }
@@ -128,7 +138,7 @@ pub(super) fn class_environment(
             environment.insert_contract(class_name(index, name), class.contract.clone());
         }
     }
-    for (name, qv) in quant_variants {
+    for (name, qv) in matched_qv {
         let rel = quant_variant_as_relational(qv);
         for (index, class) in rel.classes.iter().enumerate() {
             environment.insert_contract(class_name(index, name), class.contract.clone());

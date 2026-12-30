@@ -235,16 +235,27 @@ pub(super) fn minted_environment(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<ResourceContracts> {
-    let summaries = contracts.keep_or_deliver_summaries();
-    if summaries.is_empty()
-        || !tokens
-            .iter()
-            .any(|token| summaries.contains_key(&token.text))
-    {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut matched = Vec::new();
+    for token in tokens {
+        if !token
+            .text
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte == b'_' || byte.is_ascii_alphabetic())
+            || !seen.insert(token.text.as_str())
+        {
+            continue;
+        }
+        if let Some(summary) = contracts.keep_or_deliver(&token.text) {
+            matched.push((token.text.as_str(), summary));
+        }
+    }
+    if matched.is_empty() {
         return None;
     }
     let mut environment = contracts.clone();
-    for (name, summary) in summaries {
+    for (name, summary) in matched {
         // Rule 74l's amendment (mode (b)): the delivered reading alone.
         if summary.null_only {
             environment.insert_contract(format!("{NULL_PREFIX}{name}"), summary.delivered.clone());
