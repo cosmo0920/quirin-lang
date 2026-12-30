@@ -1,0 +1,27 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+import QCore.UninitLocalPointerAlias
+
+/-! Audited companion to card `UNINIT-ARG-LOCAL-POINTER-ALIAS`. -/
+
+#print axioms QCore.UninitLocalPointerAlias.exact_alias_decl_admitted
+#print axioms QCore.UninitLocalPointerAlias.paren_init_preserves_admission
+#print axioms QCore.UninitLocalPointerAlias.exact_alias_store_discharges_target_only
+#print axioms QCore.UninitLocalPointerAlias.paren_lhs_preserves_discharge
+#print axioms QCore.UninitLocalPointerAlias.both_branches_alias_store_discharges
+#print axioms QCore.UninitLocalPointerAlias.admit_needs_every_fact
+#print axioms QCore.UninitLocalPointerAlias.discharge_needs_every_fact
+#print axioms QCore.UninitLocalPointerAlias.reassigned_pointer_refused
+#print axioms QCore.UninitLocalPointerAlias.address_taken_pointer_refused
+#print axioms QCore.UninitLocalPointerAlias.volatile_pointer_refused
+#print axioms QCore.UninitLocalPointerAlias.non_automatic_pointer_refused
+#print axioms QCore.UninitLocalPointerAlias.pointee_type_mismatch_refused
+#print axioms QCore.UninitLocalPointerAlias.cast_init_refused
+#print axioms QCore.UninitLocalPointerAlias.chained_alias_refused
+#print axioms QCore.UninitLocalPointerAlias.ptr_arith_store_refused
+#print axioms QCore.UninitLocalPointerAlias.cast_at_deref_refused
+#print axioms QCore.UninitLocalPointerAlias.double_deref_store_refused
+#print axioms QCore.UninitLocalPointerAlias.subscript_store_refused
+#print axioms QCore.UninitLocalPointerAlias.compound_assign_preserves_missing
+#print axioms QCore.UninitLocalPointerAlias.single_branch_alias_store_keeps_missing
+#print axioms QCore.UninitLocalPointerAlias.single_branch_alias_binding_dropped_on_join

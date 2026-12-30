@@ -136,6 +136,7 @@ pub(crate) fn collect(
                         array_byte_sizes: BTreeMap::new(),
                         write_verdicts: BTreeMap::new(),
                         witnesses: BTreeSet::new(),
+                        reassigned_locals: BTreeSet::new(),
                         guard_decls: BTreeMap::new(),
                         decayed: BTreeSet::new(),
                         handed_out: BTreeSet::new(),
@@ -198,6 +199,7 @@ pub(crate) fn collect(
                         .filter(|id| !reassigned.contains(*id))
                         .cloned()
                         .collect();
+                    reassigned_local_ids(body, &mut review.reassigned_locals);
                     review.guard_decls = guard_decls(
                         decl.into_iter()
                             .flat_map(|decl| kids(decl))
@@ -822,6 +824,35 @@ fn assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
+/// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: every local/parameter whose own
+/// storage is directly written or address-taken anywhere in the body
+/// (`p = ...`, `p += ...`, `p++`, `p--`, `&p`). Stops at pointer dereference
+/// (`*p = ...`, `p->f = ...`) via `direct_object_base_id`, because storing
+/// through `p` mutates the pointee rather than reassigning `p`.
+fn reassigned_local_ids(node: &Value, out: &mut BTreeSet<String>) {
+    match kind(node) {
+        "BinaryOperator" if node["opcode"] == "=" => {
+            if let Some(id) = kids(node).next().and_then(direct_object_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "CompoundAssignOperator" => {
+            if let Some(id) = kids(node).next().and_then(direct_object_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--" | "&")) => {
+            if let Some(id) = kids(node).next().and_then(direct_object_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        _ => {}
+    }
+    for child in crate::typed_c_ast::children(node) {
+        reassigned_local_ids(child, out);
+    }
+}
+
 /// Card `UNINIT-ARG-CONDITION-ASSIGNMENT`: automatic locals unconditionally
 /// written by a plain assignment (`v = rhs`) whenever `node` is evaluated to
 /// completion. Short-circuited right-hand sides (`&&`, `||`), conditional
@@ -1272,6 +1303,11 @@ struct State {
     /// to `&arr[0]` for a local fixed-size array (`ptr_id -> arr_id`), subject
     /// to rule 11rd invalidation.
     ptr_array_aliases: BTreeMap<String, String>,
+    /// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: block-local automatic non-volatile
+    /// non-address-taken never-reassigned pointer locals initialized to `&x`
+    /// with matching pointee type (`ptr_id -> target_var_id`). Intersected on
+    /// control-flow joins.
+    local_ptr_aliases: BTreeMap<String, String>,
     /// Automatic pointer locals holding a fresh heap allocation returned by a
     /// `resource_return_owned` callee inside this function (provably disjoint
     /// from pre-existing formal parameters until reassigned or address-taken).
@@ -1571,6 +1607,8 @@ impl State {
                 .retain(|pair| other.in_bounds_ptrs.contains(pair));
             self.ptr_array_aliases
                 .retain(|k, v| other.ptr_array_aliases.get(k) == Some(v));
+            self.local_ptr_aliases
+                .retain(|k, v| other.local_ptr_aliases.get(k) == Some(v));
             self.pending_in_bounds
                 .retain(|k, v| other.pending_in_bounds.get(k) == Some(v));
             self.fresh_owned_ptrs
@@ -2296,6 +2334,9 @@ struct Review<'a> {
     /// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS: [`protected_witnesses`]
     /// of the body.
     witnesses: BTreeSet<String>,
+    /// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: [`reassigned_local_ids`] of the
+    /// body.
+    reassigned_locals: BTreeSet<String>,
     /// Card SOURCE-REVIEW-GUARD-WITNESS-ALIAS: [`guard_decls`] of the
     /// function.
     guard_decls: BTreeMap<String, crate::status_witness::WitnessDecl>,
@@ -2665,6 +2706,105 @@ fn store_through_exact_address(lhs: &Value) -> Option<&str> {
     (decl_kind == "VarDecl").then_some(id)
 }
 
+/// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: whether a `VarDecl` `T *p = init;`
+/// establishes a sound must-alias binding `p -> x` for an automatic local `x`.
+/// Every fact is required (fail-closed):
+/// - `automatic_non_volatile_unaddressed`: `p` is an automatic local `VarDecl`
+///   with no storage class, not `volatile`, and never address-taken (`&p`)
+///   anywhere in the body (`self.witnesses.contains(ptr_id)`);
+/// - `never_reassigned`: `p` is never directly assigned, compound-assigned,
+///   incremented, decremented, or address-taken anywhere in the body;
+/// - `init_is_exact_addr_of_local`: `init`, through parentheses only (no cast
+///   or pointer arithmetic), is `&x` for a tracked automatic local `VarDecl`;
+/// - `pointee_matches_target`: `p`'s pointee type (with at most `const`/
+///   `restrict` qualifiers on the pointer itself) equals `x`'s desugared type.
+///
+/// The Lean model is `QCore.UninitLocalPointerAlias.localPointerAliasAdmitted`.
+const fn local_pointer_alias_admitted(
+    automatic_non_volatile_unaddressed: bool,
+    never_reassigned: bool,
+    init_is_exact_addr_of_local: bool,
+    pointee_matches_target: bool,
+) -> bool {
+    automatic_non_volatile_unaddressed
+        && never_reassigned
+        && init_is_exact_addr_of_local
+        && pointee_matches_target
+}
+
+/// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: whether a store `lhs = rhs` through a
+/// tracked local pointer alias `p` discharges the aliased local `x`'s missing
+/// initialization. Every fact is required (fail-closed):
+/// - `plain_assignment`: plain `=` (not `+=` or other compound assignment);
+/// - `deref_of_local_ptr`: `lhs`, through parentheses only, is `*p` where `p`
+///   is an lvalue-to-rvalue read of a `VarDecl` (no cast, pointer arithmetic,
+///   double dereference, subscript, or increment);
+/// - `alias_binding_present`: `p -> x` holds in the current path state;
+/// - `target_is_automatic_local`: `x` is a tracked automatic local `VarDecl`;
+/// - `deref_type_matches_target`: the dereference expression's desugared type
+///   equals `x`'s desugared type.
+///
+/// The Lean model is `QCore.UninitLocalPointerAlias.localPointerAliasStoreDischarges`.
+const fn local_pointer_alias_store_discharges(
+    plain_assignment: bool,
+    deref_of_local_ptr: bool,
+    alias_binding_present: bool,
+    target_is_automatic_local: bool,
+    deref_type_matches_target: bool,
+) -> bool {
+    plain_assignment
+        && deref_of_local_ptr
+        && alias_binding_present
+        && target_is_automatic_local
+        && deref_type_matches_target
+}
+
+fn normalize_pointee_type(ty: &str, typedefs: &BTreeMap<String, String>) -> String {
+    let resolved = resolve_pointer_type_with_typedefs(ty, typedefs);
+    resolved.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Extract the pointee type of a single-level pointer spelling `T * [const|restrict]`,
+/// refusing `volatile` / `_Atomic` pointer qualifiers and non-pointer types.
+fn pointer_pointee_type(ptr_ty: &str, typedefs: &BTreeMap<String, String>) -> Option<String> {
+    let (lhs, rhs) = ptr_ty.trim().rsplit_once('*')?;
+    if !rhs
+        .split_whitespace()
+        .all(|tok| matches!(tok, "const" | "restrict" | "__restrict" | "__restrict__"))
+    {
+        return None;
+    }
+    Some(normalize_pointee_type(lhs, typedefs))
+}
+
+/// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: when `init` is `&x` through
+/// parentheses only (with no cast, pointer arithmetic, member access, or
+/// subscript), returns the `VarDecl` id of `x`.
+fn exact_address_of_local_var(init: &Value) -> Option<&str> {
+    let addr = strip(init);
+    if kind(addr) != "UnaryOperator" || addr["opcode"] != "&" {
+        return None;
+    }
+    let (id, decl_kind, _) = decl_ref(kids(addr).next()?)?;
+    (decl_kind == "VarDecl").then_some(id)
+}
+
+/// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: when `lhs` is `*p` through parentheses
+/// only (with no cast, pointer arithmetic, double dereference, subscript, or
+/// increment/decrement), returns `(ptr_var_id, deref_desugared_type)`.
+fn deref_of_local_pointer(lhs: &Value) -> Option<(&str, String)> {
+    let deref = strip(lhs);
+    if kind(deref) != "UnaryOperator" || deref["opcode"] != "*" {
+        return None;
+    }
+    let ptr_val = strip(kids(deref).next()?);
+    if kind(ptr_val) != "ImplicitCastExpr" || ptr_val["castKind"] != "LValueToRValue" {
+        return None;
+    }
+    let (id, decl_kind, _) = decl_ref(kids(ptr_val).next()?)?;
+    (decl_kind == "VarDecl").then(|| (id, qual(deref)))
+}
+
 // Result classes compare the actual returned integer. A narrowing or sign-changing
 // cast does not identify the same set of values.
 fn status_operand(node: &Value) -> &Value {
@@ -2839,6 +2979,7 @@ impl Review<'_> {
                         state.refinements.insert(id.to_owned(), r);
                     }
                     self.record_ptr_array_alias(id, child, state);
+                    self.record_local_ptr_alias(id, &ty, child, state);
                 }
             }
             ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
@@ -2855,6 +2996,7 @@ impl Review<'_> {
                 self.walk(left, state);
                 if let Some((id, _, var_name)) = decl_ref(left) {
                     state.missing.remove(id);
+                    state.local_ptr_aliases.remove(id);
                     state.forget_status(id);
                     state.invalidate_guard_base(id);
                     state.owned_handles.remove(id);
@@ -2909,6 +3051,28 @@ impl Review<'_> {
                         state.missing.remove(id);
                         state.forget_status(id);
                         state.refinements.remove(id);
+                    } else if let Some((ptr_id, deref_ty)) = deref_of_local_pointer(left)
+                        && let Some(target_id) = state.local_ptr_aliases.get(ptr_id).cloned()
+                    {
+                        let target_is_local = self.local_types.contains_key(&target_id);
+                        let deref_matches =
+                            self.decl_desugared_types
+                                .get(&target_id)
+                                .is_some_and(|target_ty| {
+                                    normalize_pointee_type(&deref_ty, self.typedefs)
+                                        == normalize_pointee_type(target_ty, self.typedefs)
+                                });
+                        if local_pointer_alias_store_discharges(
+                            true,
+                            true,
+                            true,
+                            target_is_local,
+                            deref_matches,
+                        ) {
+                            state.missing.remove(&target_id);
+                            state.forget_status(&target_id);
+                            state.refinements.remove(&target_id);
+                        }
                     }
                     state.invalidate_all_pointer_guards();
                     if let Some(base_id) = lvalue_base_id(left) {
@@ -3162,6 +3326,7 @@ impl Review<'_> {
                 let pre_write = self.write_verdict(lhs_stripped, state);
                 self.walk(left, state);
                 if let Some((id, _, _)) = decl_ref(left) {
+                    state.local_ptr_aliases.remove(id);
                     state.forget_status(id);
                     let delta = match node["opcode"].as_str() {
                         Some("++") => Some(1i128),
@@ -6289,6 +6454,34 @@ impl Review<'_> {
                 let (lo, hi) = self.array_bounds.ret_range_of(&name)?;
                 Some(IndexRefinement::range(lo, hi))
             })
+    }
+
+    /// Card UNINIT-ARG-LOCAL-POINTER-ALIAS: record `ptr_id -> target_id` when
+    /// `T *p = &x;` initializes an automatic, non-volatile, non-address-taken,
+    /// never-reassigned local pointer `p` to the exact uncast address `&x` of a
+    /// tracked automatic local `x` with matching pointee type.
+    fn record_local_ptr_alias(&self, ptr_id: &str, ptr_ty: &str, init: &Value, state: &mut State) {
+        let Some(target_id) = exact_address_of_local_var(init) else {
+            return;
+        };
+        let target_is_local = self.local_types.contains_key(target_id);
+        let pointee_matches = pointer_pointee_type(ptr_ty, self.typedefs).is_some_and(|pointee| {
+            self.decl_desugared_types
+                .get(target_id)
+                .is_some_and(|target_ty| {
+                    pointee == normalize_pointee_type(target_ty, self.typedefs)
+                })
+        });
+        if local_pointer_alias_admitted(
+            self.witnesses.contains(ptr_id),
+            !self.reassigned_locals.contains(ptr_id),
+            target_is_local,
+            pointee_matches,
+        ) {
+            state
+                .local_ptr_aliases
+                .insert(ptr_id.to_owned(), target_id.to_owned());
+        }
     }
 
     /// Record pointer-to-array alias facts when `ptr_id` is initialized or
@@ -15064,9 +15257,13 @@ void bad_store_through_addr_double_deref(void) {
     sink_ptr(p);
 }
 
-void bad_store_through_addr_local_alias(void) {
+// Reassigned local alias stays fail-closed (non-reassigned `int *p = &x; *p = 1;`
+// is discharged by card UNINIT-ARG-LOCAL-POINTER-ALIAS and tested separately below).
+void bad_store_through_addr_reassigned_alias(void) {
     int x;
+    int y = 0;
     int *p = &x;
+    p = &y;
     *p = 1;
     sink_int(x);
 }
@@ -15107,8 +15304,304 @@ void bad_store_through_addr_subscript(void) {
             "bad_store_through_addr_one_branch",
             "bad_store_through_addr_rhs_reads_x",
             "bad_store_through_addr_double_deref",
-            "bad_store_through_addr_local_alias",
+            "bad_store_through_addr_reassigned_alias",
             "bad_store_through_addr_subscript",
+        ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report UninitializedCallArgument"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::UninitializedCallArgument
+                        && r.status == qcore_schemas::verdict::Verdict::Unknown
+                }),
+                "{bad_fn} must stay Unknown UninitializedCallArgument (fail-closed), got {rows:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn local_pointer_alias_initializes_local_and_fails_closed() {
+        // LLP64-safe: uses `int`, `unsigned char`, and a local `typedef int my_i32`
+        // rather than `long` or hosted `<stdint.h>` headers.
+        let src = r#"
+typedef int my_i32;
+
+#define READ_I32_LIKE(dstptr, val) \
+    do { \
+        my_i32 *_vp = (dstptr); \
+        my_i32 _v = (val); \
+        *_vp = _v; \
+    } while (0)
+
+void sink_int(int v);
+void sink_i32(my_i32 v);
+void sink_ptr(int *p);
+int id_int(int v);
+void mutate_ptr(int **pp);
+
+void ok_alias_basic(void) {
+    int x;
+    int *p = &x;
+    *p = 42;
+    sink_int(x);
+}
+
+void ok_alias_do_while_macro(void) {
+    my_i32 x;
+    READ_I32_LIKE(&x, 7);
+    sink_i32(x);
+}
+
+void ok_alias_parens(void) {
+    int x;
+    int *p = (&(x));
+    (*(p)) = 42;
+    sink_int(x);
+}
+
+void ok_alias_const_ptr(void) {
+    int x;
+    int * const p = &x;
+    *p = 42;
+    sink_int(x);
+}
+
+void ok_alias_restrict_ptr(void) {
+    int x;
+    int * restrict p = &x;
+    *p = 42;
+    sink_int(x);
+}
+
+void ok_alias_pointer_local(void) {
+    int y = 1;
+    int *x;
+    int **pp = &x;
+    *pp = &y;
+    sink_ptr(x);
+}
+
+void ok_alias_both_branches(int cond) {
+    int x;
+    int *p = &x;
+    if (cond) {
+        *p = 1;
+    } else {
+        *p = 2;
+    }
+    sink_int(x);
+}
+
+void ok_alias_typedef_mix(void) {
+    int x;
+    my_i32 *p = &x;
+    *p = 9;
+    sink_int(x);
+}
+
+void bad_alias_reassigned(void) {
+    int x;
+    int y = 0;
+    int *p = &x;
+    p = &y;
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_cond_reassigned(int cond) {
+    int x;
+    int y = 0;
+    int *p = &x;
+    if (cond) {
+        p = &y;
+    }
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_reassigned_after_loop_write(void) {
+    int x;
+    int y = 0;
+    int *p = &x;
+    for (int i = 0; i < 2; i++) {
+        if (i == 1) {
+            *p = 1;
+        }
+        p = &y;
+    }
+    sink_int(x);
+}
+
+void bad_alias_uninit_then_assigned(void) {
+    int x;
+    int *p;
+    p = &x;
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_incremented(void) {
+    int x;
+    int *p = &x;
+    p++;
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_ptr_arith_zero(void) {
+    int x;
+    int *p = &x;
+    *(p + 0) = 1;
+    sink_int(x);
+}
+
+void bad_alias_ptr_arith_one(void) {
+    int x;
+    int *p = &x;
+    *(p + 1) = 1;
+    sink_int(x);
+}
+
+void bad_alias_subscript(void) {
+    int x;
+    int *p = &x;
+    p[0] = 1;
+    sink_int(x);
+}
+
+void bad_alias_narrow_cast_init(void) {
+    int x;
+    unsigned char *p = (unsigned char *)&x;
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_same_type_cast_init(void) {
+    int x;
+    int *p = (int *)&x;
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_cast_at_deref(void) {
+    int x;
+    int *p = &x;
+    *(unsigned char *)p = 1;
+    sink_int(x);
+}
+
+void bad_alias_addr_taken(void) {
+    int x;
+    int *p = &x;
+    mutate_ptr(&p);
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_volatile_ptr(void) {
+    int x;
+    int * volatile p = &x;
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_volatile_pointee(void) {
+    int x;
+    volatile int *p = &x;
+    *p = 1;
+    sink_int(x);
+}
+
+void bad_alias_one_branch(int cond) {
+    int x;
+    int *p = &x;
+    if (cond) {
+        *p = 1;
+    }
+    sink_int(x);
+}
+
+void bad_alias_read_before_write(void) {
+    int x;
+    int *p = &x;
+    sink_int(x);
+    *p = 1;
+}
+
+void bad_alias_rhs_reads_x(void) {
+    int x;
+    int *p = &x;
+    *p = id_int(x);
+    sink_int(x);
+}
+
+void bad_alias_compound_assign(void) {
+    int x;
+    int *p = &x;
+    *p += 1;
+    sink_int(x);
+}
+
+void bad_alias_chained(void) {
+    int x;
+    int *p = &x;
+    int *q = p;
+    *q = 1;
+    sink_int(x);
+}
+
+void bad_alias_double_deref(void) {
+    int *x;
+    int **pp = &x;
+    **pp = 1;
+    sink_ptr(x);
+}
+"#;
+        let obs = observe(src, &ResourceContracts::default());
+
+        for ok_fn in [
+            "ok_alias_basic",
+            "ok_alias_do_while_macro",
+            "ok_alias_parens",
+            "ok_alias_const_ptr",
+            "ok_alias_restrict_ptr",
+            "ok_alias_pointer_local",
+            "ok_alias_both_branches",
+            "ok_alias_typedef_mix",
+        ] {
+            let has_uninit = obs.get(ok_fn).is_some_and(|rows| {
+                rows.iter()
+                    .any(|r| r.kind == ObservationKind::UninitializedCallArgument)
+            });
+            assert!(
+                !has_uninit,
+                "{ok_fn} must discharge UninitializedCallArgument via local pointer alias, got {:?}",
+                obs.get(ok_fn)
+            );
+        }
+
+        for bad_fn in [
+            "bad_alias_reassigned",
+            "bad_alias_cond_reassigned",
+            "bad_alias_reassigned_after_loop_write",
+            "bad_alias_uninit_then_assigned",
+            "bad_alias_incremented",
+            "bad_alias_ptr_arith_zero",
+            "bad_alias_ptr_arith_one",
+            "bad_alias_subscript",
+            "bad_alias_narrow_cast_init",
+            "bad_alias_same_type_cast_init",
+            "bad_alias_cast_at_deref",
+            "bad_alias_addr_taken",
+            "bad_alias_volatile_ptr",
+            "bad_alias_volatile_pointee",
+            "bad_alias_one_branch",
+            "bad_alias_read_before_write",
+            "bad_alias_rhs_reads_x",
+            "bad_alias_compound_assign",
+            "bad_alias_chained",
+            "bad_alias_double_deref",
         ] {
             let rows = obs
                 .get(bad_fn)
