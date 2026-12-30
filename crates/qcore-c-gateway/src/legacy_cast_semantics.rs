@@ -69,16 +69,21 @@ pub(super) fn refuses(statement: &Statement) -> bool {
     }
 }
 
+/// Whether `node` is a plain object name (`DeclRefExpr` of a variable or
+/// formal).
+fn is_plain_name(node: &Value) -> bool {
+    kind(node) == "DeclRefExpr"
+        && matches!(
+            node["referencedDecl"]["kind"].as_str(),
+            Some("VarDecl" | "ParmVarDecl")
+        )
+}
+
 /// The plain object name a cast converts: its operand through parentheses
 /// and the implicit read, a `DeclRefExpr` of a variable or formal.
 fn named_operand(cast: &Value) -> Option<&Value> {
     let operand = crate::typed_access_path::strip(children(cast).first()?)?;
-    (kind(operand) == "DeclRefExpr"
-        && matches!(
-            operand["referencedDecl"]["kind"].as_str(),
-            Some("VarDecl" | "ParmVarDecl")
-        ))
-    .then_some(operand)
+    is_plain_name(operand).then_some(operand)
 }
 
 /// The place a cast converts, for the soundness repair: a plain object name
@@ -256,12 +261,72 @@ pub(crate) fn read_by_later_routes_decision(
             })
 }
 
+/// Whether `class` is one of the four object-pointer view classes (rule 12h's
+/// identity-preserving pointer conversions).
+fn is_pointer_view_class(class: ConversionClass) -> bool {
+    matches!(
+        class,
+        ConversionClass::ByteView
+            | ConversionClass::TypedView
+            | ConversionClass::PunnedView
+            | ConversionClass::Qualifier
+    )
+}
+
+/// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL (rule 12h amended): whether `site`
+/// (an explicit cast or chain of casts at a call actual) over a plain object
+/// name is admitted by rule 10k's FL-05 table
+/// (`typed_actual_cast_sizeof::peel_pointer_actual`, read at `Borrowed`:
+/// `byte-view`, `typed-view`, or `qualifier` at every link and in
+/// composition; never `punned-view`; no `volatile`/`_Atomic` on either side;
+/// and a positively classified pointee).
+fn plain_name_view_at_actual_admitted(site: &CastSite<'_>) -> bool {
+    crate::typed_actual_cast_sizeof::peel_pointer_actual(
+        site.node,
+        crate::typed_actual_cast_sizeof::ActualPosition::Borrowed,
+    )
+    .is_some_and(|(peeled, peeled_cast)| peeled_cast && is_plain_name(peeled))
+}
+
+/// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL (rule 12h amended):
+/// `QCore.UncastLaterLowerings.plainNameActualViewKeeps`. When a cast at a
+/// call actual is an explicit pointer-view cast (or cast chain) of a plain
+/// object name (`call_actual && plain_name_view`), hook H-U0, the later-route
+/// guard and rule 71a keep an admission only when rule 10k's FL-05 table
+/// admits the cast (`actual_admitted`).
+pub(crate) fn plain_name_actual_view_keeps(
+    call_actual: bool,
+    plain_name_view: bool,
+    actual_admitted: bool,
+) -> bool {
+    !(call_actual && plain_name_view) || actual_admitted
+}
+
+/// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: whether `site` is an explicit
+/// pointer-view cast (or cast chain) of a plain object name at a call actual
+/// that rule 10k's FL-05 table refuses.
+fn refused_plain_name_view_at_actual(site: &CastSite<'_>) -> bool {
+    let call_actual = site.position == Position::CallActual;
+    let plain_name_view = is_pointer_view_class(site.class)
+        && chain_operand(site.node).is_some_and(|(operand, _, _)| is_plain_name(operand));
+    !plain_name_actual_view_keeps(
+        call_actual,
+        plain_name_view,
+        call_actual && plain_name_view && plain_name_view_at_actual_admitted(site),
+    )
+}
+
 /// Card FQ-70: whether `site` hides a place ([`hides_a_place`]) that the
-/// later routes do not read ([`read_by_later_routes_decision`]).
+/// later routes do not read ([`read_by_later_routes_decision`]), or is a
+/// plain-name pointer view at a call actual refused by rule 12h/10k
+/// ([`refused_plain_name_view_at_actual`]).
 fn unread_hidden_place(
     index: &crate::typed_access_path::StatementIndex,
     site: &CastSite<'_>,
 ) -> bool {
+    if refused_plain_name_view_at_actual(site) {
+        return true;
+    }
     if !hides_a_place(site) {
         return false;
     }
@@ -361,6 +426,39 @@ pub(crate) const PLACE_VIEW_VECTORS: &[(&str, &str, bool, bool, bool, bool)] = &
     ("byteView", "byte", false, true, false, false),
 ];
 
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn removable_name_view_decision(
+    value_position: bool,
+    class: ConversionClass,
+    qualified: bool,
+    chain_views: bool,
+    plain_name: bool,
+) -> bool {
+    value_position && object_view(class, qualified) && chain_views && plain_name
+}
+
+/// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL (rule 12h amended): whether hook H-U
+/// removes an object view (or chain of object views) over a plain object name
+/// at a value position (`QCore.UncastLaterLowerings.removableNameViewAtPos`).
+/// At `Position::CallActual` (`call_actual == true`), it is removed only when
+/// rule 10k's FL-05 table admits the cast/chain (`actual_admitted`), refusing
+/// `punned-view`, unclassified pointees (`union`, anonymous/opaque typedef,
+/// pointer, function), `volatile`/`_Atomic` on either side, and chains
+/// composing to one. At every other value position (`call_actual == false`),
+/// [`removable_name_view_decision`] applies unchanged.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn removable_name_view_at_pos(
+    call_actual: bool,
+    actual_admitted: bool,
+    value_position: bool,
+    class: ConversionClass,
+    qualified: bool,
+    chain_views: bool,
+    plain_name: bool,
+) -> bool {
+    removable_name_view_decision(value_position, class, qualified, chain_views, plain_name)
+        && (!call_actual || actual_admitted)
+}
 /// Whether H-U removes `site`: the table's class at a value position, over a
 /// plain object name (`descriptor` names the function's integer-carried
 /// identities, whose scalar conversion would hide one).
@@ -392,6 +490,8 @@ pub(crate) fn removable(site: &CastSite<'_>, descriptor: &dyn Fn(&str) -> bool) 
                     let (_, qualifiers) = crate::cast_semantics::type_class(text);
                     qualifiers.volatile || qualifiers.atomic
                 })
+                && (site.position != Position::CallActual
+                    || plain_name_view_at_actual_admitted(site))
         }
         ConversionClass::Scalar => {
             site.position == Position::VariadicTail
@@ -592,6 +692,22 @@ impl Parser<'_> {
         let statement = Self::elaboration_node(&index, tokens.first()?.line, &wanted, &|node| {
             matches!(kind(node), "DeclStmt" | "BinaryOperator" | "CallExpr")
         })?;
+        // Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: a punned, unclassified-pointee,
+        // or volatile/_Atomic view of a plain name at a call actual is refused
+        // fail-closed, agreeing with rule 10k's FL-05 table.
+        if explicit_casts(statement)
+            .iter()
+            .any(refused_plain_name_view_at_actual)
+        {
+            self.restore_probe_state(before);
+            let line = tokens.first().map_or(0, |token| token.line);
+            self.record_uncast(line, tokens, "uncast-actuals-view-refused", &[]);
+            return Some(LegacyInstruction::Unknown {
+                description: "pointer view of plain name at call actual refused by rule 12h/10k"
+                    .to_owned(),
+                writes: super::RefusedWrites::Unbounded,
+            });
+        }
         let (synthetic, removed) =
             uncast_tokens(&index, statement, tokens, &|site| hides_a_place(site))?;
         self.restore_probe_state(before);
@@ -633,6 +749,23 @@ impl Parser<'_> {
         let node = Self::elaboration_node(&index, call.first()?.line, &wanted, &|node| {
             kind(node) == "CallExpr"
         })?;
+        // Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: refuse a punned,
+        // unclassified-pointee, or volatile/_Atomic view of a plain name
+        // at a returned call actual fail-closed, agreeing with rule 10k.
+        if explicit_casts(node)
+            .iter()
+            .any(refused_plain_name_view_at_actual)
+        {
+            self.restore_probe_state(before);
+            let line = call.first().map_or(0, |token| token.line);
+            self.record_uncast(line, call, "uncast-return-actuals-view-refused", &[]);
+            return Some(LegacyInstruction::Unknown {
+                description:
+                    "pointer view of plain name at returned call actual refused by rule 12h/10k"
+                        .to_owned(),
+                writes: super::RefusedWrites::Unbounded,
+            });
+        }
         let (uncast, removed) = uncast_tokens(&index, node, call, &|site| hides_a_place(site))?;
         let mut synthetic = prefix.to_vec();
         synthetic.extend(uncast);
@@ -672,7 +805,34 @@ impl Parser<'_> {
             return true;
         };
         // Card FQ-70: a chain of views hides its place too.
-        explicit_casts(node).iter().any(hides_a_place)
+        // Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: a refused plain-name view at a
+        // call actual also declines rule 12i's lowering.
+        explicit_casts(node)
+            .iter()
+            .any(|site| hides_a_place(site) || refused_plain_name_view_at_actual(site))
+    }
+
+    /// Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: whether `tokens` holds an explicit
+    /// pointer-view cast (or cast chain) of a plain object name at a call
+    /// actual that rule 10k's FL-05 table refuses
+    /// (`refused_plain_name_view_at_actual`).
+    pub(super) fn expression_has_refused_plain_name_actual_view(&self, tokens: &[Token]) -> bool {
+        if !may_hold_a_pointer_cast(tokens) {
+            return false;
+        }
+        let Some(index) = self.typed_positions_index() else {
+            return false;
+        };
+        let Some(line) = tokens.first().map(|token| token.line) else {
+            return false;
+        };
+        let wanted = texts(tokens);
+        let Some(node) = Self::elaboration_node(index, line, &wanted, &|_| true) else {
+            return false;
+        };
+        explicit_casts(node)
+            .iter()
+            .any(refused_plain_name_view_at_actual)
     }
 
     /// Card CG10-READER-GAPS (rule 71a): the returned whole call `call` with
@@ -687,6 +847,14 @@ impl Parser<'_> {
         let node = Self::elaboration_node(&index, call.first()?.line, &wanted, &|node| {
             kind(node) == "CallExpr"
         })?;
+        // Card R12H-PLAIN-NAME-VIEW-AT-ACTUAL: never re-admit a plain-name
+        // call-actual view that rule 12h/10k refuses.
+        if explicit_casts(node)
+            .iter()
+            .any(refused_plain_name_view_at_actual)
+        {
+            return None;
+        }
         let aggregates = std::sync::Arc::clone(&index.aggregates);
         let views = explicit_casts(node)
             .iter()
@@ -1010,6 +1178,7 @@ mod uncast_later_lowerings_tests {
             "qualifier" => ConversionClass::Qualifier,
             "functionPointer" => ConversionClass::FunctionPointer,
             "scalar" => ConversionClass::Scalar,
+            "pointerToInteger" => ConversionClass::PointerToInteger,
             "integerToPointer" => ConversionClass::IntegerToPointer,
             "unlisted" => ConversionClass::Unlisted,
             other => panic!("unknown ConvClass `{other}`"),
@@ -1084,6 +1253,34 @@ mod uncast_later_lowerings_tests {
             decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(return_keeps.len(), 4);
+        let removable_at_pos = harness.assert_table(
+            "removable_name_view_at_pos",
+            |row| {
+                super::removable_name_view_at_pos(
+                    row.bool("call_actual"),
+                    row.bool("actual_admitted"),
+                    row.bool("value_position"),
+                    parse_class(row.str("class")),
+                    row.bool("qualified"),
+                    row.bool("chain_views"),
+                    row.bool("plain_name"),
+                )
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(removable_at_pos.len(), 28);
+        let plain_actual_keeps = harness.assert_table(
+            "plain_name_actual_view_keeps",
+            |row| {
+                super::plain_name_actual_view_keeps(
+                    row.bool("call_actual"),
+                    row.bool("plain_name_view"),
+                    row.bool("actual_admitted"),
+                )
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(plain_actual_keeps.len(), 8);
         harness.finish();
     }
 }

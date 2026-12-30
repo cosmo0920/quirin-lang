@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.CastSemantics
+import QCore.TypedActualCastSizeof
 
 /-! # Uncast actuals after later lowerings (card FQ-70, gateway rule 12h amended)
 
@@ -66,6 +67,7 @@ spellings and the token/AST match (trust boundary 28), and C11 6.3.2.3p7
 namespace QCore.UncastLaterLowerings
 
 open QCore.CastSemantics
+open QCore.TypedActualCastSizeof
 
 /-! ## The hidden-place decision -/
 
@@ -285,5 +287,110 @@ theorem return_fallback_table_never_admits_hidden_place :
     | decline => exact return_fallback_table_never_admits_hidden_place rest
     | admit => exact absurd h hhead
     | refuse => simp
+
+/-! ## Plain-name views at a call actual narrowed to rule 10k's FL-05 table
+(card R12H-PLAIN-NAME-VIEW-AT-ACTUAL, rule 12h amended) -/
+
+/-- Base object-view predicate over a plain name at a value position. -/
+def removableNameView (valuePos : Bool) (c : ConvClass)
+    (qualified chainViews plainName : Bool) : Bool :=
+  valuePos && objectView c qualified && chainViews && plainName
+
+/-- Rust `removable_name_view_at_pos`: at a call actual (`callActual = true`),
+hook H-U removes a plain-name view (or chain of views) only when rule 10k's
+FL-05 table admits it (`actualAdmitted = true`, decided by
+`QCore.TypedActualCastSizeof.admitCastChain` / `admitPointerCastActual`);
+at every other value position (`callActual = false`), `removableNameView`
+applies unchanged. -/
+def removableNameViewAtPos (callActual actualAdmitted valuePos : Bool) (c : ConvClass)
+    (qualified chainViews plainName : Bool) : Bool :=
+  removableNameView valuePos c qualified chainViews plainName && (!callActual || actualAdmitted)
+
+/-- Rust `plain_name_actual_view_keeps`: when a cast at a call actual is an
+explicit pointer-view cast (or cast chain) of a plain object name
+(`callActual && plainNameView`), hook H-U0 (`uncast_call_actuals`,
+`uncast_returned_call`), the later-route guard (`unread_hidden_place`) and
+rule 71a (`uncast_returned_views`) keep an admission only when rule 10k's
+FL-05 table admits the cast (`actualAdmitted = true`). -/
+def plainNameActualViewKeeps (callActual plainNameView actualAdmitted : Bool) : Bool :=
+  !(callActual && plainNameView) || actualAdmitted
+
+theorem call_actual_refused_by_fl05_is_never_removable (v : Bool) (c : ConvClass)
+    (q cv n : Bool) :
+    removableNameViewAtPos true false v c q cv n = false := by
+  simp [removableNameViewAtPos]
+
+theorem call_actual_punned_view_is_never_removable (links : Bool) (pos : ActualPosition)
+    (vol : Bool) (pt : CastPointee) (v : Bool) (c : ConvClass) (q cv n : Bool) :
+    removableNameViewAtPos true (admitCastChain ⟨links, pos, .punnedView, vol, pt⟩)
+      v c q cv n = false := by
+  rw [cast_chain_refuses_punned_composition]
+  exact call_actual_refused_by_fl05_is_never_removable v c q cv n
+
+theorem call_actual_unclassified_pointee_is_never_removable (links : Bool) (pos : ActualPosition)
+    (cls : CastClass) (vol : Bool) (v : Bool) (c : ConvClass) (q cv n : Bool) :
+    removableNameViewAtPos true (admitCastChain ⟨links, pos, cls, vol, .other⟩)
+      v c q cv n = false := by
+  have h : admitCastChain ⟨links, pos, cls, vol, .other⟩ = false := by
+    simp [admitCastChain, CastChainInput.composed, pointer_cast_refuses_other_pointee]
+  rw [h]
+  exact call_actual_refused_by_fl05_is_never_removable v c q cv n
+
+theorem call_actual_volatile_or_atomic_is_never_removable (links : Bool) (pos : ActualPosition)
+    (cls : CastClass) (pt : CastPointee) (v : Bool) (c : ConvClass) (q cv n : Bool) :
+    removableNameViewAtPos true (admitCastChain ⟨links, pos, cls, true, pt⟩)
+      v c q cv n = false := by
+  have h : admitCastChain ⟨links, pos, cls, true, pt⟩ = false := by
+    simp [admitCastChain, CastChainInput.composed, pointer_cast_refuses_volatile_or_atomic]
+  rw [h]
+  exact call_actual_refused_by_fl05_is_never_removable v c q cv n
+
+theorem removable_name_view_at_pos_refines (ca aa v : Bool) (c : ConvClass) (q cv n : Bool)
+    (h : removableNameViewAtPos ca aa v c q cv n = true) :
+    removableNameView v c q cv n = true := by
+  simp only [removableNameViewAtPos, Bool.and_eq_true] at h
+  exact h.1
+
+theorem non_call_actual_name_view_unchanged (aa v : Bool) (c : ConvClass) (q cv n : Bool) :
+    removableNameViewAtPos false aa v c q cv n = removableNameView v c q cv n := by
+  simp [removableNameViewAtPos]
+
+theorem plain_name_actual_view_refused_never_kept :
+    plainNameActualViewKeeps true true false = false := by
+  rfl
+
+theorem plain_name_actual_punned_view_never_kept (links : Bool) (pos : ActualPosition)
+    (vol : Bool) (pt : CastPointee) :
+    plainNameActualViewKeeps true true (admitCastChain ⟨links, pos, .punnedView, vol, pt⟩) =
+      false := by
+  rw [cast_chain_refuses_punned_composition]
+  rfl
+
+theorem plain_name_actual_unclassified_pointee_never_kept (links : Bool) (pos : ActualPosition)
+    (cls : CastClass) (vol : Bool) :
+    plainNameActualViewKeeps true true (admitCastChain ⟨links, pos, cls, vol, .other⟩) =
+      false := by
+  have h : admitCastChain ⟨links, pos, cls, vol, .other⟩ = false := by
+    simp [admitCastChain, CastChainInput.composed, pointer_cast_refuses_other_pointee]
+  rw [h]
+  rfl
+
+theorem plain_name_actual_volatile_or_atomic_never_kept (links : Bool) (pos : ActualPosition)
+    (cls : CastClass) (pt : CastPointee) :
+    plainNameActualViewKeeps true true (admitCastChain ⟨links, pos, cls, true, pt⟩) =
+      false := by
+  have h : admitCastChain ⟨links, pos, cls, true, pt⟩ = false := by
+    simp [admitCastChain, CastChainInput.composed, pointer_cast_refuses_volatile_or_atomic]
+  rw [h]
+  rfl
+
+theorem plain_name_actual_valid_view_kept (ca pv : Bool) :
+    plainNameActualViewKeeps ca pv true = true := by
+  cases ca <;> cases pv <;> rfl
+
+theorem non_call_actual_or_non_plain_view_kept (ca pv aa : Bool) :
+    plainNameActualViewKeeps false pv aa = true ∧
+      plainNameActualViewKeeps ca false aa = true := by
+  constructor <;> cases ca <;> cases pv <;> cases aa <;> rfl
 
 end QCore.UncastLaterLowerings

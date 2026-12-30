@@ -304,6 +304,7 @@ impl Parser<'_> {
                 super::return_call::RETURN_RESULT_PLACE,
             )
             || self.opaque_callee(expression)
+            || self.expression_has_refused_plain_name_actual_view(expression)
             || residual_takes_an_address(expression)
             || (!self.list_frames.is_empty()
                 && self

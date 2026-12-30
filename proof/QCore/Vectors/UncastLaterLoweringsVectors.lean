@@ -173,4 +173,58 @@ theorem return_fallback_keeps_vectors_hold :
 
 theorem return_fallback_keeps_vectors_count : returnFallbackKeepsVectors.length = 4 := by decide
 
+def removableNameViewAtPosVectors : List (Bool × Bool × Bool × QCore.CastSemantics.ConvClass × Bool × Bool × Bool × Bool) :=
+  [ (false, false, true, .byteView, false, true, true, true)
+  , (false, false, true, .typedView, false, true, true, true)
+  , (false, false, true, .punnedView, false, true, true, true)
+  , (false, false, true, .qualifier, false, true, true, true)
+  , (false, false, true, .scalar, false, true, true, false)
+  , (false, false, true, .pointerToInteger, false, true, true, false)
+  , (false, true, true, .byteView, false, true, true, true)
+  , (false, true, true, .typedView, false, true, true, true)
+  , (false, true, true, .punnedView, false, true, true, true)
+  , (false, true, true, .qualifier, false, true, true, true)
+  , (false, true, true, .scalar, false, true, true, false)
+  , (false, true, true, .pointerToInteger, false, true, true, false)
+  , (true, false, true, .byteView, false, true, true, false)
+  , (true, false, true, .typedView, false, true, true, false)
+  , (true, false, true, .punnedView, false, true, true, false)
+  , (true, false, true, .qualifier, false, true, true, false)
+  , (true, false, true, .scalar, false, true, true, false)
+  , (true, false, true, .pointerToInteger, false, true, true, false)
+  , (true, true, true, .byteView, false, true, true, true)
+  , (true, true, true, .typedView, false, true, true, true)
+  , (true, true, true, .punnedView, false, true, true, true)
+  , (true, true, true, .qualifier, false, true, true, true)
+  , (true, true, true, .scalar, false, true, true, false)
+  , (true, true, true, .pointerToInteger, false, true, true, false)
+  , (true, true, false, .byteView, false, true, true, false)
+  , (true, true, true, .byteView, true, true, true, false)
+  , (true, true, true, .byteView, false, false, true, false)
+  , (true, true, true, .byteView, false, true, false, false)
+  ]
+
+theorem removable_name_view_at_pos_vectors_hold :
+    removableNameViewAtPosVectors.all (fun (a0, a1, a2, a3, a4, a5, a6, expected) => removableNameViewAtPos a0 a1 a2 a3 a4 a5 a6 == expected) = true := by
+  decide
+
+theorem removable_name_view_at_pos_vectors_count : removableNameViewAtPosVectors.length = 28 := by decide
+
+def plainNameActualViewKeepsVectors : List (Bool × Bool × Bool × Bool) :=
+  [ (false, false, false, true)
+  , (false, false, true, true)
+  , (false, true, false, true)
+  , (false, true, true, true)
+  , (true, false, false, true)
+  , (true, false, true, true)
+  , (true, true, false, false)
+  , (true, true, true, true)
+  ]
+
+theorem plain_name_actual_view_keeps_vectors_hold :
+    plainNameActualViewKeepsVectors.all (fun (a0, a1, a2, expected) => plainNameActualViewKeeps a0 a1 a2 == expected) = true := by
+  decide
+
+theorem plain_name_actual_view_keeps_vectors_count : plainNameActualViewKeepsVectors.length = 8 := by decide
+
 end QCore.Vectors.UncastLaterLoweringsVectors

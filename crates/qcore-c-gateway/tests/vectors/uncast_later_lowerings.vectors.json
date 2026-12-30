@@ -1345,6 +1345,516 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 28,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "call_actual"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "actual_admitted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "value_position"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.CastSemantics.ConvClass",
+          "name": "class"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "qualified"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "chain_views"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "plain_name"
+        }
+      ],
+      "lean_fn": "removableNameViewAtPos",
+      "lean_output_type": "Bool",
+      "name": "removable_name_view_at_pos",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "ca0_aa0_byteView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "byteView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_aa0_typedView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "typedView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_aa0_punnedView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "punnedView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_aa0_qualifier_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "qualifier",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca0_aa0_scalar_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "scalar",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca0_aa0_pointerToInteger_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "pointerToInteger",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_aa1_byteView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "byteView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_aa1_typedView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "typedView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_aa1_punnedView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "punnedView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_aa1_qualifier_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "qualifier",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca0_aa1_scalar_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "scalar",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca0_aa1_pointerToInteger_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": false,
+            "chain_views": true,
+            "class": "pointerToInteger",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa0_byteView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "byteView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa0_typedView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "typedView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa0_punnedView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "punnedView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa0_qualifier_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "qualifier",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa0_scalar_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "scalar",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa0_pointerToInteger_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "pointerToInteger",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca1_aa1_byteView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "byteView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca1_aa1_typedView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "typedView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca1_aa1_punnedView_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "punnedView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca1_aa1_qualifier_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "qualifier",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa1_scalar_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "scalar",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa1_pointerToInteger_v1_q0_cv1_n1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "pointerToInteger",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa1_byteView_vp0",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "byteView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa1_byteView_q1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "byteView",
+            "plain_name": true,
+            "qualified": true,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa1_byteView_cv0",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": false,
+            "class": "byteView",
+            "plain_name": true,
+            "qualified": false,
+            "value_position": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_aa1_byteView_n0",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "chain_views": true,
+            "class": "byteView",
+            "plain_name": false,
+            "qualified": false,
+            "value_position": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "call_actual"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "plain_name_view"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "actual_admitted"
+        }
+      ],
+      "lean_fn": "plainNameActualViewKeeps",
+      "lean_output_type": "Bool",
+      "name": "plain_name_actual_view_keeps",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "ca0_pv0_aa0",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": false,
+            "plain_name_view": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_pv0_aa1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": false,
+            "plain_name_view": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_pv1_aa0",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": false,
+            "plain_name_view": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca0_pv1_aa1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": false,
+            "plain_name_view": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca1_pv0_aa0",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": true,
+            "plain_name_view": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca1_pv0_aa1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "plain_name_view": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "ca1_pv1_aa0",
+          "input": {
+            "actual_admitted": false,
+            "call_actual": true,
+            "plain_name_view": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "ca1_pv1_aa1",
+          "input": {
+            "actual_admitted": true,
+            "call_actual": true,
+            "plain_name_view": true
+          }
+        }
+      ]
     }
   ]
 }
