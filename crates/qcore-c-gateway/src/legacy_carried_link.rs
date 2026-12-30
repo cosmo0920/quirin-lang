@@ -429,19 +429,24 @@ pub(crate) fn classes_agree(classes: &[qcore_schemas::relational_post::ExitClass
     obligations.all(|other| other == first)
 }
 
-/// Card LERI-HELD-FORMAL-LINK-OBLIGATION (rule 91 (5)):
+/// Card LERI-HELD-FORMAL-LINK-OBLIGATION (rule 91 (5)) &
+/// LERI-PRECONDITION-PUBLISHED-MEMBER:
 /// `QCore.ExitClassLinkPrecondition.preDischarges`. Whether a caller passing
 /// an object discharges a `resource_links_valid(p, M)` precondition: it
-/// published the object (`published`), holds it with its own `M`
-/// initialisation (`initialised`, rule 46 (3)), or carries it as its own
-/// formal with an unspent `M` record (rule 91). Nothing else does.
+/// published the object through `M` (`published` with `published_admits`),
+/// holds it with its own `M` initialisation (`initialised`, rule 46 (3)), or
+/// carries it as its own formal with an unspent `M` record (rule 91). Nothing
+/// else does.
 pub(crate) fn pre_decides(
     member: &str,
     published: bool,
+    published_member: Option<&str>,
     initialised: bool,
     record: Option<&CarriedLink>,
 ) -> bool {
-    published || initialised || decides(Some(member), record)
+    (published && super::link_member::published_admits(Some(member), published_member))
+        || initialised
+        || decides(Some(member), record)
 }
 
 /// Card LERI-HELD-FORMAL-LINK-OBLIGATION (rule 91 (5)): check each link
@@ -466,10 +471,12 @@ pub(in crate::legacy_c) fn check_preconditions(
             };
             let published = state.published.contains(&site)
                 && state.resources.get(&site) == Some(&super::ESCAPED);
+            let published_member = state.published_members.get(&site).map(String::as_str);
             let held = super::element_release::destroyer_takes_held(state, site);
             pre_decides(
                 member,
                 published,
+                published_member,
                 held && super::link_member::held_admits(state, site, Some(member)),
                 if held {
                     state.carried_links.get(&site)
@@ -530,7 +537,13 @@ pub(crate) const OBSERVE_VECTORS: &[ObserveVector] = &[
 #[cfg(test)]
 pub(crate) type PreObserveVector = (u8, Option<(bool, &'static str)>, bool, bool);
 #[cfg(test)]
-pub(crate) type PreDischargeVector = (bool, bool, Option<(u8, &'static str)>, bool);
+pub(crate) type PreDischargeVector = (
+    bool,
+    Option<&'static str>,
+    bool,
+    Option<(u8, &'static str)>,
+    bool,
+);
 
 #[cfg(test)]
 pub(crate) const PRE_OBSERVE_VECTORS: &[PreObserveVector] = &[
@@ -545,15 +558,20 @@ pub(crate) const PRE_OBSERVE_VECTORS: &[PreObserveVector] = &[
 ];
 
 /// A discharge record `(kind, member)`: kind 0 `Ready`, 1 `Owed`, 2 `Spent`.
+/// Card LERI-PRECONDITION-PUBLISHED-MEMBER: published discharge requires
+/// `published_member == Some("_head")`.
 #[cfg(test)]
 pub(crate) const PRE_DISCHARGE_VECTORS: &[PreDischargeVector] = &[
-    (true, false, None, true),
-    (false, true, None, true),
-    (false, false, Some((0, "_head")), true),
-    (false, false, Some((1, "_head")), true),
-    (false, false, Some((2, "_head")), false),
-    (false, false, Some((1, "_rotate")), false),
-    (false, false, None, false),
+    (true, Some("_head"), false, None, true),
+    (true, Some("_rotate"), false, None, false),
+    (true, None, false, None, false),
+    (false, Some("_head"), false, None, false),
+    (false, None, true, None, true),
+    (false, None, false, Some((0, "_head")), true),
+    (false, None, false, Some((1, "_head")), true),
+    (false, None, false, Some((2, "_head")), false),
+    (false, None, false, Some((1, "_rotate")), false),
+    (false, None, false, None, false),
 ];
 
 #[cfg(test)]
@@ -639,16 +657,22 @@ mod tests {
                 "{entry} {spec:?} {released}"
             );
         }
-        for (published, initialised, spec, admitted) in PRE_DISCHARGE_VECTORS {
+        for (published, published_member, initialised, spec, admitted) in PRE_DISCHARGE_VECTORS {
             let record = spec.map(|(kind, member)| match kind {
                 0 => CarriedLink::Ready(member.to_owned()),
                 1 => CarriedLink::Owed(member.to_owned()),
                 _ => CarriedLink::Spent(member.to_owned()),
             });
             assert_eq!(
-                pre_decides("_head", *published, *initialised, record.as_ref()),
+                pre_decides(
+                    "_head",
+                    *published,
+                    *published_member,
+                    *initialised,
+                    record.as_ref()
+                ),
                 *admitted,
-                "{published} {initialised} {spec:?}"
+                "{published} {published_member:?} {initialised} {spec:?}"
             );
         }
     }
@@ -748,5 +772,64 @@ mod tests {
         attach(&mut candidate, &candidates).unwrap();
         assert_eq!(carried_members(&candidate).len(), 1);
         assert!(carried_members(&candidate).contains_key(&0));
+    }
+
+    #[test]
+    fn check_preconditions_requires_matching_published_member() {
+        use std::collections::BTreeSet;
+        let mut contract = ResourceFunctionContract::new(
+            [ResourceParameterMode::Consumed { nullable: false }],
+            qcore_schemas::contract::ResourceReturnMode::None,
+        );
+        contract.link_preconditions.insert(0, "_head".to_owned());
+
+        let published_state = |member: Option<&str>| {
+            let mut state = AbstractState::default();
+            state.resources.insert(1, super::super::ESCAPED);
+            state.published.insert(1);
+            if let Some(member) = member {
+                state.published_members.insert(1, member.to_owned());
+            }
+            state.pointers.insert(
+                "e".to_owned(),
+                crate::legacy_c::AbstractPointer {
+                    targets: BTreeSet::from([1]),
+                    ..Default::default()
+                },
+            );
+            state
+        };
+
+        let run = |mut state: AbstractState| {
+            let mut diagnostics = BTreeSet::new();
+            check_preconditions(
+                "subject",
+                10,
+                "enq_decl",
+                &[Some("e".to_owned())],
+                &contract,
+                &mut state,
+                &mut diagnostics,
+            );
+            diagnostics
+        };
+
+        // Same member: admitted (no diagnostic).
+        assert!(run(published_state(Some("_head"))).is_empty());
+
+        // Different member: refused.
+        let diff = run(published_state(Some("_rotate")));
+        assert_eq!(diff.len(), 1, "{diff:?}");
+
+        // Joined conflicting members: join clears published_members, so refused.
+        let mut joined = published_state(Some("_head"));
+        joined.join(&published_state(Some("_rotate")), &BTreeSet::new());
+        assert!(!joined.published_members.contains_key(&1));
+        let conflict = run(joined);
+        assert_eq!(conflict.len(), 1, "{conflict:?}");
+
+        // Unrecorded member: refused.
+        let unrecorded = run(published_state(None));
+        assert_eq!(unrecorded.len(), 1, "{unrecorded:?}");
     }
 }

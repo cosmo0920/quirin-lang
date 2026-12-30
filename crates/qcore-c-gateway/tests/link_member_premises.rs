@@ -454,6 +454,7 @@ mod carried_link_obligation {
     #define mk_list_entry( ptr, type, member ) container_of( ptr, type, member )
     static void mk_list_init(struct mk_list *list) { list->next = list; list->prev = list; }
     void mk_list_add(struct mk_list *entry, struct mk_list *head);
+    void raw_publish(void *entry, struct mk_list *head);
     void mk_list_del(struct mk_list *entry);
     void *q_alloc(void); void *q_try_alloc(void); void q_free(void *); void q_use(void *);
     struct item { int close; struct mk_list _head; struct mk_list _rotate; void *payload; };
@@ -469,6 +470,8 @@ mod carried_link_obligation {
 
     const LIST: &str = "module contract;
     extern fn mk_list_add(entry: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
+    contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_borrowed(head); ensures normal resource_published(entry, head); ensures normal resource_return_none(); };
+    extern fn raw_publish(entry: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
     contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_borrowed(head); ensures normal resource_published(entry, head); ensures normal resource_return_none(); };
     extern fn mk_list_del(entry: ptr<mut, u8>) -> unit
     contract { requires resource_contract_v1; ensures normal resource_borrowed(entry); ensures normal resource_unpublished(entry); ensures normal resource_return_none(); };
@@ -588,6 +591,48 @@ mod carried_link_obligation {
                 None,
             ),
             // Callers discharging the carried obligation.
+            (
+                "caller-published-same-member",
+                format!(
+                    "{WRAPPER}\nvoid subject(struct queue *q) {{ struct item *e = q_alloc(); mk_list_add(&e->_head, &q->items); tdestroy(e); }}"
+                ),
+                "subject",
+                AnalysisStatus::Safe,
+                None,
+            ),
+            (
+                "caller-published-other-member",
+                format!(
+                    "{WRAPPER}\nvoid subject(struct queue *q) {{ struct item *e = q_alloc(); mk_list_add(&e->_rotate, &q->rotated); tdestroy(e); }}"
+                ),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(
+                    "unlink by `tdestroy` of `e`, which this function published, but its publication linked it through `_rotate`, while the declaration unlinks `_head`",
+                ),
+            ),
+            (
+                "caller-published-joined-conflict",
+                format!(
+                    "{WRAPPER}\nvoid subject(struct queue *q, int c) {{ struct item *e = q_alloc(); if (c) {{ mk_list_add(&e->_head, &q->items); }} else {{ mk_list_add(&e->_rotate, &q->rotated); }} tdestroy(e); }}"
+                ),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(
+                    "unlink by `tdestroy` of `e`, which this function published, but this function does not record a single link member for its publication, while the declaration unlinks `_head`",
+                ),
+            ),
+            (
+                "caller-published-unrecorded-member",
+                format!(
+                    "{WRAPPER}\nvoid subject(struct queue *q) {{ struct item *e = q_alloc(); raw_publish(e, &q->items); tdestroy(e); }}"
+                ),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(
+                    "unlink by `tdestroy` of `e`, which this function published, but this function does not record a single link member for its publication, while the declaration unlinks `_head`",
+                ),
+            ),
             (
                 "caller-initialised",
                 format!(
@@ -760,6 +805,51 @@ mod carried_link_obligation {
                 "subject",
                 AnalysisStatus::Unknown,
                 Some("transfer of `e`, which a container holds after its publication"),
+            ),
+            // Card LERI-PRECONDITION-PUBLISHED-MEMBER: a published object
+            // discharges `requires resource_links_valid(p, MEMBER)` only when
+            // its recorded publication link member equals `MEMBER`.
+            (
+                "caller-published-other-member",
+                format!("{ENQUEUE}\nvoid subject(struct queue *q) {{ struct item *e = q_alloc(); mk_list_add(&e->_rotate, &q->rotated); if (enq(q, e) != 0) {{ return; }} }}"),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(ENQ_OWED),
+            ),
+            (
+                "caller-published-joined-conflict",
+                format!("{ENQUEUE}\nvoid subject(struct queue *q, int c) {{ struct item *e = q_alloc(); if (c) {{ mk_list_add(&e->_head, &q->items); }} else {{ mk_list_add(&e->_rotate, &q->rotated); }} if (enq(q, e) != 0) {{ return; }} }}"),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(ENQ_OWED),
+            ),
+            (
+                "caller-published-unrecorded-member",
+                format!("{ENQUEUE}\nvoid subject(struct queue *q) {{ struct item *e = q_alloc(); raw_publish(e, &q->items); if (enq(q, e) != 0) {{ return; }} }}"),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(ENQ_OWED),
+            ),
+            (
+                "caller-of-declared-published-other-member",
+                "void subject(struct queue *q) { struct item *e = q_alloc(); mk_list_add(&e->_rotate, &q->rotated); enq_decl(e, q); }".to_owned(),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(DECL_OWED),
+            ),
+            (
+                "caller-of-declared-published-joined-conflict",
+                "void subject(struct queue *q, int c) { struct item *e = q_alloc(); if (c) { mk_list_add(&e->_head, &q->items); } else { mk_list_add(&e->_rotate, &q->rotated); } enq_decl(e, q); }".to_owned(),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(DECL_OWED),
+            ),
+            (
+                "caller-of-declared-published-unrecorded-member",
+                "void subject(struct queue *q) { struct item *e = q_alloc(); raw_publish(e, &q->items); enq_decl(e, q); }".to_owned(),
+                "subject",
+                AnalysisStatus::Unknown,
+                Some(DECL_OWED),
             ),
             (
                 "caller-untested",
@@ -1025,6 +1115,21 @@ mod carried_link_obligation {
             }
             assert_eq!(accusations(&diagnostics), 0, "{name}\n{diagnostics:?}");
         }
+        // Card LERI-PRECONDITION-PUBLISHED-MEMBER: when published through the
+        // matching member `_head`, `check_preconditions` admits the call (no
+        // precondition refusal diagnostic), whereas another member, a joined
+        // disagreement, or an unrecorded member emits `DECL_OWED`.
+        const DECL_OWED: &str = "call to `enq_decl`, which requires `e`'s `_head` links valid on entry, which this function does not show";
+        let (status, diagnostics) = analyze(
+            "void subject(struct queue *q) { struct item *e = q_alloc(); mk_list_add(&e->_head, &q->items); enq_decl(e, q); }",
+            "subject",
+        );
+        assert_eq!(status, AnalysisStatus::Unknown, "{diagnostics:?}");
+        assert!(
+            !has(&diagnostics, DECL_OWED),
+            "same published member should satisfy link precondition: {diagnostics:?}"
+        );
+        assert_eq!(accusations(&diagnostics), 0, "{diagnostics:?}");
     }
 }
 

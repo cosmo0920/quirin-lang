@@ -198,6 +198,9 @@ theorem the_observation_only_refutes (carried : Bool) (r : Option Carried) (rele
 
 /-- How a caller may pass the actual at a call of the published destroyer. -/
 inductive Discharge where
+  /-- Rule 10d / FBA-4 / LERI-PRECONDITION-PUBLISHED-MEMBER: this caller
+  published the object through `publishedMember` (if recorded and agreed). -/
+  | published (publishedMember : Option String)
   /-- Rule 46 (3): this caller initialised `m` itself (a recorded fact). -/
   | initialised (facts : List (Nat × String))
   /-- Rule 46 (2): an element its list links through `m`. -/
@@ -207,8 +210,9 @@ inductive Discharge where
   /-- Anything else. -/
   | other
 
-/-- The caller's decision at the call (rules 46 and 91). -/
+/-- The caller's decision at the call (rules 34, 46 and 91). -/
 def discharges (link : Option String) (x : Nat) : Discharge → Bool
+  | .published publishedMember => publishedAdmits link publishedMember
   | .initialised facts =>
     match link with
     | some m => facts.contains (x, m)
@@ -223,11 +227,19 @@ def linkedValid (h : Heap) (x : Nat) (m : String) : Prop := unlinkDefined (h x m
 
 theorem the_discharge_establishes_the_precondition (h : Heap) (x : Nat) (m : String)
     (d : Discharge)
+    (published_hold : ∀ pm, d = .published (some pm) → unlinkDefined (h x pm) = true)
     (facts_hold : ∀ facts, d = .initialised facts → holds facts h)
     (linked : ∀ bindings, d = .element bindings → m ∈ bindings → linkedValid h x m)
     (carried_hold : ∀ r, d = .carried r → ∀ n, r = some (.ready n) → unlinkDefined (h x n) = true)
     (hd : discharges (some m) x d = true) : precondition h x m := by
   cases d with
+  | published pm =>
+    cases pm with
+    | none => simp [discharges, publishedAdmits] at hd
+    | some p =>
+      have hp : p = m := by simpa [discharges, publishedAdmits] using hd
+      subst hp
+      exact published_hold p rfl
   | initialised facts =>
     simp only [discharges, List.contains_iff_mem] at hd
     exact facts_hold facts rfl (x, m) hd
@@ -254,6 +266,26 @@ theorem the_discharge_establishes_the_precondition (h : Heap) (x : Nat) (m : Str
         subst hn
         exact carried_hold _ rfl n rfl
   | other => simp [discharges] at hd
+
+theorem published_discharge_requires_matching_member (x : Nat) (m : String)
+    (pm : Option String) (hd : discharges (some m) x (.published pm) = true) :
+    pm = some m := by
+  cases pm with
+  | none => simp [discharges, publishedAdmits] at hd
+  | some p =>
+    have hp : p = m := by simpa [discharges, publishedAdmits] using hd
+    exact congrArg some hp
+
+theorem published_discharge_refuses_other_member (x : Nat) (m p : String) (hne : p ≠ m) :
+    discharges (some m) x (.published (some p)) = false := by
+  simp [discharges, publishedAdmits, hne]
+
+theorem published_discharge_refuses_unrecorded_member (x : Nat) (m : String) :
+    discharges (some m) x (.published none) = false := rfl
+
+theorem published_discharge_refuses_joined_disagreement (x : Nat) (m p q : String) (hne : p ≠ q) :
+    discharges (some m) x (.published (joinPublishedMember (some p) (some q))) = false := by
+  simp [joinPublishedMember, hne, discharges, publishedAdmits]
 
 theorem no_discharge_no_admission (link : Option String) (x : Nat) :
     discharges link x .other = false := rfl

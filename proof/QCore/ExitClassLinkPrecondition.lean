@@ -161,8 +161,9 @@ theorem one_discharge_seeds_every_class (h : Heap) (o : Obligations) (os : List 
 
 /-- How a caller may pass the actual at a position carrying a precondition. -/
 inductive PreDischarge where
-  /-- The caller published the object into a container (rule 10d). -/
-  | published
+  /-- The caller published the object into a container through `publishedMember`
+  (rule 10d / FBA-4 / LERI-PRECONDITION-PUBLISHED-MEMBER). -/
+  | published (publishedMember : Option String)
   /-- Rule 46 (3): this caller initialised `m` itself (a recorded fact). -/
   | initialised (facts : List (Nat × String))
   /-- Rule 91: the caller's own formal, with its record. -/
@@ -175,24 +176,30 @@ inductive PreDischarge where
 
 /-- `pre_decides`: the caller's decision at the call. -/
 def preDischarges (m : String) (x : Nat) : PreDischarge → Bool
-  | .published => true
+  | .published publishedMember => publishedAdmits (some m) publishedMember
   | .initialised facts => facts.contains (x, m)
   | .carried r => admits (some m) r
   | .element _ => false
   | .other => false
 
 /-- P-PUBLISHED-LINKED, as this model states it: an object a caller
-published into a container has valid links of the member it is linked by. -/
+published into a container through member `m` has valid `m` links. -/
 def publishedLinked (h : Heap) (x : Nat) (m : String) : Prop := unlinkDefined (h x m) = true
 
 theorem the_precondition_discharge_establishes_it (h : Heap) (x : Nat) (m : String)
     (d : PreDischarge)
-    (published_hold : d = .published → publishedLinked h x m)
+    (published_hold : ∀ pm, d = .published (some pm) → publishedLinked h x pm)
     (facts_hold : ∀ facts, d = .initialised facts → holds facts h)
     (carried_hold : ∀ r, d = .carried r → ∀ n, r = some (.ready n) → unlinkDefined (h x n) = true)
     (hd : preDischarges m x d = true) : precondition h x m := by
   cases d with
-  | published => exact published_hold rfl
+  | published pm =>
+    cases pm with
+    | none => simp [preDischarges, publishedAdmits] at hd
+    | some p =>
+      have hp : p = m := by simpa [preDischarges, publishedAdmits] using hd
+      subst hp
+      exact published_hold p rfl
   | initialised facts =>
     simp only [preDischarges, List.contains_iff_mem] at hd
     exact facts_hold facts rfl (x, m) hd
@@ -210,6 +217,18 @@ theorem the_precondition_discharge_establishes_it (h : Heap) (x : Nat) (m : Stri
         exact carried_hold _ rfl n rfl
   | element _ => simp [preDischarges] at hd
   | other => simp [preDischarges] at hd
+
+theorem a_mismatched_published_member_does_not_discharge_a_precondition (m p : String) (x : Nat)
+    (hne : p ≠ m) : preDischarges m x (.published (some p)) = false := by
+  simp [preDischarges, publishedAdmits, hne]
+
+theorem an_unrecorded_published_member_does_not_discharge_a_precondition (m : String) (x : Nat) :
+    preDischarges m x (.published none) = false := rfl
+
+theorem a_disagreed_published_member_does_not_discharge_a_precondition (m p q : String) (x : Nat)
+    (hne : p ≠ q) :
+    preDischarges m x (.published (joinPublishedMember (some p) (some q))) = false := by
+  simp [joinPublishedMember, hne, preDischarges, publishedAdmits]
 
 theorem a_foreign_element_does_not_discharge_a_precondition (m : String) (x : Nat)
     (bindings : List String) : preDischarges m x (.element bindings) = false := rfl
@@ -239,16 +258,18 @@ def dischargeRecord : Option (Nat × String) → Option Carried
   | some (_, m) => some (.ready m)
   | none => none
 
-/-- The Rust decision (`pre_decides`) as the vectors read it: published,
-initialised, then the record. -/
-def preDecides (m : String) (published initialised : Bool) (r : Option Carried) : Bool :=
-  published || initialised || admits (some m) r
+/-- The Rust decision (`pre_decides`) as the vectors read it: published with
+its recorded member, initialised, then the record. -/
+def preDecides (m : String) (published : Bool) (publishedMember : Option String)
+    (initialised : Bool) (r : Option Carried) : Bool :=
+  (published && publishedAdmits (some m) publishedMember) || initialised || admits (some m) r
 
-theorem pre_decides_is_the_discharge (m : String) (x : Nat) (r : Option Carried) :
-    preDecides m true false none = preDischarges m x .published ∧
-    preDecides m false false r = preDischarges m x (.carried r) := by
+theorem pre_decides_is_the_discharge (m : String) (x : Nat) (pm : Option String)
+    (r : Option Carried) :
+    preDecides m true pm false none = preDischarges m x (.published pm) ∧
+    preDecides m false none false r = preDischarges m x (.carried r) := by
   constructor
-  · rfl
+  · simp [preDecides, preDischarges, admits]
   · simp [preDecides, preDischarges]
 
 def preObserveVectors : List (Nat × Option (Bool × String) × Bool × Bool) :=
@@ -261,20 +282,23 @@ def preObserveVectors : List (Nat × Option (Bool × String) × Bool × Bool) :=
     (1, some (true, "_head"), true, false),
     (0, none, true, true) ]
 
-def preDischargeVectors : List (Bool × Bool × Option (Nat × String) × Bool) :=
-  [ (true, false, none, true),
-    (false, true, none, true),
-    (false, false, some (0, "_head"), true),
-    (false, false, some (1, "_head"), true),
-    (false, false, some (2, "_head"), false),
-    (false, false, some (1, "_rotate"), false),
-    (false, false, none, false) ]
+def preDischargeVectors : List (Bool × Option String × Bool × Option (Nat × String) × Bool) :=
+  [ (true, some "_head", false, none, true),
+    (true, some "_rotate", false, none, false),
+    (true, none, false, none, false),
+    (false, some "_head", false, none, false),
+    (false, none, true, none, true),
+    (false, none, false, some (0, "_head"), true),
+    (false, none, false, some (1, "_head"), true),
+    (false, none, false, some (2, "_head"), false),
+    (false, none, false, some (1, "_rotate"), false),
+    (false, none, false, none, false) ]
 
 theorem vectors_hold :
     preObserveVectors.all (fun (e, r, rel, out) =>
       observedReleasedFor (entryOf e) (record r) rel == out) = true ∧
-    preDischargeVectors.all (fun (p, i, r, out) =>
-      preDecides "_head" p i (dischargeRecord r) == out) = true := by
+    preDischargeVectors.all (fun (p, pm, i, r, out) =>
+      preDecides "_head" p pm i (dischargeRecord r) == out) = true := by
   decide
 
 end QCore.ExitClassLinkPrecondition

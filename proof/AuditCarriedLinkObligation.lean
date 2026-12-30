@@ -61,6 +61,10 @@ trust boundary 28's, pinned by
 
 -- Every caller discharges or refuses.
 #print axioms QCore.CarriedLinkObligation.the_discharge_establishes_the_precondition
+#print axioms QCore.CarriedLinkObligation.published_discharge_requires_matching_member
+#print axioms QCore.CarriedLinkObligation.published_discharge_refuses_other_member
+#print axioms QCore.CarriedLinkObligation.published_discharge_refuses_unrecorded_member
+#print axioms QCore.CarriedLinkObligation.published_discharge_refuses_joined_disagreement
 #print axioms QCore.CarriedLinkObligation.no_discharge_no_admission
 
 -- The Rust vectors.

@@ -54,6 +54,9 @@ the Rust correspondence are trust boundary 28's, pinned by
 
 -- Every caller discharges or refuses.
 #print axioms QCore.ExitClassLinkPrecondition.the_precondition_discharge_establishes_it
+#print axioms QCore.ExitClassLinkPrecondition.a_mismatched_published_member_does_not_discharge_a_precondition
+#print axioms QCore.ExitClassLinkPrecondition.an_unrecorded_published_member_does_not_discharge_a_precondition
+#print axioms QCore.ExitClassLinkPrecondition.a_disagreed_published_member_does_not_discharge_a_precondition
 #print axioms QCore.ExitClassLinkPrecondition.a_foreign_element_does_not_discharge_a_precondition
 #print axioms QCore.ExitClassLinkPrecondition.a_spent_record_does_not_discharge_a_precondition
 #print axioms QCore.ExitClassLinkPrecondition.checking_spends_nothing
