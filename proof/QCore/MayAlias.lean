@@ -1448,7 +1448,7 @@ theorem callee_released_member_only_adds_refusals {c : Classes}
   refine ⟨⟨?_, ?_⟩, hpeer.2⟩
   · dsimp only [calleeSummaryScope]
     split
-    · exact a_released_place_obliges r.through
+    · exact ⟨hpeer.1.1.1, a_released_place_obliges r.through⟩
     · exact hpeer.1.1
   · obtain ⟨p, hp, hrel⟩ := hpeer.1.2
     refine ⟨p, ?_, hrel⟩
