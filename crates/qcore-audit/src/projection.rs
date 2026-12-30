@@ -1396,15 +1396,21 @@ enum ProjectionPublication {
     Error(LegacyCError),
 }
 
-/// The audit's inventory arms: a unit the enumeration inventory does not let
-/// be `Safe` is published `Unknown`, whether the analysis said `Safe` or
-/// `Pending`.
+/// The audit's inventory arms and withheld-`Safe` accounting: a unit the
+/// enumeration inventory does not let be `Safe` is published `Unknown`, whether
+/// the analysis said `Safe` or `Pending`.
 ///
-/// Card FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): extracted unchanged
-/// from [`record_projection`] so its unit tests drive both arms. On the audit
-/// route the gateway's certificate-scope gate (`legacy_c.rs`) rebuilds the
-/// same inventory from the same raw and line-marked evidence and withholds
-/// first, so these arms are the audit's own fail-closed backstop.
+/// Card FQ-60 (`W45-SR5-PENDING-INVENTORY-ARM-UNDRIVEN`): extracted from
+/// [`record_projection`] so its unit tests drive both arms. On the audit route
+/// the gateway's own `Safe` scope gates (`unread_selected_definitions` and
+/// `build_certificate_scope_from_evidence` in `legacy_c.rs`) pre-empt the
+/// `Safe` backstop arm below and return `Unknown` with `partial`'s status
+/// still `Safe` (per-function rows unchanged).
+///
+/// Card `AUDIT-WITHHELD-SAFE-UNITS-SHADOWED`: count those gateway-withheld
+/// `Safe` units here as well so `counts.withheld_safe_units` accurately
+/// reflects every unit withheld from `Safe` on the audit route, not only the
+/// backstop arm.
 fn withhold_by_inventory(
     result: Result<UnrestrictedLegacyResult, LegacyCError>,
     inventory: &SourceDefinitionInventory,
@@ -1420,6 +1426,18 @@ fn withhold_by_inventory(
                     .unwrap_or_else(|| "enumeration completeness refused".to_owned()),
                 partial: Some(certificate.summary),
             })
+        }
+        Ok(result)
+            if matches!(
+                &result,
+                UnrestrictedLegacyResult::Unknown {
+                    partial: Some(summary),
+                    ..
+                } if summary.status == AnalysisStatus::Safe
+            ) =>
+        {
+            counts.withheld_safe_units += 1;
+            Ok(result)
         }
         // Card W45-SR5-SOUNDNESS (`PENDING-BYPASSES-UNIT-SAFE-GATES`): the
         // inventory withholds `Safe` from this unit, so no human act on its
@@ -1851,5 +1869,140 @@ mod inventory_arm_tests {
         let (reason, _) = unknown_parts(&withheld);
         assert!(reason.starts_with(INVENTORY_REASON), "{reason}");
         assert_eq!(counts.withheld_safe_units, 1);
+    }
+
+    #[test]
+    fn gateway_withheld_safe_unit_is_counted_and_preserved() {
+        if !clang_available() {
+            return;
+        }
+        let gateway_withheld = |reason: &str| UnrestrictedLegacyResult::Unknown {
+            preprocessed_source: String::new(),
+            reason: reason.to_owned(),
+            partial: Some(LegacyProgramSummary {
+                entry: "sr5_guarded".to_owned(),
+                status: AnalysisStatus::Safe,
+                functions: BTreeMap::new(),
+            }),
+        };
+        // Gateway certificate-scope gate (refused inventory): counted once,
+        // result and reason preserved unchanged.
+        let mut counts = AuditCounts::default();
+        let scope_reason =
+            format!("certificate target scope could not be established: {INVENTORY_REASON}");
+        let out =
+            withhold_by_inventory(Ok(gateway_withheld(&scope_reason)), &refused(), &mut counts)
+                .unwrap();
+        let (reason, status) = unknown_parts(&out);
+        assert_eq!(status, AnalysisStatus::Safe);
+        assert_eq!(reason, scope_reason);
+        assert_eq!(counts.withheld_safe_units, 1);
+
+        // Gateway unread-definition gate (complete inventory): also counted.
+        let unread_reason = "selected source definition(s) kr_width carry no analysed row";
+        let out = withhold_by_inventory(
+            Ok(gateway_withheld(unread_reason)),
+            &complete(),
+            &mut counts,
+        )
+        .unwrap();
+        let (reason, status) = unknown_parts(&out);
+        assert_eq!(status, AnalysisStatus::Safe);
+        assert_eq!(reason, unread_reason);
+        assert_eq!(counts.withheld_safe_units, 2);
+
+        // Negative: Unknown without partial summary does not increment.
+        let no_partial = UnrestrictedLegacyResult::Unknown {
+            preprocessed_source: String::new(),
+            reason: "build excluded".to_owned(),
+            partial: None,
+        };
+        let out = withhold_by_inventory(Ok(no_partial), &refused(), &mut counts).unwrap();
+        assert!(matches!(
+            out,
+            UnrestrictedLegacyResult::Unknown { partial: None, .. }
+        ));
+        assert_eq!(counts.withheld_safe_units, 2);
+
+        // Negative: gateway error does not increment.
+        let err = withhold_by_inventory(
+            Err(qcore_c_gateway::legacy_c::LegacyCError::FunctionNotFound(
+                "missing".to_owned(),
+            )),
+            &refused(),
+            &mut counts,
+        );
+        assert!(err.is_err());
+        assert_eq!(counts.withheld_safe_units, 2);
+    }
+
+    #[test]
+    fn audit_route_counts_gateway_withheld_safe_units_and_excludes_non_safe() {
+        if !clang_available() {
+            return;
+        }
+        use crate::projection::project_unit;
+        use crate::report::AuditReport;
+
+        let run_route = |source: &str| {
+            let c_unit = unit(source);
+            let inventory = enumerate_source_definitions(&c_unit);
+            let mut report = AuditReport::new("test-rev");
+            let mut counts = AuditCounts::default();
+            project_unit(
+                "fixture",
+                "unit.c",
+                &c_unit,
+                &inventory,
+                &ResourceContracts::default(),
+                &mut report,
+                &mut counts,
+            )
+            .unwrap();
+            counts
+        };
+
+        // Positive 1: undecided conditional group (gateway certificate-scope
+        // gate withholds Safe before the backstop arm).
+        let counts = run_route(UNDECIDED_GROUP);
+        assert_eq!(counts.safe_units, 0);
+        assert_eq!(counts.unknown_units, 1);
+        assert_eq!(counts.withheld_safe_units, 1);
+        assert_eq!(counts.enumeration_refused_units, 1);
+
+        // Positive 2: unread K&R definition beside a Safe function (gateway
+        // unread-definition gate withholds Safe).
+        let kr_source = "int sr5_ok(int x)\n{\n    return x;\n}\n\nint kr_width(width) int width; { return width; }\n";
+        let counts = run_route(kr_source);
+        assert_eq!(counts.safe_units, 0);
+        assert_eq!(counts.unknown_units, 1);
+        assert_eq!(counts.withheld_safe_units, 1);
+
+        // Negative 1: clean Safe unit is not withheld.
+        let clean_safe = "int sr5_ok(int x)\n{\n    return x;\n}\n";
+        let counts = run_route(clean_safe);
+        assert_eq!(counts.safe_units, 1);
+        assert_eq!(counts.unknown_units, 0);
+        assert_eq!(counts.withheld_safe_units, 0);
+
+        // Negative 2: ordinary Unknown unit (uncontracted external call) is
+        // not a withheld Safe unit.
+        let ordinary_unknown = "extern int ext_unknown(int x);\nint sr5_call(int x)\n{\n    return ext_unknown(x);\n}\n";
+        let counts = run_route(ordinary_unknown);
+        assert_eq!(counts.safe_units, 0);
+        assert_eq!(counts.unknown_units, 1);
+        assert_eq!(counts.withheld_safe_units, 0);
+
+        // Negative 3: Unknown analysis beside an undecided group is still
+        // Unknown (not a withheld Safe unit), even though enumeration is
+        // refused.
+        let unknown_with_refused_group = format!(
+            "extern int ext_unknown(int x);\nint sr5_call(int x)\n{{\n    return ext_unknown(x);\n}}\n{UNDECIDED_GROUP}"
+        );
+        let counts = run_route(&unknown_with_refused_group);
+        assert_eq!(counts.safe_units, 0);
+        assert_eq!(counts.unknown_units, 1);
+        assert_eq!(counts.withheld_safe_units, 0);
+        assert_eq!(counts.enumeration_refused_units, 1);
     }
 }
