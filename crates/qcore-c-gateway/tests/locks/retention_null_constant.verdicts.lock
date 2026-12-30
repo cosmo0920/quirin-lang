@@ -16,7 +16,7 @@
       "contracts_sha256": "c73bc2eddf58c5c028eeede5e7565f37d2df283f97dad23d4a563d59867368b0",
       "diagnostics": [
         "unsupported:call to `r_keep` retains `pick ( )` in `& s`, whose lifetime this body does not decide against it (retention-undecided)",
-        "unsupported:reason standing beside a call held for a human act: with every held declaration in force as written, this function still carries: nested call `pick` inside a modeled call is outside the resource projection"
+        "unsupported:reason standing beside a call held for a human act: with every held retention review accepted, this function still carries: nested call `pick` inside a modeled call is outside the resource projection"
       ],
       "entry": "frame_call_result",
       "rule_citation": null,

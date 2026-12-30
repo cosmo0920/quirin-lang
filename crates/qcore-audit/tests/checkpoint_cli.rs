@@ -365,8 +365,9 @@ fn per_configuration_checkpoints_match_whole_and_resume_independently() {
     succeeded(&summary);
     let summary: serde_json::Value = serde_json::from_slice(&summary.stdout).unwrap();
     // Card MEMBER-PREPASS-OTHER-ROUTES: schema 5 carries the run's member facts;
-    // card FL-02: schema 6 carries the bounds selection.
-    assert_eq!(summary["schema_version"], 6);
+    // card FL-02: schema 6 carries the bounds selection; card
+    // RETENTION-HOLD-RUN-SECTION: schema 7 carries held retentions.
+    assert_eq!(summary["schema_version"], 7);
     assert_eq!(summary["units"].as_array().unwrap().len(), 1);
     let full = fixture.dump(&["--full", sample_path]);
     succeeded(&full);
@@ -585,6 +586,119 @@ fn a_held_rows_concrete_reasons_survive_checkpoints_and_composition() {
         "must-be-rewritten-before-acceptance"
     );
     assert!(console(&composed).contains("1 marker(s) must be rewritten before acceptance"));
+    assert_eq!(sidecar["held_retentions"]["held_retentions"], 0);
+}
+
+#[test]
+fn held_retentions_compose_across_checkpoints_like_held_calls() {
+    let Some(clang) = clang() else { return };
+    let fixture = Fixture::new(&clang);
+    let contracts = format!(
+        "{HEAP}\n\
+extern fn keep(state: ptr<mut, u8>, src: ptr<const, u8>) -> i32\n\
+contract {{\n\
+    requires resource_contract_v1;\n\
+    requires resource_revision(flexible);\n\
+    ensures normal resource_borrowed(state);\n\
+    ensures normal resource_borrowed(src);\n\
+    ensures normal resource_retained_by(src, state);\n\
+    ensures normal resource_return_none();\n\
+}};\n"
+    );
+    fs::write(fixture.path("contracts/heap.qcore"), &contracts).unwrap();
+    let checkout = fixture.path("checkout");
+    let mut updated_digests = std::collections::BTreeMap::new();
+    for (unit, name) in [("alpha/alpha_0.c", "hold_a"), ("beta/beta_0.c", "hold_b")] {
+        let path = checkout.join(unit);
+        let mut src = fs::read_to_string(&path).unwrap();
+        src.push_str(&format!(
+            "\nint keep(void *state, const void *src);\n\
+             int {name}(void *state, const void *src) {{ return keep(state, src); }}\n"
+        ));
+        updated_digests.insert(unit, sha256_hex(src.as_bytes()));
+        fs::write(&path, src).unwrap();
+    }
+    git(&checkout, &["add", "alpha/alpha_0.c", "beta/beta_0.c"]);
+    git(
+        &checkout,
+        &[
+            "-c",
+            "user.name=Checkpoint Fixture",
+            "-c",
+            "user.email=checkpoint@example.invalid",
+            "commit",
+            "--quiet",
+            "-m",
+            "add held retentions",
+        ],
+    );
+    let commit = String::from_utf8(
+        Command::new("git")
+            .current_dir(&checkout)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap()
+    .trim()
+    .to_owned();
+    let profile_path = fixture.path("profiles/sample/profile.json");
+    let mut profile: serde_json::Value =
+        serde_json::from_slice(&fs::read(&profile_path).unwrap()).unwrap();
+    profile["pins"]["sample"]["git_commit"] = json!(commit);
+    for library in ["alpha", "beta"] {
+        for entry in profile["libraries"][library]["audited_files"]
+            .as_array_mut()
+            .unwrap()
+        {
+            if let Some(digest) = entry["path"]
+                .as_str()
+                .and_then(|path| updated_digests.get(path))
+            {
+                entry["sha256"] = json!(digest);
+            }
+        }
+    }
+    fs::write(&profile_path, profile.to_string()).unwrap();
+
+    let whole = fixture.run("whole", &["--jobs", "2"]);
+    succeeded(&whole);
+    succeeded(&fixture.run("ck", &["--jobs", "2", "--checkpoint-dir", "qo"]));
+    assert_eq!(fixture.outputs("ck"), fixture.outputs("whole"));
+    let mut args = vec!["compose".to_owned()];
+    args.extend(
+        checkpoint_paths(&fixture, "qo")
+            .iter()
+            .map(|path| path.to_str().unwrap().to_owned()),
+    );
+    args.extend(
+        [
+            "--report",
+            "composed/report.json",
+            "--monkey-source-report",
+            "composed/monkey-source.json",
+        ]
+        .map(str::to_owned),
+    );
+    let composed = fixture.checkpoint(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    succeeded(&composed);
+    assert_eq!(fixture.outputs("composed"), fixture.outputs("whole"));
+    let sidecar: serde_json::Value =
+        serde_json::from_slice(&fs::read(fixture.path("composed/report.contracts.json")).unwrap())
+            .unwrap();
+    let retentions = &sidecar["held_retentions"];
+    assert_eq!(retentions["reason_code"], "retention-undecided");
+    assert_eq!(retentions["held_retentions"], 1);
+    assert_eq!(retentions["held_functions"], 2);
+    assert_eq!(retentions["held_call_sites"], 2);
+    assert_eq!(retentions["entries"][0]["declaration"], "keep");
+    assert_eq!(retentions["entries"][0]["retained"], "src");
+    assert_eq!(retentions["entries"][0]["holder"], "state");
+    assert!(console(&composed).contains(
+        "held retentions: 1 retention(s); 2 function(s) and 2 call site(s) held Pending \
+         (retention-undecided)"
+    ));
 }
 
 #[test]

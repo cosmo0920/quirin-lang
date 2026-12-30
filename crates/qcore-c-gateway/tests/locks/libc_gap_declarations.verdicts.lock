@@ -199,7 +199,7 @@
       "contracts_sha256": "ffa4d04083cb7d053d5db92b3878a07500e10c348484d60df39369f60a02c276",
       "diagnostics": [
         "call to `pthread_setspecific` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)",
-        "reason standing beside a call held for a human act: with every held declaration in force as written, this function still carries: a leak candidate, not validated: it rests on a declaration awaiting a human act"
+        "reason standing beside a call held for a human act: with every held retention review accepted, this function still carries: a leak candidate, not validated: it rests on a retention review awaiting a human act"
       ],
       "entry": "unit",
       "rule_citation": null,

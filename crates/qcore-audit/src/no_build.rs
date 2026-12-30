@@ -1141,6 +1141,11 @@ impl NoBuildAudit {
         let pending = crate::pending_review::section(&self.contracts, &self.report);
         println!("{}", crate::pending_review::tally(&pending));
         self.sidecar["pending_human_review"] = pending;
+        // Card RETENTION-HOLD-RUN-SECTION: named held retentions, tallied and
+        // published beside `pending_human_review`.
+        let held_retentions = crate::held_retentions::section(&self.report);
+        println!("{}", crate::held_retentions::tally(&held_retentions));
+        self.sidecar[crate::held_retentions::SECTION_KEY] = held_retentions;
         // Card W45-CONTRACT-REVISION-MODE: revision modes, pin mismatches and
         // flexible assumptions, tallied and published the same way.
         let revision = crate::contract_revision::section(&self.contracts, &self.pins, &self.report);

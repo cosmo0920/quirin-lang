@@ -259,4 +259,106 @@ fn a_run_with_nothing_pending_publishes_explicit_zeros_and_decides() {
     let section = &fixture.read("out/report.contracts.json")["pending_human_review"];
     assert_eq!(section["declarations"], 0);
     assert_eq!(section["entries"], json!([]));
+    let retentions = &fixture.read("out/report.contracts.json")["held_retentions"];
+    assert_eq!(retentions["reason_code"], "retention-undecided");
+    assert_eq!(retentions["held_retentions"], 0);
+    assert_eq!(retentions["held_functions"], 0);
+    assert_eq!(retentions["held_call_sites"], 0);
+    assert_eq!(retentions["entries"], json!([]));
+    assert!(
+        console.contains(
+            "held retentions: 0 retention(s); 0 function(s) and 0 call site(s) held Pending \
+             (retention-undecided)"
+        ),
+        "{console}"
+    );
+}
+
+#[test]
+fn the_contracts_route_lists_held_retentions_and_names_retention_standing_reasons() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = "module contract;\n\
+extern fn r_alloc(n: usize) -> ptr<mut, u8>\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    requires resource_revision(flexible);\n\
+    ensures normal resource_return_owned(nullable);\n\
+};\n\
+extern fn r_keep(state: ptr<mut, u8>, src: ptr<const, u8>) -> i32\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    requires resource_revision(flexible);\n\
+    ensures normal resource_borrowed(state);\n\
+    ensures normal resource_borrowed(src);\n\
+    ensures normal resource_retained_by(src, state);\n\
+    ensures normal resource_return_none();\n\
+};\n";
+    let fixture = Fixture::new(contracts);
+    fs::write(
+        fixture.0.join("tree/held.c"),
+        "void *r_alloc(__SIZE_TYPE__ n);\n\
+         int r_keep(void *state, const void *src);\n\
+         int pending_hold(void *state, const void *src) { return r_keep(state, src); }\n\
+         int masked_leak(void *state, const void *src) { void *b = r_alloc(4); if (!b) return 0; return r_keep(state, src); }\n\
+         void *exit_refusal(const void *src) { void *h = r_alloc(8); if (!h) return 0; r_keep(h, src); return h; }\n\
+         void quiet(void) { return; }\n",
+    )
+    .unwrap();
+    let console = stdout(&fixture.run());
+    assert!(
+        console.contains(
+            "held retentions: 1 retention(s); 2 function(s) and 2 call site(s) held Pending \
+             (retention-undecided)"
+        ),
+        "{console}"
+    );
+    let sidecar = fixture.read("out/report.contracts.json");
+    let retentions = &sidecar["held_retentions"];
+    assert_eq!(retentions["reason_code"], "retention-undecided");
+    assert_eq!(retentions["held_retentions"], 1);
+    assert_eq!(retentions["held_functions"], 2);
+    assert_eq!(retentions["held_call_sites"], 2);
+    let entries = retentions["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0]["declaration"], "r_keep");
+    assert_eq!(entries[0]["scope"], "retention");
+    assert_eq!(entries[0]["retained"], "src");
+    assert_eq!(entries[0]["holder"], "state");
+    assert_eq!(entries[0]["reason_code"], "retention-undecided");
+    assert_eq!(entries[0]["held_functions"], 2);
+    assert_eq!(entries[0]["held_call_sites"], 2);
+    // `pending_human_review` counts declarations only, so it stays zero.
+    assert_eq!(sidecar["pending_human_review"]["declarations"], 0);
+    assert_eq!(sidecar["pending_human_review"]["held_call_sites"], 0);
+
+    let report = fixture.read("out/report.json");
+    let functions = report["units"][0]["functions"].as_array().unwrap();
+    let find = |name: &str| {
+        functions
+            .iter()
+            .find(|function| function["function"] == name)
+            .unwrap()
+    };
+    assert_eq!(find("pending_hold")["status"], "Pending");
+    assert_eq!(find("exit_refusal")["status"], "Unknown");
+    assert!(find("exit_refusal").get("review_holds").is_none());
+    assert_eq!(find("quiet")["status"], "Safe");
+    let masked = find("masked_leak");
+    assert_eq!(masked["status"], "Unknown");
+    let descriptions: Vec<&str> = masked["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|diagnostic| diagnostic["description"].as_str())
+        .collect();
+    assert!(
+        descriptions.iter().any(|description| {
+            description.contains("with every held retention review accepted")
+                && description.contains("rests on a retention review awaiting a human act")
+                && !description.contains("held declaration")
+        }),
+        "{descriptions:?}"
+    );
 }

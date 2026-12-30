@@ -40,13 +40,15 @@ use crate::checkpoint::{
     AnalyzerIdentity, BinaryValue, CategoryCount, CertificateOutcome, CertificateRecord,
     CertificatesSection, Checkpoint, CheckpointReader, CompilerIdentity, ContractSetIdentity,
     ContractsSection, CountsRecord, EnvironmentValue, GlobalSection, GroupIdentity, HeldCallRecord,
-    HeldFunction, IdentitySection, LockDigest, ModuleDigest, PendingMarkerRecord, PlanSection,
-    PlannedGroup, PreparationFacts, ProvenanceSection, ResultSection, RowMembers, RowStepSection,
-    RunIdentity, UnitFingerprint, UnitKey, exact_json, json_sha256, split_row,
+    HeldFunction, HeldRetentionRecord, IdentitySection, LockDigest, ModuleDigest,
+    PendingMarkerRecord, PlanSection, PlannedGroup, PreparationFacts, ProvenanceSection,
+    ResultSection, RowMembers, RowStepSection, RunIdentity, UnitFingerprint, UnitKey, exact_json,
+    json_sha256, split_row,
 };
 use crate::compile_db::{EffectiveInput, compile_task_identity, compiler_options};
 use crate::current::CurrentAudit;
 use crate::current_route::{ConfiguredTask, CurrentRoute, TaskInput, evaluate_task, task_dispatch};
+use crate::held_retentions::HeldRetentions;
 use crate::parallel::run_ordered;
 use crate::pending_review::HeldCalls;
 use crate::projection::AuditCounts;
@@ -1157,6 +1159,7 @@ fn compute_group(
         verdicts,
         certificates,
         held,
+        held_retentions,
         facts,
         callback_members,
         bounds_rows,
@@ -1247,6 +1250,17 @@ fn compute_group(
             callback_members,
             bounds_rows,
             bounds_evidence,
+            held_retentions: held_retentions
+                .call_sites
+                .iter()
+                .map(|(key, sites)| {
+                    held_retention_record(
+                        key,
+                        *sites,
+                        held_retentions.functions.get(key).into_iter().flatten(),
+                    )
+                })
+                .collect(),
         },
         result: ResultSection {
             header,
@@ -1302,6 +1316,7 @@ struct GroupBuilder {
     verdicts: Vec<RowMembers>,
     certificates: Vec<CertificateRecord>,
     held: HeldCalls,
+    held_retentions: HeldRetentions,
     facts: crate::contract_revision::ReportFacts,
     /// Card MEMBER-PREPASS-OTHER-ROUTES: the member and state facts the
     /// units recorded, in unit order.
@@ -1326,6 +1341,28 @@ fn held_record<'a>(
 ) -> HeldCallRecord {
     HeldCallRecord {
         callee: callee.to_owned(),
+        call_sites: sites as u64,
+        functions: rows
+            .into_iter()
+            .map(|(library, file, function)| HeldFunction {
+                library: library.clone(),
+                file: file.clone(),
+                function: function.clone(),
+            })
+            .collect(),
+    }
+}
+
+/// One distinct held retention as a checkpoint records it.
+fn held_retention_record<'a>(
+    (callee, retained, holder): &(String, String, String),
+    sites: usize,
+    rows: impl IntoIterator<Item = &'a (String, String, String)>,
+) -> HeldRetentionRecord {
+    HeldRetentionRecord {
+        callee: callee.clone(),
+        retained: retained.clone(),
+        holder: holder.clone(),
         call_sites: sites as u64,
         functions: rows
             .into_iter()
@@ -1387,6 +1424,8 @@ impl GroupBuilder {
             reason: refused.map(str::to_owned),
         });
         self.held.absorb(HeldCalls::from_rows(fragment.unit_rows()));
+        self.held_retentions
+            .absorb(HeldRetentions::from_rows(fragment.unit_rows()));
         self.facts
             .absorb(crate::contract_revision::ReportFacts::of_rows(
                 fragment.unit_rows(),

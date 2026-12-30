@@ -100,35 +100,123 @@ pub fn is_standing_reason(description: &str) -> bool {
     description.starts_with(STANDING_PREFIX)
 }
 
+/// Which kind(s) of human-act hold a `Pending` row carries (card
+/// **RETENTION-HOLD-RUN-SECTION**): determines how its standing reason names
+/// the act that was hypothetically accepted in the second analysis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HoldScope {
+    /// One or more held declarations (review hold, pin hold, or frame hold)
+    /// and no held retention.
+    Declaration,
+    /// One or more named held retentions (`retention-undecided`) and no held
+    /// declaration.
+    Retention,
+    /// Both a held declaration and a named held retention.
+    DeclarationAndRetention,
+}
+
+impl HoldScope {
+    /// The hold scope of a diagnostic slice.
+    #[must_use]
+    pub fn of_diagnostics(diagnostics: &[LegacyDiagnostic]) -> Self {
+        let mut has_declaration = false;
+        let mut has_retention = false;
+        for diagnostic in diagnostics {
+            if let LegacyDiagnosticKind::Unsupported { description } = &diagnostic.kind {
+                if verdict::is_retention_hold(description) {
+                    has_retention = true;
+                } else if verdict::is_held_call(description) {
+                    has_declaration = true;
+                }
+            }
+        }
+        match (has_declaration, has_retention) {
+            (true, true) => Self::DeclarationAndRetention,
+            (false, true) => Self::Retention,
+            (true, false) | (false, false) => Self::Declaration,
+        }
+    }
+
+    /// The hold scope of a `Pending` row, read from its recorded diagnostics.
+    #[must_use]
+    pub fn of_row(row: &LegacyFunctionSummary) -> Self {
+        Self::of_diagnostics(&row.diagnostics)
+    }
+}
+
 /// The description of one reason the function carries with every held
 /// declaration in force.
 #[must_use]
 pub fn standing_description(kind: &LegacyDiagnosticKind) -> String {
+    standing_description_for(kind, HoldScope::Declaration)
+}
+
+/// Card **RETENTION-HOLD-RUN-SECTION**: the description of one standing reason
+/// naming the held act (`scope`) that the second analysis accepted.
+#[must_use]
+pub fn standing_description_for(kind: &LegacyDiagnosticKind, scope: HoldScope) -> String {
     let what = match kind {
         LegacyDiagnosticKind::Unsupported { description } => description.clone(),
         LegacyDiagnosticKind::UnknownAlias { variable } => {
             format!("unresolved alias `{variable}`")
         }
-        LegacyDiagnosticKind::SummaryConflict { .. } => {
-            "a custody summary conflict with the declaration in force".to_owned()
+        LegacyDiagnosticKind::SummaryConflict { .. } => match scope {
+            HoldScope::Declaration => {
+                "a custody summary conflict with the declaration in force".to_owned()
+            }
+            HoldScope::Retention => {
+                "a custody summary conflict with the retention review accepted".to_owned()
+            }
+            HoldScope::DeclarationAndRetention => {
+                "a custody summary conflict with the held declaration and retention review in force"
+                    .to_owned()
+            }
+        },
+        violation => {
+            let subject = match scope {
+                HoldScope::Declaration => "a declaration awaiting a human act",
+                HoldScope::Retention => "a retention review awaiting a human act",
+                HoldScope::DeclarationAndRetention => {
+                    "a declaration or retention review awaiting a human act"
+                }
+            };
+            format!(
+                "a {} candidate, not validated: it rests on {subject}",
+                violation_name(violation)
+            )
         }
-        violation => format!(
-            "a {} candidate, not validated: it rests on a declaration awaiting a human act",
-            violation_name(violation)
-        ),
     };
-    format!(
-        "{STANDING_PREFIX}with every held declaration in force as written, this function still \
-         carries: {what}"
-    )
+    let premise = match scope {
+        HoldScope::Declaration => "with every held declaration in force as written",
+        HoldScope::Retention => "with every held retention review accepted",
+        HoldScope::DeclarationAndRetention => {
+            "with every held declaration in force as written and every held retention review \
+             accepted"
+        }
+    };
+    format!("{STANDING_PREFIX}{premise}, this function still carries: {what}")
 }
 
 /// The description of a row whose second analysis could not be read.
 #[must_use]
 pub fn unavailable_description(why: &str) -> String {
+    unavailable_description_for(why, HoldScope::Declaration)
+}
+
+/// Card **RETENTION-HOLD-RUN-SECTION**: the description of a row whose second
+/// analysis could not be read, naming the held act (`scope`).
+#[must_use]
+pub fn unavailable_description_for(why: &str, scope: HoldScope) -> String {
+    let premise = match scope {
+        HoldScope::Declaration => "with every held declaration in force",
+        HoldScope::Retention => "with every held retention review accepted",
+        HoldScope::DeclarationAndRetention => {
+            "with every held declaration in force and every held retention review accepted"
+        }
+    };
     format!(
-        "{STANDING_PREFIX}the analysis with every held declaration in force produced no row for \
-         this function ({why}), so no reason is known to be the hold's alone"
+        "{STANDING_PREFIX}the analysis {premise} produced no row for this function ({why}), so no \
+         reason is known to be the hold's alone"
     )
 }
 
@@ -288,7 +376,11 @@ pub fn resolved_environment(contracts: &ResourceContracts) -> Option<ResourceCon
 /// The reasons `resolved`'s row for the same function carries that the
 /// `Pending` row may not stand beside: every diagnostic whose verdict is
 /// above `Pending`, each as an `Unknown` standing reason.
-fn standing_reasons(function: &str, resolved: &LegacyFunctionSummary) -> Vec<LegacyDiagnostic> {
+fn standing_reasons(
+    function: &str,
+    resolved: &LegacyFunctionSummary,
+    scope: HoldScope,
+) -> Vec<LegacyDiagnostic> {
     resolved
         .diagnostics
         .iter()
@@ -302,14 +394,14 @@ fn standing_reasons(function: &str, resolved: &LegacyFunctionSummary) -> Vec<Leg
             function: function.to_owned(),
             line: diagnostic.line,
             kind: LegacyDiagnosticKind::Unsupported {
-                description: standing_description(&diagnostic.kind),
+                description: standing_description_for(&diagnostic.kind, scope),
             },
         })
         .collect()
 }
 
 /// Join every `Pending` row of `rows` with the reasons its function carries
-/// in `resolved`, the analysis with every held declaration in force, or with
+/// in `resolved`, the analysis with every held act accepted, or with
 /// one unavailable reason when that analysis failed (`Err` names why).
 /// Returns `true` when some row moved. Rows that are not `Pending` are not
 /// read.
@@ -322,18 +414,19 @@ pub fn settle(
         if row.status != AnalysisStatus::Pending {
             continue;
         }
+        let scope = HoldScope::of_row(row);
         let unavailable = |why: &str| {
             vec![LegacyDiagnostic {
                 function: name.clone(),
                 line: 0,
                 kind: LegacyDiagnosticKind::Unsupported {
-                    description: unavailable_description(why),
+                    description: unavailable_description_for(why, scope),
                 },
             }]
         };
         let added = match resolved {
             Ok(resolved) => match resolved.get(name) {
-                Some(resolved_row) => standing_reasons(name, resolved_row),
+                Some(resolved_row) => standing_reasons(name, resolved_row, scope),
                 None => unavailable("no analysed row"),
             },
             Err(why) => unavailable(why),
@@ -509,6 +602,72 @@ mod tests {
                 &ResourceContracts::default()
             ),
             None
+        );
+    }
+
+    #[test]
+    fn standing_wording_names_the_held_act() {
+        let leak = LegacyDiagnosticKind::Leak {
+            variable: "p".to_owned(),
+        };
+        let decl_text = standing_description_for(&leak, HoldScope::Declaration);
+        assert!(is_standing_reason(&decl_text));
+        assert!(decl_text.contains("with every held declaration in force as written"));
+        assert!(decl_text.contains("rests on a declaration awaiting a human act"));
+        assert!(!decl_text.contains("retention"));
+
+        let ret_text = standing_description_for(&leak, HoldScope::Retention);
+        assert!(is_standing_reason(&ret_text));
+        assert!(ret_text.contains("with every held retention review accepted"));
+        assert!(ret_text.contains("rests on a retention review awaiting a human act"));
+        assert!(!ret_text.contains("held declaration"));
+
+        let both_text = standing_description_for(&leak, HoldScope::DeclarationAndRetention);
+        assert!(is_standing_reason(&both_text));
+        assert!(both_text.contains("held declaration in force as written"));
+        assert!(both_text.contains("held retention review accepted"));
+        assert!(both_text.contains("declaration or retention review awaiting a human act"));
+
+        let unavail_ret = unavailable_description_for("no analysed row", HoldScope::Retention);
+        assert!(is_standing_reason(&unavail_ret));
+        assert!(unavail_ret.contains("with every held retention review accepted"));
+        assert!(!unavail_ret.contains("held declaration"));
+
+        // None of the standing descriptions is read as a held call.
+        for text in [&decl_text, &ret_text, &both_text, &unavail_ret] {
+            assert!(!verdict::is_held_call(text), "{text}");
+            assert!(!verdict::is_retention_hold(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn hold_scope_of_diagnostics_distinguishes_declaration_retention_and_both() {
+        let diags = |descriptions: &[String]| {
+            descriptions
+                .iter()
+                .map(|description| LegacyDiagnostic {
+                    function: "f".to_owned(),
+                    line: 1,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: description.clone(),
+                    },
+                })
+                .collect::<Vec<_>>()
+        };
+        let decl = super::super::hold_description("k_close");
+        let ret = crate::retained_by::undecided_description("r_keep", "src", "state");
+
+        assert_eq!(
+            HoldScope::of_diagnostics(&diags(std::slice::from_ref(&decl))),
+            HoldScope::Declaration
+        );
+        assert_eq!(
+            HoldScope::of_diagnostics(&diags(std::slice::from_ref(&ret))),
+            HoldScope::Retention
+        );
+        assert_eq!(
+            HoldScope::of_diagnostics(&diags(&[decl, ret])),
+            HoldScope::DeclarationAndRetention
         );
     }
 }

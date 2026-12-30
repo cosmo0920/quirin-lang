@@ -44,6 +44,7 @@ use crate::checkpoint::{
     ProvenanceSection, ResultSection, RowStepSection, RunIdentity, render_row, report_frame,
     tallied_verdict,
 };
+use crate::held_retentions::HeldRetentions;
 use crate::pending_review::{HeldCalls, PendingMarker, PendingMarkers};
 use crate::report::AuditReport;
 use qcore_schemas::verdict::Verdict;
@@ -215,6 +216,7 @@ pub(crate) fn compose_to(
             .collect(),
     };
     let pending = crate::pending_review::render(&markers, &totals.held);
+    let held_retentions = crate::held_retentions::render(&totals.held_retentions);
     let template: crate::contract_revision::SectionTemplate =
         serde_json::from_value(global.revision_template.to_json()?)
             .map_err(|error| error.to_string())?;
@@ -248,6 +250,7 @@ pub(crate) fn compose_to(
     );
     let refuted_rows = summarize_rows(&mut members)?;
     println!("{}", crate::pending_review::tally(&pending));
+    println!("{}", crate::held_retentions::tally(&held_retentions));
     // Card W45-USER-CONTRACT-PLUGINS: printed only when a checker ran, as the
     // whole run prints it.
     let assumptions: Value = global.assumptions.to_json()?;
@@ -293,6 +296,7 @@ pub(crate) fn compose_to(
         fs::rename(&temporary, report).map_err(|error| format!("{}: {error}", report.display()))?;
         let mut assumptions = assumptions;
         assumptions["pending_human_review"] = pending;
+        assumptions[crate::held_retentions::SECTION_KEY] = held_retentions;
         assumptions["contract_revision"] = revision;
         assumptions[crate::refuted_contracts::APPLIED_KEY] = refuted;
         assumptions[crate::contract_dependencies::SECTION_KEY] = dependencies;
@@ -688,6 +692,7 @@ struct Totals {
     diagnostic_counts: BTreeMap<String, usize>,
     sources: BTreeSet<String>,
     held: HeldCalls,
+    held_retentions: HeldRetentions,
     revision: crate::contract_revision::ReportFacts,
     plain_us: u64,
     syntax_us: u64,
@@ -704,6 +709,7 @@ impl Default for Totals {
             diagnostic_counts: BTreeMap::new(),
             sources: BTreeSet::new(),
             held: HeldCalls::default(),
+            held_retentions: HeldRetentions::default(),
             revision: crate::contract_revision::ReportFacts::default(),
             plain_us: 0,
             syntax_us: 0,
@@ -740,6 +746,17 @@ impl Totals {
             held.functions.insert(call.callee, rows(call.functions));
         }
         self.held.absorb(held);
+        let mut held_retentions = HeldRetentions::default();
+        for record in contracts.held_retentions {
+            let key = (record.callee, record.retained, record.holder);
+            held_retentions
+                .call_sites
+                .insert(key.clone(), record.call_sites as usize);
+            held_retentions
+                .functions
+                .insert(key, rows(record.functions));
+        }
+        self.held_retentions.absorb(held_retentions);
         let mut revision = crate::contract_revision::ReportFacts {
             analysed: contracts.analysed_functions.into_iter().collect(),
             ..Default::default()

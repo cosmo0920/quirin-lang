@@ -71,7 +71,10 @@ pub const FORMAT_VERSION: u16 = 1;
 // bounds refutation table digest in the run identity, the bounds selection
 // record and declaration metadata in the global section, and each unit's
 // bounds rows and body evidence in its contracts section.
-pub const SCHEMA_VERSION: u32 = 6;
+// Card RETENTION-HOLD-RUN-SECTION: schema 7 carries each unit's named
+// `retention-undecided` holds (`held_retentions`) in its contracts section for
+// run-wide composition alongside `held_calls`.
+pub const SCHEMA_VERSION: u32 = 7;
 /// The sections of a schema-1 file, in file order.
 pub const SECTIONS: [&str; 10] = [
     "identity",
@@ -601,6 +604,9 @@ pub struct ContractsSection {
     /// bounds body evidence (`AuditReport::bounds_evidence`), typed binary, in
     /// unit order; empty when bounds were not selected.
     pub bounds_evidence: Vec<BinaryValue>,
+    /// Card RETENTION-HOLD-RUN-SECTION (schema 7): the group's named
+    /// `retention-undecided` holds, per `(callee, retained, holder)`.
+    pub held_retentions: Vec<HeldRetentionRecord>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -614,6 +620,18 @@ pub struct ModuleDigest {
 #[serde(deny_unknown_fields)]
 pub struct HeldCallRecord {
     pub callee: String,
+    pub call_sites: u64,
+    pub functions: Vec<HeldFunction>,
+}
+
+/// Card RETENTION-HOLD-RUN-SECTION: one distinct `(callee, retained, holder)`
+/// retention hold as a checkpoint records it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeldRetentionRecord {
+    pub callee: String,
+    pub retained: String,
+    pub holder: String,
     pub call_sites: u64,
     pub functions: Vec<HeldFunction>,
 }
@@ -1597,6 +1615,7 @@ pub(crate) mod tests {
                 callback_members: Vec::new(),
                 bounds_rows: Vec::new(),
                 bounds_evidence: Vec::new(),
+                held_retentions: Vec::new(),
             },
             result: ResultSection {
                 header: "lib: 1 selected compilation configuration(s)".into(),

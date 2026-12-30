@@ -787,6 +787,10 @@ pub fn run_with_checkpoints(
     // every other byte of the sidecar is the one written before the analysis.
     let pending = crate::pending_review::section(&contracts, &report);
     println!("{}", crate::pending_review::tally(&pending));
+    // Card RETENTION-HOLD-RUN-SECTION: named held retentions, tallied and
+    // added the same additive way.
+    let held_retentions = crate::held_retentions::section(&report);
+    println!("{}", crate::held_retentions::tally(&held_retentions));
     // Card W45-CONTRACT-REVISION-MODE: revision modes, pin mismatches and
     // flexible assumptions, tallied and added the same additive way.
     let revision_section = crate::contract_revision::section(&contracts, &pins, &report);
@@ -812,6 +816,7 @@ pub fn run_with_checkpoints(
             inputs["cross_unit_link_resolution"] = premise.clone();
         }
         inputs["pending_human_review"] = pending;
+        inputs[crate::held_retentions::SECTION_KEY] = held_retentions;
         inputs["contract_revision"] = revision_section;
         inputs["refuted_contracts"] = refuted_section;
         inputs[crate::contract_dependencies::SECTION_KEY] = dependency_section;
