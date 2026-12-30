@@ -1,0 +1,314 @@
+{
+  "lean_audit": "AuditReturnCorrelatedWriteBodyCheck.lean",
+  "lean_module": "QCore.ReturnCorrelatedWriteBodyCheck",
+  "module": "return_correlated_write_body_check",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "written"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "known_ret"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "ret_val"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Op",
+          "name": "fact_op"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "fact_k"
+        }
+      ],
+      "lean_fn": "returnExitConfirmsArgs",
+      "lean_output_type": "Bool",
+      "name": "return_exit_confirms",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "written_in_class_eq_0",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": true,
+            "ret_val": 0,
+            "written": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "written_dynamic_return",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": false,
+            "ret_val": 0,
+            "written": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "unwritten_outside_class_eq_0",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": true,
+            "ret_val": -1,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unwritten_in_class_eq_0",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": true,
+            "ret_val": 0,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unwritten_dynamic_return",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": false,
+            "ret_val": 0,
+            "written": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "unwritten_minus_one_outside_ne_minus_one",
+          "input": {
+            "fact_k": -1,
+            "fact_op": "ne",
+            "known_ret": true,
+            "ret_val": -1,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unwritten_zero_in_ne_minus_one",
+          "input": {
+            "fact_k": -1,
+            "fact_op": "ne",
+            "known_ret": true,
+            "ret_val": 0,
+            "written": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "unwritten_zero_outside_ne_zero",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "ne",
+            "known_ret": true,
+            "ret_val": 0,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unwritten_one_in_ne_zero",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "ne",
+            "known_ret": true,
+            "ret_val": 1,
+            "written": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "unwritten_neg_outside_ge_0",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "ge",
+            "known_ret": true,
+            "ret_val": -1,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "unwritten_zero_in_ge_0",
+          "input": {
+            "fact_k": 0,
+            "fact_op": "ge",
+            "known_ret": true,
+            "ret_val": 0,
+            "written": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "defined_in_unit"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "modeled"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "non_empty"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "written"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "known_ret"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "ret_val"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Op",
+          "name": "fact_op"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "fact_k"
+        }
+      ],
+      "lean_fn": "bodyConfirmsSingleArgs",
+      "lean_output_type": "Bool",
+      "name": "body_confirms_single",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "external_unit_unmodeled_keeps_fact",
+          "input": {
+            "defined_in_unit": false,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": false,
+            "modeled": false,
+            "non_empty": false,
+            "ret_val": 0,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_unmodeled_withdraws",
+          "input": {
+            "defined_in_unit": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": true,
+            "modeled": false,
+            "non_empty": true,
+            "ret_val": 0,
+            "written": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_no_returns_withdraws",
+          "input": {
+            "defined_in_unit": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": true,
+            "modeled": true,
+            "non_empty": false,
+            "ret_val": 0,
+            "written": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "defining_unit_written_confirms",
+          "input": {
+            "defined_in_unit": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": true,
+            "modeled": true,
+            "non_empty": true,
+            "ret_val": 0,
+            "written": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "defining_unit_outside_class_confirms",
+          "input": {
+            "defined_in_unit": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": true,
+            "modeled": true,
+            "non_empty": true,
+            "ret_val": -1,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_unwritten_in_class_withdraws",
+          "input": {
+            "defined_in_unit": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": true,
+            "modeled": true,
+            "non_empty": true,
+            "ret_val": 0,
+            "written": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_unwritten_dynamic_withdraws",
+          "input": {
+            "defined_in_unit": true,
+            "fact_k": 0,
+            "fact_op": "eq",
+            "known_ret": false,
+            "modeled": true,
+            "non_empty": true,
+            "ret_val": 0,
+            "written": false
+          }
+        }
+      ]
+    }
+  ]
+}

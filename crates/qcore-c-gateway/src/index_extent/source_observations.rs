@@ -73,7 +73,9 @@ pub(crate) fn collect(
                     &names.iter().cloned().collect(),
                 )?;
                 let index = index_unit(&ast);
-                let intra_tu_writes = infer_intra_tu_write_summaries(&index.functions, contracts);
+                let defined = defined_names(&ast);
+                let (intra_tu_writes, confirmed_written_on_return) =
+                    infer_intra_tu_write_summaries(&index.functions, &defined, contracts);
                 let written_body_confirmed =
                     verify_declared_written_bodies(&index.functions, contracts, &intra_tu_writes);
                 let mut variadic_tails =
@@ -91,7 +93,6 @@ pub(crate) fn collect(
                     contracts.source_assumptions(),
                 )?
                 .specialize_for_target(target_triple);
-                let defined = defined_names(&ast);
                 let discharged_depends = verify_tu_depends_on(
                     &index.functions,
                     &defined,
@@ -122,6 +123,7 @@ pub(crate) fn collect(
                         contracts,
                         intra_tu_writes: &intra_tu_writes,
                         written_body_confirmed: &written_body_confirmed,
+                        confirmed_written_on_return: &confirmed_written_on_return,
                         variadic_tails: &variadic_tails,
                         depends_on: &depends_on,
                         array_bounds: &array_bounds,
@@ -2310,6 +2312,10 @@ struct Review<'a> {
     /// path. Presence as a key marks the unit as a defining unit for that
     /// function; any declared written index absent from the set is withdrawn.
     written_body_confirmed: &'a BTreeMap<String, BTreeSet<usize>>,
+    /// Card RETURN-CORRELATED-WRITE-BODY-CHECK: declared `written_on_return`
+    /// facts confirmed against each defining function's body in this unit.
+    confirmed_written_on_return:
+        &'a BTreeMap<String, Vec<qcore_schemas::relational_post::WrittenOnReturn>>,
     /// Declared variadic data-tail callees (`resource_variadic_data_tail` /
     /// `resource_variadic_borrowed_tail`) for arity checks in Rule 11rb
     /// field-invariance preservation.
@@ -6228,31 +6234,37 @@ impl Review<'_> {
             return None;
         }
         // Card OUT-PARAM-ON-RETURN-INIT (rule 123) and
-        // RETURN-CORRELATED-WRITE-BYTE-COUNT: a return-correlated write
-        // counts only while its declaration stands at this arity, at an actual
-        // that is exactly `&x`, and — for the counted form `resource_written(buf, count)` —
+        // RETURN-CORRELATED-WRITE-BYTE-COUNT and
+        // RETURN-CORRELATED-WRITE-BODY-CHECK: a return-correlated write counts
+        // only while its declaration stands at this arity (and, in a defining
+        // unit, is confirmed against its own body), at an actual that is
+        // exactly `&x`, and — for the counted form `resource_written(buf, count)` —
         // only when the `count` actual equals `sizeof(x)` (or `sizeof(T)` for `x`'s type).
-        let mut written = self
-            .contracts
-            .standing_written_on_return(&name, arguments.len())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|fact| {
-                let id = exact_address_actual(arguments.get(fact.parameter)?)?;
-                if let Some(count_param) = fact.byte_count_parameter {
-                    let count_arg = arguments.get(count_param)?;
-                    if !exact_sizeof_arg(
-                        count_arg,
-                        id,
-                        self.local_types.get(id).map(String::as_str),
-                        self.decl_desugared_types.get(id).map(String::as_str),
-                    ) {
-                        return None;
-                    }
+        let mut written = effective_written_on_return(
+            self.contracts,
+            self.defined,
+            self.confirmed_written_on_return,
+            &name,
+            arguments.len(),
+        )
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|fact| {
+            let id = exact_address_actual(arguments.get(fact.parameter)?)?;
+            if let Some(count_param) = fact.byte_count_parameter {
+                let count_arg = arguments.get(count_param)?;
+                if !exact_sizeof_arg(
+                    count_arg,
+                    id,
+                    self.local_types.get(id).map(String::as_str),
+                    self.decl_desugared_types.get(id).map(String::as_str),
+                ) {
+                    return None;
                 }
-                Some((id.to_owned(), fact.relation))
-            })
-            .collect::<Vec<_>>();
+            }
+            Some((id.to_owned(), fact.relation))
+        })
+        .collect::<Vec<_>>();
         if let Some(retaining) = self
             .contracts
             .retaining_contract(&name)
@@ -8594,13 +8606,118 @@ fn ends_values(node: &Value) -> bool {
     ends || kids(node).any(ends_values)
 }
 
+fn contains_unmodeled_return_write_cf(node: &Value) -> bool {
+    if matches!(
+        kind(node),
+        "GotoStmt" | "IndirectGotoStmt" | "LabelStmt" | "SwitchStmt" | "GCCAsmStmt" | "MSAsmStmt"
+    ) {
+        return true;
+    }
+    crate::typed_c_ast::children(node)
+        .iter()
+        .any(contains_unmodeled_return_write_cf)
+}
+
+fn effective_written_on_return<'a>(
+    contracts: &'a ResourceContracts,
+    defined: &BTreeSet<String>,
+    confirmed: &'a BTreeMap<String, Vec<qcore_schemas::relational_post::WrittenOnReturn>>,
+    name: &str,
+    arity: usize,
+) -> Option<&'a [qcore_schemas::relational_post::WrittenOnReturn]> {
+    if defined.contains(name) {
+        let _ = contracts.standing_written_on_return(name, arity)?;
+        let facts = confirmed.get(name)?;
+        (!facts.is_empty()).then_some(facts.as_slice())
+    } else {
+        contracts.standing_written_on_return(name, arity)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct IntraTuWalkCtx<'a> {
+    ptr_params: &'a BTreeMap<String, usize>,
+    prev_summaries: &'a BTreeMap<String, IntraTuWriteSummary>,
+    prev_confirmed: &'a BTreeMap<String, Vec<qcore_schemas::relational_post::WrittenOnReturn>>,
+    defined: &'a BTreeSet<String>,
+    contracts: &'a ResourceContracts,
+}
+
+fn check_defined_written_on_return_fact(
+    body: &Value,
+    params: &[&Value],
+    assigned: &BTreeSet<String>,
+    fact: qcore_schemas::relational_post::WrittenOnReturn,
+    base_ctx: IntraTuWalkCtx<'_>,
+) -> bool {
+    if contains_unmodeled_return_write_cf(body) {
+        return crate::return_correlated_write::body_confirms(true, false, &[], fact.relation);
+    }
+    let Some(param) = params.get(fact.parameter) else {
+        return crate::return_correlated_write::body_confirms(true, false, &[], fact.relation);
+    };
+    let Some(param_id) = param["id"].as_str() else {
+        return crate::return_correlated_write::body_confirms(true, false, &[], fact.relation);
+    };
+    if !qual(param).contains('*') || assigned.contains(param_id) {
+        return crate::return_correlated_write::body_confirms(true, false, &[], fact.relation);
+    }
+    let single_ptr_param = BTreeMap::from([(param_id.to_owned(), fact.parameter)]);
+    let ctx = IntraTuWalkCtx {
+        ptr_params: &single_ptr_param,
+        ..base_ctx
+    };
+    let mut returns = Vec::new();
+    let mut end = WritePathState {
+        admitted: guard_decls(params.iter().copied(), body)
+            .into_iter()
+            .filter(|(_, decl)| crate::status_witness::admitted(*decl))
+            .map(|(id, _)| id)
+            .collect(),
+        ..WritePathState::default()
+    };
+    walk_intra_tu_writes(body, &ctx, &mut end, &mut returns);
+    if !end.returned {
+        returns.push(IntraTuReturn {
+            written: end.written.clone(),
+            ret_val: None,
+            guarded: Vec::new(),
+            written_consts: end.written_consts.clone(),
+            guarded_consts: Vec::new(),
+        });
+    }
+    let exits: Vec<crate::return_correlated_write::ReturnExit> = returns
+        .iter()
+        .map(|r| {
+            let written = r.written.contains(&fact.parameter)
+                || r.guarded.iter().any(|(guard_rel, ps)| {
+                    ps.contains(&fact.parameter) && fact.relation.implies(*guard_rel)
+                });
+            crate::return_correlated_write::ReturnExit {
+                written,
+                ret_val: r.ret_val,
+            }
+        })
+        .collect();
+    crate::return_correlated_write::body_confirms(true, true, &exits, fact.relation)
+}
+
 fn infer_intra_tu_write_summaries(
     functions: &BTreeMap<String, &Value>,
+    defined: &BTreeSet<String>,
     contracts: &ResourceContracts,
-) -> BTreeMap<String, IntraTuWriteSummary> {
+) -> (
+    BTreeMap<String, IntraTuWriteSummary>,
+    BTreeMap<String, Vec<qcore_schemas::relational_post::WrittenOnReturn>>,
+) {
     let mut summaries = BTreeMap::new();
+    let mut confirmed_written: BTreeMap<
+        String,
+        Vec<qcore_schemas::relational_post::WrittenOnReturn>,
+    > = BTreeMap::new();
     for _pass in 0..6 {
         let prev = summaries.clone();
+        let prev_confirmed = confirmed_written.clone();
         for (name, decl) in functions {
             let name = name.as_str();
             // Resource contracts remain authoritative for write/init and
@@ -8619,10 +8736,36 @@ fn infer_intra_tu_write_summaries(
             let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
             let arity = params.len();
             let variadic = decl["variadic"].as_bool().unwrap_or(false);
-            let has_contract =
-                has_contract || contracts.standing_written_on_return(name, arity).is_some();
+            let declared_written = contracts.standing_written_on_return(name, arity);
+            let has_contract = has_contract || declared_written.is_some();
             let mut assigned = BTreeSet::new();
             reassigned_direct_ids(body, &mut assigned);
+            if defined.contains(name)
+                && let Some(declared_facts) = declared_written
+            {
+                let empty_ptr_params = BTreeMap::new();
+                let base_ctx = IntraTuWalkCtx {
+                    ptr_params: &empty_ptr_params,
+                    prev_summaries: &prev,
+                    prev_confirmed: &prev_confirmed,
+                    defined,
+                    contracts,
+                };
+                let kept: Vec<_> = declared_facts
+                    .iter()
+                    .copied()
+                    .filter(|&fact| {
+                        check_defined_written_on_return_fact(
+                            body, &params, &assigned, fact, base_ctx,
+                        )
+                    })
+                    .collect();
+                if kept.is_empty() {
+                    confirmed_written.remove(name);
+                } else {
+                    confirmed_written.insert(name.to_owned(), kept);
+                }
+            }
             let mut ptr_params = BTreeMap::new();
             for (idx, param) in params.iter().enumerate() {
                 let Some(id) = param["id"].as_str() else {
@@ -8677,7 +8820,14 @@ fn infer_intra_tu_write_summaries(
                     .collect(),
                 ..WritePathState::default()
             };
-            walk_intra_tu_writes(body, &ptr_params, &prev, contracts, &mut end, &mut returns);
+            let walk_ctx = IntraTuWalkCtx {
+                ptr_params: &ptr_params,
+                prev_summaries: &prev,
+                prev_confirmed: &prev_confirmed,
+                defined,
+                contracts,
+            };
+            walk_intra_tu_writes(body, &walk_ctx, &mut end, &mut returns);
             if !end.returned {
                 returns.push(IntraTuReturn {
                     written: end.written.clone(),
@@ -8839,11 +8989,11 @@ fn infer_intra_tu_write_summaries(
                 summaries.insert(name.to_owned(), summary);
             }
         }
-        if summaries == prev {
+        if summaries == prev && confirmed_written == prev_confirmed {
             break;
         }
     }
-    summaries
+    (summaries, confirmed_written)
 }
 
 /// Card OUT-PARAM-WRITTEN-BODY-CHECK: per-path write state while checking
@@ -9547,13 +9697,10 @@ fn var_relation_cond(cond: &Value) -> Option<(String, ReturnRelation)> {
     None
 }
 
-fn call_relation_writes_on_edge(
-    cond: &Value,
-    truth: bool,
-    ptr_params: &BTreeMap<String, usize>,
-    prev_summaries: &BTreeMap<String, IntraTuWriteSummary>,
-    contracts: &ResourceContracts,
-) -> Vec<usize> {
+fn call_relation_writes_on_edge(cond: &Value, truth: bool, ctx: &IntraTuWalkCtx<'_>) -> Vec<usize> {
+    let ptr_params = ctx.ptr_params;
+    let prev_summaries = ctx.prev_summaries;
+    let contracts = ctx.contracts;
     let value = status_operand(cond);
     let (call_node, edge) = if kind(value) == "BinaryOperator"
         && let [left, right] = crate::typed_c_ast::children(value)
@@ -9589,7 +9736,13 @@ fn call_relation_writes_on_edge(
     };
     let arguments = &crate::typed_c_ast::children(call_node)[1..];
     let mut out = Vec::new();
-    if let Some(facts) = contracts.standing_written_on_return(&callee, arguments.len()) {
+    if let Some(facts) = effective_written_on_return(
+        contracts,
+        ctx.defined,
+        ctx.prev_confirmed,
+        &callee,
+        arguments.len(),
+    ) {
         for fact in facts {
             if edge.implies(fact.relation)
                 && let Some(arg) = arguments.get(fact.parameter)
@@ -9647,11 +9800,12 @@ fn call_relation_writes_on_edge(
 fn record_intra_tu_call_var_guard(
     id: &str,
     rhs: &Value,
-    ptr_params: &BTreeMap<String, usize>,
-    prev_summaries: &BTreeMap<String, IntraTuWriteSummary>,
-    contracts: &ResourceContracts,
+    ctx: &IntraTuWalkCtx<'_>,
     state: &mut WritePathState,
 ) {
+    let ptr_params = ctx.ptr_params;
+    let prev_summaries = ctx.prev_summaries;
+    let contracts = ctx.contracts;
     let call = strip(rhs);
     if kind(call) != "CallExpr" || !state.admitted.contains(id) {
         return;
@@ -9660,7 +9814,13 @@ fn record_intra_tu_call_var_guard(
         return;
     };
     let arguments = &crate::typed_c_ast::children(call)[1..];
-    if let Some(facts) = contracts.standing_written_on_return(&callee, arguments.len()) {
+    if let Some(facts) = effective_written_on_return(
+        contracts,
+        ctx.defined,
+        ctx.prev_confirmed,
+        &callee,
+        arguments.len(),
+    ) {
         for fact in facts {
             if let Some(arg) = arguments.get(fact.parameter)
                 && let Some(pidx) = whole_param(arg, ptr_params)
@@ -9741,34 +9901,27 @@ fn record_intra_tu_call_var_guard(
 
 fn walk_intra_tu_writes(
     node: &Value,
-    ptr_params: &BTreeMap<String, usize>,
-    prev_summaries: &BTreeMap<String, IntraTuWriteSummary>,
-    contracts: &ResourceContracts,
+    ctx: &IntraTuWalkCtx<'_>,
     state: &mut WritePathState,
     returns: &mut Vec<IntraTuReturn>,
 ) {
     if state.returned {
         return;
     }
+    let ptr_params = ctx.ptr_params;
+    let prev_summaries = ctx.prev_summaries;
     let node_kind = kind(node);
     let children = crate::typed_c_ast::children(node);
     match (node_kind, children) {
         ("VarDecl", [init]) => {
-            walk_intra_tu_writes(init, ptr_params, prev_summaries, contracts, state, returns);
+            walk_intra_tu_writes(init, ctx, state, returns);
             if let Some(id) = node["id"].as_str() {
                 state.forget(id);
-                record_intra_tu_call_var_guard(
-                    id,
-                    init,
-                    ptr_params,
-                    prev_summaries,
-                    contracts,
-                    state,
-                );
+                record_intra_tu_call_var_guard(id, init, ctx, state);
             }
         }
         ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
-            walk_intra_tu_writes(right, ptr_params, prev_summaries, contracts, state, returns);
+            walk_intra_tu_writes(right, ctx, state, returns);
             let lhs = strip(left);
             if kind(lhs) == "UnaryOperator"
                 && lhs["opcode"] == "*"
@@ -9786,14 +9939,7 @@ fn walk_intra_tu_writes(
                 if !state.admitted.contains(id) {
                     state.end_consts();
                 }
-                record_intra_tu_call_var_guard(
-                    id,
-                    right,
-                    ptr_params,
-                    prev_summaries,
-                    contracts,
-                    state,
-                );
+                record_intra_tu_call_var_guard(id, right, ctx, state);
             } else {
                 // Non-local memory write could alias `*param`.
                 state.written_consts.clear();
@@ -9802,7 +9948,7 @@ fn walk_intra_tu_writes(
         }
         ("CompoundAssignOperator" | "UnaryOperator", [left, ..]) if writes_operand(node) => {
             for child in children {
-                walk_intra_tu_writes(child, ptr_params, prev_summaries, contracts, state, returns);
+                walk_intra_tu_writes(child, ctx, state, returns);
             }
             match decl_ref(left) {
                 Some((id, _, _)) if state.admitted.contains(id) => state.forget(id),
@@ -9812,37 +9958,23 @@ fn walk_intra_tu_writes(
         ("BinaryOperator", [first, rest @ ..])
             if matches!(node["opcode"].as_str(), Some("&&" | "||")) =>
         {
-            walk_intra_tu_writes(first, ptr_params, prev_summaries, contracts, state, returns);
+            walk_intra_tu_writes(first, ctx, state, returns);
             for operand in rest {
                 let skipped = state.clone();
-                walk_intra_tu_writes(
-                    operand,
-                    ptr_params,
-                    prev_summaries,
-                    contracts,
-                    state,
-                    returns,
-                );
+                walk_intra_tu_writes(operand, ctx, state, returns);
                 state.join(skipped);
             }
         }
         ("ConditionalOperator", [test, yes, no]) => {
-            walk_intra_tu_writes(test, ptr_params, prev_summaries, contracts, state, returns);
+            walk_intra_tu_writes(test, ctx, state, returns);
             let mut other = state.clone();
-            walk_intra_tu_writes(yes, ptr_params, prev_summaries, contracts, state, returns);
-            walk_intra_tu_writes(
-                no,
-                ptr_params,
-                prev_summaries,
-                contracts,
-                &mut other,
-                returns,
-            );
+            walk_intra_tu_writes(yes, ctx, state, returns);
+            walk_intra_tu_writes(no, ctx, &mut other, returns);
             state.join(other);
         }
         ("CallExpr", [_, arguments @ ..]) => {
             for arg in arguments {
-                walk_intra_tu_writes(arg, ptr_params, prev_summaries, contracts, state, returns);
+                walk_intra_tu_writes(arg, ctx, state, returns);
             }
             // Any call may overwrite `*param` through an alias.
             state.end_consts();
@@ -9877,7 +10009,7 @@ fn walk_intra_tu_writes(
             state.returned = true;
         }
         ("ReturnStmt", [expr]) => {
-            walk_intra_tu_writes(expr, ptr_params, prev_summaries, contracts, state, returns);
+            walk_intra_tu_writes(expr, ctx, state, returns);
             let guarded = decl_ref(status_operand(expr))
                 .map(|(ret_id, _, _)| {
                     state
@@ -9909,29 +10041,16 @@ fn walk_intra_tu_writes(
             state.returned = true;
         }
         ("IfStmt", [cond, then_branch]) => {
-            walk_intra_tu_writes(cond, ptr_params, prev_summaries, contracts, state, returns);
+            walk_intra_tu_writes(cond, ctx, state, returns);
             match nonnull_param_guard(cond, ptr_params) {
                 Some(true) => {
-                    walk_intra_tu_writes(
-                        then_branch,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                        state,
-                        returns,
-                    );
+                    walk_intra_tu_writes(then_branch, ctx, state, returns);
                 }
                 Some(false) => {}
                 None => {
                     let before_written = state.written.clone();
                     let mut then_state = state.clone();
-                    for pidx in call_relation_writes_on_edge(
-                        cond,
-                        true,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                    ) {
+                    for pidx in call_relation_writes_on_edge(cond, true, ctx) {
                         then_state.written.insert(pidx);
                     }
                     if let Some((var_id, rel)) = var_relation_cond(cond) {
@@ -9946,22 +10065,9 @@ fn walk_intra_tu_writes(
                             }
                         }
                     }
-                    walk_intra_tu_writes(
-                        then_branch,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                        &mut then_state,
-                        returns,
-                    );
+                    walk_intra_tu_writes(then_branch, ctx, &mut then_state, returns);
                     let mut else_state = state.clone();
-                    for pidx in call_relation_writes_on_edge(
-                        cond,
-                        false,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                    ) {
+                    for pidx in call_relation_writes_on_edge(cond, false, ctx) {
                         else_state.written.insert(pidx);
                     }
                     if let Some((var_id, rel)) = var_relation_cond(cond) {
@@ -10006,37 +10112,17 @@ fn walk_intra_tu_writes(
             }
         }
         ("IfStmt", [cond, then_branch, else_branch]) => {
-            walk_intra_tu_writes(cond, ptr_params, prev_summaries, contracts, state, returns);
+            walk_intra_tu_writes(cond, ctx, state, returns);
             match nonnull_param_guard(cond, ptr_params) {
                 Some(true) => {
-                    walk_intra_tu_writes(
-                        then_branch,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                        state,
-                        returns,
-                    );
+                    walk_intra_tu_writes(then_branch, ctx, state, returns);
                 }
                 Some(false) => {
-                    walk_intra_tu_writes(
-                        else_branch,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                        state,
-                        returns,
-                    );
+                    walk_intra_tu_writes(else_branch, ctx, state, returns);
                 }
                 None => {
                     let mut then_state = state.clone();
-                    for pidx in call_relation_writes_on_edge(
-                        cond,
-                        true,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                    ) {
+                    for pidx in call_relation_writes_on_edge(cond, true, ctx) {
                         then_state.written.insert(pidx);
                     }
                     if let Some((var_id, rel)) = var_relation_cond(cond) {
@@ -10051,22 +10137,9 @@ fn walk_intra_tu_writes(
                             }
                         }
                     }
-                    walk_intra_tu_writes(
-                        then_branch,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                        &mut then_state,
-                        returns,
-                    );
+                    walk_intra_tu_writes(then_branch, ctx, &mut then_state, returns);
                     let mut else_state = state.clone();
-                    for pidx in call_relation_writes_on_edge(
-                        cond,
-                        false,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                    ) {
+                    for pidx in call_relation_writes_on_edge(cond, false, ctx) {
                         else_state.written.insert(pidx);
                     }
                     if let Some((var_id, rel)) = var_relation_cond(cond) {
@@ -10082,14 +10155,7 @@ fn walk_intra_tu_writes(
                             }
                         }
                     }
-                    walk_intra_tu_writes(
-                        else_branch,
-                        ptr_params,
-                        prev_summaries,
-                        contracts,
-                        &mut else_state,
-                        returns,
-                    );
+                    walk_intra_tu_writes(else_branch, ctx, &mut else_state, returns);
                     then_state.join(else_state);
                     *state = then_state;
                 }
@@ -10101,22 +10167,8 @@ fn walk_intra_tu_writes(
             // The body's writes precede its next pass and what follows it.
             state.end_written_in(node);
             let mut inner = state.clone();
-            walk_intra_tu_writes(
-                cond,
-                ptr_params,
-                prev_summaries,
-                contracts,
-                &mut inner,
-                returns,
-            );
-            walk_intra_tu_writes(
-                body,
-                ptr_params,
-                prev_summaries,
-                contracts,
-                &mut inner,
-                returns,
-            );
+            walk_intra_tu_writes(cond, ctx, &mut inner, returns);
+            walk_intra_tu_writes(body, ctx, &mut inner, returns);
             if always_true {
                 state.returned = true;
             }
@@ -10128,19 +10180,12 @@ fn walk_intra_tu_writes(
             state.end_written_in(node);
             let mut inner = state.clone();
             for child in children {
-                walk_intra_tu_writes(
-                    child,
-                    ptr_params,
-                    prev_summaries,
-                    contracts,
-                    &mut inner,
-                    returns,
-                );
+                walk_intra_tu_writes(child, ctx, &mut inner, returns);
             }
         }
         _ => {
             for child in children {
-                walk_intra_tu_writes(child, ptr_params, prev_summaries, contracts, state, returns);
+                walk_intra_tu_writes(child, ctx, state, returns);
             }
             if let Some(event) = node_event(node) {
                 state.end_consts();
@@ -16798,5 +16843,371 @@ void bad_for_increment_write_body_use(int n) {
                 "{bad_fn} must stay Unknown UninitializedCallArgument (fail-closed), got {rows:?}"
             );
         }
+    }
+
+    #[test]
+    fn return_correlated_write_body_check_enforces_defining_unit_body() {
+        let contracts_src = r#"
+module contract;
+
+extern fn helper_eq0(ctx: ptr<mut, u8>, flag: i32, out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn helper_ne_neg1(ctx: ptr<mut, u8>, flag: i32, out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(ne, -1, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn helper_pair(flag: i32, a: ptr<mut, u8>, b: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_on_return(eq, 0, resource_written(a));
+    ensures normal resource_on_return(eq, 0, resource_written(b));
+    ensures normal resource_return_none();
+};
+
+extern fn inner_eq0(flag: i32, out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn outer_eq0(flag: i32, out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+"#;
+        let contracts = qcore_contract::contract_loader::load_resource_contract_sources(
+            &BTreeMap::from([("body_check.qv".to_owned(), contracts_src.to_owned())]),
+        )
+        .expect("contracts load");
+
+        let assert_safe = |label: &str, src: &str| {
+            let obs = observe(src, &contracts);
+            let rows = obs.get("subject").cloned().unwrap_or_default();
+            assert!(
+                rows.is_empty(),
+                "{label}: expected Safe (no observations), got {rows:?}"
+            );
+        };
+        let assert_uninit = |label: &str, src: &str, var: &str| {
+            let obs = observe(src, &contracts);
+            let rows = obs.get("subject").cloned().unwrap_or_default();
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::UninitializedCallArgument
+                        && r.status == qcore_schemas::verdict::Verdict::Unknown
+                        && r.message.contains(var)
+                }),
+                "{label}: expected Unknown UninitializedCallArgument naming `{var}`, got {rows:?}"
+            );
+        };
+
+        // 1. Admitted: `return -1;` without write + `*out = 42; return 0;` confirms `eq 0`.
+        assert_safe(
+            "valid_eq0",
+            r#"
+void sink_int(int v);
+static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+    (void)ctx;
+    if (flag < 0) {
+        return -1;
+    }
+    *out = 42;
+    return 0;
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+        );
+
+        // 2. Admitted: `return -1;` without write + `*out = flag; return 0;` confirms `ne -1`.
+        assert_safe(
+            "valid_ne_neg1",
+            r#"
+void sink_int(int v);
+static int helper_ne_neg1(unsigned char *ctx, int flag, int *out) {
+    (void)ctx;
+    if (flag == 0) {
+        return -1;
+    }
+    *out = flag;
+    return 0;
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_ne_neg1(ctx, flag, &val) != -1) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+        );
+
+        // 3. Negative: `return 0;` without write on one branch -> withdrawn.
+        assert_uninit(
+            "return_zero_without_write",
+            r#"
+void sink_int(int v);
+static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+    (void)ctx;
+    if (flag == 0) {
+        return 0;
+    }
+    *out = 42;
+    return 0;
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+            "val",
+        );
+
+        // 4. Negative: dynamic `return rc;` without write -> withdrawn.
+        assert_uninit(
+            "dynamic_return_without_write",
+            r#"
+void sink_int(int v);
+int unknown_rc(void);
+static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+    (void)ctx;
+    if (flag == 0) {
+        int rc = unknown_rc();
+        return rc;
+    }
+    *out = 42;
+    return 0;
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+            "val",
+        );
+
+        // 5. Negative: other pointer param null check skips write and returns 0 -> withdrawn.
+        assert_uninit(
+            "other_ptr_null_skips_write",
+            r#"
+void sink_int(int v);
+static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+    (void)flag;
+    if (ctx == 0) {
+        return 0;
+    }
+    *out = 42;
+    return 0;
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+            "val",
+        );
+
+        // 6. Negative: unmodeled control flow (`goto` and `switch`) -> withdrawn.
+        assert_uninit(
+            "unmodeled_goto",
+            r#"
+void sink_int(int v);
+static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+    (void)ctx;
+    if (flag == 0) {
+        goto fail;
+    }
+    *out = 42;
+    return 0;
+fail:
+    return -1;
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+            "val",
+        );
+        assert_uninit(
+            "unmodeled_switch",
+            r#"
+void sink_int(int v);
+static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+    (void)ctx;
+    switch (flag) {
+    case 0:
+        *out = 1;
+        return 0;
+    default:
+        return 0;
+    }
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+            "val",
+        );
+
+        // 7. Negative: reassigned out-parameter -> withdrawn.
+        assert_uninit(
+            "reassigned_out_param",
+            r#"
+void sink_int(int v);
+static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+    (void)ctx;
+    int local = 0;
+    if (flag == 0) {
+        out = &local;
+    }
+    *out = 42;
+    return 0;
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+            "val",
+        );
+
+        // 8. Multi-slot declaration: written slot confirmed, unwritten slot withdrawn.
+        assert_safe(
+            "multi_slot_written_confirmed",
+            r#"
+void sink_int(int v);
+static int helper_pair(int flag, int *a, int *b) {
+    (void)b;
+    if (flag == 0) {
+        return -1;
+    }
+    *a = 1;
+    return 0;
+}
+int subject(int flag) {
+    int x;
+    int y;
+    if (helper_pair(flag, &x, &y) == 0) {
+        sink_int(x);
+    }
+    return 0;
+}
+"#,
+        );
+        assert_uninit(
+            "multi_slot_unwritten_withdrawn",
+            r#"
+void sink_int(int v);
+static int helper_pair(int flag, int *a, int *b) {
+    (void)b;
+    if (flag == 0) {
+        return -1;
+    }
+    *a = 1;
+    return 0;
+}
+int subject(int flag) {
+    int x;
+    int y;
+    if (helper_pair(flag, &x, &y) == 0) {
+        sink_int(y);
+    }
+    return 0;
+}
+"#,
+            "y",
+        );
+
+        // 9. Chained same-TU helper whose declared fact is withdrawn does not confirm outer.
+        assert_uninit(
+            "chained_withdrawn_helper",
+            r#"
+void sink_int(int v);
+static int inner_eq0(int flag, int *out) {
+    if (flag == 0) {
+        return 0;
+    }
+    *out = 1;
+    return 0;
+}
+static int outer_eq0(int flag, int *out) {
+    int rc = inner_eq0(flag, out);
+    return rc;
+}
+int subject(int flag) {
+    int val;
+    if (outer_eq0(flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+            "val",
+        );
+
+        // 10. External / non-defining unit keeps the declared fact.
+        assert_safe(
+            "external_non_defining_unit",
+            r#"
+void sink_int(int v);
+int helper_eq0(unsigned char *ctx, int flag, int *out);
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+        );
     }
 }

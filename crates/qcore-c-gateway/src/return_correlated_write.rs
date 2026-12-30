@@ -105,6 +105,53 @@ pub fn missing_after(
     missing && !discharges(site, edge, fact)
 }
 
+/// Card **RETURN-CORRELATED-WRITE-BODY-CHECK**: one modeled return exit of a
+/// function body checked against a declared
+/// `resource_on_return(OP, K, resource_written(p))` fact.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReturnExit {
+    /// Whether `*p` was stored on every path reaching this exit (or via a
+    /// confirmed return-correlated helper whose relation is implied by `fact`).
+    pub written: bool,
+    /// Statically known constant returned by this exit, if any. `None` means
+    /// the returned value is dynamic / unknown.
+    pub ret_val: Option<i64>,
+}
+
+/// Whether a single modeled return exit upholds `fact`: either `*p` was
+/// written on this exit, or the returned value is statically known to lie
+/// outside `fact`.
+#[must_use]
+pub fn return_exit_confirms(exit: ReturnExit, fact: ReturnRelation) -> bool {
+    if exit.written {
+        return true;
+    }
+    match exit.ret_val {
+        Some(v) => !fact.holds(i128::from(v)),
+        None => false,
+    }
+}
+
+/// Whether a declared `resource_on_return(OP, K, resource_written(p))` fact
+/// stands in this translation unit.
+///
+/// External / non-defining units (`!defined_in_unit`) keep the declared fact.
+/// In a defining unit (`defined_in_unit`), the fact is withdrawn fail-closed
+/// unless the body is modeled, has at least one return exit, and every exit
+/// confirms `fact`.
+#[must_use]
+pub fn body_confirms(
+    defined_in_unit: bool,
+    modeled: bool,
+    exits: &[ReturnExit],
+    fact: ReturnRelation,
+) -> bool {
+    if !defined_in_unit {
+        return true;
+    }
+    modeled && !exits.is_empty() && exits.iter().all(|&exit| return_exit_confirms(exit, fact))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,5 +281,113 @@ mod tests {
             assert!(missing_after(true, site, Some(ok), ok));
         }
         assert!(!missing_after(false, SITE, None, ok));
+    }
+
+    /// `QCore.ReturnCorrelatedWriteBodyCheck.returnExitConfirmsArgs` and
+    /// `bodyConfirmsSingleArgs`, bound through
+    /// `tests/vectors/return_correlated_write_body_check.vectors.json`.
+    #[test]
+    fn body_check_decision_vectors_hold() {
+        let vf = decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/return_correlated_write_body_check.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let rows = harness.assert_table(
+            "return_exit_confirms",
+            |row| {
+                let exit = ReturnExit {
+                    written: row.bool("written"),
+                    ret_val: row
+                        .bool("known_ret")
+                        .then(|| i64::try_from(row.int("ret_val")).expect("ret_val fits i64")),
+                };
+                return_exit_confirms(exit, relation(row, "fact"))
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 11);
+        let rows = harness.assert_table(
+            "body_confirms_single",
+            |row| {
+                let exit = ReturnExit {
+                    written: row.bool("written"),
+                    ret_val: row
+                        .bool("known_ret")
+                        .then(|| i64::try_from(row.int("ret_val")).expect("ret_val fits i64")),
+                };
+                let exits = if row.bool("non_empty") {
+                    vec![exit]
+                } else {
+                    Vec::new()
+                };
+                body_confirms(
+                    row.bool("defined_in_unit"),
+                    row.bool("modeled"),
+                    &exits,
+                    relation(row, "fact"),
+                )
+            },
+            decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 7);
+        harness.finish();
+    }
+
+    #[test]
+    fn body_confirms_multi_exit_and_fail_closed() {
+        let eq0 = rel(RelationOp::Eq, 0);
+        // `return -1;` without write + `*p = v; return 0;` confirms `eq 0`.
+        assert!(body_confirms(
+            true,
+            true,
+            &[
+                ReturnExit {
+                    written: false,
+                    ret_val: Some(-1),
+                },
+                ReturnExit {
+                    written: true,
+                    ret_val: Some(0),
+                },
+            ],
+            eq0,
+        ));
+        // One branch returns `0` without writing `*p` -> withdrawn.
+        assert!(!body_confirms(
+            true,
+            true,
+            &[
+                ReturnExit {
+                    written: false,
+                    ret_val: Some(0),
+                },
+                ReturnExit {
+                    written: true,
+                    ret_val: Some(0),
+                },
+            ],
+            eq0,
+        ));
+        // Dynamic `return rc;` without writing `*p` -> withdrawn.
+        assert!(!body_confirms(
+            true,
+            true,
+            &[
+                ReturnExit {
+                    written: false,
+                    ret_val: None,
+                },
+                ReturnExit {
+                    written: true,
+                    ret_val: Some(0),
+                },
+            ],
+            eq0,
+        ));
+        // Unmodeled control flow or empty exits -> withdrawn in defining unit.
+        assert!(!body_confirms(true, false, &[], eq0));
+        assert!(!body_confirms(true, true, &[], eq0));
+        // External / non-defining unit keeps the declared fact.
+        assert!(body_confirms(false, false, &[], eq0));
     }
 }
