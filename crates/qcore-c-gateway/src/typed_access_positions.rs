@@ -296,7 +296,7 @@ impl Reader<'_> {
     }
 
     /// Every root of the plan satisfies the pointer-return premise.
-    fn roots_admit(&self, pointer_root: &dyn Fn(&str) -> bool) -> bool {
+    pub(crate) fn roots_admit(&self, pointer_root: &dyn Fn(&str) -> bool) -> bool {
         roots(&self.plan).iter().all(|root| pointer_root(root))
     }
 

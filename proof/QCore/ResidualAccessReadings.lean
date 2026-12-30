@@ -131,6 +131,152 @@ theorem an_admitted_call_takes_no_custody (calls : Nat) (n : Bool) (ms : List Mo
   simp only [scalarCallAdmitted, Bool.and_eq_true] at h
   exact a_borrowed_call_changes_no_custody ms s h.2
 
+/-! ### AG1-TWO-BORROWED-CALLS: bounded multiple and nested `Borrowed`-only calls -/
+
+/-- A call tree inside a scalar statement or bare nested-call statement:
+a call's own parameter modes together with the list of nested calls inside
+its actuals. -/
+inductive CallTree where
+  | call (modes : List Mode) (args : List CallTree)
+  deriving Repr
+
+mutual
+  /-- Custody effect of a call tree evaluated inside-out (nested actual calls
+  first, then the outer call). -/
+  def treeEffect : CallTree → State → State
+    | .call ms args, s => effect ms (forestEffect args s)
+
+  /-- Custody effect of a sibling forest of call trees. -/
+  def forestEffect : List CallTree → State → State
+    | [], s => s
+    | t :: ts, s => forestEffect ts (treeEffect t s)
+end
+
+mutual
+  /-- Every call in the tree has all positions `Borrowed`. -/
+  def treeAllBorrowed : CallTree → Bool
+    | .call ms args => allBorrowed ms && forestAllBorrowed args
+
+  /-- Every call in the forest has all positions `Borrowed`. -/
+  def forestAllBorrowed : List CallTree → Bool
+    | [] => true
+    | t :: ts => treeAllBorrowed t && forestAllBorrowed ts
+end
+
+mutual
+  theorem a_borrowed_tree_changes_no_custody :
+      ∀ (t : CallTree) (s : State), treeAllBorrowed t = true → treeEffect t s = s
+    | .call ms args, s, h => by
+        simp only [treeAllBorrowed, Bool.and_eq_true] at h
+        simp only [treeEffect]
+        rw [a_borrowed_forest_changes_no_custody args s h.2]
+        exact a_borrowed_call_changes_no_custody ms s h.1
+
+  theorem a_borrowed_forest_changes_no_custody :
+      ∀ (ts : List CallTree) (s : State), forestAllBorrowed ts = true → forestEffect ts s = s
+    | [], _, _ => rfl
+    | t :: ts, s, h => by
+        simp only [forestAllBorrowed, Bool.and_eq_true] at h
+        simp only [forestEffect]
+        rw [a_borrowed_tree_changes_no_custody t s h.1]
+        exact a_borrowed_forest_changes_no_custody ts s h.2
+end
+
+theorem a_read_is_decided_alike_around_a_borrowed_tree (t : CallTree) (s : State) (i : Nat)
+    (h : treeAllBorrowed t = true) :
+    readResolves i (treeEffect t s) = readResolves i s := by
+  rw [a_borrowed_tree_changes_no_custody t s h]
+
+theorem a_read_is_decided_alike_around_a_borrowed_forest (ts : List CallTree) (s : State)
+    (i : Nat) (h : forestAllBorrowed ts = true) :
+    readResolves i (forestEffect ts s) = readResolves i s := by
+  rw [a_borrowed_forest_changes_no_custody ts s h]
+
+/-- Counterexample for nested calls: a releasing inner call changes the custody
+state before the outer call and any surrounding read. -/
+theorem a_releasing_nested_call_does_not_commute :
+    readResolves 0 (treeEffect (.call [.borrowed] [.call [.released] []]) [.live]) ≠
+      readResolves 0 [.live] := by decide
+
+/-- And the releasing nested call is excluded by `treeAllBorrowed`. -/
+theorem a_releasing_nested_call_is_never_admitted :
+    treeAllBorrowed (.call [.borrowed] [.call [.released] []]) = false := by decide
+
+/-- Bounded call count and nesting depth for rule 14a's multi-call and
+nested-call extension (`MAX_SCALAR_CALLS`, `MAX_CALL_DEPTH`). -/
+def maxScalarCalls : Nat := 16
+def maxCallDepth : Nat := 8
+
+/-- Rule 14a's bounded decision for multiple and nested calls
+(`nested_scalar_call_admitted`):
+* `1 ≤ calls ≤ maxScalarCalls` and `depth ≤ maxCallDepth`;
+* a bare call statement (`bareCall = true`, e.g. `store(&d->x, load(&s->x))`)
+  requires at least 2 calls so single bare calls stay under W44;
+* every call has `None` result, all `Borrowed` parameters, and no custody,
+  retaining, callback, container, counted-user, or hold effects. -/
+def nestedScalarCallAdmitted
+    (calls depth : Nat)
+    (bareCall allNoneResult allBorrowedPositions allCustodyNeutral : Bool) : Bool :=
+  decide (1 ≤ calls) &&
+  decide (calls ≤ maxScalarCalls) &&
+  decide (depth ≤ maxCallDepth) &&
+  (!bareCall || decide (2 ≤ calls)) &&
+  allNoneResult &&
+  allBorrowedPositions &&
+  allCustodyNeutral
+
+/-- The Rust's `NESTED_SCALAR_CALL_VECTORS`. -/
+def nestedScalarCallVectors : List (Nat × Nat × Bool × Bool × Bool × Bool × Bool) :=
+  [(1, 1, false, true, true, true, true),
+   (0, 0, false, true, true, true, false),
+   (2, 1, false, true, true, true, true),
+   (2, 2, false, true, true, true, true),
+   (2, 2, true, true, true, true, true),
+   (1, 1, true, true, true, true, false),
+   (16, 8, false, true, true, true, true),
+   (17, 1, false, true, true, true, false),
+   (2, 9, false, true, true, true, false),
+   (2, 2, false, false, true, true, false),
+   (2, 2, false, true, false, true, false),
+   (2, 2, false, true, true, false, false),
+   (2, 2, true, false, true, true, false),
+   (2, 2, true, true, false, true, false),
+   (2, 2, true, true, true, false, false)]
+
+theorem nested_scalar_call_vectors_hold :
+    nestedScalarCallVectors.all
+      (fun (c, d, bare, n, b, neutral, a) =>
+        nestedScalarCallAdmitted c d bare n b neutral == a) = true := by
+  decide
+
+theorem an_admitted_nested_forest_takes_no_custody (calls depth : Nat)
+    (bare n neutral : Bool) (ts : List CallTree)
+    (h : nestedScalarCallAdmitted calls depth bare n (forestAllBorrowed ts) neutral = true)
+    (s : State) :
+    forestEffect ts s = s := by
+  simp only [nestedScalarCallAdmitted, Bool.and_eq_true] at h
+  exact a_borrowed_forest_changes_no_custody ts s h.1.2
+
+theorem a_single_bare_call_is_never_admitted (d : Nat) (n b neutral : Bool) :
+    nestedScalarCallAdmitted 1 d true n b neutral = false := by
+  simp [nestedScalarCallAdmitted]
+
+theorem an_over_bound_call_count_is_never_admitted (calls d : Nat)
+    (bare n b neutral : Bool) (h : maxScalarCalls < calls) :
+    nestedScalarCallAdmitted calls d bare n b neutral = false := by
+  have hle : ¬ calls ≤ maxScalarCalls := Nat.not_le.mpr h
+  simp [nestedScalarCallAdmitted, hle]
+
+theorem an_over_bound_depth_is_never_admitted (calls d : Nat)
+    (bare n b neutral : Bool) (h : maxCallDepth < d) :
+    nestedScalarCallAdmitted calls d bare n b neutral = false := by
+  have hle : ¬ d ≤ maxCallDepth := Nat.not_le.mpr h
+  simp [nestedScalarCallAdmitted, hle]
+
+theorem a_non_neutral_call_is_never_admitted (calls d : Nat) (bare n b : Bool) :
+    nestedScalarCallAdmitted calls d bare n b false = false := by
+  simp [nestedScalarCallAdmitted]
+
 /-! ## 14b: the interior alias is the pointer read's alias -/
 
 /-- A pointer binding: its tracked targets, whether it is unknown and whether

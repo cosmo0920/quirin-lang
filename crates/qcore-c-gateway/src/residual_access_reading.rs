@@ -60,8 +60,16 @@
 
 use serde_json::Value;
 
-use crate::typed_access_path::{Reader, StatementIndex, StatementPlan, is_pointer, strip};
+use crate::typed_access_path::{Reader, StatementIndex, StatementPlan, is_pointer, qual, strip};
 use crate::typed_c_ast::{children, kind};
+
+/// Bounded maximum number of calls admitted in a single rule 14a / AG1
+/// statement (`QCore.ResidualAccessReadings.maxScalarCalls`).
+pub(crate) const MAX_SCALAR_CALLS: usize = 16;
+
+/// Bounded maximum call nesting depth admitted in a single rule 14a / AG1
+/// statement (`QCore.ResidualAccessReadings.maxCallDepth`).
+pub(crate) const MAX_CALL_DEPTH: usize = 8;
 
 /// Every `CallExpr` under `node`, outermost first.
 fn calls<'a>(node: &'a Value, out: &mut Vec<&'a Value>) {
@@ -73,17 +81,34 @@ fn calls<'a>(node: &'a Value, out: &mut Vec<&'a Value>) {
     }
 }
 
-/// Rule 67: no call is inside another's callee or actuals, so each call is
-/// lowered alone as the statement `f(args)` and no call's value is another's
-/// operand (a nested call stays refused).
-fn siblings_only(found: &[&Value]) -> bool {
-    found.iter().all(|call| {
-        let mut inner = Vec::new();
-        for child in children(call) {
-            calls(child, &mut inner);
-        }
-        inner.is_empty()
-    })
+/// Every `CallExpr` under `node` in post-order (innermost-first, left-to-right),
+/// recording for each call whether it contains at least one nested call inside
+/// its children, and tracking the maximum call nesting depth.
+fn calls_post_order<'a>(
+    node: &'a Value,
+    depth: usize,
+    max_depth: &mut usize,
+    out: &mut Vec<(&'a Value, bool)>,
+) {
+    let is_call = kind(node) == "CallExpr";
+    let next_depth = if is_call { depth + 1 } else { depth };
+    let before = out.len();
+    for child in children(node) {
+        calls_post_order(child, next_depth, max_depth, out);
+    }
+    if is_call {
+        *max_depth = (*max_depth).max(next_depth);
+        let has_nested = out.len() > before;
+        out.push((node, has_nested));
+    }
+}
+
+/// Whether `node` contains any `CallExpr`.
+fn has_any_call(node: &Value) -> bool {
+    if kind(node) == "CallExpr" {
+        return true;
+    }
+    children(node).iter().any(has_any_call)
 }
 
 /// The callee's name when it is a plain function designator.
@@ -102,7 +127,9 @@ pub(crate) fn direct_callee(call: &Value) -> Option<&str> {
 }
 
 /// The statement shapes rule 14a reads: a single scalar declaration with an
-/// initializer, or a plain `=` whose destination is not a pointer.
+/// initializer, a plain `=` whose destination is not a pointer, or a bare
+/// nested call statement (`store(&d->x, load(&s->x))`) whose return type is
+/// `void` or scalar.
 fn scalar_statement_shape(node: &Value, reader: &Reader<'_>) -> bool {
     match kind(node) {
         "DeclStmt" => match children(node) {
@@ -119,16 +146,47 @@ fn scalar_statement_shape(node: &Value, reader: &Reader<'_>) -> bool {
                 && children(node).len() == 2
                 && !is_pointer(&children(node)[0])
         }
+        "CallExpr" => !is_pointer(node) && (qual(node) == Some("void") || reader.scalar(node)),
         _ => false,
     }
 }
 
-/// Rule 14a's reading (rule 67: one or more sibling calls).
+/// One argument of an outer call whose synthetic token list is built from
+/// Clang's AST (card AG1-TWO-BORROWED-CALLS).
+pub(crate) enum SyntheticArg {
+    /// A call-free actual: its exact Clang tokens and line number.
+    Plain(Vec<String>, usize),
+    /// An actual containing one or more already-lowered nested calls: replaced
+    /// with `"0"` after its own outer reads (if any) are verified and recorded.
+    Placeholder,
+}
+
+/// Extra typed reads from an outer call's argument that mixes a nested call
+/// with indirect accesses (e.g. `a->x + inner(&b->y)` or `&s->counts[inner(&s->n)]`).
+pub(crate) struct NestedArgPlan {
+    pub(crate) plan: StatementPlan,
+    pub(crate) pointer_valued: bool,
+}
+
+/// One call in a rule 14a / rule 67 / AG1-TWO-BORROWED-CALLS reading, in
+/// post-order (innermost-first).
+pub(crate) struct ScalarCallEntry<'a> {
+    pub(crate) node: &'a Value,
+    pub(crate) callee: String,
+    pub(crate) synthetic_args: Option<Vec<SyntheticArg>>,
+    pub(crate) arg_plans: Vec<NestedArgPlan>,
+}
+
+/// Rule 14a's reading (rule 67 + card AG1-TWO-BORROWED-CALLS: bounded multiple
+/// and nested `Borrowed`-only, `None`-result calls).
 pub(crate) struct ScalarCallReading<'a> {
-    /// The calls, outermost-first in source order, each with its callee; the
-    /// caller lowers each alone through rule W44. Rule 14a's reading holds
-    /// exactly one; rule 67's several, none inside another's actuals.
-    pub(crate) calls: Vec<(&'a Value, String)>,
+    /// The calls, post-order (innermost-first), each with its callee and
+    /// optional synthetic arguments when it has nested calls.
+    pub(crate) calls: Vec<ScalarCallEntry<'a>>,
+    /// Maximum call nesting depth (`1` for flat/sibling calls, `>= 2` when nested).
+    pub(crate) depth: usize,
+    /// Whether the statement itself is a bare `CallExpr` (`store(&d->x, load(&s->x))`).
+    pub(crate) bare_call: bool,
     /// The statement's reads and store, each call read as an opaque scalar.
     pub(crate) plan: StatementPlan,
 }
@@ -368,7 +426,9 @@ pub(crate) const OFFSET_VECTORS: &[(OffsetOperand, bool, bool)] = &[
 ];
 
 impl StatementIndex {
-    /// Rule 14a: `node`'s one call and the statement read with it opaque.
+    /// Rule 14a (amended by rule 67 and card AG1-TWO-BORROWED-CALLS): bounded
+    /// multiple and nested `Borrowed`-only, `None`-result calls in a scalar
+    /// statement or bare nested-call statement, ordered innermost-first.
     pub(crate) fn scalar_call_statement<'a>(
         &'a self,
         node: &'a Value,
@@ -376,25 +436,98 @@ impl StatementIndex {
         decisions: Option<&'a crate::consultation_decisions::Decisions>,
     ) -> Option<ScalarCallReading<'a>> {
         let mut found = Vec::new();
-        calls(node, &mut found);
-        if found.is_empty() || !siblings_only(&found) {
+        let mut depth = 0usize;
+        calls_post_order(node, 0, &mut depth, &mut found);
+        let bare_call = kind(node) == "CallExpr";
+        if found.is_empty()
+            || found.len() > MAX_SCALAR_CALLS
+            || depth > MAX_CALL_DEPTH
+            || (bare_call && found.len() < 2)
+        {
             return None;
         }
-        let calls = found
-            .iter()
-            .map(|call| Some((*call, direct_callee(call)?.to_owned())))
-            .collect::<Option<Vec<_>>>()?;
         let mut reader = self.reader(never_bound).recording(decisions);
         if !scalar_statement_shape(node, &reader) {
             return None;
         }
-        reader.opaque_calls = found;
-        reader.statement(node)?;
-        let plan = reader.plan;
-        if plan.pointer_store.is_some() || plan.borrowed_destination || plan.readback.is_some() {
-            return None;
+        let mut entries = Vec::with_capacity(found.len());
+        for &(call, has_nested) in &found {
+            let callee = direct_callee(call)?.to_owned();
+            // Every call whose result is consumed by an outer call or scalar
+            // expression must have a scalar C return type.
+            if !(bare_call && std::ptr::eq(call, node)) && !reader.scalar(call) {
+                return None;
+            }
+            let (synthetic_args, arg_plans) = if has_nested {
+                let mut synth = Vec::new();
+                let mut plans = Vec::new();
+                for arg in children(call).iter().skip(1) {
+                    if !has_any_call(arg) {
+                        let toks = self.node_tokens(arg)?;
+                        let arg_line = self.node_line(arg)?;
+                        synth.push(SyntheticArg::Plain(toks, arg_line));
+                    } else {
+                        let mut inner_calls = Vec::new();
+                        calls(arg, &mut inner_calls);
+                        let mut arg_reader = self.reader(never_bound).recording(decisions);
+                        arg_reader.opaque_calls = inner_calls;
+                        if arg_reader.scalar(arg) {
+                            arg_reader.expression(arg)?;
+                            plans.push(NestedArgPlan {
+                                plan: arg_reader.plan,
+                                pointer_valued: false,
+                            });
+                        } else {
+                            let stripped = strip(arg)?;
+                            if kind(stripped) == "UnaryOperator"
+                                && stripped["opcode"].as_str() == Some("&")
+                            {
+                                arg_reader.address(stripped, true)?;
+                            } else if is_interior_offset(stripped) {
+                                read_interior_offset(&mut arg_reader, stripped, true, never_bound)?;
+                            } else {
+                                return None;
+                            }
+                            if !arg_reader.roots_admit(never_bound) {
+                                return None;
+                            }
+                            plans.push(NestedArgPlan {
+                                plan: arg_reader.plan,
+                                pointer_valued: true,
+                            });
+                        }
+                        synth.push(SyntheticArg::Placeholder);
+                    }
+                }
+                (Some(synth), plans)
+            } else {
+                (None, Vec::new())
+            };
+            entries.push(ScalarCallEntry {
+                node: call,
+                callee,
+                synthetic_args,
+                arg_plans,
+            });
         }
-        Some(ScalarCallReading { calls, plan })
+        let plan = if bare_call {
+            reader.plan
+        } else {
+            reader.opaque_calls = found.iter().map(|(call, _)| *call).collect();
+            reader.statement(node)?;
+            let plan = reader.plan;
+            if plan.pointer_store.is_some() || plan.borrowed_destination || plan.readback.is_some()
+            {
+                return None;
+            }
+            plan
+        };
+        Some(ScalarCallReading {
+            calls: entries,
+            depth,
+            bare_call,
+            plan,
+        })
     }
 
     /// Rule 14b: a pointer local given an interior pointer of a path whose
@@ -516,8 +649,48 @@ pub(crate) const SCALAR_CALL_VECTORS: &[(usize, bool, bool, bool)] = &[
 ];
 
 /// Rules 14a and 67's decision on the table's terms.
+#[allow(dead_code)]
 pub(crate) fn scalar_call_admitted(calls: usize, none_result: bool, all_borrowed: bool) -> bool {
     calls >= 1 && none_result && all_borrowed
+}
+
+/// Card AG1-TWO-BORROWED-CALLS: bounded multiple and nested call decision
+/// mirrored in `QCore.ResidualAccessReadings.nestedScalarCallVectors`.
+#[cfg(test)]
+pub(crate) const NESTED_SCALAR_CALL_VECTORS: &[(usize, usize, bool, bool, bool, bool, bool)] = &[
+    (1, 1, false, true, true, true, true),
+    (0, 0, false, true, true, true, false),
+    (2, 1, false, true, true, true, true),
+    (2, 2, false, true, true, true, true),
+    (2, 2, true, true, true, true, true),
+    (1, 1, true, true, true, true, false),
+    (16, 8, false, true, true, true, true),
+    (17, 1, false, true, true, true, false),
+    (2, 9, false, true, true, true, false),
+    (2, 2, false, false, true, true, false),
+    (2, 2, false, true, false, true, false),
+    (2, 2, false, true, true, false, false),
+    (2, 2, true, false, true, true, false),
+    (2, 2, true, true, false, true, false),
+    (2, 2, true, true, true, false, false),
+];
+
+/// Card AG1-TWO-BORROWED-CALLS: bounded decision for multiple and nested
+/// `Borrowed`-only, `None`-result, custody-neutral calls.
+pub(crate) fn nested_scalar_call_admitted(
+    calls: usize,
+    depth: usize,
+    bare_call: bool,
+    none_result: bool,
+    all_borrowed: bool,
+    custody_neutral: bool,
+) -> bool {
+    (1..=MAX_SCALAR_CALLS).contains(&calls)
+        && depth <= MAX_CALL_DEPTH
+        && (!bare_call || calls >= 2)
+        && none_result
+        && all_borrowed
+        && custody_neutral
 }
 
 #[cfg(test)]
@@ -540,6 +713,14 @@ mod tests {
                 *admitted
             );
         }
+        for &(calls, depth, bare, none_result, borrowed, neutral, admitted) in
+            NESTED_SCALAR_CALL_VECTORS
+        {
+            assert_eq!(
+                nested_scalar_call_admitted(calls, depth, bare, none_result, borrowed, neutral),
+                admitted
+            );
+        }
     }
 
     fn with_node<T>(
@@ -560,7 +741,7 @@ mod tests {
         body(&index, node)
     }
 
-    const S: &str = "struct V { char *base; long len; }; struct S { struct V *v; long n; char *buf; long off; struct V one; long *counts; }; long g(long *p); char *h(char *p);";
+    const S: &str = "struct V { char *base; long len; }; struct S { struct V *v; long n; char *buf; long off; struct V one; long *counts; }; long g(long *p); char *h(char *p); long outer_s(long x); void store_s(long *dst, long val); long two_s(long a, long b);";
 
     #[test]
     fn rule_14a_reads_one_scalar_call_and_the_rest() {
@@ -571,7 +752,9 @@ mod tests {
                 .scalar_call_statement(node, &never_bound, None)
                 .expect("one scalar call");
             assert_eq!(reading.calls.len(), 1);
-            assert_eq!(reading.calls[0].1, "g");
+            assert_eq!(reading.calls[0].callee, "g");
+            assert_eq!(reading.depth, 1);
+            assert!(!reading.bare_call);
             assert_eq!(reading.plan.scalar.bases, ["s"]);
             assert_eq!(reading.plan.scalar.destination.as_deref(), Some("d"));
         });
@@ -583,26 +766,108 @@ mod tests {
                 .scalar_call_statement(node, &never_bound, None)
                 .expect("two sibling calls");
             assert_eq!(reading.calls.len(), 2);
+            assert_eq!(reading.depth, 1);
+            assert!(!reading.bare_call);
             assert_eq!(reading.plan.scalar.bases, ["s"]);
         });
-        // A nested call stays refused.
+        // Card AG1-TWO-BORROWED-CALLS: a nested scalar call in a subscript is
+        // read in post-order (inner first, then outer) with the outer argument's
+        // address plan preserved.
         let source = format!("{S} void f(struct S *s) {{ s->n = g(&s->counts[g(&s->n)]); }}");
         with_node(&source, "s->n = g(&s->counts[g(&s->n)])", |index, node| {
             let never_bound = |_: &str| true;
-            assert!(
-                index
-                    .scalar_call_statement(node, &never_bound, None)
-                    .is_none()
-            );
+            let reading = index
+                .scalar_call_statement(node, &never_bound, None)
+                .expect("nested scalar call in subscript");
+            assert_eq!(reading.calls.len(), 2);
+            assert_eq!(reading.depth, 2);
+            assert!(!reading.bare_call);
+            assert!(reading.calls[0].synthetic_args.is_none());
+            assert!(reading.calls[1].synthetic_args.is_some());
+            assert_eq!(reading.calls[1].arg_plans.len(), 1);
+            assert!(reading.calls[1].arg_plans[0].pointer_valued);
+            assert_eq!(reading.calls[1].arg_plans[0].plan.scalar.bases, ["s"]);
+            // Bound root in &s->counts[...] stays refused fail-closed.
+            let bound = |_: &str| false;
+            assert!(index.scalar_call_statement(node, &bound, None).is_none());
         });
-        let source = format!("{S} void f(struct S *s) {{ char *p = h(s->buf); (void)p; }}");
+        // Card AG1-TWO-BORROWED-CALLS: nested scalar call `outer_s(g(&s->n))`
+        // and bare nested call `store_s(&d->n, g(&s->n))`.
+        let source = format!(
+            "{S} void f(struct S *d, struct S *s) {{ \
+             long y = outer_s(g(&s->n)); \
+             store_s(&d->n, g(&s->n)); \
+             store_s(&d->n, s->off); \
+             long z = two_s(s->off + g(&s->n), outer_s(g(&d->n))); \
+             (void)y; (void)z; }}"
+        );
+        with_node(&source, "long y = outer_s(g(&s->n))", |index, node| {
+            let reading = index
+                .scalar_call_statement(node, &|_| true, None)
+                .expect("nested scalar decl");
+            assert_eq!(reading.calls.len(), 2);
+            assert_eq!(reading.calls[0].callee, "g");
+            assert_eq!(reading.calls[1].callee, "outer_s");
+            assert_eq!(reading.depth, 2);
+            assert!(!reading.bare_call);
+        });
+        with_node(&source, "store_s(&d->n, g(&s->n))", |index, node| {
+            let reading = index
+                .scalar_call_statement(node, &|_| true, None)
+                .expect("bare nested call statement");
+            assert_eq!(reading.calls.len(), 2);
+            assert_eq!(reading.calls[0].callee, "g");
+            assert_eq!(reading.calls[1].callee, "store_s");
+            assert_eq!(reading.depth, 2);
+            assert!(reading.bare_call);
+        });
+        // A single bare call stays refused by rule 14a (W44 owns single calls).
+        with_node(&source, "store_s(&d->n, s->off)", |index, node| {
+            assert!(index.scalar_call_statement(node, &|_| true, None).is_none());
+        });
+        // Multiple nested calls + indirect scalar expression in an outer actual.
+        with_node(
+            &source,
+            "long z = two_s(s->off + g(&s->n), outer_s(g(&d->n)))",
+            |index, node| {
+                let reading = index
+                    .scalar_call_statement(node, &|_| true, None)
+                    .expect("multi-nested call");
+                assert_eq!(reading.calls.len(), 4);
+                assert_eq!(reading.depth, 3);
+                assert_eq!(
+                    reading
+                        .calls
+                        .iter()
+                        .map(|c| c.callee.as_str())
+                        .collect::<Vec<_>>(),
+                    ["g", "g", "outer_s", "two_s"]
+                );
+                // The first actual `s->off + g(&s->n)` kept its read of `s`.
+                assert_eq!(reading.calls[3].arg_plans[0].plan.scalar.bases, ["s"]);
+            },
+        );
+        // Negative fail-closed controls: pointer destination, pointer-returning
+        // inner call, indirect callee (function pointer), and over-bound depth.
+        let source = format!(
+            "{S} void f(struct S *s, long (*fp)(long *)) {{ \
+             char *p = h(s->buf); \
+             long y = outer_s((long)h(s->buf)); \
+             long w = fp(&s->n); \
+             (void)p; (void)y; (void)w; }}"
+        );
         with_node(&source, "char *p = h(s->buf)", |index, node| {
-            let never_bound = |_: &str| true;
-            assert!(
-                index
-                    .scalar_call_statement(node, &never_bound, None)
-                    .is_none()
-            );
+            assert!(index.scalar_call_statement(node, &|_| true, None).is_none());
+        });
+        with_node(
+            &source,
+            "long y = outer_s((long)h(s->buf))",
+            |index, node| {
+                assert!(index.scalar_call_statement(node, &|_| true, None).is_none());
+            },
+        );
+        with_node(&source, "long w = fp(&s->n)", |index, node| {
+            assert!(index.scalar_call_statement(node, &|_| true, None).is_none());
         });
     }
 
