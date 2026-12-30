@@ -48,7 +48,12 @@ use qcore_c_gateway::legacy_c::{
     ResourceContracts, analyze_legacy_c_translation_unit,
     counted_users::{ClauseRecord, ClauseVerdict},
 };
-use qcore_contract::contract_loader::load_resource_contract_sources;
+use qcore_contract::contract_inclusion::{
+    ContractLoadPath, PublishedContractCrate, derive_contract_namespace,
+};
+use qcore_contract::contract_loader::{
+    PublishedModuleRef, load_resource_contract_selection, load_resource_contract_sources,
+};
 
 const CONTRACTS: &str = r#"module contract;
 
@@ -272,9 +277,15 @@ fn record(source: &str, summary: &LegacyProgramSummary) {
 /// hashed only, never analysed off LP64. llp64-scan: allow
 const LP64_SIZE_T_DECLARATION: &str = "typedef unsigned long size_t;\n";
 
-/// `source` with the host's `size_t` declaration in its LP64 spelling.
+/// The LP64 spelling of the host `ssize_t` declaration the fixtures carry,
+/// hashed only, never analysed off LP64. llp64-scan: allow
+const LP64_SSIZE_T_DECLARATION: &str = "typedef long ssize_t;\n";
+
+/// `source` with the host's `size_t` and `ssize_t` declarations in their LP64
+/// spellings.
 fn lp64_locked_text(source: &str) -> String {
     locked_text_under(source, host_abi::size_t_declaration!())
+        .replace(host_abi::ssize_t_declaration!(), LP64_SSIZE_T_DECLARATION)
 }
 
 /// `source`, whose `size_t` is declared as `declaration`, with that line in
@@ -1399,6 +1410,841 @@ void violating_caller(struct flb_metrics *metrics)
     }
 }
 
+/// Card FB-RETRY-CONTRACT-FIXTURES: fixtures loading the production `.qv`
+/// texts via `include_str!` for all 15 retry-lifecycle contracts in force
+/// that had no test coverage in `FB-RETRY-LIFECYCLE-CONTRACTS`' census:
+/// `cfl_time_now`, `cmt_destroy`, `flb_input_chunk_destroy`,
+/// `flb_input_chunk_destroy_direct_routes`, `flb_input_chunk_get_real_size`,
+/// `flb_output_flush_id_get`, `flb_output_thread_pool_flush`,
+/// `flb_sds_create_len`, `flb_strdup`, `flb_task_retry_count`,
+/// `flb_task_retry_destroy`, `flb_task_running_count`,
+/// `flb_task_set_route_status`, `flb_task_users_dec`, `flb_task_users_inc`.
+///
+/// Each declaration has both a positive conforming body (with a caller) and a
+/// negative violating body (fail-closed). `Safe` is for the synthetic shape
+/// under the declarations, never a statement about Fluent Bit.
+mod retry_census_contracts {
+    use super::*;
+
+    const LIBC_MEMORY: &str =
+        include_str!("../../../providers/quirin-provider-libc/contracts/libc/memory.qv");
+    const LIBC_STRING: &str =
+        include_str!("../../../providers/quirin-provider-libc/contracts/libc/string.qv");
+    const MONKEY_INTRUSIVE_LIST: &str = include_str!(
+        "../../../providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv"
+    );
+    const CFL_TIME: &str =
+        include_str!("../../../providers/quirin-provider-cfl/contracts/cfl/time.qv");
+    const CMT_CONTEXT_LIFETIME: &str = include_str!(
+        "../../../providers/quirin-provider-cmetrics/contracts/cmetrics/context_lifetime.qv"
+    );
+    const FB_INPUT_CHUNK_DESTROY: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_chunk_destroy.qv"
+    );
+    const FB_INPUT_CHUNK_DESTROY_DIRECT_ROUTES: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_chunk_destroy_direct_routes.qv"
+    );
+    const FB_INPUT_CHUNK_SIZES: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/input_chunk_sizes.qv"
+    );
+    const FB_OUTPUT_FLUSH_ID: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/output_flush_id.qv"
+    );
+    const FB_OUTPUT_THREAD: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_output_thread.qv"
+    );
+    const FB_RESOURCE_MEMORY: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/resource_memory.qv"
+    );
+    const FB_RESOURCE_STRING: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/resource_string.qv"
+    );
+    const FB_TASK_ROUTE_QUERIES: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/task_route_queries.qv"
+    );
+    const FB_TASK_USERS: &str = include_str!(
+        "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/task_users.qv"
+    );
+
+    /// Synthetic helper declarations used only inside the positive shapes of
+    /// `flb_output_thread_pool_flush` (queue handoff) and `flb_task_users_dec`
+    /// (the release-check branch when `release_check != 0`).
+    const HELPERS: &str = r#"module contract;
+
+extern fn dispatch_queue_push(dispatch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_consumed(dispatch, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_users_release(task: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_user_release_check(task, users);
+    ensures normal resource_return_none();
+};
+"#;
+
+    // Host-model `size_t`/`ssize_t` declarations (this route's lexical ABI
+    // reader does not expand `__SIZE_TYPE__` / `__PTRDIFF_TYPE__`) plus
+    // 64-bit `uint64_t` (`unsigned long long` on both LP64 and LLP64).
+    const SHAPES: &str = concat!(
+        host_abi::size_t_declaration!(),
+        host_abi::ssize_t_declaration!(),
+        "typedef unsigned long long uint64_t;\n",
+        r#"
+struct mk_list { struct mk_list *prev, *next; };
+struct cmt { int count; };
+struct flb_chunk_direct_route { int id; };
+struct flb_input_chunk { struct mk_list _head; ssize_t real_size; };
+struct flb_chunk_owner { struct mk_list chunks; };
+struct flb_output_instance { int flush_id; };
+struct flb_output_dispatch { int ready; struct mk_list _head; };
+struct flb_task { int users; int retries_count; int route_status; struct mk_list retries; };
+struct flb_task_retry { struct flb_task *parent; struct mk_list _head; };
+struct flb_config { int running; };
+
+void *calloc(size_t nmemb, size_t size);
+void free(void *ptr);
+char *strdup(const char *s);
+void *flb_malloc(size_t size);
+void *flb_calloc(size_t nmemb, size_t size);
+void flb_free(void *ptr);
+void flb_sds_destroy(char *ptr);
+void mk_list_add(struct mk_list *_new, struct mk_list *head);
+void mk_list_del(struct mk_list *entry);
+void dispatch_queue_push(struct flb_output_dispatch *dispatch);
+void flb_task_users_release(struct flb_task *task);
+"#
+    );
+
+    fn krate(
+        name: &str,
+        dependencies: &[&str],
+        modules: &[(&str, &str)],
+    ) -> PublishedContractCrate {
+        let map: BTreeMap<String, String> = modules
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        let published = map.keys().cloned().collect();
+        PublishedContractCrate {
+            name: name.to_owned(),
+            namespace: derive_contract_namespace(name).expect("provider crate name derives"),
+            version: "0.1.0".to_owned(),
+            dependencies: dependencies.iter().map(|d| (*d).to_owned()).collect(),
+            modules: map,
+            published,
+        }
+    }
+
+    fn contracts() -> ResourceContracts {
+        let load_path = ContractLoadPath::new(vec![
+            krate(
+                "quirin-provider-libc",
+                &[],
+                &[
+                    ("libc/memory.qv", LIBC_MEMORY),
+                    ("libc/string.qv", LIBC_STRING),
+                ],
+            ),
+            krate(
+                "qcore-provider-libevent",
+                &[],
+                &[("monkey/intrusive_list.qv", MONKEY_INTRUSIVE_LIST)],
+            ),
+            krate("quirin-provider-cfl", &[], &[("cfl/time.qv", CFL_TIME)]),
+            krate(
+                "quirin-provider-cmetrics",
+                &[],
+                &[("cmetrics/context_lifetime.qv", CMT_CONTEXT_LIFETIME)],
+            ),
+            krate(
+                "quirin-provider-fluent-bit",
+                &["quirin-provider-libc"],
+                &[
+                    ("fluent_bit/input_chunk_destroy.qv", FB_INPUT_CHUNK_DESTROY),
+                    (
+                        "fluent_bit/input_chunk_destroy_direct_routes.qv",
+                        FB_INPUT_CHUNK_DESTROY_DIRECT_ROUTES,
+                    ),
+                    ("fluent_bit/input_chunk_sizes.qv", FB_INPUT_CHUNK_SIZES),
+                    ("fluent_bit/output_flush_id.qv", FB_OUTPUT_FLUSH_ID),
+                    ("fluent_bit/flb_output_thread.qv", FB_OUTPUT_THREAD),
+                    ("fluent_bit/resource_memory.qv", FB_RESOURCE_MEMORY),
+                    ("fluent_bit/resource_string.qv", FB_RESOURCE_STRING),
+                    ("fluent_bit/task_route_queries.qv", FB_TASK_ROUTE_QUERIES),
+                    ("fluent_bit/task_users.qv", FB_TASK_USERS),
+                ],
+            ),
+        ])
+        .expect("the production census load path is valid");
+
+        load_resource_contract_selection(
+            &load_path,
+            BTreeMap::from([("retry_census_helpers.qv".to_owned(), HELPERS.to_owned())]),
+            &[
+                PublishedModuleRef::new("quirin-provider-libc", "libc/memory.qv"),
+                PublishedModuleRef::new("quirin-provider-libc", "libc/string.qv"),
+                PublishedModuleRef::new("qcore-provider-libevent", "monkey/intrusive_list.qv"),
+                PublishedModuleRef::new("quirin-provider-cfl", "cfl/time.qv"),
+                PublishedModuleRef::new("quirin-provider-cmetrics", "cmetrics/context_lifetime.qv"),
+                PublishedModuleRef::new(
+                    "quirin-provider-fluent-bit",
+                    "fluent_bit/input_chunk_destroy.qv",
+                ),
+                PublishedModuleRef::new(
+                    "quirin-provider-fluent-bit",
+                    "fluent_bit/input_chunk_destroy_direct_routes.qv",
+                ),
+                PublishedModuleRef::new(
+                    "quirin-provider-fluent-bit",
+                    "fluent_bit/input_chunk_sizes.qv",
+                ),
+                PublishedModuleRef::new(
+                    "quirin-provider-fluent-bit",
+                    "fluent_bit/output_flush_id.qv",
+                ),
+                PublishedModuleRef::new(
+                    "quirin-provider-fluent-bit",
+                    "fluent_bit/flb_output_thread.qv",
+                ),
+                PublishedModuleRef::new(
+                    "quirin-provider-fluent-bit",
+                    "fluent_bit/resource_memory.qv",
+                ),
+                PublishedModuleRef::new(
+                    "quirin-provider-fluent-bit",
+                    "fluent_bit/resource_string.qv",
+                ),
+                PublishedModuleRef::new(
+                    "quirin-provider-fluent-bit",
+                    "fluent_bit/task_route_queries.qv",
+                ),
+                PublishedModuleRef::new("quirin-provider-fluent-bit", "fluent_bit/task_users.qv"),
+            ],
+        )
+        .expect("all 15 census production modules load")
+    }
+
+    fn analyse(body: &str, entry: &str) -> LegacyProgramSummary {
+        let source = format!("{SHAPES}\n{body}");
+        let summary = analyze_legacy_c_translation_unit(&source, entry, &contracts())
+            .expect("the census shape analyses");
+        record(&source, &summary);
+        summary
+    }
+
+    /// The census production modules, for the suite's verdict-lock digest.
+    pub(super) fn contract_sources() -> [(&'static str, &'static str); 15] {
+        [
+            ("libc/memory.qv", LIBC_MEMORY),
+            ("libc/string.qv", LIBC_STRING),
+            ("monkey/intrusive_list.qv", MONKEY_INTRUSIVE_LIST),
+            ("cfl/time.qv", CFL_TIME),
+            ("cmetrics/context_lifetime.qv", CMT_CONTEXT_LIFETIME),
+            ("fluent_bit/input_chunk_destroy.qv", FB_INPUT_CHUNK_DESTROY),
+            (
+                "fluent_bit/input_chunk_destroy_direct_routes.qv",
+                FB_INPUT_CHUNK_DESTROY_DIRECT_ROUTES,
+            ),
+            ("fluent_bit/input_chunk_sizes.qv", FB_INPUT_CHUNK_SIZES),
+            ("fluent_bit/output_flush_id.qv", FB_OUTPUT_FLUSH_ID),
+            ("fluent_bit/flb_output_thread.qv", FB_OUTPUT_THREAD),
+            ("fluent_bit/resource_memory.qv", FB_RESOURCE_MEMORY),
+            ("fluent_bit/resource_string.qv", FB_RESOURCE_STRING),
+            ("fluent_bit/task_route_queries.qv", FB_TASK_ROUTE_QUERIES),
+            ("fluent_bit/task_users.qv", FB_TASK_USERS),
+            ("retry_census_helpers.qv", HELPERS),
+        ]
+    }
+
+    // 1–2. `cfl_time_now` (`cfl/time.qv`) and `cmt_destroy` (`cmetrics/context_lifetime.qv`).
+    #[test]
+    pub(super) fn cfl_time_now_and_cmt_destroy_hold_on_their_shapes_and_callers_resolve() {
+        let summary = analyse(
+            r#"
+uint64_t cfl_time_now()
+{
+    uint64_t sec = 42;
+    uint64_t nsec = 7;
+    return sec * 1000000000ULL + nsec;
+}
+
+void cmt_destroy(struct cmt *cmt)
+{
+    cmt->count = 0;
+    free(cmt);
+}
+
+uint64_t cfl_cmt_caller(void)
+{
+    struct cmt *cmt;
+    uint64_t now;
+    now = cfl_time_now();
+    cmt = calloc(1, sizeof(struct cmt));
+    if (!cmt) {
+        return now;
+    }
+    cmt_destroy(cmt);
+    return now;
+}
+"#,
+            "cfl_cmt_caller",
+        );
+        for name in ["cfl_time_now", "cmt_destroy", "cfl_cmt_caller"] {
+            let row = function(&summary, name);
+            assert_eq!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+            assert!(row.diagnostics.is_empty(), "{name}: {:?}", kinds(row));
+        }
+    }
+
+    #[test]
+    pub(super) fn cfl_time_now_and_cmt_destroy_violating_bodies_are_refused() {
+        let summary = analyse(
+            r#"
+uint64_t cfl_time_now()
+{
+    void *leaked = flb_malloc(8);
+    (void) leaked;
+    return 0;
+}
+
+void cmt_destroy(struct cmt *cmt)
+{
+    cmt->count = 0;
+}
+
+int cfl_cmt_violating_caller(void)
+{
+    struct cmt *cmt;
+    (void) cfl_time_now();
+    cmt = calloc(1, sizeof(struct cmt));
+    if (!cmt) {
+        return -1;
+    }
+    cmt_destroy(cmt);
+    return 0;
+}
+"#,
+            "cfl_cmt_violating_caller",
+        );
+        for name in ["cfl_time_now", "cmt_destroy", "cfl_cmt_violating_caller"] {
+            let row = function(&summary, name);
+            assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+        }
+    }
+
+    // 3–5. `flb_input_chunk_destroy` (`input_chunk_destroy.qv`),
+    // `flb_input_chunk_destroy_direct_routes` (`input_chunk_destroy_direct_routes.qv`),
+    // `flb_input_chunk_get_real_size` (`input_chunk_sizes.qv`).
+    #[test]
+    pub(super) fn input_chunk_contracts_hold_on_their_shapes_and_caller_resolves() {
+        let summary = analyse(
+            r#"
+int flb_input_chunk_destroy(struct flb_input_chunk *ic, int del)
+{
+    (void) del;
+    mk_list_del(&ic->_head);
+    flb_free(ic);
+    return 0;
+}
+
+void flb_input_chunk_destroy_direct_routes(struct flb_chunk_direct_route *routes, int route_count)
+{
+    (void) route_count;
+    if (!routes) {
+        return;
+    }
+    flb_free(routes);
+}
+
+ssize_t flb_input_chunk_get_real_size(struct flb_input_chunk *ic)
+{
+    return ic->real_size;
+}
+
+ssize_t input_chunk_caller(struct flb_chunk_owner *owner)
+{
+    struct flb_input_chunk *ic;
+    struct flb_chunk_direct_route *routes;
+    ssize_t sz;
+    routes = flb_calloc(1, sizeof(struct flb_chunk_direct_route));
+    flb_input_chunk_destroy_direct_routes(routes, 1);
+    ic = flb_calloc(1, sizeof(struct flb_input_chunk));
+    if (!ic) {
+        return -1;
+    }
+    mk_list_add(&ic->_head, &owner->chunks);
+    sz = flb_input_chunk_get_real_size(ic);
+    flb_input_chunk_destroy(ic, 0);
+    return sz;
+}
+"#,
+            "input_chunk_caller",
+        );
+        for name in [
+            "flb_input_chunk_destroy",
+            "flb_input_chunk_destroy_direct_routes",
+            "flb_input_chunk_get_real_size",
+            "input_chunk_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_eq!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+            assert!(row.diagnostics.is_empty(), "{name}: {:?}", kinds(row));
+        }
+    }
+
+    #[test]
+    pub(super) fn input_chunk_contracts_violating_bodies_are_refused() {
+        let summary = analyse(
+            r#"
+int flb_input_chunk_destroy(struct flb_input_chunk *ic, int del)
+{
+    (void) del;
+    mk_list_del(&ic->_head);
+    return 0;
+}
+
+void flb_input_chunk_destroy_direct_routes(struct flb_chunk_direct_route *routes, int route_count)
+{
+    (void) routes;
+    (void) route_count;
+}
+
+ssize_t flb_input_chunk_get_real_size(struct flb_input_chunk *ic)
+{
+    flb_free(ic);
+    return 0;
+}
+
+int input_chunk_violating_caller(struct flb_chunk_owner *owner)
+{
+    struct flb_input_chunk *ic;
+    struct flb_chunk_direct_route *routes;
+    routes = flb_calloc(1, sizeof(struct flb_chunk_direct_route));
+    flb_input_chunk_destroy_direct_routes(routes, 1);
+    ic = flb_calloc(1, sizeof(struct flb_input_chunk));
+    if (!ic) {
+        return -1;
+    }
+    mk_list_add(&ic->_head, &owner->chunks);
+    (void) flb_input_chunk_get_real_size(ic);
+    flb_input_chunk_destroy(ic, 0);
+    return 0;
+}
+"#,
+            "input_chunk_violating_caller",
+        );
+        for name in [
+            "flb_input_chunk_destroy",
+            "flb_input_chunk_destroy_direct_routes",
+            "flb_input_chunk_get_real_size",
+            "input_chunk_violating_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+        }
+    }
+
+    // 6–7. `flb_sds_create_len` (`resource_memory.qv`) and `flb_strdup` (`resource_string.qv`).
+    #[test]
+    pub(super) fn string_allocator_contracts_hold_on_their_shapes_and_caller_resolves() {
+        let summary = analyse(
+            r#"
+char *flb_sds_create_len(const char *str, int len)
+{
+    (void) str;
+    (void) len;
+    return flb_malloc(16);
+}
+
+char *flb_strdup(const char *s)
+{
+    return strdup(s);
+}
+
+void string_allocator_caller(const char *src)
+{
+    char *sds;
+    char *dup;
+    sds = flb_sds_create_len(src, 4);
+    flb_sds_destroy(sds);
+    dup = flb_strdup(src);
+    flb_free(dup);
+}
+"#,
+            "string_allocator_caller",
+        );
+        for name in [
+            "flb_sds_create_len",
+            "flb_strdup",
+            "string_allocator_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_eq!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+            assert!(row.diagnostics.is_empty(), "{name}: {:?}", kinds(row));
+        }
+    }
+
+    #[test]
+    pub(super) fn string_allocator_contracts_violating_bodies_are_refused() {
+        let summary = analyse(
+            r#"
+char *flb_sds_create_len(const char *str, int len)
+{
+    (void) len;
+    return (char *) str;
+}
+
+char *flb_strdup(const char *s)
+{
+    flb_free((void *) s);
+    return 0;
+}
+
+void string_allocator_violating_caller(const char *src)
+{
+    char *sds;
+    char *dup;
+    sds = flb_sds_create_len(src, 4);
+    flb_sds_destroy(sds);
+    dup = flb_strdup(src);
+    flb_free(dup);
+}
+"#,
+            "string_allocator_violating_caller",
+        );
+        for name in [
+            "flb_sds_create_len",
+            "flb_strdup",
+            "string_allocator_violating_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+        }
+    }
+
+    // 8–9. `flb_output_flush_id_get` (`output_flush_id.qv`) and
+    // `flb_output_thread_pool_flush` (`flb_output_thread.qv`).
+    #[test]
+    pub(super) fn output_flush_contracts_hold_on_their_shapes_and_caller_resolves() {
+        let summary = analyse(
+            r#"
+int flb_output_flush_id_get(struct flb_output_instance *ins)
+{
+    int id = ins->flush_id;
+    ins->flush_id = id + 1;
+    return id;
+}
+
+int flb_output_thread_pool_flush(struct flb_output_dispatch *dispatch)
+{
+    if (dispatch->ready == 0) {
+        return -1;
+    }
+    dispatch_queue_push(dispatch);
+    return 0;
+}
+
+int output_flush_caller(struct flb_output_instance *ins)
+{
+    struct flb_output_dispatch *dispatch;
+    int id;
+    int ret;
+    id = flb_output_flush_id_get(ins);
+    (void) id;
+    dispatch = flb_calloc(1, sizeof(struct flb_output_dispatch));
+    if (!dispatch) {
+        return -1;
+    }
+    ret = flb_output_thread_pool_flush(dispatch);
+    if (ret == -1) {
+        flb_free(dispatch);
+        return -1;
+    }
+    return 0;
+}
+"#,
+            "output_flush_caller",
+        );
+        for name in [
+            "flb_output_flush_id_get",
+            "flb_output_thread_pool_flush",
+            "output_flush_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_eq!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+            assert!(row.diagnostics.is_empty(), "{name}: {:?}", kinds(row));
+        }
+    }
+
+    #[test]
+    pub(super) fn output_flush_contracts_violating_bodies_are_refused() {
+        let summary = analyse(
+            r#"
+int flb_output_flush_id_get(struct flb_output_instance *ins)
+{
+    flb_free(ins);
+    return 0;
+}
+
+int flb_output_thread_pool_flush(struct flb_output_dispatch *dispatch)
+{
+    flb_free(dispatch);
+    return -1;
+}
+
+int output_flush_violating_caller(struct flb_output_instance *ins)
+{
+    struct flb_output_dispatch *dispatch;
+    int ret;
+    (void) flb_output_flush_id_get(ins);
+    dispatch = flb_calloc(1, sizeof(struct flb_output_dispatch));
+    if (!dispatch) {
+        return -1;
+    }
+    ret = flb_output_thread_pool_flush(dispatch);
+    if (ret == -1) {
+        flb_free(dispatch);
+        return -1;
+    }
+    return 0;
+}
+"#,
+            "output_flush_violating_caller",
+        );
+        for name in [
+            "flb_output_flush_id_get",
+            "flb_output_thread_pool_flush",
+            "output_flush_violating_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+        }
+    }
+
+    // 10–12. `flb_task_retry_count`, `flb_task_running_count`,
+    // `flb_task_set_route_status` (`task_route_queries.qv`).
+    #[test]
+    pub(super) fn task_route_query_contracts_hold_on_their_shapes_and_caller_resolves() {
+        let summary = analyse(
+            r#"
+int flb_task_retry_count(struct flb_task *task, void *data)
+{
+    (void) data;
+    return task->retries_count;
+}
+
+int flb_task_running_count(struct flb_config *config)
+{
+    return config->running;
+}
+
+void flb_task_set_route_status(struct flb_task *task,
+                               struct flb_output_instance *o_ins,
+                               int new_status)
+{
+    (void) o_ins;
+    task->route_status = new_status;
+}
+
+int task_route_query_caller(struct flb_config *config,
+                            struct flb_task *task,
+                            struct flb_output_instance *o_ins)
+{
+    int retries = flb_task_retry_count(task, o_ins);
+    int running = flb_task_running_count(config);
+    flb_task_set_route_status(task, o_ins, 1);
+    return retries + running;
+}
+"#,
+            "task_route_query_caller",
+        );
+        for name in [
+            "flb_task_retry_count",
+            "flb_task_running_count",
+            "flb_task_set_route_status",
+            "task_route_query_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_eq!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+            assert!(row.diagnostics.is_empty(), "{name}: {:?}", kinds(row));
+        }
+    }
+
+    #[test]
+    pub(super) fn task_route_query_contracts_violating_bodies_are_refused() {
+        let summary = analyse(
+            r#"
+int flb_task_retry_count(struct flb_task *task, void *data)
+{
+    (void) data;
+    flb_free(task);
+    return 0;
+}
+
+int flb_task_running_count(struct flb_config *config)
+{
+    flb_free(config);
+    return 0;
+}
+
+void flb_task_set_route_status(struct flb_task *task,
+                               struct flb_output_instance *o_ins,
+                               int new_status)
+{
+    (void) task;
+    (void) new_status;
+    flb_free(o_ins);
+}
+
+int task_route_query_violating_caller(struct flb_config *config,
+                                      struct flb_task *task,
+                                      struct flb_output_instance *o_ins)
+{
+    int retries = flb_task_retry_count(task, o_ins);
+    int running = flb_task_running_count(config);
+    flb_task_set_route_status(task, o_ins, 1);
+    return retries + running;
+}
+"#,
+            "task_route_query_violating_caller",
+        );
+        for name in [
+            "flb_task_retry_count",
+            "flb_task_running_count",
+            "flb_task_set_route_status",
+            "task_route_query_violating_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+        }
+    }
+
+    // 13–15. `flb_task_users_inc`, `flb_task_users_dec`,
+    // `flb_task_retry_destroy` (`task_users.qv`).
+    #[test]
+    pub(super) fn task_users_and_retry_destroy_hold_on_their_shapes_and_caller_resolves() {
+        let summary = analyse(
+            r#"
+static inline void flb_task_users_inc(struct flb_task *task)
+{
+    task->users++;
+}
+
+static inline void flb_task_users_dec(struct flb_task *task, int release_check)
+{
+    task->users--;
+    if (release_check == 1) {
+        flb_task_users_release(task);
+    }
+}
+
+void flb_task_retry_destroy(struct flb_task_retry *retry)
+{
+    mk_list_del(&retry->_head);
+    flb_free(retry);
+}
+
+int task_users_retry_caller(struct flb_task *task)
+{
+    struct flb_task_retry *retry;
+    flb_task_users_inc(task);
+    retry = flb_calloc(1, sizeof(struct flb_task_retry));
+    if (!retry) {
+        flb_task_users_dec(task, 0);
+        return -1;
+    }
+    mk_list_add(&retry->_head, &task->retries);
+    flb_task_retry_destroy(retry);
+    flb_task_users_dec(task, 0);
+    return 0;
+}
+"#,
+            "task_users_retry_caller",
+        );
+        for name in [
+            "flb_task_users_inc",
+            "flb_task_users_dec",
+            "flb_task_retry_destroy",
+            "task_users_retry_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_eq!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+            assert!(row.diagnostics.is_empty(), "{name}: {:?}", kinds(row));
+        }
+        let inc = function(&summary, "flb_task_users_inc");
+        assert!(
+            verdicts(inc).contains(&(
+                "resource_user_added(task, users)".to_owned(),
+                ClauseVerdict::Held
+            )),
+            "{:?}",
+            verdicts(inc)
+        );
+        let dec = function(&summary, "flb_task_users_dec");
+        assert!(
+            verdicts(dec).contains(&(
+                "resource_user_dropped(task, users)".to_owned(),
+                ClauseVerdict::Held
+            )),
+            "{:?}",
+            verdicts(dec)
+        );
+    }
+
+    #[test]
+    pub(super) fn task_users_and_retry_destroy_violating_bodies_are_refused() {
+        let summary = analyse(
+            r#"
+static inline void flb_task_users_inc(struct flb_task *task)
+{
+    task->users--;
+}
+
+static inline void flb_task_users_dec(struct flb_task *task, int release_check)
+{
+    (void) release_check;
+    task->users++;
+}
+
+void flb_task_retry_destroy(struct flb_task_retry *retry)
+{
+    mk_list_del(&retry->_head);
+}
+
+int task_users_retry_violating_caller(struct flb_task *task)
+{
+    struct flb_task_retry *retry;
+    flb_task_users_inc(task);
+    retry = flb_calloc(1, sizeof(struct flb_task_retry));
+    if (!retry) {
+        flb_task_users_dec(task, 0);
+        return -1;
+    }
+    mk_list_add(&retry->_head, &task->retries);
+    flb_task_retry_destroy(retry);
+    flb_task_users_dec(task, 0);
+    return 0;
+}
+"#,
+            "task_users_retry_violating_caller",
+        );
+        for name in [
+            "flb_task_users_inc",
+            "flb_task_users_dec",
+            "flb_task_retry_destroy",
+            "task_users_retry_violating_caller",
+        ] {
+            let row = function(&summary, name);
+            assert_ne!(row.status, AnalysisStatus::Safe, "{name}: {:?}", kinds(row));
+        }
+    }
+}
+
 /// Card FQ-67 (`BORROWED-RESULT-SUMMARY-CONFLICT`) moved one pinned row of this
 /// suite (`flb_output_name`'s own row, `Unknown` -> `Safe`), so the suite is
 /// migrated to a verdict lock (docs/agents/validation.md#gateway-verdict-locks):
@@ -1408,11 +2254,12 @@ void violating_caller(struct flb_metrics *metrics)
 fn verdict_lock_matches() {
     let mut sources = vec![("retry_lifetime.qcore", CONTRACTS)];
     sources.extend(retry_lifecycle_contracts::contract_sources());
+    sources.extend(retry_census_contracts::contract_sources());
     let contracts_sha = verdict_lock::canonical_contracts_sha256(&sources);
     let session = verdict_lock::replay_suite(
         "retry_lifetime",
         "per-test",
-        "retry_lifetime+retry_lifecycle",
+        "retry_lifetime+retry_lifecycle+retry_census",
         &contracts_sha,
         &[
             ("a_publication_into_a_callers_list_discharges_the_object", a_publication_into_a_callers_list_discharges_the_object as fn()),
@@ -1443,6 +2290,18 @@ fn verdict_lock_matches() {
             ("retry_lifecycle_contracts::a_name_accessor_returning_a_fresh_allocation_is_not_read_as_borrowed", retry_lifecycle_contracts::a_name_accessor_returning_a_fresh_allocation_is_not_read_as_borrowed as fn()),
             ("retry_lifecycle_contracts::the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves", retry_lifecycle_contracts::the_outside_bodies_hold_on_their_shapes_and_their_caller_resolves as fn()),
             ("retry_lifecycle_contracts::outside_bodies_that_violate_their_clauses_are_refused", retry_lifecycle_contracts::outside_bodies_that_violate_their_clauses_are_refused as fn()),
+            ("retry_census_contracts::cfl_time_now_and_cmt_destroy_hold_on_their_shapes_and_callers_resolve", retry_census_contracts::cfl_time_now_and_cmt_destroy_hold_on_their_shapes_and_callers_resolve as fn()),
+            ("retry_census_contracts::cfl_time_now_and_cmt_destroy_violating_bodies_are_refused", retry_census_contracts::cfl_time_now_and_cmt_destroy_violating_bodies_are_refused as fn()),
+            ("retry_census_contracts::input_chunk_contracts_hold_on_their_shapes_and_caller_resolves", retry_census_contracts::input_chunk_contracts_hold_on_their_shapes_and_caller_resolves as fn()),
+            ("retry_census_contracts::input_chunk_contracts_violating_bodies_are_refused", retry_census_contracts::input_chunk_contracts_violating_bodies_are_refused as fn()),
+            ("retry_census_contracts::string_allocator_contracts_hold_on_their_shapes_and_caller_resolves", retry_census_contracts::string_allocator_contracts_hold_on_their_shapes_and_caller_resolves as fn()),
+            ("retry_census_contracts::string_allocator_contracts_violating_bodies_are_refused", retry_census_contracts::string_allocator_contracts_violating_bodies_are_refused as fn()),
+            ("retry_census_contracts::output_flush_contracts_hold_on_their_shapes_and_caller_resolves", retry_census_contracts::output_flush_contracts_hold_on_their_shapes_and_caller_resolves as fn()),
+            ("retry_census_contracts::output_flush_contracts_violating_bodies_are_refused", retry_census_contracts::output_flush_contracts_violating_bodies_are_refused as fn()),
+            ("retry_census_contracts::task_route_query_contracts_hold_on_their_shapes_and_caller_resolves", retry_census_contracts::task_route_query_contracts_hold_on_their_shapes_and_caller_resolves as fn()),
+            ("retry_census_contracts::task_route_query_contracts_violating_bodies_are_refused", retry_census_contracts::task_route_query_contracts_violating_bodies_are_refused as fn()),
+            ("retry_census_contracts::task_users_and_retry_destroy_hold_on_their_shapes_and_caller_resolves", retry_census_contracts::task_users_and_retry_destroy_hold_on_their_shapes_and_caller_resolves as fn()),
+            ("retry_census_contracts::task_users_and_retry_destroy_violating_bodies_are_refused", retry_census_contracts::task_users_and_retry_destroy_violating_bodies_are_refused as fn()),
         ],
     );
     assert!(session.len() > 0);

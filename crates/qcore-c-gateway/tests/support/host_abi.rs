@@ -36,4 +36,26 @@ macro_rules! size_t_declaration {
     };
 }
 
+#[cfg(all(windows, target_pointer_width = "64"))]
+macro_rules! ssize_t_declaration {
+    () => {
+        "typedef long long ssize_t;\n"
+    };
+}
+
+#[cfg(all(not(windows), target_pointer_width = "64"))]
+macro_rules! ssize_t_declaration {
+    () => {
+        "typedef long ssize_t;\n" // llp64-scan: allow
+    };
+}
+
+#[cfg(target_pointer_width = "32")]
+macro_rules! ssize_t_declaration {
+    () => {
+        "typedef int ssize_t;\n"
+    };
+}
+
 pub(crate) use size_t_declaration;
+pub(crate) use ssize_t_declaration;
