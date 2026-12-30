@@ -196,6 +196,98 @@ theorem a_slot_value_is_a_candidate_or_inert (M : Model)
   · exact Or.inl hc
   · exact Or.inr ((eval_builtinSlot M).1 h f hf hl)
 
+/-! ## Declared library writers (card OPENSSL-CT-ENABLE-DECLARATIONS) -/
+
+/-- Whether `fn` is a library writer of some slot in `table`
+(`library_written_slot(fn).is_some()`). -/
+def isLibraryWriter (table : List (String × List String)) (fn : String) : Bool :=
+  table.any fun p => p.2.contains fn
+
+/-- A declaration as `library_written_covered` and `slot_writers_declared`
+read it once library writers (`SSL_CTX_enable_ct`, `SSL_enable_ct`) are
+declared: its name, the slots whose invocation it states, the slots it
+registers, and whether it names `openssl_builtin_slot_callbacks`. -/
+structure WriterDecl where
+  name : String
+  invoked : List String
+  registered : List String
+  namesBuiltin : Bool
+  deriving DecidableEq, Repr
+
+/-- Whether the declaration needs `openssl_builtin_slot_callbacks`: either it
+states a library-written slot's invocation or it is a library writer. -/
+def declNeedsPremise (table : List (String × List String)) (d : WriterDecl) : Bool :=
+  d.invoked.any (libraryWritten table) || isLibraryWriter table d.name
+
+/-- Combined checker acceptance for a declaration: the premise is named
+exactly when needed, and a library writer registers no callback slot. -/
+def writerCovered (table : List (String × List String)) (d : WriterDecl) : Bool :=
+  (declNeedsPremise table d == d.namesBuiltin) &&
+    (!isLibraryWriter table d.name || d.registered.isEmpty)
+
+theorem a_declared_library_writer_needs_the_premise {table : List (String × List String)}
+    {d : WriterDecl} (h : writerCovered table d = true)
+    (hw : isLibraryWriter table d.name = true) : d.namesBuiltin = true := by
+  simp only [writerCovered, declNeedsPremise, hw, Bool.or_true, Bool.and_eq_true, beq_iff_eq] at h
+  exact h.1.symm
+
+theorem a_declared_library_writer_registers_nothing {table : List (String × List String)}
+    {d : WriterDecl} (h : writerCovered table d = true)
+    (hw : isLibraryWriter table d.name = true) : d.registered = [] := by
+  simp only [writerCovered, hw, Bool.not_true, Bool.false_or, Bool.and_eq_true,
+    List.isEmpty_iff] at h
+  exact h.2
+
+theorem dropping_the_premise_from_a_library_writer_refuses {table : List (String × List String)}
+    {d : WriterDecl} (hw : isLibraryWriter table d.name = true) :
+    writerCovered table { d with namesBuiltin := false } = false := by
+  simp [writerCovered, declNeedsPremise, hw]
+
+theorem a_library_writer_registering_a_slot_refuses {table : List (String × List String)}
+    {d : WriterDecl} {s : String} (hw : isLibraryWriter table d.name = true)
+    (hs : s ∈ d.registered) : writerCovered table d = false := by
+  have hne : d.registered.isEmpty = false := by
+    cases hr : d.registered with
+    | nil => simp [hr] at hs
+    | cons _ _ => rfl
+  simp [writerCovered, hw, hne]
+
+theorem the_premise_needs_an_invocation_or_library_writer {table : List (String × List String)}
+    {d : WriterDecl} (h : writerCovered table d = true) (hb : d.namesBuiltin = true) :
+    (∃ slot ∈ d.invoked, libraryWritten table slot = true) ∨
+      isLibraryWriter table d.name = true := by
+  simp only [writerCovered, declNeedsPremise, hb, Bool.and_eq_true, beq_iff_eq,
+    Bool.or_eq_true, List.any_eq_true] at h
+  exact h.1
+
+theorem a_premise_without_invocation_or_library_writer_refuses
+    {table : List (String × List String)} {d : WriterDecl}
+    (hn : ∀ slot ∈ d.invoked, libraryWritten table slot = false)
+    (hw : isLibraryWriter table d.name = false) :
+    writerCovered table { d with namesBuiltin := true } = false := by
+  have ha : d.invoked.any (libraryWritten table) = false := by
+    simp only [List.any_eq_false]
+    intro slot hs
+    simp [hn slot hs]
+  simp [writerCovered, declNeedsPremise, ha, hw]
+
+/-- A declared library writer adds no candidate to the run's set and writes
+only values in `#library`, so under `openssl_builtin_slot_callbacks` every
+value the slot can hold after the write is still either a candidate the run
+decides or inert. -/
+theorem a_library_writer_preserves_slot_safety (M : Model)
+    (h : (eval M [] builtinSlotFormula).holds) (candidate : M.U → Prop)
+    (written : M.U → Prop)
+    (hlib : ∀ f, written f → M.library f)
+    (hvals : ∀ f, M.slots (callSslObjects M) f → candidate f ∨ M.library f ∨ written f) :
+    ∀ f, M.slots (callSslObjects M) f → candidate f ∨ ∀ r, M.runs f r → inertEff M r := by
+  apply a_slot_value_is_a_candidate_or_inert M h candidate
+  intro f hf
+  rcases hvals f hf with hc | hl | hw
+  · exact Or.inl hc
+  · exact Or.inr hl
+  · exact Or.inr (hlib f hw)
+
 /-! ## Stating the slot never improves a verdict -/
 
 theorem stating_the_library_written_slot_never_improves_a_verdict (own : V) (ds : List Decision)

@@ -1315,21 +1315,33 @@ pub fn slot_writers_declared(slot: &str, snapshots: &Value) -> Result<(), String
             ));
         }
     }
-    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a library writer
-    // hands the slot no function pointer of the run, so it is never also a
-    // listed writer, and no entry of it registers anything.
+    // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER) and card
+    // OPENSSL-CT-ENABLE-DECLARATIONS: a library writer hands the slot no
+    // function pointer of the run, so it is never also a listed writer, is
+    // documented and declared without registering any slot, and carries the
+    // library-value premise (checked by `library_written_covered`).
     for writer in library_writers(slot) {
         if stated.writers.contains(writer) || stated.not_writers.contains(writer) {
             return Err(format!(
                 "`{slot}`'s library writer {writer} is also listed as a writer or a not-writer"
             ));
         }
-        if DOCUMENTED
-            .iter()
-            .any(|entry| entry.function == *writer && !registered_slots(entry).is_empty())
-        {
+        let Some(entry) = DOCUMENTED.iter().find(|entry| entry.function == *writer) else {
+            return Err(format!(
+                "`{slot}`'s library writer {writer} is not documented"
+            ));
+        };
+        if !registered_slots(entry).is_empty() {
             return Err(format!(
                 "`{slot}`'s library writer {writer} is documented as a registration"
+            ));
+        }
+        let declared = crate::MODULES
+            .iter()
+            .any(|(_, text)| strip_comments(text).contains(&format!("extern fn {writer}(")));
+        if !declared {
+            return Err(format!(
+                "`{slot}`'s library writer {writer} is not declared"
             ));
         }
     }
@@ -1347,12 +1359,25 @@ pub fn library_writers(slot: &str) -> &'static [&'static str] {
         .map_or(&[], |known: &LibraryWritten| known.writers)
 }
 
-/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): a declaration
-/// stating the invocation of a slot the library also writes itself names
-/// the library-value premise [`BUILTIN_SLOT_CALLBACKS`] (the run's set never
-/// holds the library's value), and a declaration naming the premise states
-/// the invocation of such a slot (a premise no stated slot needs is
-/// refused). Every [`LIBRARY_WRITTEN`] key is one of [`SLOTS`].
+/// Card **OPENSSL-CT-ENABLE-DECLARATIONS**: the slot that `function` writes
+/// with a library-defined value ([`LIBRARY_WRITTEN`]), if any.
+#[must_use]
+pub fn library_written_slot(function: &str) -> Option<&'static str> {
+    LIBRARY_WRITTEN
+        .iter()
+        .find(|known| known.writers.contains(&function))
+        .map(|known| known.key)
+}
+
+/// Card **FQ-32** (OPENSSL-CT-VALIDATION-LIBRARY-WRITER) and card
+/// **OPENSSL-CT-ENABLE-DECLARATIONS**: a declaration stating the invocation
+/// of a slot the library also writes itself, or a declaration of a library
+/// writer of such a slot, names the library-value premise
+/// [`BUILTIN_SLOT_CALLBACKS`] (the run's set never holds the library's
+/// value), and a declaration naming the premise either states the invocation
+/// of such a slot or is a library writer of one (a premise no stated slot or
+/// library writer needs is refused). Every [`LIBRARY_WRITTEN`] key is one of
+/// [`SLOTS`].
 ///
 /// # Errors
 ///
@@ -1376,14 +1401,19 @@ pub fn library_written_covered(documented: &DocumentedFunction) -> Result<(), St
         })
         .filter(|slot| !library_writers(slot).is_empty())
         .collect::<Vec<_>>();
+    let library_writes = library_written_slot(documented.function);
     let named = documented.premises.contains(&Premise::BuiltinSlotCallbacks);
-    match (invoked.first(), named) {
-        (Some(slot), false) => Err(format!(
+    match (invoked.first(), library_writes, named) {
+        (Some(slot), _, false) => Err(format!(
             "states `{slot}`, which the library also writes itself, without \
              {BUILTIN_SLOT_CALLBACKS}"
         )),
-        (None, true) => Err(format!(
-            "names {BUILTIN_SLOT_CALLBACKS} but states no slot the library writes itself"
+        (None, Some(slot), false) => Err(format!(
+            "is a library writer of `{slot}` without {BUILTIN_SLOT_CALLBACKS}"
+        )),
+        (None, None, true) => Err(format!(
+            "names {BUILTIN_SLOT_CALLBACKS} but neither states nor library-writes a slot the \
+             library writes itself"
         )),
         _ => Ok(()),
     }
@@ -1835,7 +1865,9 @@ mod tests {
         // EVP_PKEY_sign_message_final name EvpDispatch (+2) (136).
         // Card AO10: EVP_PKEY_get_raw_public_key, EVP_PKEY_get_raw_private_key,
         // and EVP_MD_CTX_get_size_ex name EvpDispatch (+3) (139).
-        assert_eq!(refused, 139);
+        // Card OPENSSL-CT-ENABLE-DECLARATIONS: SSL_CTX_enable_ct and
+        // SSL_enable_ct name BuiltinSlotCallbacks (+2) (141).
+        assert_eq!(refused, 141);
     }
 
     #[test]
@@ -2710,22 +2742,54 @@ mod tests {
         assert_eq!(library_writers(KEY), ["SSL_CTX_enable_ct", "SSL_enable_ct"]);
         assert!(library_writers("ssl_ctx_st.cert_cb").is_empty());
         for writer in library_writers(KEY) {
-            assert!(DOCUMENTED.iter().all(|entry| entry.function != *writer));
-            assert!(crate::MODULES.iter().all(|(_, text)| {
-                !strip_comments(text).contains(&format!("extern fn {writer}("))
+            assert_eq!(library_written_slot(writer), Some(KEY));
+            let entry = DOCUMENTED
+                .iter()
+                .find(|entry| entry.function == *writer)
+                .unwrap_or_else(|| panic!("{writer} is not documented"));
+            assert!(registered_slots(entry).is_empty(), "{writer}");
+            assert!(
+                entry.premises.contains(&Premise::BuiltinSlotCallbacks),
+                "{writer}"
+            );
+            assert!(crate::MODULES.iter().any(|(_, text)| {
+                strip_comments(text).contains(&format!("extern fn {writer}("))
             }));
+            // Dropping the premise from a library writer refuses.
+            let dropped = DocumentedFunction {
+                premises: &[],
+                ..*entry
+            };
+            assert!(
+                library_written_covered(&dropped)
+                    .unwrap_err()
+                    .contains(BUILTIN_SLOT_CALLBACKS),
+                "{writer}"
+            );
+            let (_, text) = module_of(writer);
+            assert!(
+                text.contains(&premise_text(
+                    BUILTIN_SLOT_CALLBACKS,
+                    BUILTIN_SLOT_CALLBACKS_STATEMENT
+                )),
+                "{writer}"
+            );
         }
         let mut stating = 0;
+        let mut writing = 0;
         for documented in DOCUMENTED {
             library_written_covered(documented).unwrap();
             let states =
                 stated_slots(documented).contains(&KEY) && registered_slots(documented).is_empty();
+            let writes = library_written_slot(documented.function) == Some(KEY);
             let named = documented.premises.contains(&Premise::BuiltinSlotCallbacks);
-            assert_eq!(states, named, "{}", documented.function);
+            assert_eq!(states || writes, named, "{}", documented.function);
             stating += usize::from(states);
+            writing += usize::from(writes);
         }
-        // The four handshake and I/O calls; not SSL_shutdown.
+        // The four handshake and I/O calls, plus the two library writers; not SSL_shutdown.
         assert_eq!(stating, 4);
+        assert_eq!(writing, 2);
         let shutdown = DOCUMENTED
             .iter()
             .find(|entry| entry.function == "SSL_shutdown")

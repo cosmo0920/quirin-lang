@@ -48,5 +48,14 @@ The Rust boundary is pinned by the `quirin-provider-openssl` checker test
 #print axioms QCore.OpensslLibraryWrittenSlots.eval_builtinSlot
 #print axioms QCore.OpensslLibraryWrittenSlots.a_slot_value_is_a_candidate_or_inert
 
+-- Declared library writers (card OPENSSL-CT-ENABLE-DECLARATIONS).
+#print axioms QCore.OpensslLibraryWrittenSlots.a_declared_library_writer_needs_the_premise
+#print axioms QCore.OpensslLibraryWrittenSlots.a_declared_library_writer_registers_nothing
+#print axioms QCore.OpensslLibraryWrittenSlots.dropping_the_premise_from_a_library_writer_refuses
+#print axioms QCore.OpensslLibraryWrittenSlots.a_library_writer_registering_a_slot_refuses
+#print axioms QCore.OpensslLibraryWrittenSlots.the_premise_needs_an_invocation_or_library_writer
+#print axioms QCore.OpensslLibraryWrittenSlots.a_premise_without_invocation_or_library_writer_refuses
+#print axioms QCore.OpensslLibraryWrittenSlots.a_library_writer_preserves_slot_safety
+
 -- Stating the slot never improves a verdict.
 #print axioms QCore.OpensslLibraryWrittenSlots.stating_the_library_written_slot_never_improves_a_verdict

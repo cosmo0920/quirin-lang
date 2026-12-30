@@ -947,6 +947,10 @@
    "declaration": "int SSL_CTX_ct_is_enabled(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_enable_ct": {
+   "declaration": "int SSL_CTX_enable_ct(SSL_CTX *ctx, int validation_mode)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_free": {
    "declaration": "void SSL_CTX_free(SSL_CTX *)",
    "header": "/usr/include/openssl/ssl.h"
@@ -1289,6 +1293,10 @@
   },
   "SSL_do_handshake": {
    "declaration": "int SSL_do_handshake(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_enable_ct": {
+   "declaration": "int SSL_enable_ct(SSL *s, int validation_mode)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_extension_supported": {

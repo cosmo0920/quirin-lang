@@ -5928,6 +5928,25 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         registers_with_arg(1, "ssl_ctx_st.ct_validation_callback", 2),
     ),
+    // Card OPENSSL-CT-ENABLE-DECLARATIONS: library writers of
+    // ssl_ctx_st.ct_validation_callback; write a built-in callback under
+    // `openssl_builtin_slot_callbacks` and register no caller fnptr.
+    DocumentedFunction {
+        function: "SSL_CTX_enable_ct",
+        page: "SSL_CTX_set_ct_validation_callback",
+        series: "1.1.1",
+        range: DOC_1_1_1,
+        shape: Documented::Plain,
+        premises: &[Premise::BuiltinSlotCallbacks],
+    },
+    DocumentedFunction {
+        function: "SSL_enable_ct",
+        page: "SSL_CTX_set_ct_validation_callback",
+        series: "1.1.1",
+        range: DOC_1_1_1,
+        shape: Documented::Plain,
+        premises: &[Premise::BuiltinSlotCallbacks],
+    },
     entry(
         "SSL_CTX_set_default_passwd_cb",
         "SSL_CTX_set_default_passwd_cb",

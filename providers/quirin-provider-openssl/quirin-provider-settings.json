@@ -2221,6 +2221,13 @@
     },
     {
       "functions": [
+        "SSL_CTX_enable_ct"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "SSL_CTX_set_async_callback"
       ],
       "module": "openssl/ssl_handshake_setters.qv",
@@ -2306,6 +2313,13 @@
     {
       "functions": [
         "SSL_CTX_set_tmp_dh_callback"
+      ],
+      "module": "openssl/ssl_handshake_setters.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_enable_ct"
       ],
       "module": "openssl/ssl_handshake_setters.qv",
       "package": "checkers/openssl-check"
@@ -5566,6 +5580,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "SSL_CTX_enable_ct",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "SSL_CTX_free",
       "module": "openssl/ssl.qv",
@@ -6501,6 +6526,17 @@
       "module": "openssl/ssl_io.qv",
       "parameters": [
         "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_enable_ct",
+      "module": "openssl/ssl_handshake_setters.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
       ],
       "result": "i32",
       "variadic": false

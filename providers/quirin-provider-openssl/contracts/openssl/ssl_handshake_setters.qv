@@ -386,3 +386,43 @@ contract {
     ensures normal resource_retained_by(arg, s);
     ensures normal resource_return_none();
 };
+
+// Card OPENSSL-CT-ENABLE-DECLARATIONS: the CT validation slot's library
+// writers (same page as above, documented "1.1.1"). Each writes a built-in
+// CT validation callback (ct_permissive or ct_strict, static in
+// ssl/ssl_lib.c, with arg NULL) through no function pointer formal, so it
+// adds nothing to the run's candidate set; the library value it writes rests
+// on the library-value premise `openssl_builtin_slot_callbacks` (C04.18.9
+// `#library`). Both parameters are borrowed and no resource is returned.
+
+// SSL_CTX_enable_ct: https://docs.openssl.org/1.1.1/man3/SSL_CTX_set_ct_validation_callback/
+// (also 3.5; no page at 1.0.2). Pinned prototype: `int
+// SSL_CTX_enable_ct(SSL_CTX *ctx, int validation_mode)`.
+extern fn SSL_CTX_enable_ct(ctx: ptr<mut, u8>, validation_mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    requires resource_premise(openssl_builtin_slot_callbacks,
+        quant all #f in #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library
+        -> #f |-> #inert);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(validation_mode);
+    ensures normal resource_return_none();
+};
+
+// SSL_enable_ct: https://docs.openssl.org/1.1.1/man3/SSL_CTX_set_ct_validation_callback/
+// (also 3.5). Pinned prototype: `int SSL_enable_ct(SSL *s, int
+// validation_mode)`.
+extern fn SSL_enable_ct(s: ptr<mut, u8>, validation_mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    requires resource_premise(openssl_builtin_slot_callbacks,
+        quant all #f in #slots(#of(SSL, #args) | #ctx(#of(SSL, #args)) | #of(SSL_CTX, #args)): #f in #library
+        -> #f |-> #inert);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(validation_mode);
+    ensures normal resource_return_none();
+};

@@ -58,7 +58,7 @@ use qcore_c_gateway::legacy_c::{
     analyze_unrestricted_c11,
 };
 use qcore_c_gateway::member_run_facts::{DeclaredStore, RunMemberFacts, declarations_unit, scoped};
-use qcore_contract::contract_loader::load_resource_contract_sources;
+use qcore_contract::contract_loader::{declared_premises, load_resource_contract_sources};
 use qcore_schemas::callback::{CallbackActual, CallbackClause};
 use qcore_schemas::contract::ResourceContracts;
 
@@ -389,6 +389,7 @@ typedef int (*ssl_ct_validation_cb)(const CT_POLICY_EVAL_CTX *ctx, const struct 
 int SSL_CTX_set_ct_validation_callback(SSL_CTX *ctx, ssl_ct_validation_cb callback, void *arg);
 int SSL_set_ct_validation_callback(SSL *s, ssl_ct_validation_cb callback, void *arg);
 int SSL_CTX_enable_ct(SSL_CTX *ctx, int validation_mode);
+int SSL_enable_ct(SSL *s, int validation_mode);
 int ct_ok(const CT_POLICY_EVAL_CTX *ctx, const struct stack_st_SCT *scts, void *arg);
 int ct_uncontracted(const CT_POLICY_EVAL_CTX *ctx, const struct stack_st_SCT *scts, void *arg);
 ";
@@ -681,10 +682,215 @@ fn the_crate_states_every_handshake_slot() {
                 CallbackClause::MemberInvoked { member, .. }
                     if member.spelling() == "ssl_ctx_st.ct_validation_callback"))
     );
-    // The library writers are not declared: a call to one stays undeclared.
+    // Card OPENSSL-CT-ENABLE-DECLARATIONS: the CT library writers are declared
+    // as plain contracts naming `openssl_builtin_slot_callbacks`, registering
+    // no callback slots.
+    let premises = declared_premises(&contracts).expect("premises parse");
     for writer in ["SSL_CTX_enable_ct", "SSL_enable_ct"] {
         assert!(contracts.retaining_contract(writer).is_none(), "{writer}");
-        assert!(contracts.contract(writer).is_none(), "{writer}");
+        assert!(contracts.contract(writer).is_some(), "{writer}");
+        assert!(
+            premises.get(writer).is_some_and(|list| list
+                .iter()
+                .any(|p| p.name == "openssl_builtin_slot_callbacks")),
+            "{writer}: {:?}",
+            premises.get(writer)
+        );
+    }
+}
+
+/// Card OPENSSL-CT-ENABLE-DECLARATIONS: callers of `SSL_CTX_enable_ct` and
+/// `SSL_enable_ct` are admitted as `Safe` under the library-value premise
+/// `openssl_builtin_slot_callbacks`, add no candidate to the CT validation
+/// slot, and keep fail-closed controls (use after counted reference drop ->
+/// `Unknown` with `reference-dropped`, use after final release -> `Unsafe`,
+/// missing declaration -> `Unknown`).
+#[test]
+fn the_ct_enable_library_writers_are_admitted_with_controls() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = self::contracts(&[
+        ("ssl.qv", SSL),
+        ("ssl_ctx.qv", SSL_CTX),
+        ("ssl_io.qv", SSL_IO),
+        ("ssl_handshake.qv", SSL_HANDSHAKE),
+        ("bio_slots.qv", BIO_SLOTS),
+        ("ssl_handshake_setters.qv", SSL_HANDSHAKE_SETTERS),
+        ("x509_store_slots.qv", X509_STORE_SLOTS),
+        ("teardown_slots.qv", TEARDOWN_SLOTS),
+        ("x509_lookup_slots.qv", X509_LOOKUP_SLOTS),
+        (
+            "raw_release_control.qv",
+            "module contract;\n\
+             extern fn raw_ctx_new() -> ptr<mut, u8>\n\
+             contract {\n\
+                 requires resource_contract_v1;\n\
+                 ensures normal resource_return_owned(nullable);\n\
+             };\n\
+             extern fn raw_ctx_free(p: ptr<mut, u8>) -> unit\n\
+             contract {\n\
+                 requires resource_contract_v1;\n\
+                 ensures normal resource_released(p, nullable);\n\
+                 ensures normal resource_return_none();\n\
+             };\n\
+             extern fn raw_ssl_new() -> ptr<mut, u8>\n\
+             contract {\n\
+                 requires resource_contract_v1;\n\
+                 ensures normal resource_return_owned(nullable);\n\
+             };\n\
+             extern fn raw_ssl_free(p: ptr<mut, u8>) -> unit\n\
+             contract {\n\
+                 requires resource_contract_v1;\n\
+                 ensures normal resource_released(p, nullable);\n\
+                 ensures normal resource_return_none();\n\
+             };\n",
+        ),
+    ]);
+    let unit = format!(
+        "{HEADERS}\
+         typedef struct ssl_method_st SSL_METHOD;\n\
+         const SSL_METHOD *TLS_server_method(void);\n\
+         SSL_CTX *SSL_CTX_new(const SSL_METHOD *meth);\n\
+         SSL *SSL_new(SSL_CTX *ctx);\n\
+         void SSL_CTX_free(SSL_CTX *ctx);\n\
+         void SSL_free(SSL *ssl);\n\
+         SSL_CTX *raw_ctx_new(void);\n\
+         void raw_ctx_free(SSL_CTX *p);\n\
+         SSL *raw_ssl_new(void);\n\
+         void raw_ssl_free(SSL *p);\n\
+         int enable_ctx(SSL_CTX *c) {{ return SSL_CTX_enable_ct(c, 1); }}\n\
+         int enable_ssl(SSL *s) {{ return SSL_enable_ct(s, 1); }}\n\
+         int enable_and_write(SSL *s, const char *b) {{\n\
+             if (!SSL_enable_ct(s, 1)) return 0;\n\
+             return SSL_write(s, b, 4);\n\
+         }}\n\
+         int after_drop_ctx(void) {{\n\
+             const SSL_METHOD *m = TLS_server_method();\n\
+             SSL_CTX *c = SSL_CTX_new(m);\n\
+             if (!c) return 0;\n\
+             SSL_CTX_free(c);\n\
+             return SSL_CTX_enable_ct(c, 1);\n\
+         }}\n\
+         int after_drop_ssl(SSL_CTX *c) {{\n\
+             SSL *s = SSL_new(c);\n\
+             if (!s) return 0;\n\
+             SSL_free(s);\n\
+             return SSL_enable_ct(s, 1);\n\
+         }}\n\
+         int uaf_ctx(void) {{\n\
+             SSL_CTX *c = raw_ctx_new();\n\
+             if (!c) return 0;\n\
+             raw_ctx_free(c);\n\
+             return SSL_CTX_enable_ct(c, 1);\n\
+         }}\n\
+         int uaf_ssl(void) {{\n\
+             SSL *s = raw_ssl_new();\n\
+             if (!s) return 0;\n\
+             raw_ssl_free(s);\n\
+             return SSL_enable_ct(s, 1);\n\
+         }}\n\
+         int leak_ctx(void) {{\n\
+             const SSL_METHOD *m = TLS_server_method();\n\
+             SSL_CTX *c = SSL_CTX_new(m);\n\
+             if (!c) return 0;\n\
+             return SSL_CTX_enable_ct(c, 1);\n\
+         }}\n\
+         int leak_ssl(SSL_CTX *c) {{\n\
+             SSL *s = SSL_new(c);\n\
+             if (!s) return 0;\n\
+             return SSL_enable_ct(s, 1);\n\
+         }}\n"
+    );
+    let run = Arc::new(RunMemberFacts::new(
+        vec![facts(&unit), declared(&contracts)],
+        BTreeMap::new(),
+    ));
+    let analyze = |name: &str, env: &ResourceContracts, r: Arc<RunMemberFacts>| {
+        let outcome = scoped(Some(r), || {
+            analyze_unrestricted_c11(
+                &C11TranslationUnit {
+                    source: &unit,
+                    ..Default::default()
+                },
+                name,
+                env,
+            )
+        })
+        .expect("analysed");
+        match outcome {
+            UnrestrictedLegacyResult::Safe(certificate) => (
+                certificate.summary.functions[name].status,
+                certificate.summary.functions[name].diagnostics.clone(),
+            ),
+            UnrestrictedLegacyResult::Unsafe(summary) => (
+                summary.functions[name].status,
+                summary.functions[name].diagnostics.clone(),
+            ),
+            UnrestrictedLegacyResult::Unknown { partial, .. } => {
+                let s = partial.as_ref().expect("partial");
+                (
+                    s.functions[name].status,
+                    s.functions[name].diagnostics.clone(),
+                )
+            }
+        }
+    };
+    // Positive: live callers of both library writers are Safe.
+    for name in ["enable_ctx", "enable_ssl", "enable_and_write"] {
+        let (status, diags) = analyze(name, &contracts, run.clone());
+        assert_eq!(status, AnalysisStatus::Safe, "{name}: {diags:?}");
+    }
+    // Negative: use after counted reference drop is refused (`Unknown`,
+    // `reference-dropped`).
+    for name in ["after_drop_ctx", "after_drop_ssl"] {
+        let (status, diags) = analyze(name, &contracts, run.clone());
+        assert_eq!(status, AnalysisStatus::Unknown, "{name}: {diags:?}");
+        assert!(
+            diags.iter().any(|d| matches!(
+                &d.kind,
+                LegacyDiagnosticKind::Unsupported { description }
+                    if description.contains("reference-dropped")
+            )),
+            "{name}: {diags:?}"
+        );
+    }
+    // Negative: borrow after final release is refused (`Unknown`,
+    // `UnknownAlias`, borrow-liveness boundary).
+    for (name, var) in [("uaf_ctx", "c"), ("uaf_ssl", "s")] {
+        let (status, diags) = analyze(name, &contracts, run.clone());
+        assert_eq!(status, AnalysisStatus::Unknown, "{name}: {diags:?}");
+        assert!(
+            diags.iter().any(|d| matches!(
+                &d.kind,
+                LegacyDiagnosticKind::UnknownAlias { variable } if variable == var
+            )),
+            "{name}: {diags:?}"
+        );
+    }
+    // Negative: an owned SSL_CTX/SSL handed only to `SSL_CTX_enable_ct` /
+    // `SSL_enable_ct` still leaks (`Unsafe`: borrow, never release).
+    for name in ["leak_ctx", "leak_ssl"] {
+        let (status, diags) = analyze(name, &contracts, run.clone());
+        assert_eq!(status, AnalysisStatus::Unsafe, "{name}: {diags:?}");
+    }
+    // Negative: without `ssl_handshake_setters.qv`, both stay Unknown (fail-closed).
+    let without_setters = self::contracts(&[
+        ("ssl.qv", SSL),
+        ("ssl_ctx.qv", SSL_CTX),
+        ("ssl_io.qv", SSL_IO),
+        ("ssl_handshake.qv", SSL_HANDSHAKE),
+        ("bio_slots.qv", BIO_SLOTS),
+        ("x509_store_slots.qv", X509_STORE_SLOTS),
+        ("teardown_slots.qv", TEARDOWN_SLOTS),
+    ]);
+    let run_without = Arc::new(RunMemberFacts::new(
+        vec![facts(&unit), declared(&without_setters)],
+        BTreeMap::new(),
+    ));
+    for name in ["enable_ctx", "enable_ssl"] {
+        let (status, diags) = analyze(name, &without_setters, run_without.clone());
+        assert_eq!(status, AnalysisStatus::Unknown, "{name}: {diags:?}");
     }
 }
 

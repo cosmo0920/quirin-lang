@@ -108,6 +108,14 @@ const OPENSSL_MODULES: &[(&str, &str)] = &[
             "../../../providers/quirin-provider-openssl/contracts/openssl/ssl_handshake.qv"
         ),
     ),
+    // Card OPENSSL-CT-ENABLE-DECLARATIONS: SSL_CTX_enable_ct and SSL_enable_ct
+    // name `openssl_builtin_slot_callbacks`.
+    (
+        "ssl_handshake_setters.qv",
+        include_str!(
+            "../../../providers/quirin-provider-openssl/contracts/openssl/ssl_handshake_setters.qv"
+        ),
+    ),
     (
         "ssl_io.qv",
         include_str!("../../../providers/quirin-provider-openssl/contracts/openssl/ssl_io.qv"),
@@ -388,10 +396,12 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             &[("def builtinEngineFormula : Raw :=", 1)],
         ),
         // Card FQ-32 (OPENSSL-CT-VALIDATION-LIBRARY-WRITER): on the four
-        // handshake and I/O calls, which state the CT validation slot.
+        // handshake and I/O calls, which state the CT validation slot (4).
+        // Card OPENSSL-CT-ENABLE-DECLARATIONS: plus SSL_CTX_enable_ct and
+        // SSL_enable_ct (6).
         (
             "openssl_builtin_slot_callbacks",
-            &[("def builtinSlotFormula : Raw :=", 4)],
+            &[("def builtinSlotFormula : Raw :=", 6)],
         ),
         // Card U8 (OPENSSL-EVP-DISPATCH): EVP_PKEY_sign_init, EVP_DigestUpdate,
         // and EVP_DigestFinal_ex (3). Card Q6-OpenSSL-EVP-X509: EVP_PKEY_sign,
@@ -443,7 +453,9 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     // EVP_PKEY_sign_message_final) (136); Waves AO + AP: +3 evp_dispatch
     // (EVP_PKEY_get_raw_public_key / EVP_PKEY_get_raw_private_key /
     // EVP_MD_CTX_get_size_ex) (139).
-    assert_eq!(total, 139);
+    // Card OPENSSL-CT-ENABLE-DECLARATIONS: +2 openssl_builtin_slot_callbacks
+    // (SSL_CTX_enable_ct / SSL_enable_ct) (141).
+    assert_eq!(total, 141);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

@@ -2223,6 +2223,13 @@
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
+        "SSL_CTX_enable_ct"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_handshake_setters.qv",
+      "functions": [
         "SSL_CTX_set_async_callback"
       ],
       "package": "checkers/openssl-check"
@@ -2308,6 +2315,13 @@
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
         "SSL_CTX_set_tmp_dh_callback"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_handshake_setters.qv",
+      "functions": [
+        "SSL_enable_ct"
       ],
       "package": "checkers/openssl-check"
     },
