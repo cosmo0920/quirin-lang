@@ -21,6 +21,9 @@
 //! Contract positions use `__SIZE_TYPE__` (`docs/development/windows-types.md`,
 //! LLP64-safe).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -101,7 +104,8 @@ fn run(body: &str) -> (&'static str, Vec<String>) {
             LegacyDiagnosticKind::Unsupported { description } => description.clone(),
             other => format!("{other:?}"),
         })
-        .collect();
+        .collect::<Vec<_>>();
+    verdict_lock::record_running_case(&source, verdict, descriptions.clone());
     (verdict, descriptions)
 }
 
@@ -241,4 +245,37 @@ fn valid_plain_name_views_at_call_actual_stay_safe() {
             "{label} should stay Safe, got {verdict}: {descriptions:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/r12h_plain_name_view_at_actual.verdicts.lock`. The inline assertions stay as
+/// written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "r12h_plain_name_view_at_actual",
+        "w",
+        "descriptor_generic+derived_result_generic",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("descriptor_generic.qv", DESCRIPTOR),
+            ("derived_result_generic.qv", DERIVED),
+        ]),
+        &[
+            (
+                "refused_plain_name_views_at_call_actual_are_not_safe",
+                refused_plain_name_views_at_call_actual_are_not_safe as fn(),
+            ),
+            (
+                "valid_plain_name_views_at_call_actual_stay_safe",
+                valid_plain_name_views_at_call_actual_stay_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/r12h_plain_name_view_at_actual.verdicts.lock"
+    ));
 }

@@ -1,0 +1,124 @@
+{
+  "cases": {
+    "body_not_releasing_formal_keeps_contradiction#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Borrowed], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: true }], result: None } }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bad478274fed5977a74ed31ba6e3c864cf533de3844c43f3d3b174062dcec320",
+      "verdict": "Unknown"
+    },
+    "guarded_if_nonnull_release_shape_clears_spurious_summary_conflict#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "492fe4ba82cc41f564d85ab517b6313a788490ff44d0ea1051758b8b36f621a8",
+      "verdict": "Safe"
+    },
+    "guarded_nonnull_sink_behind_null_return_clears_spurious_summary_conflict#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e433a885686c0f9005f00cc6a4c8f9b279c492cfd96c100e9863d5f5bdcd1187",
+      "verdict": "Safe"
+    },
+    "null_arm_calling_nonnull_sink_refuses_weakening#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: true }], result: None } }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c1d215192f0abe2764be0e0db5b51721cae2bc2df238ae205408783142f70dad",
+      "verdict": "Unknown"
+    },
+    "null_arm_calling_uncontracted_function_refuses_weakening#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: true }], result: None } }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `opaque`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "732ec55eccba9d76d16ee85600782403ded3cea8f0277979527ba6a515e9d9cb",
+      "verdict": "Unknown"
+    },
+    "null_arm_leaking_allocation_refuses_weakening#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: true }], result: None } }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bde012a4e3264034260aa6994330ff4ba02dbfb3b3c638386d43366e993a69ba",
+      "verdict": "Unsafe"
+    },
+    "otlp_kvpair_destroy_shape_clears_spurious_summary_conflict#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1df5ba942f627092a056fcdd8f4f3b21529f1c75883a45ec96e1d886e15e24ee",
+      "verdict": "Safe"
+    },
+    "two_null_guarded_released_formals_both_weaken#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f63f843f4a3c7e18c7bf5a7ed79608e92ae7fababed82fa28418c4e87a64b9de",
+      "verdict": "Safe"
+    },
+    "undeclared_null_guarded_release_wrapper_accepts_nullable_caller#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "604a5d5533716a4c960727fb63ff74b8dabb9cfe8fcbdddfb93a4bb62304d41d",
+      "verdict": "Safe"
+    },
+    "unguarded_nonnull_sink_keeps_summary_conflict#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: true }], result: None } }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "286b860eceb82a16eddabb10b229f6a8649a8922a972df5d66640d28af670724",
+      "verdict": "Unknown"
+    },
+    "unguarded_release_wrapper_keeps_nonnull_summary_conflict#01": {
+      "contracts": "base+declared",
+      "contracts_sha256": "e22b8b5abb75e4199a29ebdad556cbb61fc5f10d3017d189a498a1865c5d5e66",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: true }], result: None } }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "309b49b083c39b32954e5ba6dcea0a39795a2123ccdc88c03c2ee74391f1a1bb",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "inferred_release_nullability"
+}
