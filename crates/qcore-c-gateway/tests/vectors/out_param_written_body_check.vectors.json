@@ -1,0 +1,265 @@
+{
+  "lean_audit": "AuditOutParamWrittenBodyCheck.lean",
+  "lean_module": "QCore.OutParamWrittenBodyCheck",
+  "module": "out_param_written_body_check",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "defined_in_tu"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "body_writes_all_paths"
+        }
+      ],
+      "lean_fn": "writtenClauseStands",
+      "lean_output_type": "Bool",
+      "name": "written_clause_stands",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "external_unit_body_false",
+          "input": {
+            "body_writes_all_paths": false,
+            "defined_in_tu": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "external_unit_body_true",
+          "input": {
+            "body_writes_all_paths": true,
+            "defined_in_tu": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_body_unconfirmed_withdrawn",
+          "input": {
+            "body_writes_all_paths": false,
+            "defined_in_tu": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "defining_unit_body_confirmed_stands",
+          "input": {
+            "body_writes_all_paths": true,
+            "defined_in_tu": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 12,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "direct_callee"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "plain_declaration"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "arity_matches"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declared_written"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "uncast_address"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "defined_in_tu"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "body_writes_all_paths"
+        }
+      ],
+      "lean_fn": "writtenWithBodyCheckDischarges",
+      "lean_output_type": "Bool",
+      "name": "written_with_body_check_discharges",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "defining_unit_confirmed_all_facts_true",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": true,
+            "declared_written": true,
+            "defined_in_tu": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_withdrawn_all_call_facts_true",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": false,
+            "declared_written": true,
+            "defined_in_tu": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "external_unit_body_false_all_call_facts_true",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": false,
+            "declared_written": true,
+            "defined_in_tu": false,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "external_unit_body_true_all_call_facts_true",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": true,
+            "declared_written": true,
+            "defined_in_tu": false,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_confirmed_indirect_callee",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": true,
+            "declared_written": true,
+            "defined_in_tu": true,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_confirmed_relational_decl",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": true,
+            "declared_written": true,
+            "defined_in_tu": true,
+            "direct_callee": true,
+            "plain_declaration": false,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_confirmed_arity_mismatch",
+          "input": {
+            "arity_matches": false,
+            "body_writes_all_paths": true,
+            "declared_written": true,
+            "defined_in_tu": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_confirmed_not_declared_written",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": true,
+            "declared_written": false,
+            "defined_in_tu": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "defining_unit_confirmed_cast_address",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": true,
+            "declared_written": true,
+            "defined_in_tu": true,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "external_unit_indirect_callee",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": false,
+            "declared_written": true,
+            "defined_in_tu": false,
+            "direct_callee": false,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "external_unit_not_declared_written",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": false,
+            "declared_written": false,
+            "defined_in_tu": false,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "external_unit_cast_address",
+          "input": {
+            "arity_matches": true,
+            "body_writes_all_paths": false,
+            "declared_written": true,
+            "defined_in_tu": false,
+            "direct_callee": true,
+            "plain_declaration": true,
+            "uncast_address": false
+          }
+        }
+      ]
+    }
+  ]
+}

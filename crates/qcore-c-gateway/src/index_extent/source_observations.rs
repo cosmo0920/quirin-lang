@@ -74,6 +74,8 @@ pub(crate) fn collect(
                 )?;
                 let index = index_unit(&ast);
                 let intra_tu_writes = infer_intra_tu_write_summaries(&index.functions, contracts);
+                let written_body_confirmed =
+                    verify_declared_written_bodies(&index.functions, contracts, &intra_tu_writes);
                 let mut variadic_tails =
                     qcore_contract::contract_loader::declared_variadic_data_tails(contracts)
                         .unwrap_or_default();
@@ -119,6 +121,7 @@ pub(crate) fn collect(
                     let mut review = Review {
                         contracts,
                         intra_tu_writes: &intra_tu_writes,
+                        written_body_confirmed: &written_body_confirmed,
                         variadic_tails: &variadic_tails,
                         depends_on: &depends_on,
                         array_bounds: &array_bounds,
@@ -2286,6 +2289,12 @@ struct Review<'a> {
     /// Sound intra-TU out-parameter write summaries inferred from static/local
     /// definitions in the same translation unit that carry no declared contract.
     intra_tu_writes: &'a BTreeMap<String, IntraTuWriteSummary>,
+    /// Card OUT-PARAM-WRITTEN-BODY-CHECK: for every function defined in this
+    /// translation unit, the subset of its declared `resource_written(p)`
+    /// parameter indices confirmed to write through `p` on every normal return
+    /// path. Presence as a key marks the unit as a defining unit for that
+    /// function; any declared written index absent from the set is withdrawn.
+    written_body_confirmed: &'a BTreeMap<String, BTreeSet<usize>>,
     /// Declared variadic data-tail callees (`resource_variadic_data_tail` /
     /// `resource_variadic_borrowed_tail`) for arity checks in Rule 11rb
     /// field-invariance preservation.
@@ -2667,6 +2676,48 @@ const fn written_discharges(
     uncast_address: bool,
 ) -> bool {
     direct_callee && plain_declaration && arity_matches && declared_written && uncast_address
+}
+
+/// Card OUT-PARAM-WRITTEN-BODY-CHECK: whether a declared `resource_written(p)`
+/// clause stands in the current translation unit.
+///
+/// - In a non-defining unit (`!defined_in_tu`), the declared clause is a
+///   reviewed, externally pinned assumption and stands.
+/// - In a defining unit (`defined_in_tu`), the clause stands only when the
+///   function's own body is confirmed to store through `p` on every normal
+///   return path (`body_writes_all_paths`); otherwise it is withdrawn
+///   fail-closed.
+///
+/// The Lean model is `QCore.OutParamWrittenBodyCheck.writtenClauseStands`,
+/// bound by `tests/vectors/out_param_written_body_check.vectors.json`.
+pub const fn written_clause_stands(defined_in_tu: bool, body_writes_all_paths: bool) -> bool {
+    !defined_in_tu || body_writes_all_paths
+}
+
+/// Card OUT-PARAM-WRITTEN-BODY-CHECK: combined discharge decision for a
+/// declared `resource_written(p)` clause, joining [`written_clause_stands`]
+/// with [`written_discharges`].
+///
+/// The Lean model is
+/// `QCore.OutParamWrittenBodyCheck.writtenWithBodyCheckDischarges`, bound by
+/// `tests/vectors/out_param_written_body_check.vectors.json`.
+pub const fn written_with_body_check_discharges(
+    direct_callee: bool,
+    plain_declaration: bool,
+    arity_matches: bool,
+    declared_written: bool,
+    uncast_address: bool,
+    defined_in_tu: bool,
+    body_writes_all_paths: bool,
+) -> bool {
+    written_clause_stands(defined_in_tu, body_writes_all_paths)
+        && written_discharges(
+            direct_callee,
+            plain_declaration,
+            arity_matches,
+            declared_written,
+            uncast_address,
+        )
 }
 
 /// Card OUT-PARAM-UNCONDITIONAL-WRITERS: a `resource_written` position
@@ -4178,13 +4229,25 @@ impl Review<'_> {
                                 .filter(|retaining| !retaining.references_withdrawn)
                                 .map(|retaining| &retaining.contract)
                         });
+                        // Card OUT-PARAM-WRITTEN-BODY-CHECK: in a defining
+                        // unit, withdraw `resource_written(p)` fail-closed
+                        // unless every normal return path of the body stores
+                        // through `p`. In a non-defining unit, the external
+                        // declaration stands.
+                        let (defined_in_tu, body_writes_all_paths) =
+                            match self.written_body_confirmed.get(name) {
+                                Some(confirmed) => (true, confirmed.contains(&i)),
+                                None => (false, false),
+                            };
                         if let Some(contract) = declared
-                            && written_discharges(
+                            && written_with_body_check_discharges(
                                 true,
                                 plain,
                                 contract.parameters.len() == args.len(),
                                 contract.writes_on_every_return(i),
                                 uncast_address(arg),
+                                defined_in_tu,
+                                body_writes_all_paths,
                             )
                         {
                             state.missing.remove(id);
@@ -8756,6 +8819,480 @@ fn infer_intra_tu_write_summaries(
     summaries
 }
 
+/// Card OUT-PARAM-WRITTEN-BODY-CHECK: per-path write state while checking
+/// whether a defining unit's body stores through a declared `resource_written(p)`
+/// parameter on every normal return path.
+#[derive(Clone, Copy, Debug, Default)]
+struct WrittenBodyState {
+    written: bool,
+    returned: bool,
+}
+
+impl WrittenBodyState {
+    fn join(&mut self, other: Self) {
+        match (self.returned, other.returned) {
+            (true, true) | (false, true) => {}
+            (true, false) => *self = other,
+            (false, false) => {
+                self.written = self.written && other.written;
+            }
+        }
+    }
+}
+
+struct WrittenBodyContext<'a> {
+    target_id: &'a str,
+    pointee_type: Option<&'a str>,
+    functions: &'a BTreeMap<String, &'a Value>,
+    contracts: &'a ResourceContracts,
+    intra_tu_writes: &'a BTreeMap<String, IntraTuWriteSummary>,
+    prev_confirmed: &'a BTreeMap<String, BTreeSet<usize>>,
+}
+
+/// Card OUT-PARAM-WRITTEN-BODY-CHECK: for every function defined in this
+/// translation unit, checks each declared `resource_written(p)` parameter
+/// against the function's own body.
+///
+/// Returns an entry for every function defined in `functions`; its set
+/// contains only those declared `resource_written` parameter indices confirmed
+/// to store through `p` on every normal return path (directly `*p = ...`, via
+/// full-object `memset`/`memcpy`, or by passing `p` to another confirmed or
+/// external standing written position). Any declared written parameter absent
+/// from its function's set is withdrawn fail-closed.
+fn verify_declared_written_bodies(
+    functions: &BTreeMap<String, &Value>,
+    contracts: &ResourceContracts,
+    intra_tu_writes: &BTreeMap<String, IntraTuWriteSummary>,
+) -> BTreeMap<String, BTreeSet<usize>> {
+    let mut confirmed: BTreeMap<String, BTreeSet<usize>> = functions
+        .keys()
+        .map(|name| (name.clone(), BTreeSet::new()))
+        .collect();
+
+    // Least fixed point: starts empty so recursive or mutually recursive
+    // callees can never self-justify an unwritten parameter.
+    for _pass in 0..8 {
+        let prev = confirmed.clone();
+        for (name, decl) in functions {
+            let name = name.as_str();
+            if contracts.relational_contract(name).is_some() {
+                continue;
+            }
+            let declared = contracts.functions().get(name).or_else(|| {
+                contracts
+                    .retaining_contract(name)
+                    .filter(|retaining| !retaining.references_withdrawn)
+                    .map(|retaining| &retaining.contract)
+            });
+            let Some(contract) = declared else {
+                continue;
+            };
+            if contract.written.is_empty() {
+                continue;
+            }
+            let Some(body) = kids(decl).find(|n| kind(n) == "CompoundStmt") else {
+                continue;
+            };
+            let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
+            if params.len() != contract.parameters.len() {
+                continue;
+            }
+            let mut assigned = BTreeSet::new();
+            reassigned_direct_ids(body, &mut assigned);
+            let mut verified = BTreeSet::new();
+            for &idx in &contract.written {
+                let Some(param) = params.get(idx) else {
+                    continue;
+                };
+                let Some(target_id) = param["id"].as_str() else {
+                    continue;
+                };
+                let param_qual = qual(param);
+                if !param_qual.contains('*') || assigned.contains(target_id) {
+                    continue;
+                }
+                let pointee_type = pointee_qual_type(&param_qual);
+                let ctx = WrittenBodyContext {
+                    target_id,
+                    pointee_type: pointee_type.as_deref(),
+                    functions,
+                    contracts,
+                    intra_tu_writes,
+                    prev_confirmed: &prev,
+                };
+                if body_writes_param_on_every_return(body, &ctx) {
+                    verified.insert(idx);
+                }
+            }
+            confirmed.insert(name.to_owned(), verified);
+        }
+        if confirmed == prev {
+            break;
+        }
+    }
+    confirmed
+}
+
+fn pointee_qual_type(ptr_qual: &str) -> Option<String> {
+    let trimmed = ptr_qual.trim();
+    let stripped = trimmed
+        .strip_suffix("const")
+        .or_else(|| trimmed.strip_suffix("restrict"))
+        .map(str::trim)
+        .unwrap_or(trimmed);
+    stripped.strip_suffix('*').map(|s| s.trim().to_owned())
+}
+
+fn exact_param_id(node: &Value, target_id: &str) -> bool {
+    let mut node = strip(node);
+    while kind(node) == "ImplicitCastExpr"
+        && matches!(node["castKind"].as_str(), Some("LValueToRValue" | "NoOp"))
+    {
+        match kids(node).next() {
+            Some(inner) => node = strip(inner),
+            None => return false,
+        }
+    }
+    decl_ref(node).is_some_and(|(id, _, _)| id == target_id)
+}
+
+fn bitcast_param_id(node: &Value, target_id: &str) -> bool {
+    let mut node = strip(node);
+    while kind(node) == "ImplicitCastExpr"
+        && matches!(
+            node["castKind"].as_str(),
+            Some("LValueToRValue" | "NoOp" | "BitCast")
+        )
+    {
+        match kids(node).next() {
+            Some(inner) => node = strip(inner),
+            None => return false,
+        }
+    }
+    decl_ref(node).is_some_and(|(id, _, _)| id == target_id)
+}
+
+fn full_pointee_size_arg(size_arg: &Value, target_id: &str, pointee_type: Option<&str>) -> bool {
+    let arg = operand(size_arg);
+    if kind(arg) == "UnaryExprOrTypeTraitExpr" && arg["name"].as_str() == Some("sizeof") {
+        if let Some(inner) = kids(arg).next() {
+            let inner = strip(inner);
+            if kind(inner) == "UnaryOperator"
+                && inner["opcode"] == "*"
+                && let Some(ptr) = kids(inner).next()
+                && exact_param_id(ptr, target_id)
+            {
+                return true;
+            }
+        }
+        if let Some(arg_ty) = arg["argType"]["qualType"].as_str()
+            && let Some(pointee) = pointee_type
+            && normalize_c_type(arg_ty) == normalize_c_type(pointee)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Non-null guard on the SPECIFIC target parameter `target_id` only.
+/// Under `resource_written(p)` (§C04.2), `p` is guaranteed non-null when the
+/// caller passes `&x`, so `if (p != NULL)` / `if (p)` always takes the `then`
+/// arm and `if (p == NULL)` / `if (!p)` always takes the `else` arm. Guards on
+/// any OTHER pointer parameter return `None` so both arms are explored.
+fn nonnull_single_param_guard(cond: &Value, target_id: &str) -> Option<bool> {
+    let value = status_operand(cond);
+    if kind(value) == "UnaryOperator" && value["opcode"] == "!" {
+        return kids(value)
+            .next()
+            .and_then(|inner| nonnull_single_param_guard(inner, target_id))
+            .map(|b| !b);
+    }
+    if decl_ref(value).is_some_and(|(id, _, _)| id == target_id) {
+        return Some(true);
+    }
+    if kind(value) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(value)
+    {
+        let op = value["opcode"].as_str()?;
+        let is_target_null = (decl_ref(status_operand(left))
+            .is_some_and(|(id, _, _)| id == target_id)
+            && is_null_expr(right))
+            || (decl_ref(status_operand(right)).is_some_and(|(id, _, _)| id == target_id)
+                && is_null_expr(left));
+        if is_target_null {
+            return match op {
+                "!=" => Some(true),
+                "==" => Some(false),
+                _ => None,
+            };
+        }
+    }
+    None
+}
+
+fn contains_indirect_goto(node: &Value) -> bool {
+    if kind(node) == "IndirectGotoStmt" {
+        return true;
+    }
+    crate::typed_c_ast::children(node)
+        .iter()
+        .any(contains_indirect_goto)
+}
+
+fn call_writes_target_param(
+    node: &Value,
+    arguments: &[Value],
+    ctx: &WrittenBodyContext<'_>,
+) -> bool {
+    let Some(callee) = callee_name(node) else {
+        return false;
+    };
+    if matches!(callee.as_str(), "memset" | "memcpy")
+        && arguments.len() == 3
+        && bitcast_param_id(&arguments[0], ctx.target_id)
+        && full_pointee_size_arg(&arguments[2], ctx.target_id, ctx.pointee_type)
+    {
+        return true;
+    }
+    if ctx.contracts.relational_contract(&callee).is_some() {
+        return false;
+    }
+    let declared = ctx.contracts.functions().get(&callee).or_else(|| {
+        ctx.contracts
+            .retaining_contract(&callee)
+            .filter(|retaining| !retaining.references_withdrawn)
+            .map(|retaining| &retaining.contract)
+    });
+    if let Some(contract) = declared {
+        if contract.parameters.len() != arguments.len() {
+            return false;
+        }
+        for (arg_idx, arg) in arguments.iter().enumerate() {
+            if !exact_param_id(arg, ctx.target_id) {
+                continue;
+            }
+            if out_mode(contract.parameters.get(arg_idx)) {
+                return true;
+            }
+            if contract.writes_on_every_return(arg_idx)
+                && written_clause_stands(
+                    ctx.functions.contains_key(&callee),
+                    ctx.prev_confirmed
+                        .get(&callee)
+                        .is_some_and(|confirmed| confirmed.contains(&arg_idx)),
+                )
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+    if let Some(summary) = ctx.intra_tu_writes.get(&callee)
+        && (if summary.variadic {
+            arguments.len() >= summary.arity
+        } else {
+            arguments.len() == summary.arity
+        })
+    {
+        for &p in &summary.unconditional_writes {
+            if arguments
+                .get(p)
+                .is_some_and(|arg| exact_param_id(arg, ctx.target_id))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn stmt_directly_writes_target(stmt: &Value, ctx: &WrittenBodyContext<'_>) -> bool {
+    match (kind(stmt), crate::typed_c_ast::children(stmt)) {
+        ("BinaryOperator", [left, _]) if stmt["opcode"] == "=" => {
+            let lhs = strip(left);
+            kind(lhs) == "UnaryOperator"
+                && lhs["opcode"] == "*"
+                && kids(lhs)
+                    .next()
+                    .is_some_and(|inner| exact_param_id(inner, ctx.target_id))
+        }
+        ("CallExpr", [_, arguments @ ..]) => call_writes_target_param(stmt, arguments, ctx),
+        _ => false,
+    }
+}
+
+fn body_writes_param_on_every_return(body: &Value, ctx: &WrittenBodyContext<'_>) -> bool {
+    if contains_indirect_goto(body) {
+        return false;
+    }
+    if contains_goto_or_label(body) {
+        // Fail-closed on unmodeled goto/label control flow: confirm only if
+        // the parameter is unconditionally written in the straight-line prefix
+        // before any control-flow statement, goto, label, or return.
+        for stmt in crate::typed_c_ast::children(body) {
+            if is_control_flow_stmt(stmt) {
+                break;
+            }
+            if stmt_directly_writes_target(stmt, ctx) {
+                return true;
+            }
+        }
+        return false;
+    }
+    let mut returns = Vec::new();
+    let mut state = WrittenBodyState::default();
+    walk_declared_written_body(body, ctx, &mut state, &mut returns);
+    if !state.returned {
+        returns.push(state.written);
+    }
+    !returns.is_empty() && returns.iter().all(|&w| w)
+}
+
+fn walk_declared_written_body(
+    node: &Value,
+    ctx: &WrittenBodyContext<'_>,
+    state: &mut WrittenBodyState,
+    returns: &mut Vec<bool>,
+) {
+    if state.returned {
+        return;
+    }
+    let children = crate::typed_c_ast::children(node);
+    match (kind(node), children) {
+        ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
+            walk_declared_written_body(right, ctx, state, returns);
+            if state.returned {
+                return;
+            }
+            let lhs = strip(left);
+            if kind(lhs) == "UnaryOperator"
+                && lhs["opcode"] == "*"
+                && kids(lhs)
+                    .next()
+                    .is_some_and(|inner| exact_param_id(inner, ctx.target_id))
+            {
+                state.written = true;
+            }
+        }
+        ("BinaryOperator", [first, rest @ ..])
+            if matches!(node["opcode"].as_str(), Some("&&" | "||")) =>
+        {
+            walk_declared_written_body(first, ctx, state, returns);
+            for operand in rest {
+                let skipped = *state;
+                walk_declared_written_body(operand, ctx, state, returns);
+                state.join(skipped);
+            }
+        }
+        ("ConditionalOperator", [test, yes, no]) => {
+            walk_declared_written_body(test, ctx, state, returns);
+            let mut other = *state;
+            walk_declared_written_body(yes, ctx, state, returns);
+            walk_declared_written_body(no, ctx, &mut other, returns);
+            state.join(other);
+        }
+        ("CallExpr", [callee_expr, arguments @ ..]) => {
+            for arg in arguments {
+                walk_declared_written_body(arg, ctx, state, returns);
+                if state.returned {
+                    return;
+                }
+            }
+            if call_writes_target_param(node, arguments, ctx) {
+                state.written = true;
+            }
+            if matches!(
+                callee_name(node).as_deref(),
+                Some(
+                    "exit"
+                        | "_exit"
+                        | "_Exit"
+                        | "quick_exit"
+                        | "thrd_exit"
+                        | "abort"
+                        | "__assert_fail"
+                        | "pthread_exit"
+                )
+            ) || qual(callee_expr).contains("noreturn")
+            {
+                state.returned = true;
+            }
+        }
+        ("ReturnStmt", []) => {
+            returns.push(state.written);
+            state.returned = true;
+        }
+        ("ReturnStmt", [expr]) => {
+            walk_declared_written_body(expr, ctx, state, returns);
+            if !state.returned {
+                returns.push(state.written);
+                state.returned = true;
+            }
+        }
+        ("IfStmt", [cond, then_branch]) => {
+            walk_declared_written_body(cond, ctx, state, returns);
+            if state.returned {
+                return;
+            }
+            match nonnull_single_param_guard(cond, ctx.target_id) {
+                Some(true) => walk_declared_written_body(then_branch, ctx, state, returns),
+                Some(false) => {}
+                None => {
+                    let mut then_state = *state;
+                    walk_declared_written_body(then_branch, ctx, &mut then_state, returns);
+                    state.join(then_state);
+                }
+            }
+        }
+        ("IfStmt", [cond, then_branch, else_branch]) => {
+            walk_declared_written_body(cond, ctx, state, returns);
+            if state.returned {
+                return;
+            }
+            match nonnull_single_param_guard(cond, ctx.target_id) {
+                Some(true) => walk_declared_written_body(then_branch, ctx, state, returns),
+                Some(false) => walk_declared_written_body(else_branch, ctx, state, returns),
+                None => {
+                    let mut then_state = *state;
+                    let mut else_state = *state;
+                    walk_declared_written_body(then_branch, ctx, &mut then_state, returns);
+                    walk_declared_written_body(else_branch, ctx, &mut else_state, returns);
+                    then_state.join(else_state);
+                    *state = then_state;
+                }
+            }
+        }
+        ("WhileStmt", [cond, body]) => {
+            let always_true =
+                signed_int_literal(cond).is_some_and(|v| v != 0) && !contains_break_stmt(body);
+            walk_declared_written_body(cond, ctx, state, returns);
+            if state.returned {
+                return;
+            }
+            let mut inner = *state;
+            walk_declared_written_body(body, ctx, &mut inner, returns);
+            if always_true {
+                state.returned = true;
+            }
+        }
+        ("WhileStmt" | "ForStmt" | "DoStmt" | "SwitchStmt", _) => {
+            // Fail-closed: do not credit writes that only happen inside loops
+            // or switches, while recording any `return` inside them with the
+            // pre-statement written state.
+            let mut inner = *state;
+            for child in children {
+                walk_declared_written_body(child, ctx, &mut inner, returns);
+            }
+        }
+        _ => {
+            for child in children {
+                walk_declared_written_body(child, ctx, state, returns);
+            }
+        }
+    }
+}
+
 fn reassigned_direct_ids(node: &Value, out: &mut BTreeSet<String>) {
     match kind(node) {
         "BinaryOperator" | "CompoundAssignOperator"
@@ -10822,6 +11359,42 @@ mod tests {
             crate::decision_vectors::VectorRow::expected_bool,
         );
         assert_eq!(rows.len(), 32);
+        harness.finish();
+    }
+
+    /// Card OUT-PARAM-WRITTEN-BODY-CHECK: the shared `decision-vectors/1`
+    /// rows (`QCore.OutParamWrittenBodyCheck.writtenClauseStands` and
+    /// `writtenWithBodyCheckDischarges`).
+    #[test]
+    fn written_body_check_decision_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../../tests/vectors/out_param_written_body_check.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let stands_rows = harness.assert_table(
+            "written_clause_stands",
+            |row| {
+                written_clause_stands(row.bool("defined_in_tu"), row.bool("body_writes_all_paths"))
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(stands_rows.len(), 4);
+        let discharge_rows = harness.assert_table(
+            "written_with_body_check_discharges",
+            |row| {
+                written_with_body_check_discharges(
+                    row.bool("direct_callee"),
+                    row.bool("plain_declaration"),
+                    row.bool("arity_matches"),
+                    row.bool("declared_written"),
+                    row.bool("uncast_address"),
+                    row.bool("defined_in_tu"),
+                    row.bool("body_writes_all_paths"),
+                )
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        assert_eq!(discharge_rows.len(), 12);
         harness.finish();
     }
 
