@@ -1322,6 +1322,7 @@ fn checkpointed_runs_compose_components_and_lifetime_protocols_byte_identically(
 extern fn register_collector(ins: ptr<mut, u8>, cb_collect: fnptr, config: ptr<mut, u8>) -> i32\n\
 contract {{\n\
     requires resource_contract_v1;\n\
+    requires resource_revision(flexible);\n\
     ensures normal resource_borrowed(ins);\n\
     ensures normal resource_borrowed(cb_collect);\n\
     ensures normal resource_borrowed(config);\n\
@@ -1367,6 +1368,7 @@ contract {{\n\
         let mut names = fs::read_dir(fixture.path(dir))
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| !name.ends_with(".invocation.json"))
             .collect::<Vec<_>>();
         names.sort();
         names

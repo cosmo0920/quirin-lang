@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1064
+  "named_followups": 1057
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -14794,13 +14794,6 @@
    "recorded_by": "FB-RETRY-LIFECYCLE-CONTRACTS"
   },
   {
-   "id": "OTEL-NULL-SHORT-CIRCUIT-FORMAL",
-   "title": "cmetrics clone_array and clone_kvlist dereference their formal inside a short-circuit the null walk cannot decide",
-   "why": "Card OTEL-PROTO-NULL-CONDITIONAL-READING: cmt_decode_opentelemetry.c clone_array and clone_kvlist read source->n_values inside the loop condition result == CMT_DECODE_OPENTELEMETRY_SUCCESS && index < source->n_values. result is assigned the constant just before the loop, but the walk reads no integer constant, so a path that skips the dereference stays and quant null-deref #source is not inferred: the formal stays a candidate although the element reads below the count now resolve (two of the audit's seventeen rows). Options: a first-iteration (peeled) reading of a loop whose condition's prefix a constant assignment decides, or an integer-constant fact for locals, either gated so no other row moves without attribution. DISCHARGE: the two rows decided, with their callers predicted, or the reading refused with a reason.",
-   "source": "docs/reports/otel-proto-null-conditional-reading/README.md",
-   "recorded_by": "OTEL-PROTO-NULL-CONDITIONAL-READING"
-  },
-  {
    "id": "OTEL-NULL-UNPACKED-NO-WRITE-PREMISE",
    "title": "The premise that no write reaches an unpacked OpenTelemetry message is listed, not checked across callees",
    "why": "Card OTEL-PROTO-NULL-CONDITIONAL-READING (gateway rule 93): a fact on a place inside a marked message survives calls and stores, and a mark survives calls, under the listed premise that no write reaches an unpacked message before its release. The analysed body's own stores into a protocol message record (or through a marked value) forget every mark and fact; a callee's stores, a store through an unmarked alias and a write in another unit are not checked. A per-function summary of writes into protocol records (in-unit, transitively) would check the premise for in-unit callees. DISCHARGE: the premise checked for in-unit callees (a callee that may write a protocol record forgets the marks at its call), with the rows it moves predicted, or recorded as a standing premise by a user decision.",
@@ -14836,24 +14829,10 @@
    "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
   },
   {
-   "id": "RSCM-VALUE-IDENTITY-BUILTINS",
-   "title": "__builtin_expect's transparency is restated in 11 gateway modules; no clause says a result is an argument's value",
-   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 18 hits in 11 modules (legacy_condition_desugar, legacy_condition_leaf_reads, handoff_branch, member_path_reading, typed_position_shapes, legacy_member_release, list_length_bound, condvar_census, thread_entry_census, null_deref walk/witness). MISSING: a clause `the result is the value of argument P` (custody clauses say nothing of values) read by the condition readers, and a builtins provider. DISCHARGE: the clause, one shared reader replacing the 11 name checks, parity on every route. SIZE: large (11 call sites, several rules: 5b, 5h, 63, the null walk).",
-   "source": "docs/reports/rust-side-contract-migration/README.md",
-   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
-  },
-  {
    "id": "RSCM-BYTE-WRITER-CLAUSE",
    "title": "Five gateway modules keep their own, differing lists of byte-writing callees (memcpy, memset, bzero, ...)",
    "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 56 hits in 7 places (constructed_state::WHOLE_WRITERS, null_deref/scope, callback_member_closure, loop_owner_premises_instance byte_functions, condvar_census and stop_paths memcpy, thread_entry_census memcpy); the lists differ (memccpy, strcpy, read, recv in one only; __builtin___memmove_chk missing from two). MISSING: a clause `the call writes (copies or fills) the bytes argument P points to` (resource_borrowed is custody only; written_set is a bounds slot set) and a provider for the __builtin_*/_chk forms. DISCHARGE: the clause on libc's string.qv/unistd.qv/socket.qv declarations, one reader, each list deleted with parity (a list that was narrower than the declarations must keep its narrowing until its rule is reviewed: moving is not widening). SIZE: large. Checked by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): still 56 hits in 7 places, the lists still differing. A form for the libc names now exists: a literal fact `writes_bytes_argument == P` in a quirin-provider-libc literal-fact module, read total or refused as phase 2's frame-effect module is; the `__builtin_*` and `_chk` forms wait for RSCM-COMPILER-BUILTINS-PROVIDER. Reconcile the five lists first: each consumer keeps its own narrowing (moving is not widening). SIZE: large. Reconciled by RUST-SIDE-CONTRACT-MIGRATION phase 3 (base 49f268f62, probe docs/reports/rust-side-contract-migration-3/probe.json `byte_writers`), not moved: the seven lists (18 names, 12 of them libc names) share only `memcpy`. callback_member_closure keeps two deliberate lists (COPIERS: memcpy, memmove, bcopy and three builtins, where bcopy's destination is argument 1; FILLERS: memset, bzero, explicit_bzero, __builtin_memset, __builtin___memset_chk, __explicit_bzero_chk); constructed_state::WHOLE_WRITERS is their union without __explicit_bzero_chk; null_deref/scope.rs has the same fills and copies plus __builtin___memmove_chk and without bcopy; loop_owner_premises_instance's byte_functions also has memccpy, strcpy, strncpy, read, fread, recv (writes into a buffer, not only copies or fills); condvar_census, stop_paths and thread_entry_census read only memcpy (stop_paths also memset and memmove) at a fixed argument shape. Each difference is a distinct reading (copy into argument 0, copy into argument 1, fill, whole-object write, buffer write), so a move needs one literal fact per reading with its argument position (for example `copies_into_argument == P`, `fills_argument == P`, `writes_bytes_argument == P`), each consumer binding the facts it reads, and the builtin and `_chk` forms wait for RSCM-COMPILER-BUILTINS-PROVIDER. SIZE: large.",
    "source": "docs/reports/rust-side-contract-migration/README.md, docs/reports/rust-side-contract-migration-2/README.md, docs/reports/rust-side-contract-migration-3/README.md",
-   "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
-  },
-  {
-   "id": "RSCM-NO-RETURN-OUTSIDE-CUSTODY",
-   "title": "The null pass and the condvar census keep their own no-return name tables beside resource_no_return()",
-   "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 14 hits (null_deref/ast::NO_RETURN_BUILTINS, condvar_census exits). abort, exit and __assert_fail are already declared with resource_no_return() in libc/stdlib.qv. MISSING: (1) the null pass and the census reading resource_no_return() from the environment (the null walk holds env.resource; the census holds no contracts); (2) _exit, _Exit, quick_exit are undeclared, and declaring them widens the custody route (a separate, measured change); (3) longjmp, siglongjmp, pthread_exit are UNDECLARABLE_C_NAMES (a non-local exit is not resource_no_return), and __builtin_trap/__builtin_unreachable need a builtins provider; __assert_rtn is macOS-only. DISCHARGE: the declared part read from the environment with parity; the rest needs its own exit vocabulary. SIZE: medium.",
-   "source": "docs/reports/rust-side-contract-migration/README.md",
    "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
   },
   {
@@ -14892,13 +14871,6 @@
    "recorded_by": "FLB-SDS-REALLOC-CONTRACTS"
   },
   {
-   "id": "REALLOC-CO-ACTUAL-TOLERANT-CALLEES",
-   "title": "Rule 109 refuses a reallocating call naming the old object even where the callee tolerates it",
-   "why": "Registered by FLB-SDS-REALLOC-CONTRACTS. Gateway rule 109 refuses every call to a resource_return_reallocated declaration whose other actual names the reallocated object, because the declaration does not say whether the callee reads it before or after freeing. Some callees tolerate it (cfl_sds_cat checks for a source inside the old object at 046accf6), and scalar positions read before the call (flb_sds_increase(s, n - flb_sds_alloc(s))) cannot alias. Size: 0 measured rows on the opt-in current and system routes; the lexical census finds 9 such calls in the prepared tree, none in an analysed unit. DISCHARGE: a declared clause stating the order (or that scalar positions are values), read by the loader and rule 109, with Lean parity, then re-measured.",
-   "source": "docs/reports/flb-sds-realloc-contracts/README.md",
-   "recorded_by": "FLB-SDS-REALLOC-CONTRACTS"
-  },
-  {
    "id": "W45-FB-BACKLOG-CIO-RESIDENCY-STATE",
    "title": "Backlog OB-9 needs a per-chunk end-state relation and ChunkIO residency post-states by return code, which no resource-v1 clause states",
    "why": "Card W45-FB-BACKLOG-CIO-RETURN-CODES (base 1c948fa14, Fluent Bit 046accf6) landed the ChunkIO custody declarations OB-9 needed and showed that a return-code custody disposition for cio_chunk_up_force is inadmissible (every code leaves the chunk borrowed, so C04.13 invariant 5 rejects it). What varies with the code is state: residency (on CIO_RETRY/CIO_CORRUPTED _cio_file_up closes the descriptor it opened, and on CIO_ERROR from an already-mapped chunk the chunk stays up) and error_n (set by cio_error_set on the CORRUPTED arms of mmap_file). OB-9 ('each chunk ends the pass in exactly one state') is a per-element relation over stream->chunks in sb_segregate_chunks. At the tip that row is Unknown with 19 leaves: element chunk unresolved x5; context unresolved x4 with its indirect accesses and branch conditions x3 each; uncontracted sb_allocate_backlogs, sb_append_chunk_to_segregated_backlogs and cio_chunk_lock (W46 log-callback refusal); its own declared specification not established. DISCHARGE: a state clause family (residency/error_n post-states conditioned on the return code, with spec, parser, gateway consumer and Lean parity) and a per-element end-state relation the slice can check; and the row's other leaves cleared (W45-FB-BACKLOG-REFERENCE-VOCABULARY for the element). Then rerun ob_table.py. AMENDED (W45-FB-BACKLOG-CIO-RESIDENCY-STATE, base 49f268f62 with r105 merged; Fluent Bit 046accf6, lib/chunkio byte-identical at 66910c10; stopped at the brief's stop condition, probe only). The per-code residency post-state is not a function of the return code beyond one fact: cio_chunk_up_force returning 0 leaves the chunk up (both stores). On CIO_ERROR, residency is undetermined. The refusal arms leave it unchanged. cio_file_update_size and mmap_file's size, resize and map failures leave the descriptor open, and the map failure stores MAP_FAILED, so cio_chunk_is_up reads TRUE. CIO_CORRUPTED is down only if munmap(2) and close(2) succeed (both results are ignored). CIO_RETRY is never returned at 046accf6. cio_chunk_down returning 0 is down for a file chunk and up for a memory chunk. error_n is exact: 0 on CIO_OK/CIO_ERROR, and PERMISSION/BAD_LAYOUT/BAD_FILE_SIZE/BAD_CHECKSUM on CIO_CORRUPTED. No gateway rule reads residency. Descriptor cells (C04.6.2) and member-path states (C04.19.6) do not fit a descriptor reached through ch->backend (void *). A C04.13 state predicate cannot stand beside the member invocation r105 declared (invariant 7). PREREQUISITES before a state clause has a reader: the element identity of chunk in sb_segregate_chunks (W45-FB-BACKLOG-REFERENCE-VOCABULARY), the closed cio_options.log_cb set (MEMBER-CLOSURE-VOID-POINTER-SETTER-FORMAL), and C04.13 invariant 7 widened to member invocations (rule 11r). OB-9's remainder is the per-element end-state relation over stream->chunks, which no clause states. DISCHARGE: once those land, decide by user decision whether residency enters the resource projection, as a state fact with a cio_chunk_is_up branch reader stating only 0 => up and the join elsewhere, with Lean parity, and remeasure. Then rerun ob_table.py.",
@@ -14927,12 +14899,6 @@
    "recorded_by": "CI-WHOLE-APPEND-MEMORY"
   },
   {
-   "id": "STD-MODULES-C11-THRD-JOIN",
-   "title": "thrd_join on the standard modules' GNU/Linux arm stays undeclared",
-   "why": "Registered by STD-MODULES-LIBC-CONTRACTS. The emitted C (mutex_c_emit.rs) calls glibc's thrd_join(t, &result) on GNU/Linux. pthread_join's declaration carries the C04.10 join obligation, which the rule 10q census binds to the POSIX spelling only, and requires a null result pointer; a thrd_join declaration needs the census to bind the C11 spelling and a statement of the int result write. Discharge: extend the census binding and declare thrd_join under resource_thread_sync(thread, join), or record why not.",
-   "source": "docs/reports/std-modules-libc-contracts/README.md"
-  },
-  {
    "id": "STD-MODULES-WINDOWS-API-CONTRACTS",
    "title": "Windows API calls on the standard modules' Windows arms have no provider",
    "why": "Registered by STD-MODULES-LIBC-CONTRACTS. The compat headers' Windows arms call WSAStartup, WSAPoll, WSAGetLastError, closesocket, _beginthreadex, WaitForSingleObject, CloseHandle, SwitchToThread, InitializeSRWLock, AcquireSRWLockExclusive, ReleaseSRWLockExclusive, GetProcessHeap, HeapAlloc, HeapFree, GetLastError, GetTempPathW, GetTempFileNameW, DeleteFileW, WideCharToMultiByte and _stricmp; no Windows provider exists, so every such call is uncontracted. Discharge: a Windows API provider crate, or a recorded decision that the Windows arms stay outside the audit.",
@@ -14950,13 +14916,6 @@
    "title": "quirin-audit current --resume reruns setup and both pre-passes before reusing any checkpoint",
    "why": "Found by AUDIT-WALL-TIME-MEASURE (base 95fca963b): run_current_route_with_checkpoints runs the member-facts and 10p/10q sync pre-passes before checkpoint_run::run, so a --resume rerun on unchanged inputs repays them. Measured small (51-entry database, one unit): fresh 26.9 s, fill 27.8 s, resume 18.7 s, which reused the unit (0.2 s) and paid its 17.2 s setup and both pre-passes. At full size the reusable unit phase is about 2,135 s of a route whose setup and pre-passes exceed 7,800 s. DISCHARGE: checkpoint the pre-pass products under the database and contract digests so a resume reuses them, with the run's facts and reports byte-identical. RE-TIMED (main 8632e6a7f, Fluent Bit 1a9b0d532, full 1,421-entry database, opt-in current --monkey-linked, 16 jobs, exit 0): the two pre-passes now take 167.0 s (member 142.8 s, sync 24.2 s) of a 2,709.7 s run, after 31.9 s of setup, so a resume repays about 199 s, not more than 7,800 s.",
    "source": "docs/reports/audit-wall-time-measure/README.md, docs/reports/sync-prepass-remainder/README.md",
-   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
-  },
-  {
-   "id": "CHECKPOINT-COMPOSITION-OMITS-PRODUCTS",
-   "title": "A checkpointed current run writes no .components.json and drops callback_members.lifetime_protocols",
-   "why": "Found by AUDIT-WALL-TIME-MEASURE (base 95fca963b, tip binary 8f64ad9fe, Fluent Bit 1a9b0d53, 51-entry database with a one-unit selection of librdkafka's cJSON.c): resource-diagnostics.json, .chunk-contracts.json and .source-effects.json are byte-identical across a fresh run, a --checkpoint-dir fill and its --resume, but both checkpointed runs write no resource-diagnostics.components.json (the fresh run's is 504,778 bytes) and their .contracts.json lacks callback_members.lifetime_protocols (the fresh run's holds one DeclaredAssumption protocol for flb_input_set_collector_time). DISCHARGE: compose both products from the checkpoints (or refuse checkpoint composition where they are needed), with a fresh-versus-checkpointed byte-identity test over every report artifact.",
-   "source": "docs/reports/audit-wall-time-measure/README.md",
    "recorded_by": "AUDIT-WALL-TIME-MEASURE"
   },
   {
@@ -14986,12 +14945,6 @@
    "why": "Registered by MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE. `flb_http_stream_destroy` (Fluent Bit 1a9b0d532, src/flb_http_common.c:1596-1610) always tears down the stream's members but calls `flb_free(stream)` only when `stream->releasable` is set (true from `flb_http_stream_create`, false for embedded streams such as `&session->stream`). Resource v1 has no mode chosen by a field of the argument (contract specification C04.4 item 3 forbids value-dependent modes), so neither `resource_released` nor `resource_borrowed` holds at every call and the function stays undeclared (Unknown at its callers). The same shape kept `flb_log_event_encoder_destroy` and `flb_log_event_decoder_destroy` undeclared (`dynamically_allocated`, queue row 2). Closing it needs either a premise or kind tying the flag to the allocation origin, or caller-side correlation of the flag with the constructor that set it.",
    "source": "docs/reports/missing-contracts-29-http-server-lifecycle/README.md",
    "recorded_by": "MISSING-CONTRACTS-29-HTTP-SERVER-LIFECYCLE"
-  },
-  {
-   "id": "LINKER-RUN-MEMBER-FACTS",
-   "title": "The function-linker route reads no rule 12n run member facts",
-   "why": "Rule 110's linker floors by the standard per-unit row but installs no run member facts in its isolated workers, so a member invocation is decided over the unit's own stores only. On the FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT selection at 046accf6, 8 functions (13 over every configuration) are Safe or Pending on the standard route and Unknown on the linker: cio_chunk_lock, cio_chunk_sync, cio_chunk_tx_commit, flb_input_chunk_down, flb_input_chunk_get_real_size, flb_input_chunk_set_up, flb_input_chunk_set_up_down and get_input_chunk_record_count, each refused as 'the callbacks stored in cio_options.log_cb are not a closed set'. The pre-pass needs every unit's AST (the RAM cost the linker skipped on purpose), and RunMemberFacts is not serialisable. A fix computes the facts once within the linker's memory bound and hands them to the workers; until then the linker stays more conservative.",
-   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
   },
   {
    "id": "LINKER-SYNC-CENSUS",

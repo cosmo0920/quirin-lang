@@ -8621,6 +8621,7 @@ contract {
             .is_err(),
             "conflicting errno write-set clauses must be rejected"
         );
+    }
 
     #[test]
     fn realloc_reads_before_free_parses_and_validates_fail_closed() {

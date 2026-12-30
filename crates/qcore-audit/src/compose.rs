@@ -284,8 +284,9 @@ pub(crate) fn compose_to(
         // sidecar (`<report>.components.json`) before the report, matching
         // `AuditReport::write_with_revision_key` byte for byte.
         let provenance: qcore_schemas::composition::Provenance =
-            serde_json::from_value(global.component_provenance.to_json()?)
-                .map_err(|error| format!("malformed component provenance in checkpoint: {error}"))?;
+            serde_json::from_value(global.component_provenance.to_json()?).map_err(|error| {
+                format!("malformed component provenance in checkpoint: {error}")
+            })?;
         let sidecar_path = crate::report_components::sidecar_path(report);
         let temporary_sidecar = PathBuf::from(format!("{}.composing", sidecar_path.display()));
         let sidecar_written =

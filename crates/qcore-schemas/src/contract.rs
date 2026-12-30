@@ -473,6 +473,17 @@ pub struct ResourceFunctionContract {
     /// byte-identical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub errno_write_set: Option<ErrnoWriteSet>,
+    /// Card **REALLOC-CO-ACTUAL-TOLERANT-CALLEES** (gateway rule 109):
+    /// `resource_realloc_reads_before_free(p)` positions on a
+    /// `resource_return_reallocated` declaration. Each listed `Borrowed`
+    /// parameter is either read/tolerated by the callee before freeing the
+    /// reallocated object (e.g., `cfl_sds_cat`'s `str`) or is a scalar value
+    /// evaluated before the call (e.g., `flb_sds_increase`'s `len`), so rule
+    /// 109 does not refuse a co-actual at that position naming the reallocated
+    /// object. Omitted when empty so existing serialized contracts remain
+    /// byte-identical.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub realloc_reads_before_free: BTreeSet<usize>,
 }
 
 /// Card **CUSTODY-BREAKAGE-ERRNO-WRITE-SET** (gateway rule 5h): what a
@@ -500,17 +511,6 @@ pub enum ErrnoWriteSet {
     /// callee can store `K` (deciding a genuine leak as `Unsafe`); values
     /// outside the set are proven not to be stored by this callee.
     MayStore(BTreeSet<String>),
-    /// Card **REALLOC-CO-ACTUAL-TOLERANT-CALLEES** (gateway rule 109):
-    /// `resource_realloc_reads_before_free(p)` positions on a
-    /// `resource_return_reallocated` declaration. Each listed `Borrowed`
-    /// parameter is either read/tolerated by the callee before freeing the
-    /// reallocated object (e.g., `cfl_sds_cat`'s `str`) or is a scalar value
-    /// evaluated before the call (e.g., `flb_sds_increase`'s `len`), so rule
-    /// 109 does not refuse a co-actual at that position naming the reallocated
-    /// object. Omitted when empty so existing serialized contracts remain
-    /// byte-identical.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub realloc_reads_before_free: BTreeSet<usize>,
 }
 
 /// Card U13 / AA1 (§C04.15.2 / §C04.33, `QCore.MultiParentBorrow`):
@@ -818,6 +818,7 @@ impl std::fmt::Debug for ResourceFunctionContract {
         }
         if let Some(write_set) = &self.errno_write_set {
             debug.field("errno_write_set", write_set);
+        }
         if !self.realloc_reads_before_free.is_empty() {
             debug.field("realloc_reads_before_free", &self.realloc_reads_before_free);
         }
@@ -4829,6 +4830,8 @@ mod contract_union_tests {
         assert!(a_json.contains("errno_write_set"));
         let roundtrip: ResourceFunctionContract =
             serde_json::from_str(&a_json).expect("errno_write_set contract deserializes");
+        assert_eq!(roundtrip, a);
+    }
 
     #[test]
     fn realloc_reads_before_free_union_serde_and_projection() {

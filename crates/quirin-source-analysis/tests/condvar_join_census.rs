@@ -1022,6 +1022,7 @@ TEST_LIST = {
         "release on failed thrd_join branch must not be Discharged: {:#?}",
         unjoined.releases[0]
     );
+}
 
 /// Card RSCM-NO-RETURN-OUTSIDE-CUSTODY: custom `resource_no_return()`
 /// declarations terminate failure paths in `condvar_census`, while
