@@ -175,12 +175,15 @@ void external_opaque_del_hook(struct mk_list *entry);
 "#
 );
 
+/// The LP64 `size_t` line: the lock hashes this spelling on every host.
+const LP64_SIZE_T_DECLARATION: &str = "typedef unsigned long size_t;\n";
+
 fn analyze(source: &str, entry: &str, contracts: &ResourceContracts) -> LegacyProgramSummary {
     let summary =
         analyze_legacy_c_translation_unit(source, entry, contracts).expect("the unit analyses");
     let row = &summary.functions[entry];
     verdict_lock::record_running_case(
-        source,
+        &source.replace(host_abi::size_t_declaration!(), LP64_SIZE_T_DECLARATION),
         &format!("{:?}", row.status),
         row.diagnostics
             .iter()

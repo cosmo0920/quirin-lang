@@ -1,0 +1,72 @@
+{
+  "cases": {
+    "declined_relational_condition_probe_omits_minted_class_and_keeps_committed_dependencies#01": {
+      "contracts": "built-per-test",
+      "contracts_sha256": "1a4dbf5a53a892e70ca46f1bc78eb4c2542a6c8a40e3ec2ff424d633fcf553b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to `step` passes an out slot its return-code class leaves unwritten through an expression other than `&NAME` (relational-untested)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9fa53d88935f7ef1773503ab459f5b7bf7409f4a3362bee9db729c8afd0ea295",
+      "verdict": "Unknown"
+    },
+    "declined_relational_condition_probe_omits_minted_class_and_keeps_committed_dependencies#02": {
+      "contracts": "built-per-test",
+      "contracts_sha256": "1a4dbf5a53a892e70ca46f1bc78eb4c2542a6c8a40e3ec2ff424d633fcf553b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to `step` passes an out slot its return-code class leaves unwritten through an expression other than `&NAME` (relational-untested)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9fa53d88935f7ef1773503ab459f5b7bf7409f4a3362bee9db729c8afd0ea295",
+      "verdict": "Unknown"
+    },
+    "declined_return_probe_omits_probed_callee_and_keeps_committed_dependencies#01": {
+      "contracts": "built-per-test",
+      "contracts_sha256": "1a4dbf5a53a892e70ca46f1bc78eb4c2542a6c8a40e3ec2ff424d633fcf553b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to `step` passes an out slot its return-code class leaves unwritten through an expression other than `&NAME` (relational-untested)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d124e6f2573e62bae3a3f37495b3a5f06bc77caa0aa69b8c5368c64328b6470",
+      "verdict": "Unknown"
+    },
+    "declined_return_probe_omits_probed_callee_and_keeps_committed_dependencies#02": {
+      "contracts": "built-per-test",
+      "contracts_sha256": "1a4dbf5a53a892e70ca46f1bc78eb4c2542a6c8a40e3ec2ff424d633fcf553b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to `step` passes an out slot its return-code class leaves unwritten through an expression other than `&NAME` (relational-untested)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d124e6f2573e62bae3a3f37495b3a5f06bc77caa0aa69b8c5368c64328b6470",
+      "verdict": "Unknown"
+    },
+    "declined_statement_expression_fallback_omits_probed_minted_class_and_stays_unknown#01": {
+      "contracts": "built-per-test",
+      "contracts_sha256": "1a4dbf5a53a892e70ca46f1bc78eb4c2542a6c8a40e3ec2ff424d633fcf553b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to `step` passes an out slot its return-code class leaves unwritten through an expression other than `&NAME` (relational-untested)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "da14651b3e01faf3cfa8f2c88e797e0b68b35e6cac7c024c1a8a2321614cbb44",
+      "verdict": "Unknown"
+    },
+    "declined_statement_expression_fallback_omits_probed_minted_class_and_stays_unknown#02": {
+      "contracts": "built-per-test",
+      "contracts_sha256": "1a4dbf5a53a892e70ca46f1bc78eb4c2542a6c8a40e3ec2ff424d633fcf553b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to `step` passes an out slot its return-code class leaves unwritten through an expression other than `&NAME` (relational-untested)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "da14651b3e01faf3cfa8f2c88e797e0b68b35e6cac7c024c1a8a2321614cbb44",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "declined_probe_consultations"
+}

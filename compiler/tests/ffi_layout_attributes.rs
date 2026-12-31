@@ -25,7 +25,9 @@
 //!   struct/union members, bit-fields, unions, and unsupported attributes.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use qcore_compiler::scalar_types::{PointerWidth, RecordedTarget};
@@ -255,7 +257,7 @@ fn packed_struct_reads_writes_and_ffi_calls_clean_under_asan_ubsan() {
     let archive = qrlib::static_library(
         &scratch.0,
         "qr_packed",
-        &[lib_c_path.clone()],
+        std::slice::from_ref(&lib_c_path),
         &[&scratch.0],
     );
     let library = qrlib::manifest(

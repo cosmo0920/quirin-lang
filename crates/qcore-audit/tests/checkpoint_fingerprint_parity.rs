@@ -192,7 +192,8 @@ fn fingerprint_task_matches_evaluate_entry_on_prepared_refused_and_absent_units(
         ),
     ]);
     let audit = fixture.audit();
-    let driver_str = driver.display().to_string();
+    // Quoted: a Windows path has backslashes and may have spaces.
+    let driver_str = format!("'{}'", driver.display());
 
     // 1. Prepared (valid) unit.
     let valid_path = fixture.checkout.join("src/valid.c");

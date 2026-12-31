@@ -18,12 +18,16 @@
 //! `contract_dependencies`, while committed decisions' lookups stay recorded
 //! and no `Unknown` flips to `Safe`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeSet;
 
 use qcore_c_gateway::contract_dependencies::{Recording, row_dependencies};
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, ResourceApiKind, ResourceContracts, ResourceFunctionContract,
-    ResourceParameterMode, ResourceReturnMode, analyze_legacy_c_translation_unit,
+    AnalysisStatus, LegacyProgramSummary, ResourceApiKind, ResourceContracts,
+    ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode,
+    analyze_legacy_c_translation_unit,
 };
 use qcore_schemas::contract_consultation::{
     self, ConsultationScope, StateRead, note_null_premise, note_relied, note_state_read,
@@ -31,6 +35,21 @@ use qcore_schemas::contract_consultation::{
 use qcore_schemas::relational_post::{
     ExitClass, RelationOp, RelationalContract, RelationalOrigin, ReturnRelation,
 };
+
+fn analyze(unit: &str, contracts: &ResourceContracts) -> LegacyProgramSummary {
+    let summary =
+        analyze_legacy_c_translation_unit(unit, "subject", contracts).expect("the unit analyses");
+    let row = &summary.functions["subject"];
+    verdict_lock::record_running_case(
+        unit,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect::<Vec<_>>(),
+    );
+    summary
+}
 
 #[test]
 fn nested_consultation_scopes_commit_and_rollback() {
@@ -183,11 +202,9 @@ void safe_peer(void) {\n\
         },
     );
 
-    let unrecorded =
-        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
+    let unrecorded = analyze(unit, &contracts);
     let recording = Recording::start();
-    let recorded =
-        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
+    let recorded = analyze(unit, &contracts);
     let record = recording.finish();
 
     assert_eq!(unrecorded, recorded);
@@ -273,11 +290,9 @@ void subject(void **p) {\n\
         },
     );
 
-    let unrecorded =
-        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
+    let unrecorded = analyze(unit, &contracts);
     let recording = Recording::start();
-    let recorded =
-        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
+    let recorded = analyze(unit, &contracts);
     let record = recording.finish();
 
     assert_eq!(unrecorded, recorded);
@@ -369,11 +384,9 @@ void safe_peer(void) {\n\
         },
     );
 
-    let unrecorded =
-        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
+    let unrecorded = analyze(unit, &contracts);
     let recording = Recording::start();
-    let recorded =
-        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
+    let recorded = analyze(unit, &contracts);
     let record = recording.finish();
 
     assert_eq!(unrecorded, recorded);
@@ -407,4 +420,19 @@ void safe_peer(void) {\n\
         "declined statement-expression fallback must not leave minted class in log: {:?}",
         record.functions["subject"]
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/declined_probe_consultations.verdicts.lock`. Each test builds its contracts in Rust, so the
+/// lock names them rather than hashing a contract text.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("declined_probe_consultations","subject","built-per-test",&verdict_lock::canonical_contracts_sha256(&[("built-per-test", "")]),&[("nested_consultation_scopes_commit_and_rollback", nested_consultation_scopes_commit_and_rollback as fn()),("declined_return_probe_omits_probed_callee_and_keeps_committed_dependencies", declined_return_probe_omits_probed_callee_and_keeps_committed_dependencies as fn()),("declined_relational_condition_probe_omits_minted_class_and_keeps_committed_dependencies", declined_relational_condition_probe_omits_minted_class_and_keeps_committed_dependencies as fn()),("declined_statement_expression_fallback_omits_probed_minted_class_and_stays_unknown", declined_statement_expression_fallback_omits_probed_minted_class_and_stays_unknown as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/declined_probe_consultations.verdicts.lock"
+    ));
 }

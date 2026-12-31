@@ -41,13 +41,28 @@ mod static_constant_formal;
 const S: &str = "struct S { int a; int b; unsigned bf : 3; void *p; void *v; \
 struct I { void *p; int x; } in; int arr[4]; void *slots[4]; void (*cb)(void); };\n";
 
+/// The acquisition line of a unit that includes a system header counts that
+/// header's own lines, which differ between hosts, so the lock leaves the
+/// number out for such a unit only.
+fn locked_diagnostic(source: &str, diagnostic: &str) -> String {
+    match diagnostic.strip_prefix("Leak { acquisition_line: ") {
+        Some(_) if source.contains("#include <") => {
+            "Leak { acquisition_line: <after a system header> }".to_owned()
+        }
+        _ => diagnostic.to_owned(),
+    }
+}
+
 /// [`clang_gap::g_function`], its verdict recorded for the lock.
 fn g_function(source: &str, function: &str) -> G {
     let run = clang_gap::g_function(source, function);
     verdict_lock::record_running_case(
         source,
         &format!("{:?}", run.status),
-        run.diagnostics.clone(),
+        run.diagnostics
+            .iter()
+            .map(|diagnostic| locked_diagnostic(source, diagnostic))
+            .collect(),
     );
     run
 }
