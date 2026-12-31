@@ -123,8 +123,8 @@ use crate::legacy_c::{
 };
 
 use super::{
-    bind_unresolved_formals, observations_match_contract, out_parameter_candidates, parameter_mode,
-    probe_contract,
+    bind_unresolved_formals, observations_match_contract_with_declared_const_dropped,
+    out_parameter_candidates, parameter_mode, probe_contract,
 };
 
 /// Why the derived-result route declined a candidate. Every arm leaves the
@@ -187,7 +187,13 @@ pub(crate) fn infer_derived_result_summary(
     }
     let out = out_parameter_candidates(&cfg, &parameters);
     let base = select_base(&cfg, &parameters, &out)?;
-    let candidate = infer_for_base(&cfg, &parameters, &out, base)?;
+    // Card W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN: resolve `const_dropped`
+    // from the wrapper's own declared parameter and return ABI types when
+    // available; `None` falls back fail-closed to the derivation chain.
+    let texts: Vec<&str> = tokens.iter().map(|token| token.text.as_str()).collect();
+    let declared_const_dropped =
+        crate::legacy_c::declared_abi::derived_result_const_dropped(&texts, function, base);
+    let candidate = infer_for_base(&cfg, &parameters, &out, base, declared_const_dropped)?;
     // Card W47-SUMMARY-VALIDATION-PROTECTED-FORMALS (rule 4b).
     if super::premises::validates_under_reported_premises(
         tokens,
@@ -291,6 +297,7 @@ fn infer_for_base(
     parameters: &[Option<String>],
     out: &[bool],
     base: usize,
+    declared_const_dropped: Option<bool>,
 ) -> Result<ResourceFunctionContract, DerivedRefusal> {
     let mut bound = vec![false; parameters.len()];
     for _ in 0..=parameters.len() {
@@ -332,11 +339,17 @@ fn infer_for_base(
                 DerivedRefusal::BodyNotModeled
             });
         }
-        let candidate = propose(&entry, &observations, base)?;
+        let candidate = propose(&entry, &observations, base, declared_const_dropped)?;
         let entry = EntryCustody::build(cfg, parameters, &candidate)
             .ok_or(DerivedRefusal::ValidationFailed)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
-        return if observations_match_contract(&candidate, &entry, &summary, &observations) {
+        return if observations_match_contract_with_declared_const_dropped(
+            &candidate,
+            &entry,
+            &summary,
+            &observations,
+            declared_const_dropped,
+        ) {
             crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
             Ok(candidate)
         } else {
@@ -358,15 +371,19 @@ fn has_mixed_exit(entry: &EntryCustody, observations: &[ExitObservation], base: 
         })
 }
 
-/// (3)–(4) Read the contract off a clean run's exits.
+/// (3)–(4) Read the contract off a clean run's exits, overriding `const_dropped`
+/// from the wrapper's own declared parameter and return ABI types when
+/// resolvable (`declared_const_dropped`), and preserving the derivation chain's
+/// `const_dropped` fail-closed when `None`.
 fn propose(
     entry: &EntryCustody,
     observations: &[ExitObservation],
     base: usize,
+    declared_const_dropped: Option<bool>,
 ) -> Result<ResourceFunctionContract, DerivedRefusal> {
     let mut extent = DerivedExtent::Exact;
     let mut nullable = false;
-    let mut const_dropped = false;
+    let mut chain_const_dropped = false;
     let mut derived = false;
     for observation in observations {
         match observation.returned {
@@ -389,7 +406,7 @@ fn propose(
                     extent = DerivedExtent::Interior;
                 }
                 nullable |= observed_nullable;
-                const_dropped |= observed_dropped;
+                chain_const_dropped |= observed_dropped;
             }
             _ => return Err(DerivedRefusal::MixedExits),
         }
@@ -397,6 +414,7 @@ fn propose(
     if !derived {
         return Err(DerivedRefusal::NoFormalBase);
     }
+    let const_dropped = declared_const_dropped.unwrap_or(chain_const_dropped);
     let mut modes = Vec::with_capacity(entry.parameter_sites.len());
     for index in 0..entry.parameter_sites.len() {
         modes.push(if index == base {

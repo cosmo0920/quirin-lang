@@ -75,7 +75,7 @@ fn the_two_ledger_shapes_are_admitted() {
             parameter: 0,
             extent: DerivedExtent::Interior,
             nullable: true,
-            const_dropped: true,
+            const_dropped: false,
         })
     );
 }
@@ -255,5 +255,89 @@ fn lookup_without_retained_source_context_keeps_the_lexical_refusal() {
             &ResourceContracts::default()
         ),
         Err(DerivedRefusal::NoDerivedExit)
+    );
+}
+
+/// Card **W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN**: `const_dropped` on an
+/// inferred derived-result summary is recomputed from the wrapper's own
+/// declared parameter and return ABI types when resolvable, and falls back
+/// fail-closed to the derivation chain when declared types are unavailable or
+/// ambiguous.
+#[test]
+fn const_dropped_recomputed_from_declared_types_and_fail_closed_on_unreadable() {
+    // 1. Mutable formal calling const-dropping `d_chr` -> `const_dropped: false`.
+    assert_eq!(
+        decide("char *f(char *s) { return d_chr(s, 58); }", "f").map(|c| c.result),
+        Ok(ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Interior,
+            nullable: true,
+            const_dropped: false,
+        })
+    );
+
+    // 2. Const formal returning mutable pointer -> `const_dropped: true`.
+    assert_eq!(
+        decide("char *f(const char *s) { return d_chr(s, 58); }", "f").map(|c| c.result),
+        Ok(ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Interior,
+            nullable: true,
+            const_dropped: true,
+        })
+    );
+
+    // 3. Const formal returning const pointer -> `const_dropped: false`.
+    assert_eq!(
+        decide("const char *f(const char *s) { return d_chr(s, 58); }", "f").map(|c| c.result),
+        Ok(ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Interior,
+            nullable: true,
+            const_dropped: false,
+        })
+    );
+
+    // 4. Unresolvable declared type (opaque unknown typedef) -> fail-closed:
+    //    preserves the derivation chain's `const_dropped: true`.
+    assert_eq!(
+        decide("unknown_ptr f(unknown_ptr s) { return d_chr(s, 58); }", "f").map(|c| c.result),
+        Ok(ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Interior,
+            nullable: true,
+            const_dropped: true,
+        })
+    );
+
+    // 5. Ambiguous / conflicting prototypes -> `derived_result_const_dropped`
+    //    returns `None`, preserving chain's `const_dropped: true` fail-closed.
+    assert_eq!(
+        decide(
+            "const char *f(const char *s); \
+             char *f(char *s) { return d_chr(s, 58); }",
+            "f"
+        )
+        .map(|c| c.result),
+        Ok(ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Interior,
+            nullable: true,
+            const_dropped: true,
+        })
+    );
+
+    // Direct helper check on missing / unspecified declarations.
+    let missing_tokens = tokenize("char *other(char *s) { return s; }");
+    let missing_texts: Vec<&str> = missing_tokens.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(
+        crate::legacy_c::declared_abi::derived_result_const_dropped(&missing_texts, "f", 0),
+        None
+    );
+    let unspecified_tokens = tokenize("char *f();");
+    let unspecified_texts: Vec<&str> = unspecified_tokens.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(
+        crate::legacy_c::declared_abi::derived_result_const_dropped(&unspecified_texts, "f", 0),
+        None
     );
 }

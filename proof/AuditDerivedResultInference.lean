@@ -70,6 +70,20 @@ correspondence premise). A candidate is never a validated upstream defect. -/
 #print axioms QCore.DerivedResultInference.the_nullable_interior_wrapper_witness
 #print axioms QCore.DerivedResultInference.the_mixed_exit_witness
 
+-- Card W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN: declared-ABI const_dropped.
+#print axioms QCore.DerivedResultInference.proposeWithDeclared_none_eq_propose
+#print axioms QCore.DerivedResultInference.returnedMatchesWithDeclared_none
+#print axioms QCore.DerivedResultInference.validatesWithDeclared_none_eq_validates
+#print axioms QCore.DerivedResultInference.an_accepted_exit_with_declared_is_admitted
+#print axioms QCore.DerivedResultInference.validatesWithDeclared_is_sound
+#print axioms QCore.DerivedResultInference.proposeWithDeclared_validates
+#print axioms QCore.DerivedResultInference.const_in_mut_out_sets_const_dropped
+#print axioms QCore.DerivedResultInference.mut_in_clears_chain_const_dropped
+#print axioms QCore.DerivedResultInference.calling_mut_wrapper_on_const_dropped_still_refuses_write
+#print axioms QCore.DerivedResultInference.const_in_const_out_clears_const_dropped
+#print axioms QCore.DerivedResultInference.unavailable_declared_is_fail_closed
+#print axioms QCore.DerivedResultInference.declared_const_dropped_witnesses
+
 -- Rule 36: exact original borrowed-formal source/flow admission.
 #print axioms QCore.ExactFormalReturn.missing_source_fact_refuses
 #print axioms QCore.ExactFormalReturn.admitted_transfer_preserves_every_field

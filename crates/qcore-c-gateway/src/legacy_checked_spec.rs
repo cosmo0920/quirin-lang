@@ -214,7 +214,15 @@ fn establishes(
         return false;
     };
     let (candidate, observations) = super::analyze_cfg_with_entry(cfg, &entry);
-    crate::legacy_summary::observations_match_contract(contract, &entry, &candidate, &observations)
+    let declared_const_dropped =
+        crate::legacy_summary::declared_const_dropped_for_contract(tokens, function, contract);
+    crate::legacy_summary::observations_match_contract_with_declared_const_dropped(
+        contract,
+        &entry,
+        &candidate,
+        &observations,
+        declared_const_dropped,
+    )
 }
 
 /// Settle the checked specifications of one unit and return the mode gate

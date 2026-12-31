@@ -52,7 +52,9 @@ use std::collections::BTreeMap;
 
 use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract, ResourceParameterMode};
 
-use super::observations_match_contract;
+use super::{
+    declared_const_dropped_for_contract, observations_match_contract_with_declared_const_dropped,
+};
 use crate::legacy_c::recursion::{self, ContextFunction};
 use crate::legacy_c::{
     EntryCustody, LegacyCfg, Token, analyze_cfg_with_entry, build_function_cfg_under_own_contract,
@@ -126,7 +128,15 @@ pub(super) fn validates_under_reported_premises(
         ) {
             Err(_) => (true, false),
             Ok(cfg) if &cfg == inferred_on => (false, true),
-            Ok(cfg) => (true, validates_on(cfg, parameters, candidate)),
+            Ok(cfg) => (
+                true,
+                validates_on_with_declared_const_dropped(
+                    cfg,
+                    parameters,
+                    candidate,
+                    declared_const_dropped_for_contract(tokens, function, candidate),
+                ),
+            ),
         }
     });
     record(function, route, candidate, &own, cfg_changed, validates);
@@ -202,11 +212,26 @@ pub(super) fn validates_on(
     parameters: &[Option<String>],
     candidate: &ResourceFunctionContract,
 ) -> bool {
+    validates_on_with_declared_const_dropped(cfg, parameters, candidate, None)
+}
+
+fn validates_on_with_declared_const_dropped(
+    cfg: LegacyCfg,
+    parameters: &[Option<String>],
+    candidate: &ResourceFunctionContract,
+    declared_const_dropped: Option<bool>,
+) -> bool {
     let Some(entry) = EntryCustody::build(&cfg, parameters, candidate) else {
         return false;
     };
     let (summary, observations) = analyze_cfg_with_entry(cfg, &entry);
-    let ok = observations_match_contract(candidate, &entry, &summary, &observations);
+    let ok = observations_match_contract_with_declared_const_dropped(
+        candidate,
+        &entry,
+        &summary,
+        &observations,
+        declared_const_dropped,
+    );
     if ok {
         crate::legacy_c::out_slot_call_write::global_reach::note_validated(&summary);
     }

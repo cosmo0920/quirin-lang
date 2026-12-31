@@ -939,6 +939,52 @@ pub(super) fn exact_pointer_formals(texts: &[&str], name: &str) -> BTreeSet<usiz
     )
 }
 
+/// Card **W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN**: compute whether the
+/// unit's own C declaration of `name` drops `const` between its `base` formal
+/// parameter and its return type.
+///
+/// Mirrors the contract loader's rule (`contract_loader.rs`):
+/// - base parameter unambiguously projects to `ptr<const, u8>` and return type
+///   unambiguously projects to a mutable pointer (`ptr<mut, ...>`) -> `Some(true)`;
+/// - base parameter unambiguously projects to `ptr<mut, u8>` and return type
+///   unambiguously projects to a pointer (`ptr<mut, ...>` or `ptr<const, u8>`)
+///   -> `Some(false)`;
+/// - base parameter unambiguously projects to `ptr<const, u8>` and return type
+///   unambiguously projects to `ptr<const, u8>` -> `Some(false)`;
+/// - missing, unreadable, ambiguous, unspecified-parameter, or non-pointer
+///   declarations -> `None` (caller falls back fail-closed to the derivation
+///   chain's `const_dropped`).
+pub(crate) fn derived_result_const_dropped(
+    texts: &[&str],
+    name: &str,
+    base: usize,
+) -> Option<bool> {
+    let declarations = read_c_declarations(texts, &BTreeSet::from([name]));
+    let Ok(declaration) = declarations.get(name)? else {
+        return None;
+    };
+    if declaration.unspecified {
+        return None;
+    }
+    let param_types = declaration.parameters.get(base)?.as_ref()?;
+    let result_types = declaration.result.as_ref()?;
+    if param_types.len() != 1 || result_types.len() != 1 {
+        return None;
+    }
+    let param = *param_types.iter().next()?;
+    let result = *result_types.iter().next()?;
+    let result_is_mut_ptr = result.starts_with("ptr<mut,");
+    let result_is_const_ptr = result == "ptr<const, u8>";
+    if !result_is_mut_ptr && !result_is_const_ptr {
+        return None;
+    }
+    match param {
+        "ptr<const, u8>" => Some(result_is_mut_ptr),
+        "ptr<mut, u8>" => Some(false),
+        _ => None,
+    }
+}
+
 /// Compose two readings of the same name in one unit.
 fn compose(
     left: Result<CDeclaration, AbiRefusal>,

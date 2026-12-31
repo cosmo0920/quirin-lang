@@ -4646,11 +4646,16 @@ fn analyze_defined_function_unscoped(
                             return analyze_fallback(fallback.unwrap_or(entry_cfg));
                         };
                         let (candidate, observations) = analyze_cfg_with_entry(entry_cfg, &entry);
-                        if crate::legacy_summary::observations_match_contract(
+                        let declared_const_dropped =
+                            crate::legacy_summary::declared_const_dropped_for_contract(
+                                tokens, function, contract,
+                            );
+                        if crate::legacy_summary::observations_match_contract_with_declared_const_dropped(
                             contract,
                             &entry,
                             &candidate,
                             &observations,
+                            declared_const_dropped,
                         ) {
                             // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g):
                             // the body, under its contract's entry custody,
@@ -4677,11 +4682,12 @@ fn analyze_defined_function_unscoped(
                                     || analyze_cfg_with_entry(candidate.cfg.clone(), &entry),
                                 );
                             if used
-                                && crate::legacy_summary::observations_match_contract(
+                                && crate::legacy_summary::observations_match_contract_with_declared_const_dropped(
                                     contract,
                                     &entry,
                                     &premised,
                                     &premised_obs,
+                                    declared_const_dropped,
                                 )
                             {
                                 premised.rule_obligations.premises.insert(

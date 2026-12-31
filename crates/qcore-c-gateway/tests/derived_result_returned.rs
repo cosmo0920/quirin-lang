@@ -220,6 +220,8 @@ fn a_null_guarded_interior_wrapper_gets_a_nullable_summary() {
         return;
     }
     // `mk_string_casestr`'s shape: a null-constant exit beside the derived one.
+    // Card W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN: `wfind`'s own formal
+    // is mutable `char *`, so `const_dropped` is `false` despite `d_chr`.
     let summaries = certified_summaries(
         "char *wfind(char *heystack, char *needle) \
          { if (!heystack || !needle) { return ((void *)0); } return d_chr(heystack, 58); } \
@@ -227,7 +229,7 @@ fn a_null_guarded_interior_wrapper_gets_a_nullable_summary() {
     );
     assert_eq!(
         summaries.get("wfind"),
-        Some(&derived(2, 0, DerivedExtent::Interior, true, true))
+        Some(&derived(2, 0, DerivedExtent::Interior, true, false))
     );
 }
 
@@ -298,7 +300,7 @@ fn wrappers_compose_and_an_interior_step_makes_the_chain_interior() {
     );
     assert_eq!(
         summaries.get("wscan"),
-        Some(&derived(1, 0, DerivedExtent::Interior, true, true))
+        Some(&derived(1, 0, DerivedExtent::Interior, true, false))
     );
 }
 
@@ -976,7 +978,7 @@ fn rule_114_ternary_derived_matches_if_desugaring() {
             parameter: 0,
             extent: DerivedExtent::Interior,
             nullable: true,
-            const_dropped: true,
+            const_dropped: false,
         },
     );
     assert_eq!(t_summaries.get("helper"), Some(&expected));
@@ -1504,4 +1506,122 @@ fn ag3_return_member_address_negative_and_soundness_controls() {
         void w(union u *u) { int *q = union_elem(u, 0); (void)q; }";
     let union_res = analyze(union_indexed);
     assert_ne!(function_outcome(&union_res, "union_elem").0, "Safe");
+}
+
+/// Card **W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN**: end-to-end tests
+/// verifying that inferred derived-result summaries recompute `const_dropped`
+/// from the wrapper's own declared formal and return ABI types and enforce
+/// caller write rules accordingly.
+#[test]
+fn w43_derived_summary_const_dropped_from_declared_types() {
+    if !clang_available() {
+        return;
+    }
+
+    // 1. Wrapper `char *wmut(char *s)` calling const-dropping `d_chr`:
+    //    `const_dropped: false` and caller writing through the returned
+    //    pointer is admitted (`Safe`).
+    let mut_wrapper_write = "\
+        char *wmut(char *s) { \
+            if (!s) { return ((void *)0); } \
+            return d_chr(s, 58); \
+        } \
+        void w(void) { \
+            char *b = d_alloc(8); \
+            char *p = wmut(b); \
+            if (p) { *p = 'x'; } \
+            d_free(b); \
+        }";
+    let summaries = certified_summaries(mut_wrapper_write);
+    assert_eq!(
+        summaries.get("wmut"),
+        Some(&derived(1, 0, DerivedExtent::Interior, true, false))
+    );
+    let res = analyze(mut_wrapper_write);
+    assert_eq!(function_outcome(&res, "wmut"), ("Safe".to_owned(), vec![]));
+    assert_eq!(function_outcome(&res, "w"), ("Safe".to_owned(), vec![]));
+
+    // 1b. Negative control: passing an already `const_dropped` pointer (from
+    //     `d_chr`) into `wmut` preserves `const_dropped` across re-derivation,
+    //     so writing through the result still refuses fail-closed.
+    let mut_wrapper_over_const_dropped = "\
+        char *wmut(char *s) { \
+            if (!s) { return ((void *)0); } \
+            return d_chr(s, 58); \
+        } \
+        void w(const char *s) { \
+            char *p = d_chr(s, 58); \
+            if (p) { \
+                char *q = wmut(p); \
+                if (q) { *q = 'x'; } \
+            } \
+        }";
+    let res = analyze(mut_wrapper_over_const_dropped);
+    assert_eq!(
+        function_outcome(&res, "w"),
+        ("Unknown".to_owned(), vec!["unknown_alias:q".to_owned()])
+    );
+
+    // 2. Wrapper `char *wconst(const char *s)` returning derived pointer:
+    //    `const_dropped: true` and caller writing through the returned pointer
+    //    is refused fail-closed (`Unknown`, `unknown_alias:p`).
+    let const_wrapper_write = "\
+        char *wconst(const char *s) { \
+            if (!s) { return ((void *)0); } \
+            return d_chr(s, 58); \
+        } \
+        void w(const char *s) { \
+            char *p = wconst(s); \
+            if (p) { *p = 'x'; } \
+        }";
+    let const_wrapper_read = "\
+        char *wconst(const char *s) { \
+            if (!s) { return ((void *)0); } \
+            return d_chr(s, 58); \
+        } \
+        int w(const char *s) { \
+            char *p = wconst(s); \
+            int c = 0; \
+            if (p) { c = *p; } \
+            return c; \
+        }";
+    let summaries = certified_summaries(const_wrapper_read);
+    assert_eq!(
+        summaries.get("wconst"),
+        Some(&derived(1, 0, DerivedExtent::Interior, true, true))
+    );
+    let write_res = analyze(const_wrapper_write);
+    assert_eq!(
+        function_outcome(&write_res, "w"),
+        ("Unknown".to_owned(), vec!["unknown_alias:p".to_owned()])
+    );
+    let read_res = analyze(const_wrapper_read);
+    assert_eq!(
+        function_outcome(&read_res, "w"),
+        ("Safe".to_owned(), vec![])
+    );
+
+    // 3. Wrapper `const char *wconst_ret(const char *s)` -> `const_dropped: false`.
+    let const_ret_wrapper = "\
+        const char *wconst_ret(const char *s) { \
+            if (!s) { return ((void *)0); } \
+            return d_chr(s, 58); \
+        } \
+        int w(const char *s) { \
+            const char *p = wconst_ret(s); \
+            int c = 0; \
+            if (p) { c = *p; } \
+            return c; \
+        }";
+    let summaries = certified_summaries(const_ret_wrapper);
+    assert_eq!(
+        summaries.get("wconst_ret"),
+        Some(&derived(1, 0, DerivedExtent::Interior, true, false))
+    );
+    let res = analyze(const_ret_wrapper);
+    assert_eq!(
+        function_outcome(&res, "wconst_ret"),
+        ("Safe".to_owned(), vec![])
+    );
+    assert_eq!(function_outcome(&res, "w"), ("Safe".to_owned(), vec![]));
 }

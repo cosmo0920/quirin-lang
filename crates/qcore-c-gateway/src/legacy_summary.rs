@@ -2301,7 +2301,52 @@ pub(crate) fn observations_match_contract(
     summary: &LegacyFunctionSummary,
     observations: &[ExitObservation],
 ) -> bool {
-    observations_match_class(contract, &BTreeSet::new(), entry, summary, observations)
+    observations_match_class_with_declared_const_dropped(
+        contract,
+        &BTreeSet::new(),
+        entry,
+        summary,
+        observations,
+        None,
+    )
+}
+
+/// Card **W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN**: resolve the declared
+/// `const_dropped` flag for `contract` when its result mode is
+/// [`ResourceReturnMode::Derived`], using the unit's own C declaration of
+/// `function`. Returns `None` if the result is not `Derived` or if the
+/// declared parameter/return types are unavailable or ambiguous (fail-closed).
+pub(crate) fn declared_const_dropped_for_contract(
+    tokens: &[Token],
+    function: &str,
+    contract: &ResourceFunctionContract,
+) -> Option<bool> {
+    let ResourceReturnMode::Derived { parameter, .. } = contract.result else {
+        return None;
+    };
+    let texts: Vec<&str> = tokens.iter().map(|token| token.text.as_str()).collect();
+    crate::legacy_c::declared_abi::derived_result_const_dropped(&texts, function, parameter)
+}
+
+/// [`observations_match_contract`] with the function's resolved declared
+/// `const_dropped` flag (if available). When `declared_const_dropped` is
+/// `Some(d)`, a `Derived` summary's `const_dropped` must match `d`; when
+/// `None`, the gate falls back fail-closed to requiring `(!observed_dropped || const_dropped)`.
+pub(crate) fn observations_match_contract_with_declared_const_dropped(
+    contract: &ResourceFunctionContract,
+    entry: &EntryCustody,
+    summary: &LegacyFunctionSummary,
+    observations: &[ExitObservation],
+    declared_const_dropped: Option<bool>,
+) -> bool {
+    observations_match_class_with_declared_const_dropped(
+        contract,
+        &BTreeSet::new(),
+        entry,
+        summary,
+        observations,
+        declared_const_dropped,
+    )
 }
 
 /// [`observations_match_contract`] for a return-code class that leaves the
@@ -2318,6 +2363,24 @@ pub(crate) fn observations_match_class(
     entry: &EntryCustody,
     summary: &LegacyFunctionSummary,
     observations: &[ExitObservation],
+) -> bool {
+    observations_match_class_with_declared_const_dropped(
+        contract,
+        unwritten,
+        entry,
+        summary,
+        observations,
+        None,
+    )
+}
+
+fn observations_match_class_with_declared_const_dropped(
+    contract: &ResourceFunctionContract,
+    unwritten: &BTreeSet<usize>,
+    entry: &EntryCustody,
+    summary: &LegacyFunctionSummary,
+    observations: &[ExitObservation],
+    declared_const_dropped: Option<bool>,
 ) -> bool {
     if unwritten.iter().any(|index| {
         !matches!(
@@ -2430,7 +2493,13 @@ pub(crate) fn observations_match_class(
                         } else { parameter_matches(mode, observation.parameters[index]) }
                 })
             && out_slots_match(contract, unwritten, observation, &parameter_sites)
-            && result_matches(contract, entry, observation, &parameter_sites)
+            && result_matches(
+                contract,
+                entry,
+                observation,
+                &parameter_sites,
+                declared_const_dropped,
+            )
     })
 }
 
@@ -2571,6 +2640,7 @@ fn result_matches(
     entry: &EntryCustody,
     observation: &ExitObservation,
     parameter_sites: &BTreeSet<usize>,
+    declared_const_dropped: Option<bool>,
 ) -> bool {
     match contract.result {
         ResourceReturnMode::None => {
@@ -2675,7 +2745,10 @@ fn result_matches(
                                 (DerivedExtent::Exact | DerivedExtent::Interior, _) => false,
                             }
                             && (!observed_nullable || nullable)
-                            && (!observed_dropped || const_dropped)
+                            && match declared_const_dropped {
+                                Some(declared) => const_dropped == declared,
+                                None => !observed_dropped || const_dropped,
+                            }
                     }
                     ReturnedValue::None | ReturnedValue::Site { .. } | ReturnedValue::Ambiguous => {
                         false

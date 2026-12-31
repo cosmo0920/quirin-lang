@@ -605,4 +605,282 @@ theorem the_mixed_exit_witness :
       ∧ validates ⟨.interior, true, true⟩ 0 true freshOnOnePath = false := by
   decide
 
+/-! ### Declared-type `const_dropped` recomputation (W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN)
+
+Card **W43-DERIVED-SUMMARY-CONST-DROPPED-FROM-CHAIN**: when the wrapper's own
+declared parameter and return pointer ABI types are unambiguously resolved
+(`legacy_declared_abi::derived_result_const_dropped`), the inferred derived
+summary computes `const_dropped` from those declared types rather than taking
+the disjunction over the internal derivation chain. When declared types are
+unavailable or ambiguous (`none`), the proposal and gate fall back fail-closed
+to the derivation chain's `const_dropped`. -/
+
+/-- The projected ABI shape of a function's base formal or return type, as read
+by `legacy_declared_abi::derived_result_const_dropped`. -/
+inductive DeclaredPtrAbi where
+  /-- Depth-one mutable pointer (`ptr<mut, u8>`). -/
+  | mutPtr
+  /-- Depth-one const pointer (`ptr<const, u8>`). -/
+  | constPtr
+  /-- Depth-two mutable outer pointer (`ptr<mut, ptr<mut, u8>>` or
+  `ptr<mut, ptr<const, u8>>`). -/
+  | mutPtr2
+  /-- Missing, unreadable, ambiguous, unspecified-parameter, or non-pointer
+  declaration. -/
+  | unavailable
+  deriving DecidableEq, Repr
+
+/-- Whether the wrapper's own declared ABI drops `const` between the base formal
+and the return type (`none` = fail-closed fallback to the chain). -/
+def declaredConstDropped : DeclaredPtrAbi → DeclaredPtrAbi → Option Bool
+  | .constPtr, .mutPtr   => some true
+  | .constPtr, .mutPtr2  => some true
+  | .constPtr, .constPtr => some false
+  | .mutPtr,   .mutPtr   => some false
+  | .mutPtr,   .mutPtr2  => some false
+  | .mutPtr,   .constPtr => some false
+  | _,         _         => none
+
+/-- `legacy_derived_summary::propose` with declared-ABI `const_dropped`
+recomputation (`declared.getD chainConstDropped`). -/
+def proposeWithDeclared (base : Nat) (exits : List Exit) (declared : Option Bool) : Option Spec :=
+  (propose base exits).map fun spec =>
+    { spec with constDropped := declared.getD spec.constDropped }
+
+/-- `result_matches`' derived arm with optional declared-ABI `const_dropped`. -/
+def returnedMatchesWithDeclared (declared : Option Bool) (spec : Spec) (base : Nat) :
+    Returned → Bool
+  | .null => spec.nullable
+  | .derived s e n c =>
+      let constOk := match declared with
+        | some d => spec.constDropped == d
+        | none => !c || spec.constDropped
+      s == base && covers spec.extent e && (!n || spec.nullable) && constOk
+  | .none | .site _ | .ambiguous => false
+
+def exitMatchesWithDeclared (declared : Option Bool) (spec : Spec) (base : Nat) (x : Exit) : Bool :=
+  !x.baseTouched && returnedMatchesWithDeclared declared spec base x.returned
+
+def validatesWithDeclared (declared : Option Bool) (spec : Spec) (base : Nat) (clean : Bool)
+    (exits : List Exit) : Bool :=
+  clean && !exits.isEmpty && exits.all (exitMatchesWithDeclared declared spec base)
+
+/-- When declared types are unavailable (`none`), `proposeWithDeclared` is
+identical to `propose` (preserves the chain's `const_dropped`, fail-closed). -/
+theorem proposeWithDeclared_none_eq_propose (base : Nat) (exits : List Exit) :
+    proposeWithDeclared base exits none = propose base exits := by
+  unfold proposeWithDeclared
+  cases propose base exits <;> rfl
+
+/-- When declared types are unavailable (`none`), `returnedMatchesWithDeclared`
+coincides with `returnedMatches`. -/
+theorem returnedMatchesWithDeclared_none (spec : Spec) (base : Nat) (r : Returned) :
+    returnedMatchesWithDeclared none spec base r = returnedMatches spec base r := by
+  cases r <;> rfl
+
+/-- When declared types are unavailable (`none`), `validatesWithDeclared`
+coincides with `validates`. -/
+theorem validatesWithDeclared_none_eq_validates (spec : Spec) (base : Nat) (clean : Bool)
+    (exits : List Exit) :
+    validatesWithDeclared none spec base clean exits = validates spec base clean exits := by
+  have hfn : exitMatchesWithDeclared none spec base = exitMatches spec base := by
+    funext x
+    simp [exitMatchesWithDeclared, exitMatches, returnedMatchesWithDeclared_none]
+  simp [validatesWithDeclared, validates, hfn]
+
+/-- Soundness of the gate with declared-ABI `const_dropped`: every concrete
+result an accepted exit denotes is admitted by the spec and leaves the base
+untouched. -/
+theorem an_accepted_exit_with_declared_is_admitted (declared : Option Bool) (spec : Spec)
+    (base : Nat) (x : Exit) (b r : Val)
+    (hm : exitMatchesWithDeclared declared spec base x = true)
+    (hd : denotes b x.returned r) :
+    spec.admits b r := by
+  obtain ⟨ret, touched⟩ := x
+  simp only [exitMatchesWithDeclared, Bool.and_eq_true] at hm
+  obtain ⟨_, hm⟩ := hm
+  unfold Spec.admits
+  cases ret with
+  | none => simp [returnedMatchesWithDeclared] at hm
+  | site s => simp [returnedMatchesWithDeclared] at hm
+  | ambiguous => simp [returnedMatchesWithDeclared] at hm
+  | null =>
+      simp only [returnedMatchesWithDeclared] at hm
+      simp only [denotes] at hd
+      exact Or.inl ⟨hd, Or.inr hm⟩
+  | derived s e n c =>
+      simp only [returnedMatchesWithDeclared, Bool.and_eq_true, Bool.or_eq_true,
+        Bool.not_eq_true'] at hm
+      obtain ⟨⟨⟨_, hcov⟩, hn⟩, _⟩ := hm
+      cases e with
+      | exact =>
+          simp only [denotes] at hd
+          rcases hd with hr | ⟨hn', hr⟩
+          · cases hext : spec.extent with
+            | exact => exact Or.inr (Or.inl ⟨rfl, hr⟩)
+            | interior =>
+                cases b with
+                | null => exact Or.inl ⟨hr, Or.inl rfl⟩
+                | ptr o off => exact Or.inr (Or.inr ⟨rfl, by rw [hr]; simp [sameObject]⟩)
+          · rcases hn with hn | hn
+            · simp [hn] at hn'
+            · exact Or.inl ⟨hr, Or.inr hn⟩
+      | interior =>
+          cases hext : spec.extent with
+          | exact => simp [covers, hext] at hcov
+          | interior =>
+              simp only [denotes] at hd
+              rcases hd with hr | ⟨hr, hb | hn'⟩
+              · exact Or.inr (Or.inr ⟨rfl, hr⟩)
+              · exact Or.inl ⟨hr, Or.inl hb⟩
+              · rcases hn with hn | hn
+                · simp [hn] at hn'
+                · exact Or.inl ⟨hr, Or.inr hn⟩
+
+theorem validatesWithDeclared_is_sound (declared : Option Bool) (spec : Spec) (base : Nat)
+    (clean : Bool) (exits : List Exit)
+    (hv : validatesWithDeclared declared spec base clean exits = true)
+    (x : Exit) (hx : x ∈ exits) (b r : Val) (hd : denotes b x.returned r) :
+    spec.admits b r ∧ x.baseTouched = false := by
+  simp only [validatesWithDeclared, Bool.and_eq_true, List.all_eq_true] at hv
+  have hm := hv.2 x hx
+  refine ⟨an_accepted_exit_with_declared_is_admitted declared spec base x b r hm hd, ?_⟩
+  simp only [exitMatchesWithDeclared, Bool.and_eq_true, Bool.not_eq_true'] at hm
+  exact hm.1
+
+/-- `proposeWithDeclared` validates under `validatesWithDeclared` on every clean
+run whose exits leave the base untouched. -/
+theorem proposeWithDeclared_validates (declared : Option Bool) (base : Nat) (exits : List Exit)
+    (spec : Spec) (clean : Bool)
+    (hp : proposeWithDeclared base exits declared = some spec)
+    (hclean : clean = true) (huntouched : ∀ x ∈ exits, x.baseTouched = false) :
+    validatesWithDeclared declared spec base clean exits = true := by
+  unfold proposeWithDeclared at hp
+  cases hbase : propose base exits with
+  | none => simp [hbase] at hp
+  | some raw =>
+      rw [hbase] at hp
+      simp only [Option.map_some, Option.some.injEq] at hp
+      subst hp
+      have hne : exits ≠ [] := by
+        intro h
+        subst h
+        simp [propose, finish, start] at hbase
+      simp only [validatesWithDeclared, hclean, Bool.true_and, Bool.and_eq_true, List.all_eq_true]
+      refine ⟨by simpa using hne, fun x hx => ?_⟩
+      have hacc := the_proposal_accepts_every_exit base exits raw hbase x hx
+      simp only [exitMatchesWithDeclared, huntouched x hx, Bool.not_false, Bool.true_and]
+      cases hr : x.returned with
+      | none => simp [hr, returnedMatches] at hacc
+      | site s => simp [hr, returnedMatches] at hacc
+      | ambiguous => simp [hr, returnedMatches] at hacc
+      | null =>
+          simp only [hr, returnedMatches] at hacc
+          simpa [returnedMatchesWithDeclared] using hacc
+      | derived s e n c =>
+          simp only [hr, returnedMatches, Bool.and_eq_true] at hacc
+          obtain ⟨⟨⟨hs, hcov⟩, hn⟩, hc⟩ := hacc
+          cases declared with
+          | none =>
+              simp [returnedMatchesWithDeclared, hs, hcov, hn, hc]
+          | some d =>
+              simp [returnedMatchesWithDeclared, hs, hcov, hn]
+
+/-- A `const` formal returning a mutable pointer (`mutPtr` or `mutPtr2`)
+always sets `constDropped = true`, so a caller writing through the returned
+pointer is refused fail-closed. -/
+theorem const_in_mut_out_sets_const_dropped (base : Nat) (exits : List Exit) (retTy : DeclaredPtrAbi)
+    (spec : Spec) (hret : retTy = .mutPtr ∨ retTy = .mutPtr2)
+    (hp : proposeWithDeclared base exits (declaredConstDropped .constPtr retTy) = some spec) :
+    spec.constDropped = true := by
+  rcases hret with rfl | rfl <;>
+  · unfold proposeWithDeclared declaredConstDropped at hp
+    cases hbase : propose base exits with
+    | none => simp [hbase] at hp
+    | some raw =>
+        rw [hbase] at hp
+        simp only [Option.map_some, Option.some.injEq] at hp
+        subst hp
+        rfl
+
+/-- A mutable formal (`mutPtr`) returning a pointer always sets
+`constDropped = false` even if the internal chain dropped `const`. Calling such
+a wrapper on a live non-`const_dropped` base admits writes, while calling it on
+an already `const_dropped` base still preserves `const_dropped` and refuses
+writes. -/
+theorem mut_in_clears_chain_const_dropped (base : Nat) (exits : List Exit) (retTy : DeclaredPtrAbi)
+    (spec : Spec) (hret : retTy = .mutPtr ∨ retTy = .mutPtr2 ∨ retTy = .constPtr)
+    (hp : proposeWithDeclared base exits (declaredConstDropped .mutPtr retTy) = some spec) :
+    spec.constDropped = false := by
+  rcases hret with rfl | rfl | rfl <;>
+  · unfold proposeWithDeclared declaredConstDropped at hp
+    cases hbase : propose base exits with
+    | none => simp [hbase] at hp
+    | some raw =>
+        rw [hbase] at hp
+        simp only [Option.map_some, Option.some.injEq] at hp
+        subst hp
+        rfl
+
+/-- Calling a `const_dropped = false` wrapper on an already `const_dropped`
+binding still refuses writes through the re-derived pointer (`deriveFrom`
+preserves `const_dropped`). -/
+theorem calling_mut_wrapper_on_const_dropped_still_refuses_write (s : State) (spec : Spec)
+    (x y : Nat) (t : Option Nat) (e : Extent)
+    (hb : s.binding x = some ⟨t, .derived e true⟩) :
+    classify (transfer (transfer s (apply spec y x)) (.write y)).diagnostics ≠ .safe :=
+  writing_through_rederived_const_dropped_is_refused s x y t e spec.extent spec.constDropped hb
+
+/-- A `const` formal returning a `const` pointer sets `constDropped = false`. -/
+theorem const_in_const_out_clears_const_dropped (base : Nat) (exits : List Exit) (spec : Spec)
+    (hp : proposeWithDeclared base exits (declaredConstDropped .constPtr .constPtr) = some spec) :
+    spec.constDropped = false := by
+  unfold proposeWithDeclared declaredConstDropped at hp
+  cases hbase : propose base exits with
+  | none => simp [hbase] at hp
+  | some raw =>
+      rw [hbase] at hp
+      simp only [Option.map_some, Option.some.injEq] at hp
+      subst hp
+      rfl
+
+/-- When either the formal type or return type is unavailable, `declaredConstDropped`
+returns `none` and `proposeWithDeclared` falls back fail-closed to the chain's
+`constDropped`. -/
+theorem unavailable_declared_is_fail_closed (base : Nat) (exits : List Exit)
+    (paramTy retTy : DeclaredPtrAbi)
+    (hunavail : paramTy = .unavailable ∨ retTy = .unavailable) :
+    declaredConstDropped paramTy retTy = none
+      ∧ proposeWithDeclared base exits (declaredConstDropped paramTy retTy) = propose base exits := by
+  have hnone : declaredConstDropped paramTy retTy = none := by
+    rcases hunavail with rfl | rfl
+    · cases retTy <;> rfl
+    · cases paramTy <;> rfl
+  exact ⟨hnone, by rw [hnone, proposeWithDeclared_none_eq_propose]⟩
+
+/-- Concrete witnesses for all four declared-ABI cases over `mkStringCasestr`
+(whose chain has `const_dropped = true` from `strcasestr`):
+1. `char *w(char *s)` -> `const_dropped = false`, validates;
+2. `char *w(const char *s)` -> `const_dropped = true`, refuses `const_dropped = false`;
+3. `const char *w(const char *s)` -> `const_dropped = false`, validates;
+4. unavailable declared type -> fail-closed `const_dropped = true`. -/
+theorem declared_const_dropped_witnesses :
+    (proposeWithDeclared 0 mkStringCasestr (declaredConstDropped .mutPtr .mutPtr)
+        = some ⟨.interior, true, false⟩
+      ∧ validatesWithDeclared (declaredConstDropped .mutPtr .mutPtr)
+        ⟨.interior, true, false⟩ 0 true mkStringCasestr = true)
+    ∧ (proposeWithDeclared 0 mkStringCasestr (declaredConstDropped .constPtr .mutPtr)
+        = some ⟨.interior, true, true⟩
+      ∧ validatesWithDeclared (declaredConstDropped .constPtr .mutPtr)
+        ⟨.interior, true, false⟩ 0 true mkStringCasestr = false)
+    ∧ (proposeWithDeclared 0 mkStringCasestr (declaredConstDropped .constPtr .constPtr)
+        = some ⟨.interior, true, false⟩
+      ∧ validatesWithDeclared (declaredConstDropped .constPtr .constPtr)
+        ⟨.interior, true, false⟩ 0 true mkStringCasestr = true)
+    ∧ (proposeWithDeclared 0 mkStringCasestr (declaredConstDropped .unavailable .mutPtr)
+        = some ⟨.interior, true, true⟩
+      ∧ validatesWithDeclared (declaredConstDropped .unavailable .mutPtr)
+        ⟨.interior, true, false⟩ 0 true mkStringCasestr = false) := by
+  decide
+
 end QCore.DerivedResultInference

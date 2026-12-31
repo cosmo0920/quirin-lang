@@ -231,11 +231,14 @@ fn entry_holds(
         return false;
     };
     let (mut candidate, observations) = analyze_cfg_with_entry(entry_cfg, &entry);
-    if !crate::legacy_summary::observations_match_contract(
+    let declared_const_dropped =
+        crate::legacy_summary::declared_const_dropped_for_contract(tokens, function, declared);
+    if !crate::legacy_summary::observations_match_contract_with_declared_const_dropped(
         declared,
         &entry,
         &candidate,
         &observations,
+        declared_const_dropped,
     ) {
         return false;
     }
