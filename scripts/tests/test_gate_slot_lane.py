@@ -25,12 +25,10 @@ processes); the rest are real ``gate_slot.py`` processes, stopped by the pid the
 test captured.  Nothing orders events by a fixed sleep: each step waits for the
 ticket, the lock or the file it depends on."""
 import contextlib
-import hashlib
 import io
 import json
 import os
 from pathlib import Path
-import shutil
 import signal
 import subprocess
 import sys
@@ -41,14 +39,9 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate_slot as slot_mod  # noqa: E402
-from test_gate_slot_queue import Job, Queue, intervals, run_log  # noqa: E402
+from test_gate_slot_queue import Job, Queue  # noqa: E402
 from test_gate_slot_starvation import wait_for  # noqa: E402
 
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
-FIFO_ONLY_SCRIPT = FIXTURES / "gate_slot_fifo_only.py.txt"
-# scripts/gate_slot.py at 1742f00cb (git blob 440755066f7a), before the lane.
-FIFO_ONLY_SHA256 = "1ea9543399f51e64f099556d56a7fd35d320d7845342962d3adfd14aba85087e"
-PRE_QUEUE_SCRIPT = FIXTURES / "gate_slot_before_queue.py.txt"
 GIB_KIB = 1024 * 1024
 SLEEP = [sys.executable, "-c", "import time; time.sleep(600)"]
 
@@ -83,22 +76,6 @@ class Lane(Queue):
 
     def lane_job(self, name, budget=1024, **options):
         return self.job(name, "short", budget, **options)
-
-    def old_script(self, fixture=PRE_QUEUE_SCRIPT, name="old"):
-        path = self.root / name / "gate_slot.py"
-        if not path.exists():
-            path.parent.mkdir()
-            shutil.copyfile(fixture, path)
-        return path
-
-    def start_old(self, fixture, cls, *command, name="old", extra=()):
-        process = subprocess.Popen(
-            [sys.executable, str(self.old_script(fixture, name)), cls, "--poll", "0.02",
-             "--receipt", str(self.root / f"{name}-{len(self.started)}.json"), *extra, "--",
-             *command],
-            env=self.env(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-        self.started.append(process)
-        return process
 
     def lane_slot(self, *args, command=("true",), name=None, **env):
         """A real lane job, started; its receipt is ``<name>.json``."""
@@ -462,99 +439,6 @@ class CommandLine(Lane):
         super().tearDown()
 
 
-# --- older clients ---------------------------------------------------------------------------
-
-
-class OlderClients(Lane):
-    """The transition: a pre-queue ``gate_slot.py`` and a queue-only one (the
-    script as it was before the lane) share a gate directory with this one."""
-
-    def test_the_fixtures_are_the_scripts_as_they_were(self):
-        self.assertEqual(hashlib.sha256(FIFO_ONLY_SCRIPT.read_bytes()).hexdigest(),
-                         FIFO_ONLY_SHA256)
-        text = FIFO_ONLY_SCRIPT.read_text()
-        self.assertIn("take_ticket", text)
-        self.assertNotIn("SHORT_SLOTS", text)
-        self.assertNotIn("SHORT_SLOTS", PRE_QUEUE_SCRIPT.read_text())
-
-    def test_an_older_client_has_no_lane_class_and_takes_no_lane_lock(self):
-        for fixture in (FIFO_ONLY_SCRIPT, PRE_QUEUE_SCRIPT):
-            process = self.start_old(fixture, "short", "true", name=fixture.name[:12])
-            process.wait(timeout=30)
-            self.assertEqual(process.returncode, 2)
-        self.assertFalse((self.gate_dir / "short").exists())
-
-    def test_a_lane_job_runs_beside_an_older_audit_holder_and_both_finish(self):
-        for fixture in (FIFO_ONLY_SCRIPT, PRE_QUEUE_SCRIPT):
-            with self.subTest(fixture=fixture.name):
-                self.set_memory(30)
-                old = self.start_old(fixture, "audit", *SLEEP, name=f"a-{fixture.name[:9]}")
-                self.assertTrue(wait_for(lambda: self.holds("audit/0") == old.pid), old.poll())
-                lane = self.lane_slot()
-                lane.communicate(timeout=60)
-                self.assertEqual(lane.returncode, 0, "not blocked by the older audit")
-                os.kill(old.pid, signal.SIGTERM)
-                old.wait(timeout=30)
-
-    def test_a_current_suite_waits_for_an_older_audit_and_the_lane_runs_meanwhile(self):
-        for fixture in (FIFO_ONLY_SCRIPT, PRE_QUEUE_SCRIPT):
-            with self.subTest(fixture=fixture.name):
-                self.set_memory(8, total_gib=8)
-                old = self.start_old(fixture, "audit", *SLEEP, name=f"b-{fixture.name[:9]}")
-                self.assertTrue(wait_for(lambda: self.holds("audit/0") == old.pid), old.poll())
-                suite = self.arrive(self.job("suite", "rust-suite", None, drain_timeout=None))
-                self.not_admitted(suite)
-                prepare = self.arrive(self.lane_job("prepare"))
-                self.admitted(prepare)  # a drain does not shut the lane
-                prepare.finish.set()
-                os.kill(old.pid, signal.SIGTERM)
-                self.admitted(suite)
-                suite.finish.set()
-                suite.thread.join(timeout=30)
-                old.wait(timeout=30)
-                self.order.clear()
-
-    def test_an_older_suite_does_not_close_the_lane(self):
-        """Not guaranteed during the transition: an older suite does not know
-        the lane, so a lane job may run beside it."""
-        for fixture in (FIFO_ONLY_SCRIPT, PRE_QUEUE_SCRIPT):
-            with self.subTest(fixture=fixture.name):
-                self.set_memory(8, total_gib=8)
-                old = self.start_old(fixture, "rust-suite", *SLEEP, name=f"c-{fixture.name[:9]}")
-                self.assertTrue(wait_for(lambda: self.holds("rust-suite/0") == old.pid), old.poll())
-                lane = self.lane_slot()
-                lane.communicate(timeout=60)
-                self.assertEqual(lane.returncode, 0)
-                os.kill(old.pid, signal.SIGTERM)
-                old.wait(timeout=30)
-
-    def test_older_and_current_audits_and_lane_jobs_never_hold_one_slot_together(self):
-        self.set_memory(7)  # one audit slot
-        holder = self.arrive(self.job("holder"))
-        self.admitted(holder)
-        log = None
-        old = []
-        for n, fixture in enumerate((FIFO_ONLY_SCRIPT, PRE_QUEUE_SCRIPT), 1):
-            command, log = run_log(self.root, f"old-{n}", "0.3")
-            old.append(self.start_old(fixture, "audit", *command, name=f"d{n}"))
-        lanes = []
-        for n in range(1, 5):
-            command, log = run_log(self.root, f"lane-{n}", "0.4")
-            lanes.append(self.lane_slot(command=command, name=f"lane-{n}"))
-        holder.finish.set()
-        for process in old + lanes:
-            process.communicate(timeout=90)
-            self.assertEqual(process.returncode, 0)
-        spans = intervals(log)
-        audits = sorted((spans[name] for name in ("old-1", "old-2")), key=lambda s: s["start"])
-        self.assertLessEqual(audits[0]["end"], audits[1]["start"], "an audit slot held twice")
-        lane = sorted((spans[f"lane-{n}"] for n in range(1, 5)), key=lambda s: s["start"])
-        overlap = max(sum(1 for other in lane if other["start"] <= span["start"] < other["end"])
-                      for span in lane)
-        self.assertLessEqual(overlap, slot_mod.SHORT_SLOTS, "more lane jobs than lane slots")
-        self.assertEqual(overlap, 2, "the two lane slots were both used")
-
-
 # --- crashes -----------------------------------------------------------------------------------
 
 
@@ -747,13 +631,12 @@ class Status(Lane):
         [job] = [j for j in status["jobs"] if j["pid"] == audit.pid]
         self.assertEqual((job["class"], job["role"]), ("audit", "waiting for a slot"))
 
-    def test_an_older_clients_audit_waiter_inside_its_poll_is_not_queued_not_a_holder(self):
+    def test_an_unqueued_audit_waiter_inside_its_poll_is_waiting_not_a_holder(self):
         poller = self.frozen_poll("audit", [("legacy", "sh"), ("audit/admission", "sh")],
                                   ticket=False)
         status = slot_mod.gate_status(self.gate_dir, self.legacy, self.meminfo, interval=0)
         [job] = [j for j in status["jobs"] if j["pid"] == poller.pid]
-        self.assertEqual(job["role"], "waiting for a slot (not queued: a gate_slot.py without "
-                                      "arrival order)")
+        self.assertEqual(job["role"], "waiting for a slot")
 
     def test_a_build_inside_its_admission_poll_does_not_close_the_builds(self):
         poller = self.frozen_poll("build", [("build/admission", "sh")], ticket=False)

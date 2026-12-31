@@ -41,11 +41,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gate_slot as slot_mod  # noqa: E402
 from test_gate_slot_starvation import Scratch, meminfo, wait_for  # noqa: E402
 
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
-# scripts/gate_slot.py as it was at 1e522ca5d (git blob 14d1fe3e851e...), before
-# the queue: the client an older worktree still runs.
-OLD_SCRIPT = FIXTURES / "gate_slot_before_queue.py.txt"
-OLD_SCRIPT_SHA256 = "67a2245749e10868d0a29c8e3b280c8921dd3a42faf3e89822b69dd74c258b50"
 MIB_11G = slot_mod.ROUTE_ADMISSION_MIB["pinned-corpus"]
 
 
@@ -81,14 +76,6 @@ class Queue(Scratch):
             self.fail(f"job threads still running after cancel: {running}; "
                       f"the scratch gate {self.root} is left in place")
         super().tearDown()
-
-    def old_script(self):
-        """The pre-queue script, under the name a worktree has it by."""
-        path = self.root / "old" / "gate_slot.py"
-        if not path.exists():
-            path.parent.mkdir()
-            shutil.copyfile(OLD_SCRIPT, path)
-        return path
 
     def set_memory(self, available_gib, total_gib=60):
         meminfo(self.root, available_gib, total_gib)
@@ -653,7 +640,7 @@ class Status(Queue):
             waiter.communicate(timeout=60)
             self.assertEqual(waiter.returncode, 0)
 
-    def test_a_backing_off_drain_and_a_job_of_an_older_client_are_told_apart(self):
+    def test_a_backing_off_drain_is_shown_in_status(self):
         self.set_memory(8, total_gib=8)
         holder = self.holder(sys.executable, "-c", "import time; time.sleep(600)")
         suite = self.start_slot("rust-suite", "--poll", "0.02", "--drain-timeout", "0.3s",
@@ -661,26 +648,19 @@ class Status(Queue):
                                 str(self.root / "suite.json"), "--", "true")
         self.assertTrue(wait_for(lambda: any(e["state"] == "backoff" for e in self.live("audit"))),
                         suite.poll())
-        old = subprocess.Popen([sys.executable, str(self.old_script()), "audit", "--poll", "0.02",
-                                "--receipt", str(self.root / "old.json"), "--", "true"],
-                               env=self.env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.started.append(old)
         status = None
 
         def listed():
             nonlocal status
             status = slot_mod.gate_status(self.gate_dir, self.legacy, self.meminfo, interval=0)
-            return {suite.pid, old.pid} <= {job["pid"] for job in status["jobs"]}
+            return suite.pid in {job["pid"] for job in status["jobs"]}
 
         self.assertTrue(wait_for(listed))
         by_pid = {job["pid"]: job for job in status["jobs"]}
         self.assertEqual(by_pid[suite.pid]["queue"]["state"], "backoff")
         self.assertIn("backing off", by_pid[suite.pid]["role"])
-        self.assertIsNone(by_pid[old.pid]["queue"])
-        self.assertIn("not queued", by_pid[old.pid]["role"])
         self.assertIn("[backoff]", slot_mod.render_status(status))
         os.kill(holder.pid, signal.SIGTERM)
-        old.wait(timeout=60)
         suite.kill()  # started here; its backoff is 10 minutes
         suite.communicate(timeout=10)
 
@@ -690,144 +670,6 @@ class Status(Queue):
         status = slot_mod.gate_status(self.gate_dir, self.legacy, self.meminfo, interval=0)
         self.assertEqual(status["queues"], {})
         self.assertTrue(path.exists())
-
-
-# --- older clients on the same host -----------------------------------------------------------------
-
-
-def run_log(directory, name, seconds="0.4"):
-    """A command that logs when it started and ended, to prove exclusion."""
-    log = Path(directory) / "log.txt"
-    code = ("import os,time\n"
-            f"f=open({str(log)!r},'a')\n"
-            f"f.write('start {name} %s\\n' % time.monotonic()); f.flush()\n"
-            f"time.sleep({seconds})\n"
-            f"f.write('end {name} %s\\n' % time.monotonic()); f.flush()\n")
-    return [sys.executable, "-c", code], log
-
-
-def intervals(log):
-    spans: dict[str, dict] = {}
-    for line in Path(log).read_text().splitlines():
-        kind, name, at = line.split()
-        spans.setdefault(name, {})[kind] = float(at)
-    return spans
-
-
-class OlderClients(Queue):
-    """The transition: a ``gate_slot.py`` from before this card (the fixture)
-    and the current one share a gate directory.  Both take the same flocks, so
-    neither deadlocks with the other and no slot is ever held twice."""
-
-    def start_old(self, cls, *command, extra=()):
-        process = subprocess.Popen(
-            [sys.executable, str(self.old_script()), cls, "--poll", "0.02", "--receipt",
-             str(self.root / f"old-{len(self.started)}.json"), *extra, "--", *command],
-            env=self.env(), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
-        self.started.append(process)
-        return process
-
-    def test_the_fixture_is_the_script_as_it_was(self):
-        import hashlib
-        self.assertEqual(hashlib.sha256(OLD_SCRIPT.read_bytes()).hexdigest(), OLD_SCRIPT_SHA256)
-        self.assertNotIn("take_ticket", OLD_SCRIPT.read_text())
-
-    def test_a_queued_job_is_admitted_when_an_older_holder_ends(self):
-        self.set_memory(7)
-        old = self.start_old("audit", sys.executable, "-c", "import time; time.sleep(600)")
-        self.assertTrue(wait_for(lambda: (self.note("audit/0") or {}).get("pid") == old.pid))
-        waiter = self.arrive(self.job("new-waiter"))
-        self.not_admitted(waiter)
-        os.kill(old.pid, signal.SIGTERM)
-        self.admitted(waiter)
-
-    def test_an_older_waiter_gets_the_slot_a_current_holder_frees(self):
-        self.set_memory(7)
-        holder = self.arrive(self.job("new-holder"))
-        self.admitted(holder)
-        command, log = run_log(self.root, "old")
-        old = self.start_old("audit", *command)
-        time.sleep(0.3)
-        self.assertIsNone(old.poll(), "blocked by the current holder")
-        holder.finish.set()
-        old.wait(timeout=60)
-        self.assertEqual(old.returncode, 0, old.stderr.read())
-
-    def test_current_and_older_waiters_never_hold_the_one_slot_together(self):
-        self.set_memory(7)
-        holder = self.arrive(self.job("new-holder"))
-        self.admitted(holder)
-        commands = []
-        for name in ("old-1", "old-2"):
-            command, log = run_log(self.root, name, "0.3")
-            commands.append((name, self.start_old("audit", *command)))
-        new = []
-        for n in (1, 2):
-            command, log = run_log(self.root, f"new-{n}", "0.3")
-            process = self.start_slot("audit", "--poll", "0.02", "--receipt",
-                                      str(self.root / f"new-{n}.json"), "--", *command)
-            new.append(process)
-            self.assertTrue(wait_for(lambda n=n: len(self.live("audit")) >= n), process.poll())
-        holder.finish.set()
-        for _, process in commands:
-            process.wait(timeout=90)
-        for process in new:
-            process.wait(timeout=90)
-            self.assertEqual(process.returncode, 0)
-        spans = intervals(log)
-        self.assertEqual(sorted(spans), ["new-1", "new-2", "old-1", "old-2"])
-        ordered = sorted(spans.values(), key=lambda span: span["start"])
-        for earlier, later in zip(ordered, ordered[1:]):
-            self.assertLessEqual(earlier["end"], later["start"], "a slot held twice")
-
-    def test_an_older_rust_suite_drains_current_audits_and_they_wait_for_it(self):
-        self.set_memory(8, total_gib=8)
-        command, log = run_log(self.root, "old-suite", "0.5")
-        audit = self.arrive(self.job("current-audit"))
-        self.admitted(audit)
-        suite = self.start_old("rust-suite", *command)
-        self.assertTrue(wait_for(lambda: self.admission_closed(), within=20), suite.poll())
-        late = self.arrive(self.job("late-audit"))
-        self.not_admitted(late)  # admission is closed, as it always was
-        audit.finish.set()
-        suite.wait(timeout=60)
-        self.assertEqual(suite.returncode, 0, suite.stderr.read())
-        self.admitted(late)
-
-    def test_a_current_rust_suite_drains_an_older_audit(self):
-        self.set_memory(8, total_gib=8)
-        old = self.start_old("audit", sys.executable, "-c", "import time; time.sleep(600)")
-        self.assertTrue(wait_for(lambda: (self.note("audit/0") or {}).get("pid") == old.pid))
-        suite = self.arrive(self.job("suite", "rust-suite", None, drain_timeout=None))
-        self.not_admitted(suite)
-        self.assertEqual(self.names("audit"), ["suite"])
-        os.kill(old.pid, signal.SIGTERM)
-        self.admitted(suite)
-
-    def test_a_current_drain_that_gives_up_reopens_admission_for_an_older_audit(self):
-        self.set_memory(16, total_gib=16)  # four slots, two at 7 GiB
-        holder = self.start_old("audit", sys.executable, "-c", "import time; time.sleep(600)")
-        self.assertTrue(wait_for(lambda: (self.note("audit/0") or {}).get("pid") == holder.pid))
-        suite = self.arrive(self.job("suite", "rust-suite", None, drain_timeout=0.2,
-                                     drain_backoff=60.0))
-        self.assertTrue(wait_for(lambda: any(e["state"] == "backoff" for e in self.live("audit"))))
-        second = self.start_old("audit", sys.executable, "-c", "pass")
-        second.wait(timeout=60)  # slot 1 is free: admitted, ran, left
-        self.assertEqual(second.returncode, 0, second.stderr.read())
-
-    def admission_closed(self):
-        path = self.gate_dir / "audit" / "admission"
-        if not path.exists():
-            return False
-        fd = os.open(path, os.O_RDWR)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
-            fcntl.flock(fd, fcntl.LOCK_UN)
-            return False
-        except BlockingIOError:
-            return True
-        finally:
-            os.close(fd)
 
 
 if __name__ == "__main__":

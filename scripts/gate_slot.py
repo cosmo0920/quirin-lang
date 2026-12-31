@@ -2643,9 +2643,7 @@ def gate_status(gate_dir: Path, legacy: Path, meminfo: Path, interval: float = 5
         elif ticket is not None and ticket["state"] == "backoff":
             job["role"] = "waiting for a slot (drain gave up; backing off, place kept)"
         elif (legacy_mode == "shared" and job["class"] is not None) or ticket is not None:
-            job["role"] = "waiting for a slot" + (
-                "" if ticket is not None or job["class"] == "rust-suite" else
-                " (not queued: a gate_slot.py without arrival order)")
+            job["role"] = "waiting for a slot"
         else:
             job["role"] = "holds the legacy lock shared"
         waited_from = seconds_since(requested)
