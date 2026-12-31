@@ -31,10 +31,9 @@ checked operations (no `%` on floats), comparisons, `as` conversions, direct cal
 `CALL?`, record constructions and field paths. Functions may call themselves and each
 other.
 
-**One form is outside by name**: a `dec` line of a float. The compiler accepts it, and
-`check` refuses it, because no Lean definition gives its text (the shortest digits that
-read back, `W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF`). `decideIn` tells it apart from a
-program the compiler refuses.
+**Float `dec` lines are inside the fragment** (card `W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF`):
+`QCore.FloatRenderRoundtrip.decText` gives the proved shortest round-trip decimal text,
+and `check` (`checkWith true`) admits float `dec` lines into `checked_program_is_sound`.
 
 **What is defined.** `check` follows the Rust `scalar_calls::check_for_target`
 on this fragment: `synth` finds an expression's own type, `elabExpr` types it at the
@@ -363,7 +362,7 @@ inductive StmtsTyped (S : Scope) : List Ty → List TStmt → List Ty → Prop w
       StmtsTyped S locals (.write i path e :: rest) after
   | print {locals e rest after} (he : HasTy S locals e (.scalar .i32))
       (hr : StmtsTyped S locals rest after) : StmtsTyped S locals (.print e :: rest) after
-  | line {locals l s e rest after} (hl : printable false l.rendering s = true)
+  | line {locals l s e rest after} (hl : printable true l.rendering s = true)
       (he : HasTy S locals e (.scalar s)) (hr : StmtsTyped S locals rest after) :
       StmtsTyped S locals (.line l e :: rest) after
   | flush {locals rest after} (hr : StmtsTyped S locals rest after) :
@@ -968,7 +967,7 @@ def checkWith (dec : Bool) (w : World) (p : List Function) : Option (List TFunct
       else none
 
 /-- The checker of the fragment. `some` is acceptance, with the typed program. -/
-def check : World → List Function → Option (List TFunction) := checkWith false
+def check : World → List Function → Option (List TFunction) := checkWith true
 
 /-! ## The evaluator -/
 
@@ -1868,7 +1867,7 @@ end
 
 /-- A scalar has the line of a statement that may render its type. -/
 theorem lineOf_total {w : World} {l : Line} {s : Scalar} {v : Value}
-    (hl : printable false l.rendering s = true) (hv : v.is w (.scalar s) = true) :
+    (hl : printable true l.rendering s = true) (hv : v.is w (.scalar s) = true) :
     ∃ line, lineOf w.target l v = some line := by
   obtain ⟨n, rfl, hn⟩ := scalar_is hv
   obtain ⟨text, ht⟩ := render_total hl hn
@@ -2906,7 +2905,7 @@ mutual
 end
 
 theorem elabStmts_sound {S : Scope} : ∀ (body : List Stmt) (locals : List Ty)
-    (r : List TStmt × List Ty), elabStmts S false locals body = some r → StmtsTyped S locals r.1 r.2
+    (r : List TStmt × List Ty), elabStmts S true locals body = some r → StmtsTyped S locals r.1 r.2
   | [], locals, r, h => by
     simp only [elabStmts, Option.some.injEq] at h
     subst h
@@ -2969,7 +2968,7 @@ theorem elabStmts_sound {S : Scope} : ∀ (body : List Stmt) (locals : List Ty)
       exact .flush ih
 
 theorem elabBlock_sound {S : Scope} {result : Ty} : ∀ (b : Block) (locals : List Ty) (errors : Nat)
-    (x : TBlock), elabBlock S false result b locals errors = some x →
+    (x : TBlock), elabBlock S true result b locals errors = some x →
       BlockTyped S result locals errors x
   | .ret body returned, locals, errors, x, h => by
     simp only [elabBlock, Option.bind_eq_some_iff] at h
@@ -3022,7 +3021,7 @@ theorem elabBlock_sound {S : Scope} {result : Ty} : ∀ (b : Block) (locals : Li
       · contradiction
 
 theorem elabFunction_sound {w : World} {sigs : List Sig} {f : Function} {x : TFunction}
-    (h : elabFunction false w sigs f = some x) : FunctionTyped w sigs x ∧ x.sig = f.sig := by
+    (h : elabFunction true w sigs f = some x) : FunctionTyped w sigs x ∧ x.sig = f.sig := by
   simp only [elabFunction] at h
   split at h
   · simp only [Option.map_eq_some_iff] at h
@@ -3031,7 +3030,7 @@ theorem elabFunction_sound {w : World} {sigs : List Sig} {f : Function} {x : TFu
   · contradiction
 
 theorem elabFunctions_sound {w : World} {sigs : List Sig} :
-    ∀ (p : List Function) (tp : List TFunction), elabFunctions false w sigs p = some tp →
+    ∀ (p : List Function) (tp : List TFunction), elabFunctions true w sigs p = some tp →
       tp.map (·.sig) = p.map Function.sig ∧
         ∀ (f : Nat) (tf : TFunction), tp[f]? = some tf → FunctionTyped w sigs tf
   | [], tp, h => by
@@ -3177,7 +3176,7 @@ theorem undeclared_error_cannot_escape {w : World} {p : List Function} {tp : Lis
   exact absurd hs.1 (by simp [undeclared])
 
 theorem elabFunctions_rows {w : World} {sigs : List Sig} :
-    ∀ (p : List Function) (tp : List TFunction), elabFunctions false w sigs p = some tp →
+    ∀ (p : List Function) (tp : List TFunction), elabFunctions true w sigs p = some tp →
       tp.map (·.row) = p.map (·.row)
   | [], tp, h => by simp only [elabFunctions, Option.some.injEq] at h; subst h; rfl
   | f :: rest, tp, h => by

@@ -118,91 +118,10 @@ theorem canonical_eq_iff {s : Scalar} {a b : Int}
 
 /-! ## The fragment and the compiler's checker -/
 
-/-- **The fragment only refuses more.** What `check` accepts, the checker that also lets
-the `dec` line of a float through accepts, with the same typed program. -/
+/-- **The fragment matches `checkWith true`.** `check` is now `checkWith true`, so
+float `dec` lines are inside the type-soundness theorem. -/
 theorem check_is_a_restriction {w : World} {p : List Function} {tp : List TFunction}
-    (h : check w p = some tp) : checkWith true w p = some tp := by
-  have stmt : ∀ {S : Scope} {s : Stmt} {locals : List Ty} {x : TStmt × List Ty},
-      elabStmt S false locals s = some x → elabStmt S true locals s = some x := by
-    intro S s locals x h
-    cases s with
-    | line l e =>
-      simp only [elabStmt, Option.bind_eq_some_iff] at h ⊢
-      obtain ⟨found, hf, h⟩ := h
-      refine ⟨found, hf, ?_⟩
-      split at h
-      · split at h
-        · rename_i s _ hp
-          have hp : ScalarCallsFloats.printable true l.rendering s = true := by
-            revert hp
-            cases l.rendering <;> simp [ScalarCallsFloats.printable]
-          simp only [hp, ↓reduceIte, h]
-        · contradiction
-      · contradiction
-    | _ => exact h
-  have stmts : ∀ {S : Scope} (body : List Stmt) {locals : List Ty} {r : List TStmt × List Ty},
-      elabStmts S false locals body = some r → elabStmts S true locals body = some r := by
-    intro S body
-    induction body with
-    | nil => exact fun h => h
-    | cons s rest ih =>
-      intro locals r h
-      simp only [elabStmts, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h ⊢
-      obtain ⟨x, hx, y, hy, rfl⟩ := h
-      exact ⟨x, stmt hx, y, ih hy, rfl⟩
-  have block : ∀ {S : Scope} {result : Ty} (b : Block) {locals : List Ty} {errors : Nat}
-      {x : TBlock}, elabBlock S false result b locals errors = some x →
-        elabBlock S true result b locals errors = some x := by
-    intro S result b
-    induction b with
-    | ret body e =>
-      intro locals errors x h
-      simp only [elabBlock, Option.bind_eq_some_iff] at h ⊢
-      obtain ⟨y, hy, h⟩ := h
-      exact ⟨y, stmts body hy, h⟩
-    | raise body r =>
-      intro locals errors x h
-      simp only [elabBlock, Option.bind_eq_some_iff] at h ⊢
-      obtain ⟨y, hy, h⟩ := h
-      exact ⟨y, stmts body hy, h⟩
-    | handle body f args first ok err ihok iherr =>
-      intro locals errors x h
-      simp only [elabBlock, Option.bind_eq_some_iff] at h ⊢
-      obtain ⟨y, hy, h⟩ := h
-      refine ⟨y, stmts body hy, ?_⟩
-      split at h
-      · contradiction
-      · split at h
-        · split at h
-          · rename_i hc
-            simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-            obtain ⟨xs, hxs, a, ha, b, hb, rfl⟩ := h
-            simp only [hc, ↓reduceIte, hxs, ihok ha, iherr hb, Option.bind_some, Option.map_some]
-          · contradiction
-        · contradiction
-  have functions : ∀ {sigs : List Sig} (p : List Function) {tp : List TFunction},
-      elabFunctions false w sigs p = some tp → elabFunctions true w sigs p = some tp := by
-    intro sigs p
-    induction p with
-    | nil => exact fun h => h
-    | cons f rest ih =>
-      intro tp h
-      simp only [elabFunctions, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h ⊢
-      obtain ⟨x, hx, xs, hxs, rfl⟩ := h
-      refine ⟨x, ?_, xs, ih hxs, rfl⟩
-      simp only [elabFunction] at hx ⊢
-      split at hx
-      · obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp hx
-        simp only [*, ↓reduceIte, block f.body hb, Option.map_some]
-      · contradiction
-  simp only [check, checkWith] at h ⊢
-  split at h
-  · contradiction
-  · rename_i hs
-    simp only [hs, ↓reduceIte]
-    simp only [Option.bind_eq_some_iff] at h ⊢
-    obtain ⟨tp', he, h⟩ := h
-    exact ⟨tp', functions p he, h⟩
+    (h : check w p = some tp) : checkWith true w p = some tp := h
 
 /-! ## The effect rule of `QCore.FloatTypes` -/
 
@@ -279,12 +198,12 @@ theorem floats_run :
       run 4 [0x3FC00000] = ⟨.unit, [.text none [48, 120, 49, 46, 56, 112, 43, 48]]⟩ := by
   decide +kernel
 
-/-- A `dec` line of a float is outside the fragment and not refused by the compiler's
-rules; its `hex` line, and the same line with a defect of its own, are decided. -/
-theorem dec_lines_are_outside :
+/-- A `dec` line of a float is now inside the fragment and decided via
+`QCore.FloatRenderRoundtrip.decText`; a defective line is still refused. -/
+theorem dec_lines_are_decided :
     let one := fun (s : Stmt) => observeFloats ⟨none, [], [.fn [f64] .unit [s] none], 0, [0]⟩
-    one (.line (.print .dec) (.slot 0)) = ⟨.outside, []⟩ ∧
-      one (.line (.print .dec) onePointFive) = ⟨.outside, []⟩ ∧
+    one (.line (.print .dec) (.slot 0)) = ⟨.unit, [.text none [48]]⟩ ∧
+      one (.line (.print .dec) onePointFive) = ⟨.unit, [.text none [49, 46, 53]]⟩ ∧
       one (.line (.print .hex) (.slot 0)) = ⟨.unit, [.text none [48, 120, 48, 112, 43, 48]]⟩ ∧
       one (.line (.print .dec) (.binary .add (.slot 0) (.int 1))) = ⟨.refused, []⟩ := by
   decide +kernel
@@ -324,7 +243,7 @@ theorem a_forbidden_comparison_gets_stuck :
       run [f .absent (body .i32)] = .value 0 ∧
       run [f (comparing false true) through, f (comparing false true) (body .f32)] = .value 0 ∧
       run [f .absent through, f (comparing false true) (body .f32)] = .stuck ∧
-      run [⟨⟨[], .unit, false⟩, .absent, .ret [.line (.print .dec) (.int .f64 0)] none⟩] = .stuck := by
+      run [⟨⟨[], .unit, false⟩, .absent, .ret [.line (.print .dec) (.int .f64 0)] none⟩] = .unit := by
   decide +kernel
 
 end QCore.ScalarCallsFloatPrograms

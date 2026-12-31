@@ -64,7 +64,7 @@ import QCore.Vectors.ScalarCallsFloatProgramsVectors
 #print axioms QCore.ScalarCallsFloatPrograms.check_is_a_restriction
 #print axioms QCore.ScalarCallsFloatPrograms.accepted_is_admitted
 #print axioms QCore.ScalarCallsFloatPrograms.floats_run
-#print axioms QCore.ScalarCallsFloatPrograms.dec_lines_are_outside
+#print axioms QCore.ScalarCallsFloatPrograms.dec_lines_are_decided
 #print axioms QCore.ScalarCallsFloatPrograms.defective_floats_are_refused
 #print axioms QCore.ScalarCallsFloatPrograms.a_forbidden_comparison_gets_stuck
 

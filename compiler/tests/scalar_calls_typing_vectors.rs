@@ -46,8 +46,9 @@
 //! `scalar_calls_floats.vectors.json` (fourth slice) adds `f32`, `f64` and the
 //! `partial_eq`/`partial_ord` row, decided by
 //! `QCore.ScalarCallsFloatPrograms.observeFloats`. A float is compared as a value: a
-//! NaN is a NaN, whatever its payload. A `dec` line of a float is outside the Lean
-//! fragment; there the test requires only that the compiler accepts the program.
+//! NaN is a NaN, whatever its payload. `dec` lines of a float are inside the Lean
+//! fragment via `QCore.FloatRenderRoundtrip.decText` (`W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF`),
+//! so every float `dec` row is decided and its rendered output compared byte for byte.
 //!
 //! What this does **not** establish: that the Rust functions compute the Lean
 //! ones outside these rows (a sample, not a proof), or anything about the
@@ -921,12 +922,66 @@ fn floats_match_the_lean_decision() {
             ("OutOfRange", 49),
             ("Overflow", 1),
             ("arguments", 2),
-            ("outside", 13),
-            ("raised", 36),
+            ("raised", 40),
             ("refused", 193),
-            ("returned", 759),
+            ("returned", 768),
         ])
     );
+}
+
+/// Caught-mutation check for `W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF`: the previously
+/// `outside` float `dec` rows are now decided by Lean (`QCore.FloatRenderRoundtrip.decText`),
+/// agree with Rust byte-for-byte, and mutating any rendered `dec` line is caught.
+#[test]
+fn float_dec_rows_catch_rendered_text_mutation() {
+    let file = float_runs();
+    let dec_ids = [
+        "dec_of_a_float",
+        "dec_of_a_float_literal",
+        "dec_of_a_float_in_a_callee",
+        "edited_110",
+        "edited_112",
+    ];
+    let mut checked = 0;
+    for row in file.tables.iter().flat_map(|table| &table.vectors) {
+        if !dec_ids.contains(&row.id.as_str()) {
+            continue;
+        }
+        let (program, target, want) = (program(row), target(row), expected(row));
+        assert_ne!(
+            want,
+            Decision::Outside,
+            "{} must be decided, not outside",
+            row.id
+        );
+        let entry = index(i128::from(row.nat("entry")));
+        let arguments = integers(row.ctor("arguments"), &row.id);
+        let (_, want_lines) = expected_output(row).expect("printing row output");
+        assert!(
+            !want_lines.is_empty(),
+            "{} must emit at least one dec line",
+            row.id
+        );
+        let observed = sc::check_for_target(program, target.as_ref())
+            .expect("accepted")
+            .observe_values(entry, &arguments)
+            .expect("runs");
+        let found_lines: Vec<String> = observed
+            .lines
+            .iter()
+            .map(|l| format!("{}: {}", l.stream.label(), l.text))
+            .collect();
+        assert_eq!(found_lines, want_lines, "{}: Lean/Rust dec text", row.id);
+        let mut mutated = found_lines.clone();
+        mutated[0].push('0');
+        assert_ne!(
+            mutated, want_lines,
+            "{}: mutated dec text must be caught",
+            row.id
+        );
+        checked += 1;
+    }
+    assert_eq!(checked, dec_ids.len());
 }
 
 /// Without `canonical` some rows would differ from Lean only in a NaN's payload.

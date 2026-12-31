@@ -12,7 +12,7 @@
 -- See the License for the specific language governing permissions and
 -- limitations under the License.
 
-import QCore.FloatText
+import QCore.FloatRenderRoundtrip
 import QCore.ScalarTypedErrors
 import QCore.ScalarCallsOutput
 
@@ -159,8 +159,8 @@ def conversionFaults (dst : Scalar) : List ArithError := if dst.isFloat then [] 
 
 /-! ## Text -/
 
-/-- Whether a line statement may render the type. `bool` has no `hex`. The `dec` text of
-a float is outside what is defined here, and `dec` says whether it is let through. -/
+/-- Whether a line statement may render the type. `bool` has no `hex`. `dec` lets a
+`dec` line of a float through (now proved by `QCore.FloatRenderRoundtrip`). -/
 def printable (dec : Bool) (r : Rendering) (s : Scalar) : Bool :=
   match r with
   | .hex => decide (s ≠ .bool)
@@ -171,9 +171,11 @@ def render (t : Option Width) (r : Rendering) (s : Scalar) (n : Int) : Option (L
   match s.kind with
   | .exact ty => ScalarCallsOutput.render t r ty n
   | .float f =>
-    match r with
-    | .hex => if fits t s n = true then some (FloatText.hexText f n.toNat) else none
-    | .dec => none
+    if fits t s n = true then
+      match r with
+      | .hex => some (FloatText.hexText f n.toNat)
+      | .dec => some (FloatRenderRoundtrip.decText f n.toNat)
+    else none
 
 /-! ## What the operations return -/
 
@@ -350,8 +352,8 @@ theorem compare_total {c : Cmp} {s : Scalar} (h : s = .bool → ordering c = fal
   · exact ⟨_, rfl⟩
 
 /-- **Every value of a type that may be rendered has a text.** -/
-theorem render_total {t : Option Width} {r : Rendering} {s : Scalar} {n : Int}
-    (hr : printable false r s = true) (h : fits t s n = true) :
+theorem render_total {dec : Bool} {t : Option Width} {r : Rendering} {s : Scalar} {n : Int}
+    (hr : printable dec r s = true) (h : fits t s n = true) :
     ∃ text, render t r s n = some text := by
   unfold render
   split
@@ -361,7 +363,7 @@ theorem render_total {t : Option Width} {r : Rendering} {s : Scalar} {n : Int}
     simp [printable, (kind_exact hk).2.mpr hb] at hr
   · rename_i hk
     cases r with
-    | dec => simp [printable, (kind_float hk).1] at hr
+    | dec => exact ⟨_, by simp only [h, ↓reduceIte]; rfl⟩
     | hex => exact ⟨_, by simp only [h, ↓reduceIte]; rfl⟩
 
 /-- Only a value has a text. -/
@@ -371,9 +373,7 @@ theorem render_fits {t : Option Width} {r : Rendering} {s : Scalar} {n : Int} {t
   split at h
   · rename_i hk; rw [fits_exact hk]; exact (ScalarCallsOutput.render_fits h).1
   · split at h
-    · split at h
-      · assumption
-      · contradiction
+    · assumption
     · contradiction
 
 /-! ## NaN -/
@@ -417,7 +417,8 @@ theorem nan_is_not_observed {t : Option Width} {s : Scalar} (hs : s.isFloat = tr
     · simp only [compare, hk, Ieee754.cmpBits, ea, eb]
     · unfold convert
       cases dst.kind <;> simp only [hk, Ieee754.convertBits, Ieee754.toIntBits, ea]
-    · simp only [render, hk, fa, fa', ↓reduceIte, FloatText.hexText_congr ea]
+    · cases r <;> simp only [render, hk, fa, fa', ↓reduceIte, FloatText.hexText_congr ea,
+        FloatRenderRoundtrip.decText_congr ea]
     · have wa := ((fits_float hk).mp fa).2
       have wa' := ((fits_float hk).mp fa').2
       simp only [sameValue, hk, Ieee754.sameValue, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq,
