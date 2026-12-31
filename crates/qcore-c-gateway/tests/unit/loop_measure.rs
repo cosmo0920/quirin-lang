@@ -19,6 +19,7 @@ use super::*;
 
 const LEAN: &str = include_str!("../../../../proof/QCore/CountedLoopMeasure.lean");
 const SHIFT_LEAN: &str = include_str!("../../../../proof/QCore/ShiftMeasure.lean");
+const ESCAPED_LEAN: &str = include_str!("../../../../proof/QCore/EscapedBoundPremise.lean");
 
 fn bools(text: &str) -> Vec<bool> {
     text.split(',')
@@ -221,4 +222,48 @@ fn every_shift_refusal_code_is_the_lean_code() {
             "{refusal:?} has no Lean code"
         );
     }
+}
+
+fn escaped_lean_vectors() -> Vec<(Vec<bool>, String)> {
+    let table = ESCAPED_LEAN
+        .split("def escapedBoundDecideVectors : List (List Bool × String) := [")
+        .nth(1)
+        .expect("escaped bound table header");
+    let table = &table[..table.find("\n]").expect("end of escaped bound table")];
+    table
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("(["))
+        .map(|row| {
+            let row = row.trim_end_matches(',');
+            let row = &row[1..row.len() - 1];
+            let gates_end = row.find(']').expect("escaped gates");
+            let gates = bools(&row[1..gates_end]);
+            let code = row[gates_end + 1..]
+                .trim_start_matches([',', ' '])
+                .trim_matches('"')
+                .to_owned();
+            (gates, code)
+        })
+        .collect()
+}
+
+fn escaped_outcome(shape: &EscapedBoundShape) -> &'static str {
+    decide_escaped_bound(shape).map_or("admitted", Refusal::code)
+}
+
+#[test]
+fn the_escaped_bound_decide_vectors_hold_and_match_the_lean_table() {
+    for (gates, code) in ESCAPED_BOUND_DECIDE_VECTORS {
+        assert_eq!(
+            escaped_outcome(&escaped_bound_vector_shape(*gates)),
+            *code,
+            "{gates:?}"
+        );
+    }
+    let rust = ESCAPED_BOUND_DECIDE_VECTORS
+        .iter()
+        .map(|(gates, code)| (gates.to_vec(), (*code).to_owned()))
+        .collect::<Vec<_>>();
+    assert_eq!(escaped_lean_vectors(), rust);
 }

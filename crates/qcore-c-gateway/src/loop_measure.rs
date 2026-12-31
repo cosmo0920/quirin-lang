@@ -394,6 +394,83 @@ pub fn shift_vector_shape(gates: [bool; 11]) -> ShiftShape {
     }
 }
 
+/// Card W45-FB-MEASURE-ESCAPED-BOUND-PREMISE (gateway rule 44): the
+/// escaped-bound non-retaining out-parameter premise, abstracted to what
+/// [`decide_escaped_bound`] reads. Shared with
+/// `QCore.EscapedBoundPremise.EscapedBoundShape`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct EscapedBoundShape {
+    pub bound_local: bool,
+    pub not_written_in_loop: bool,
+    pub not_address_taken_in_loop: bool,
+    pub only_direct_call_args: bool,
+    pub all_callees_non_retaining: bool,
+    pub no_opaque_control: bool,
+}
+
+/// The decision for one escaped-bound premise
+/// (`QCore.EscapedBoundPremise.decideEscapedBound`): `None` when admitted as a
+/// stable local, otherwise the first refusal in this precedence.
+pub fn decide_escaped_bound(shape: &EscapedBoundShape) -> Option<Refusal> {
+    let gates = [
+        (!shape.bound_local, Refusal::BoundNotStable),
+        (!shape.not_written_in_loop, Refusal::BoundWrittenInLoop),
+        (!shape.no_opaque_control, Refusal::OpaqueControl),
+        (!shape.not_address_taken_in_loop, Refusal::BoundAddressTaken),
+        (!shape.only_direct_call_args, Refusal::BoundAddressTaken),
+        (!shape.all_callees_non_retaining, Refusal::BoundAddressTaken),
+    ];
+    gates
+        .iter()
+        .find(|(fails, _)| *fails)
+        .map(|(_, refusal)| *refusal)
+}
+
+/// One shared escaped-bound vector: the shape's 6 gates and expected code.
+pub type EscapedBoundDecideVector = ([bool; 6], &'static str);
+
+/// Shared escaped-bound decision vectors. Identical to
+/// `QCore.EscapedBoundPremise.escapedBoundDecideVectors`.
+pub const ESCAPED_BOUND_DECIDE_VECTORS: &[EscapedBoundDecideVector] = &[
+    ([true, true, true, true, true, true], "admitted"),
+    ([false, true, true, true, true, true], "bound-not-stable"),
+    (
+        [true, false, true, true, true, true],
+        "bound-written-in-loop",
+    ),
+    ([true, true, true, true, true, false], "opaque-control"),
+    ([true, true, false, true, true, true], "bound-address-taken"),
+    ([true, true, true, false, true, true], "bound-address-taken"),
+    ([true, true, true, true, false, true], "bound-address-taken"),
+];
+
+/// Build the abstract shape of an escaped-bound vector row.
+pub fn escaped_bound_vector_shape(gates: [bool; 6]) -> EscapedBoundShape {
+    let [
+        bound_local,
+        not_written_in_loop,
+        not_address_taken_in_loop,
+        only_direct_call_args,
+        all_callees_non_retaining,
+        no_opaque_control,
+    ] = gates;
+    EscapedBoundShape {
+        bound_local,
+        not_written_in_loop,
+        not_address_taken_in_loop,
+        only_direct_call_args,
+        all_callees_non_retaining,
+        no_opaque_control,
+    }
+}
+
+/// Checked non-retaining out-parameter positions per callee name:
+/// `callee_name -> { param_index }` where every parameter in the set is a
+/// non-volatile pointer-to-integer parameter confirmed to only be dereferenced
+/// for direct scalar writes (`*p = ...`) or null-checked, and never copied,
+/// stored, returned, cast, or passed to another call.
+pub type NonRetainingOutParams = BTreeMap<String, BTreeSet<usize>>;
+
 /// One conjunct `c < B`, abstracted to what the decision reads. Shared with
 /// `QCore.CountedLoopMeasure.Conjunct`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -762,6 +839,45 @@ pub fn analyze_loop_measures_preprocessed_with_library(
     list: Option<&ListSelection>,
     library: &ReadOnlyLibrary,
 ) -> Result<LoopMeasureReport, String> {
+    let empty = NonRetainingOutParams::new();
+    analyze_loop_measures_preprocessed_with_premises(
+        preprocessed,
+        unit,
+        functions,
+        list,
+        library,
+        &empty,
+    )
+}
+
+/// [`analyze_loop_measures_preprocessed_with`] with declared, checked
+/// cross-unit non-retaining out-parameter premises (card
+/// W45-FB-MEASURE-ESCAPED-BOUND-PREMISE).
+pub fn analyze_loop_measures_preprocessed_with_non_retaining(
+    preprocessed: &str,
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    list: Option<&ListSelection>,
+    declared_non_retaining: &NonRetainingOutParams,
+) -> Result<LoopMeasureReport, String> {
+    analyze_loop_measures_preprocessed_with_premises(
+        preprocessed,
+        unit,
+        functions,
+        list,
+        ReadOnlyLibrary::declared(),
+        declared_non_retaining,
+    )
+}
+
+fn analyze_loop_measures_preprocessed_with_premises(
+    preprocessed: &str,
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    list: Option<&ListSelection>,
+    library: &ReadOnlyLibrary,
+    declared_non_retaining: &NonRetainingOutParams,
+) -> Result<LoopMeasureReport, String> {
     let model = crate::c_numeric_obligations::target_model(
         unit,
         crate::c_numeric_obligations::NumericTarget::Default,
@@ -777,6 +893,7 @@ pub fn analyze_loop_measures_preprocessed_with_library(
                 let mut reader = UnitReader::new(&model, &wanted);
                 reader.list = list;
                 reader.library = library;
+                reader.declared_non_retaining = declared_non_retaining;
                 crate::typed_c_ast::translation_unit_ast_read(
                     preprocessed,
                     unit,
@@ -804,6 +921,26 @@ pub fn analyze_loop_measures_preprocessed_with_library(
         target: model.triple.clone(),
         functions: collected,
     })
+}
+
+/// Inspect a C11 translation unit and return all confirmed non-retaining
+/// out-parameter positions for every defined function in it (for cross-unit
+/// premise checking in card W45-FB-MEASURE-ESCAPED-BOUND-PREMISE).
+pub fn check_non_retaining_out_params_c11(
+    unit: &C11TranslationUnit<'_>,
+) -> Result<NonRetainingOutParams, String> {
+    let preprocessed =
+        crate::legacy_c::validate_unrestricted_c11(unit).map_err(|e| format!("{e:?}"))?;
+    let model = crate::c_numeric_obligations::target_model(
+        unit,
+        crate::c_numeric_obligations::NumericTarget::Default,
+    )?;
+    let mut non_retaining = NonRetainingOutParams::new();
+    let ast = crate::typed_c_ast::translation_unit_ast(&preprocessed, unit)?;
+    for declaration in children(&ast) {
+        record_function_non_retaining(declaration, &model, &mut non_retaining);
+    }
+    Ok(non_retaining)
 }
 
 /// Record the facts of a unit given as source: preprocess it as the gateway
@@ -840,6 +977,26 @@ pub fn analyze_loop_measures_c11_with_library(
     analyze_loop_measures_preprocessed_with_library(&preprocessed, unit, functions, list, library)
 }
 
+/// [`analyze_loop_measures_c11_with`], with declared, checked cross-unit
+/// non-retaining out-parameter premises (card
+/// W45-FB-MEASURE-ESCAPED-BOUND-PREMISE).
+pub fn analyze_loop_measures_c11_with_non_retaining(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    list: Option<&ListSelection>,
+    declared_non_retaining: &NonRetainingOutParams,
+) -> Result<LoopMeasureReport, String> {
+    let preprocessed =
+        crate::legacy_c::validate_unrestricted_c11(unit).map_err(|e| format!("{e:?}"))?;
+    analyze_loop_measures_preprocessed_with_non_retaining(
+        &preprocessed,
+        unit,
+        functions,
+        list,
+        declared_non_retaining,
+    )
+}
+
 /// Record the facts of every function of an AST already read (a whole
 /// translation unit), for `model`'s target.
 pub fn measures_of_ast(model: &TargetIntegerModel, ast: &Value) -> Vec<FunctionMeasures> {
@@ -852,6 +1009,22 @@ pub fn measures_of_ast(model: &TargetIntegerModel, ast: &Value) -> Vec<FunctionM
 }
 
 const STACK: usize = 256 << 20;
+
+static EMPTY_NON_RETAINING: std::sync::LazyLock<NonRetainingOutParams> =
+    std::sync::LazyLock::new(NonRetainingOutParams::new);
+
+struct PendingEscapedCandidate {
+    local_name: String,
+    bmax: i128,
+    calls: Vec<(String, usize)>,
+}
+
+struct PendingEscapedLoop {
+    counter: String,
+    counter_type: String,
+    init: i128,
+    candidates: Vec<PendingEscapedCandidate>,
+}
 
 struct UnitReader<'a> {
     model: &'a TargetIntegerModel,
@@ -869,6 +1042,13 @@ struct UnitReader<'a> {
     library: &'a ReadOnlyLibrary,
     summaries: BTreeMap<String, FrameSummary>,
     pending: Vec<Vec<Option<PendingList>>>,
+    /// Card W45-FB-MEASURE-ESCAPED-BOUND-PREMISE: confirmed non-retaining
+    /// out-parameter positions per defined function in this unit, plus any
+    /// declared cross-unit premises and per-loop pending escaped-bound
+    /// candidates resolved once the whole unit is read.
+    non_retaining: NonRetainingOutParams,
+    declared_non_retaining: &'a NonRetainingOutParams,
+    pending_escaped: Vec<Vec<Option<PendingEscapedLoop>>>,
 }
 
 impl<'a> UnitReader<'a> {
@@ -883,19 +1063,82 @@ impl<'a> UnitReader<'a> {
             library: ReadOnlyLibrary::declared(),
             summaries: BTreeMap::new(),
             pending: Vec::new(),
+            non_retaining: NonRetainingOutParams::new(),
+            declared_non_retaining: &EMPTY_NON_RETAINING,
+            pending_escaped: Vec::new(),
         }
     }
 
-    /// Resolve every pending list decision against the unit's summaries.
+    /// Resolve every pending escaped-bound and list decision against the
+    /// unit's summaries.
     fn finish(self) -> Vec<FunctionMeasures> {
         let Self {
             list,
             library,
             summaries,
             pending,
+            non_retaining,
+            declared_non_retaining,
+            pending_escaped,
             mut functions,
             ..
         } = self;
+        for (function, pending_loops) in functions.iter_mut().zip(pending_escaped) {
+            for (fact, pending_loop) in function.loops.iter_mut().zip(pending_loops) {
+                let Some(pending_loop) = pending_loop else {
+                    continue;
+                };
+                let confirmed = pending_loop
+                    .candidates
+                    .into_iter()
+                    .filter(|cand| {
+                        !cand.calls.is_empty()
+                            && cand.calls.iter().all(|(callee, arg_idx)| {
+                                non_retaining
+                                    .get(callee)
+                                    .is_some_and(|params| params.contains(arg_idx))
+                                    || declared_non_retaining
+                                        .get(callee)
+                                        .is_some_and(|params| params.contains(arg_idx))
+                            })
+                    })
+                    .collect::<Vec<_>>();
+                if confirmed.is_empty() {
+                    continue;
+                }
+                let confirmed_count = confirmed.len();
+                let best = confirmed
+                    .into_iter()
+                    .min_by_key(|cand| cand.bmax)
+                    .expect("non-empty confirmed escaped-bound candidates");
+                let max_iterations =
+                    u128::try_from((best.bmax - pending_loop.init).max(0)).unwrap_or_default();
+                if let Some(existing) = fact.measure.as_mut() {
+                    existing.admitted_conjuncts += confirmed_count;
+                    if (max_iterations, BoundKind::StableLocal)
+                        < (existing.max_iterations, existing.bound_kind)
+                    {
+                        existing.bound_kind = BoundKind::StableLocal;
+                        existing.measure = format!("{} - {}", best.local_name, existing.counter);
+                        existing.bound = best.local_name;
+                        existing.max_iterations = max_iterations;
+                    }
+                } else {
+                    fact.measure = Some(Measure {
+                        measure: format!("{} - {}", best.local_name, pending_loop.counter),
+                        counter: pending_loop.counter,
+                        counter_type: pending_loop.counter_type,
+                        init: pending_loop.init,
+                        bound_kind: BoundKind::StableLocal,
+                        bound: best.local_name,
+                        max_iterations,
+                        admitted_conjuncts: confirmed_count,
+                    });
+                    fact.refusal = None;
+                    fact.detail = None;
+                }
+            }
+        }
         let Some(list) = list else {
             return functions;
         };
@@ -927,11 +1170,12 @@ impl<'a> UnitReader<'a> {
         let body = children(declaration)
             .iter()
             .find(|node| kind(node) == "CompoundStmt");
-        if self.list.is_some()
-            && let Some(body) = body
-        {
-            self.summaries
-                .insert(name.to_owned(), FrameSummary::of(body));
+        if let Some(body) = body {
+            record_function_non_retaining(declaration, self.model, &mut self.non_retaining);
+            if self.list.is_some() {
+                self.summaries
+                    .insert(name.to_owned(), FrameSummary::of(body));
+            }
         }
         if !self.wanted.is_empty() && !self.wanted.contains(name) {
             return;
@@ -950,12 +1194,20 @@ impl<'a> UnitReader<'a> {
         };
         let nonneg = BTreeSet::new();
         context.loops_in(body, &nonneg, &mut loops);
-        let (loops, pending): (Vec<_>, Vec<_>) = loops.into_iter().unzip();
+        let mut facts = Vec::with_capacity(loops.len());
+        let mut pending = Vec::with_capacity(loops.len());
+        let mut pending_escaped = Vec::with_capacity(loops.len());
+        for (fact, list_pending, escaped_pending) in loops {
+            facts.push(fact);
+            pending.push(list_pending);
+            pending_escaped.push(escaped_pending);
+        }
         self.functions.push(FunctionMeasures {
             function: name.to_owned(),
-            loops,
+            loops: facts,
         });
         self.pending.push(pending);
+        self.pending_escaped.push(pending_escaped);
     }
 }
 
@@ -1161,10 +1413,22 @@ struct Local {
     volatile: bool,
 }
 
+/// How a local variable's address `&id` is taken across the function.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum AddressEscape {
+    /// Every `&id` in the function is passed directly as argument `arg_index`
+    /// to a direct call `callee(..., &id, ...)`.
+    DirectCallArgs(Vec<(String, usize)>),
+    /// `&id` is taken in some other way (assigned to a pointer, cast, passed
+    /// to an indirect call, stored, returned, etc.) — fail-closed.
+    Other,
+}
+
 /// What the function as a whole says about its locals.
 struct FunctionScope {
     locals: BTreeMap<String, Local>,
     address_taken: BTreeSet<String>,
+    address_escapes: BTreeMap<String, AddressEscape>,
     opaque_control: bool,
 }
 
@@ -1185,6 +1449,7 @@ impl FunctionScope {
         let mut scope = Self {
             locals: BTreeMap::new(),
             address_taken: BTreeSet::new(),
+            address_escapes: BTreeMap::new(),
             opaque_control: false,
         };
         for parameter in children(declaration)
@@ -1221,16 +1486,42 @@ impl FunctionScope {
             "UnaryOperator" if node["opcode"] == "&" => {
                 if let Some(id) = children(node).first().and_then(named) {
                     self.address_taken.insert(id.to_owned());
+                    self.address_escapes
+                        .insert(id.to_owned(), AddressEscape::Other);
                 }
             }
             "GCCAsmStmt" | "MSAsmStmt" | "BlockExpr" => self.opaque_control = true,
             "CallExpr" => {
-                let callee = children(node).first().map(callee_name);
-                if callee
-                    .flatten()
-                    .is_some_and(|name| RETURNS_TWICE.contains(&name))
-                {
+                let parts = children(node);
+                let callee = parts.first().and_then(callee_name);
+                if callee.is_some_and(|name| RETURNS_TWICE.contains(&name)) {
                     self.opaque_control = true;
+                }
+                if let Some(name) = callee {
+                    if let Some(callee_expr) = parts.first() {
+                        self.scan(callee_expr, model);
+                    }
+                    for (arg_index, arg) in parts.iter().skip(1).enumerate() {
+                        if let Some(id) = direct_addr_of_var(arg) {
+                            self.address_taken.insert(id.to_owned());
+                            match self.address_escapes.entry(id.to_owned()) {
+                                std::collections::btree_map::Entry::Vacant(entry) => {
+                                    entry.insert(AddressEscape::DirectCallArgs(vec![(
+                                        name.to_owned(),
+                                        arg_index,
+                                    )]));
+                                }
+                                std::collections::btree_map::Entry::Occupied(mut entry) => {
+                                    if let AddressEscape::DirectCallArgs(calls) = entry.get_mut() {
+                                        calls.push((name.to_owned(), arg_index));
+                                    }
+                                }
+                            }
+                        } else {
+                            self.scan(arg, model);
+                        }
+                    }
+                    return;
                 }
             }
             _ => {}
@@ -1239,6 +1530,186 @@ impl FunctionScope {
             self.scan(child, model);
         }
     }
+}
+
+/// If `node` is directly `&id` (through at most parentheses and `NoOp`
+/// implicit casts, with no pointer casts or arithmetic), return `Some(id)`.
+fn direct_addr_of_var(node: &Value) -> Option<&str> {
+    let mut node = bare(node);
+    while kind(node) == "ImplicitCastExpr" && node["castKind"] == "NoOp" {
+        node = bare(children(node).first()?);
+    }
+    (kind(node) == "UnaryOperator" && node["opcode"] == "&")
+        .then(|| children(node).first().and_then(named))
+        .flatten()
+}
+
+/// Record confirmed non-retaining out-parameter indices for `declaration`
+/// (intersecting fail-closed if the same function name is defined twice).
+fn record_function_non_retaining(
+    declaration: &Value,
+    model: &TargetIntegerModel,
+    into: &mut NonRetainingOutParams,
+) {
+    if kind(declaration) != "FunctionDecl" {
+        return;
+    }
+    let Some(name) = declaration["name"].as_str() else {
+        return;
+    };
+    let Some(body) = children(declaration)
+        .iter()
+        .find(|node| kind(node) == "CompoundStmt")
+    else {
+        return;
+    };
+    let checked = check_function_non_retaining_out_params(declaration, body, model);
+    match into.entry(name.to_owned()) {
+        std::collections::btree_map::Entry::Vacant(entry) => {
+            entry.insert(checked);
+        }
+        std::collections::btree_map::Entry::Occupied(mut entry) => {
+            entry.get_mut().retain(|idx| checked.contains(idx));
+        }
+    }
+}
+
+/// Check each parameter of `declaration` against `body` and return the
+/// 0-based parameter indices confirmed to be non-retaining out-parameters.
+fn check_function_non_retaining_out_params(
+    declaration: &Value,
+    body: &Value,
+    model: &TargetIntegerModel,
+) -> BTreeSet<usize> {
+    let mut result = BTreeSet::new();
+    for (index, param) in children(declaration)
+        .iter()
+        .filter(|node| kind(node) == "ParmVarDecl")
+        .enumerate()
+    {
+        if !is_pointer_to_integer(model, param) {
+            continue;
+        }
+        let Some(param_id) = param["id"].as_str() else {
+            continue;
+        };
+        if param_is_non_retaining(body, param_id) {
+            result.insert(index);
+        }
+    }
+    result
+}
+
+/// Whether `node` has a non-volatile pointer-to-standard-integer type (e.g.
+/// `int *`, `uint16_t *`, `int * restrict`, but not `void *`, `int **`,
+/// `const int *`, `volatile int *`, or `_Bool *`).
+fn is_pointer_to_integer(model: &TargetIntegerModel, node: &Value) -> bool {
+    if is_volatile(node) {
+        return false;
+    }
+    let sp = spelling(node).trim();
+    let sp = sp
+        .strip_suffix("restrict")
+        .or_else(|| sp.strip_suffix("__restrict"))
+        .or_else(|| sp.strip_suffix("__restrict__"))
+        .map(str::trim_end)
+        .unwrap_or(sp);
+    let Some(pointee) = sp.strip_suffix('*').map(str::trim_end) else {
+        return false;
+    };
+    integer_type(model, pointee).is_some()
+}
+
+/// Whether `node` is a direct read of parameter `param_id` through at most
+/// parentheses and `LValueToRValue`/`NoOp` implicit casts.
+fn is_direct_param_lvalue_read(node: &Value, param_id: &str) -> bool {
+    let mut node = bare(node);
+    while kind(node) == "ImplicitCastExpr"
+        && matches!(node["castKind"].as_str(), Some("LValueToRValue" | "NoOp"))
+    {
+        let Some(inner) = children(node).first() else {
+            return false;
+        };
+        node = bare(inner);
+    }
+    named(node) == Some(param_id)
+}
+
+/// Whether `node` is a direct dereference `*p` (or `(*p)`) of `param_id`.
+fn is_direct_param_deref(node: &Value, param_id: &str) -> bool {
+    let node = bare(node);
+    kind(node) == "UnaryOperator"
+        && node["opcode"] == "*"
+        && children(node).len() == 1
+        && is_direct_param_lvalue_read(&children(node)[0], param_id)
+}
+
+/// Whether `node` is a null pointer constant (`NULL`, `0`, `(void *)0`).
+fn is_null_pointer_const(node: &Value) -> bool {
+    let node = bare(node);
+    match kind(node) {
+        "ImplicitCastExpr" | "CStyleCastExpr" => node["castKind"] == "NullToPointer",
+        "GNUNullExpr" => true,
+        "IntegerLiteral" => node["value"].as_str() == Some("0"),
+        _ => false,
+    }
+}
+
+/// Fail-closed check that `param_id` is never copied, stored, returned, cast,
+/// or passed to another call in `node`: every reference to `param_id` must be
+/// either the LHS dereference of a direct scalar write `*p = rhs` or a null
+/// pointer check (`p == NULL`, `p != NULL`, `if (p)`, `if (!p)`), and `node`
+/// must contain no opaque control.
+fn param_is_non_retaining(node: &Value, param_id: &str) -> bool {
+    match kind(node) {
+        "GCCAsmStmt" | "MSAsmStmt" | "BlockExpr" => return false,
+        "CallExpr" => {
+            if children(node)
+                .first()
+                .and_then(callee_name)
+                .is_some_and(|name| RETURNS_TWICE.contains(&name))
+            {
+                return false;
+            }
+        }
+        "BinaryOperator" if node["opcode"] == "=" => {
+            let parts = children(node);
+            if parts.len() == 2 && is_direct_param_deref(&parts[0], param_id) {
+                return param_is_non_retaining(&parts[1], param_id);
+            }
+        }
+        "BinaryOperator" if matches!(node["opcode"].as_str(), Some("==" | "!=")) => {
+            let parts = children(node);
+            if parts.len() == 2 {
+                if is_direct_param_lvalue_read(&parts[0], param_id)
+                    && is_null_pointer_const(&parts[1])
+                {
+                    return param_is_non_retaining(&parts[1], param_id);
+                }
+                if is_direct_param_lvalue_read(&parts[1], param_id)
+                    && is_null_pointer_const(&parts[0])
+                {
+                    return param_is_non_retaining(&parts[0], param_id);
+                }
+            }
+        }
+        "ImplicitCastExpr" if node["castKind"] == "PointerToBoolean" => {
+            if children(node).len() == 1
+                && is_direct_param_lvalue_read(&children(node)[0], param_id)
+            {
+                return true;
+            }
+        }
+        "DeclRefExpr" => {
+            if node["referencedDecl"]["id"].as_str() == Some(param_id) {
+                return false;
+            }
+        }
+        _ => {}
+    }
+    children(node)
+        .iter()
+        .all(|child| param_is_non_retaining(child, param_id))
 }
 
 /// The name of a direct callee (through its decay cast).
@@ -1252,7 +1723,8 @@ fn callee_name(node: &Value) -> Option<&str> {
         .flatten()
 }
 
-/// Whether `node` (or a node below it, other than `skip`) writes `id`.
+/// Whether `node` (or a node below it, other than `skip`) writes `id` or takes
+/// its address.
 fn writes(node: &Value, id: &str, skip: Option<&Value>) -> bool {
     if skip.is_some_and(|skip| std::ptr::eq(skip, node)) {
         return false;
@@ -1265,6 +1737,27 @@ fn writes(node: &Value, id: &str, skip: Option<&Value>) -> bool {
         _ => false,
     };
     direct || children(node).iter().any(|child| writes(child, id, skip))
+}
+
+/// Whether `node` (or a node below it) directly writes `id` (assignment,
+/// compound assignment, `++`, `--`), excluding address-taking `&id`.
+fn direct_writes(node: &Value, id: &str) -> bool {
+    let target = |index: usize| children(node).get(index).and_then(named) == Some(id);
+    let direct = match kind(node) {
+        "BinaryOperator" => node["opcode"] == "=" && target(0),
+        "CompoundAssignOperator" => target(0),
+        "UnaryOperator" => matches!(node["opcode"].as_str(), Some("++" | "--")) && target(0),
+        _ => false,
+    };
+    direct || children(node).iter().any(|child| direct_writes(child, id))
+}
+
+/// Whether `node` (or a node below it) takes the address `&id`.
+fn takes_address(node: &Value, id: &str) -> bool {
+    let direct = kind(node) == "UnaryOperator"
+        && node["opcode"] == "&"
+        && children(node).first().and_then(named) == Some(id);
+    direct || children(node).iter().any(|child| takes_address(child, id))
 }
 
 /// Whether the loop contains a label, or a `case`/`default` of a `switch`
@@ -1295,6 +1788,7 @@ struct Context<'a> {
 struct Reading {
     shape: Conjunct,
     bound: Option<(BoundKind, String, i128)>,
+    pending_escaped: Option<PendingEscapedCandidate>,
 }
 
 impl Context<'_> {
@@ -1302,7 +1796,7 @@ impl Context<'_> {
         &self,
         node: &Value,
         nonneg: &BTreeSet<String>,
-        into: &mut Vec<(LoopFact, Option<PendingList>)>,
+        into: &mut Vec<(LoopFact, Option<PendingList>, Option<PendingEscapedLoop>)>,
     ) {
         let loop_kind = match kind(node) {
             "ForStmt" => Some("for"),
@@ -1312,7 +1806,8 @@ impl Context<'_> {
         };
         if let Some(loop_kind) = loop_kind {
             let pending = self.list.then(|| self.pending_list(node, loop_kind));
-            into.push((self.fact(node, loop_kind, nonneg), pending));
+            let (fact, escaped) = self.fact(node, loop_kind, nonneg);
+            into.push((fact, pending, escaped));
             let mut inner_nonneg = nonneg.clone();
             inner_nonneg.retain(|id| !writes(node, id, None));
             for child in children(node) {
@@ -1399,13 +1894,19 @@ impl Context<'_> {
         }
     }
 
-    fn fact(&self, node: &Value, loop_kind: &'static str, nonneg: &BTreeSet<String>) -> LoopFact {
+    fn fact(
+        &self,
+        node: &Value,
+        loop_kind: &'static str,
+        nonneg: &BTreeSet<String>,
+    ) -> (LoopFact, Option<PendingEscapedLoop>) {
         let line = self
             .lines
             .get(&(std::ptr::from_ref(node) as usize))
             .copied()
             .flatten();
-        match self.measure(node, loop_kind, nonneg) {
+        let (result, escaped) = self.measure(node, loop_kind, nonneg);
+        let fact = match result {
             Ok(measure) => LoopFact {
                 line,
                 kind: loop_kind,
@@ -1422,7 +1923,8 @@ impl Context<'_> {
                 detail: Some(detail),
                 list_bound: None,
             },
-        }
+        };
+        (fact, escaped)
     }
 
     fn measure(
@@ -1430,9 +1932,9 @@ impl Context<'_> {
         node: &Value,
         loop_kind: &str,
         nonneg: &BTreeSet<String>,
-    ) -> Result<Measure, (Refusal, String)> {
+    ) -> (Result<Measure, (Refusal, String)>, Option<PendingEscapedLoop>) {
         if loop_kind == "while" {
-            return self.measure_shift(node, nonneg);
+            return (self.measure_shift(node, nonneg), None);
         }
         let refuse = |shape: &Shape, detail: String| -> (Refusal, String) {
             (decide(shape).unwrap_or(Refusal::NoCounter), detail)
@@ -1440,10 +1942,13 @@ impl Context<'_> {
         let mut shape = Shape::default();
         let parts = children(node);
         if loop_kind != "for" || parts.len() != 5 {
-            return Err(refuse(
-                &shape,
-                format!("a `{loop_kind}` loop has no counter"),
-            ));
+            return (
+                Err(refuse(
+                    &shape,
+                    format!("a `{loop_kind}` loop has no counter"),
+                )),
+                None,
+            );
         }
         shape.is_for = true;
         let (init, condition, step, body) = (&parts[0], &parts[2], &parts[3], &parts[4]);
@@ -1452,10 +1957,13 @@ impl Context<'_> {
             .then(|| children(step).first().and_then(named))
             .flatten();
         let Some(counter_id) = counter_id else {
-            return Err(refuse(
-                &shape,
-                "the step is not exactly `c++` or `++c`".into(),
-            ));
+            return (
+                Err(refuse(
+                    &shape,
+                    "the step is not exactly `c++` or `++c`".into(),
+                )),
+                None,
+            );
         };
         shape.step_increment = true;
         let counter = self.scope.locals.get(counter_id);
@@ -1463,10 +1971,13 @@ impl Context<'_> {
             .filter(|local| local.automatic && !local.volatile)
             .and_then(|local| local.ty);
         let (Some(counter), Some(counter_type)) = (counter, counter_type) else {
-            return Err(refuse(
-                &shape,
-                "the counter is not an automatic, non-volatile local integer".into(),
-            ));
+            return (
+                Err(refuse(
+                    &shape,
+                    "the counter is not an automatic, non-volatile local integer".into(),
+                )),
+                None,
+            );
         };
         shape.counter_local_integer = true;
         let name = counter.name.clone();
@@ -1503,7 +2014,7 @@ impl Context<'_> {
             )
         };
         if let Some(detail) = early(&shape) {
-            return Err(refuse(&shape, detail));
+            return (Err(refuse(&shape, detail)), None);
         }
         let c0 = init_value.unwrap_or_default();
         let mut readings = Vec::new();
@@ -1527,6 +2038,16 @@ impl Context<'_> {
                 condition,
             ));
         }
+        let pending_candidates = readings
+            .iter_mut()
+            .filter_map(|reading| reading.pending_escaped.take())
+            .collect::<Vec<_>>();
+        let pending_escaped = (!pending_candidates.is_empty()).then(|| PendingEscapedLoop {
+            counter: name.clone(),
+            counter_type: counter.written_spelling.clone(),
+            init: c0,
+            candidates: pending_candidates,
+        });
         shape.conjuncts = readings.iter().map(|reading| reading.shape).collect();
         if let Some(refusal) = decide(&shape) {
             let detail = match refusal {
@@ -1537,28 +2058,39 @@ impl Context<'_> {
                 Refusal::BoundAddressTaken => "the bound is a local whose address is taken in the function, and its type does not bound it".into(),
                 _ => "the bound is neither a constant, a stable local nor a value of an unsigned type of at most 16 bits".into(),
             };
-            return Err((refusal, detail));
+            return (Err((refusal, detail)), pending_escaped);
         }
         let admitted = readings
             .iter()
             .filter_map(|reading| reading.bound.clone())
             .collect::<Vec<_>>();
-        let (bound_kind, bound, bmax) = admitted
+        let (bound_kind, bound, bmax) = match admitted
             .iter()
             .min_by_key(|(kind, _, bmax)| (*bmax, *kind))
             .cloned()
-            .ok_or_else(|| (Refusal::TestNotLessThan, "no admitted conjunct".to_owned()))?;
+        {
+            Some(best) => best,
+            None => {
+                return (
+                    Err((Refusal::TestNotLessThan, "no admitted conjunct".to_owned())),
+                    pending_escaped,
+                );
+            }
+        };
         let max_iterations = u128::try_from((bmax - c0).max(0)).unwrap_or_default();
-        Ok(Measure {
-            counter: name.clone(),
-            counter_type: counter.written_spelling.clone(),
-            init: c0,
-            bound_kind,
-            measure: format!("{bound} - {name}"),
-            bound,
-            max_iterations,
-            admitted_conjuncts: admitted.len(),
-        })
+        (
+            Ok(Measure {
+                counter: name.clone(),
+                counter_type: counter.written_spelling.clone(),
+                init: c0,
+                bound_kind,
+                measure: format!("{bound} - {name}"),
+                bound,
+                max_iterations,
+                admitted_conjuncts: admitted.len(),
+            }),
+            pending_escaped,
+        )
     }
 
     /// Card W45-FB-MEASURE-SHIFT-PRECONDITION (gateway rule 44): a `while (v)`
@@ -2098,18 +2630,27 @@ impl Context<'_> {
             let bound = conjunct_kind(&shape)
                 .ok()
                 .map(|kind| (kind, value.to_string(), value));
-            return Reading { shape, bound };
+            return Reading {
+                shape,
+                bound,
+                pending_escaped: None,
+            };
         }
         let (inner, preserving) = self.through_conversions(bound_side);
         shape.preserving = counter_preserving && preserving;
         let bound_type = integer_type(self.model, spelling(inner));
         let Some(bound_type) = bound_type else {
             shape.preserving = false;
-            return Reading { shape, bound: None };
+            return Reading {
+                shape,
+                bound: None,
+                pending_escaped: None,
+            };
         };
         shape.narrow = narrow(bound_type);
         shape.fits_counter = contains(counter_type, bound_type);
         let mut label = format!("max({})", written_spelling(inner));
+        let mut pending_escaped = None;
         if let Some(id) = named(inner)
             && let Some(local) = self.scope.locals.get(id)
             && local.automatic
@@ -2118,16 +2659,37 @@ impl Context<'_> {
             && id != counter_id
         {
             shape.local = true;
-            shape.written = writes(body, id, None) || writes(condition, id, None);
+            let direct_written = direct_writes(body, id) || direct_writes(condition, id);
+            let addr_in_loop = takes_address(body, id) || takes_address(condition, id);
+            shape.written = direct_written;
             shape.address_taken = self.scope.address_taken.contains(id);
             if !shape.written && !shape.address_taken {
                 label.clone_from(&local.name);
+            } else if shape.preserving
+                && !shape.narrow
+                && shape.fits_counter
+                && !direct_written
+                && !addr_in_loop
+                && shape.address_taken
+                && let Some(AddressEscape::DirectCallArgs(calls)) =
+                    self.scope.address_escapes.get(id)
+                && !calls.is_empty()
+            {
+                pending_escaped = Some(PendingEscapedCandidate {
+                    local_name: local.name.clone(),
+                    bmax: bound_type.max(),
+                    calls: calls.clone(),
+                });
             }
         }
         let bound = conjunct_kind(&shape)
             .ok()
             .map(|kind| (kind, label, bound_type.max()));
-        Reading { shape, bound }
+        Reading {
+            shape,
+            bound,
+            pending_escaped,
+        }
     }
 }
 

@@ -23,7 +23,8 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_c_gateway::loop_measure::{
     BoundKind, FunctionMeasures, LoopFact, analyze_loop_measures_c11,
-    analyze_loop_measures_preprocessed,
+    analyze_loop_measures_c11_with_non_retaining, analyze_loop_measures_preprocessed,
+    check_non_retaining_out_params_c11,
 };
 
 fn clang_available() -> bool {
@@ -618,5 +619,237 @@ fn right_shift_signed_without_precondition_or_with_body_write_is_refused() {
              }\n"
         ),
         "no-counter"
+    );
+}
+
+#[test]
+fn escaped_bound_with_non_retaining_out_param_is_admitted() {
+    if !clang_available() {
+        return;
+    }
+    // W45-FB-MEASURE-ESCAPED-BOUND-PREMISE: `get_count(&bound)` only stores
+    // through its out-parameter (with an optional null check) and never
+    // retains/copies the pointer, so `bound` is invariant across the loop.
+    let measure = measured(
+        "int get_count(int *out) {\n\
+             if (out != 0) {\n\
+                 *out = 42;\n\
+             }\n\
+             return 0;\n\
+         }\n\
+         int subject(void) {\n\
+             int bound = 0;\n\
+             int i;\n\
+             get_count(&bound);\n\
+             for (i = 0; i < bound; i++) {\n\
+                 use(i);\n\
+             }\n\
+             return 0;\n\
+         }\n",
+    );
+    assert_eq!(measure.bound_kind, BoundKind::StableLocal);
+    assert_eq!(measure.bound, "bound");
+    assert_eq!(measure.counter, "i");
+    assert_eq!(measure.measure, "bound - i");
+    assert_eq!(measure.max_iterations, 2_147_483_647);
+
+    // Callee defined after caller (forward-declared): still verified and admitted.
+    let forward = measured(
+        "int get_count_later(int *out);\n\
+         int subject(void) {\n\
+             int bound = 0;\n\
+             int i;\n\
+             if (get_count_later(&bound) == 0 && bound > 0) {\n\
+                 for (i = 0; i < bound; i++) {\n\
+                     use(i);\n\
+                 }\n\
+             }\n\
+             return 0;\n\
+         }\n\
+         int get_count_later(int *out) {\n\
+             if (!out) return -1;\n\
+             *out = 7;\n\
+             return 0;\n\
+         }\n",
+    );
+    assert_eq!(forward.bound_kind, BoundKind::StableLocal);
+    assert_eq!(forward.bound, "bound");
+}
+
+#[test]
+fn escaped_bound_cross_unit_checked_premise_is_admitted() {
+    if !clang_available() {
+        return;
+    }
+    // Cross-unit flow (flb_task_create -> flb_input_chunk_get_direct_routes):
+    // verify callee in its own TU, then pass checked NonRetainingOutParams.
+    let callee_src = format!(
+        "{PRELUDE}\
+         int get_direct_routes(const unsigned char *data, int *direct_output_count) {{\n\
+             uint16_t stored = (uint16_t) data[0];\n\
+             if (direct_output_count != 0) {{\n\
+                 *direct_output_count = stored;\n\
+             }}\n\
+             return 0;\n\
+         }}\n"
+    );
+    let callee_unit = C11TranslationUnit {
+        source: &callee_src,
+        ..Default::default()
+    };
+    let checked = check_non_retaining_out_params_c11(&callee_unit).expect("checked callee");
+    assert!(
+        checked
+            .get("get_direct_routes")
+            .is_some_and(|params| params.contains(&1)),
+        "{checked:?}"
+    );
+
+    let caller_src = format!(
+        "{PRELUDE}\
+         int get_direct_routes(const unsigned char *data, int *direct_output_count);\n\
+         int subject(const unsigned char *data) {{\n\
+             int direct_output_count = 0;\n\
+             int i;\n\
+             if (get_direct_routes(data, &direct_output_count) == 0 && direct_output_count > 0) {{\n\
+                 for (i = 0; i < direct_output_count; i++) {{\n\
+                     use(i);\n\
+                 }}\n\
+             }}\n\
+             return 0;\n\
+         }}\n"
+    );
+    let caller_unit = C11TranslationUnit {
+        source: &caller_src,
+        ..Default::default()
+    };
+    // Without the checked cross-unit premise: refused fail-closed.
+    let refused = analyze_loop_measures_c11(&caller_unit, &["subject".to_owned()])
+        .expect("refused without premise");
+    assert_eq!(
+        refused.function("subject").unwrap().loops[0].refusal,
+        Some("bound-address-taken")
+    );
+    // With the checked cross-unit premise: admitted.
+    let admitted = analyze_loop_measures_c11_with_non_retaining(
+        &caller_unit,
+        &["subject".to_owned()],
+        None,
+        &checked,
+    )
+    .expect("admitted with premise");
+    let m = admitted.function("subject").unwrap().loops[0]
+        .measure
+        .as_ref()
+        .expect("measure");
+    assert_eq!(m.bound_kind, BoundKind::StableLocal);
+    assert_eq!(m.bound, "direct_output_count");
+}
+
+#[test]
+fn escaped_bound_retaining_external_or_in_loop_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    // Retaining callee (`*slot = out;`): refused fail-closed.
+    assert_eq!(
+        refusal(
+            "static int *saved_slot;\n\
+             int get_count_retaining(int *out) {\n\
+                 int **slot = &saved_slot;\n\
+                 *out = 10;\n\
+                 *slot = out;\n\
+                 return 0;\n\
+             }\n\
+             int subject(void) {\n\
+                 int bound = 0;\n\
+                 int i;\n\
+                 get_count_retaining(&bound);\n\
+                 for (i = 0; i < bound; i++) {\n\
+                     use(i);\n\
+                 }\n\
+                 return 0;\n\
+             }\n"
+        ),
+        "bound-address-taken"
+    );
+
+    // Callee forwarding `out` to another function: refused fail-closed.
+    assert_eq!(
+        refusal(
+            "int get_count_forwarding(int *out) {\n\
+                 *out = 10;\n\
+                 return take(out);\n\
+             }\n\
+             int subject(void) {\n\
+                 int bound = 0;\n\
+                 int i;\n\
+                 get_count_forwarding(&bound);\n\
+                 for (i = 0; i < bound; i++) {\n\
+                     use(i);\n\
+                 }\n\
+                 return 0;\n\
+             }\n"
+        ),
+        "bound-address-taken"
+    );
+
+    // Unconfirmed external callee `ext_get_count(&bound)`: refused fail-closed.
+    assert_eq!(
+        refusal(
+            "int ext_get_count(int *out);\n\
+             int subject(void) {\n\
+                 int bound = 0;\n\
+                 int i;\n\
+                 ext_get_count(&bound);\n\
+                 for (i = 0; i < bound; i++) {\n\
+                     use(i);\n\
+                 }\n\
+                 return 0;\n\
+             }\n"
+        ),
+        "bound-address-taken"
+    );
+
+    // `&bound` taken inside the loop body (even for a non-retaining callee):
+    // refused fail-closed with `bound-address-taken`.
+    assert_eq!(
+        refusal(
+            "int get_count(int *out) {\n\
+                 *out = 10;\n\
+                 return 0;\n\
+             }\n\
+             int subject(void) {\n\
+                 int bound = 5;\n\
+                 int i;\n\
+                 for (i = 0; i < bound; i++) {\n\
+                     get_count(&bound);\n\
+                     use(i);\n\
+                 }\n\
+                 return 0;\n\
+             }\n"
+        ),
+        "bound-address-taken"
+    );
+
+    // `&bound` also assigned to a local pointer: refused fail-closed.
+    assert_eq!(
+        refusal(
+            "int get_count(int *out) {\n\
+                 *out = 10;\n\
+                 return 0;\n\
+             }\n\
+             int subject(void) {\n\
+                 int bound = 0;\n\
+                 int *p = &bound;\n\
+                 int i;\n\
+                 get_count(p);\n\
+                 for (i = 0; i < bound; i++) {\n\
+                     use(i);\n\
+                 }\n\
+                 return 0;\n\
+             }\n"
+        ),
+        "bound-address-taken"
     );
 }
