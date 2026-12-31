@@ -1006,6 +1006,9 @@ pub struct FfiLink {
     pub export: crate::native_library::ExportFacts,
     /// The runtime library's identity, for a dynamic link.
     pub runtime: Vec<crate::native_library::RuntimePremise>,
+    /// External undefined symbol references of the archive members transitively
+    /// pulled in by a static link (card `W48-QRLIB-STATIC-REFERENCES`).
+    pub undefined_references: Vec<String>,
     /// The ABI premises, as the manifest states them.
     pub data_model: crate::native_library::DataModel,
 }
@@ -1083,6 +1086,17 @@ impl fmt::Display for FfiLink {
                     })
                     .collect::<Vec<_>>()
                     .join(" and ")
+            )?;
+        }
+        if !self.undefined_references.is_empty() {
+            write!(
+                f,
+                "; external undefined references premise: the link supplies {}",
+                self.undefined_references
+                    .iter()
+                    .map(|symbol| format!("`{symbol}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             )?;
         }
         write!(

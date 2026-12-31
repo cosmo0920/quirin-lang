@@ -22,11 +22,13 @@
 //! pinned digest. A dynamic link's runtime library is not hashed: the OS owns
 //! it, and the manifest states its identity as a premise.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
 
-use qcore_core::native_library::NativeLibraryManifest;
+use qcore_core::native_library::{LinkageKind, NativeLibraryManifest};
 
+use super::artifact::{TargetFacts, read_artifact, static_external_undefined};
 use super::ld_script;
 
 /// Why a link is refused.
@@ -46,6 +48,17 @@ pub enum LinkRefusal {
     ScriptDiffers { reference: String, reason: String },
     /// The build asked to link a file other than the pinned artifact.
     OtherArtifact { pinned: String, requested: String },
+    /// A static archive's transitive external undefined references could not
+    /// be re-read or verified (card `W48-QRLIB-STATIC-REFERENCES`).
+    StaticReferencesUnverifiable { reference: String, reason: String },
+    /// A static manifest's declared `undefined` premises do not match the
+    /// archive's actual transitive external undefined references (card
+    /// `W48-QRLIB-STATIC-REFERENCES`).
+    UndefinedReferencesMismatch {
+        reference: String,
+        declared: Vec<String>,
+        measured: Vec<String>,
+    },
 }
 
 impl fmt::Display for LinkRefusal {
@@ -72,6 +85,19 @@ impl fmt::Display for LinkRefusal {
             Self::OtherArtifact { pinned, requested } => write!(
                 f,
                 "the build asked to link `{requested}`, and the manifest pins `{pinned}`; only the pinned artifact is linked"
+            ),
+            Self::StaticReferencesUnverifiable { reference, reason } => write!(
+                f,
+                "the static archive `{reference}`'s undefined references cannot be verified: {reason}"
+            ),
+            Self::UndefinedReferencesMismatch {
+                reference,
+                declared,
+                measured,
+            } => write!(
+                f,
+                "the static archive `{reference}` has external undefined references {:?}, but the manifest declares {:?}; every pulled member's external undefined reference must be named as a premise",
+                measured, declared
             ),
         }
     }
@@ -131,6 +157,7 @@ pub fn plan(
     let bytes = read(artifact)?;
     check(artifact, &bytes, &manifest.identity.hash)?;
     let mut verified = vec![(artifact.clone(), manifest.identity.hash.clone())];
+    let mut verified_bytes: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let is_script = ld_script::is_ld_script(&bytes);
     if is_script || !linkage.inputs.is_empty() {
         let named = if is_script {
@@ -157,9 +184,58 @@ pub fn plan(
             });
         }
         for input in &linkage.inputs {
-            let bytes = read(&input.reference)?;
-            check(&input.reference, &bytes, &input.digest)?;
+            let input_bytes = read(&input.reference)?;
+            check(&input.reference, &input_bytes, &input.digest)?;
             verified.push((input.reference.clone(), input.digest.clone()));
+            verified_bytes.insert(input.reference.clone(), input_bytes);
+        }
+    }
+    verified_bytes.insert(artifact.clone(), bytes);
+    if linkage.kind == LinkageKind::Static {
+        let facts = TargetFacts::from_triple(&linkage.target).ok_or_else(|| {
+            LinkRefusal::StaticReferencesUnverifiable {
+                reference: artifact.clone(),
+                reason: format!(
+                    "target `{}` is neither an ELF, Mach-O nor COFF target",
+                    linkage.target
+                ),
+            }
+        })?;
+        let loader = |reference: &str| {
+            verified_bytes
+                .get(reference)
+                .cloned()
+                .ok_or_else(|| format!("pinned file `{reference}` was not loaded"))
+        };
+        let read = read_artifact(artifact, &loader, &facts).map_err(|error| {
+            LinkRefusal::StaticReferencesUnverifiable {
+                reference: artifact.clone(),
+                reason: error.to_string(),
+            }
+        })?;
+        let bound_objects: Vec<String> = manifest
+            .contracted
+            .values()
+            .map(|entry| {
+                entry
+                    .export
+                    .as_ref()
+                    .map_or_else(|| facts.object_name(&entry.symbol), |e| e.symbol.clone())
+            })
+            .collect();
+        let measured =
+            static_external_undefined(&read.static_members, &bound_objects).map_err(|reason| {
+                LinkRefusal::StaticReferencesUnverifiable {
+                    reference: artifact.clone(),
+                    reason,
+                }
+            })?;
+        if linkage.undefined_references != measured {
+            return Err(LinkRefusal::UndefinedReferencesMismatch {
+                reference: artifact.clone(),
+                declared: linkage.undefined_references.clone(),
+                measured,
+            });
         }
     }
     Ok(LinkPlan {

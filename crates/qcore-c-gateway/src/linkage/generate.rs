@@ -45,7 +45,10 @@ use qcore_core::native_library::{
 use qcore_core::native_library_header::HeaderIdentity;
 use qcore_core::scalar_types::{PointerWidth, RecordedTarget, ScalarType};
 
-use super::artifact::{ArtifactRefusal, FileKind, Format, Loader, TargetFacts, read_artifact};
+use super::artifact::{
+    ArtifactRefusal, FileKind, Format, Loader, TargetFacts, read_artifact,
+    static_external_undefined,
+};
 use super::{Binding, SymbolRefusal, coff, resolve};
 
 /// The build's declared inputs.
@@ -98,6 +101,9 @@ pub enum GenerationRefusal {
     StructWithoutHeader { symbol: String },
     /// A dynamic link's runtime identity cannot be stated.
     Runtime(String),
+    /// A static archive's transitive undefined references could not be
+    /// computed.
+    StaticReferences(String),
     /// A stored manifest differs from the regenerated one.
     Stale {
         line: usize,
@@ -143,6 +149,9 @@ impl fmt::Display for GenerationRefusal {
                 "`{symbol}` takes or returns a C struct, and no header is declared; the manifest's header digest is what a `struct!` read is compared with"
             ),
             Self::Runtime(reason) => write!(f, "the runtime library: {reason}"),
+            Self::StaticReferences(reason) => {
+                write!(f, "static archive undefined references: {reason}")
+            }
             Self::Stale {
                 line,
                 stored,
@@ -517,6 +526,21 @@ pub fn generate(
             ));
         }
     }
+    let undefined_references = if declared_kind == LinkageKind::Static {
+        let bound_objects: Vec<String> = contracted
+            .values()
+            .filter_map(|entry| entry.export.as_ref().map(|export| export.symbol.clone()))
+            .collect();
+        let computed = static_external_undefined(&artifact.static_members, &bound_objects)
+            .map_err(GenerationRefusal::StaticReferences)?;
+        let mut validated = Vec::with_capacity(computed.len());
+        for sym in computed {
+            validated.push(token("undefined reference", &sym)?);
+        }
+        validated
+    } else {
+        Vec::new()
+    };
     let header = match inputs.header {
         None => None,
         Some((reference, bytes)) => Some(HeaderIdentity {
@@ -554,6 +578,7 @@ pub fn generate(
                 })
                 .collect(),
             runtime: runtime_premises,
+            undefined_references,
         }),
     };
     let text = render_manifest(&manifest).expect("a generated manifest has a linkage section");

@@ -55,6 +55,7 @@ fn a_generated_manifest_loads_its_linkage_and_renders_back_byte_for_byte() {
         }]
     );
     assert!(linkage.runtime.is_empty());
+    assert!(linkage.undefined_references.is_empty());
     let scale = &manifest.contracted["qr_scale"];
     assert_eq!(
         scale.parameters,
@@ -281,6 +282,68 @@ fn the_ffi_type_gate_compares_struct_positions_and_the_abi_gate_refuses_them() {
         check_contracted_agreement(sum, &[AbiType::PtrConstU8], AbiType::I32),
         Err(ManifestDisagreement::StructEntry {
             symbol: "qr_sum".into()
+        })
+    );
+}
+
+#[test]
+fn static_undefined_references_round_trip_and_invalid_forms_refuse() {
+    let text = generated_text(
+        "static",
+        "undefined _dl_x86_cpu_features;\nundefined errno;\n",
+        "lp64",
+        ENTRY,
+    );
+    let manifest = load_native_library_manifest(&text).unwrap();
+    let linkage = manifest.linkage.as_ref().unwrap();
+    assert_eq!(
+        linkage.undefined_references,
+        vec!["_dl_x86_cpu_features".to_owned(), "errno".to_owned()]
+    );
+    let rendered = render_manifest(&manifest).unwrap();
+    assert!(rendered.contains("undefined _dl_x86_cpu_features;\nundefined errno;\n"));
+    assert_eq!(load_native_library_manifest(&rendered).unwrap(), manifest);
+
+    // Invalid forms refuse by name.
+    assert_eq!(
+        load_native_library_manifest(&generated_text(
+            "dynamic",
+            "runtime soname libdemo.so.1 in /usr/lib/libdemo-1.a;\nundefined errno;\n",
+            "lp64",
+            ENTRY,
+        )),
+        Err(ManifestRefusal::UndefinedReferenceInDynamicLinkage)
+    );
+    assert_eq!(
+        load_native_library_manifest(&v1_text(
+            "undefined errno;\nunchecked fn k(int32_t) -> void;"
+        )),
+        Err(ManifestRefusal::WrongVersionField {
+            field: "undefined".into(),
+            version: "v1"
+        })
+    );
+    assert_eq!(
+        load_native_library_manifest(&generated_text(
+            "static",
+            "undefined errno;\nundefined errno;\n",
+            "lp64",
+            ENTRY,
+        )),
+        Err(ManifestRefusal::RepeatedField {
+            field: "undefined errno".into()
+        })
+    );
+    assert_eq!(
+        load_native_library_manifest(&generated_text("static", "undefined a b;\n", "lp64", ENTRY)),
+        Err(ManifestRefusal::MalformedUndefinedReference {
+            statement: "undefined a b".into()
+        })
+    );
+    assert_eq!(
+        load_native_library_manifest(&generated_text("static", "undefined;\n", "lp64", ENTRY)),
+        Err(ManifestRefusal::MalformedUndefinedReference {
+            statement: "undefined".into()
         })
     );
 }

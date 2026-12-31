@@ -8240,6 +8240,7 @@ fn resolve_ffi_links(
                     .collect(),
                 export: export.clone(),
                 runtime: linkage.runtime.clone(),
+                undefined_references: linkage.undefined_references.clone(),
                 data_model: binding.premises.data_model,
             },
         );

@@ -22,6 +22,7 @@
 //! Files are read through a loader closure, so the whole recognition is a
 //! function of bytes and testable anywhere.
 
+use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
 
 use super::bytes::ReadError;
@@ -160,6 +161,87 @@ pub struct PinnedFile {
     pub soname: Option<String>,
 }
 
+/// One member of a static archive, summarising the symbols it defines and
+/// references so transitive archive-member closure can be computed (card
+/// `W48-QRLIB-STATIC-REFERENCES`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StaticMember {
+    /// `archive(member.o)` as recorded in [`super::SymbolRecord::origin`].
+    pub origin: String,
+    /// The member's header offset in its archive, distinguishing two members
+    /// that share a filename.
+    pub header_offset: u64,
+    /// Every linkable defined symbol in this member (default version if
+    /// versioned).
+    pub defined: BTreeSet<String>,
+    /// Every linkable defined symbol in this member that the archive's symbol
+    /// index lists for this member.
+    pub indexed_defined: BTreeSet<String>,
+    /// Every undefined symbol referenced by this member.
+    pub undefined: BTreeSet<String>,
+}
+
+/// Compute the sorted, deduplicated external undefined symbol references of
+/// the static archive members transitively pulled in by `bound_symbols` (card
+/// `W48-QRLIB-STATIC-REFERENCES`).
+///
+/// Starting from every member whose archive symbol index lists a bound symbol,
+/// this follows archive-internal undefined-to-indexed-defined edges to a fixed
+/// point, then returns every undefined symbol referenced by a pulled member
+/// that is not defined by any pulled member.
+///
+/// # Errors
+///
+/// Fails closed if any bound symbol is not defined and indexed in `members`.
+pub fn static_external_undefined(
+    members: &[StaticMember],
+    bound_symbols: &[String],
+) -> Result<Vec<String>, String> {
+    let mut pulled: BTreeSet<usize> = BTreeSet::new();
+    let mut worklist: VecDeque<usize> = VecDeque::new();
+    for symbol in bound_symbols {
+        let mut found = false;
+        for (idx, member) in members.iter().enumerate() {
+            if member.indexed_defined.contains(symbol) {
+                found = true;
+                if pulled.insert(idx) {
+                    worklist.push_back(idx);
+                }
+            }
+        }
+        if !found {
+            return Err(format!(
+                "bound symbol `{symbol}` is not defined and indexed by any static archive member"
+            ));
+        }
+    }
+    while let Some(idx) = worklist.pop_front() {
+        for reference in &members[idx].undefined {
+            for (cand_idx, cand) in members.iter().enumerate() {
+                if !pulled.contains(&cand_idx) && cand.indexed_defined.contains(reference) {
+                    pulled.insert(cand_idx);
+                    worklist.push_back(cand_idx);
+                }
+            }
+        }
+    }
+    let mut defined_in_pulled: BTreeSet<&str> = BTreeSet::new();
+    for &idx in &pulled {
+        for sym in &members[idx].defined {
+            defined_in_pulled.insert(sym.as_str());
+        }
+    }
+    let mut external: BTreeSet<String> = BTreeSet::new();
+    for &idx in &pulled {
+        for sym in &members[idx].undefined {
+            if !defined_in_pulled.contains(sym.as_str()) {
+                external.insert(sym.clone());
+            }
+        }
+    }
+    Ok(external.into_iter().collect())
+}
+
 /// A read artifact: every pinned file (the named one first) and the union of
 /// their symbols.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -169,6 +251,9 @@ pub struct ReadArtifact {
     pub dynamic: bool,
     pub files: Vec<PinnedFile>,
     pub table: SymbolTable,
+    /// Every ordinary object member of every static archive read (empty for
+    /// dynamic artifacts).
+    pub static_members: Vec<StaticMember>,
     /// A text stub's or dylib's install name and current version.
     pub install_name: Option<(String, Option<String>)>,
 }
@@ -252,6 +337,7 @@ pub fn read_artifact(
             soname: None,
         }];
         let mut table = SymbolTable::default();
+        let mut static_members = Vec::new();
         let mut dynamic = None;
         for input in inputs {
             let bytes = loader(&input.path).map_err(|reason| ArtifactRefusal::Unreadable {
@@ -283,12 +369,14 @@ pub fn read_artifact(
                 soname: file.soname,
             });
             table.extend(file.table);
+            static_members.extend(file.static_members);
         }
         return Ok(ReadArtifact {
             format: target.format,
             dynamic: dynamic.unwrap_or(false),
             files,
             table,
+            static_members,
             install_name: None,
         });
     }
@@ -304,6 +392,7 @@ pub fn read_artifact(
             soname: file.soname,
         }],
         table: file.table,
+        static_members: file.static_members,
         install_name: file.install_name,
     })
 }
@@ -311,6 +400,7 @@ pub fn read_artifact(
 struct ReadFile {
     kind: FileKind,
     table: SymbolTable,
+    static_members: Vec<StaticMember>,
     soname: Option<String>,
     install_name: Option<(String, Option<String>)>,
 }
@@ -355,6 +445,7 @@ fn read_file(
         return Ok(ReadFile {
             kind: FileKind::SharedObject,
             table: shared.table,
+            static_members: Vec::new(),
             soname: shared.soname,
             install_name: None,
         });
@@ -369,6 +460,7 @@ fn read_file(
         return Ok(ReadFile {
             kind: FileKind::TextStub,
             table: stub.table,
+            static_members: Vec::new(),
             soname: None,
             install_name: Some((stub.install_name, stub.current_version)),
         });
@@ -382,6 +474,7 @@ fn read_file(
             kind: FileKind::Dylib,
             install_name: dylib.install_name.clone().map(|name| (name, None)),
             table: dylib.table,
+            static_members: Vec::new(),
             soname: None,
         });
     }
@@ -397,6 +490,7 @@ fn read_archive(
 ) -> Result<ReadFile, ArtifactRefusal> {
     let read = archive::read(data).map_err(malformed(reference))?;
     let mut table = SymbolTable::default();
+    let mut static_members = Vec::new();
     let mut imports = false;
     let mut objects = false;
     for member in &read.members {
@@ -469,11 +563,38 @@ fn read_archive(
                 ),
             });
         };
+        let mut defined = BTreeSet::new();
+        let mut indexed_defined = BTreeSet::new();
+        let mut undefined = BTreeSet::new();
         for record in &mut member_table.records {
-            if matches!(record.definition, Definition::Defined { .. }) {
-                record.indexed = Some(read.indexes(&record.name, member.header_offset));
+            match record.definition {
+                Definition::Defined { .. } => {
+                    let is_indexed = read.indexes(&record.name, member.header_offset);
+                    record.indexed = Some(is_indexed);
+                    if record
+                        .version
+                        .as_ref()
+                        .is_none_or(|version| version.default)
+                    {
+                        defined.insert(record.name.clone());
+                        if is_indexed {
+                            indexed_defined.insert(record.name.clone());
+                        }
+                    }
+                }
+                Definition::Undefined => {
+                    undefined.insert(record.name.clone());
+                }
+                Definition::Local => {}
             }
         }
+        static_members.push(StaticMember {
+            origin,
+            header_offset: member.header_offset,
+            defined,
+            indexed_defined,
+            undefined,
+        });
         table.extend(member_table);
     }
     // An import library also carries ordinary objects (the import
@@ -486,6 +607,7 @@ fn read_archive(
             FileKind::StaticArchive
         },
         table,
+        static_members: if imports { Vec::new() } else { static_members },
         soname: None,
         install_name: None,
     })

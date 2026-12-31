@@ -454,6 +454,11 @@ pub struct LinkageSection {
     pub inputs: Vec<LinkedInput>,
     /// Empty for static linkage; at least one for dynamic.
     pub runtime: Vec<RuntimePremise>,
+    /// Sorted, deduplicated external undefined symbol references of the
+    /// archive members transitively pulled in by the bound symbols (card
+    /// `W48-QRLIB-STATIC-REFERENCES`). Empty for dynamic linkage and for
+    /// self-contained static archives.
+    pub undefined_references: Vec<String>,
 }
 
 /// One contract slice entry: a symbol the artifact exports, the exported header
@@ -653,6 +658,13 @@ pub enum ManifestRefusal {
     /// A dynamic manifest states no runtime premise: the OS supplies the code,
     /// and a dynamic link that does not name it would drop that premise.
     MissingRuntime,
+    /// An `undefined` statement that is not `undefined SYMBOL` with a single
+    /// whitespace-free symbol name (card `W48-QRLIB-STATIC-REFERENCES`).
+    MalformedUndefinedReference { statement: String },
+    /// A dynamic manifest states a static-archive `undefined` premise: dynamic
+    /// linkage names runtime libraries, not pulled archive members' undefined
+    /// references (card `W48-QRLIB-STATIC-REFERENCES`).
+    UndefinedReferenceInDynamicLinkage,
     /// Two entries bind the same symbol.
     SymbolBoundTwice { symbol: String },
     /// The manifest binds no symbol at all. An artifact identity that names
@@ -771,6 +783,13 @@ impl fmt::Display for ManifestRefusal {
             Self::MissingRuntime => write!(
                 f,
                 "a dynamic manifest names no runtime library; the OS supplies the code, so its identity must be stated as a premise"
+            ),
+            Self::MalformedUndefinedReference { statement } => {
+                write!(f, "the statement `{statement}` is not `undefined SYMBOL`")
+            }
+            Self::UndefinedReferenceInDynamicLinkage => write!(
+                f,
+                "a dynamic manifest names runtime libraries rather than static archive `undefined` references"
             ),
             Self::SymbolBoundTwice { symbol } => {
                 write!(f, "the symbol `{symbol}` is bound by two entries")
@@ -1333,6 +1352,7 @@ pub fn load_native_library_manifest(text: &str) -> Result<NativeLibraryManifest,
     let mut includes: BTreeMap<String, IncludeIdentity> = BTreeMap::new();
     let mut inputs: Vec<LinkedInput> = Vec::new();
     let mut runtime: Vec<RuntimePremise> = Vec::new();
+    let mut undefined_references: Vec<String> = Vec::new();
     for statement in iterator {
         if statement.is_empty() {
             continue;
@@ -1342,7 +1362,7 @@ pub fn load_native_library_manifest(text: &str) -> Result<NativeLibraryManifest,
             None => (statement.as_str(), ""),
         };
         match keyword {
-            "input" | "runtime" | "linkage" | "format" | "target" if !generated => {
+            "input" | "runtime" | "undefined" | "linkage" | "format" | "target" if !generated => {
                 return Err(ManifestRefusal::WrongVersionField {
                     field: keyword.to_owned(),
                     version,
@@ -1374,6 +1394,19 @@ pub fn load_native_library_manifest(text: &str) -> Result<NativeLibraryManifest,
                     });
                 }
                 runtime.push(premise);
+            }
+            "undefined" => {
+                if !well_formed_value(rest) {
+                    return Err(ManifestRefusal::MalformedUndefinedReference {
+                        statement: statement.clone(),
+                    });
+                }
+                if undefined_references.iter().any(|known| known == rest) {
+                    return Err(ManifestRefusal::RepeatedField {
+                        field: format!("undefined {rest}"),
+                    });
+                }
+                undefined_references.push(rest.to_owned());
             }
             "unchecked" => {
                 let Some(body) = rest.strip_prefix("fn ") else {
@@ -1569,12 +1602,16 @@ pub fn load_native_library_manifest(text: &str) -> Result<NativeLibraryManifest,
             (LinkageKind::Dynamic, true) => return Err(ManifestRefusal::MissingRuntime),
             _ => {}
         }
+        if kind == LinkageKind::Dynamic && !undefined_references.is_empty() {
+            return Err(ManifestRefusal::UndefinedReferenceInDynamicLinkage);
+        }
         Some(LinkageSection {
             kind,
             format,
             target: value("target"),
             inputs,
             runtime,
+            undefined_references,
         })
     } else {
         None
@@ -1633,6 +1670,9 @@ pub fn render_manifest(manifest: &NativeLibraryManifest) -> Option<String> {
     }
     for premise in &linkage.runtime {
         let _ = writeln!(out, "runtime {};", premise.render());
+    }
+    for symbol in &linkage.undefined_references {
+        let _ = writeln!(out, "undefined {symbol};");
     }
     let _ = writeln!(
         out,

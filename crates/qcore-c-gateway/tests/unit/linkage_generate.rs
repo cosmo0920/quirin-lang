@@ -117,11 +117,20 @@ fn a_static_manifest_is_generated_from_the_archive_and_reads_back() {
             "native_library manifest v2;\n\
              # Generated on every build from the artifact's bytes and the build's inputs; never edited by hand.\n\
              library qr_demo;\nversion 0.1.0;\nlinkage static;\nformat elf;\ntarget x86_64-pc-linux-gnu;\n\
-             artifact lib/libqr_demo.a;\nhash {digest};\ndata_model lp64;\nunwinding abort;\n\
+             artifact lib/libqr_demo.a;\nhash {digest};\nundefined qr_undefined_elsewhere;\ndata_model lp64;\nunwinding abort;\n\
              allocator_custody closed;\nthread_posture single_caller;\n\
              contract fn qr_add(int32_t, int32_t) -> int32_t from demo.qv export qr_add global in lib/libqr_demo.a(qr_ok.o);\n\
              contract fn qr_weak() -> int32_t from demo.qv export qr_weak weak in lib/libqr_demo.a(qr_ok.o);\n"
         )
+    );
+    assert_eq!(
+        generated
+            .manifest
+            .linkage
+            .as_ref()
+            .unwrap()
+            .undefined_references,
+        vec!["qr_undefined_elsewhere".to_owned()]
     );
     assert_eq!(
         load_native_library_manifest(&generated.text).unwrap(),
@@ -139,12 +148,19 @@ fn a_stored_manifest_that_differs_from_the_regenerated_one_is_stale() {
     let inputs = inputs(LinkageKind::Static, "libqr_demo.a", &target, &contracts);
     let fresh = generate(&inputs, &files, None).unwrap();
     assert!(check_stale(&fresh.text, &inputs, &files, None).is_ok());
-    // An edited hash, an edited binding, and a stored manifest the artifact has
-    // moved under since it was generated.
+    // An edited hash, an edited binding, an omitted undefined premise, and a
+    // stored manifest the artifact has moved under since it was generated.
     let edited = fresh.text.replace("weak in", "global in");
     assert!(matches!(
         check_stale(&edited, &inputs, &files, None),
-        Err(GenerationRefusal::Stale { line: 15, .. })
+        Err(GenerationRefusal::Stale { line: 16, .. })
+    ));
+    let omitted_undef = fresh
+        .text
+        .replace("undefined qr_undefined_elsewhere;\n", "");
+    assert!(matches!(
+        check_stale(&omitted_undef, &inputs, &files, None),
+        Err(GenerationRefusal::Stale { line: 10, .. })
     ));
     let mut rebuilt = ELF_DEMO.to_vec();
     let last = rebuilt.len() - 1;
