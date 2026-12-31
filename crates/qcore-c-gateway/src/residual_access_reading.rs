@@ -426,36 +426,28 @@ pub(crate) const OFFSET_VECTORS: &[(OffsetOperand, bool, bool)] = &[
 ];
 
 impl StatementIndex {
-    /// Rule 14a (amended by rule 67 and card AG1-TWO-BORROWED-CALLS): bounded
-    /// multiple and nested `Borrowed`-only, `None`-result calls in a scalar
-    /// statement or bare nested-call statement, ordered innermost-first.
-    pub(crate) fn scalar_call_statement<'a>(
-        &'a self,
+    /// Shared helper building post-order [`ScalarCallEntry`] items for
+    /// [`Self::scalar_call_statement`] and [`Self::scalar_call_return`].
+    #[allow(clippy::too_many_arguments)]
+    fn scalar_call_entries<'a, 'b>(
+        &'b self,
         node: &'a Value,
-        never_bound: &'a dyn Fn(&str) -> bool,
-        decisions: Option<&'a crate::consultation_decisions::Decisions>,
-    ) -> Option<ScalarCallReading<'a>> {
-        let mut found = Vec::new();
-        let mut depth = 0usize;
-        calls_post_order(node, 0, &mut depth, &mut found);
-        let bare_call = kind(node) == "CallExpr";
-        if found.is_empty()
-            || found.len() > MAX_SCALAR_CALLS
-            || depth > MAX_CALL_DEPTH
-            || (bare_call && found.len() < 2)
-        {
-            return None;
-        }
-        let mut reader = self.reader(never_bound).recording(decisions);
-        if !scalar_statement_shape(node, &reader) {
-            return None;
-        }
+        found: &[(&'a Value, bool)],
+        bare_call: bool,
+        reader: &Reader<'_>,
+        never_bound: &'b dyn Fn(&str) -> bool,
+        decisions: Option<&'b crate::consultation_decisions::Decisions>,
+    ) -> Option<Vec<ScalarCallEntry<'a>>>
+    where
+        'a: 'b,
+    {
         let mut entries = Vec::with_capacity(found.len());
-        for &(call, has_nested) in &found {
+        for &(call, has_nested) in found {
             let callee = direct_callee(call)?.to_owned();
             // Every call whose result is consumed by an outer call or scalar
             // expression must have a scalar C return type.
-            if !(bare_call && std::ptr::eq(call, node)) && !reader.scalar(call) {
+            if !(bare_call && std::ptr::eq(call, node)) && (is_pointer(call) || !reader.scalar(call))
+            {
                 return None;
             }
             let (synthetic_args, arg_plans) = if has_nested {
@@ -510,6 +502,35 @@ impl StatementIndex {
                 arg_plans,
             });
         }
+        Some(entries)
+    }
+
+    /// Rule 14a (amended by rule 67 and card AG1-TWO-BORROWED-CALLS): bounded
+    /// multiple and nested `Borrowed`-only, `None`-result calls in a scalar
+    /// statement or bare nested-call statement, ordered innermost-first.
+    pub(crate) fn scalar_call_statement<'a>(
+        &'a self,
+        node: &'a Value,
+        never_bound: &'a dyn Fn(&str) -> bool,
+        decisions: Option<&'a crate::consultation_decisions::Decisions>,
+    ) -> Option<ScalarCallReading<'a>> {
+        let mut found = Vec::new();
+        let mut depth = 0usize;
+        calls_post_order(node, 0, &mut depth, &mut found);
+        let bare_call = kind(node) == "CallExpr";
+        if found.is_empty()
+            || found.len() > MAX_SCALAR_CALLS
+            || depth > MAX_CALL_DEPTH
+            || (bare_call && found.len() < 2)
+        {
+            return None;
+        }
+        let mut reader = self.reader(never_bound).recording(decisions);
+        if !scalar_statement_shape(node, &reader) {
+            return None;
+        }
+        let entries =
+            self.scalar_call_entries(node, &found, bare_call, &reader, never_bound, decisions)?;
         let plan = if bare_call {
             reader.plan
         } else {
@@ -526,6 +547,48 @@ impl StatementIndex {
             calls: entries,
             depth,
             bare_call,
+            plan,
+        })
+    }
+
+    /// Card **W43-RETURN-COMPOUND-CALL**: a compound scalar `return` expression
+    /// holding bounded `Borrowed`-only, `None`-result calls alongside
+    /// scalar-to-scalar casts and typed scalar reads (including union/member
+    /// scalar reads such as `(int) d_len(s) - p->v.a`), ordered post-order
+    /// (innermost-first). Pointer-typed expressions, pointer casts, indirect
+    /// callees, pointer-returning callees, and conditionals/connectives return
+    /// `None` (fail-closed).
+    pub(crate) fn scalar_call_return<'a, 'b>(
+        &'b self,
+        node: &'a Value,
+        never_bound: &'b dyn Fn(&str) -> bool,
+        decisions: Option<&'b crate::consultation_decisions::Decisions>,
+    ) -> Option<ScalarCallReading<'a>>
+    where
+        'a: 'b,
+    {
+        let mut found = Vec::new();
+        let mut depth = 0usize;
+        calls_post_order(node, 0, &mut depth, &mut found);
+        if found.is_empty() || found.len() > MAX_SCALAR_CALLS || depth > MAX_CALL_DEPTH {
+            return None;
+        }
+        let mut reader = self.reader(never_bound).recording(decisions);
+        if is_pointer(node) || !reader.scalar(node) {
+            return None;
+        }
+        let entries =
+            self.scalar_call_entries(node, &found, false, &reader, never_bound, decisions)?;
+        reader.opaque_calls = found.iter().map(|(call, _)| *call).collect();
+        reader.expression(node)?;
+        let plan = reader.plan;
+        if plan.pointer_store.is_some() || plan.borrowed_destination || plan.readback.is_some() {
+            return None;
+        }
+        Some(ScalarCallReading {
+            calls: entries,
+            depth,
+            bare_call: false,
             plan,
         })
     }

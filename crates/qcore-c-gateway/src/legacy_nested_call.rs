@@ -975,22 +975,89 @@ impl Parser<'_> {
         if !self.return_facts.scalar_result || is_pointer(node) {
             return Err("a value holding calls outside a scalar-result function".to_owned());
         }
-        let reading = nested_call_effects::read_data(node, &facts).map_err(|r| r.reason())?;
-        let mut lowered = self.lower_tree(
-            index,
-            &reading.post_order(),
-            &reading.places,
-            None,
-            expression,
-            line,
-        )?;
-        for place in reading.places.values() {
-            lowered.0.push(LegacyInstruction::Clear {
-                destination: place.clone(),
-            });
+        match nested_call_effects::read_data(node, &facts) {
+            Ok(reading) => {
+                let mut lowered = self.lower_tree(
+                    index,
+                    &reading.post_order(),
+                    &reading.places,
+                    None,
+                    expression,
+                    line,
+                )?;
+                for place in reading.places.values() {
+                    lowered.0.push(LegacyInstruction::Clear {
+                        destination: place.clone(),
+                    });
+                }
+                lowered.1 = reading.calls.iter().map(Call::depth).max().unwrap_or(0);
+                Ok((lowered, false))
+            }
+            Err(data_refusal) => self
+                .lower_compound_scalar_return(index, node, expression, line)
+                .ok_or_else(|| data_refusal.reason()),
         }
-        lowered.1 = reading.calls.iter().map(Call::depth).max().unwrap_or(0);
-        Ok((lowered, false))
+    }
+
+    /// Card **W43-RETURN-COMPOUND-CALL**: fallback for compound scalar return
+    /// expressions holding bounded `Borrowed`-only, `None`-result calls
+    /// alongside scalar-to-scalar casts and typed scalar reads (including
+    /// union/member scalar reads such as `return (int) d_len(s) - p->v.a;`),
+    /// asked only after `nested_call_effects::read_data` declines and under
+    /// rule 10y's existing scalar-result, non-pointer, non-`whole_call_only`
+    /// premises. Every dereferenced base of the residual expression keeps its
+    /// typed read obligation via [`Parser::plan_instruction`].
+    fn lower_compound_scalar_return(
+        &mut self,
+        index: &StatementIndex,
+        node: &Value,
+        expression: &[Token],
+        line: usize,
+    ) -> Option<(Lowered, bool)> {
+        let reading = {
+            let never_bound = |name: &str| self.joined_never_bound(name);
+            index.scalar_call_return(node, &never_bound, None)?
+        };
+        let total_calls = reading.calls.len();
+        let depth = reading.depth;
+        let mut instructions = Vec::new();
+        let mut calls = Vec::with_capacity(total_calls);
+        for entry in reading.calls {
+            let call_texts = if entry.synthetic_args.is_none() {
+                Some(index.node_tokens(entry.node)?)
+            } else {
+                None
+            };
+            for arg_plan in entry.arg_plans {
+                if arg_plan.plan.accesses > 0 {
+                    let bases = arg_plan.plan.scalar.bases.clone();
+                    instructions.push(self.plan_instruction(arg_plan.plan));
+                    if arg_plan.pointer_valued && !bases.is_empty() {
+                        instructions.push(LegacyInstruction::ArgumentReads {
+                            names: bases.clone(),
+                            pointer_bases: bases,
+                            pointer_places: Vec::new(),
+                        });
+                    }
+                }
+            }
+            let lowered = self.lowered_scalar_call(
+                expression,
+                line,
+                &entry.callee,
+                call_texts.as_deref(),
+                entry.synthetic_args.as_deref(),
+                total_calls,
+                depth,
+                false,
+            )?;
+            calls.push(format!("{}:{}", entry.callee, ResultUse::Tested.code()));
+            instructions.extend(lowered);
+        }
+        if reading.plan.accesses > 0 {
+            instructions.push(self.plan_instruction(reading.plan));
+        }
+        Some(((instructions, depth, calls), false))
     }
 }
 

@@ -214,7 +214,7 @@ impl Parser<'_> {
     /// W44's reads when the gate refused its actuals; `None` restores every
     /// counter.
     #[allow(clippy::too_many_arguments)]
-    fn lowered_scalar_call(
+    pub(super) fn lowered_scalar_call(
         &mut self,
         tokens: &[Token],
         line: usize,
@@ -309,7 +309,7 @@ impl Parser<'_> {
 
     /// The plan's typed reads and store, as the typed statement route lowers
     /// a plan with no pointer store and no readback.
-    fn plan_instruction(&self, plan: StatementPlan) -> LegacyInstruction {
+    pub(super) fn plan_instruction(&self, plan: StatementPlan) -> LegacyInstruction {
         if plan.accesses == 0 {
             return match plan.scalar.destination {
                 Some(destination) => LegacyInstruction::ForgetScalar { destination },
