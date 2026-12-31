@@ -31,6 +31,7 @@ The properties checked here are the two the repair has to have:
 Everything runs into a scratch file; the committed matrix is never written.
 """
 
+import copy
 import json
 import os
 import pathlib
@@ -748,9 +749,99 @@ class BuildMatrixSections(unittest.TestCase):
         self.assertIn("positionally", produced["validation"]["measurement_provenance"])
 
 
+def check_committed_requirement_evidence_cells(matrix):
+    """Verify `dimensions.requirement_evidence_cells` against `requirements`
+    and `dimensions.evidence_classes` (exact rule from build_matrix.py:
+    `len(requirements) * len(EVIDENCE_CLASSES)`, with every row carrying
+    `EVIDENCE_CLASSES` support entries)."""
+    dims = matrix["dimensions"]
+    requirements = matrix["requirements"]
+    evidence_classes = dims["evidence_classes"]
+    expected_product = len(requirements) * evidence_classes
+    if dims["requirement_evidence_cells"] != expected_product:
+        raise AssertionError(
+            f"dimensions.requirement_evidence_cells is "
+            f"{dims['requirement_evidence_cells']} against "
+            f"len(requirements) * dimensions.evidence_classes = "
+            f"{len(requirements)} * {evidence_classes} = {expected_product}; "
+            f"regenerate through {GENERATOR.relative_to(ROOT)} rather than "
+            f"repairing the count by hand"
+        )
+    actual_cells = sum(len(row["support"]) for row in requirements)
+    if dims["requirement_evidence_cells"] != actual_cells:
+        raise AssertionError(
+            f"dimensions.requirement_evidence_cells is "
+            f"{dims['requirement_evidence_cells']} against "
+            f"{actual_cells} actual support cells across requirements; "
+            f"regenerate through {GENERATOR.relative_to(ROOT)} rather than "
+            f"repairing the count by hand"
+        )
+
+
+def check_committed_ct_rows(matrix):
+    """Verify `dimensions.ct_rows` against `ct_conformance.ct_rows`
+    (exact rule from build_matrix.py: `len(ct_rows)`)."""
+    dims = matrix["dimensions"]
+    ct_rows = matrix["ct_conformance"]["ct_rows"]
+    if dims["ct_rows"] != len(ct_rows):
+        raise AssertionError(
+            f"dimensions.ct_rows is {dims['ct_rows']} against "
+            f"len(ct_conformance.ct_rows) = {len(ct_rows)}; "
+            f"regenerate through {GENERATOR.relative_to(ROOT)} rather than "
+            f"repairing the count by hand"
+        )
+
+
+def check_committed_ct_cells(matrix):
+    """Verify `dimensions.ct_cells` against `ct_conformance.ct_rows` and
+    `ct_conformance.stage_histogram` / `dimensions.ct_stage_names`
+    (exact rule from build_matrix.py: `len(ct_rows) * len(STAGE_ORDER)`)."""
+    dims = matrix["dimensions"]
+    ct_conformance = matrix["ct_conformance"]
+    ct_rows = ct_conformance["ct_rows"]
+    stage_count = len(ct_conformance["stage_histogram"])
+    if dims["ct_stage_names"] != stage_count:
+        raise AssertionError(
+            f"dimensions.ct_stage_names is {dims['ct_stage_names']} against "
+            f"len(ct_conformance.stage_histogram) = {stage_count}; "
+            f"regenerate through {GENERATOR.relative_to(ROOT)} rather than "
+            f"repairing the count by hand"
+        )
+    expected_product = len(ct_rows) * stage_count
+    if dims["ct_cells"] != expected_product:
+        raise AssertionError(
+            f"dimensions.ct_cells is {dims['ct_cells']} against "
+            f"len(ct_conformance.ct_rows) * len(ct_conformance.stage_histogram) = "
+            f"{len(ct_rows)} * {stage_count} = {expected_product}; "
+            f"regenerate through {GENERATOR.relative_to(ROOT)} rather than "
+            f"repairing the count by hand"
+        )
+    actual_cells = sum(len(row["stage_derived_status"]) for row in ct_rows)
+    if dims["ct_cells"] != actual_cells:
+        raise AssertionError(
+            f"dimensions.ct_cells is {dims['ct_cells']} against "
+            f"{actual_cells} actual stage_derived_status cells across ct_rows; "
+            f"regenerate through {GENERATOR.relative_to(ROOT)} rather than "
+            f"repairing the count by hand"
+        )
+
+
+def check_committed_unverified_spec_items(matrix):
+    """Verify `dimensions.unverified_spec_items` against `unverified_specs.items`
+    (exact rule from build_matrix.py: `len(unverified_specs['items'])`)."""
+    dims = matrix["dimensions"]
+    items = matrix["unverified_specs"]["items"]
+    if dims["unverified_spec_items"] != len(items):
+        raise AssertionError(
+            f"dimensions.unverified_spec_items is {dims['unverified_spec_items']} "
+            f"against len(unverified_specs.items) = {len(items)}; "
+            f"regenerate through {GENERATOR.relative_to(ROOT)} rather than "
+            f"repairing the count by hand"
+        )
+
+
 class CommittedMatrixIsSelfConsistent(unittest.TestCase):
-    """Card STABILITY-REEVAL-1 (wave 34), discharging the first half of
-    `D02-DIMENSIONS-FOLLOWUP-COUNT`.
+    """Card STABILITY-REEVAL-1 (wave 34) and card D02-DIMENSIONS-FOLLOWUP-COUNT.
 
     The two tests above compare GENERATOR OUTPUT against generator output, so
     both are self-consistent by construction and neither can see drift in the
@@ -759,16 +850,14 @@ class CommittedMatrixIsSelfConsistent(unittest.TestCase):
     the wave-32 and wave-33 closes, each time on a hand edit and each time
     caught by a person reading the file rather than by the suite.
 
-    These two check the committed matrix itself, which is the artifact every
-    other reader trusts. They are deliberately about the file on disk: a
-    regeneration repairs both, so a red row here names a hand edit that did not
+    These checks inspect the committed matrix itself, which is the artifact
+    every other reader trusts. They are deliberately about the file on disk: a
+    regeneration repairs them, so a red row here names a hand edit that did not
     go back through the generator (constraint 25).
     """
 
     def test_each_derived_dimension_matches_the_section_it_counts(self):
         committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
-        # Only the dimensions whose name IS a section name; the derived
-        # cell/product counts are the other tests' territory.
         for section in ("requirements", "named_followups"):
             self.assertEqual(
                 committed["dimensions"][section],
@@ -777,6 +866,22 @@ class CommittedMatrixIsSelfConsistent(unittest.TestCase):
                 f"{section} of {len(committed[section])}; regenerate through "
                 f"{GENERATOR.relative_to(ROOT)} rather than repairing the count by hand",
             )
+
+    def test_committed_requirement_evidence_cells_matches_derivation(self):
+        committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
+        check_committed_requirement_evidence_cells(committed)
+
+    def test_committed_ct_rows_matches_derivation(self):
+        committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
+        check_committed_ct_rows(committed)
+
+    def test_committed_ct_cells_matches_derivation(self):
+        committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
+        check_committed_ct_cells(committed)
+
+    def test_committed_unverified_spec_items_matches_derivation(self):
+        committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
+        check_committed_unverified_spec_items(committed)
 
     def test_the_committed_matrix_keeps_the_generators_byte_format(self):
         """The second half of the same defect: a hand edit in another format
@@ -793,6 +898,110 @@ class CommittedMatrixIsSelfConsistent(unittest.TestCase):
             "the committed matrix is not in the generator's byte format; it was edited "
             "by hand with different serialisation settings",
         )
+
+
+class CommittedMatrixDerivedDimensionMutationSelfTests(unittest.TestCase):
+    """Non-vacuity mutation tests for `D02-DIMENSIONS-FOLLOWUP-COUNT`.
+
+    Each test mutates an in-memory copy of the committed matrix (leaving the
+    committed file untouched) and proves that the corresponding committed-matrix
+    check fails when either the derived dimension count or the underlying
+    section is edited out of sync.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls._committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
+
+    def _mutated(self):
+        return copy.deepcopy(self._committed)
+
+    def test_requirement_evidence_cells_count_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["dimensions"]["requirement_evidence_cells"] -= 1
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_requirement_evidence_cells(mutated)
+        self.assertIn("requirement_evidence_cells", str(ctx.exception))
+
+    def test_requirement_evidence_cells_section_row_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["requirements"].pop()
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_requirement_evidence_cells(mutated)
+        self.assertIn("requirement_evidence_cells", str(ctx.exception))
+
+    def test_requirement_evidence_cells_support_cell_mutation_fails(self):
+        mutated = self._mutated()
+        first_class = next(iter(mutated["requirements"][0]["support"]))
+        del mutated["requirements"][0]["support"][first_class]
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_requirement_evidence_cells(mutated)
+        self.assertIn("requirement_evidence_cells", str(ctx.exception))
+
+    def test_requirement_evidence_cells_evidence_classes_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["dimensions"]["evidence_classes"] += 1
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_requirement_evidence_cells(mutated)
+        self.assertIn("requirement_evidence_cells", str(ctx.exception))
+
+    def test_ct_rows_count_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["dimensions"]["ct_rows"] -= 1
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_ct_rows(mutated)
+        self.assertIn("ct_rows", str(ctx.exception))
+
+    def test_ct_rows_section_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["ct_conformance"]["ct_rows"].pop()
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_ct_rows(mutated)
+        self.assertIn("ct_rows", str(ctx.exception))
+
+    def test_ct_cells_count_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["dimensions"]["ct_cells"] -= 1
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_ct_cells(mutated)
+        self.assertIn("ct_cells", str(ctx.exception))
+
+    def test_ct_cells_ct_rows_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["ct_conformance"]["ct_rows"].pop()
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_ct_cells(mutated)
+        self.assertIn("ct_cells", str(ctx.exception))
+
+    def test_ct_cells_stage_histogram_mutation_fails(self):
+        mutated = self._mutated()
+        first_stage = next(iter(mutated["ct_conformance"]["stage_histogram"]))
+        del mutated["ct_conformance"]["stage_histogram"][first_stage]
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_ct_cells(mutated)
+        self.assertIn("ct_stage_names", str(ctx.exception))
+
+    def test_ct_cells_row_stage_cell_mutation_fails(self):
+        mutated = self._mutated()
+        first_stage = next(iter(mutated["ct_conformance"]["ct_rows"][0]["stage_derived_status"]))
+        del mutated["ct_conformance"]["ct_rows"][0]["stage_derived_status"][first_stage]
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_ct_cells(mutated)
+        self.assertIn("ct_cells", str(ctx.exception))
+
+    def test_unverified_spec_items_count_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["dimensions"]["unverified_spec_items"] -= 1
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_unverified_spec_items(mutated)
+        self.assertIn("unverified_spec_items", str(ctx.exception))
+
+    def test_unverified_spec_items_section_mutation_fails(self):
+        mutated = self._mutated()
+        mutated["unverified_specs"]["items"].pop()
+        with self.assertRaises(AssertionError) as ctx:
+            check_committed_unverified_spec_items(mutated)
+        self.assertIn("unverified_spec_items", str(ctx.exception))
 
 
 if __name__ == "__main__":
