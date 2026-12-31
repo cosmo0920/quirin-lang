@@ -830,3 +830,186 @@ fn the_threads_page_publishes_the_closure_transcripts() {
         assert_eq!(block, stdout, "{name}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// Card `W48-QR-CLOSURE-FIRST-REFUSAL-ORDER`: doubly-refused closure modules
+// report the closure body's refusal first — identical to their hand-written
+// worker twin — and fail closed when a capture's type cannot be determined.
+// ---------------------------------------------------------------------------
+
+/// Doubly-refused module: an earlier statement refusal before `spawn` in the
+/// enclosing function (`drop x;` on a scalar) plus a refusal inside the
+/// closure's body (`return true;` for `-> i32`). The first diagnostic must
+/// match the hand-written twin, which lowers the worker before `main`.
+#[test]
+fn doubly_refused_scalar_closure_reports_worker_refusal_first_like_twin() {
+    let closure = format!(
+        "{HEAD}\
+fn main() -> i32 {ROW} {{\n\
+    let x = 42;\n\
+    drop x;\n\
+    thread scope s {{\n\
+        let h = spawn s |copy x| -> i32 {{ return true; }}?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    let twin = format!(
+        "{HEAD}\
+fn worker(x: i32) -> i32 {{ return true; }}\n\
+fn main() -> i32 {ROW} {{\n\
+    let x = 42;\n\
+    drop x;\n\
+    thread scope s {{\n\
+        let h = spawn s worker(copy x)?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    let closure_refusals = refusals(&closure);
+    let twin_refusals = refusals(&twin);
+    assert_eq!(closure_refusals[0], twin_refusals[0]);
+    assert!(
+        closure_refusals[0]
+            .1
+            .contains("return value does not match the declared task function result"),
+        "expected worker body refusal first, got {:?}",
+        closure_refusals[0]
+    );
+}
+
+/// Doubly-refused module where the earlier refusal is a type mismatch on an
+/// annotated `let` binding that the closure itself captures: the pre-scan
+/// retains the declared type so the closure worker is still lowered first.
+#[test]
+fn doubly_refused_annotated_let_closure_reports_worker_refusal_first_like_twin() {
+    let closure = format!(
+        "{HEAD}\
+fn main() -> i32 {ROW} {{\n\
+    let x: i32 = true;\n\
+    thread scope s {{\n\
+        let h = spawn s |copy x| -> i32 {{ }}?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    let twin = format!(
+        "{HEAD}\
+fn worker(x: i32) -> i32 {{ }}\n\
+fn main() -> i32 {ROW} {{\n\
+    let x: i32 = true;\n\
+    thread scope s {{\n\
+        let h = spawn s worker(copy x)?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    let closure_refusals = refusals(&closure);
+    let twin_refusals = refusals(&twin);
+    assert_eq!(closure_refusals[0], twin_refusals[0]);
+    assert!(
+        closure_refusals[0]
+            .1
+            .contains("task functions require an explicit return or raise on every path"),
+        "expected worker body refusal first, got {:?}",
+        closure_refusals[0]
+    );
+}
+
+/// Doubly-refused module where the enclosing function lacks `alloc` for an
+/// earlier `qcore_buffer_new` binding captured by a closure whose body also
+/// refuses: the pre-scan infers `own<Buffer>` and lowers the worker first.
+#[test]
+fn doubly_refused_buffer_closure_reports_worker_refusal_first_like_twin() {
+    let closure = format!(
+        "{HEAD}\
+fn main() -> i32 {ROW} {{\n\
+    let b = qcore_buffer_new(7)?;\n\
+    thread scope s {{\n\
+        let h = spawn s |move b| -> i32 {{ return true; }}?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    let twin = format!(
+        "{HEAD}\
+fn worker(b: own<Buffer>) -> i32 {{ return true; }}\n\
+fn main() -> i32 {ROW} {{\n\
+    let b = qcore_buffer_new(7)?;\n\
+    thread scope s {{\n\
+        let h = spawn s worker(move b)?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    let closure_refusals = refusals(&closure);
+    let twin_refusals = refusals(&twin);
+    assert_eq!(closure_refusals[0], twin_refusals[0]);
+    assert!(
+        closure_refusals[0]
+            .1
+            .contains("return value does not match the declared task function result"),
+        "expected worker body refusal first, got {:?}",
+        closure_refusals[0]
+    );
+}
+
+/// Enclosing-only refusal before `spawn` (valid closure body) still reports
+/// the enclosing refusal matching the twin; and an undeterminable captured
+/// binding fails closed without panic.
+#[test]
+fn enclosing_only_refusal_matches_twin_and_undeterminable_capture_fails_closed() {
+    let closure_enclosing_only = format!(
+        "{HEAD}\
+fn main() -> i32 {ROW} {{\n\
+    let x = 42;\n\
+    drop x;\n\
+    thread scope s {{\n\
+        let h = spawn s |copy x| -> i32 {{ return x; }}?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    let twin_enclosing_only = format!(
+        "{HEAD}\
+fn worker(x: i32) -> i32 {{ return x; }}\n\
+fn main() -> i32 {ROW} {{\n\
+    let x = 42;\n\
+    drop x;\n\
+    thread scope s {{\n\
+        let h = spawn s worker(copy x)?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    assert_eq!(
+        refusals(&closure_enclosing_only)[0],
+        refusals(&twin_enclosing_only)[0]
+    );
+    assert!(
+        refusals(&closure_enclosing_only)[0]
+            .1
+            .contains("drop requires an owned buffer")
+    );
+
+    let undeterminable = format!(
+        "{HEAD}\
+fn main() -> i32 {ROW} {{\n\
+    let bad = 1 + true;\n\
+    thread scope s {{\n\
+        let h = spawn s |copy bad| -> i32 {{ return true; }}?;\n\
+        let r = join move h?;\n\
+        return r;\n\
+    }}\n\
+}}\n"
+    );
+    assert!(!refusals(&undeterminable).is_empty());
+}

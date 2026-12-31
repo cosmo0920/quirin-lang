@@ -1580,28 +1580,79 @@ fn lower(
             builder.sites,
         ))
     };
+    // Card `W48-QR-CLOSURE-FIRST-REFUSAL-ORDER`: pre-scan an enclosing
+    // function's bindings without stopping at earlier statement refusals, so
+    // every closure whose captures have determinable types can be decided and
+    // lowered before its enclosing function — matching its hand-written twin's
+    // first-refusal order on doubly-refused modules.
+    let discover_function = |declaration: &Located<SourceDeclaration>,
+                             signatures: &BTreeMap<SymbolId, Signature>,
+                             discovering: &Discovered|
+     -> Result<(), SourceDiagnostic> {
+        let resolved = typed
+            .declarations
+            .iter()
+            .find(|d| d.name == declaration.value.name)
+            .unwrap();
+        let signature = &signatures[&resolved.symbol];
+        let body = declaration.value.body.as_ref().unwrap();
+        let mut builder = Builder::new(
+            source,
+            signatures,
+            signature,
+            &errors,
+            &records,
+            next_temporary(resolved)?,
+        )?;
+        builder.composing = composing;
+        builder.function = resolved.symbol.0 as usize;
+        builder.target = target;
+        builder.discovering = Some(discovering);
+        builder.discover_closures_in_block(body, &resolved.statements);
+        Ok(())
+    };
     let function_declarations = || {
         source
             .declarations
             .iter()
             .filter(|d| d.value.kind == DeclarationKind::Function)
     };
-    // Card `W48-QR-CLOSURES`: decide every closure's parameter types before
-    // any function is lowered for the module. A capture list names modes, not
-    // types; each parameter is the captured place's type at the spawn site
-    // (the loan or lease type for `read`/`lend` of an owned Buffer), which
-    // only the enclosing function's lowering knows. So each function that
-    // spawns an undecided closure is lowered once to find out, and its outcome
-    // discarded — unless it refused before every closure it spawns was
-    // decided, which is then the module's refusal. With every signature
-    // complete, the loop below lowers every function in declaration order,
-    // exactly as it lowers the hand-written twin.
+    // Card `W48-QR-CLOSURES` & `W48-QR-CLOSURE-FIRST-REFUSAL-ORDER`: decide
+    // every closure's parameter types before any function is lowered for the
+    // module. A capture list names modes, not types; each parameter is the
+    // captured place's type at the spawn site (the loan or lease type for
+    // `read`/`lend` of an owned Buffer). We pre-scan each enclosing function's
+    // bindings without aborting on earlier statement refusals so that, whenever
+    // a closure's captures have determinable types, the hidden worker is
+    // decided and lowered BEFORE its enclosing function — matching its
+    // hand-written twin's declaration order and first-refusal order on
+    // doubly-refused modules. If any closure remains undecided (for example, a
+    // capture names a non-value or an undeterminable binding), we fall back to
+    // lowering the enclosing function in discovery mode and fail closed.
     let undecided = |signatures: &BTreeMap<SymbolId, Signature>, id: &SymbolId| {
         signatures[id]
             .closure
             .as_ref()
             .is_some_and(|closure| !closure.decided)
     };
+    let apply_discovered =
+        |signatures: &mut BTreeMap<SymbolId, Signature>, discovered: &Discovered| {
+            let decided = std::mem::take(&mut *discovered.borrow_mut());
+            for (worker, shapes) in decided {
+                let signature = signatures
+                    .get_mut(&worker)
+                    .expect("a discovered closure has a signature");
+                if let Some(closure) = &mut signature.closure {
+                    signature.parameters = closure
+                        .binders
+                        .iter()
+                        .zip(shapes)
+                        .map(|((symbol, name), shape)| (*symbol, name.clone(), shape))
+                        .collect();
+                    closure.decided = true;
+                }
+            }
+        };
     if signatures.keys().any(|id| undecided(&signatures, id)) {
         let discovered = Discovered::default();
         let mut probed = BTreeSet::new();
@@ -1624,26 +1675,16 @@ fn lower(
                     continue;
                 }
                 progress = true;
-                let outcome = lower_function(declaration, &signatures, Some(&discovered));
-                let decided = std::mem::take(&mut *discovered.borrow_mut());
-                for (worker, shapes) in decided {
-                    let signature = signatures
-                        .get_mut(&worker)
-                        .expect("a discovered closure has a signature");
-                    if let Some(closure) = &mut signature.closure {
-                        signature.parameters = closure
-                            .binders
-                            .iter()
-                            .zip(shapes)
-                            .map(|((symbol, name), shape)| (*symbol, name.clone(), shape))
-                            .collect();
-                        closure.decided = true;
+                discover_function(declaration, &signatures, &discovered)?;
+                apply_discovered(&mut signatures, &discovered);
+                if spawned.iter().any(|id| undecided(&signatures, id)) {
+                    let outcome = lower_function(declaration, &signatures, Some(&discovered));
+                    apply_discovered(&mut signatures, &discovered);
+                    if let Err(error) = outcome
+                        && spawned.iter().any(|id| undecided(&signatures, id))
+                    {
+                        return Err(error);
                     }
-                }
-                if let Err(error) = outcome
-                    && spawned.iter().any(|id| undecided(&signatures, id))
-                {
-                    return Err(error);
                 }
             }
             if !progress {
@@ -4021,6 +4062,379 @@ impl<'a> Builder<'a> {
                         error_payload,
                     }))
                 }
+            }
+        }
+    }
+
+    /// Card `W48-QR-CLOSURE-FIRST-REFUSAL-ORDER`: decide one closure's
+    /// parameter shapes from the bindings currently in scope at its spawn
+    /// site, if the worker is an undecided closure and every capture resolves
+    /// to a valid worker parameter shape. Never aborts on failure: if a
+    /// capture's type cannot be determined (or is not a worker parameter
+    /// type), the closure remains undecided so the enclosing function's own
+    /// lowering fails closed with the ordinary diagnostic.
+    fn record_closure_discovery(&self, worker: SymbolId, captures: &[ResolvedTaskCapture]) {
+        let Some(discovering) = self.discovering else {
+            return;
+        };
+        let Some(signature) = self.signatures.get(&worker) else {
+            return;
+        };
+        let Some(closure) = &signature.closure else {
+            return;
+        };
+        if closure.decided || captures.len() != closure.binders.len() {
+            return;
+        }
+        let Ok(shapes) = captures
+            .iter()
+            .zip(&closure.binders)
+            .map(|(capture, (_, binder))| self.closure_parameter(capture, binder))
+            .collect::<Result<Vec<_>, _>>()
+        else {
+            return;
+        };
+        discovering.borrow_mut().insert(worker, shapes);
+    }
+
+    /// Infer the payload type of `qcore_buffer_new(ARG)[?]` during closure
+    /// parameter discovery even when the enclosing function lacks `alloc` or
+    /// `throws<AllocError>`.
+    fn discover_buffer_payload(&self, tokens: &[Token], span: Span) -> Option<FixedType> {
+        if !word(tokens.first(), "qcore_buffer_new") {
+            return None;
+        }
+        let call = if symbol(tokens.last(), Symbol::Question) {
+            &tokens[..tokens.len() - 1]
+        } else {
+            tokens
+        };
+        if !symbol(call.get(1), Symbol::LeftParen)
+            || matching(call, 1, Symbol::LeftParen, Symbol::RightParen)
+                != Some(call.len().saturating_sub(1))
+        {
+            return None;
+        }
+        let (_, kind) = self.scalar_operand(&call[2..call.len() - 1], span).ok()?;
+        match kind {
+            Scalar::I32 => Some(FixedType::I32),
+            Scalar::Fixed(ty) => Some(ty),
+            _ => None,
+        }
+    }
+
+    fn discover_let_binding(
+        &mut self,
+        span: Span,
+        typed: &TypedStatement,
+        binding: &str,
+        tokens: &[Token],
+    ) {
+        for task in &typed.task_expressions {
+            if let ResolvedTaskExpressionKind::Spawn {
+                worker, captures, ..
+            } = &task.kind
+            {
+                self.record_closure_discovery(*worker, captures);
+            }
+        }
+        let Some(id) = typed.binding else {
+            return;
+        };
+        if !word(tokens.first(), "let")
+            || name(tokens.get(1)) != Some(binding)
+            || !symbol(tokens.last(), Symbol::Semicolon)
+        {
+            return;
+        }
+        let Some(equal) = tokens
+            .iter()
+            .position(|token| symbol(Some(token), Symbol::Equal))
+        else {
+            return;
+        };
+        let annotation = if equal == 2 {
+            None
+        } else if equal > 3 && symbol(tokens.get(2), Symbol::Colon) {
+            scalar(&tokens[3..equal])
+        } else {
+            None
+        };
+        if equal + 1 >= tokens.len() {
+            return;
+        }
+        let rhs = &tokens[equal + 1..tokens.len() - 1];
+        let kind: Option<ValueType> = if !typed.task_expressions.is_empty() {
+            match &typed.task_expressions[0].kind {
+                ResolvedTaskExpressionKind::Spawn { worker, .. } => {
+                    Some(ValueType::Handle(*worker))
+                }
+                ResolvedTaskExpressionKind::Join { handle } => {
+                    let propagates = typed.task_expressions[0].syntax.propagates_error;
+                    self.lookup_place(handle).ok().and_then(|(_, kind)| {
+                        let ValueType::Handle(worker) = kind else {
+                            return None;
+                        };
+                        let (value, errors, error_payload) = {
+                            let worker = self.signatures.get(&worker)?;
+                            (
+                                worker.result.clone(),
+                                worker.effects.errors.clone(),
+                                !worker.effects.error_payloads.is_empty(),
+                            )
+                        };
+                        if propagates {
+                            self.collected(value, id.0 as usize, span).ok()
+                        } else {
+                            Some(ValueType::Result {
+                                value,
+                                errors,
+                                error_payload,
+                            })
+                        }
+                    })
+                }
+            }
+        } else if let Ok(Some(kind)) = self.buffer_initializer(rhs, span, id.0 as usize) {
+            Some(kind)
+        } else if let Some(payload) = self.discover_buffer_payload(rhs, span) {
+            Some(ValueType::Scalar(Scalar::OwnedBuffer(payload)))
+        } else if let Ok(Some(kind)) =
+            self.stack_or_raw_ptr_initializer(rhs, annotation, span, id.0 as usize)
+        {
+            Some(kind)
+        } else if let Ok(Some(kind)) = self.record_initializer(rhs, span, id) {
+            Some(kind)
+        } else if rhs.len() == 2 && symbol(rhs.get(1), Symbol::Question) {
+            name(rhs.first())
+                .and_then(|source_name| self.lookup(source_name, span).ok())
+                .and_then(|(_, kind)| match kind {
+                    ValueType::Result { value, .. } => {
+                        self.collected(value, id.0 as usize, span).ok()
+                    }
+                    _ => None,
+                })
+        } else if let Some(Scalar::Fixed(ty)) = annotation.or_else(|| {
+            matches!(
+                rhs.last().map(|token| &token.kind),
+                Some(TokenKind::Float(_))
+            )
+            .then_some(Scalar::Fixed(FixedType::F64))
+        }) && let Some(literal) = self.fixed_literal(rhs, ty, span)
+        {
+            if let Ok(ScalarOperand::Fixed { value, .. }) = literal {
+                self.known.insert(id, value);
+            }
+            Some(ValueType::Scalar(Scalar::Fixed(ty)))
+        } else if let Some(parsed) = {
+            let environment = &self.environment;
+            crate::source_value_statement::parse_value_expression_admitting_floats(
+                &tokens[equal + 1..],
+                |name| {
+                    environment
+                        .iter()
+                        .rev()
+                        .find_map(|scope| scope.get(name))
+                        .and_then(|(symbol, kind)| match kind {
+                            ValueType::Scalar(scalar @ (Scalar::I32 | Scalar::Fixed(_))) => {
+                                Some((*symbol, *scalar))
+                            }
+                            _ => None,
+                        })
+                },
+            )
+        } {
+            parsed
+                .ok()
+                .and_then(|syntax| self.value_statement(syntax, span, id).ok())
+        } else if let Ok((value, scalar)) = self.scalar_operand(rhs, span) {
+            let known = match &value {
+                ScalarOperand::I32(value) => Some(i128::from(*value)),
+                ScalarOperand::Fixed { value, .. } => Some(*value),
+                ScalarOperand::Slot(slot) => self
+                    .known
+                    .iter()
+                    .find(|(symbol, _)| symbol.0 as usize == *slot)
+                    .map(|(_, value)| *value),
+                _ => None,
+            };
+            if let Some(known) = known {
+                self.known.insert(id, known);
+            }
+            Some(ValueType::Scalar(scalar))
+        } else {
+            None
+        };
+        let kind = match (annotation, kind) {
+            (Some(ann), Some(found)) if found != ValueType::Scalar(ann) => {
+                Some(ValueType::Scalar(ann))
+            }
+            (Some(ann), None) => Some(ValueType::Scalar(ann)),
+            (_, found) => found,
+        };
+        if let Some(kind) = kind {
+            self.environment
+                .last_mut()
+                .unwrap()
+                .insert(binding.to_owned(), (id, kind));
+        }
+    }
+
+    fn discover_match(&mut self, typed: &TypedStatement) {
+        let Some(resolved) = typed.result_match.as_ref() else {
+            return;
+        };
+        let span = typed.span;
+        let mut ok_record: Option<String> = None;
+        let (ok_type, err_type) = match resolved.scrutinee.as_ref() {
+            Some(ResolvedResultMatchScrutinee::Task(task)) => match &task.kind {
+                ResolvedTaskExpressionKind::Spawn {
+                    worker, captures, ..
+                } => {
+                    self.record_closure_discovery(*worker, captures);
+                    (
+                        Some(ValueType::Handle(*worker)),
+                        Some(ValueType::KnownError("SpawnError".into())),
+                    )
+                }
+                ResolvedTaskExpressionKind::Join { handle } => {
+                    match self.lookup_place(handle).ok().and_then(|(_, kind)| {
+                        let ValueType::Handle(worker) = kind else {
+                            return None;
+                        };
+                        let worker = self.signatures.get(&worker)?;
+                        Some((
+                            worker.result.clone(),
+                            worker.effects.errors.clone(),
+                            !worker.effects.error_payloads.is_empty(),
+                        ))
+                    }) {
+                        Some((value, errors, error_payload)) => (
+                            Some(self.arm_value(value, &mut ok_record)),
+                            Some(ValueType::Error {
+                                errors,
+                                payload: error_payload,
+                            }),
+                        ),
+                        None => (None, None),
+                    }
+                }
+            },
+            Some(ResolvedResultMatchScrutinee::Value(symbol_id)) => {
+                let found = self.environment.iter().rev().find_map(|scope| {
+                    scope
+                        .values()
+                        .find(|(id, _)| id == symbol_id)
+                        .map(|(_, kind)| kind.clone())
+                });
+                match found {
+                    Some(ValueType::Result {
+                        value,
+                        errors,
+                        error_payload,
+                    }) => (
+                        Some(self.arm_value(value, &mut ok_record)),
+                        Some(ValueType::Error {
+                            errors,
+                            payload: error_payload,
+                        }),
+                    ),
+                    _ => (None, None),
+                }
+            }
+            None => {
+                let scrutinee = tokens_for(self.source, resolved.syntax.scrutinee_span);
+                match self.discover_buffer_payload(&scrutinee, span) {
+                    Some(payload) => (
+                        Some(ValueType::Scalar(Scalar::OwnedBuffer(payload))),
+                        Some(ValueType::KnownError("AllocError".into())),
+                    ),
+                    None => (None, None),
+                }
+            }
+        };
+        let outer_environment = self.environment.clone();
+        let outer_scopes = self.scopes.clone();
+        for arm in &resolved.arms {
+            self.environment = outer_environment.clone();
+            self.scopes = outer_scopes.clone();
+            let mut frame = BTreeMap::new();
+            if let (Some(pattern), Some(binder)) = (&arm.syntax.pattern, arm.binding) {
+                let kind = match pattern.kind {
+                    ResultPatternKind::Ok => {
+                        if let Some(ty) = &ok_record {
+                            self.unpack_record(ty, binder.0 as usize, span)
+                                .ok()
+                                .map(ValueType::Record)
+                        } else {
+                            ok_type.clone()
+                        }
+                    }
+                    ResultPatternKind::Err => err_type.clone(),
+                };
+                if let Some(kind) = kind {
+                    frame.insert(pattern.binding.value.clone(), (binder, kind));
+                }
+            }
+            self.environment.push(frame);
+            if let Some(arm_statements) = typed.nested.get(arm.statement_range.clone()) {
+                self.discover_closures_in_block(&arm.syntax.body, arm_statements);
+            }
+            self.environment.pop();
+        }
+        self.environment = outer_environment;
+        self.scopes = outer_scopes;
+    }
+
+    /// Card `W48-QR-CLOSURE-FIRST-REFUSAL-ORDER`: resiliently walk an
+    /// enclosing block to populate binding types in scope and decide every
+    /// closure's parameter types at its spawn site without aborting on
+    /// earlier statement refusals.
+    fn discover_closures_in_block(&mut self, block: &SourceBlock, typed: &[TypedStatement]) {
+        if block.statements.len() != typed.len() {
+            return;
+        }
+        for (statement, typed) in block.statements.iter().zip(typed) {
+            if statement.span != typed.span {
+                continue;
+            }
+            let tokens = tokens_for(self.source, statement.span);
+            match &statement.value {
+                StatementKind::ThreadScope { name, body } => {
+                    let scope_pushed = if let Some(scope) = typed.body_binding {
+                        self.scopes.push(u64::from(scope.0));
+                        self.environment
+                            .push(BTreeMap::from([(name.clone(), (scope, ValueType::Scope))]));
+                        true
+                    } else {
+                        self.environment.push(BTreeMap::new());
+                        false
+                    };
+                    self.discover_closures_in_block(body, &typed.nested);
+                    self.environment.pop();
+                    if scope_pushed {
+                        self.scopes.pop();
+                    }
+                }
+                StatementKind::Match { .. } => {
+                    self.discover_match(typed);
+                }
+                StatementKind::Let {
+                    binding: Some(binding),
+                } => {
+                    self.discover_let_binding(statement.span, typed, binding, &tokens);
+                }
+                StatementKind::Expression => {
+                    for task in &typed.task_expressions {
+                        if let ResolvedTaskExpressionKind::Spawn {
+                            worker, captures, ..
+                        } = &task.kind
+                        {
+                            self.record_closure_discovery(*worker, captures);
+                        }
+                    }
+                }
+                _ => {}
             }
         }
     }
