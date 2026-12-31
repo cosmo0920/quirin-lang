@@ -251,33 +251,231 @@ fn the_offset_keeps_the_subscripts_obligation() {
     assert_eq!(outcome(pairs[2].0), ("Safe", Vec::new()));
 }
 
-// -- (2) near misses keep their refusal ---------------------------------------
+// -- (2) K7-OFFSET-RESIDUAL-FORMS: under `->`, nested, and compound assign ----
+
+/// Card **K7-OFFSET-RESIDUAL-FORMS** (rule 78 amended): offsets under `->`
+/// (`(b + 1)->n` read as `b[1].n`), bounded nested offsets (`*((s + i) + j)`
+/// read as `s[i + j]`), and pointer offsets in scalar compound assignments
+/// (`s += *(a + i)` read as `s += a[i]`) each read identically to their
+/// subscript spelling.
+#[test]
+fn residual_offset_forms_read_as_subscripts() {
+    if !clang_available() {
+        return;
+    }
+    let pairs = [
+        // Offset under `->`: `(b + 1)->n`, `(1 + b)->n`, `(b - 1)->n`, store, statement read
+        (
+            "int w(struct box *b) { if ((b + 1)->n == 0) return 1; return 0; }",
+            "int w(struct box *b) { if (b[1].n == 0) return 1; return 0; }",
+        ),
+        (
+            "int w(struct box *b) { if ((1 + b)->n == 0) return 1; return 0; }",
+            "int w(struct box *b) { if (b[1].n == 0) return 1; return 0; }",
+        ),
+        (
+            "int w(struct box *b) { if ((b - 1)->n == 0) return 1; return 0; }",
+            "int w(struct box *b) { if (b[-1].n == 0) return 1; return 0; }",
+        ),
+        (
+            "int w(struct box *b, int i) { (b + i)->n = 7; return 0; }",
+            "int w(struct box *b, int i) { b[i].n = 7; return 0; }",
+        ),
+        (
+            "int w(struct box *b, int i) { long v = (b + i)->n; return v != 0; }",
+            "int w(struct box *b, int i) { long v = b[i].n; return v != 0; }",
+        ),
+        // Bounded nested offsets under `*`, `[]`, and `->`
+        (
+            "int w(const char *s, int i, int j) { if (*((s + i) + j) == 0) return 1; return 0; }",
+            "int w(const char *s, int i, int j) { if (s[i + j] == 0) return 1; return 0; }",
+        ),
+        (
+            "int w(const char *s, int i, int j) { if (*((s + i) - j) == 0) return 1; return 0; }",
+            "int w(const char *s, int i, int j) { if (s[i - j] == 0) return 1; return 0; }",
+        ),
+        (
+            "int w(const char *s, int i, int j) { if (*(j + (s + i)) == 0) return 1; return 0; }",
+            "int w(const char *s, int i, int j) { if (s[i + j] == 0) return 1; return 0; }",
+        ),
+        (
+            "int w(const char *s, int i, int j, int k) { if (((s + i) + j)[k] == 0) return 1; return 0; }",
+            "int w(const char *s, int i, int j, int k) { if (s[i + j + k] == 0) return 1; return 0; }",
+        ),
+        (
+            "int w(struct box *b, int i, int j) { if (((b + i) + j)->n == 0) return 1; return 0; }",
+            "int w(struct box *b, int i, int j) { if (b[i + j].n == 0) return 1; return 0; }",
+        ),
+        // Compound assignment reading or writing an offset place
+        (
+            "int w(int *a, int i) { int s = 0; while (*(a + i) != 0) { s += *(a + i); i++; } return s; }",
+            "int w(int *a, int i) { int s = 0; while (a[i] != 0) { s += a[i]; i++; } return s; }",
+        ),
+        (
+            "int w(int *a, int i, int j) { int s = 0; s += *((a + i) + j); return s; }",
+            "int w(int *a, int i, int j) { int s = 0; s += a[i + j]; return s; }",
+        ),
+        (
+            "int w(struct box *b, int i) { long s = 0; s += (b + i)->n; return s != 0; }",
+            "int w(struct box *b, int i) { long s = 0; s += b[i].n; return s != 0; }",
+        ),
+        (
+            "int w(int *a, int i) { *(a + i) += 1; return 0; }",
+            "int w(int *a, int i) { a[i] += 1; return 0; }",
+        ),
+        (
+            "int w(struct box *b, int i) { (b + i)->n += 1; return 0; }",
+            "int w(struct box *b, int i) { b[i].n += 1; return 0; }",
+        ),
+    ];
+    for (offset, subscript) in pairs {
+        pair(offset, subscript);
+        assert_eq!(outcome(offset), ("Safe", Vec::new()), "{offset}");
+    }
+}
+
+/// Every residual offset form preserves the subscript's per-hop obligations on
+/// tracked heap allocations: UAF (`Unsafe`), unchecked allocation (`Unknown`),
+/// and checked live allocation (`Safe`).
+#[test]
+fn residual_offset_forms_keep_obligations() {
+    if !clang_available() {
+        return;
+    }
+    // (1) `(b + 1)->n` on a tracked struct pointer
+    let arrow_uaf = (
+        "int w(void) { struct box *b = k_alloc(64); if (!b) return 0; k_free(b); if ((b + 1)->n == 0) return 1; return 0; }",
+        "int w(void) { struct box *b = k_alloc(64); if (!b) return 0; k_free(b); if (b[1].n == 0) return 1; return 0; }",
+    );
+    let arrow_unchecked = (
+        "int w(void) { struct box *b = k_alloc(64); if ((b + 1)->n == 0) { k_free(b); return 1; } k_free(b); return 0; }",
+        "int w(void) { struct box *b = k_alloc(64); if (b[1].n == 0) { k_free(b); return 1; } k_free(b); return 0; }",
+    );
+    let arrow_live = (
+        "int w(void) { struct box *b = k_alloc(64); int r; if (!b) return 0; r = (b + 1)->n == 0; k_free(b); return r; }",
+        "int w(void) { struct box *b = k_alloc(64); int r; if (!b) return 0; r = b[1].n == 0; k_free(b); return r; }",
+    );
+    // (2) `*((p + i) + j)` on a tracked pointer
+    let nested_uaf = (
+        "int w(int i, int j) { char *p = k_alloc(16); if (!p) return 0; k_free(p); if (*((p + i) + j) == 0) return 1; return 0; }",
+        "int w(int i, int j) { char *p = k_alloc(16); if (!p) return 0; k_free(p); if (p[i + j] == 0) return 1; return 0; }",
+    );
+    let nested_unchecked = (
+        "int w(int i, int j) { char *p = k_alloc(16); if (*((p + i) + j) == 0) { k_free(p); return 1; } k_free(p); return 0; }",
+        "int w(int i, int j) { char *p = k_alloc(16); if (p[i + j] == 0) { k_free(p); return 1; } k_free(p); return 0; }",
+    );
+    // (3) `s += *(p + i)` on a tracked pointer
+    let compound_uaf = (
+        "int w(int i) { int *p = k_alloc(16); int s = 0; if (!p) return 0; k_free(p); s += *(p + i); return s; }",
+        "int w(int i) { int *p = k_alloc(16); int s = 0; if (!p) return 0; k_free(p); s += p[i]; return s; }",
+    );
+    let compound_unchecked = (
+        "int w(int i) { int *p = k_alloc(16); int s = 0; s += *(p + i); k_free(p); return s; }",
+        "int w(int i) { int *p = k_alloc(16); int s = 0; s += p[i]; k_free(p); return s; }",
+    );
+    let compound_live = (
+        "int w(int i) { int *p = k_alloc(16); int s = 0; if (!p) return 0; s += *(p + i); k_free(p); return s; }",
+        "int w(int i) { int *p = k_alloc(16); int s = 0; if (!p) return 0; s += p[i]; k_free(p); return s; }",
+    );
+
+    for (offset, subscript) in [
+        arrow_uaf,
+        arrow_unchecked,
+        arrow_live,
+        nested_uaf,
+        nested_unchecked,
+        compound_uaf,
+        compound_unchecked,
+        compound_live,
+    ] {
+        pair(offset, subscript);
+    }
+    assert_eq!(
+        outcome(arrow_uaf.0),
+        (
+            "Unsafe",
+            vec!["UseAfterRelease".to_owned(), "unknown_alias:b".to_owned()]
+        )
+    );
+    assert_eq!(
+        outcome(arrow_unchecked.0),
+        ("Unknown", vec!["unknown_alias:b".to_owned()])
+    );
+    assert_eq!(outcome(arrow_live.0), ("Safe", Vec::new()));
+    assert_eq!(
+        outcome(nested_uaf.0),
+        (
+            "Unsafe",
+            vec!["UseAfterRelease".to_owned(), "unknown_alias:p".to_owned()]
+        )
+    );
+    assert_eq!(
+        outcome(nested_unchecked.0),
+        ("Unknown", vec!["unknown_alias:p".to_owned()])
+    );
+    assert_eq!(
+        outcome(compound_uaf.0),
+        (
+            "Unsafe",
+            vec!["UseAfterRelease".to_owned(), "unknown_alias:p".to_owned()]
+        )
+    );
+    assert_eq!(
+        outcome(compound_unchecked.0),
+        ("Unknown", vec!["unknown_alias:p".to_owned()])
+    );
+    assert_eq!(outcome(compound_live.0), ("Safe", Vec::new()));
+}
+
+// -- (3) near misses and fail-closed guards keep their refusal ----------------
 
 /// An index that is not an integer expression the reader reads (a pointer
-/// difference), an offset under `->` (not a subscript), a pointer operand
-/// that is itself an offset, and the compound-assignment route the rule does
-/// not touch keep their older refusal byte for byte.
+/// difference in a branch condition, or a side-effecting index), nesting
+/// beyond `MAX_OFFSET_DEPTH` (8), volatile bases/destinations, and
+/// pointer-valued compound assignments keep their refusal fail-closed.
 #[test]
 fn near_misses_keep_their_refusal() {
     if !clang_available() {
         return;
     }
     for (body, refusal) in [
+        // Pointer difference in a branch condition index
         (
             "int w(const char *s, const char *e) { if (*(s + (e - s)) == 0) return 1; return 0; }",
             BRANCH,
         ),
+        // Side-effecting index under `->` and in compound assignment
         (
-            "int w(struct box *b) { if ((b + 1)->n == 0) return 1; return 0; }",
+            "int w(struct box *b, int i) { if ((b + i++)->n == 0) return 1; return 0; }",
             BRANCH,
         ),
         (
-            "int w(const char *s, int i, int j) { if (*((s + i) + j) == 0) return 1; return 0; }",
-            BRANCH,
-        ),
-        (
-            "int w(int *a, int i) { int s = 0; while (*(a + i) != 0) { s += *(a + i); i++; } return s; }",
+            "int w(int *a, int i) { int s = 0; s += *(a + i++); return s; }",
             ACCESS,
+        ),
+        // Nesting beyond MAX_OFFSET_DEPTH (9 nested offsets)
+        (
+            "int w(const char *s, int i) { if (*(((((((((s + i) + i) + i) + i) + i) + i) + i) + i) + i) == 0) return 1; return 0; }",
+            BRANCH,
+        ),
+        // Volatile pointer under `->` and volatile pointer in compound assignment
+        (
+            "int w(volatile struct box *b) { if ((b + 1)->n == 0) return 1; return 0; }",
+            BRANCH,
+        ),
+        (
+            "int w(volatile int *a, int i) { int s = 0; s += *(a + i); return s; }",
+            ACCESS,
+        ),
+        // Pointer-valued compound assignment destination (non-scalar custody write)
+        (
+            "int w(char **a, int i) { *(a + i) += 1; return 0; }",
+            ACCESS,
+        ),
+        // Tracked deeper place through `(b + 1)->next->n` (same refusal as `b[1].next->n`)
+        (
+            "int w(void) { struct box *b = k_alloc(64); if (!b) return 0; if ((b + 1)->next->n == 0) { k_free(b); return 1; } k_free(b); return 0; }",
+            BRANCH,
         ),
     ] {
         assert_eq!(

@@ -12,40 +12,34 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Card **K7-RESIDUAL-CAUSES** (gateway rule 78): a pointer offset under an
-//! indirection or a subscript is read as the subscript C defines it to be.
+//! Card **K7-RESIDUAL-CAUSES** / **K7-OFFSET-RESIDUAL-FORMS** (gateway rule 78):
+//! a pointer offset under an indirection, a subscript, or `->` is read as the
+//! subscript C defines it to be, including bounded nested offsets and scalar
+//! compound assignments.
 //!
 //! C11 6.5.2.1p2: "The definition of the subscript operator `[]` is that
-//! `E1[E2]` is identical to `(*((E1)+(E2)))`." So `*(P + I)`, `*(I + P)` and
-//! `(P + I)[K]` designate exactly the objects `P[I]`, `P[I]` and `P[I + K]`
-//! designate, and `*(P - I)` the object `P[-I]` (C11 6.5.6p8-9: `P - I` is the
-//! pointer `I` elements before `P`). The typed access-path reader
-//! ([`crate::typed_access_path::Reader::path`]) read only the subscript
-//! spelling, so the census's `pointer-arithmetic` shape (`*(str + 1) == 's'`,
-//! cJSON's `buffer_at_offset(b)[0]`, i.e. `(b->content + b->offset)[0]`) kept
-//! its position's refusal while the same object spelled `str[1]` was read.
-//!
-//! [`offset_operands`] recognises exactly a binary `+` or `-` whose own type
-//! is an object pointer, with exactly one pointer operand (on the left for
-//! `-`) and an integer operand, and answers the pointer operand and the
-//! integer operand. The reader then makes the subscript step it makes for
-//! `P[I]`: the integer operand is read as the subscript's index expression,
-//! the walk continues at `P`, and whether the step reads a pointer from
-//! memory is decided on `P` exactly as for a subscript's base. Nothing else
-//! changes: the path's root, its steps, its per-hop obligations and every
-//! decision taken on them are the subscript spelling's.
+//! `E1[E2]` is identical to `(*((E1)+(E2)))`." C11 6.5.2.3p4: `E1->E2` is
+//! `(*(E1)).E2`. So `*(P + I)`, `*(I + P)`, `(P + I)[K]`, `(P + I)->f`, and
+//! bounded nested forms `*((P + I) + J)` designate exactly the objects `P[I]`,
+//! `P[I]`, `P[I + K]`, `P[I].f`, and `P[I + J]` designate, and `*(P - I)` the
+//! object `P[-I]` (C11 6.5.6p8-9: `P - I` is the pointer `I` elements before
+//! `P`). The typed access-path reader ([`crate::typed_access_path::Reader::path`])
+//! unwinds 1..=[`MAX_OFFSET_DEPTH`] pointer offsets via [`unwind_offsets`],
+//! validates every integer operand as a subscript index expression, and makes
+//! the subscript step on the innermost pointer `P` (followed by `.f` for `->`).
+//! Nothing else changes: the path's root, its steps, its per-hop obligations
+//! and every decision taken on them are the subscript spelling's.
 //!
 //! Refused (the reader's older `None`, so the position keeps its older
 //! refusal byte for byte): a difference of two pointers (an integer, never
 //! indirected), a sum or difference whose type is not an object pointer, a
 //! function pointer, a pointer operand that is not a plain pointer type (a
 //! `union`, `volatile` or `_Atomic` spelling, as [`is_pointer_type`]), a
-//! non-integer or floating operand, `I - P`, compound assignments and
-//! increments (`p += i`, `p++`, a pointer step and a store, rule 10v's), a
-//! cast between the indirection and the sum (the reader's `strip` stops at a
-//! non-transparent cast), a pointer operand that is itself an offset
-//! (`*((P + I) + J)`: one offset per step), and an offset under `->`
-//! (`(P + 1)->f`, not a subscript spelling). A cast **on** the pointer
+//! non-integer or floating operand, `I - P`, pointer-valued compound
+//! assignments and increments (`p += i`, `p++`, a pointer step and a store), a
+//! cast between the indirection and the sum or between nested offsets (the
+//! reader's `strip` stops at a non-transparent cast), and offset nesting
+//! deeper than [`MAX_OFFSET_DEPTH`]. A cast **on** the innermost pointer
 //! operand (`*((const unsigned char *)s + 1)`) is read exactly as the same
 //! cast on a subscript's base (rules 11j, 12h). No bound is claimed: as for
 //! every subscript, the extent of the object is outside the property.
@@ -55,8 +49,36 @@
 
 use serde_json::Value;
 
-use crate::typed_access_path::{is_pointer_type, is_scalar, qual};
+use crate::typed_access_path::{is_pointer_type, is_scalar, qual, strip};
 use crate::typed_c_ast::{children, kind};
+
+/// Maximum number of nested pointer-offset operators (`P + I`, `I + P`,
+/// `P - I`) unwound in a single place step. Deeper nesting is refused
+/// fail-closed.
+pub(crate) const MAX_OFFSET_DEPTH: usize = 8;
+
+/// Unwind 1..=[`MAX_OFFSET_DEPTH`] nested pointer offsets (`P + I`, `I + P`,
+/// `P - I`), stripping parentheses and transparent implicit casts at each
+/// step. Returns the innermost pointer operand and all index expressions in
+/// inner-to-outer order, or `None` if `node` is not an offset or exceeds
+/// [`MAX_OFFSET_DEPTH`].
+pub(crate) fn unwind_offsets(node: &Value) -> Option<(&Value, Vec<&Value>)> {
+    let mut cursor = node;
+    let mut indices = Vec::new();
+    while let Some((pointer, index)) = strip(cursor).and_then(offset_operands) {
+        if indices.len() >= MAX_OFFSET_DEPTH {
+            return None;
+        }
+        indices.push(index);
+        cursor = pointer;
+    }
+    if indices.is_empty() {
+        None
+    } else {
+        indices.reverse();
+        Some((cursor, indices))
+    }
+}
 
 /// The pointer and integer operands of a pointer offset `P + I`, `I + P` or
 /// `P - I` (`node` already stripped of parentheses and transparent casts),
@@ -191,5 +213,53 @@ mod tests {
         let node = serde_json::json!({"kind": "ParenExpr", "inner": []});
         assert!(offset_operands(&node).is_none());
         assert!(strip(&node).is_none());
+    }
+
+    fn nested_offset(depth: usize) -> Value {
+        let mut node = operand("pointer");
+        for i in 0..depth {
+            let idx = serde_json::json!({
+                "kind": "IntegerLiteral",
+                "type": {"qualType": "int"},
+                "value": i.to_string(),
+            });
+            node = serde_json::json!({
+                "kind": "ParenExpr",
+                "type": {"qualType": "const char *"},
+                "inner": [{
+                    "kind": "BinaryOperator",
+                    "opcode": if i % 2 == 0 { "+" } else { "-" },
+                    "type": {"qualType": "const char *"},
+                    "inner": [node, idx],
+                }],
+            });
+        }
+        node
+    }
+
+    #[test]
+    fn unwind_offsets_reads_bounded_nesting_in_order() {
+        assert!(unwind_offsets(&operand("pointer")).is_none());
+        for depth in [1, 2, 3, MAX_OFFSET_DEPTH] {
+            let node = nested_offset(depth);
+            let (pointer, indices) = unwind_offsets(&node).expect("within bound");
+            assert_eq!(kind(pointer), "DeclRefExpr");
+            assert_eq!(indices.len(), depth);
+            let values: Vec<&str> = indices
+                .iter()
+                .map(|idx| idx["value"].as_str().unwrap())
+                .collect();
+            let expected: Vec<String> = (0..depth).map(|i| i.to_string()).collect();
+            assert_eq!(
+                values,
+                expected.iter().map(String::as_str).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    #[test]
+    fn unwind_offsets_refuses_depth_beyond_bound() {
+        let over = nested_offset(MAX_OFFSET_DEPTH + 1);
+        assert!(unwind_offsets(&over).is_none());
     }
 }

@@ -1856,6 +1856,18 @@ impl<'a> Reader<'a> {
                     self.expression(&children(decl)[0])
                 }
             }
+            // Card K7-OFFSET-RESIDUAL-FORMS (rule 78 amended): a scalar
+            // compound assignment reads and writes the scalar destination and
+            // reads the scalar operand, with every place's per-hop obligations.
+            // Pointer and aggregate compound assignments stay refused.
+            "CompoundAssignOperator" => {
+                let pair = children(node);
+                if pair.len() != 2 || !self.scalar(&pair[0]) || !self.scalar(&pair[1]) {
+                    return None;
+                }
+                self.store(&pair[0])?;
+                self.expression(&pair[1])
+            }
             // Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended): a
             // parenthesised pointer store (nanopb's `PB_SET_ERROR(s, m);`) is
             // the store; `expression` refuses every parenthesised `=`.
@@ -2102,6 +2114,23 @@ impl<'a> Reader<'a> {
                             hop_after: seen_hop,
                         });
                     }
+                    // K7-OFFSET-RESIDUAL-FORMS (rule 78 amended) hook:
+                    // `(P + I)->f` and bounded nested offsets are `P[I + ...].f`.
+                    if arrow
+                        && let Some((pointer, indices)) =
+                            crate::pointer_offset_place::unwind_offsets(base)
+                    {
+                        for index in indices {
+                            self.expression(index)?;
+                        }
+                        steps.push((".", member));
+                        seen_hop |= crate::union_bitfield::subscript_hop(pointer);
+                        steps.push(("[]", String::new()));
+                        cursor = pointer;
+                        pointer_operand = true;
+                        continue;
+                    }
+                    // End K7-OFFSET-RESIDUAL-FORMS (rule 78 amended) hook.
                     seen_hop |= arrow;
                     steps.push((if arrow { "->" } else { "." }, member));
                     cursor = base;
@@ -2113,12 +2142,13 @@ impl<'a> Reader<'a> {
                         return None;
                     }
                     self.expression(&pair[1])?;
-                    // K7-RESIDUAL-CAUSES (rule 78) hook: `(P + I)[K]` is `P[I + K]`.
-                    let base = match strip(&pair[0])
-                        .and_then(crate::pointer_offset_place::offset_operands)
-                    {
-                        Some((pointer, index)) => {
-                            self.expression(index)?;
+                    // K7-RESIDUAL-CAUSES / K7-OFFSET-RESIDUAL-FORMS (rule 78) hook:
+                    // `(P + I)[K]` and bounded nested offsets are `P[I + ... + K]`.
+                    let base = match crate::pointer_offset_place::unwind_offsets(&pair[0]) {
+                        Some((pointer, indices)) => {
+                            for index in indices {
+                                self.expression(index)?;
+                            }
                             pointer
                         }
                         None => &pair[0],
@@ -2129,20 +2159,21 @@ impl<'a> Reader<'a> {
                     cursor = base;
                     pointer_operand = true;
                 }
-                // K7-RESIDUAL-CAUSES (rule 78) hook: `*(P + I)` is `P[I]`.
+                // K7-RESIDUAL-CAUSES / K7-OFFSET-RESIDUAL-FORMS (rule 78) hook:
+                // `*(P + I)` and bounded nested offsets are `P[I + ...]`.
                 "UnaryOperator"
                     if cursor["opcode"].as_str() == Some("*")
                         && children(cursor)
                             .first()
-                            .and_then(strip)
-                            .and_then(crate::pointer_offset_place::offset_operands)
+                            .and_then(crate::pointer_offset_place::unwind_offsets)
                             .is_some() =>
                 {
-                    let (pointer, index) = children(cursor)
+                    let (pointer, indices) = children(cursor)
                         .first()
-                        .and_then(strip)
-                        .and_then(crate::pointer_offset_place::offset_operands)?;
-                    self.expression(index)?;
+                        .and_then(crate::pointer_offset_place::unwind_offsets)?;
+                    for index in indices {
+                        self.expression(index)?;
+                    }
                     seen_hop |= crate::union_bitfield::subscript_hop(pointer);
                     steps.push(("[]", String::new()));
                     cursor = pointer;

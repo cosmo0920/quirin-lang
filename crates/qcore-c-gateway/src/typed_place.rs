@@ -367,6 +367,14 @@ pub(crate) fn read_place(
     node: &Value,
     fields: &BTreeMap<String, Option<FieldFacts>>,
 ) -> Result<TypedPlace, Refusal> {
+    read_place_inner(node, fields, false)
+}
+
+fn read_place_inner(
+    node: &Value,
+    fields: &BTreeMap<String, Option<FieldFacts>>,
+    allow_offsets: bool,
+) -> Result<TypedPlace, Refusal> {
     let mut steps = Vec::new();
     let mut cursor = lvalue(node)?;
     let root_kind = loop {
@@ -406,18 +414,57 @@ pub(crate) fn read_place(
                 if arrow != pointer {
                     return Err(Refusal::Operator);
                 }
+                let member = cursor["name"].as_str().ok_or(Refusal::Missing)?.to_owned();
+                let field_id = cursor["referencedMemberDecl"]
+                    .as_str()
+                    .ok_or(Refusal::Missing)?
+                    .to_owned();
+                let ty = qual(cursor).ok_or(Refusal::Missing)?.to_owned();
+                if arrow
+                    && allow_offsets
+                    && let Some((pointer, _)) = crate::pointer_offset_place::unwind_offsets(base)
+                {
+                    let element_view = view.trim_end().trim_end_matches('*').trim_end().to_owned();
+                    let pointer_view = qual(pointer).ok_or(Refusal::Missing)?;
+                    if pointer_view.contains("volatile") || pointer_view.contains("_Atomic") {
+                        return Err(Refusal::Qualifier);
+                    }
+                    let (inner, through_pointer) = through(pointer)?;
+                    steps.push(PlaceStep {
+                        kind: StepKind::Dot,
+                        member,
+                        field: field_id,
+                        ty,
+                        view: element_view.clone(),
+                        storage,
+                    });
+                    steps.push(PlaceStep {
+                        kind: StepKind::Index { through_pointer },
+                        member: String::new(),
+                        field: String::new(),
+                        ty: element_view,
+                        view: pointer_view.to_owned(),
+                        storage: crate::union_bitfield::MemberStorage::Ordinary,
+                    });
+                    cursor = inner;
+                    if kind(cursor) == "DeclRefExpr" {
+                        break if through_pointer {
+                            RootKind::Pointer
+                        } else {
+                            RootKind::Array
+                        };
+                    }
+                    continue;
+                }
                 steps.push(PlaceStep {
                     kind: if arrow {
                         StepKind::Arrow
                     } else {
                         StepKind::Dot
                     },
-                    member: cursor["name"].as_str().ok_or(Refusal::Missing)?.to_owned(),
-                    field: cursor["referencedMemberDecl"]
-                        .as_str()
-                        .ok_or(Refusal::Missing)?
-                        .to_owned(),
-                    ty: qual(cursor).ok_or(Refusal::Missing)?.to_owned(),
+                    member,
+                    field: field_id,
+                    ty,
                     view: view.to_owned(),
                     storage,
                 });
@@ -443,11 +490,17 @@ pub(crate) fn read_place(
                 if pair.len() != 2 {
                     return Err(Refusal::Missing);
                 }
-                let view = qual(&pair[0]).ok_or(Refusal::Missing)?;
+                let base = if allow_offsets {
+                    crate::pointer_offset_place::unwind_offsets(&pair[0])
+                        .map_or(&pair[0], |(pointer, _)| pointer)
+                } else {
+                    &pair[0]
+                };
+                let view = qual(base).ok_or(Refusal::Missing)?;
                 if view.contains("volatile") || view.contains("_Atomic") {
                     return Err(Refusal::Qualifier);
                 }
-                let (inner, through_pointer) = through(&pair[0])?;
+                let (inner, through_pointer) = through(base)?;
                 steps.push(PlaceStep {
                     kind: StepKind::Index { through_pointer },
                     member: String::new(),
@@ -467,13 +520,25 @@ pub(crate) fn read_place(
             }
             "UnaryOperator" if cursor["opcode"].as_str() == Some("*") => {
                 let operand = children(cursor).first().ok_or(Refusal::Missing)?;
-                let view = qual(operand).ok_or(Refusal::Missing)?;
+                let (base, is_offset) = if allow_offsets {
+                    match crate::pointer_offset_place::unwind_offsets(operand) {
+                        Some((pointer, _)) => (pointer, true),
+                        None => (operand, false),
+                    }
+                } else {
+                    (operand, false)
+                };
+                let view = qual(base).ok_or(Refusal::Missing)?;
                 if view.contains("volatile") || view.contains("_Atomic") {
                     return Err(Refusal::Qualifier);
                 }
-                let (inner, through_pointer) = through(operand)?;
+                let (inner, through_pointer) = through(base)?;
                 steps.push(PlaceStep {
-                    kind: StepKind::Deref { through_pointer },
+                    kind: if is_offset {
+                        StepKind::Index { through_pointer }
+                    } else {
+                        StepKind::Deref { through_pointer }
+                    },
                     member: String::new(),
                     field: String::new(),
                     ty: qual(cursor).ok_or(Refusal::Missing)?.to_owned(),
@@ -624,7 +689,7 @@ pub(crate) fn tracked_chain(
     function: Option<&Value>,
     decisions: Option<&crate::consultation_decisions::Decisions>,
 ) -> Result<TrackedPlace, Refusal> {
-    let place = read_place(node, fields).inspect_err(|refusal| {
+    let place = read_place_inner(node, fields, true).inspect_err(|refusal| {
         record_decision(decisions, None, Some(refusal));
     })?;
     let result = tracked_chain_of(&place, function);
