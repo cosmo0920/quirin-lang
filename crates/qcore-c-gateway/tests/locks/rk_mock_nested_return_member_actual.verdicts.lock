@@ -1,0 +1,189 @@
+{
+  "cases": {
+    "borrowed_member_actual_in_nested_whole_call_return_is_safe#01": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "51132411118b33b68631b9e303ef5dc2eb1135c3fbb3da5c9f9de617301d204a",
+      "verdict": "Safe"
+    },
+    "borrowed_member_actual_in_nested_whole_call_return_is_safe#02": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cc6b4299e6b21de0838a3fca9e8d4045db3c0fe96907cf7dc26ebcc655a3059b",
+      "verdict": "Safe"
+    },
+    "borrowed_member_actual_in_nested_whole_call_return_is_safe#03": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4d1e5357174b02c7f6eefbe87714e0da14a7c750632f1554fa4888e2e0ee1184",
+      "verdict": "Safe"
+    },
+    "custody_violations_on_rko_or_inner_result_are_caught#01": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "Leak { acquisition_line: 36 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "72f86a2a3d069c47757d0b9d62aaacb4c3f7689a0c46237df2fc9f42d56364cd",
+      "verdict": "Unsafe"
+    },
+    "custody_violations_on_rko_or_inner_result_are_caught#02": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "Leak { acquisition_line: 37 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "14b1dda631f8cc4264e7ab88adf3b040f99f8c4ba36d657f8c6697594792f032",
+      "verdict": "Unsafe"
+    },
+    "custody_violations_on_rko_or_inner_result_are_caught#03": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "CustodyConflict { acquisition_line: 36 }",
+        "UnknownAlias { variable: \"mock_op_req(mcluster->ops,rko,-1)/rko\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bc36a8aebe74eeaba8894450ae6f384bb95e4d67944a271d7b98610b215c2c75",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_keep_fail_closed_refusal#01": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c5b75af206d554523c80e97db5172ea9d9b4d6bd85f54635207d6879b3a5b363",
+      "verdict": "Unknown"
+    },
+    "negative_controls_keep_fail_closed_refusal#02": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f6989124bd985a8634698568b308e913f153838353c8aed218e1d57251926c04",
+      "verdict": "Unknown"
+    },
+    "negative_controls_keep_fail_closed_refusal#03": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "534eadf2fa99be0fc86b85374d21aab7ad55e56a28a93d39f2b6c518ff593068",
+      "verdict": "Unknown"
+    },
+    "negative_controls_keep_fail_closed_refusal#04": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "20f48de4f760eef300db9f25b81ca8b0caf295abaab70ab93bd2dbdf01689e56",
+      "verdict": "Unknown"
+    },
+    "negative_controls_keep_fail_closed_refusal#05": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8d88f064f58c69878594a1cef4e97c61389eb82ab55da6bf09ef346dee75088d",
+      "verdict": "Unknown"
+    },
+    "negative_controls_keep_fail_closed_refusal#06": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d796e830dbd0bccd676847e00fd83be309ab9ea512ac9b9d7de9d66699a38046",
+      "verdict": "Unknown"
+    },
+    "negative_controls_keep_fail_closed_refusal#07": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "call to uncontracted function `local_read`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ba2b194277b6cb8778fe91c42effc13d48361d170a0fe22f59ec4ca2872d72d4",
+      "verdict": "Unknown"
+    },
+    "negative_controls_keep_fail_closed_refusal#08": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bfdf90243465ea3201f6c5831b0bc5c2837462fd3e21eb761349325cdff738cb",
+      "verdict": "Unknown"
+    },
+    "null_or_nullable_base_in_nested_return_member_actual_is_not_safe#01": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "531f266866c38101457d62ccd12808534241533a73e89a9c9f6f1ddd59eda315",
+      "verdict": "Unknown"
+    },
+    "null_or_nullable_base_in_nested_return_member_actual_is_not_safe#02": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d8b2fe712881e225e263098578b50fe0a921d8ca2e43f317f44da0c38acd6127",
+      "verdict": "Unknown"
+    },
+    "released_base_in_nested_return_member_actual_is_unsafe#01": {
+      "contracts": "rk_mock_nested_return_member_actual",
+      "contracts_sha256": "f8ac382bf74e27f7600aa7b9f3885c8b2ec6962dc57a76c92fd275bb345af095",
+      "diagnostics": [
+        "UnknownAlias { variable: \"__qcore_nested_value_0\" }",
+        "UnknownAlias { variable: \"mcluster\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1eae295d7ed5fff3efc41ed8a0669c16d114f2bab10a56375f4b8a6c38200be8",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "rk_mock_nested_return_member_actual"
+}

@@ -13,10 +13,11 @@
 -- limitations under the License.
 
 import QCore.UnionMemberAddressActual
+import QCore.Vectors.UnionMemberAddressActualVectors
 
 /-! Audited companion to K7-UNION-MEMBER-ADDRESS-ACTUAL. -/
 
-#print axioms QCore.UnionMemberAddressActual.decision_vectors_hold
+#print axioms QCore.Vectors.UnionMemberAddressActualVectors.decide_vectors_hold
 #print axioms QCore.UnionMemberAddressActual.admitted_iff_all_premises
 #print axioms QCore.UnionMemberAddressActual.non_borrowed_formal_refused
 #print axioms QCore.UnionMemberAddressActual.cast_or_non_arrow_address_refused

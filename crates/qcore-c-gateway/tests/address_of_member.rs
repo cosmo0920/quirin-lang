@@ -292,8 +292,11 @@ fn every_other_refused_member_shape_keeps_its_unknown_and_its_diagnostic() {
     // reads; rule 10n's typed address fallback hands the address of a scalar
     // member of the custody-free union to the borrowed position (no member of
     // a union is ever linked, O04-B09B10's premise). BEFORE: refused.
-    admitted("a continued selection through a union", "&hold->lock.tag");
-    let cases: [(&str, &str); 5] = [
+    // Card K7-UNION-MEMBER-ADDRESS-ACTUAL moves it back: it decides every
+    // union member's address and admits only `&P->member` on a union pointer
+    // `P`, so this one is refused again, fail-closed.
+    let cases: [(&str, &str); 6] = [
+        ("a continued selection through a union", "&hold->lock.tag"),
         ("an array member declared through a typedef", "&hold->bank"),
         ("an array member declared directly", "&hold->table"),
         ("a subscripted member", "&hold->table[0]"),

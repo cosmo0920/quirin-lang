@@ -514,6 +514,13 @@ fn a_callers_array_keeps_the_refusal_it_had() {
         "Safe",
         &[],
     );
+    expect(
+        "a second release in the sweep keeps the refusal",
+        "void w(char **v, unsigned long n) { unsigned long i; \
+         for (i = 0; i < n; i++) { x_free(v[i]); x_free(v[i]); } }",
+        "Unknown",
+        &["unknown_alias:v[i]/v[i]", INDIRECT],
+    );
 }
 
 #[test]

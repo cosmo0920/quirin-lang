@@ -83,23 +83,6 @@ def decide (borrowedFormal uncastUnionArrowAddress completeNonVolatileUnion
   else
     .decline
 
-/-- The decision vectors, row for row with
-    `union_member_address_actual::DECISION_VECTORS`. -/
-def decisionVectors :
-    List (Bool × Bool × Bool × Bool × Bool × Bool × Decision) :=
-  [ (true,  true,  true,  true,  true,  true,  .admit)
-  , (false, true,  true,  true,  true,  true,  .decline)
-  , (true,  false, true,  true,  true,  true,  .decline)
-  , (true,  true,  false, true,  true,  true,  .decline)
-  , (true,  true,  true,  false, true,  true,  .decline)
-  , (true,  true,  true,  true,  false, true,  .decline)
-  , (true,  true,  true,  true,  true,  false, .decline) ]
-
-theorem decision_vectors_hold :
-    decisionVectors.all
-      (fun (bf, ua, cnv, amt, np, scf, r) => decide bf ua cnv amt np scf == r) = true := by
-  decide
-
 theorem admitted_iff_all_premises (bf ua cnv amt np scf : Bool) :
     decide bf ua cnv amt np scf = .admit ↔
       bf = true ∧ ua = true ∧ cnv = true ∧ amt = true ∧ np = true ∧ scf = true := by

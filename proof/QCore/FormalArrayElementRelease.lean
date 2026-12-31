@@ -92,22 +92,6 @@ def runtimeAdmitted (staticAdmitted baseIsUnboundInState : Bool) : Bool :=
 def summaryWithheld (anyAdmitted : Bool) : Bool :=
   anyAdmitted
 
-/-- Decision vectors, row for row with
-    `formal_array_element_release::tests::DECISION_VECTORS`. -/
-def decisionVectors : List (Premises × Bool) :=
-  [ ({ formalPointerArray := true,  indexIsCounterName := true,  formalUnreboundAndUnreleased := true,  uniqueReleaseForBase := true,  enclosedInSingleCountedLoop := true,  nullGuardValid := true  }, true)
-  , ({ formalPointerArray := false, indexIsCounterName := true,  formalUnreboundAndUnreleased := true,  uniqueReleaseForBase := true,  enclosedInSingleCountedLoop := true,  nullGuardValid := true  }, false)
-  , ({ formalPointerArray := true,  indexIsCounterName := false, formalUnreboundAndUnreleased := true,  uniqueReleaseForBase := true,  enclosedInSingleCountedLoop := true,  nullGuardValid := true  }, false)
-  , ({ formalPointerArray := true,  indexIsCounterName := true,  formalUnreboundAndUnreleased := false, uniqueReleaseForBase := true,  enclosedInSingleCountedLoop := true,  nullGuardValid := true  }, false)
-  , ({ formalPointerArray := true,  indexIsCounterName := true,  formalUnreboundAndUnreleased := true,  uniqueReleaseForBase := false, enclosedInSingleCountedLoop := true,  nullGuardValid := true  }, false)
-  , ({ formalPointerArray := true,  indexIsCounterName := true,  formalUnreboundAndUnreleased := true,  uniqueReleaseForBase := true,  enclosedInSingleCountedLoop := false, nullGuardValid := true  }, false)
-  , ({ formalPointerArray := true,  indexIsCounterName := true,  formalUnreboundAndUnreleased := true,  uniqueReleaseForBase := true,  enclosedInSingleCountedLoop := true,  nullGuardValid := false }, false)
-  ]
-
-theorem decision_vectors_hold :
-    decisionVectors.all (fun (p, expected) => admitted p == expected) = true := by
-  decide
-
 theorem admitted_iff_all_premises (p : Premises) :
     admitted p = true ↔
       p.formalPointerArray = true ∧

@@ -1,0 +1,231 @@
+{
+  "cases": {
+    "negative_controls_refuse_bad_callees_rebound_formal_and_base_release#01": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": "QCore.FormalArrayElementRelease",
+      "source_sha256": "0fdf4818ae54e72e9a8cd8e49c73e0891b759b45a7f2456900874ff39690cd1a",
+      "verdict": "Safe"
+    },
+    "negative_controls_refuse_bad_callees_rebound_formal_and_base_release#02": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[i]\" }",
+        "UnknownAlias { variable: \"items[i]/items[i]\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9e28936b5b9e89116d3d7240f4b05da38d812bcebb141c4c877a7b6b95ec2aaf",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_bad_callees_rebound_formal_and_base_release#03": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e053ca70fe663c2be6794ab0b6284001a34e638fe6d0007e7e50e4ed125dc3df",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_bad_callees_rebound_formal_and_base_release#04": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items\" }",
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "669e3526230855691c3f230d453871506b708c06997708e5876c2f97c5592224",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_bad_callees_rebound_formal_and_base_release#05": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "call to uncontracted function `y_uncontracted_destroy`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "af11776b202a0c011c6a8270276e88539a5935988aab429854c62ef5f1381636",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_double_release_and_bad_loop_shapes#01": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[0]/items[0]\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "input_rewritten_under": "QCore.FormalArrayElementRelease",
+      "rule_citation": null,
+      "source_sha256": "a58cc3ff315667d86af2f84167934e1e00ac24381b73faf59a035cec13d2304f",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_double_release_and_bad_loop_shapes#02": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f595b177eec9bccf0ec58cd76abaa51b737012145d50f72bbe1bd716560680cb",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_double_release_and_bad_loop_shapes#03": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "indirect memory access is outside the resource projection",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "90a120de12722521b32f1f26a0caac3c26ef55d816e9009adaff6d5ad6de067a",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_double_release_and_bad_loop_shapes#04": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "indirect memory access is outside the resource projection",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "29b3a4f47efb541721a7aba6944a4f357cde91626a755f633ace9d599c6cd636",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_double_release_and_bad_loop_shapes#05": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "indirect memory access is outside the resource projection",
+        "unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "453d924ba89aa5be93cc71b70a48acc8025135852a66f14fe7dc603c77fbc53e",
+      "verdict": "Unknown"
+    },
+    "negative_controls_refuse_double_release_and_bad_loop_shapes#06": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[i]/items[i]\" }",
+        "indirect memory access is outside the resource projection",
+        "unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6951919f72c281d9d6bd43eadbeed7dfe7c76b744504a5b85fb0bea6b4f84876",
+      "verdict": "Unknown"
+    },
+    "positive_controls_admit_formal_array_destroy_loops_and_check_certificate#01": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "28085e1d069cb559d00f9831d846e882e5c9d1518abe62d41a5b55632f51f7ba",
+      "verdict": "Safe"
+    },
+    "positive_controls_admit_formal_array_destroy_loops_and_check_certificate#02": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d6140cf5f039f8f1a0157d1744b1bf5558ee5820dcc39695f79b91729883369a",
+      "verdict": "Safe"
+    },
+    "positive_controls_admit_formal_array_destroy_loops_and_check_certificate#03": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fe2ba5980c3d8c4f54e0f74c300b6a574f452d9fec02a21b13cb12633e6cb0cf",
+      "verdict": "Safe"
+    },
+    "positive_controls_admit_formal_array_destroy_loops_and_check_certificate#04": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "552a2783c7a16985933948eb47a8db1da2be12e771e79e6920c615a4e13d56f8",
+      "verdict": "Safe"
+    },
+    "positive_controls_admit_formal_array_destroy_loops_and_check_certificate#05": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a7cb01d912ba1577325897cb6d2af9d40df3dd1746a899617d1d7a758608e421",
+      "verdict": "Safe"
+    },
+    "positive_controls_admit_formal_array_destroy_loops_and_check_certificate#06": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7772a9f3b40ef4bc67accbb05f44ac85204e6849fa23d6e992b90ab66bb1c83a",
+      "verdict": "Safe"
+    },
+    "soundness_controls_catch_local_leak_and_withhold_caller_summary#01": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"arr[i]/arr[i]\" }",
+        "UnknownAlias { variable: \"arr[i]/helper_destroy_array()\" }",
+        "call to uncontracted function `helper_destroy_array`",
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "input_rewritten_under": "QCore.FormalArrayElementRelease",
+      "rule_citation": null,
+      "source_sha256": "c4e7c682ebb10e8230fd0a96b6d6bb1b63f3f30a4258bf25324ed08042cbf1c0",
+      "verdict": "Unknown"
+    },
+    "soundness_controls_catch_local_leak_and_withhold_caller_summary#02": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "57437010708ff9f33b773c95dac922f33ff8ac32a2bf14cc95474df82e8c8146",
+      "verdict": "Safe"
+    },
+    "soundness_controls_catch_local_leak_and_withhold_caller_summary#03": {
+      "contracts": "ag1_formal_array_elements_released",
+      "contracts_sha256": "3da633d550fb1c6eb4a493614d503d1096bc7e3285cde1f9b39fc9c0d2d30fc7",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4c73ba847abf2cf8c8657d8216504c89b37db44f045d29b48eb1575d0511884b",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ag1_formal_array_elements_released"
+}

@@ -537,23 +537,50 @@ fn an_out_slot_over_a_live_binding_is_the_existing_leak() {
     );
 }
 
-/// A member-address `Out` actual — the only composite `Out` shape — never
-/// reaches a `ContractCall`: the lexical access gate refuses it first. So the
-/// one place where "the slot's address may be dangling" could be asked is
-/// already fail-closed.
-///
-/// BASE and now: `Unknown`, `[unknown_alias:b, unsupported]`.
+/// `y_fill(&b->item)` writes a member of `*b`. Card
+/// CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72) links the fresh object into
+/// that member when `b` is this body's own live, checked allocation, so the
+/// balanced body is `Safe`. Before the card the lexical access gate refused
+/// the call. Every misuse of the owner or the member is still caught.
 #[test]
-fn a_member_address_out_actual_is_refused_before_the_call() {
-    preserved(
+fn a_member_address_out_actual_needs_a_live_checked_owner() {
+    let body = |rest: &str| format!("void w(int n) {{ struct y_box *b; b = y_make(n); {rest} }}");
+    admitted(
         "&b->item at an Out position",
-        "void w(int n) { struct y_box *b; b = y_make(n); if (!b) { return; } \
-         y_fill(&b->item); y_release(b->item); y_drop(b); }",
-        AnalysisStatus::Unknown,
-        // Deliberate pin update, card NULLABLE-GUARDED-RELEASE (rule 74c): `&b->item` takes
-        // the address of a member of `*b`, not of `b`'s slot, so the refused
-        // call no longer poisons `b`; the gate's refusal stays.
-        &["unsupported"],
+        &body("if (!b) { return; } y_fill(&b->item); y_release(b->item); y_drop(b);"),
+    );
+    for (label, rest, expected) in [
+        (
+            "the filled member is never released",
+            "if (!b) { return; } y_fill(&b->item); y_drop(b);",
+            &["unsupported"] as &[&str],
+        ),
+        (
+            "a possibly-null owner",
+            "y_fill(&b->item); y_release(b->item); y_drop(b);",
+            &["unknown_alias:b", "unsupported"],
+        ),
+        (
+            "a released owner",
+            "if (!b) { return; } y_drop(b); y_fill(&b->item);",
+            &["unknown_alias:b", "unsupported"],
+        ),
+    ] {
+        let result = analyze(&body(rest));
+        let w = entry(program(&result));
+        assert_eq!(w.status, AnalysisStatus::Unknown, "{label}");
+        let keys = vector(w);
+        for key in expected {
+            assert!(keys.iter().any(|found| found == key), "{label}: {keys:?}");
+        }
+    }
+    preserved(
+        "a second fill drops the first object",
+        &body(
+            "if (!b) { return; } y_fill(&b->item); y_fill(&b->item); y_release(b->item); y_drop(b);",
+        ),
+        AnalysisStatus::Unsafe,
+        &["leak"],
     );
 }
 

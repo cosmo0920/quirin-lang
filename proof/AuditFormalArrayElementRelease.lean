@@ -13,10 +13,11 @@
 -- limitations under the License.
 
 import QCore.FormalArrayElementRelease
+import QCore.Vectors.FormalArrayElementReleaseVectors
 
 /-! Audited companion to AG1-FORMAL-ARRAY-ELEMENTS-RELEASED. -/
 
-#print axioms QCore.FormalArrayElementRelease.decision_vectors_hold
+#print axioms QCore.Vectors.FormalArrayElementReleaseVectors.admitted_vectors_hold
 #print axioms QCore.FormalArrayElementRelease.admitted_iff_all_premises
 #print axioms QCore.FormalArrayElementRelease.non_formal_array_is_refused
 #print axioms QCore.FormalArrayElementRelease.non_counter_index_is_refused

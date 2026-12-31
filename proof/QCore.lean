@@ -1004,6 +1004,7 @@ import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.ElaborationPathReversedSubscriptVectors
 import QCore.Vectors.EventLoopConcurrencyVectors
 import QCore.Vectors.FieldInvarianceAcrossCallVectors
+import QCore.Vectors.FormalArrayElementReleaseVectors
 import QCore.Vectors.FragmentLinkStandingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTailVectors
@@ -1112,6 +1113,7 @@ import QCore.Vectors.TypedActualCastSizeofVectors
 import QCore.Vectors.TypedefAliasActualVectors
 import QCore.Vectors.TypedefAliasMemberAddressVectors
 import QCore.Vectors.UncastLaterLoweringsVectors
+import QCore.Vectors.UnionMemberAddressActualVectors
 import QCore.Vectors.UnsanctionedStoreSinkVectors
 import QCore.Vectors.UntrackedMemberStoreVectors
 import QCore.Vectors.UntrackedNullTestVectors

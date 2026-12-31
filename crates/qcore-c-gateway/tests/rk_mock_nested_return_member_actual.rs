@@ -24,6 +24,9 @@
 //! pointer types only (no plain `long`/`unsigned long` or untyped `enum` at
 //! contract positions).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -92,7 +95,7 @@ fn run_subject(c_source: &str, loaded: &ResourceContracts) -> Run {
         AnalysisStatus::Unknown => "Unknown",
         AnalysisStatus::Pending => "Pending",
     };
-    let diagnostics = summary
+    let diagnostics: Vec<String> = summary
         .map(|s| {
             s.diagnostics
                 .iter()
@@ -103,6 +106,7 @@ fn run_subject(c_source: &str, loaded: &ResourceContracts) -> Run {
                 .collect()
         })
         .unwrap_or_default();
+    verdict_lock::record_running_case(c_source, status, diagnostics.clone());
     Run {
         status,
         diagnostics,
@@ -514,4 +518,45 @@ fn negative_controls_keep_fail_closed_refusal() {
     );
     let run_pc = run_subject(&src_ptr_cast, &loaded);
     assert_eq!(run_pc.status, "Unknown", "{run_pc:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/rk_mock_nested_return_member_actual.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "rk_mock_nested_return_member_actual",
+        "subject",
+        "rk_mock_nested_return_member_actual",
+        &verdict_lock::canonical_contracts_sha256(&[("test.qv", BASE_CONTRACTS)]),
+        &[
+            (
+                "borrowed_member_actual_in_nested_whole_call_return_is_safe",
+                borrowed_member_actual_in_nested_whole_call_return_is_safe as fn(),
+            ),
+            (
+                "released_base_in_nested_return_member_actual_is_unsafe",
+                released_base_in_nested_return_member_actual_is_unsafe as fn(),
+            ),
+            (
+                "null_or_nullable_base_in_nested_return_member_actual_is_not_safe",
+                null_or_nullable_base_in_nested_return_member_actual_is_not_safe as fn(),
+            ),
+            (
+                "custody_violations_on_rko_or_inner_result_are_caught",
+                custody_violations_on_rko_or_inner_result_are_caught as fn(),
+            ),
+            (
+                "negative_controls_keep_fail_closed_refusal",
+                negative_controls_keep_fail_closed_refusal as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/rk_mock_nested_return_member_actual.verdicts.lock"
+    ));
 }

@@ -104,19 +104,6 @@ pub(crate) const fn decide(facts: UnionMemberAddressFacts) -> Decision {
     }
 }
 
-/// The decision vectors shared with
-/// `proof/QCore/UnionMemberAddressActual.lean` (`decisionVectors`).
-#[cfg(test)]
-pub(crate) const DECISION_VECTORS: &[(bool, bool, bool, bool, bool, bool, Decision)] = &[
-    (true, true, true, true, true, true, Decision::Admit),
-    (false, true, true, true, true, true, Decision::Decline),
-    (true, false, true, true, true, true, Decision::Decline),
-    (true, true, false, true, true, true, Decision::Decline),
-    (true, true, true, false, true, true, Decision::Decline),
-    (true, true, true, true, false, true, Decision::Decline),
-    (true, true, true, true, true, false, Decision::Decline),
-];
-
 /// Strip enclosing parentheses and Clang's implicit `NoOp` / `[const] void *`
 /// `BitCast` conversions on an argument expression. Explicit casts
 /// (`CStyleCastExpr`) are never stripped.
@@ -277,17 +264,27 @@ mod tests {
 
     #[test]
     fn decision_vectors_hold() {
-        for &(bf, ua, cnv, amt, np, scf, expected) in DECISION_VECTORS {
-            let got = decide(UnionMemberAddressFacts {
-                borrowed_formal: bf,
-                uncast_union_arrow_address: ua,
-                complete_non_volatile_union: cnv,
-                addressable_member_type: amt,
-                not_punned: np,
-                siblings_custody_free: scf,
-            });
-            assert_eq!(got, expected);
-        }
+        let vectors = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/union_member_address_actual.vectors.json"
+        ));
+        let mut harness = vectors.harness();
+        let rows = harness.assert_table(
+            "decide",
+            |row| match decide(UnionMemberAddressFacts {
+                borrowed_formal: row.bool("borrowed_formal"),
+                uncast_union_arrow_address: row.bool("uncast_union_arrow_address"),
+                complete_non_volatile_union: row.bool("complete_non_volatile_union"),
+                addressable_member_type: row.bool("addressable_member_type"),
+                not_punned: row.bool("not_punned"),
+                siblings_custody_free: row.bool("siblings_custody_free"),
+            }) {
+                Decision::Admit => "admit".to_owned(),
+                Decision::Decline => "decline".to_owned(),
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        assert_eq!(rows.len(), 7);
+        harness.finish();
     }
 
     #[test]

@@ -22,6 +22,9 @@
 //! releasers, rebinding/releasing `arr`, local allocation leaks, tracked local
 //! array bugs, and plain summary leakage to callers stay refused or caught.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -112,7 +115,22 @@ fn analyze(_name: &str, body: &str) -> UnrestrictedLegacyResult {
         source: &source,
         ..Default::default()
     };
-    analyze_unrestricted_c11(&unit, entry, &contracts()).expect("gateway runs")
+    let result = analyze_unrestricted_c11(&unit, entry, &contracts()).expect("gateway runs");
+    for (name, function) in &program(&result).functions {
+        verdict_lock::record_running_case(
+            &format!("// function: {name}\n{source}"),
+            &format!("{:?}", function.status),
+            function
+                .diagnostics
+                .iter()
+                .map(|diagnostic| match &diagnostic.kind {
+                    LegacyDiagnosticKind::Unsupported { description } => description.clone(),
+                    other => format!("{other:?}"),
+                })
+                .collect(),
+        );
+    }
+    result
 }
 
 fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
@@ -400,4 +418,44 @@ void caller_must_not_double_release_via_borrowed_summary(size_t cnt) {
         AnalysisStatus::Safe,
         "caller calling helper_destroy_array must not be certified Safe via a plain Borrowed summary"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ag1_formal_array_elements_released.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ag1_formal_array_elements_released",
+        "subject",
+        "ag1_formal_array_elements_released",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "ag1_formal_array_elements_released.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "positive_controls_admit_formal_array_destroy_loops_and_check_certificate",
+                positive_controls_admit_formal_array_destroy_loops_and_check_certificate as fn(),
+            ),
+            (
+                "negative_controls_refuse_double_release_and_bad_loop_shapes",
+                negative_controls_refuse_double_release_and_bad_loop_shapes as fn(),
+            ),
+            (
+                "negative_controls_refuse_bad_callees_rebound_formal_and_base_release",
+                negative_controls_refuse_bad_callees_rebound_formal_and_base_release as fn(),
+            ),
+            (
+                "soundness_controls_catch_local_leak_and_withhold_caller_summary",
+                soundness_controls_catch_local_leak_and_withhold_caller_summary as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/ag1_formal_array_elements_released.verdicts.lock"
+    ));
 }

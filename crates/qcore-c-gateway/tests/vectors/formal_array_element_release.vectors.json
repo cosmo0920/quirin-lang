@@ -1,0 +1,134 @@
+{
+  "lean_audit": "AuditFormalArrayElementRelease.lean",
+  "lean_module": "QCore.FormalArrayElementRelease",
+  "module": "formal_array_element_release",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "formal_pointer_array"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "index_is_counter_name"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "formal_unrebound_and_unreleased"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unique_release_for_base"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "enclosed_in_single_counted_loop"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "null_guard_valid"
+        }
+      ],
+      "lean_fn": "admitted",
+      "lean_input_type": "Premises",
+      "lean_output_type": "Bool",
+      "name": "admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "all_premises",
+          "input": {
+            "enclosed_in_single_counted_loop": true,
+            "formal_pointer_array": true,
+            "formal_unrebound_and_unreleased": true,
+            "index_is_counter_name": true,
+            "null_guard_valid": true,
+            "unique_release_for_base": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_formal_pointer_array",
+          "input": {
+            "enclosed_in_single_counted_loop": true,
+            "formal_pointer_array": false,
+            "formal_unrebound_and_unreleased": true,
+            "index_is_counter_name": true,
+            "null_guard_valid": true,
+            "unique_release_for_base": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_index_is_counter_name",
+          "input": {
+            "enclosed_in_single_counted_loop": true,
+            "formal_pointer_array": true,
+            "formal_unrebound_and_unreleased": true,
+            "index_is_counter_name": false,
+            "null_guard_valid": true,
+            "unique_release_for_base": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_formal_unrebound_and_unreleased",
+          "input": {
+            "enclosed_in_single_counted_loop": true,
+            "formal_pointer_array": true,
+            "formal_unrebound_and_unreleased": false,
+            "index_is_counter_name": true,
+            "null_guard_valid": true,
+            "unique_release_for_base": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_unique_release_for_base",
+          "input": {
+            "enclosed_in_single_counted_loop": true,
+            "formal_pointer_array": true,
+            "formal_unrebound_and_unreleased": true,
+            "index_is_counter_name": true,
+            "null_guard_valid": true,
+            "unique_release_for_base": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_enclosed_in_single_counted_loop",
+          "input": {
+            "enclosed_in_single_counted_loop": false,
+            "formal_pointer_array": true,
+            "formal_unrebound_and_unreleased": true,
+            "index_is_counter_name": true,
+            "null_guard_valid": true,
+            "unique_release_for_base": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_null_guard_valid",
+          "input": {
+            "enclosed_in_single_counted_loop": true,
+            "formal_pointer_array": true,
+            "formal_unrebound_and_unreleased": true,
+            "index_is_counter_name": true,
+            "null_guard_valid": false,
+            "unique_release_for_base": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -261,109 +261,35 @@ pub(crate) fn null_guard_valid_in_loop(
     }
     // 3. Release is not reachable from the null branch in the same iteration.
     let from_null = reachable_without_entering(adj, null_succ, &loop_shape.boundary);
-    if from_null.contains(&release) {
-        return false;
-    }
-    true
+    !from_null.contains(&release)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Decision vectors matching `QCore.FormalArrayElementRelease.decision_vectors_hold`.
-    const DECISION_VECTORS: &[(Premises, bool)] = &[
-        // All premises hold -> admitted.
-        (
-            Premises {
-                formal_pointer_array: true,
-                index_is_counter_name: true,
-                formal_unrebound_and_unreleased: true,
-                unique_release_for_base: true,
-                enclosed_in_single_counted_loop: true,
-                null_guard_valid: true,
-            },
-            true,
-        ),
-        // Non-formal / local array -> refused.
-        (
-            Premises {
-                formal_pointer_array: false,
-                index_is_counter_name: true,
-                formal_unrebound_and_unreleased: true,
-                unique_release_for_base: true,
-                enclosed_in_single_counted_loop: true,
-                null_guard_valid: true,
-            },
-            false,
-        ),
-        // Literal or non-counter index -> refused.
-        (
-            Premises {
-                formal_pointer_array: true,
-                index_is_counter_name: false,
-                formal_unrebound_and_unreleased: true,
-                unique_release_for_base: true,
-                enclosed_in_single_counted_loop: true,
-                null_guard_valid: true,
-            },
-            false,
-        ),
-        // Rebound or released formal -> refused.
-        (
-            Premises {
-                formal_pointer_array: true,
-                index_is_counter_name: true,
-                formal_unrebound_and_unreleased: false,
-                unique_release_for_base: true,
-                enclosed_in_single_counted_loop: true,
-                null_guard_valid: true,
-            },
-            false,
-        ),
-        // Multiple releases or store on base -> refused.
-        (
-            Premises {
-                formal_pointer_array: true,
-                index_is_counter_name: true,
-                formal_unrebound_and_unreleased: true,
-                unique_release_for_base: false,
-                enclosed_in_single_counted_loop: true,
-                null_guard_valid: true,
-            },
-            false,
-        ),
-        // Not in a single top-level counted loop -> refused.
-        (
-            Premises {
-                formal_pointer_array: true,
-                index_is_counter_name: true,
-                formal_unrebound_and_unreleased: true,
-                unique_release_for_base: true,
-                enclosed_in_single_counted_loop: false,
-                null_guard_valid: true,
-            },
-            false,
-        ),
-        // Invalid null guard (UAF after release or release on null branch) -> refused.
-        (
-            Premises {
-                formal_pointer_array: true,
-                index_is_counter_name: true,
-                formal_unrebound_and_unreleased: true,
-                unique_release_for_base: true,
-                enclosed_in_single_counted_loop: true,
-                null_guard_valid: false,
-            },
-            false,
-        ),
-    ];
-
     #[test]
     fn decision_vectors_match_lean_parity() {
-        for &(premises, expected) in DECISION_VECTORS {
-            assert_eq!(admitted(premises), expected, "{premises:?}");
-        }
+        let vectors = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/formal_array_element_release.vectors.json"
+        ));
+        let mut harness = vectors.harness();
+        let rows = harness.assert_table(
+            "admitted",
+            |row| {
+                admitted(Premises {
+                    formal_pointer_array: row.bool("formal_pointer_array"),
+                    index_is_counter_name: row.bool("index_is_counter_name"),
+                    formal_unrebound_and_unreleased: row.bool("formal_unrebound_and_unreleased"),
+                    unique_release_for_base: row.bool("unique_release_for_base"),
+                    enclosed_in_single_counted_loop: row.bool("enclosed_in_single_counted_loop"),
+                    null_guard_valid: row.bool("null_guard_valid"),
+                })
+            },
+            |row| row.expected_bool(),
+        );
+        assert_eq!(rows.len(), 7);
+        harness.finish();
         assert!(runtime_admitted(true, true));
         assert!(!runtime_admitted(true, false));
         assert!(!runtime_admitted(false, true));

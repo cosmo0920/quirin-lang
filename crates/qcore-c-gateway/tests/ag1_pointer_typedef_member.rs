@@ -30,6 +30,9 @@
 //!
 //! All contracts here are synthetic test assumptions.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -143,7 +146,7 @@ fn run(body: &str) -> (AnalysisStatus, Vec<String>) {
         }
     };
     let function = &summary.functions["subject"];
-    (
+    let run: (AnalysisStatus, Vec<String>) = (
         function.status,
         function
             .diagnostics
@@ -153,7 +156,9 @@ fn run(body: &str) -> (AnalysisStatus, Vec<String>) {
                 other => format!("{other:?}"),
             })
             .collect(),
-    )
+    );
+    verdict_lock::record_running_case(&text, &format!("{:?}", run.0), run.1.clone());
+    run
 }
 
 fn assert_safe(body: &str) {
@@ -247,4 +252,37 @@ fn fail_closed_controls_stay_refused() {
     assert_not_safe(
         "void subject(__SIZE_TYPE__ n) { struct batch_s *entry = obj_alloc(); entry->types = buf_calloc(n, sizeof(ack_t)); obj_free(entry); }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ag1_pointer_typedef_member.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ag1_pointer_typedef_member",
+        "subject",
+        "ag1_pointer_typedef_member",
+        &verdict_lock::canonical_contracts_sha256(&[("ag1_pointer_typedef_member.qv", CONTRACTS)]),
+        &[
+            (
+                "pointer_typedef_and_chained_alias_members_link_on_acquired_local",
+                pointer_typedef_and_chained_alias_members_link_on_acquired_local as fn(),
+            ),
+            (
+                "defining_typedef_enum_pointer_members_are_admitted",
+                defining_typedef_enum_pointer_members_are_admitted as fn(),
+            ),
+            (
+                "fail_closed_controls_stay_refused",
+                fail_closed_controls_stay_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/ag1_pointer_typedef_member.verdicts.lock"
+    ));
 }

@@ -1,0 +1,227 @@
+{
+  "cases": {
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#01": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cc3fe40fafb0fbacc527710fb7cac8f7ddd2f0725a2e94517cd7caf3603b1bca",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#02": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fe66616c27d3d5f381bd659a824c0868cb3df6c3f5fd9db07c4859109fa7b9c7",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#03": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b0c7dea903c8281323aa215da71fffbd007fe114d11d7fb39dbafc2825372209",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#04": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f38b009c3c403469956a071ba890cbaea04359fd8f25ade0b71e9f0b7b707782",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#05": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "store through `*ctx` without an out-parameter contract"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "468b1ea4d1b1f360b21b6da4b0ecd31db3593dac0b3c447ee7edba14be117998",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#06": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "45be14eb601a54d8dc4914bb4f33cea688b3a5528317b64741b76fcc5f9ccf64",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#07": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "06d98c5668ad007af04d8ff6db4a2fcdc585ff68ff9f169d14b72220d8443ce1",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#08": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "release of `&ctx->internal_donotuse`, an address inside the formal `ctx` (member-address-release-through-formal)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a1f15f32037bc2caf150e455fefaf6590f2a2884c890d85f49ad81bd374fee8a",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#09": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3703324b48488318b7c1c1a814392841fdbb87ac9763bb640be3914dd66bdf49",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#10": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "call to uncontracted function `unknown_ext`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b9ba3297c94546bde766aeba4d5d4ad373f2f2b0854d76ee4aafb9daace69bb1",
+      "verdict": "Unknown"
+    },
+    "cast_punning_custody_and_uncontracted_controls_stay_refused#11": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "call to uncontracted function `unknown_same_unit`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0351c5630fe52006c8e7f292cba822fea2edf2dee3f6194d0506d63a276a2a21",
+      "verdict": "Unknown"
+    },
+    "lz4_union_member_address_actuals_are_admitted_at_borrowed_formals#01": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f45bd33de635e76f83a8475071fdba72a4cf264a292ccb72364d7a34b148975c",
+      "verdict": "Safe"
+    },
+    "lz4_union_member_address_actuals_are_admitted_at_borrowed_formals#02": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b2495503b2aed0b0f78a591c7eec50ec5f66d7d8d13209e2f9c8affa9116c81c",
+      "verdict": "Safe"
+    },
+    "lz4_union_member_address_actuals_are_admitted_at_borrowed_formals#03": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "165f6b28569d9caa3bec88d8ea96096f26f57d9cc14eca3d5c73f9acc1513727",
+      "verdict": "Safe"
+    },
+    "lz4_union_member_address_actuals_are_admitted_at_borrowed_formals#04": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6dff3268663aa9835452997d1113aabf3de72c4f1018b826ea86c8ce59093af9",
+      "verdict": "Safe"
+    },
+    "lz4_union_member_address_actuals_are_admitted_at_borrowed_formals#05": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6ba76d035a37b3bad3551d170ab5998814a587cab0121f1b40714c6d722edb04",
+      "verdict": "Safe"
+    },
+    "lz4_union_member_address_actuals_are_admitted_at_borrowed_formals#06": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a808fec48aa55178241112278cbe19db499fcec7ebae45b66c63f92e5c82235e",
+      "verdict": "Safe"
+    },
+    "uaf_and_null_base_soundness_controls_are_never_safe#01": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8db108f0ce0c573ad353f3bd9fd09a9ba2bcc90343940b0545ffbcc22a88a919",
+      "verdict": "Unknown"
+    },
+    "uaf_and_null_base_soundness_controls_are_never_safe#02": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"state\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d1bb18624705cd2569327da4d462e171c7e3d6c0b91482fefda3f3163a1793b1",
+      "verdict": "Unsafe"
+    },
+    "uaf_and_null_base_soundness_controls_are_never_safe#03": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"state\" }",
+        "possibly-null resource `state` returned under a non-null result mode"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "508da3a0085442def5be6b322d8ce8cdd52c485d018e143c19769b1239251e84",
+      "verdict": "Unknown"
+    },
+    "uaf_and_null_base_soundness_controls_are_never_safe#04": {
+      "contracts": "k7_union_member_address_actual",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"ctx\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e554dbd3c74534b85d2b83a25bd1c16f93ddfc99e52d52613e71a478ec841f27",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "k7_union_member_address_actual"
+}

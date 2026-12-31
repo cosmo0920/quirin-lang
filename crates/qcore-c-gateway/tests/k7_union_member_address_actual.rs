@@ -20,6 +20,9 @@
 //! (never plain `long` at contract positions) so they read identically on LP64
 //! Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -138,7 +141,7 @@ fn run(function: &str, body: &str) -> Run {
     let result = summary
         .and_then(|summary| summary.functions.get(function))
         .unwrap_or_else(|| panic!("`{function}` projected: {outcome:?}"));
-    Run {
+    let run = Run {
         status: result.status,
         diagnostics: result
             .diagnostics
@@ -148,7 +151,13 @@ fn run(function: &str, body: &str) -> Run {
                 other => format!("{other:?}"),
             })
             .collect(),
-    }
+    };
+    verdict_lock::record_running_case(
+        &format!("// entry: {function}\n{text}"),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
 }
 
 #[test]
@@ -358,4 +367,40 @@ fn cast_punning_custody_and_uncontracted_controls_stay_refused() {
         let got = run(name, body);
         assert_eq!(got.status, AnalysisStatus::Unknown, "{name}: {got:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/k7_union_member_address_actual.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "k7_union_member_address_actual",
+        "subject",
+        "k7_union_member_address_actual",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("descriptor_generic.qv", DESCRIPTOR),
+            ("derived_result_generic.qv", DERIVED),
+        ]),
+        &[
+            (
+                "lz4_union_member_address_actuals_are_admitted_at_borrowed_formals",
+                lz4_union_member_address_actuals_are_admitted_at_borrowed_formals as fn(),
+            ),
+            (
+                "uaf_and_null_base_soundness_controls_are_never_safe",
+                uaf_and_null_base_soundness_controls_are_never_safe as fn(),
+            ),
+            (
+                "cast_punning_custody_and_uncontracted_controls_stay_refused",
+                cast_punning_custody_and_uncontracted_controls_stay_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/k7_union_member_address_actual.verdicts.lock"
+    ));
 }

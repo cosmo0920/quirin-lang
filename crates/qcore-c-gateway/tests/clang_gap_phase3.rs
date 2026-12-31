@@ -48,8 +48,14 @@ fn m14_computed_indices_carry_no_bounds_obligation() {
     assert!(gs("int subject(struct S *s, int i) { return s->arr[i]; }").safe());
     // Out of the declared extent (`int arr[4]`), and still custody-Safe.
     assert!(gs("int subject(struct S *s) { return s->arr[7]; }").safe());
-    // A loop over an array of resources is refused rather than bounded.
+    // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED admits one canonical sweep that
+    // releases a caller's array, with no bound on `n`.
     let run = gs("void subject(void **a, int n) { int i; for (i = 0; i < n; i++) q_free(a[i]); }");
+    assert!(run.safe(), "{run:?}");
+    // Releasing the same element twice in the sweep is still refused.
+    let run = gs(
+        "void subject(void **a, int n) { int i; for (i = 0; i < n; i++) { q_free(a[i]); q_free(a[i]); } }",
+    );
     assert!(run.refused(IND), "{run:?}");
 }
 
