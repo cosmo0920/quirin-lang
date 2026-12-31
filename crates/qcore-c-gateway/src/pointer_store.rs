@@ -652,7 +652,7 @@ fn same_object(destination: &TypedPlace, value: &TypedPlace) -> bool {
 /// The name the flow keys a value by denotes one object in `function`: every
 /// declaration of `name` there is the one with `id`, and every reference to
 /// the spelling refers to it.
-pub(crate) fn unique_name(function: &Value, name: &str, id: &str) -> bool {
+fn unique_name(function: &Value, name: &str, id: &str) -> bool {
     let mut unique = true;
     visit(function, &mut |node| match kind(node) {
         "ParmVarDecl" | "VarDecl" if node["name"].as_str() == Some(name) => {
@@ -743,22 +743,9 @@ pub(crate) fn read_store(reader: &mut Reader<'_>, place: &Value, value: &Value) 
         reading.class = ValueClass::FunctionPointerName;
     }
     // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): a formal's pointer into a
-    // member of another formal's object, both never rebound, is a retention —
-    // directly, through object-pointer conversions (`NoOp`/`BitCast`), or
-    // through a chain of unrebound automatic local aliases of that formal.
+    // member of another formal's object, both never rebound, is a retention.
     if crate::member_store_retention::retained_formal(reader.function(), &destination, &reading) {
         reading.class = ValueClass::RetainedFormal;
-    } else if matches!(reading.class, ValueClass::LocalPointer | ValueClass::Other)
-        && let Some(resolved) = crate::member_store_retention::resolved_retained_formal(
-            reader.function(),
-            place,
-            value,
-            &destination,
-            &|name| reader.aggregates().function_typedef(name),
-        )
-    {
-        reading.class = ValueClass::RetainedFormal;
-        reading.name = Some(resolved);
     }
     let admitted = (reading.class.neutral() || reading.class == ValueClass::RetainedFormal)
         && reading
