@@ -242,6 +242,102 @@ fn an_environment_without_sources_declares_no_premise() {
     assert!(declared_premises(&contracts).unwrap().is_empty());
 }
 
+#[test]
+fn multi_arm_literal_argument_premises_merge_in_one_module_and_reject_duplicates() {
+    let region_qv = "module contract;
+
+extern fn onig_region_free(region: ptr<mut, u8>, free_self: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(free_self, 1);
+    ensures normal resource_released(region, nullable);
+    ensures normal resource_borrowed(free_self);
+    ensures normal resource_return_none();
+};
+
+extern fn onig_region_free(region: ptr<mut, u8>, free_self: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(free_self, 0);
+    ensures normal resource_borrowed(region);
+    ensures normal resource_borrowed(free_self);
+    ensures normal resource_return_none();
+};
+";
+    let provider_sources = BTreeMap::from([(
+        "quirin-provider-onigmo:onigmo/region.qv".to_owned(),
+        region_qv.to_owned(),
+    )]);
+    let loaded = load_resource_contract_sources(&provider_sources)
+        .expect("pairwise-disjoint literal-argument arms load");
+    let expected = vec![
+        DeclaredPremise {
+            name: LITERAL_PREMISE_NAME.into(),
+            statement: "free_self = 1".into(),
+            origin: PremiseOrigin::LiteralArgument,
+        },
+        DeclaredPremise {
+            name: LITERAL_PREMISE_NAME.into(),
+            statement: "free_self = 0".into(),
+            origin: PremiseOrigin::LiteralArgument,
+        },
+    ];
+    assert_eq!(
+        declaration_premises(&provider_sources)
+            .expect("declaration_premises accepts disjoint arms")["onig_region_free"],
+        expected
+    );
+    assert_eq!(
+        declared_premises(&loaded).expect("declared_premises accepts disjoint arms")["onig_region_free"],
+        expected
+    );
+
+    // Overlapping literal-argument arms still reject fail-closed.
+    let overlapping = region_qv.replace(
+        "resource_literal_argument(free_self, 0)",
+        "resource_literal_argument(free_self, 1)",
+    );
+    let overlap_sources = BTreeMap::from([(
+        "quirin-provider-onigmo:onigmo/region.qv".to_owned(),
+        overlapping,
+    )]);
+    assert!(declaration_premises(&overlap_sources).is_err());
+
+    // Disjoint arms split across two files of the same provider still reject fail-closed.
+    let arm_one = "module contract;
+extern fn onig_region_free(region: ptr<mut, u8>, free_self: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(free_self, 1);
+    ensures normal resource_released(region, nullable);
+    ensures normal resource_borrowed(free_self);
+    ensures normal resource_return_none();
+};
+";
+    let arm_two = "module contract;
+extern fn onig_region_free(region: ptr<mut, u8>, free_self: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(free_self, 0);
+    ensures normal resource_borrowed(region);
+    ensures normal resource_borrowed(free_self);
+    ensures normal resource_return_none();
+};
+";
+    let cross_module = BTreeMap::from([
+        (
+            "quirin-provider-onigmo:onigmo/a.qv".to_owned(),
+            arm_one.to_owned(),
+        ),
+        (
+            "quirin-provider-onigmo:onigmo/b.qv".to_owned(),
+            arm_two.to_owned(),
+        ),
+    ]);
+    assert!(declaration_premises(&cross_module).is_err());
+    assert!(qcore_contract::contract_loader::literal_argument_premise_arms(&cross_module).is_err());
+}
+
 /// Card LIBRDKAFKA-PLUGIN-PREMISE-REMAINDER (USER DECISION 2026-10-15, "Add
 /// premise support"): a Quirin model contract (a `resource type` module no
 /// resource view selects) states a named premise in the contract format

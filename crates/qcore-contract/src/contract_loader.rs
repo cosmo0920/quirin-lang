@@ -2373,7 +2373,7 @@ pub fn literal_argument_premise_arms<'a>(
     let mut arms: BTreeMap<String, (String, Vec<Vec<DeclaredLiteralArgument>>)> = BTreeMap::new();
     each_loaded_declaration(sources.into(), |name, context, loaded| {
         if !loaded.literal_arguments.is_empty() {
-            let module = context.split(':').next().unwrap_or("");
+            let module = context.rsplit_once(": ").map(|(m, _)| m).unwrap_or("");
             if let Some((prev_module, prev_arms)) = arms.get_mut(name) {
                 if prev_module == module
                     && prev_arms
@@ -6811,18 +6811,60 @@ pub(crate) fn premise_clause(source: &str) -> Result<Option<DeclaredPremise>, St
 /// literal-argument premises. A declaration with none is absent.
 /// Total-or-reject exactly as [`literal_argument_premises`]; read by the
 /// audit's dependency report only, never by a verdict.
+///
+/// Multi-arm literal-argument declarations in one module with matching ABI and
+/// pairwise-disjoint literal-argument premises (card
+/// **ONIGMO-REGION-FREE-ARRAYS-ARM**, §C04.5) are admitted just as in
+/// [`literal_argument_premise_arms`] and [`load_resource_contract_sources`],
+/// collecting each arm's premises in declaration order (deduplicating
+/// identical premises shared across arms). Any other duplicate fails closed.
 pub fn declaration_premises<'a>(
     sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeMap<String, Vec<DeclaredPremise>>, String> {
-    let mut premises = BTreeMap::new();
+    let mut premises: BTreeMap<String, Vec<DeclaredPremise>> = BTreeMap::new();
+    let mut arm_records: BTreeMap<
+        String,
+        (
+            String,
+            DeclaredAbiSignature,
+            Vec<Vec<DeclaredLiteralArgument>>,
+        ),
+    > = BTreeMap::new();
     each_loaded_declaration(sources.into(), |name, context, loaded| {
-        if !loaded.premises.is_empty()
-            && premises
-                .insert(name.to_owned(), loaded.premises.clone())
-                .is_some()
-        {
+        if loaded.premises.is_empty() {
+            return Ok(());
+        }
+        let module = context.rsplit_once(": ").map(|(m, _)| m).unwrap_or("");
+        if let Some(existing) = premises.get_mut(name) {
+            if !loaded.literal_arguments.is_empty()
+                && let Some((prev_module, prev_abi, prev_arms)) = arm_records.get_mut(name)
+                && prev_module == module
+                && *prev_abi == loaded.abi
+                && prev_arms
+                    .iter()
+                    .all(|other| literal_premises_disjoint(other, &loaded.literal_arguments))
+            {
+                prev_arms.push(loaded.literal_arguments.clone());
+                for premise in &loaded.premises {
+                    if !existing.contains(premise) {
+                        existing.push(premise.clone());
+                    }
+                }
+                return Ok(());
+            }
             return Err(format!("{context}: duplicate function contract"));
         }
+        if !loaded.literal_arguments.is_empty() {
+            arm_records.insert(
+                name.to_owned(),
+                (
+                    module.to_owned(),
+                    loaded.abi.clone(),
+                    vec![loaded.literal_arguments.clone()],
+                ),
+            );
+        }
+        premises.insert(name.to_owned(), loaded.premises.clone());
         Ok(())
     })?;
     Ok(premises)
