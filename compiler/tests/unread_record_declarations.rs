@@ -321,6 +321,12 @@ fn the_routes_that_read_records_are_unmoved() {
             contract: None,
             profile: SourceExecutionProfile::ScopedOwnedTasksV1,
         },
+        Row {
+            path: "epoch_tasks.qr",
+            inline: Some(EPOCH_TASKS),
+            contract: None,
+            profile: SourceExecutionProfile::ComposedEpochTasksV1,
+        },
         file(
             "examples/scalar/record_calls.qr",
             SourceExecutionProfile::ScalarCallsV1,
@@ -397,16 +403,6 @@ fn the_routes_that_refused_records_keep_their_refusal() {
             },
             "Q600",
             "source.mutex.guard.v1 admits one entry function and payload-free error declarations only",
-        ),
-        (
-            Row {
-                path: "epoch_tasks.qr",
-                inline: Some(EPOCH_TASKS),
-                contract: None,
-                profile: SourceExecutionProfile::ComposedEpochTasksV1,
-            },
-            "Q500",
-            "a record type in a composed epoch module is not admitted",
         ),
     ] {
         let control = row

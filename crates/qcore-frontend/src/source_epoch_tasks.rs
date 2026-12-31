@@ -160,8 +160,14 @@ pub struct LedgerSpawn {
     pub worker: String,
     pub span: Span,
     pub captures: Vec<ComposedCapture>,
-    /// The worker's checked result type is an owned Buffer, so a completed
-    /// child's result is live until the creator disposes of it.
+    /// The number of owned Buffers the worker's checked result carries: `0`
+    /// for `unit`, a scalar, or a scalar-only record; `1` for an
+    /// `own<Buffer<T>>`; `k` for a record with `k` owned `Buffer` leaves
+    /// (flattened recursively, card `W48-QR-TASK-RECORD-EPOCH`).
+    pub retained_buffers: usize,
+    /// The worker's checked result carries at least one owned Buffer
+    /// (`retained_buffers > 0`), so a completed child's result is live until
+    /// the creator disposes of it.
     pub retains_result: bool,
     /// What the creator does with that result, derived from the IR. `None` when
     /// the worker retains nothing.
@@ -178,6 +184,9 @@ pub struct ComposedRow {
     pub task: EpochTaskId,
     pub worker: String,
     pub captures: Vec<ComposedCapture>,
+    /// The number of owned Buffers retained by this worker's result (card
+    /// `W48-QR-TASK-RECORD-EPOCH`).
+    pub retained_buffers: usize,
     pub result: TaskResult,
     pub disposal_source: DisposalSource,
     /// The row's `thread scope` header, for locating a refusal.
@@ -1148,16 +1157,24 @@ fn ledger(checked: &CheckedTaskModule) -> Result<Vec<LedgerSpawn>, SourceDiagnos
                 }
             });
         }
-        let retains_result = matches!(worker_function.result, ScalarType::OwnedBuffer(_));
-        let disposal = if retains_result {
-            Some(derive_disposal(creator, *handle_slot, span)?)
-        } else {
-            None
+        let result_shape = classify_result(module, worker_function.result, span)?;
+        let retained_buffers = result_shape.retained_buffers();
+        let retains_result = retained_buffers > 0;
+        let disposal = match &result_shape {
+            ResultShape::NonRetaining => None,
+            ResultShape::SingleBuffer => Some(derive_disposal(creator, *handle_slot, None, span)?),
+            ResultShape::OwningRecord { owned_leaf_indices } => Some(derive_disposal(
+                creator,
+                *handle_slot,
+                Some(owned_leaf_indices.as_slice()),
+                span,
+            )?),
         };
         spawns.push(LedgerSpawn {
             worker: worker_function.name.clone(),
             span,
             captures,
+            retained_buffers,
             retains_result,
             disposal,
             error_edges: CreationErrorEdges {
@@ -1172,6 +1189,87 @@ fn ledger(checked: &CheckedTaskModule) -> Result<Vec<LedgerSpawn>, SourceDiagnos
     }
     spawns.sort_by_key(|spawn| (spawn.span.start, spawn.span.end));
     Ok(spawns)
+}
+
+/// Classification of a worker's checked result for the composed epoch's
+/// retained-Buffer accounting (card `W48-QR-TASK-RECORD-EPOCH`).
+enum ResultShape {
+    /// `unit`, a scalar, or a record whose flattened leaves contain no owned
+    /// `Buffer` (`0` retained buffers).
+    NonRetaining,
+    /// A single `own<Buffer<T>>` (`1` retained buffer).
+    SingleBuffer,
+    /// A record whose flattened leaves contain `k >= 1` owned `Buffer`s;
+    /// carries the indices of those owned leaves inside `TaskRecord::leaves`.
+    OwningRecord { owned_leaf_indices: Vec<usize> },
+}
+
+impl ResultShape {
+    fn retained_buffers(&self) -> usize {
+        match self {
+            Self::NonRetaining => 0,
+            Self::SingleBuffer => 1,
+            Self::OwningRecord { owned_leaf_indices } => owned_leaf_indices.len(),
+        }
+    }
+}
+
+fn classify_result(
+    module: &qcore_core::task_execution::TaskModule,
+    result: ScalarType,
+    span: Span,
+) -> Result<ResultShape, SourceDiagnostic> {
+    match result {
+        ScalarType::Unit | ScalarType::I32 | ScalarType::Fixed(_) => Ok(ResultShape::NonRetaining),
+        ScalarType::OwnedBuffer(_) => Ok(ResultShape::SingleBuffer),
+        ScalarType::Record(record_key) => {
+            let Some(record) = module.records.get(&record_key) else {
+                return Err(failure(
+                    span,
+                    format!(
+                        "worker result names unknown record key `{record_key}` on \
+                         source.epoch.tasks.v1"
+                    ),
+                ));
+            };
+            let mut owned_leaf_indices = Vec::new();
+            for (index, leaf) in record.leaves.iter().enumerate() {
+                match leaf.ty {
+                    ScalarType::Unit | ScalarType::I32 | ScalarType::Fixed(_) => {}
+                    ScalarType::OwnedBuffer(_) => owned_leaf_indices.push(index),
+                    _ => {
+                        return Err(failure(
+                            span,
+                            format!(
+                                "record `{}` leaf `{}` has an unsupported type on \
+                                 source.epoch.tasks.v1",
+                                record.name, leaf.path
+                            ),
+                        ));
+                    }
+                }
+            }
+            if owned_leaf_indices.is_empty() {
+                Ok(ResultShape::NonRetaining)
+            } else {
+                Ok(ResultShape::OwningRecord { owned_leaf_indices })
+            }
+        }
+        _ => Err(failure(
+            span,
+            "worker result type is outside source.epoch.tasks.v1",
+        )),
+    }
+}
+
+fn operand_moves_slot(operand: &ScalarOperand, target: usize) -> bool {
+    match operand {
+        ScalarOperand::Move(slot) => *slot == target,
+        ScalarOperand::Record(operands) => operands
+            .iter()
+            .any(|inner| operand_moves_slot(inner, target)),
+        _ => false,
+    }
 }
 
 /// Whether the creator's join of this creation can observe a raised child and
@@ -1220,6 +1318,7 @@ fn joins_can_fail(creator: &qcore_core::task_execution::TaskFunction, handle: us
 fn derive_disposal(
     creator: &qcore_core::task_execution::TaskFunction,
     handle: usize,
+    owned_record_leaf_indices: Option<&[usize]>,
     span: Span,
 ) -> Result<ResultDisposal, SourceDiagnostic> {
     let instructions = || {
@@ -1273,27 +1372,72 @@ fn derive_disposal(
              its disposal",
         ));
     }
+    // For a single owned Buffer, the bound value slots themselves carry the
+    // Buffer. For an owning record result (card `W48-QR-TASK-RECORD-EPOCH`),
+    // each bound record slot is unpacked by `UnpackRecord` into leaf slots,
+    // and every owned leaf slot must agree on one disposal.
+    let owned_slots: Vec<usize> = match owned_record_leaf_indices {
+        None => values.into_iter().collect(),
+        Some(indices) => {
+            let mut slots = Vec::new();
+            for record_slot in values {
+                let mut unpacked = false;
+                for instruction in instructions() {
+                    if let TaskInstructionKind::UnpackRecord { record, leaves } = &instruction.kind
+                        && *record == record_slot
+                    {
+                        unpacked = true;
+                        for &leaf_index in indices {
+                            let Some(&leaf_slot) = leaves.get(leaf_index) else {
+                                return Err(failure(
+                                    span,
+                                    "this creation's unpacked record result is missing an owned \
+                                     leaf slot",
+                                ));
+                            };
+                            slots.push(leaf_slot);
+                        }
+                    }
+                }
+                if !unpacked {
+                    return Err(failure(
+                        span,
+                        "this creation's record result is never unpacked, so the composed profile \
+                         cannot derive its leaf disposal",
+                    ));
+                }
+            }
+            slots
+        }
+    };
     let mut derived: Option<ResultDisposal> = None;
-    for value in values {
+    for value in owned_slots {
         let released = instructions().any(|instruction| {
             matches!(instruction.kind, TaskInstructionKind::DropBuffer { buffer } if buffer == value)
         });
-        let moved_on = creator
-            .blocks
-            .values()
-            .any(|block| match &block.terminator.kind {
-                TaskTerminatorKind::TrySpawn { arguments, .. } => arguments.iter().any(
-                    |argument| matches!(argument, ScalarOperand::Move(slot) if *slot == value),
-                ),
-                TaskTerminatorKind::Return { value: returned } => {
-                    matches!(returned, ScalarOperand::Move(slot) if *slot == value)
-                }
-                TaskTerminatorKind::Raise {
-                    payload: Some(payload),
-                    ..
-                } => matches!(payload, ScalarOperand::Move(slot) if *slot == value),
-                _ => false,
-            });
+        let refilled = instructions().any(|instruction| match &instruction.kind {
+            TaskInstructionKind::RefillField {
+                value: moved_value, ..
+            } => operand_moves_slot(moved_value, value),
+            _ => false,
+        });
+        let moved_on = refilled
+            || creator
+                .blocks
+                .values()
+                .any(|block| match &block.terminator.kind {
+                    TaskTerminatorKind::TrySpawn { arguments, .. } => arguments
+                        .iter()
+                        .any(|argument| operand_moves_slot(argument, value)),
+                    TaskTerminatorKind::Return { value: returned } => {
+                        operand_moves_slot(returned, value)
+                    }
+                    TaskTerminatorKind::Raise {
+                        payload: Some(payload),
+                        ..
+                    } => operand_moves_slot(payload, value),
+                    _ => false,
+                });
         let disposal = match (released, moved_on) {
             (true, false) => ResultDisposal::ReleasedByCreator,
             (false, false) => ResultDisposal::TransferredToCreator,
@@ -1471,6 +1615,7 @@ fn compose(
                 task: row.task,
                 worker: row.worker,
                 captures: row.captures,
+                retained_buffers: row.retained_buffers,
                 result: row.result,
                 disposal_source: row.disposal_source,
                 row_span: row.row_span,
@@ -1486,6 +1631,7 @@ struct Reconciled {
     task: EpochTaskId,
     worker: String,
     captures: Vec<ComposedCapture>,
+    retained_buffers: usize,
     result: TaskResult,
     disposal_source: DisposalSource,
     peak: u64,
@@ -1626,7 +1772,7 @@ fn reconcile(
                     row.span,
                     format!(
                         "the plan declares a retained result for `{}`, whose checked result type \
-                         is not an owned Buffer",
+                         is not an owned Buffer (and owns no Buffer leaves)",
                         row.worker
                     ),
                 ));
@@ -1634,11 +1780,20 @@ fn reconcile(
             (None, true) => {
                 return Err(failure(
                     row.span,
-                    format!(
-                        "`{}` returns an owned Buffer that is live from its completion until the \
-                         creator's join, so its row declares `retained BYTES;`",
-                        row.worker
-                    ),
+                    if spawn.retained_buffers == 1 {
+                        format!(
+                            "`{}` returns an owned Buffer that is live from its completion until \
+                             the creator's join, so its row declares `retained BYTES;`",
+                            row.worker
+                        )
+                    } else {
+                        format!(
+                            "`{}` returns a record owning {} Buffer leaves that are live from its \
+                             completion until the creator's join, so its row declares \
+                             `retained BYTES;`",
+                            row.worker, spawn.retained_buffers
+                        )
+                    },
                 ));
             }
             (None, false) => {
@@ -1660,6 +1815,7 @@ fn reconcile(
             task: task as EpochTaskId + 1,
             worker: row.worker.clone(),
             captures: row.captures.clone(),
+            retained_buffers: spawn.retained_buffers,
             result,
             disposal_source,
             peak,

@@ -7667,24 +7667,11 @@ fn compile_composed_epoch_source(
             .map(|diagnostic| map_diagnostic(diagnostic, ranges))
             .collect::<Vec<_>>()
     })?;
-    // Card `W48-QR-TASK-RECORD-CAPTURES`: the scoped-task route now admits
-    // records, but the composed epoch's derived shape reads a capture per
-    // argument and a retained result per owned Buffer, and no card has
-    // measured what a record's leaves mean against the epoch's allocation
-    // axis. So a record on this route refuses by name, at the code and pass
-    // the task route's record refusal always had (`W48-QR-TASK-RECORD-EPOCH`).
-    if let Some(span) = qcore_frontend::source_record::record_declaration_span(&task_parsed) {
-        return Err(vec![map_raw_diagnostic(
-            "Q500",
-            SemanticPass::CEmission,
-            span,
-            "a record type in a composed epoch module is not admitted: the epoch's derived \
-             shape has no reading of a record's leaves against its allocation axis \
-             (W48-QR-TASK-RECORD-EPOCH)"
-                .to_owned(),
-            ranges,
-        )]);
-    }
+    // Card `W48-QR-TASK-RECORD-EPOCH`: records are admitted on the composed
+    // epoch route. The task half lowers record parameters, captures and
+    // results to their flattened leaves, and `lower_composed_epoch` derives
+    // per-leaf captures, per-result retained-Buffer counts and leaf disposals
+    // against the epoch's allocation and credit-recovery axes.
     // The whole scoped-task route, unedited, on the task half alone.
     let task_module =
         compile_task_source(&task_parsed, &task_typed, mode, options, ranges, target)?;

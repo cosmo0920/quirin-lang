@@ -454,7 +454,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 25] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ON_EPOCH),
-        records: RecordRule::refuses("Q500", SemanticPass::CEmission),
+        records: RecordRule::Reads,
     },
     // Selected before every other concurrent route: an epoch scope is also
     // a `thread scope`, and a module that declares a quantitative epoch
@@ -1099,7 +1099,7 @@ mod tests {
         Some("Q020"),
         Some("Q026"),
         None,
-        Some("Q500"),
+        None,
         Some("Q600"),
         Some("Q600"),
         Some("Q600"),

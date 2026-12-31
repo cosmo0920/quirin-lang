@@ -836,7 +836,7 @@ theorem refusing_row_refuses_at_its_code (code : String) :
 /-- `SOURCE_ROUTES`' record rules, row for row with `driverTable`. The same
 rows are pinned by `source_routes::tests::RECORDS`. -/
 def driverRecordRules : List RecordRule :=
-  [.refuses "Q020", .refuses "Q026", .reads, .refuses "Q500", .refuses "Q600",
+  [.refuses "Q020", .refuses "Q026", .reads, .reads, .refuses "Q600",
    .refuses "Q600", .refuses "Q600", .reads, .reads, .refuses "Q043", .refuses "Q026",
    .refuses "Q080", .refuses "Q058", .refuses "Q068", .refuses "Q020", .reads,
    .reads, .reads, .refuses "Q090", .refuses "Q068", .refuses "Q080", .reads,
@@ -849,9 +849,10 @@ theorem driver_record_rules_length :
 theorem driver_record_readers :
     ((driverTable.zip driverRecordRules).filter (fun p => p.2 == .reads)).map
         (fun p => p.1.1) =
-      ["source.bitfield-concurrency.v1", "source.std-io-tasks.v1",
-       "the scoped-task route", "source.scalar-calls.v1", "source.rc.v1",
-       "source.buffer.v1", "source.scalar-calls.v1", "source.scalar-calls.v1"] := by
+      ["source.bitfield-concurrency.v1", "source.epoch.tasks.v1",
+       "source.std-io-tasks.v1", "the scoped-task route", "source.scalar-calls.v1",
+       "source.rc.v1", "source.buffer.v1", "source.scalar-calls.v1",
+       "source.scalar-calls.v1"] := by
   decide
 
 /-- The six rows that admitted a record declaration unread before the card,
