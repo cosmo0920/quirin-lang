@@ -871,6 +871,136 @@ fn alias_member_read(
     Some(read)
 }
 
+/// Card **K1-FUNCTION-POINTER-ACTUAL-BESIDE-ACCESS**: pure admission predicate
+/// mirroring `QCore.CallbackActualBesideAccess.admitsFunctionPointerMember`.
+pub(super) const fn admits_function_pointer_actual(
+    position: Position,
+    withheld_callee: bool,
+    is_function_pointer_field: bool,
+    within_depth_limit: bool,
+) -> bool {
+    matches!(position, Position::Borrowed)
+        && !withheld_callee
+        && is_function_pointer_field
+        && within_depth_limit
+}
+
+/// Card **K1-FUNCTION-POINTER-ACTUAL-BESIDE-ACCESS**: a typed function-pointer
+/// member or chain read (`x->cmp`, `s.cmp`, `x->conf->cmp`,
+/// `rktp->rktp_rkt->rkt_conf.msg_order_cmp`) spanning the whole actual (after
+/// unparenthesising declared names and stripping enclosing parentheses), at an
+/// explicitly `Borrowed` position of a non-withheld contracted callee.
+///
+/// A function pointer holds a code address and never a tracked resource
+/// custody site, so the read carries `pointer_valued = false` while preserving
+/// every dereferenced root in `bases`/`record_bases` and every intermediate
+/// pointer link in `chains` (`AccessChain`). Mixed embedded-struct `.` before
+/// `->` refuses fail-closed because `AccessChain` spells `->` links only.
+#[allow(clippy::too_many_arguments)]
+fn function_pointer_member_read(
+    argument: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    untracked_bases: &crate::borrowed_actual::UntrackedBases,
+    aliases: &AliasBases,
+    position: Position,
+    withheld_callee: bool,
+) -> Option<ArgumentRead> {
+    if !types.is_readable() || !matches!(position, Position::Borrowed) || withheld_callee {
+        return None;
+    }
+    let unparenthesised = unparenthesise_names(argument, types);
+    let texts = strip_parentheses(&unparenthesised);
+    let root = *texts.first()?;
+    if !is_name(root) {
+        return None;
+    }
+    let (mut field_index, mut tag, dereferenced_root) =
+        if texts.get(1) == Some(&"-") && texts.get(2) == Some(&">") {
+            let first_field = *texts.get(3)?;
+            if !is_name(first_field) {
+                return None;
+            }
+            let tag = match types.declared_type(root) {
+                Some(DeclaredType::RecordPointer(tag)) => tag.clone(),
+                _ => aliases
+                    .tag_for_member(root, first_field, |tag, field| {
+                        model.function_pointer_field(tag, field)
+                            || model.record_pointer_field(tag, field).is_some()
+                            || model.record_field(tag, field).is_some()
+                    })?
+                    .to_owned(),
+            };
+            (3usize, tag, true)
+        } else if texts.get(1) == Some(&".") {
+            let Some(DeclaredType::Record(tag)) = types.declared_type(root) else {
+                return None;
+            };
+            (2usize, tag.clone(), false)
+        } else {
+            return None;
+        };
+
+    let mut links = Vec::new();
+    let mut selections = 0usize;
+    let mut embedded_dot = false;
+    loop {
+        let field = *texts.get(field_index)?;
+        if !is_name(field) {
+            return None;
+        }
+        selections += 1;
+        let within_limit = selections <= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT;
+        if !within_limit {
+            return None;
+        }
+        let after = field_index + 1;
+        if after == texts.len() {
+            let is_fp = model.function_pointer_field(&tag, field);
+            if !admits_function_pointer_actual(position, withheld_callee, is_fp, within_limit) {
+                return None;
+            }
+            let mut read = ArgumentRead {
+                pointer_valued: false,
+                ..ArgumentRead::default()
+            };
+            if dereferenced_root {
+                read.add_base(root, true);
+            }
+            if !links.is_empty() {
+                read.chains.push(crate::indirect_chain_access::AccessChain {
+                    root_never_bound: untracked_bases.never_bound(root),
+                    root_bound_untracked: false,
+                    root_untracked_only: false,
+                    root: root.to_owned(),
+                    dereferenced_root,
+                    links,
+                    member: field.to_owned(),
+                });
+            }
+            return Some(read);
+        }
+        if texts.get(after) == Some(&"-") && texts.get(after + 1) == Some(&">") {
+            if embedded_dot {
+                return None;
+            }
+            let pointee = model.record_pointer_field(&tag, field)?;
+            links.push(field.to_owned());
+            tag = pointee.to_owned();
+            field_index = after + 2;
+            continue;
+        }
+        if texts.get(after) == Some(&".") {
+            let embedded = model.record_field(&tag, field)?;
+            embedded_dot = true;
+            tag = embedded.to_owned();
+            field_index = after + 1;
+            continue;
+        }
+        return None;
+    }
+}
+
 /// Card **MK-EVENT-CELL-ARRAY-SLOTS** (gateway rule 38a): a constant-index
 /// element of an integer array member, read or addressed — `B -> F [ K ]`,
 /// `S . F [ K ]`, `& B -> F [ K ]`, `& S . F [ K ]` — spanning the whole actual
@@ -1834,6 +1964,35 @@ impl Parser<'_> {
         Some(read)
     }
 
+    /// Card **K1-FUNCTION-POINTER-ACTUAL-BESIDE-ACCESS**: a typed
+    /// function-pointer member or chain read (`x->cmp`, `s.cmp`,
+    /// `x->conf->cmp`, `rktp->rktp_rkt->rkt_conf.msg_order_cmp`) at an
+    /// explicitly `Borrowed` position of a non-withheld contracted callee.
+    ///
+    /// A function pointer holds a code address and never a tracked resource
+    /// custody identity, so the read carries `pointer_valued = false` while
+    /// preserving every dereferenced root in `bases`/`record_bases` and every
+    /// intermediate pointer link in `chains` (`AccessChain`), so null,
+    /// unguarded, or released roots/links fail closed or report
+    /// `UseAfterRelease`.
+    fn function_pointer_member_argument(
+        &self,
+        argument: &[&str],
+        aliases: &AliasBases,
+        position: Position,
+        withheld_callee: bool,
+    ) -> Option<ArgumentRead> {
+        function_pointer_member_read(
+            argument,
+            &self.typed_model,
+            &self.typed_types,
+            &self.typed_bases,
+            aliases,
+            position,
+            withheld_callee,
+        )
+    }
+
     /// The candidate actuals of one refused statement. Also returns, for the
     /// census, every actual of the first call with its position and recogniser
     /// answer. `None` when the statement carries no call.
@@ -1973,6 +2132,19 @@ impl Parser<'_> {
                                 argument,
                                 lines[start],
                                 position,
+                            )
+                        })
+                        // Card K1-FUNCTION-POINTER-ACTUAL-BESIDE-ACCESS: a
+                        // typed function-pointer member or chain read at an
+                        // explicitly `Borrowed` position of a non-withheld
+                        // contracted callee, preserving all root and
+                        // intermediate link obligations.
+                        .or_else(|| {
+                            self.function_pointer_member_argument(
+                                argument,
+                                aliases,
+                                position,
+                                withheld.is_some(),
                             )
                         })
                         // Card MK-EVENT-CELL-ARRAY-SLOTS (rule 38a): a
