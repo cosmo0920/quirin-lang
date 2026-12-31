@@ -2606,7 +2606,8 @@ mod tests {
         let parameters: &'static str = Box::leak(parameters.to_owned().into_boxed_str());
         let body: &'static str = Box::leak(body.to_owned().into_boxed_str());
         let types = FunctionTypes::read(&model, &texts(parameters), &texts(body), &BTreeSet::new());
-        let collections = CollectionTypes::read(&model, &texts(parameters), &texts(body));
+        let collections =
+            CollectionTypes::read(&model, &texts(parameters), &texts(body), &BTreeSet::new());
         let aliases = AliasBases::read(
             &model,
             &types,
@@ -2691,7 +2692,7 @@ mod tests {
             let parameters = texts(parameters);
             let body = texts(body);
             let types = FunctionTypes::read(&model, &parameters, &body, &BTreeSet::new());
-            let collections = CollectionTypes::read(&model, &parameters, &body);
+            let collections = CollectionTypes::read(&model, &parameters, &body, &BTreeSet::new());
             let aliases = AliasBases::read(&model, &types, &unit_texts, &parameters, &body);
             recognise(&texts(argument), &model, &types, &collections, &aliases)
         };
@@ -2735,7 +2736,7 @@ mod tests {
         // Non-admitting positions and hook H-U pass `AliasBases::EMPTY`: refused.
         let parameters = texts("struct w_s * w");
         let types = FunctionTypes::read(&model, &parameters, &[], &BTreeSet::new());
-        let collections = CollectionTypes::read(&model, &parameters, &[]);
+        let collections = CollectionTypes::read(&model, &parameters, &[], &BTreeSet::new());
         assert_eq!(
             recognise(
                 &texts("w -> w_rkb"),
@@ -2762,7 +2763,7 @@ mod tests {
             let parameters = texts(parameters);
             let body = texts(body);
             let types = FunctionTypes::read(&model, &parameters, &body, &BTreeSet::new());
-            let collections = CollectionTypes::read(&model, &parameters, &body);
+            let collections = CollectionTypes::read(&model, &parameters, &body, &BTreeSet::new());
             let aliases = AliasBases::read(&model, &types, &unit_texts, &parameters, &body);
             recognise(&texts(argument), &model, &types, &collections, &aliases)
         };
@@ -2902,7 +2903,8 @@ mod tests {
             "struct rec { int len ; } ; typedef struct rec rec_t ; struct rec * g ; int i ;";
         let model = TypedAccessModel::read(&texts(unit));
         let types = FunctionTypes::read(&model, &texts("int i"), &texts("{ }"), &BTreeSet::new());
-        let collections = CollectionTypes::read(&model, &texts("int i"), &texts("{ }"));
+        let collections =
+            CollectionTypes::read(&model, &texts("int i"), &texts("{ }"), &BTreeSet::new());
         let facts = Facts {
             model,
             types,
@@ -3055,9 +3057,10 @@ mod tests {
             strings(&["p"])
         );
         let mut collection = bound_state();
-        collection
-            .collections
-            .insert(1, crate::indexed_collection::Collection::Unknown);
+        collection.collections.insert(
+            crate::indexed_collection::CollectionOwner::HeapSite(1),
+            crate::indexed_collection::Collection::Unknown,
+        );
         assert_eq!(
             refused_reads(&collection, &kinds, &[], &strings(&["p"]), &[]),
             strings(&["p"])

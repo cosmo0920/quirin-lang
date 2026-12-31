@@ -174,16 +174,20 @@ fn two_generations_element_ranges_become_unknown() {
     state.resources.insert(previous(SITE), RELEASED);
     state.resources.insert(older(SITE), RELEASED);
     state.collections.insert(
-        previous(SITE),
+        crate::indexed_collection::CollectionOwner::HeapSite(previous(SITE)),
         crate::indexed_collection::Collection::default(),
     );
     state.collections.insert(
-        older(SITE),
+        crate::indexed_collection::CollectionOwner::HeapSite(older(SITE)),
         crate::indexed_collection::Collection::default(),
     );
     let (after, _, _) = run(state);
     assert_eq!(
-        after.collections.get(&older(SITE)),
+        after
+            .collections
+            .get(&crate::indexed_collection::CollectionOwner::HeapSite(
+                older(SITE)
+            )),
         Some(&crate::indexed_collection::Collection::Unknown)
     );
 }

@@ -308,8 +308,10 @@ fn old_children_unknown_member_facts_and_every_nonempty_custody_frame_refuse() {
     s.published.insert(7);
     states.push(s);
     let mut s = owned();
-    s.collections
-        .insert(7, crate::indexed_collection::Collection::Unknown);
+    s.collections.insert(
+        crate::indexed_collection::CollectionOwner::HeapSite(7),
+        crate::indexed_collection::Collection::Unknown,
+    );
     states.push(s);
     let mut s = owned();
     s.unresolved_effect_sites.insert(7);

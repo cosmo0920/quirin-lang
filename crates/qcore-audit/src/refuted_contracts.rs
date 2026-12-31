@@ -789,7 +789,7 @@ mod tests {
                 }],
             }],
         });
-        let found = table(&[held_unit.clone()]);
+        let found = table(std::slice::from_ref(&held_unit));
         assert!(found.contains_key("f"));
         assert_eq!(found["f"].len(), 1);
 

@@ -28,7 +28,7 @@
     },
     "declaration-reader": {
       "path": "crates/qcore-c-gateway/src/typed_field_access.rs",
-      "sha256": "0fc5af61afd0a9949e09f6e18ef32b0dc7586fa11d625832397b8252d29e3179",
+      "sha256": "2f04f5fcc0da8819321988eff03fbedbac1b92215700521a88a4c0824dd7da99",
       "symbol": "fn scalar_pointer_result"
     },
     "receipt-model": {
