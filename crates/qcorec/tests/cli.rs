@@ -420,7 +420,7 @@ fn the_cli_prints_the_artifact_a_waiver_was_waived_from() {
     assert!(sharp.contains("under 5 declared assumption(s):"), "{sharp}");
     assert!(
         sharp.contains(
-            "from artifact `libqcore_unchecked_demo.a` of library `qcore_unchecked_demo 0.1.0` at sha256:9f2c4a1e7b3d05860f14ca9e2d7b58311c06ae4f9d2b7c8e5a0341f6d9b8c72e"
+            "from artifact `libqcore_unchecked_demo.a` of library `qcore_unchecked_demo 0.1.0` at sha256:cd247d0adb1340580d431c11a85cc632cfb1a04adb22f94f39d0ea045706557e"
         ),
         "{sharp}"
     );

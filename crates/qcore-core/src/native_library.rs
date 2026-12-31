@@ -272,6 +272,9 @@ pub struct UncheckedEntry {
     pub parameters: Vec<AbiType>,
     /// The header declaration's result type.
     pub result: AbiType,
+    /// The exported symbol the generator resolved (v2), or `None` in a v1
+    /// manifest, which states none.
+    pub export: Option<ExportFacts>,
 }
 
 /// A type in a manifest entry's declaration (card `W48-QRLIB-LINKAGE`): the
@@ -1055,10 +1058,33 @@ fn parse_entry_result(
     Ok(result)
 }
 
-/// Parse one contract-less entry body, `NAME(TYPES) -> TYPE`.
-fn parse_unchecked_entry(body: &str, statement: &str) -> Result<UncheckedEntry, ManifestRefusal> {
+/// Parse an unchecked entry declaration `NAME(TYPES) -> TYPE` (without `export`)
+/// for the `.qrlib` generator (card `W48-QRLIB-V1-RETIREMENT`).
+pub fn parse_unchecked_signature(
+    spec: &str,
+) -> Result<(String, Vec<AbiType>, AbiType), ManifestRefusal> {
+    let entry = parse_unchecked_entry(spec.trim(), spec, false)?;
+    Ok((entry.symbol, entry.parameters, entry.result))
+}
+
+/// Parse one contract-less entry body, `NAME(TYPES) -> TYPE` (v1) or
+/// `NAME(TYPES) -> TYPE export …` (v2).
+fn parse_unchecked_entry(
+    body: &str,
+    statement: &str,
+    generated: bool,
+) -> Result<UncheckedEntry, ManifestRefusal> {
     let malformed = || ManifestRefusal::MalformedEntry {
         statement: statement.to_owned(),
+    };
+    let (body, export) = if generated {
+        let Some((head, clause)) = body.rsplit_once(" export ") else {
+            let symbol = body.split('(').next().unwrap_or(body).trim().to_owned();
+            return Err(ManifestRefusal::MissingExport { symbol });
+        };
+        (head, Some(clause.trim()))
+    } else {
+        (body, None)
     };
     let head = split_entry_head(body, &malformed)?;
     // A contract-less entry has no `from MODULE` tail. One written anyway is a
@@ -1069,10 +1095,14 @@ fn parse_unchecked_entry(body: &str, statement: &str) -> Result<UncheckedEntry, 
     }
     let parameters = parse_entry_parameters(head.symbol, head.inside, false)?;
     let result = parse_entry_result(head.symbol, head.result_text, false)?;
+    let export = export
+        .map(|clause| parse_export(head.symbol, clause))
+        .transpose()?;
     Ok(UncheckedEntry {
         symbol: head.symbol.to_owned(),
         parameters,
         result,
+        export,
     })
 }
 
@@ -1371,12 +1401,6 @@ pub fn load_native_library_manifest(text: &str) -> Result<NativeLibraryManifest,
                     version,
                 });
             }
-            "include" if generated => {
-                return Err(ManifestRefusal::WrongVersionField {
-                    field: keyword.to_owned(),
-                    version,
-                });
-            }
             "input" => {
                 let input = parse_input(rest, statement)?;
                 if inputs
@@ -1417,11 +1441,7 @@ pub fn load_native_library_manifest(text: &str) -> Result<NativeLibraryManifest,
                         statement: statement.clone(),
                     });
                 };
-                if generated {
-                    let symbol = body.split('(').next().unwrap_or(body).trim().to_owned();
-                    return Err(ManifestRefusal::UncheckedInGenerated { symbol });
-                }
-                let entry = parse_unchecked_entry(body.trim(), statement)?;
+                let entry = parse_unchecked_entry(body.trim(), statement, generated)?;
                 if unchecked.contains_key(&entry.symbol) || contracted.contains_key(&entry.symbol) {
                     return Err(ManifestRefusal::SymbolBoundTwice {
                         symbol: entry.symbol,
@@ -1688,6 +1708,32 @@ pub fn render_manifest(manifest: &NativeLibraryManifest) -> Option<String> {
     if let Some(header) = &manifest.header {
         let _ = writeln!(out, "header {};", header.reference);
         let _ = writeln!(out, "header_hash {};", header.digest);
+        for inc in &header.includes {
+            let _ = writeln!(
+                out,
+                "include {} from {} {};",
+                inc.spelling, inc.reference, inc.digest
+            );
+        }
+    }
+    for entry in manifest.unchecked.values() {
+        let _ = writeln!(
+            out,
+            "unchecked fn {}({}) -> {} export {};",
+            entry.symbol,
+            entry
+                .parameters
+                .iter()
+                .map(|ty| ty.c_spelling())
+                .collect::<Vec<_>>()
+                .join(", "),
+            entry.result.c_spelling(),
+            entry
+                .export
+                .as_ref()
+                .map(ExportFacts::render)
+                .unwrap_or_default()
+        );
     }
     for entry in manifest.contracted.values() {
         let _ = writeln!(
@@ -1851,6 +1897,17 @@ impl NativeLibraries {
             manifests.insert(module.clone(), manifest);
         }
         Ok(Self { manifests, symbols })
+    }
+
+    /// The first selection key whose loaded manifest is a hand-written v1
+    /// manifest (`linkage.is_none()`), or `None` when every selected manifest
+    /// is a generated v2 manifest (card `W48-QRLIB-V1-RETIREMENT`).
+    #[must_use]
+    pub fn first_v1_module(&self) -> Option<&str> {
+        self.manifests
+            .iter()
+            .find(|(_, manifest)| manifest.linkage.is_none())
+            .map(|(module, _)| module.as_str())
     }
 
     /// Resolve one symbol as a **contract-less** entry, or `None` when no

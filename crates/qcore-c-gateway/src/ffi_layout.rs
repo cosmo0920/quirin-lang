@@ -747,6 +747,7 @@ struct HeaderProbeContext {
 fn prepare_header_probe_context(
     header_reference: &str,
     header_bytes: &[u8],
+    includes: &[(&str, &[u8])],
 ) -> Result<HeaderProbeContext, HeaderDeclRefusal> {
     let unreadable = |reason: String| HeaderDeclRefusal::UnreadableHeader {
         header: header_reference.to_owned(),
@@ -835,6 +836,26 @@ fn prepare_header_probe_context(
     let temp_file = temp_dir.join(file_name);
     std::fs::write(&temp_file, header_bytes)
         .map_err(|error| unreadable(format!("failed to write header probe file: {error}")))?;
+    for (spelling, inc_bytes) in includes {
+        if let Some(rel) = spelling
+            .strip_prefix('"')
+            .and_then(|rest| rest.strip_suffix('"'))
+            .filter(|rel| {
+                !rel.is_empty()
+                    && !rel.starts_with('/')
+                    && !rel.contains('\\')
+                    && !rel.split('/').any(|seg| seg == "..")
+            })
+        {
+            let target = temp_dir.join(rel);
+            if let Some(parent) = target.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            std::fs::write(&target, inc_bytes).map_err(|error| {
+                unreadable(format!("failed to write header include probe file: {error}"))
+            })?;
+        }
+    }
     let canonical_file = temp_file
         .canonicalize()
         .map_err(|error| unreadable(format!("header probe path does not resolve: {error}")))?;
@@ -959,6 +980,27 @@ pub fn verify_header_declarations(
     recorded_triple: &str,
     expected: &[ExpectedCFunction<'_>],
 ) -> Result<Vec<HeaderFunctionDecl>, HeaderDeclRefusal> {
+    verify_header_declarations_with_includes(
+        header_reference,
+        header_bytes,
+        &[],
+        recorded_compiler,
+        recorded_triple,
+        expected,
+    )
+}
+
+/// Like [`verify_header_declarations`], additionally materializing declared
+/// `#include` files (e.g. export-visibility macro headers) alongside an
+/// in-memory header before invoking Clang.
+pub fn verify_header_declarations_with_includes(
+    header_reference: &str,
+    header_bytes: &[u8],
+    includes: &[(&str, &[u8])],
+    recorded_compiler: &str,
+    recorded_triple: &str,
+    expected: &[ExpectedCFunction<'_>],
+) -> Result<Vec<HeaderFunctionDecl>, HeaderDeclRefusal> {
     let unreadable = |reason: String| HeaderDeclRefusal::UnreadableHeader {
         header: header_reference.to_owned(),
         reason,
@@ -974,7 +1016,7 @@ pub fn verify_header_declarations(
         )));
     }
 
-    let ctx = prepare_header_probe_context(header_reference, header_bytes)?;
+    let ctx = prepare_header_probe_context(header_reference, header_bytes, includes)?;
 
     // Pass 1: parse the header and inspect every explicit FunctionDecl in the
     // typed JSON AST.

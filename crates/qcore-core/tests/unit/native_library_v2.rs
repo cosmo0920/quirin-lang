@@ -146,9 +146,9 @@ fn every_generated_grammar_violation_refuses_by_name() {
                 "static",
                 "",
                 "lp64",
-                "unchecked fn qr_add(int32_t) -> int32_t export qr_add global in x;",
+                "unchecked fn qr_add(int32_t) -> int32_t;",
             ),
-            ManifestRefusal::UncheckedInGenerated {
+            ManifestRefusal::MissingExport {
                 symbol: "qr_add".into(),
             },
         ),
@@ -231,7 +231,7 @@ fn the_two_grammars_keep_their_own_statements() {
     );
     assert!(matches!(
         load_native_library_manifest(&with_include),
-        Err(ManifestRefusal::WrongVersionField { .. })
+        Err(ManifestRefusal::IncludeWithoutHeader { .. })
     ));
     // `llp64` and the struct spellings are a generated manifest's alone.
     assert!(matches!(

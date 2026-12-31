@@ -40,9 +40,10 @@ use qcore_core::ffi::CAbiType;
 use qcore_core::native_library::{
     AbiPremises, AllocatorCustody, ArtifactIdentity, ContractedEntry, DataModel, EntryType,
     ExportBinding, ExportFacts, LinkageKind, LinkageSection, LinkedInput, NativeLibraryManifest,
-    RuntimePremise, ThreadPosture, UnwindingPosture, load_native_library_manifest, render_manifest,
+    RuntimePremise, ThreadPosture, UncheckedEntry, UnwindingPosture, load_native_library_manifest,
+    parse_unchecked_signature, render_manifest,
 };
-use qcore_core::native_library_header::HeaderIdentity;
+use qcore_core::native_library_header::{HeaderIdentity, IncludeIdentity};
 use qcore_core::scalar_types::{PointerWidth, RecordedTarget, ScalarType};
 
 use super::artifact::{
@@ -321,6 +322,17 @@ fn data_model(
     }
 }
 
+/// Optional extras for v2 `.qrlib` generation: header `#include` bindings
+/// (for decorated headers) and explicitly contract-less (`unchecked fn`)
+/// declarations (card `W48-QRLIB-V1-RETIREMENT`).
+#[derive(Clone, Debug, Default)]
+pub struct GenerationExtras<'a> {
+    /// `(spelling, reference, bytes)` for each `include` statement.
+    pub includes: &'a [(&'a str, &'a str, &'a [u8])],
+    /// Unchecked entry declarations `NAME(TYPES) -> TYPE` (scalar ABI only).
+    pub unchecked: &'a [String],
+}
+
 /// Generate a manifest.
 ///
 /// `runtime` loads a Windows runtime DLL by the name an import names (it is
@@ -333,6 +345,22 @@ fn data_model(
 /// admit a manifest.
 pub fn generate(
     inputs: &GenerationInputs<'_>,
+    loader: &Loader<'_>,
+    runtime: Option<&Loader<'_>>,
+) -> Result<GeneratedManifest, GenerationRefusal> {
+    generate_with_extras(inputs, &GenerationExtras::default(), loader, runtime)
+}
+
+/// Generate a manifest with optional header `#include` bindings and
+/// explicitly contract-less (`unchecked fn`) declarations.
+///
+/// # Errors
+///
+/// A [`GenerationRefusal`] naming the first input or symbol that does not
+/// admit a manifest.
+pub fn generate_with_extras(
+    inputs: &GenerationInputs<'_>,
+    extras: &GenerationExtras<'_>,
     loader: &Loader<'_>,
     runtime: Option<&Loader<'_>>,
 ) -> Result<GeneratedManifest, GenerationRefusal> {
@@ -378,8 +406,13 @@ pub fn generate(
     for file in &artifact.files {
         token("artifact file", &file.reference)?;
     }
-    let declared = declarations(inputs.contracts)?;
+    let declared = if inputs.contracts.is_empty() && !extras.unchecked.is_empty() {
+        Vec::new()
+    } else {
+        declarations(inputs.contracts)?
+    };
     let mut contracted = BTreeMap::new();
+    let mut unchecked = BTreeMap::new();
     let mut dlls: Vec<String> = Vec::new();
     let runtime_exports = |dll: &str| -> Result<coff::PeExports, GenerationRefusal> {
         let loader = runtime.ok_or_else(|| {
@@ -483,6 +516,96 @@ pub fn generate(
             },
         );
     }
+    for spec in extras.unchecked {
+        let (symbol, parameters, result) =
+            parse_unchecked_signature(spec).map_err(|refusal| GenerationRefusal::Input {
+                field: "unchecked".into(),
+                value: format!("{spec}: {refusal}"),
+            })?;
+        if contracted.contains_key(&symbol) || unchecked.contains_key(&symbol) {
+            return Err(GenerationRefusal::Input {
+                field: "unchecked".into(),
+                value: format!("`{symbol}` is bound more than once"),
+            });
+        }
+        let object = facts.object_name(&symbol);
+        let resolved =
+            resolve(&artifact.table, &object).map_err(|refusal| GenerationRefusal::Symbol {
+                symbol: symbol.clone(),
+                refusal,
+            })?;
+        match (declared_kind, &resolved.import) {
+            (LinkageKind::Static, Some(import)) => {
+                return Err(GenerationRefusal::WrongProvenance {
+                    symbol,
+                    reason: format!(
+                        "a static link resolved it to an import from `{}`; the code is not in the archive",
+                        import.dll
+                    ),
+                });
+            }
+            (LinkageKind::Dynamic, None) if facts.format == Format::Coff => {
+                return Err(GenerationRefusal::WrongProvenance {
+                    symbol,
+                    reason:
+                        "a dynamic COFF link resolved it to code in the library, not to an import"
+                            .into(),
+                });
+            }
+            (LinkageKind::Dynamic, Some(import)) => {
+                let exports = runtime_exports(&import.dll)?;
+                let export_name = import.export_name.clone().unwrap_or_default();
+                match exports.find(&export_name) {
+                    None => {
+                        return Err(GenerationRefusal::Symbol {
+                            symbol,
+                            refusal: SymbolRefusal::NotExportedByRuntime {
+                                symbol: export_name,
+                                dll: import.dll.clone(),
+                            },
+                        });
+                    }
+                    Some(export) => {
+                        if let Some(target) = &export.forwarder {
+                            return Err(GenerationRefusal::Symbol {
+                                symbol,
+                                refusal: SymbolRefusal::Forwarder {
+                                    symbol: export_name,
+                                    dll: import.dll.clone(),
+                                    target: target.clone(),
+                                },
+                            });
+                        }
+                    }
+                }
+                if !dlls.contains(&import.dll) {
+                    dlls.push(import.dll.clone());
+                }
+            }
+            _ => {}
+        }
+        let file = token("defining file", &resolved.origin)?;
+        let export = ExportFacts {
+            symbol: object,
+            version: resolved.version.clone(),
+            binding: match resolved.binding {
+                Binding::Global => ExportBinding::Global,
+                Binding::Weak => ExportBinding::Weak,
+            },
+            ifunc: resolved.ifunc,
+            dll: resolved.import.as_ref().map(|import| import.dll.clone()),
+            file,
+        };
+        unchecked.insert(
+            symbol.clone(),
+            UncheckedEntry {
+                symbol,
+                parameters,
+                result,
+                export: Some(export),
+            },
+        );
+    }
     let mut runtime_premises = Vec::new();
     if declared_kind == LinkageKind::Dynamic {
         match facts.format {
@@ -539,6 +662,11 @@ pub fn generate(
         let bound_objects: Vec<String> = contracted
             .values()
             .filter_map(|entry| entry.export.as_ref().map(|export| export.symbol.clone()))
+            .chain(
+                unchecked
+                    .values()
+                    .filter_map(|entry| entry.export.as_ref().map(|export| export.symbol.clone())),
+            )
             .collect();
         let computed = static_external_undefined(&artifact.static_members, &bound_objects)
             .map_err(GenerationRefusal::StaticReferences)?;
@@ -551,9 +679,29 @@ pub fn generate(
         Vec::new()
     };
     let header = match inputs.header {
-        None => None,
+        None => {
+            if !extras.includes.is_empty() {
+                return Err(GenerationRefusal::Input {
+                    field: "include".into(),
+                    value: "an include binding requires a declared header".into(),
+                });
+            }
+            None
+        }
         Some((reference, bytes)) => {
             let reference = token("header", reference)?;
+            let mut include_identities = Vec::with_capacity(extras.includes.len());
+            let mut probe_includes = Vec::with_capacity(extras.includes.len());
+            for (spelling, inc_ref, inc_bytes) in extras.includes {
+                let spelling_tok = token("include spelling", spelling)?;
+                let ref_tok = token("include reference", inc_ref)?;
+                include_identities.push(IncludeIdentity {
+                    spelling: spelling_tok,
+                    reference: ref_tok,
+                    digest: format!("sha256:{}", qcore_schemas::digest::sha256_hex(inc_bytes)),
+                });
+                probe_includes.push((*spelling, *inc_bytes));
+            }
             let expected: Vec<crate::ffi_layout::ExpectedCFunction<'_>> = contracted
                 .values()
                 .map(|entry| crate::ffi_layout::ExpectedCFunction {
@@ -561,10 +709,24 @@ pub fn generate(
                     parameters: entry.parameters.iter().map(EntryType::c_spelling).collect(),
                     result: entry.result.c_spelling(),
                 })
+                .chain(
+                    unchecked
+                        .values()
+                        .map(|entry| crate::ffi_layout::ExpectedCFunction {
+                            symbol: &entry.symbol,
+                            parameters: entry
+                                .parameters
+                                .iter()
+                                .map(|ty| ty.c_spelling().to_owned())
+                                .collect(),
+                            result: entry.result.c_spelling().to_owned(),
+                        }),
+                )
                 .collect();
-            crate::ffi_layout::verify_header_declarations(
+            crate::ffi_layout::verify_header_declarations_with_includes(
                 &reference,
                 bytes,
+                &probe_includes,
                 &inputs.target.compiler,
                 &inputs.target.triple,
                 &expected,
@@ -573,7 +735,7 @@ pub fn generate(
             Some(HeaderIdentity {
                 reference,
                 digest: format!("sha256:{}", qcore_schemas::digest::sha256_hex(bytes)),
-                includes: Vec::new(),
+                includes: include_identities,
             })
         }
     };
@@ -591,7 +753,7 @@ pub fn generate(
             thread_posture: ThreadPosture::SingleCaller,
         },
         header,
-        unchecked: BTreeMap::new(),
+        unchecked,
         contracted,
         linkage: Some(LinkageSection {
             kind: declared_kind,
@@ -638,7 +800,23 @@ pub fn check_stale(
     loader: &Loader<'_>,
     runtime: Option<&Loader<'_>>,
 ) -> Result<GeneratedManifest, GenerationRefusal> {
-    let generated = generate(inputs, loader, runtime)?;
+    check_stale_with_extras(stored, inputs, &GenerationExtras::default(), loader, runtime)
+}
+
+/// Regenerate with extras and compare with a stored manifest, byte for byte.
+///
+/// # Errors
+///
+/// Every [`generate_with_extras`] refusal, or [`GenerationRefusal::Stale`]
+/// naming the first line that differs.
+pub fn check_stale_with_extras(
+    stored: &str,
+    inputs: &GenerationInputs<'_>,
+    extras: &GenerationExtras<'_>,
+    loader: &Loader<'_>,
+    runtime: Option<&Loader<'_>>,
+) -> Result<GeneratedManifest, GenerationRefusal> {
+    let generated = generate_with_extras(inputs, extras, loader, runtime)?;
     if generated.text == stored {
         return Ok(generated);
     }

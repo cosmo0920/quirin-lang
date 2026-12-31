@@ -33,7 +33,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use qcore_compiler::linkage::generate::{GenerationInputs, check_stale, generate};
+use qcore_compiler::linkage::generate::{
+    GenerationExtras, GenerationInputs, check_stale_with_extras, generate_with_extras,
+};
 use qcore_compiler::linkage::link;
 use qcore_compiler::native_library::{
     LinkageKind, NativeLibraryManifest, RuntimePremise, load_native_library_manifest,
@@ -161,6 +163,8 @@ struct Owned {
     linkage: LinkageKind,
     artifact: String,
     header: Option<(String, Vec<u8>)>,
+    includes: Vec<(String, String, Vec<u8>)>,
+    unchecked: Vec<String>,
     target: RecordedTarget,
     unwinding: String,
     allocator_custody: String,
@@ -203,9 +207,22 @@ impl Owned {
             };
             fs::read(directory.join(dll)).map_err(|error| error.to_string())
         };
+        let includes: Vec<(&str, &str, &[u8])> = self
+            .includes
+            .iter()
+            .map(|(spelling, reference, bytes)| {
+                (spelling.as_str(), reference.as_str(), bytes.as_slice())
+            })
+            .collect();
+        let extras = GenerationExtras {
+            includes: &includes,
+            unchecked: &self.unchecked,
+        };
         let result = match stored {
-            None => generate(&self.inputs(), &loader, Some(&runtime)),
-            Some(stored) => check_stale(stored, &self.inputs(), &loader, Some(&runtime)),
+            None => generate_with_extras(&self.inputs(), &extras, &loader, Some(&runtime)),
+            Some(stored) => {
+                check_stale_with_extras(stored, &self.inputs(), &extras, &loader, Some(&runtime))
+            }
         };
         result
             .map(|generated| generated.text)
@@ -218,12 +235,24 @@ fn from_flags(flags: &Flags, directory: PathBuf) -> Result<Owned, String> {
         None => None,
         Some(reference) => Some((reference.to_owned(), read(&resolve(&directory, reference))?)),
     };
+    let mut includes = Vec::new();
+    for spec in flags.all("include") {
+        let Some((spelling, reference)) = spec.split_once('=') else {
+            return Err(format!(
+                "--include `{spec}` must be spelled SPELLING=REFERENCE (e.g. `\"vis.h\"=include/vis.h`)"
+            ));
+        };
+        let bytes = read(&resolve(&directory, reference))?;
+        includes.push((spelling.to_owned(), reference.to_owned(), bytes));
+    }
     Ok(Owned {
         library: flags.required("library")?.to_owned(),
         version: flags.required("version")?.to_owned(),
         linkage: linkage(flags.required("linkage")?)?,
         artifact: flags.required("artifact")?.to_owned(),
         header,
+        includes,
+        unchecked: flags.all("unchecked").to_vec(),
         target: recorded_target(flags.required("recorded-target")?)?,
         unwinding: flags.required("unwinding")?.to_owned(),
         allocator_custody: flags.required("allocator-custody")?.to_owned(),
@@ -235,12 +264,14 @@ fn from_flags(flags: &Flags, directory: PathBuf) -> Result<Owned, String> {
     })
 }
 
-const GENERATION_FLAGS: [&str; 13] = [
+const GENERATION_FLAGS: [&str; 15] = [
     "library",
     "version",
     "linkage",
     "artifact",
     "header",
+    "include",
+    "unchecked",
     "recorded-target",
     "unwinding",
     "allocator-custody",
@@ -267,17 +298,14 @@ pub fn qrlib_command(arguments: &[String]) -> Result<(), String> {
             let text = owned.regenerate(None)?;
             fs::write(&output, &text).map_err(|error| format!("{}: {error}", output.display()))?;
             let manifest = load_native_library_manifest(&text).map_err(|e| e.to_string())?;
+            let entry_count = manifest.contracted.len() + manifest.unchecked.len();
             println!(
                 "generated {}: library `{}` ({} linkage), {} entr{}, artifact `{}` at {}",
                 output.display(),
                 manifest.identity.library,
                 owned.linkage.spelling(),
-                manifest.contracted.len(),
-                if manifest.contracted.len() == 1 {
-                    "y"
-                } else {
-                    "ies"
-                },
+                entry_count,
+                if entry_count == 1 { "y" } else { "ies" },
                 manifest.identity.artifact,
                 manifest.identity.hash
             );
@@ -330,13 +358,40 @@ fn declared_inputs(
         })?;
         contracts.insert(module.to_owned(), text.clone());
     }
+    let mut includes = Vec::new();
     let header = match &manifest.header {
         None => None,
-        Some(header) => Some((
-            header.reference.clone(),
-            read(&resolve(&directory, &header.reference))?,
-        )),
+        Some(header) => {
+            for inc in &header.includes {
+                includes.push((
+                    inc.spelling.clone(),
+                    inc.reference.clone(),
+                    read(&resolve(&directory, &inc.reference))?,
+                ));
+            }
+            Some((
+                header.reference.clone(),
+                read(&resolve(&directory, &header.reference))?,
+            ))
+        }
     };
+    let unchecked = manifest
+        .unchecked
+        .values()
+        .map(|entry| {
+            format!(
+                "{}({}) -> {}",
+                entry.symbol,
+                entry
+                    .parameters
+                    .iter()
+                    .map(|ty| ty.c_spelling())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                entry.result.c_spelling()
+            )
+        })
+        .collect();
     let os_build = linkage.runtime.iter().find_map(|premise| match premise {
         RuntimePremise::Dll { os_build, .. } => Some(os_build.clone()),
         _ => None,
@@ -347,6 +402,8 @@ fn declared_inputs(
         linkage: linkage.kind,
         artifact: manifest.identity.artifact.clone(),
         header,
+        includes,
+        unchecked,
         target: target.clone(),
         unwinding: "abort".into(),
         allocator_custody: "closed".into(),

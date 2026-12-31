@@ -132,7 +132,7 @@ fn a_manifested_waiver_names_the_artifact_it_was_waived_from() {
         module.execution_profile,
         SourceExecutionProfile::ExternCallsV1
     );
-    let hash = "sha256:9f2c4a1e7b3d05860f14ca9e2d7b58311c06ae4f9d2b7c8e5a0341f6d9b8c72e";
+    let hash = "sha256:cd247d0adb1340580d431c11a85cc632cfb1a04adb22f94f39d0ea045706557e";
     assert_eq!(
         manifest_premises(&module),
         vec![
@@ -227,8 +227,8 @@ fn without_a_manifest_every_byte_of_the_wave_18_route_is_unchanged() {
 #[test]
 fn a_manifest_that_names_other_symbols_changes_nothing() {
     let unrelated = manifest_with(
-        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t;",
-        "unchecked fn k_somewhere_else(int32_t) -> int32_t;",
+        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
+        "unchecked fn k_somewhere_else(int32_t) -> int32_t export k_somewhere_else global in libqcore_unchecked_demo.a(unchecked_api.o);",
     );
     let unrelated = unrelated
         .lines()
@@ -308,14 +308,14 @@ fn the_emitted_c_and_the_checked_evidence_are_unchanged_by_the_manifest() {
 fn a_manifest_signature_the_declaration_contradicts_refuses() {
     for replacement in [
         // A different result type.
-        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int64_t;",
+        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int64_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
         // A different parameter type.
-        "unchecked fn k_unchecked_add(int32_t, uint32_t) -> int32_t;",
+        "unchecked fn k_unchecked_add(int32_t, uint32_t) -> int32_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
         // A different arity.
-        "unchecked fn k_unchecked_add(int32_t) -> int32_t;",
+        "unchecked fn k_unchecked_add(int32_t) -> int32_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
     ] {
         let edited = manifest_with(
-            "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t;",
+            "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
             replacement,
         );
         assert_eq!(
@@ -334,8 +334,8 @@ fn a_disagreement_refuses_rather_than_withdrawing_to_the_weaker_premise() {
     // premise that says less about the artifact. There is therefore no
     // accepted-with-bare-premise outcome to find.
     let edited = manifest_with(
-        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t;",
-        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int64_t;",
+        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
+        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int64_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
     );
     let refused = compile_with(ROUND_TRIP, selection(&[(MANIFEST_PATH, edited)]));
     assert!(refused.is_err());
@@ -359,8 +359,8 @@ fn a_manifest_cannot_buy_a_pointer() {
     // And the manifest could not have declared one either: a contract-less
     // entry with a pointer rejects the whole manifest at load.
     let pointer_entry = manifest_with(
-        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t;",
-        "unchecked fn k_unchecked_add(const uint8_t *, int32_t) -> int32_t;",
+        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
+        "unchecked fn k_unchecked_add(const uint8_t *, int32_t) -> int32_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
     );
     assert_eq!(
         codes(ROUND_TRIP, selection(&[(MANIFEST_PATH, pointer_entry)])),
@@ -390,8 +390,8 @@ fn a_manifest_that_does_not_load_refuses_rather_than_being_ignored() {
             "unchecked fn k_unchecked_add",
             "contract fn k_unchecked_add",
         ),
-        manifest_with("native_library manifest v1;", ""),
-        MANIFEST.replace("hash sha256:9f2c", "hash sha256:zzzz"),
+        manifest_with("native_library manifest v2;", ""),
+        MANIFEST.replace("hash sha256:cd24", "hash sha256:zzzz"),
     ] {
         assert_eq!(
             codes(ROUND_TRIP, selection(&[(MANIFEST_PATH, broken)])),
@@ -439,8 +439,8 @@ fn a_contract_may_not_be_asserted_about_a_manifest_declared_contract_less_symbol
     // are compared, and the refusing direction wins.
     let contracted = CONTRACTED_ROUND_TRIP;
     let manifest = manifest_with(
-        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t;",
-        "unchecked fn qcore_extern_sum(uintptr_t) -> int32_t;",
+        "unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t export k_unchecked_add global in libqcore_unchecked_demo.a(unchecked_api.o);",
+        "unchecked fn qcore_extern_sum(uintptr_t) -> int32_t export qcore_extern_sum global in libqcore_unchecked_demo.a(unchecked_api.o);",
     );
     let refused = compile_files(
         &[SourceFile::new("contracted.qcore", contracted)],
@@ -553,4 +553,36 @@ fn a_contracted_callee_never_names_an_artifact() {
     )
     .unwrap();
     assert!(manifest_premises(&module).is_empty());
+}
+
+#[test]
+fn a_hand_written_v1_manifest_refuses_at_q065_on_the_waived_extern_route() {
+    // Card `W48-QRLIB-V1-RETIREMENT`: hand-written v1 manifests are retired on
+    // every route, refusing fail-closed with `Q065`.
+    let v1 = "native_library manifest v1;\n\
+              library qcore_unchecked_demo;\n\
+              version 0.1.0;\n\
+              artifact libqcore_unchecked_demo.a;\n\
+              hash sha256:9f2c4a1e7b3d05860f14ca9e2d7b58311c06ae4f9d2b7c8e5a0341f6d9b8c72e;\n\
+              data_model lp64;\n\
+              unwinding abort;\n\
+              allocator_custody closed;\n\
+              thread_posture single_caller;\n\
+              unchecked fn k_unchecked_add(int32_t, int32_t) -> int32_t;\n\
+              unchecked fn k_unchecked_side_effect(uint32_t) -> void;\n\
+              unchecked fn k_unchecked_measure(uint64_t) -> uint64_t;\n";
+    let diagnostics = compile_with(ROUND_TRIP, selection(&[("hand_v1.qrlib", v1.to_owned())]))
+        .expect_err("a hand-written v1 manifest must refuse on the waived extern route");
+    assert_eq!(
+        diagnostics
+            .iter()
+            .map(|d| d.code.as_str())
+            .collect::<Vec<_>>(),
+        ["Q065"]
+    );
+    assert!(
+        diagnostics[0].message.contains("hand-written v1 manifest"),
+        "{}",
+        diagnostics[0].message
+    );
 }

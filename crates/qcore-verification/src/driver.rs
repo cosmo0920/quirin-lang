@@ -5401,7 +5401,7 @@ fn load_native_libraries(
             )]
         })?;
     }
-    NativeLibraries::load(sources).map_err(|refusal| {
+    let libraries = NativeLibraries::load(sources).map_err(|refusal| {
         let code = match refusal {
             SelectionRefusal::Manifest { .. } => "Q039",
             SelectionRefusal::SymbolBoundTwice { .. } => "Q040",
@@ -5413,7 +5413,22 @@ fn load_native_libraries(
             format!("the selected native-library manifests do not load: {refusal}"),
             ranges,
         )]
-    })
+    })?;
+    // Card `W48-QRLIB-V1-RETIREMENT`: hand-written v1 `.qrlib` manifests are
+    // retired on every route. Only generated (`native_library manifest v2`)
+    // manifests are admitted; any v1 manifest refuses fail-closed with `Q065`.
+    if let Some(module) = libraries.first_v1_module() {
+        return Err(vec![map_raw_diagnostic(
+            "Q065",
+            SemanticPass::NativeLibrary,
+            span,
+            format!(
+                "`{module}` is a hand-written v1 manifest; only generated (`native_library manifest v2`) manifests are admitted"
+            ),
+            ranges,
+        )]);
+    }
+    Ok(libraries)
 }
 
 /// Card `NATIVE-LIBRARY-HEADER`. Check every selected manifest's exported-header

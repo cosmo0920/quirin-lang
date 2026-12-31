@@ -54,7 +54,7 @@ const L1_MANIFEST: &str = include_str!("fixtures/native_library/unchecked_demo.q
 /// it. Spelled here so a test that asserts the premise names the build fails if
 /// either the manifest or the resolution moves.
 const LIBRARY: &str = "qcore_buffer_demo";
-const HASH: &str = "sha256:4d1f8a03be27c5901e6ab4772d05f3c81a9e6b40d7cc2318f5be0947aa6132ed";
+const HASH: &str = "sha256:5c21dcc9e2d6a82cfaa4e343e5ccbf6d11d190d7b77b88d256888b5217660250";
 const L1_LIBRARY: &str = "qcore_unchecked_demo";
 
 fn map(entries: &[(&str, &str)]) -> Option<BTreeMap<String, String>> {
@@ -312,7 +312,7 @@ fn two_manifests_declaring_one_library_name_make_the_binding_ambiguous() {
     // would make the premise depend on the order the builder listed manifests.
     let twin = MANIFEST.replace(
         "contract fn qcore_extern_alloc",
-        "unchecked fn qcore_twin_scalar(int32_t) -> int32_t;\n# contract fn qcore_extern_alloc",
+        "unchecked fn qcore_twin_scalar(int32_t) -> int32_t export qcore_twin_scalar global in libqcore_buffer_demo.a(twin.o);\n# contract fn qcore_extern_alloc",
     );
     let twin = twin
         .replace(
@@ -535,4 +535,58 @@ fn library_remains_an_ordinary_identifier_outside_the_binding_position() {
     // declaration position, where it was a parse error before this card.
     let source = "fn library() -> unit effects { } {\n    return;\n}\n\nfn main() -> unit effects { } {\n    library();\n    return;\n}\n";
     compile(source, None, None).expect("`library` is an ordinary function name");
+}
+
+#[test]
+fn a_hand_written_v1_manifest_refuses_at_q065_on_source_binding_and_composed_routes() {
+    // Card `W48-QRLIB-V1-RETIREMENT`: a hand-written v1 manifest refuses with
+    // `Q065` both when bound via `extern library` on a plain module and on the
+    // composed extern + std.io route.
+    let v1 = "native_library manifest v1;\n\
+              library qcore_buffer_demo;\n\
+              version 0.2.0;\n\
+              artifact libqcore_buffer_demo.a;\n\
+              hash sha256:4d1f8a03be27c5901e6ab4772d05f3c81a9e6b40d7cc2318f5be0947aa6132ed;\n\
+              data_model lp64;\n\
+              unwinding abort;\n\
+              allocator_custody closed;\n\
+              thread_posture single_caller;\n\
+              contract fn qcore_extern_alloc(uintptr_t) -> uint8_t * from fixtures/native_library/contracts/buffer_lib.qv;\n\
+              contract fn qcore_extern_fill(uint8_t *, uint32_t) -> void from fixtures/native_library/contracts/buffer_lib.qv;\n\
+              contract fn qcore_extern_sum(const uint8_t *, uint32_t) -> int32_t from fixtures/native_library/contracts/buffer_lib.qv;\n\
+              contract fn qcore_extern_release(uint8_t *) -> void from fixtures/native_library/contracts/buffer_lib.qv;\n";
+    let plain_bound =
+        "extern library qcore_buffer_demo;\nfn main() -> unit effects { } {\n    return;\n}\n";
+    let plain_diags = compile(plain_bound, None, map(&[("hand_v1.qrlib", v1)]))
+        .expect_err("a v1 manifest bound via `extern library` must refuse");
+    assert_eq!(
+        plain_diags
+            .iter()
+            .map(|d| d.code.as_str())
+            .collect::<Vec<_>>(),
+        ["Q065"]
+    );
+    assert!(
+        plain_diags[0].message.contains("hand-written v1 manifest"),
+        "{}",
+        plain_diags[0].message
+    );
+
+    let composed_io = include_str!("../../examples/unsafe-linkage/unchecked_calls.qr");
+    let composed_diags = compile(composed_io, None, map(&[("hand_v1.qrlib", v1)]))
+        .expect_err("a v1 manifest on the composed extern + std.io route must refuse");
+    assert_eq!(
+        composed_diags
+            .iter()
+            .map(|d| d.code.as_str())
+            .collect::<Vec<_>>(),
+        ["Q065"]
+    );
+    assert!(
+        composed_diags[0]
+            .message
+            .contains("hand-written v1 manifest"),
+        "{}",
+        composed_diags[0].message
+    );
 }

@@ -147,7 +147,7 @@ fn a_contracted_pointer_symbol_resolves_through_the_manifest() {
         })
         .collect::<Vec<_>>();
     named.sort();
-    let hash = "sha256:4d1f8a03be27c5901e6ab4772d05f3c81a9e6b40d7cc2318f5be0947aa6132ed";
+    let hash = "sha256:5c21dcc9e2d6a82cfaa4e343e5ccbf6d11d190d7b77b88d256888b5217660250";
     assert_eq!(
         named,
         [
@@ -311,7 +311,7 @@ fn a_slice_that_can_acquire_and_never_discharge_rejects() {
         .filter(|line| !line.starts_with("contract fn "))
         .collect::<Vec<_>>()
         .join("\n")
-        + "\ncontract fn k_alloc(uintptr_t) -> uint8_t * from lib.qcore;\n";
+        + "\ncontract fn k_alloc(uintptr_t) -> uint8_t * from lib.qcore export k_alloc global in libqcore_buffer_demo.a(buffer_api.o);\n";
     assert_eq!(
         codes(
             source,
@@ -438,7 +438,7 @@ fn a_symbol_the_manifest_binds_to_a_contract_may_not_be_waived() {
         .filter(|line| !line.starts_with("contract fn "))
         .collect::<Vec<_>>()
         .join("\n")
-        + "\ncontract fn k_scale(int32_t, int32_t) -> int32_t from lib.qcore;\n";
+        + "\ncontract fn k_scale(int32_t, int32_t) -> int32_t from lib.qcore export k_scale global in libqcore_buffer_demo.a(buffer_api.o);\n";
     assert_eq!(
         codes(
             waiver,
@@ -511,5 +511,42 @@ fn the_level_one_route_is_unchanged_beside_the_new_one() {
     assert_eq!(
         kinds, 4,
         "only the four contracted symbols this program calls are named"
+    );
+}
+
+#[test]
+fn a_hand_written_v1_manifest_refuses_at_q065_on_the_contracted_extern_route() {
+    // Card `W48-QRLIB-V1-RETIREMENT`: hand-written v1 manifests are retired on
+    // every extern route, refusing fail-closed with `Q065`.
+    let v1 = "native_library manifest v1;\n\
+              library qcore_buffer_demo;\n\
+              version 0.2.0;\n\
+              artifact libqcore_buffer_demo.a;\n\
+              hash sha256:4d1f8a03be27c5901e6ab4772d05f3c81a9e6b40d7cc2318f5be0947aa6132ed;\n\
+              data_model lp64;\n\
+              unwinding abort;\n\
+              allocator_custody closed;\n\
+              thread_posture single_caller;\n\
+              contract fn qcore_extern_alloc(uintptr_t) -> uint8_t * from fixtures/native_library/contracts/buffer_lib.qv;\n\
+              contract fn qcore_extern_fill(uint8_t *, uint32_t) -> void from fixtures/native_library/contracts/buffer_lib.qv;\n\
+              contract fn qcore_extern_sum(const uint8_t *, uint32_t) -> int32_t from fixtures/native_library/contracts/buffer_lib.qv;\n\
+              contract fn qcore_extern_release(uint8_t *) -> void from fixtures/native_library/contracts/buffer_lib.qv;\n";
+    let diagnostics = compile(
+        ROUND_TRIP,
+        slice_selection(),
+        manifests(&[("hand_v1.qrlib", v1.to_owned())]),
+    )
+    .expect_err("a hand-written v1 manifest must refuse on the contracted extern route");
+    assert_eq!(
+        diagnostics
+            .iter()
+            .map(|d| d.code.as_str())
+            .collect::<Vec<_>>(),
+        ["Q065"]
+    );
+    assert!(
+        diagnostics[0].message.contains("hand-written v1 manifest"),
+        "{}",
+        diagnostics[0].message
     );
 }
