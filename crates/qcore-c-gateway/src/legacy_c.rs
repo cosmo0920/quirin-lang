@@ -691,6 +691,11 @@ pub(crate) mod checked_spec;
 #[path = "legacy_scalar_return_value.rs"]
 mod scalar_return_value;
 
+// Card K7-CALL-IN-SUBSCRIPT-INDEX: a single scalar-result identity call inside
+// a subscript index in a scalar `return`.
+#[path = "legacy_call_in_subscript_index.rs"]
+mod call_in_subscript_index_route;
+
 // FQ-18 (follow-up AG3-ERRNO-RETURN): an external zero-argument scalar
 // accessor's dereference as a whole scalar `return` value (rule 10u).
 #[path = "legacy_scalar_accessor_return.rs"]
@@ -8180,6 +8185,22 @@ impl Parser<'_> {
                         statement: &statement,
                     })
                     .unwrap_or(statement);
+                // Card K7-CALL-IN-SUBSCRIPT-INDEX: asked last, only for a
+                // return every older route and fallback refused.
+                let lowered = if return_refused(&lowered) {
+                    let before = self.probe_state();
+                    let subscript_call = self.call_in_subscript_index_return(&expression, line);
+                    self.unless_a_hidden_place(
+                        "call_in_subscript_index_return",
+                        &expression,
+                        line,
+                        &before,
+                        subscript_call,
+                    )
+                    .unwrap_or(lowered)
+                } else {
+                    lowered
+                };
                 // Card GAPO-RETURN-CORRECTNESS (rule 15z), parity runs only:
                 // the statement-only rules this return's lowering would need.
                 self.record_return_route_gaps(&expression, line, &lowered);

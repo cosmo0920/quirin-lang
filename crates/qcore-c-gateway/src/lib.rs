@@ -117,6 +117,10 @@ pub mod link_call_type;
 // acceptance and the typed per-formal substitution; the G hooks are in
 // `legacy_call_instantiation.rs`.
 mod call_instantiation;
+// Card K7-CALL-IN-SUBSCRIPT-INDEX: single scalar-result call inside a
+// subscript index in a scalar `return`; the G hook is in
+// `legacy_call_in_subscript_index.rs`.
+mod call_in_subscript_index;
 mod scalar_accessor_condition;
 mod scalar_accessor_return;
 mod scalar_read_identity;
