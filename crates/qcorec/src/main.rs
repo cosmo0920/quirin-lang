@@ -188,9 +188,12 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
                 .map_err(|error| format!("{}: {error}", path.display()))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    // The CLI selects no extern contract environment. A source file that calls
-    // a declared extern function is therefore refused at `Q023` through this
-    // entry point; a selection flag is a named follow-on, not a default.
+    // By default the CLI selects no extern contract environment, so a source
+    // file that calls a declared extern function without `--contracts` is
+    // refused at `Q023` (fail-closed, no default environment). Passing one or
+    // more `--contracts FILE.qv` flags loads the selected contract modules via
+    // `qrlib::contracts`, identically to `quirin build --contracts`
+    // (card `W48-QRLIB-CLI-CONTRACTS`).
     //
     // It *does* select native-library manifests, one per `--native-library`
     // (card `UNSAFE-LINKAGE-ARTIFACT`). Selecting none is the default and keeps
