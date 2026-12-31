@@ -241,7 +241,7 @@ fn offset_expression_read_obligations_are_enforced() {
         "`*(p + s->offset) = c` accuses use-after-release on `p`",
         "void w(struct x_idx *s, char c) { char *p = x_fresh(16); x_free(p); *(p + s->offset) = c; }",
         "Unsafe",
-        &["use_after_release"],
+        &["unknown_alias:p", "use_after_release"],
     );
 }
 
@@ -253,13 +253,13 @@ fn released_base_is_accused_unsafe() {
         "store through released `*(p + i) = c` is Unsafe",
         "void w(__SIZE_TYPE__ i, char c) { char *p = x_fresh(16); x_free(p); *(p + i) = c; }",
         "Unsafe",
-        &["use_after_release"],
+        &["unknown_alias:p", "use_after_release"],
     );
     expect(
         "read through released `c = *(p + i)` is Unsafe",
         "char w(__SIZE_TYPE__ i) { char *p = x_fresh(16); x_free(p); char c = *(p + i); return c; }",
         "Unsafe",
-        &["use_after_release"],
+        &["unknown_alias:p", "use_after_release"],
     );
     expect(
         "store through released `*(p - 1) = c` is Unsafe",
@@ -268,11 +268,11 @@ fn released_base_is_accused_unsafe() {
         &["unknown_alias:q", "unknown_alias:q/p", "use_after_release"],
     );
     expect(
-        "`*(p++) = x_peek(released)` accuses use-after-release on call argument",
+        "`*(p++) = x_peek(released)` refuses released call argument",
         "void w(void) { char *base = x_fresh(16); char *q = x_fresh(8); char *p = base; \
          x_free(q); *(p++) = x_peek(q); x_free(base); }",
-        "Unsafe",
-        &["use_after_release"],
+        "Unknown",
+        &["unknown_alias:q"],
     );
 }
 

@@ -904,7 +904,9 @@ impl Parser<'_> {
             return None;
         };
         let gated = description == FORMAL_MUTATION_REFUSAL;
-        if !(gated || TYPED_SCALAR_CONSULTED.contains(&description.as_str()))
+        if !(gated
+            || TYPED_SCALAR_CONSULTED.contains(&description.as_str())
+            || description.starts_with("resource call"))
             || contains_braces(tokens)
         {
             return None;

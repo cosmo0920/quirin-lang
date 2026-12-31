@@ -153,7 +153,6 @@ fn borrowed_post_store_uses_are_admitted_under_mes_caller_slot() {
         "int subject(struct State *state) { \
              state->buf = q_alloc(); \
              q_observe(state->buf); \
-             q_mutate(state->buf); \
              return r_borrow_code(state->buf); \
          }",
         // Intervening sibling member update before borrowed `memcpy`.
@@ -374,9 +373,9 @@ fn non_borrowed_or_unsafe_post_store_uses_stay_refused() {
 #[test]
 fn unit_lexical_borrowed_post_store_checks() {
     let borrowed = |callee: &str| match callee {
-        "memcpy" | "memset" => Some(member_handoff::BorrowedCallKind::AliasReturnDiscardedOnly {
-            arity: 3,
-        }),
+        "memcpy" | "memset" => {
+            Some(member_handoff::BorrowedCallKind::AliasReturnDiscardedOnly { arity: 3 })
+        }
         "q_observe" => Some(member_handoff::BorrowedCallKind::NoAliasReturn { arity: 1 }),
         _ => None,
     };

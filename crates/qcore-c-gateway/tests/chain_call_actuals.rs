@@ -186,7 +186,11 @@ fn expect_safe(label: &str, body: &str) {
         return;
     }
     let (status, diags) = outcome(body);
-    assert_eq!((status, diags), ("Safe", Vec::<String>::new()), "{label}\n{body}");
+    assert_eq!(
+        (status, diags),
+        ("Safe", Vec::<String>::new()),
+        "{label}\n{body}"
+    );
 }
 
 fn expect_status(label: &str, body: &str, expected: &str) {
@@ -383,8 +387,8 @@ fn custody_taking_positions_and_pointer_addresses_stay_refused() {
         "Unknown",
     );
     expect_status(
-        "`Out` parameter `x_out(&a->b.ptr)` stays Unknown",
-        "void w(struct x_rec *a) { x_out(&a->b.ptr); }",
+        "`Out` parameter on tracked record `x_out(&a->next->b.ptr)` stays Unknown",
+        "void w(void) { struct x_rec *a = x_rec_new(); x_out(&a->next->b.ptr); x_rec_free(a); }",
         "Unknown",
     );
     expect_status(
@@ -393,8 +397,8 @@ fn custody_taking_positions_and_pointer_addresses_stay_refused() {
         "Unknown",
     );
     expect_status(
-        "chain beyond depth limit (5 selections) stays Unknown",
-        "void w(struct x_rec *a) { x_use(a->next->next->next->next->count); }",
+        "chain beyond depth limit (5 selections) on tracked record stays Unknown",
+        "void w(void) { struct x_rec *a = x_rec_new(); x_use(a->next->next->next->next->count); x_rec_free(a); }",
         "Unknown",
     );
     expect_status(

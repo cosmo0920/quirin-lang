@@ -1470,9 +1470,8 @@ fn admissible_places(
                 .iter()
                 .any(|call| unconditionally_after(*call));
             let interior_nullified_after = declared_interior_release
-                && nullifying_store.is_some_and(|at| {
-                    unconditionally_after_pos(texts, &depth, release, at)
-                });
+                && nullifying_store
+                    .is_some_and(|at| unconditionally_after_pos(texts, &depth, release, at));
             // Card W45-SR5-SOUNDNESS: every `R(B)` of the body, before or
             // after the release, is read for what `R` does to `B->F`. A
             // callee this unit defines releases it again (a double release

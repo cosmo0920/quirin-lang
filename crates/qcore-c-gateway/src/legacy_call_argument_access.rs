@@ -2174,16 +2174,12 @@ impl Parser<'_> {
         {
             return None;
         }
-        let equal = super::top_level_simple_assignment(&texts)?;
+        let equal = super::classify::top_level_simple_assignment(&texts)?;
         let lhs_unparenthesised = unparenthesise_names(&texts[..equal], &self.typed_types);
         let lhs = strip_parentheses(&lhs_unparenthesised);
-        let parsed = crate::indirect_chain_access::parse_chain(
-            lhs,
-            0,
-            &self.typed_model,
-            &self.typed_types,
-        )
-        .ok()?;
+        let parsed =
+            crate::indirect_chain_access::parse_chain(lhs, 0, &self.typed_model, &self.typed_types)
+                .ok()?;
         let destination_is_scalar_chain = parsed.end == lhs.len()
             && parsed.member_kind == crate::indirect_chain_access::MemberKind::Scalar;
         if !destination_is_scalar_chain {
@@ -2212,9 +2208,8 @@ impl Parser<'_> {
                 .map(|summary| &summary.contract)
         });
         let contracted_non_withheld = contract.is_some() && withheld.is_none();
-        let return_none = contract.is_some_and(|c| {
-            c.result == qcore_schemas::contract::ResourceReturnMode::None
-        });
+        let return_none =
+            contract.is_some_and(|c| c.result == qcore_schemas::contract::ResourceReturnMode::None);
         if !admits_chain_scalar_destination(
             contracted_non_withheld,
             return_none,

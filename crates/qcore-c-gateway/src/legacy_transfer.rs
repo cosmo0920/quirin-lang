@@ -6874,14 +6874,17 @@ pub(super) fn transfer_base(
                     .get(site)
                     .is_some_and(|status| status & RELEASED != 0)
             })
-        }) || state.multi_parent_borrows.get(source).is_some_and(|binding| {
-            binding.parent_sites.iter().any(|site| {
-                state
-                    .resources
-                    .get(site)
-                    .is_some_and(|status| status & RELEASED != 0)
-            })
-        });
+        }) || state
+            .multi_parent_borrows
+            .get(source)
+            .is_some_and(|binding| {
+                binding.parent_sites.iter().any(|site| {
+                    state
+                        .resources
+                        .get(site)
+                        .is_some_and(|status| status & RELEASED != 0)
+                })
+            });
         if source_released {
             diagnostics.insert(LegacyDiagnostic {
                 function: function.to_owned(),

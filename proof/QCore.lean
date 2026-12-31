@@ -118,6 +118,7 @@ import QCore.CellProtocolReleaseWindowFrames
 import QCore.CellResultSet
 import QCore.CertificateScope
 import QCore.CflAtomicEffects
+import QCore.ChainCallActuals
 import QCore.ChainNestedAggregate
 import QCore.ChainSubscript
 import QCore.ChainedAccess
@@ -154,10 +155,12 @@ import QCore.ComposeEventLines
 import QCore.ComposedStdIo
 import QCore.ComposedTasks
 import QCore.CompositionAdmission
+import QCore.ComputedPointerAccess
 import QCore.Concurrency
 import QCore.ConcurrencyPrelude
 import QCore.ConditionAcquisition
 import QCore.ConditionCallDesugar
+import QCore.ConditionCallIndirectArg
 import QCore.ConditionLeafReads
 import QCore.ConditionalGroupDepth
 import QCore.ConditionalRelease
@@ -460,6 +463,7 @@ import QCore.MemberDefinitionIdentity
 import QCore.MemberEffectSummary
 import QCore.MemberFormalType
 import QCore.MemberHandoff
+import QCore.MemberHandoffBorrowedUseAfter
 import QCore.MemberMoveOut
 import QCore.MemberNonCUnits
 import QCore.MemberPathDirectCall
@@ -471,6 +475,7 @@ import QCore.MemberPrepassSourceLocation
 import QCore.MemberRelease
 import QCore.MemberReleaseCallee
 import QCore.MemberReleaseChains
+import QCore.MemberReleasePremises
 import QCore.MemberReleaseTypedMember
 import QCore.MemberReleaseUntypedBase
 import QCore.MemberSlotOutParam
@@ -621,6 +626,7 @@ import QCore.PointerPlaceLink
 import QCore.PointerPlaceSummary
 import QCore.PointerQualifierReader
 import QCore.PointerReturnReadOnlyCallee
+import QCore.PointerStepComputedOffset
 import QCore.PointerStore
 import QCore.PointerStoreDerived
 import QCore.PointerStoreSelfOrNeutral
@@ -754,6 +760,7 @@ import QCore.ReturnFamilyUntrackedConditionalAccess
 import QCore.ReturnFamilyUntrackedDerefCast
 import QCore.ReturnFamilyUntrackedMemberCast
 import QCore.ReturnFamilyUntrackedReversedSubscript
+import QCore.ReturnPointerResultReads
 import QCore.ReturnPositionContractRoute
 import QCore.ReturnPositionEscape
 import QCore.ReturnRefusedCallLowering
@@ -867,6 +874,7 @@ import QCore.StringConcat
 import QCore.StringSliceIo
 import QCore.StructFieldArenaReturn
 import QCore.SubObjectStore
+import QCore.SubObjectStoreChain
 import QCore.SubcommandCertificateRoute
 import QCore.SubcommandHostReportScope
 import QCore.SubcommandPlugins

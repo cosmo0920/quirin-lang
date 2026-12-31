@@ -752,12 +752,7 @@ pub enum BorrowedCallKind {
 
 /// The index of the token opening the `close_tok` at `close`.
 #[must_use]
-pub fn matching_open(
-    texts: &[&str],
-    close: usize,
-    open: &str,
-    close_tok: &str,
-) -> Option<usize> {
+pub fn matching_open(texts: &[&str], close: usize, open: &str, close_tok: &str) -> Option<usize> {
     let mut depth = 0usize;
     for index in (0..=close).rev() {
         let text = texts[index];
@@ -805,9 +800,9 @@ fn is_discarded_call_statement(body: &[&str], callee_idx: usize, close_paren: us
 /// (e.g. `void *`, `const void *`, `char *`, `struct S *`).
 fn is_pointer_cast_tokens(tokens: &[&str]) -> bool {
     tokens.last() == Some(&"*")
-        && tokens.iter().all(|t| {
-            *t == "*" || t.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
-        })
+        && tokens
+            .iter()
+            .all(|t| *t == "*" || t.chars().all(|c| c == '_' || c.is_ascii_alphanumeric()))
 }
 
 /// Whether the post-store place occurrence `body[start..end]` (`base->place`)
@@ -829,7 +824,13 @@ where
     let mut left = start;
     let mut right = end;
     loop {
-        if left > 0 && body[left - 1] == "(" && body.get(right) == Some(&")") {
+        if left > 0
+            && body[left - 1] == "("
+            && body.get(right) == Some(&")")
+            && !(left >= 2
+                && crate::typed_field_access::is_name(body[left - 2])
+                && !KEYWORDS.contains(&body[left - 2]))
+        {
             left -= 1;
             right += 1;
             continue;
@@ -1090,8 +1091,7 @@ pub fn indirect_after_excluding(
                 }
                 // Reject indirect calls through a member of `base` after the store
                 // (`base->cb(...)`), since `calls_after` skips `->`-prefixed names.
-                member_path(body, index)
-                    .is_some_and(|(_, end)| body.get(end) == Some(&"("))
+                member_path(body, index).is_some_and(|(_, end)| body.get(end) == Some(&"("))
             }
             "[" => true,
             "*" => matches!(

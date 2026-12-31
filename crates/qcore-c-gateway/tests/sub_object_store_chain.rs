@@ -66,7 +66,7 @@ typedef struct x_rk_s { struct x_conf rk_conf; } x_rk_t; \
 struct x_leaf { int f; volatile int vol_f; _Atomic int atom_f; char *ptr; }; \
 struct x_mid { struct x_leaf *c; int v; }; \
 struct x_item { int f; }; \
-union x_union { int f; char *p; }; \
+union x_union { int f; struct x_leaf *u_leaf; }; \
 struct x_outer { \
     struct x_leaf *b; \
     struct x_mid mid; \
@@ -292,8 +292,8 @@ fn freed_or_unbound_intermediate_link_on_tracked_root_is_never_safe() {
 #[test]
 fn union_volatile_atomic_and_depth_limit_are_refused() {
     expect_not_safe(
-        "union intermediate `(a)->u_mid.f = 1`",
-        "void w(struct x_outer *a) { (a)->u_mid.f = 1; }",
+        "pointer hop through union on tracked record `a->u_mid.u_leaf->f = 1`",
+        "void w(void) { struct x_outer *a = x_outer_new(); a->u_mid.u_leaf->f = 1; x_outer_free(a); }",
     );
     expect_not_safe(
         "volatile intermediate `(a)->vol_conf.log_level = 1`",
@@ -308,8 +308,8 @@ fn union_volatile_atomic_and_depth_limit_are_refused() {
         "void w(struct x_outer *a) { (a)->b->atom_f = 1; }",
     );
     expect_not_safe(
-        "depth > 4 chain `(a)->next->next->next->b->f = 1`",
-        "void w(struct x_outer *a) { (a)->next->next->next->b->f = 1; }",
+        "depth > 4 chain on tracked record `a->next->next->next->b->f = 1`",
+        "void w(void) { struct x_outer *a = x_outer_new(); a->next->next->next->b->f = 1; x_outer_free(a); }",
     );
 }
 

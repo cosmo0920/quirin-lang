@@ -68,7 +68,7 @@ char *x_fresh(__SIZE_TYPE__ n); \
 void x_free(void *p); \
 __SIZE_TYPE__ x_len(const char *s); \
 __SIZE_TYPE__ x_measure(const void *ctx, __SIZE_TYPE__ limit); \
-struct x_hdr { __SIZE_TYPE__ len; int count; }; \
+struct x_hdr { __SIZE_TYPE__ len; int count; const char *buf; }; \
 struct x_hdr *x_hdr_fresh(void); \
 struct x_hdr *x_hdr_alloc(void); \
 void x_hdr_free(struct x_hdr *h); \
@@ -256,7 +256,10 @@ fn uncontracted_call_in_offset_stays_refused() {
          char *end = &buf[x_unknown_len(s)]; x_free(buf); }",
     ] {
         let (status, keys) = outcome(body);
-        assert_eq!(status, "Unknown", "uncontracted call must refuse: {body}\n{keys:?}");
+        assert_eq!(
+            status, "Unknown",
+            "uncontracted call must refuse: {body}\n{keys:?}"
+        );
     }
 }
 
@@ -291,7 +294,10 @@ fn released_base_in_offset_is_accused_never_safe() {
         "void w(void) { char *buf = x_fresh(64); struct x_hdr *hdr = x_hdr_fresh(); \
          char *p = buf; x_hdr_free(hdr); p += hdr->len; x_free(buf); }",
     );
-    assert_eq!(status, "Unsafe", "released hdr->len must be Unsafe: {keys:?}");
+    assert_eq!(
+        status, "Unsafe",
+        "released hdr->len must be Unsafe: {keys:?}"
+    );
     assert!(
         keys.iter().any(|k| k == "use_after_release"),
         "expected use_after_release, got {keys:?}"
@@ -302,7 +308,10 @@ fn released_base_in_offset_is_accused_never_safe() {
         "void w(void) { char *buf = x_fresh(64); char *s = x_fresh(16); \
          char *p = buf; x_free(s); p += x_len(s); x_free(buf); }",
     );
-    assert_ne!(status, "Safe", "released s in x_len(s) must never be Safe: {keys:?}");
+    assert_ne!(
+        status, "Safe",
+        "released s in x_len(s) must never be Safe: {keys:?}"
+    );
 }
 
 #[test]
@@ -315,14 +324,20 @@ fn unchecked_null_base_in_offset_is_never_safe() {
         "void w(void) { char *buf = x_fresh(64); struct x_hdr *hdr = x_hdr_alloc(); \
          char *p = buf; p += hdr->len; if (hdr) { x_hdr_free(hdr); } x_free(buf); }",
     );
-    assert_ne!(status, "Safe", "unchecked NULL hdr->len must never be Safe: {keys:?}");
-
-    // Nullable `s` in `p += x_len(s);`
-    let (status, keys) = outcome(
-        "void w(void) { char *buf = x_fresh(64); char *s = x_alloc(16); \
-         char *p = buf; p += x_len(s); x_free(s); x_free(buf); }",
+    assert_ne!(
+        status, "Safe",
+        "unchecked NULL hdr->len must never be Safe: {keys:?}"
     );
-    assert_ne!(status, "Safe", "unchecked NULL s in x_len(s) must never be Safe: {keys:?}");
+
+    // Nullable `hdr` in `p += x_len(hdr->buf);`
+    let (status, keys) = outcome(
+        "void w(void) { char *buf = x_fresh(64); struct x_hdr *hdr = x_hdr_alloc(); \
+         char *p = buf; p += x_len(hdr->buf); if (hdr) { x_hdr_free(hdr); } x_free(buf); }",
+    );
+    assert_ne!(
+        status, "Safe",
+        "unchecked NULL hdr->buf in x_len must never be Safe: {keys:?}"
+    );
 }
 
 #[test]
@@ -356,9 +371,8 @@ fn freeing_a_stepped_pointer_is_unsafe_or_refused() {
         return;
     }
     // Forward literal `&buf[4]` -> definite interior pointer -> Unsafe (`invalid_release`)
-    let (status, keys) = outcome(
-        "void w(void) { char *buf = x_fresh(64); char *end = &buf[4]; x_free(end); }",
-    );
+    let (status, keys) =
+        outcome("void w(void) { char *buf = x_fresh(64); char *end = &buf[4]; x_free(end); }");
     assert_eq!(status, "Unsafe", "freeing &buf[4] must be Unsafe: {keys:?}");
     assert!(
         keys.iter().any(|k| k == "invalid_release"),

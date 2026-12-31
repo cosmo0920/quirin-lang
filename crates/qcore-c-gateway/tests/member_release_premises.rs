@@ -34,27 +34,23 @@ module contract;\n\
 extern fn q_alloc() -> ptr<mut, u8>\n\
 contract {\n\
     requires resource_contract_v1;\n\
-    requires resource_revision(flexible);\n\
-    ensures normal resource_acquired_nullable();\n\
+    ensures normal resource_return_owned(nullable);\n\
 };\n\
 extern fn q_free(ptr: ptr<mut, u8>) -> unit\n\
 contract {\n\
     requires resource_contract_v1;\n\
-    requires resource_revision(flexible);\n\
     ensures normal resource_released(ptr, nullable);\n\
     ensures normal resource_return_none();\n\
 };\n\
 extern fn q_nonnull_free(ptr: ptr<mut, u8>) -> unit\n\
 contract {\n\
     requires resource_contract_v1;\n\
-    requires resource_revision(flexible);\n\
     ensures normal resource_released(ptr, nonnull);\n\
     ensures normal resource_return_none();\n\
 };\n\
 extern fn q_use(ptr: ptr<mut, u8>) -> unit\n\
 contract {\n\
     requires resource_contract_v1;\n\
-    requires resource_revision(flexible);\n\
     ensures normal resource_borrowed(ptr);\n\
     ensures normal resource_return_none();\n\
 };\n";
@@ -64,7 +60,7 @@ void *q_alloc(void);\n\
 void q_free(void *ptr);\n\
 void q_nonnull_free(void *ptr);\n\
 void q_use(void *ptr);\n\
-struct Buf { void *data; void *aux; int len; };\n";
+struct Buf { int *data; double *aux; int len; };\n";
 
 fn contracts() -> ResourceContracts {
     let files = BTreeMap::from([(

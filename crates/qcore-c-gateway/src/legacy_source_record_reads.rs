@@ -2351,6 +2351,26 @@ pub(super) fn require(
             if !from_prior && !from_own {
                 continue;
             }
+            // Card W45-MEMBER-RELEASE-PREMISES: an admitted member-release call
+            // (`!member_release_actuals.is_empty()`) enforces P2 (unique release
+            // of the place in the body) and P3 (if inside a loop, guarded by an
+            // in-loop non-null test and immediately cleared to NULL). Its own
+            // released place reaching it again across a loop back-edge cannot
+            // execute a second time; other peers (`peer != read.place`) and
+            // other nodes remain unaffected.
+            if !from_own
+                && read.place == *peer
+                && node.source_releases.contains(peer)
+                && matches!(
+                    &node.instruction,
+                    LegacyInstruction::ContractCall {
+                        member_release_actuals,
+                        ..
+                    } if !member_release_actuals.is_empty()
+                )
+            {
+                continue;
+            }
             // A file-scope name can change without a statement of this body
             // that names it, so no inequality or released-here discharge is kept.
             if read.comparable

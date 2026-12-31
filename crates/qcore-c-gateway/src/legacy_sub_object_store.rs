@@ -142,10 +142,7 @@ pub struct Destination {
 impl Destination {
     /// The root identifier of the destination place.
     pub fn root_name(&self) -> &str {
-        let end = self
-            .place
-            .find(['.', '-', '['])
-            .unwrap_or(self.place.len());
+        let end = self.place.find(['.', '-', '[']).unwrap_or(self.place.len());
         &self.place[..end]
     }
 }
