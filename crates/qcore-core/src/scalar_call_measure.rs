@@ -176,13 +176,23 @@ fn step(args: &[TExpr], slot: usize) -> Option<i128> {
 
 fn block_exprs<'a>(b: &'a TBlock, visit: &mut impl FnMut(&'a TExpr)) {
     for s in &b.statements {
-        if let Some(e) = statement_expr(s) {
-            visit(e);
+        match s {
+            TStatement::Match(m) => {
+                visit(&m.call);
+                for arm in &m.arms {
+                    block_exprs(&arm.body, visit);
+                }
+            }
+            _ => {
+                if let Some(e) = statement_expr(s) {
+                    visit(e);
+                }
+            }
         }
     }
     match &b.end {
         TEnd::Return(e) => e.iter().for_each(visit),
-        TEnd::Raise(_) => {}
+        TEnd::Raise(_) | TEnd::Continue => {}
         TEnd::Match(m) => {
             visit(&m.call);
             for arm in &m.arms {
@@ -198,7 +208,7 @@ fn statement_expr(s: &TStatement) -> Option<&TExpr> {
         | TStatement::Print(e)
         | TStatement::Line(_, e)
         | TStatement::Write(_, _, e) => Some(e),
-        TStatement::Flush => None,
+        TStatement::Flush | TStatement::Match(_) => None,
     }
 }
 /// The arguments of every call of `id` in `e`, nested ones included.
@@ -264,6 +274,17 @@ impl Walk<'_> {
     }
     fn block(&mut self, b: &TBlock, mut interval: (i128, i128)) {
         for s in &b.statements {
+            if let TStatement::Match(m) = s {
+                self.expr(&m.call, interval);
+                for arm in &m.arms {
+                    let inside = match arm.pattern {
+                        Pattern::Ok(_) => self.completed(&m.call, interval),
+                        Pattern::Err(_) => interval,
+                    };
+                    self.block(&arm.body, inside);
+                }
+                continue;
+            }
             let Some(e) = statement_expr(s) else { continue };
             self.expr(e, interval);
             // Only a whole-expression `g(n)?`: the next statement runs only
@@ -274,7 +295,7 @@ impl Walk<'_> {
         }
         match &b.end {
             TEnd::Return(Some(e)) => self.expr(e, interval),
-            TEnd::Return(None) | TEnd::Raise(_) => {}
+            TEnd::Return(None) | TEnd::Raise(_) | TEnd::Continue => {}
             TEnd::Match(m) => {
                 self.expr(&m.call, interval);
                 for arm in &m.arms {

@@ -46,7 +46,7 @@
 //! never `printf`'s float conversions.
 use crate::c_program::{self, Fragment, Section};
 use crate::scalar_calls::{
-    ArithmeticError, Checked, Line, Pattern, Raise, Refusal, TBlock, TEnd, TExpr, TKind,
+    ArithmeticError, Checked, Line, Pattern, Raise, Refusal, TBlock, TEnd, TExpr, TKind, TMatch,
     TStatement, Type,
 };
 use crate::scalar_types::{self as st, Op, ScalarType};
@@ -443,13 +443,45 @@ impl Emitter<'_> {
                 }
                 self.line(&format!("{access} = {v};"));
             }
+            // Card `W48-QR-TYPED-ERROR-CONTINUING-ARMS`: emit the `if`/`else`
+            // and let falling-through arms proceed to the continuation.
+            TStatement::Match(m) => self.emit_match(m),
         }
+    }
+    fn emit_match(&mut self, m: &TMatch) {
+        let TKind::Call(id, args) = &m.call.kind else {
+            unreachable!("a checked match scrutinee is a call")
+        };
+        let (Some(ok), Some(err)) = (
+            m.arms.iter().find(|a| matches!(a.pattern, Pattern::Ok(_))),
+            m.arms.iter().find(|a| matches!(a.pattern, Pattern::Err(_))),
+        ) else {
+            unreachable!("a checked match has an Ok arm and an Err arm")
+        };
+        let (Pattern::Ok(value), Pattern::Err(error)) = (ok.pattern, err.pattern) else {
+            unreachable!("found by pattern")
+        };
+        let args = self.arguments(args);
+        self.line(&format!(
+            "{} v{value} = 0;",
+            c_type(self.checked, m.call.ty)
+        ));
+        let separator = if args.is_empty() { "" } else { ", " };
+        self.line(&format!(
+            "int e{error} = q_scalar_fn_{id}({args}{separator}&v{value});"
+        ));
+        self.line(&format!("if (e{error} == 0) {{"));
+        self.nested(&ok.body);
+        self.line("} else {");
+        self.nested(&err.body);
+        self.line("}");
     }
     fn block(&mut self, b: &TBlock) {
         for s in &b.statements {
             self.statement(s);
         }
         match &b.end {
+            TEnd::Continue => {}
             TEnd::Return(Some(expr)) => {
                 let v = self.expr(expr);
                 match (self.throws, v.is_empty()) {
@@ -469,34 +501,7 @@ impl Emitter<'_> {
             TEnd::Raise(Raise::Variant(error)) => {
                 self.line(&format!("return {}; /* {error} */", error.tag()));
             }
-            TEnd::Match(m) => {
-                let TKind::Call(id, args) = &m.call.kind else {
-                    unreachable!("a checked match scrutinee is a call")
-                };
-                let (Some(ok), Some(err)) = (
-                    m.arms.iter().find(|a| matches!(a.pattern, Pattern::Ok(_))),
-                    m.arms.iter().find(|a| matches!(a.pattern, Pattern::Err(_))),
-                ) else {
-                    unreachable!("a checked match has an Ok arm and an Err arm")
-                };
-                let (Pattern::Ok(value), Pattern::Err(error)) = (ok.pattern, err.pattern) else {
-                    unreachable!("found by pattern")
-                };
-                let args = self.arguments(args);
-                self.line(&format!(
-                    "{} v{value} = 0;",
-                    c_type(self.checked, m.call.ty)
-                ));
-                let separator = if args.is_empty() { "" } else { ", " };
-                self.line(&format!(
-                    "int e{error} = q_scalar_fn_{id}({args}{separator}&v{value});"
-                ));
-                self.line(&format!("if (e{error} == 0) {{"));
-                self.nested(&ok.body);
-                self.line("} else {");
-                self.nested(&err.body);
-                self.line("}");
-            }
+            TEnd::Match(m) => self.emit_match(m),
         }
     }
     fn nested(&mut self, b: &TBlock) {

@@ -435,16 +435,24 @@ impl Reader<'_> {
             ))
         }
     }
-    /// `{ {statement} end }`. A block ends in `return`, in `raise` or in a
-    /// `match` whose arms are blocks (card `W48-QR-SCALAR-TYPES-R2`), so no
-    /// arm falls through and a function body is a tree.
-    fn block(&mut self, depth: usize) -> Result<Block, SourceDiagnostic> {
+    /// `{ {statement} end }`. A top-level function body (`allow_continue == false`)
+    /// must end in `return`, `raise` or a terminating `match`. A `match` arm
+    /// (`allow_continue == true`) may also end without a terminator (`End::Continue`),
+    /// falling through to statements after the `match` (card
+    /// `W48-QR-TYPED-ERROR-CONTINUING-ARMS`).
+    fn block(&mut self, depth: usize, allow_continue: bool) -> Result<Block, SourceDiagnostic> {
         if depth > ir::MAX_DEPTH {
             return Err(self.bad("match nesting bound exceeded"));
         }
         self.need(Symbol::LeftBrace)?;
         let mut statements = Vec::new();
         let end = loop {
+            if self.peek(Symbol::RightBrace) {
+                if allow_continue {
+                    break End::Continue;
+                }
+                return Err(self.bad("a final explicit return is required"));
+            }
             match self.tokens.get(self.at).and_then(|t| word(t)) {
                 Some("return") => {
                     self.at += 1;
@@ -479,7 +487,29 @@ impl Reader<'_> {
                 }
                 Some("match") => {
                     self.at += 1;
-                    break End::Match(Box::new(self.match_statement(depth)?));
+                    let m = self.match_statement(depth)?;
+                    if self.peek(Symbol::RightBrace) {
+                        if !allow_continue
+                            && m.arms
+                                .iter()
+                                .any(|arm| ir::block_can_fallthrough(&arm.body))
+                        {
+                            return Err(self.bad(
+                                "a `match` arm falls through without a following terminator; a final explicit return or raise is required",
+                            ));
+                        }
+                        break End::Match(Box::new(m));
+                    }
+                    if !m
+                        .arms
+                        .iter()
+                        .any(|arm| ir::block_can_fallthrough(&arm.body))
+                    {
+                        return Err(self.bad(
+                            "statements after a `match` whose arms all terminate are unreachable",
+                        ));
+                    }
+                    statements.push(Statement::Match(Box::new(m)));
                 }
                 Some("print")
                     if self
@@ -626,7 +656,7 @@ impl Reader<'_> {
                 self.errors.insert(name, slot);
                 Pattern::Err(slot)
             };
-            let body = self.block(depth + 1)?;
+            let body = self.block(depth + 1, true)?;
             self.locals = saved_locals;
             self.errors = saved_errors;
             arms.push(Arm { pattern, body });
@@ -888,7 +918,7 @@ pub fn lower(p: &SourceProgram) -> Result<Lowered, SourceDiagnostic> {
             r.need(Symbol::LeftBrace)?;
             r.need(Symbol::RightBrace)?;
         }
-        let body = r.block(0)?;
+        let body = r.block(0, false)?;
         if r.at != r.tokens.len() {
             return Err(r.bad("unsupported tokens or statements after return"));
         }

@@ -608,6 +608,7 @@ fn has_a_spelling(block: &Block) -> bool {
     let spelled = |s: &Statement| match s {
         Statement::Line(_, e) => matches!(e, Expr::Literal(_) | Expr::Local(_)),
         Statement::Evaluate(e) => !matches!(e, Expr::Neg(_) | Expr::Float(_)),
+        Statement::Match(m) => m.arms.iter().all(|arm| has_a_spelling(&arm.body)),
         _ => true,
     };
     block.statements.iter().all(spelled)
@@ -618,11 +619,10 @@ fn has_a_spelling(block: &Block) -> bool {
 }
 
 fn prints(block: &Block) -> bool {
-    let shows = |s: &Statement| {
-        matches!(
-            s,
-            Statement::Print(_) | Statement::Line(..) | Statement::Flush
-        )
+    let shows = |s: &Statement| match s {
+        Statement::Print(_) | Statement::Line(..) | Statement::Flush => true,
+        Statement::Match(m) => m.arms.iter().any(|arm| prints(&arm.body)),
+        _ => false,
     };
     block.statements.iter().any(shows)
         || matches!(&block.end, End::Match(m) if m.arms.iter().any(|arm| prints(&arm.body)))
@@ -661,9 +661,23 @@ fn block_text(block: &Block, slot: &mut usize) -> String {
             Statement::Print(e) => out += &format!("print({}); ", text(e)),
             Statement::Line(line, e) => out += &line_text(*line, e),
             Statement::Flush => out += "flush; ",
+            Statement::Match(m) => {
+                let arms = m.arms.iter().map(|arm| {
+                    let pattern = match arm.pattern {
+                        Pattern::Ok(bound) => {
+                            *slot += 1;
+                            format!("Result::Ok {{ value: x{bound} }}")
+                        }
+                        Pattern::Err(bound) => format!("Result::Err {{ error: e{bound} }}"),
+                    };
+                    format!("{pattern} => {} ", block_text(&arm.body, slot))
+                });
+                out += &format!("match {} {{ {}}} ", text(&m.call), arms.collect::<String>());
+            }
         }
     }
     out += &match &block.end {
+        End::Continue => String::new(),
         End::Return(Some(e)) => format!("return {}; ", text(e)),
         End::Return(None) => "return; ".into(),
         End::Raise(Raise::Bound(error)) => format!("raise e{error}; "),

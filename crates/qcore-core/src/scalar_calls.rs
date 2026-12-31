@@ -209,6 +209,10 @@ pub enum Statement {
     /// function's own by-value copy, so the write is seen by this frame's later
     /// reads only; it derives `mut`.
     Write(usize, Vec<String>, Expr),
+    /// `match CALL { ARM ARM }` followed by continuation statements (card
+    /// `W48-QR-TYPED-ERROR-CONTINUING-ARMS`): at least one arm falls through
+    /// (`End::Continue`), and arm-local bindings do not escape after the match.
+    Match(Box<Match>),
 }
 /// What `raise` raises (card `W48-QR-SCALAR-TYPES-R2`): the error an
 /// enclosing `Result::Err { error: NAME }` arm bound (its error slot), or an
@@ -239,13 +243,15 @@ pub struct Match {
     pub call: Expr,
     pub arms: Vec<Arm>,
 }
-/// How a block ends. A `match` is always the last thing its block does: each
-/// arm ends in its own `return`, `raise` or `match`, so no arm falls through.
+/// How a block ends. A top-level function body ends in `Return`, `Raise` or a
+/// terminating `Match`; a `match` arm that falls through to continuation
+/// statements ends in `Continue` (card `W48-QR-TYPED-ERROR-CONTINUING-ARMS`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum End {
     Return(Option<Expr>),
     Raise(Raise),
     Match(Box<Match>),
+    Continue,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Block {
@@ -402,6 +408,10 @@ pub enum TStatement {
     /// field indices of a path to a scalar field, and the value at that
     /// field's type.
     Write(usize, Vec<usize>, TExpr),
+    /// A continuing `match` statement (card `W48-QR-TYPED-ERROR-CONTINUING-ARMS`):
+    /// at least one arm falls through to the following statements, with arm-local
+    /// bindings closed after the match.
+    Match(Box<TMatch>),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TMatch {
@@ -419,6 +429,7 @@ pub enum TEnd {
     Return(Option<TExpr>),
     Raise(Raise),
     Match(Box<TMatch>),
+    Continue,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TBlock {
@@ -596,6 +607,14 @@ impl From<Refusal> for Stop {
         Self::Refused(refusal)
     }
 }
+/// How a block or statement finished: either it terminated the function with
+/// an [`Outcome`], or it fell through to the next statement (card
+/// `W48-QR-TYPED-ERROR-CONTINUING-ARMS`).
+enum Flow {
+    Done(Outcome),
+    Continue,
+}
+
 /// One invocation's slots. A record local's value is its leaves, held in
 /// `records` at its slot (card `W48-QR-USABLE-RECORDS`); a scalar local's is
 /// in `locals` at its slot, as before.
@@ -838,7 +857,12 @@ impl Checked {
                 }
             }
         }
-        let outcome = self.block(id, &f.body, &mut frame, budget, out, depth)?;
+        let outcome = match self.block(id, &f.body, &mut frame, budget, out, depth)? {
+            Flow::Done(outcome) => outcome,
+            Flow::Continue => {
+                return Err(bad(id, "function body fell through without returning"));
+            }
+        };
         if matches!(outcome, Outcome::Raised(_)) && !f.throws {
             return Err(bad(
                 id,
@@ -846,6 +870,47 @@ impl Checked {
             ));
         }
         Ok(outcome)
+    }
+    fn eval_match(
+        &self,
+        id: usize,
+        m: &TMatch,
+        frame: &mut Frame,
+        budget: &mut usize,
+        out: &mut Output,
+        depth: usize,
+    ) -> Result<Flow, Refusal> {
+        let TKind::Call(callee, args) = &m.call.kind else {
+            return Err(bad(id, "a match scrutinee is a call"));
+        };
+        let values = match self.arguments(id, args, frame, budget, out, depth) {
+            Ok(values) => values,
+            Err(Stop::Raised(error)) => return Ok(Flow::Done(Outcome::Raised(error))),
+            Err(Stop::Refused(refusal)) => return Err(refusal),
+        };
+        let outcome = self.call(*callee, &values, budget, out, depth + 1)?;
+        for arm in &m.arms {
+            match (arm.pattern, &outcome) {
+                (Pattern::Ok(slot), Outcome::Value(value)) => {
+                    let value = *value;
+                    *frame
+                        .locals
+                        .get_mut(slot)
+                        .ok_or_else(|| bad(id, "unbound local"))? =
+                        value.ok_or_else(|| bad(id, "expected a scalar"))?;
+                    return self.block(id, &arm.body, frame, budget, out, depth);
+                }
+                (Pattern::Err(slot), Outcome::Raised(error)) => {
+                    *frame
+                        .errors
+                        .get_mut(slot)
+                        .ok_or_else(|| bad(id, "unbound error"))? = Some(*error);
+                    return self.block(id, &arm.body, frame, budget, out, depth);
+                }
+                _ => {}
+            }
+        }
+        Err(bad(id, "a match needs an Ok arm and an Err arm"))
     }
     fn block(
         &self,
@@ -855,71 +920,41 @@ impl Checked {
         budget: &mut usize,
         out: &mut Output,
         depth: usize,
-    ) -> Result<Outcome, Refusal> {
+    ) -> Result<Flow, Refusal> {
         for s in &b.statements {
             match self.statement(id, s, frame, budget, out, depth) {
-                Ok(()) => {}
-                Err(Stop::Raised(error)) => return Ok(Outcome::Raised(error)),
+                Ok(Flow::Continue) => {}
+                Ok(Flow::Done(outcome)) => return Ok(Flow::Done(outcome)),
+                Err(Stop::Raised(error)) => return Ok(Flow::Done(Outcome::Raised(error))),
                 Err(Stop::Refused(refusal)) => return Err(refusal),
             }
         }
         match &b.end {
-            TEnd::Return(None) => Ok(Outcome::Value(None)),
+            TEnd::Continue => Ok(Flow::Continue),
+            TEnd::Return(None) => Ok(Flow::Done(Outcome::Value(None))),
             // Card `W48-QR-USABLE-RECORDS`: a record result is returned by
             // value, its leaves copied out.
             TEnd::Return(Some(e)) if e.ty.record().is_some() => {
                 match self.eval_record(id, e, frame, budget, out, depth) {
-                    Ok(leaves) => Ok(Outcome::Record(leaves)),
-                    Err(Stop::Raised(error)) => Ok(Outcome::Raised(error)),
+                    Ok(leaves) => Ok(Flow::Done(Outcome::Record(leaves))),
+                    Err(Stop::Raised(error)) => Ok(Flow::Done(Outcome::Raised(error))),
                     Err(Stop::Refused(refusal)) => Err(refusal),
                 }
             }
             TEnd::Return(Some(e)) => match self.eval(id, e, frame, budget, out, depth) {
-                Ok(value) => Ok(Outcome::Value(value)),
-                Err(Stop::Raised(error)) => Ok(Outcome::Raised(error)),
+                Ok(value) => Ok(Flow::Done(Outcome::Value(value))),
+                Err(Stop::Raised(error)) => Ok(Flow::Done(Outcome::Raised(error))),
                 Err(Stop::Refused(refusal)) => Err(refusal),
             },
-            TEnd::Raise(Raise::Variant(error)) => Ok(Outcome::Raised(*error)),
+            TEnd::Raise(Raise::Variant(error)) => Ok(Flow::Done(Outcome::Raised(*error))),
             TEnd::Raise(Raise::Bound(slot)) => frame
                 .errors
                 .get(*slot)
                 .copied()
                 .flatten()
-                .map(Outcome::Raised)
+                .map(|error| Flow::Done(Outcome::Raised(error)))
                 .ok_or_else(|| bad(id, "unbound error")),
-            TEnd::Match(m) => {
-                let TKind::Call(callee, args) = &m.call.kind else {
-                    return Err(bad(id, "a match scrutinee is a call"));
-                };
-                let values = match self.arguments(id, args, frame, budget, out, depth) {
-                    Ok(values) => values,
-                    Err(Stop::Raised(error)) => return Ok(Outcome::Raised(error)),
-                    Err(Stop::Refused(refusal)) => return Err(refusal),
-                };
-                let outcome = self.call(*callee, &values, budget, out, depth + 1)?;
-                for arm in &m.arms {
-                    match (arm.pattern, &outcome) {
-                        (Pattern::Ok(slot), Outcome::Value(value)) => {
-                            let value = *value;
-                            *frame
-                                .locals
-                                .get_mut(slot)
-                                .ok_or_else(|| bad(id, "unbound local"))? =
-                                value.ok_or_else(|| bad(id, "expected a scalar"))?;
-                            return self.block(id, &arm.body, frame, budget, out, depth);
-                        }
-                        (Pattern::Err(slot), Outcome::Raised(error)) => {
-                            *frame
-                                .errors
-                                .get_mut(slot)
-                                .ok_or_else(|| bad(id, "unbound error"))? = Some(*error);
-                            return self.block(id, &arm.body, frame, budget, out, depth);
-                        }
-                        _ => {}
-                    }
-                }
-                Err(bad(id, "a match needs an Ok arm and an Err arm"))
-            }
+            TEnd::Match(m) => self.eval_match(id, m, frame, budget, out, depth),
         }
     }
     fn statement(
@@ -930,7 +965,7 @@ impl Checked {
         budget: &mut usize,
         out: &mut Output,
         depth: usize,
-    ) -> Result<(), Stop> {
+    ) -> Result<Flow, Stop> {
         match s {
             // Card `W48-QR-USABLE-RECORDS`: a record local holds its leaves.
             TStatement::Let(slot, e) if e.ty.record().is_some() => {
@@ -1004,8 +1039,16 @@ impl Checked {
                     .and_then(|leaves| leaves.get_mut(start))
                     .ok_or_else(|| bad(id, "a field path outside its record"))? = v;
             }
+            // Card `W48-QR-TYPED-ERROR-CONTINUING-ARMS`: execute the selected
+            // arm; if it returns or raises, propagate `Flow::Done`, otherwise
+            // fall through to the continuation statements.
+            TStatement::Match(m) => {
+                return self
+                    .eval_match(id, m, frame, budget, out, depth)
+                    .map_err(Stop::Refused);
+            }
         }
-        Ok(())
+        Ok(Flow::Continue)
     }
     /// A fault at an operation: the typed error in a function whose row
     /// permits it, and the route's refusal everywhere else.
@@ -1244,6 +1287,9 @@ struct Elab<'a> {
     /// Whether this function's row permits `throws<ArithmeticError>`.
     throws: bool,
     locals: &'a [Type],
+    /// Arm-local slots closed after a continuing `match` (card
+    /// `W48-QR-TYPED-ERROR-CONTINUING-ARMS`): never visible in the continuation.
+    closed_locals: &'a BTreeSet<usize>,
     edges: &'a mut BTreeSet<usize>,
     nodes: &'a mut usize,
     widened: &'a mut bool,
@@ -1296,12 +1342,17 @@ impl Elab<'_> {
         Ok(match e {
             Expr::Literal(_) | Expr::Float(_) => None,
             Expr::Bool(_) => Some(Type::BOOL),
-            Expr::Local(i) => Some(
-                *self
-                    .locals
-                    .get(*i)
-                    .ok_or_else(|| self.bad("unbound local"))?,
-            ),
+            Expr::Local(i) => {
+                if self.closed_locals.contains(i) {
+                    return Err(self.bad("unbound local"));
+                }
+                Some(
+                    *self
+                        .locals
+                        .get(*i)
+                        .ok_or_else(|| self.bad("unbound local"))?,
+                )
+            }
             Expr::Neg(x) => self.arithmetic_operands(&[x], depth)?,
             Expr::Binary(_, a, b) => self.arithmetic_operands(&[a, b], depth)?,
             Expr::Compare(..) => Some(Type::BOOL),
@@ -1489,6 +1540,9 @@ impl Elab<'_> {
                 expr(TKind::Literal(i128::from(*b)), Some(i128::from(*b)))
             }
             Expr::Local(i) => {
+                if self.closed_locals.contains(i) {
+                    return Err(self.bad("unbound local"));
+                }
                 let ty = *self
                     .locals
                     .get(*i)
@@ -1753,9 +1807,12 @@ fn block_uses_target(b: &TBlock) -> bool {
         | TStatement::Line(_, e)
         | TStatement::Write(_, _, e) => expr_uses_target(e),
         TStatement::Flush => false,
+        TStatement::Match(m) => {
+            expr_uses_target(&m.call) || m.arms.iter().any(|arm| block_uses_target(&arm.body))
+        }
     }) || match &b.end {
         TEnd::Return(e) => e.as_ref().is_some_and(expr_uses_target),
-        TEnd::Raise(_) => false,
+        TEnd::Raise(_) | TEnd::Continue => false,
         TEnd::Match(m) => {
             expr_uses_target(&m.call) || m.arms.iter().any(|arm| block_uses_target(&arm.body))
         }
@@ -1783,9 +1840,12 @@ fn block_uses_float(b: &TBlock) -> bool {
         | TStatement::Line(_, e)
         | TStatement::Write(_, _, e) => expr_uses_float(e),
         TStatement::Flush => false,
+        TStatement::Match(m) => {
+            expr_uses_float(&m.call) || m.arms.iter().any(|arm| block_uses_float(&arm.body))
+        }
     }) || match &b.end {
         TEnd::Return(e) => e.as_ref().is_some_and(expr_uses_float),
-        TEnd::Raise(_) => false,
+        TEnd::Raise(_) | TEnd::Continue => false,
         TEnd::Match(m) => {
             expr_uses_float(&m.call) || m.arms.iter().any(|arm| block_uses_float(&arm.body))
         }
@@ -1794,6 +1854,25 @@ fn block_uses_float(b: &TBlock) -> bool {
 
 pub fn check(program: Program) -> Result<Checked, Refusal> {
     check_for_target(program, None)
+}
+
+/// Whether control may fall through the end of `b` without returning or raising
+/// (card `W48-QR-TYPED-ERROR-CONTINUING-ARMS`).
+#[must_use]
+pub fn block_can_fallthrough(b: &Block) -> bool {
+    match &b.end {
+        End::Continue => true,
+        End::Return(_) | End::Raise(_) => false,
+        End::Match(m) => m.arms.iter().any(|arm| block_can_fallthrough(&arm.body)),
+    }
+}
+
+fn tblock_can_fallthrough(b: &TBlock) -> bool {
+    match &b.end {
+        TEnd::Continue => true,
+        TEnd::Return(_) | TEnd::Raise(_) => false,
+        TEnd::Match(m) => m.arms.iter().any(|arm| tblock_can_fallthrough(&arm.body)),
+    }
 }
 
 /// The per-function checking state: the local slots bound so far, in source
@@ -1805,6 +1884,10 @@ struct FunctionCheck<'a> {
     function: &'a Function,
     locals: Vec<Type>,
     error_slots: usize,
+    /// Arm-local slots closed after a continuing `match` (card
+    /// `W48-QR-TYPED-ERROR-CONTINUING-ARMS`).
+    closed_locals: BTreeSet<usize>,
+    closed_errors: BTreeSet<usize>,
     edges: BTreeSet<usize>,
     nodes: &'a mut usize,
     widened: &'a mut bool,
@@ -1823,12 +1906,86 @@ impl FunctionCheck<'_> {
             id: self.id,
             throws: self.function.throws,
             locals: &self.locals,
+            closed_locals: &self.closed_locals,
             edges: &mut self.edges,
             nodes: self.nodes,
             widened: self.widened,
             declared_effects: &self.function.float_effects,
             used_effects: &mut self.used_effects,
         }
+    }
+    fn check_match(
+        &mut self,
+        m: &Match,
+        allow_continue: bool,
+        close_arms: bool,
+    ) -> Result<TMatch, Refusal> {
+        let id = self.id;
+        *self.widened = true;
+        let Expr::Call(callee, args) = &m.call else {
+            return Err(bad(
+                id,
+                "a `match` scrutinee is a call of a function that may raise `ArithmeticError`",
+            ));
+        };
+        let Some(f) = self.program.functions.get(*callee) else {
+            return Err(bad(id, "unknown function"));
+        };
+        if !f.throws {
+            return Err(bad(
+                id,
+                "this callee's row declares no `throws<ArithmeticError>`, so it cannot raise and there is no `Result::Err` to match",
+            ));
+        }
+        let Type::Scalar(_) = f.result else {
+            return Err(bad(
+                id,
+                "a `match` binds the callee's value in `Result::Ok { value: NAME }`, and a `unit` callee has none; propagate its error with `?` instead",
+            ));
+        };
+        let call = self.elab().call(*callee, args, f.result, 0)?;
+        let oks = m
+            .arms
+            .iter()
+            .filter(|arm| matches!(arm.pattern, Pattern::Ok(_)))
+            .count();
+        if m.arms.len() != 2 || oks != 1 {
+            return Err(bad(
+                id,
+                "a `match` has exactly one `Result::Ok` arm and one `Result::Err` arm",
+            ));
+        }
+        let mut arms = Vec::new();
+        for arm in &m.arms {
+            let arm_locals_start = self.locals.len();
+            let arm_errors_start = self.error_slots;
+            match arm.pattern {
+                Pattern::Ok(slot) => {
+                    if slot != self.locals.len() {
+                        return Err(bad(id, "unbound local"));
+                    }
+                    self.locals.push(f.result);
+                }
+                Pattern::Err(slot) => {
+                    if slot != self.error_slots {
+                        return Err(bad(id, "unbound error"));
+                    }
+                    self.error_slots += 1;
+                }
+            }
+            let body = self.block(&arm.body, allow_continue)?;
+            if close_arms {
+                self.closed_locals
+                    .extend(arm_locals_start..self.locals.len());
+                self.closed_errors
+                    .extend(arm_errors_start..self.error_slots);
+            }
+            arms.push(TArm {
+                pattern: arm.pattern,
+                body,
+            });
+        }
+        Ok(TMatch { call, arms })
     }
     fn statement(&mut self, s: &Statement) -> Result<TStatement, Refusal> {
         let id = self.id;
@@ -1907,6 +2064,9 @@ impl FunctionCheck<'_> {
             // the field's type. A whole sub-record write stays
             // `W48-QR-RECORD-FIELD-WHOLE-WRITE`.
             Statement::Write(slot, names, e) => {
+                if self.closed_locals.contains(slot) {
+                    return Err(bad(id, "unbound local"));
+                }
                 let Some(Type::Record(record)) = self.locals.get(*slot).copied() else {
                     return Err(bad(
                         id,
@@ -1931,9 +2091,26 @@ impl FunctionCheck<'_> {
                 self.writes = true;
                 TStatement::Write(*slot, path, e)
             }
+            // Card `W48-QR-TYPED-ERROR-CONTINUING-ARMS`: a `match` statement
+            // followed by continuation statements; at least one arm must fall
+            // through, and arm-local bindings are closed after the match.
+            Statement::Match(m) => {
+                let tmatch = self.check_match(m, true, true)?;
+                if !tmatch
+                    .arms
+                    .iter()
+                    .any(|arm| tblock_can_fallthrough(&arm.body))
+                {
+                    return Err(bad(
+                        id,
+                        "statements after a `match` whose arms all terminate are unreachable",
+                    ));
+                }
+                TStatement::Match(Box::new(tmatch))
+            }
         })
     }
-    fn block(&mut self, b: &Block) -> Result<TBlock, Refusal> {
+    fn block(&mut self, b: &Block, allow_continue: bool) -> Result<TBlock, Refusal> {
         let id = self.id;
         let mut statements = Vec::new();
         for s in &b.statements {
@@ -1941,6 +2118,12 @@ impl FunctionCheck<'_> {
         }
         let result = self.function.result;
         let end = match &b.end {
+            End::Continue => {
+                if !allow_continue {
+                    return Err(bad(id, "a final explicit return is required"));
+                }
+                TEnd::Continue
+            }
             End::Return(Some(e)) => {
                 let found = self.elab().synth(e, 0)?;
                 let matches = match found {
@@ -1960,71 +2143,13 @@ impl FunctionCheck<'_> {
                     return Err(bad(id, NOT_PERMITTED));
                 }
                 if let Raise::Bound(slot) = raise
-                    && *slot >= self.error_slots
+                    && (*slot >= self.error_slots || self.closed_errors.contains(slot))
                 {
                     return Err(bad(id, "unbound error"));
                 }
                 TEnd::Raise(*raise)
             }
-            End::Match(m) => {
-                *self.widened = true;
-                let Expr::Call(callee, args) = &m.call else {
-                    return Err(bad(
-                        id,
-                        "a `match` scrutinee is a call of a function that may raise `ArithmeticError`",
-                    ));
-                };
-                let Some(f) = self.program.functions.get(*callee) else {
-                    return Err(bad(id, "unknown function"));
-                };
-                if !f.throws {
-                    return Err(bad(
-                        id,
-                        "this callee's row declares no `throws<ArithmeticError>`, so it cannot raise and there is no `Result::Err` to match",
-                    ));
-                }
-                let Type::Scalar(_) = f.result else {
-                    return Err(bad(
-                        id,
-                        "a `match` binds the callee's value in `Result::Ok { value: NAME }`, and a `unit` callee has none; propagate its error with `?` instead",
-                    ));
-                };
-                let call = self.elab().call(*callee, args, f.result, 0)?;
-                let oks = m
-                    .arms
-                    .iter()
-                    .filter(|arm| matches!(arm.pattern, Pattern::Ok(_)))
-                    .count();
-                if m.arms.len() != 2 || oks != 1 {
-                    return Err(bad(
-                        id,
-                        "a `match` has exactly one `Result::Ok` arm and one `Result::Err` arm",
-                    ));
-                }
-                let mut arms = Vec::new();
-                for arm in &m.arms {
-                    match arm.pattern {
-                        Pattern::Ok(slot) => {
-                            if slot != self.locals.len() {
-                                return Err(bad(id, "unbound local"));
-                            }
-                            self.locals.push(f.result);
-                        }
-                        Pattern::Err(slot) => {
-                            if slot != self.error_slots {
-                                return Err(bad(id, "unbound error"));
-                            }
-                            self.error_slots += 1;
-                        }
-                    }
-                    let body = self.block(&arm.body)?;
-                    arms.push(TArm {
-                        pattern: arm.pattern,
-                        body,
-                    });
-                }
-                TEnd::Match(Box::new(TMatch { call, arms }))
-            }
+            End::Match(m) => TEnd::Match(Box::new(self.check_match(m, allow_continue, false)?)),
         };
         Ok(TBlock { statements, end })
     }
@@ -2092,6 +2217,8 @@ pub fn check_for_target(
             function: f,
             locals: f.parameters.clone(),
             error_slots: 0,
+            closed_locals: BTreeSet::new(),
+            closed_errors: BTreeSet::new(),
             edges: BTreeSet::new(),
             nodes: &mut nodes,
             widened: &mut widened,
@@ -2100,7 +2227,7 @@ pub fn check_for_target(
             builtin_print: false,
             used_effects: BTreeSet::new(),
         };
-        let body = check.block(&f.body)?;
+        let body = check.block(&f.body, false)?;
         let FunctionCheck {
             locals,
             error_slots,
@@ -2477,7 +2604,17 @@ fn check_records(program: &Program, target: Option<&RecordedTarget>) -> Result<(
 /// The number of statements, ends and arms in a block, bounded like a
 /// function's statement count was before blocks nested.
 fn block_size(b: &Block) -> usize {
-    b.statements.len()
+    let statements: usize = b
+        .statements
+        .iter()
+        .map(|s| match s {
+            Statement::Match(m) => {
+                1 + m.arms.iter().map(|arm| block_size(&arm.body)).sum::<usize>()
+            }
+            _ => 1,
+        })
+        .sum();
+    statements
         + 1
         + match &b.end {
             End::Match(m) => m.arms.iter().map(|arm| block_size(&arm.body)).sum(),

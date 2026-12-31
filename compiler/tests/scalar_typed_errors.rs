@@ -787,3 +787,428 @@ fn the_example_publishes_its_transcript() {
         }
     }
 }
+
+// --- Card W48-QR-TYPED-ERROR-CONTINUING-ARMS ----------------------------
+
+#[test]
+fn continuing_match_arms_fall_through_and_early_return_correctly() {
+    let add = format!("fn add(a: u8, b: u8) -> u8 effects {{ {THROWS} }} {{ return a + b; }}\n");
+    let rec = "record Acc { total: u8 }\n";
+
+    // Both arms fall through, mutating an outer record and continuing after the match.
+    let both_fallthrough_ok = format!(
+        "{HEADER}{rec}{add}\
+        fn clamp_add(a: u8, b: u8) -> u8 effects {{ mut, io }} {{\
+            let acc = Acc {{ total: 0 }};\
+            match add(a, b) {{\
+                Result::Ok {{ value: v }} => {{\
+                    let doubled = v;\
+                    acc.total = doubled;\
+                    print dec doubled;\
+                }}\
+                Result::Err {{ error: e }} => {{\
+                    acc.total = 255;\
+                    log warn dec 255;\
+                }}\
+            }}\
+            let v: u8 = acc.total;\
+            print dec v;\
+            return v;\
+        }}\
+        fn main() -> unit effects {{ io, mut }} {{\
+            let x: u8 = 40;\
+            let r = clamp_add(x, x);\
+            print dec r;\
+            return;\
+        }}"
+    );
+    let m = admitted(&both_fallthrough_ok);
+    assert_eq!(outcome(&m), Ok(0));
+    assert_eq!(lines(&m), vec!["out: 80", "out: 80", "out: 80"]);
+
+    let both_fallthrough_err = both_fallthrough_ok.replace("let x: u8 = 40;", "let x: u8 = 200;");
+    let m = admitted(&both_fallthrough_err);
+    assert_eq!(outcome(&m), Ok(0));
+    assert_eq!(lines(&m), vec!["err: [WARN] 255", "out: 255", "out: 255"]);
+
+    // One arm returns early, the other falls through to the continuation.
+    let ok_returns_err_continues = format!(
+        "{HEADER}{rec}{add}\
+        fn fallback(a: u8, b: u8) -> u8 effects {{ mut, io }} {{\
+            let acc = Acc {{ total: 9 }};\
+            match add(a, b) {{\
+                Result::Ok {{ value: v }} => {{\
+                    print dec v;\
+                    return v;\
+                }}\
+                Result::Err {{ error: e }} => {{\
+                    acc.total = 99;\
+                }}\
+            }}\
+            print dec acc.total;\
+            return acc.total;\
+        }}\
+        fn main() -> unit effects {{ io, mut }} {{\
+            let a: u8 = 10;\
+            let b: u8 = 200;\
+            let r1 = fallback(a, a);\
+            let r2 = fallback(b, b);\
+            print dec r1;\
+            print dec r2;\
+            return;\
+        }}"
+    );
+    let m = admitted(&ok_returns_err_continues);
+    assert_eq!(outcome(&m), Ok(0));
+    assert_eq!(lines(&m), vec!["out: 20", "out: 99", "out: 20", "out: 99"]);
+
+    // Ok arm falls through (empty or with side effects), Err arm raises early.
+    let ok_continues_err_raises = format!(
+        "{HEADER}{add}\
+        fn checked_step(a: u8, b: u8) -> u8 effects {{ io, {THROWS} }} {{\
+            match add(a, b) {{\
+                Result::Ok {{ value: v }} => {{\
+                    print dec v;\
+                }}\
+                Result::Err {{ error: e }} => {{\
+                    log error dec 1;\
+                    raise e;\
+                }}\
+            }}\
+            print dec a;\
+            return a;\
+        }}\
+        fn main() -> unit effects {{ io, {THROWS} }} {{\
+            let x: u8 = 200;\
+            let r = checked_step(x, x)?;\
+            print dec r;\
+            return;\
+        }}"
+    );
+    let m = admitted(&ok_continues_err_raises);
+    assert_eq!(outcome(&m), raised(ArithmeticError::Overflow));
+    assert_eq!(lines(&m), vec!["err: [ERROR] 1"]);
+
+    let ok_continues_err_raises_ok =
+        ok_continues_err_raises.replace("let x: u8 = 200;", "let x: u8 = 50;");
+    let m = admitted(&ok_continues_err_raises_ok);
+    assert_eq!(outcome(&m), Ok(0));
+    assert_eq!(lines(&m), vec!["out: 100", "out: 50", "out: 50"]);
+}
+
+#[test]
+fn continuing_match_arms_reject_escaping_bindings_and_missing_terminators() {
+    let add = format!("fn add(a: u8, b: u8) -> u8 effects {{ {THROWS} }} {{ return a + b; }}\n");
+    for (source, needle) in [
+        // Ok arm binding `v` referenced after the match.
+        (
+            format!(
+                "{HEADER}{add}fn main() -> unit effects {{ io }} {{ let x: u8 = 10; match add(x, x) {{ Result::Ok {{ value: v }} => {{ print dec v; }} Result::Err {{ error: e }} => {{ }} }} print dec v; return; }}"
+            ),
+            "unknown name `v`",
+        ),
+        // Arm-local `let` binding referenced after the match.
+        (
+            format!(
+                "{HEADER}{add}fn main() -> unit effects {{ io }} {{ let x: u8 = 10; match add(x, x) {{ Result::Ok {{ value: v }} => {{ let local_y: u8 = v; print dec local_y; }} Result::Err {{ error: e }} => {{ }} }} print dec local_y; return; }}"
+            ),
+            "unknown name `local_y`",
+        ),
+        // Err arm binding `e` re-raised after the match.
+        (
+            format!(
+                "{HEADER}{add}fn main() -> unit effects {{ {THROWS} }} {{ let x: u8 = 200; match add(x, x) {{ Result::Ok {{ value: v }} => {{ }} Result::Err {{ error: e }} => {{ }} }} raise e; }}"
+            ),
+            "unknown name `e`",
+        ),
+        // Fallthrough arm with no terminator after the match (non-unit function).
+        (
+            format!(
+                "{HEADER}{add}fn f(x: u8) -> u8 {{ match add(x, x) {{ Result::Ok {{ value: v }} => {{ return v; }} Result::Err {{ error: e }} => {{ }} }} }}\nfn main() -> unit {{ let r = f(1); return; }}"
+            ),
+            "falls through without a following terminator",
+        ),
+        // Fallthrough arm with continuation statements but no final return.
+        (
+            format!(
+                "{HEADER}{add}fn f(x: u8) -> u8 effects {{ io }} {{ match add(x, x) {{ Result::Ok {{ value: v }} => {{ }} Result::Err {{ error: e }} => {{ return 0; }} }} print dec x; }}\nfn main() -> unit effects {{ io }} {{ let r = f(1); return; }}"
+            ),
+            "a final explicit return is required",
+        ),
+        // Dead code after a match whose both arms terminate.
+        (
+            format!(
+                "{HEADER}{add}fn main() -> unit effects {{ io }} {{ let x: u8 = 10; match add(x, x) {{ Result::Ok {{ value: v }} => {{ return; }} Result::Err {{ error: e }} => {{ return; }} }} print dec x; return; }}"
+            ),
+            "unreachable",
+        ),
+    ] {
+        refused(&source, needle);
+    }
+}
+
+/// Direct IR-level checks in `qcore_core::scalar_calls::check`: even bypassing
+/// the parser, arm-local bindings cannot escape `Statement::Match`, a top-level
+/// fallthrough is refused, and dead code after a terminating `Statement::Match`
+/// is refused.
+#[test]
+fn core_checker_enforces_continuing_match_scope_and_termination_fail_closed() {
+    use qcore_core::scalar_calls::{
+        self as sc, Arm, Block, End, Expr, Function, Match, Pattern, Program, Raise, Statement,
+        Type,
+    };
+    use std::collections::BTreeSet;
+
+    let raising = Function {
+        declared_io: Some(false),
+        throws: true,
+        float_effects: BTreeSet::new(),
+        declares_mut: false,
+        parameters: vec![],
+        result: Type::I32,
+        body: Block {
+            statements: vec![],
+            end: End::Raise(Raise::Variant(ArithmeticError::Overflow)),
+        },
+    };
+    let make_prog = |main_body: Block, throws: bool| Program {
+        functions: vec![
+            Function {
+                declared_io: Some(false),
+                throws,
+                float_effects: BTreeSet::new(),
+                declares_mut: false,
+                parameters: vec![],
+                result: Type::I32,
+                body: main_body,
+            },
+            raising.clone(),
+        ],
+        records: vec![],
+    };
+
+    // 1. Escaping Ok-arm slot 0 in continuation return is refused by core checker.
+    let escape_local = make_prog(
+        Block {
+            statements: vec![Statement::Match(Box::new(Match {
+                call: Expr::Call(1, vec![]),
+                arms: vec![
+                    Arm {
+                        pattern: Pattern::Ok(0),
+                        body: Block {
+                            statements: vec![],
+                            end: End::Continue,
+                        },
+                    },
+                    Arm {
+                        pattern: Pattern::Err(0),
+                        body: Block {
+                            statements: vec![],
+                            end: End::Continue,
+                        },
+                    },
+                ],
+            }))],
+            end: End::Return(Some(Expr::Local(0))),
+        },
+        false,
+    );
+    let err = sc::check(escape_local).expect_err("arm-local slot must not escape");
+    assert!(err.message.contains("unbound local"), "{err:?}");
+
+    // 2. Escaping Err-arm error slot 0 in continuation raise is refused by core checker.
+    let escape_error = make_prog(
+        Block {
+            statements: vec![Statement::Match(Box::new(Match {
+                call: Expr::Call(1, vec![]),
+                arms: vec![
+                    Arm {
+                        pattern: Pattern::Ok(0),
+                        body: Block {
+                            statements: vec![],
+                            end: End::Continue,
+                        },
+                    },
+                    Arm {
+                        pattern: Pattern::Err(0),
+                        body: Block {
+                            statements: vec![],
+                            end: End::Continue,
+                        },
+                    },
+                ],
+            }))],
+            end: End::Raise(Raise::Bound(0)),
+        },
+        true,
+    );
+    let err = sc::check(escape_error).expect_err("arm-local error slot must not escape");
+    assert!(err.message.contains("unbound error"), "{err:?}");
+
+    // 3. Top-level End::Match with a falling-through arm is refused by core checker.
+    let missing_term = make_prog(
+        Block {
+            statements: vec![],
+            end: End::Match(Box::new(Match {
+                call: Expr::Call(1, vec![]),
+                arms: vec![
+                    Arm {
+                        pattern: Pattern::Ok(0),
+                        body: Block {
+                            statements: vec![],
+                            end: End::Return(Some(Expr::Local(0))),
+                        },
+                    },
+                    Arm {
+                        pattern: Pattern::Err(0),
+                        body: Block {
+                            statements: vec![],
+                            end: End::Continue,
+                        },
+                    },
+                ],
+            })),
+        },
+        false,
+    );
+    let err = sc::check(missing_term).expect_err("fallthrough without terminator must refuse");
+    assert!(
+        err.message.contains("a final explicit return is required"),
+        "{err:?}"
+    );
+
+    // 4. Statement::Match whose both arms terminate is refused as unreachable continuation.
+    let dead_cont = make_prog(
+        Block {
+            statements: vec![Statement::Match(Box::new(Match {
+                call: Expr::Call(1, vec![]),
+                arms: vec![
+                    Arm {
+                        pattern: Pattern::Ok(0),
+                        body: Block {
+                            statements: vec![],
+                            end: End::Return(Some(Expr::Local(0))),
+                        },
+                    },
+                    Arm {
+                        pattern: Pattern::Err(0),
+                        body: Block {
+                            statements: vec![],
+                            end: End::Return(Some(Expr::Literal(0))),
+                        },
+                    },
+                ],
+            }))],
+            end: End::Return(Some(Expr::Literal(1))),
+        },
+        false,
+    );
+    let err = sc::check(dead_cont).expect_err("dead continuation after terminating match must refuse");
+    assert!(err.message.contains("unreachable"), "{err:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn native_continuing_match_arms_agree_with_closed_evaluator() {
+    use native::*;
+    use std::process::Command;
+    let add = format!("fn add(a: u8, b: u8) -> u8 effects {{ {THROWS} }} {{ return a + b; }}\n");
+    let rec = "record Acc { total: u8 }\n";
+    let programs = [
+        // Both arms fall through: Ok path and Err path in one entry.
+        format!(
+            "{HEADER}{rec}{add}\
+            fn clamp_add(a: u8, b: u8) -> u8 effects {{ mut, io }} {{\
+                let acc = Acc {{ total: 0 }};\
+                match add(a, b) {{\
+                    Result::Ok {{ value: v }} => {{ acc.total = v; print dec v; }}\
+                    Result::Err {{ error: e }} => {{ acc.total = 255; log warn dec 255; }}\
+                }}\
+                return acc.total;\
+            }}\
+            fn main() -> unit effects {{ io, mut }} {{\
+                let a: u8 = 40;\
+                let b: u8 = 200;\
+                let r1 = clamp_add(a, a);\
+                let r2 = clamp_add(b, b);\
+                print dec r1;\
+                print dec r2;\
+                return;\
+            }}"
+        ),
+        // One arm returns early, the other falls through, plus nested continuing match.
+        format!(
+            "{HEADER}{rec}{add}\
+            fn nested(a: u8, b: u8) -> u8 effects {{ mut, io }} {{\
+                let acc = Acc {{ total: 1 }};\
+                match add(a, b) {{\
+                    Result::Ok {{ value: v }} => {{\
+                        match add(v, 10) {{\
+                            Result::Ok {{ value: w }} => {{ acc.total = w; }}\
+                            Result::Err {{ error: e2 }} => {{ return v; }}\
+                        }}\
+                        print dec acc.total;\
+                    }}\
+                    Result::Err {{ error: e }} => {{\
+                        log warn dec 0;\
+                    }}\
+                }}\
+                return acc.total;\
+            }}\
+            fn main() -> unit effects {{ io, mut }} {{\
+                let r1 = nested(10, 20);\
+                let r2 = nested(250, 0);\
+                let r3 = nested(200, 200);\
+                print dec r1;\
+                print dec r2;\
+                print dec r3;\
+                return;\
+            }}"
+        ),
+        // Ok falls through, Err raises early out of entry (exit 81 = 80 + Overflow).
+        format!(
+            "{HEADER}{add}\
+            fn main() -> unit effects {{ io, {THROWS} }} {{\
+                let x: u8 = 200;\
+                match add(x, x) {{\
+                    Result::Ok {{ value: v }} => {{ print dec v; }}\
+                    Result::Err {{ error: e }} => {{ log error dec 7; raise e; }}\
+                }}\
+                print dec x;\
+                return;\
+            }}"
+        ),
+    ];
+    let expected_status = [0, 0, 81];
+    for (source, status) in programs.iter().zip(expected_status) {
+        let m = admitted(source);
+        let reference = lines(&m);
+        match outcome(&m) {
+            Ok(_) => assert_eq!(status, 0, "{source}"),
+            Err((_, tag)) => assert_eq!(status, 80 + tag as i32, "{source}"),
+        }
+        let project = |stream: &str| {
+            reference
+                .iter()
+                .filter_map(|line| line.strip_prefix(&format!("{stream}: ")))
+                .map(|line| format!("{line}\n"))
+                .collect::<String>()
+        };
+        let c = m.c_source.unwrap();
+        for (label, flags) in BUILDS {
+            let built = build(&c, flags).unwrap_or_else(|e| panic!("{label}: {e}\n{c}"));
+            let out = Command::new(&built.binary).output().unwrap();
+            assert_eq!(out.status.code(), Some(status), "{label}\n{source}");
+            assert_eq!(
+                String::from_utf8_lossy(&out.stdout),
+                project("out"),
+                "{label}"
+            );
+            assert_eq!(
+                String::from_utf8_lossy(&out.stderr),
+                project("err"),
+                "{label}"
+            );
+        }
+    }
+}
