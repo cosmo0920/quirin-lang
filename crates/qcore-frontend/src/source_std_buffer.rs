@@ -636,6 +636,7 @@ fn lower_let(
     // bind it is **not** a `buffer_use`, so it selects no route.
     if let Some((operand, next)) = operand(window, 3)
         && word(window, next) == Some("as")
+        && ends_with_semicolon(window, next + 2)
     {
         // Card `W48-QR-FLOAT-BUFFER-PAYLOADS`: `f32`/`f64` are conversion
         // targets here too; the checker applies §G02t's float rules.
@@ -648,29 +649,19 @@ fn lower_let(
             ));
             return None;
         };
-        if !ends_with_semicolon(window, next + 2) {
-            diagnostics.push(diagnostic(
-                "Q051",
-                span,
-                "`source.buffer.v1` converts one operand per statement, \
-                 `let NAME = OPERAND as TYPE;`, and carries no arithmetic",
-            ));
-            return None;
-        }
         return Some(BufferEvent::Convert {
             binding: binding.to_owned(),
             operand,
             to,
         });
     }
-    // `let NAME = VALUE_EXPRESSION ;` — **the value statement** (card
-    // `W48-QR-SCALAR-TYPES-R5`, `W48-QR-BUFFER-ROUTE-ARITHMETIC`): one
-    // arithmetic operation, comparison or negation, read by the reader the
-    // extern and task routes share (`source_value_statement`), so the three
-    // routes read one grammar. Its `as` form is this route's conversion,
-    // already read above; a shape the reader does not claim (a bare name, a
-    // literal) falls through to the forms below, unchanged. Like the
-    // conversion it is **not** a `buffer_use`, so it selects no route.
+    // `let NAME = VALUE_EXPRESSION ;` — **the value statement** (cards
+    // `W48-QR-SCALAR-TYPES-R5` and `W48-QR-VALUE-STATEMENT-EXPRESSIONS`):
+    // arithmetic, comparison, negation, conversion, and nested expressions,
+    // read by the shared reader (`source_value_statement`), so the three
+    // routes read one grammar. A simple `OPERAND as TYPE;` was read above;
+    // any compound expression (including `a as T + 1` or `(a + b) as T`) is
+    // read here.
     {
         let rest: Vec<Token> = window[3..].iter().map(|token| (*token).clone()).collect();
         // Card `W48-QR-FLOAT-BUFFER-PAYLOADS`: the route reads float
@@ -685,33 +676,64 @@ fn lower_let(
                 use crate::source_value_statement::{
                     ValueExpressionSyntax as Syntax, ValueOperandSyntax as Operand,
                 };
-                use qcore_core::std_buffer::{ValueOperand, ValueOperation};
-                let operand = |operand: Operand<String>| match operand {
-                    Operand::Value(name) => ValueOperand::Name(name),
-                    Operand::Integer(value) => ValueOperand::Integer(value),
-                    Operand::Bool(value) => ValueOperand::Bool(value),
-                    Operand::Float(literal) => ValueOperand::Float(literal),
-                };
+                use qcore_core::std_buffer::{ValueExpr, ValueOperand, ValueOperation};
+                fn lower_operand(operand: Operand<String>) -> ValueOperand {
+                    match operand {
+                        Operand::Value(name) => ValueOperand::Name(name),
+                        Operand::Integer(value) => ValueOperand::Integer(value),
+                        Operand::Bool(value) => ValueOperand::Bool(value),
+                        Operand::Float(literal) => ValueOperand::Float(literal),
+                    }
+                }
+                fn lower_expr(syntax: Syntax<String>) -> ValueExpr {
+                    match syntax {
+                        Syntax::Operand(op) => ValueExpr::Operand(lower_operand(op)),
+                        Syntax::Binary(op, a, b) => ValueExpr::Binary(
+                            op,
+                            Box::new(lower_expr(*a)),
+                            Box::new(lower_expr(*b)),
+                        ),
+                        Syntax::Compare(cmp, a, b) => ValueExpr::Compare(
+                            cmp,
+                            Box::new(lower_expr(*a)),
+                            Box::new(lower_expr(*b)),
+                        ),
+                        Syntax::Negate(a) => ValueExpr::Negate(Box::new(lower_expr(*a))),
+                        Syntax::Convert(a, to) => ValueExpr::Convert(Box::new(lower_expr(*a)), to),
+                    }
+                }
                 let operation = match syntax {
-                    Syntax::Binary(op, a, b) => ValueOperation::Binary(op, operand(a), operand(b)),
-                    Syntax::Compare(cmp, a, b) => {
-                        ValueOperation::Compare(cmp, operand(a), operand(b))
+                    Syntax::Binary(op, a, b)
+                        if matches!(&*a, Syntax::Operand(_))
+                            && matches!(&*b, Syntax::Operand(_)) =>
+                    {
+                        let (Syntax::Operand(a), Syntax::Operand(b)) = (*a, *b) else {
+                            unreachable!()
+                        };
+                        ValueOperation::Binary(op, lower_operand(a), lower_operand(b))
                     }
-                    Syntax::Negate(a) => ValueOperation::Negate(operand(a)),
-                    // A float literal's conversion — the one `as` whose
-                    // operand the conversion form above does not read.
-                    Syntax::Convert(a @ Operand::Float(_), to) => {
-                        ValueOperation::Convert(operand(a), to)
+                    Syntax::Compare(cmp, a, b)
+                        if matches!(&*a, Syntax::Operand(_))
+                            && matches!(&*b, Syntax::Operand(_)) =>
+                    {
+                        let (Syntax::Operand(a), Syntax::Operand(b)) = (*a, *b) else {
+                            unreachable!()
+                        };
+                        ValueOperation::Compare(cmp, lower_operand(a), lower_operand(b))
                     }
-                    Syntax::Convert(..) => {
-                        diagnostics.push(diagnostic(
-                            "Q051",
-                            span,
-                            "`source.buffer.v1` converts one operand per statement, `let NAME = \
-                             OPERAND as TYPE;`, where OPERAND is an `i32` literal or a bound name",
-                        ));
-                        return None;
+                    Syntax::Negate(a) if matches!(&*a, Syntax::Operand(_)) => {
+                        let Syntax::Operand(a) = *a else {
+                            unreachable!()
+                        };
+                        ValueOperation::Negate(lower_operand(a))
                     }
+                    Syntax::Convert(a, to) if matches!(&*a, Syntax::Operand(_)) => {
+                        let Syntax::Operand(a) = *a else {
+                            unreachable!()
+                        };
+                        ValueOperation::Convert(lower_operand(a), to)
+                    }
+                    other => ValueOperation::Expr(Box::new(lower_expr(other))),
                 };
                 return Some(BufferEvent::Compute {
                     binding: binding.to_owned(),
@@ -1642,35 +1664,45 @@ impl LoweringConstants {
             // Card `W48-QR-SCALAR-TYPES-R5`: a value statement over values of
             // the tier is folded by the shared decision, as a conversion is.
             BufferEvent::Compute { binding, operation } => {
-                use qcore_core::std_buffer::{ValueOperand, ValueOperation};
-                use qcore_core::scalar_values::{Operand, Operation};
-                let operand = |operand: &ValueOperand| -> Option<Operand> {
-                    Some(match operand {
-                        ValueOperand::Name(name) => {
-                            let (ty, value) = self.known(name)?;
-                            Operand::Typed {
+                use qcore_core::scalar_values::{Decider, Expr};
+                use qcore_core::std_buffer::{ValueExpr, ValueOperand};
+                fn lower_expr(constants: &LoweringConstants, expr: &ValueExpr) -> Option<Expr<()>> {
+                    Some(match expr {
+                        ValueExpr::Operand(ValueOperand::Name(name)) => {
+                            let (ty, value) = constants.known(name)?;
+                            Expr::Value {
+                                id: (),
                                 ty,
                                 known: Some(value),
                             }
                         }
-                        ValueOperand::Integer(value) => Operand::Integer(*value),
-                        ValueOperand::Bool(value) => Operand::Bool(*value),
-                        ValueOperand::Float(literal) => Operand::Float(*literal),
+                        ValueExpr::Operand(ValueOperand::Integer(value)) => Expr::Integer(*value),
+                        ValueExpr::Operand(ValueOperand::Bool(value)) => Expr::Bool(*value),
+                        ValueExpr::Operand(ValueOperand::Float(literal)) => Expr::Float(*literal),
+                        ValueExpr::Binary(op, a, b) => Expr::Binary(
+                            *op,
+                            Box::new(lower_expr(constants, a)?),
+                            Box::new(lower_expr(constants, b)?),
+                        ),
+                        ValueExpr::Compare(cmp, a, b) => Expr::Compare(
+                            *cmp,
+                            Box::new(lower_expr(constants, a)?),
+                            Box::new(lower_expr(constants, b)?),
+                        ),
+                        ValueExpr::Negate(a) => Expr::Negate(Box::new(lower_expr(constants, a)?)),
+                        ValueExpr::Convert(a, to) => {
+                            Expr::Convert(Box::new(lower_expr(constants, a)?), *to)
+                        }
                     })
-                };
-                let shared = match operation {
-                    ValueOperation::Binary(op, a, b) => operand(a)
-                        .zip(operand(b))
-                        .map(|(a, b)| Operation::Binary(*op, a, b)),
-                    ValueOperation::Compare(cmp, a, b) => operand(a)
-                        .zip(operand(b))
-                        .map(|(a, b)| Operation::Compare(*cmp, a, b)),
-                    ValueOperation::Negate(a) => operand(a).map(Operation::Negate),
-                    ValueOperation::Convert(a, to) => {
-                        operand(a).map(|a| Operation::Convert(a, *to))
-                    }
-                };
-                match shared.and_then(|shared| self.fold(shared)) {
+                }
+                let expr = operation.to_expr();
+                let folded = lower_expr(self, &expr).and_then(|shared| {
+                    let decision = Decider::default()
+                        .decide_expr(&shared, false, self.target.as_ref())
+                        .ok()?;
+                    Some((decision.ty, decision.known?))
+                });
+                match folded {
                     Some((ty, value)) => self.bind_known(binding, ty, value),
                     None => {
                         let widthless = operation

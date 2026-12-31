@@ -1921,92 +1921,110 @@ fn value_statement_expression(
     operation: &std_buffer::ValueOperation,
 ) -> Result<(ScalarType, String), BufferEmissionRefusal> {
     use crate::scalar_calls_c_emit::Helper;
-    use std_buffer::{ValueOperand, ValueOperation};
-    let mut ty = None;
-    let mut float_literal = false;
-    for operand in operation.operands() {
-        match operand {
-            ValueOperand::Name(name) => {
-                let (_, found) = records.scalar(scalars, event, name)?;
-                ty.get_or_insert(found);
-            }
-            ValueOperand::Bool(_) => {
-                ty.get_or_insert(ScalarType::Bool);
-            }
-            ValueOperand::Integer(_) => {}
-            ValueOperand::Float(_) => float_literal = true,
-        }
-    }
-    // A literal takes the other operand's type; two literals are `i32`, or
-    // `f64` when they are float literals (card `W48-QR-FLOAT-BUFFER-PAYLOADS`,
-    // the shared decision's rule — a mixed pair was refused by the checker).
-    let ty = ty.unwrap_or(if float_literal {
-        ScalarType::F64
-    } else {
-        ScalarType::I32
-    });
+    use crate::scalar_values::{Decider, Expr, StepOp, StepOperand};
+    use std_buffer::{ValueExpr, ValueOperand};
     let unemittable = BufferEmissionRefusal::UnemittableValueStatement { event };
-    let c = |operand: &ValueOperand, at: ScalarType| -> Result<String, BufferEmissionRefusal> {
-        Ok(match operand {
-            ValueOperand::Name(name) => records.scalar(scalars, event, name)?.0,
-            ValueOperand::Integer(value) => st::c_literal(at, *value),
-            ValueOperand::Bool(value) => st::c_literal(ScalarType::Bool, i128::from(*value)),
-            ValueOperand::Float(literal) => {
-                st::c_literal(at, literal.at(at).map_err(|_| unemittable.clone())?)
+    let mut names: Vec<String> = Vec::new();
+    fn lower_expr(
+        records: &RecordEnvironment,
+        scalars: &BTreeMap<String, String>,
+        event: usize,
+        names: &mut Vec<String>,
+        expr: &ValueExpr,
+    ) -> Result<Expr<usize>, BufferEmissionRefusal> {
+        Ok(match expr {
+            ValueExpr::Operand(ValueOperand::Name(name)) => {
+                let (c_name, ty) = records.scalar(scalars, event, name)?;
+                let idx = names.len();
+                names.push(c_name);
+                Expr::Value {
+                    id: idx,
+                    ty,
+                    known: None,
+                }
+            }
+            ValueExpr::Operand(ValueOperand::Integer(value)) => Expr::Integer(*value),
+            ValueExpr::Operand(ValueOperand::Bool(value)) => Expr::Bool(*value),
+            ValueExpr::Operand(ValueOperand::Float(literal)) => Expr::Float(*literal),
+            ValueExpr::Binary(op, a, b) => Expr::Binary(
+                *op,
+                Box::new(lower_expr(records, scalars, event, names, a)?),
+                Box::new(lower_expr(records, scalars, event, names, b)?),
+            ),
+            ValueExpr::Compare(cmp, a, b) => Expr::Compare(
+                *cmp,
+                Box::new(lower_expr(records, scalars, event, names, a)?),
+                Box::new(lower_expr(records, scalars, event, names, b)?),
+            ),
+            ValueExpr::Negate(a) => {
+                Expr::Negate(Box::new(lower_expr(records, scalars, event, names, a)?))
+            }
+            ValueExpr::Convert(a, to) => {
+                Expr::Convert(Box::new(lower_expr(records, scalars, event, names, a)?), *to)
             }
         })
-    };
-    // Card `W48-QR-FLOAT-BUFFER-PAYLOADS`: the conversion of a float literal
-    // (and the literal binding, `FLOAT as f64`). To a float type the literal is
-    // read once at that type and is its constant; to an integer type it is the
-    // `f64` literal passed through the checked conversion helper, whose test
-    // the checker proved never taken.
-    if let ValueOperation::Convert(operand, to) = operation {
-        let from = match operand {
-            ValueOperand::Float(_) if to.is_float() => *to,
-            ValueOperand::Float(_) => ScalarType::F64,
-            _ => ty,
-        };
-        let value = c(operand, from)?;
-        if from == *to {
-            return Ok((*to, value));
-        }
-        let total = st::conversion_is_total(from, *to, records.target.as_ref())
-            .map_err(|_| unemittable.clone())?;
-        return Ok((
-            *to,
-            if total {
-                format!("({})({value})", st::c_type(*to))
-            } else {
-                records.conversions.insert((from, *to));
-                format!("{}({value})", conversion_helper_name(from, *to))
-            },
-        ));
     }
-    let c = |operand: &ValueOperand| c(operand, ty);
-    Ok(match operation {
-        ValueOperation::Binary(op, a, b) => {
-            let (a, b) = (c(a)?, c(b)?);
-            let helper = Helper::Op(*op, ty);
-            records.helpers.insert(helper);
-            (ty, format!("{}({a}, {b})", helper.name()))
-        }
-        ValueOperation::Negate(a) => {
-            let a = c(a)?;
-            let helper = Helper::Neg(ty);
-            records.helpers.insert(helper);
-            (ty, format!("{}({a})", helper.name()))
-        }
-        ValueOperation::Compare(cmp, a, b) => {
-            let (a, b) = (c(a)?, c(b)?);
-            records.comparisons.insert((*cmp, ty));
-            (
-                ScalarType::Bool,
-                format!("{}({a}, {b})", comparison_helper_name(*cmp, ty)),
-            )
-        }
-        ValueOperation::Convert(..) => unreachable!("decided above"),
-    })
+    let expr = operation.to_expr();
+    let shared = lower_expr(records, scalars, event, &mut names, &expr)?;
+    let mut permitted = st::FloatEffects::default();
+    for effect in st::FloatEffect::ALL {
+        permitted.insert(effect);
+    }
+    let mut decider = Decider {
+        permitted,
+        ..Decider::default()
+    };
+    let decision = decider
+        .decide_expr(&shared, true, records.target.as_ref())
+        .map_err(|_| unemittable.clone())?;
+    let mut rendered: Vec<String> = Vec::with_capacity(decision.steps.len());
+    for step in &decision.steps {
+        let render_op = |op: StepOperand<usize>| -> String {
+            match op {
+                StepOperand::Value(idx) => names[idx].clone(),
+                StepOperand::Temp(idx) => rendered[idx].clone(),
+                StepOperand::Constant { ty, value } => st::c_literal(ty, value),
+            }
+        };
+        let text = match step.op {
+            StepOp::Binary(op, a, b) => {
+                let (a, b) = (render_op(a), render_op(b));
+                let helper = Helper::Op(op, step.operand_ty);
+                records.helpers.insert(helper);
+                format!("{}({a}, {b})", helper.name())
+            }
+            StepOp::Negate(a) => {
+                let a = render_op(a);
+                let helper = Helper::Neg(step.operand_ty);
+                records.helpers.insert(helper);
+                format!("{}({a})", helper.name())
+            }
+            StepOp::Compare(cmp, a, b) => {
+                let (a, b) = (render_op(a), render_op(b));
+                records.comparisons.insert((cmp, step.operand_ty));
+                format!("{}({a}, {b})", comparison_helper_name(cmp, step.operand_ty))
+            }
+            StepOp::Convert(a, to) => {
+                let value = render_op(a);
+                if step.operand_ty == to {
+                    value
+                } else {
+                    let total =
+                        st::conversion_is_total(step.operand_ty, to, records.target.as_ref())
+                            .map_err(|_| unemittable.clone())?;
+                    if total {
+                        format!("({})({value})", st::c_type(to))
+                    } else {
+                        records.conversions.insert((step.operand_ty, to));
+                        format!("{}({value})", conversion_helper_name(step.operand_ty, to))
+                    }
+                }
+            }
+            StepOp::Copy(a) => render_op(a),
+        };
+        rendered.push(text);
+    }
+    Ok((decision.ty, rendered.pop().ok_or(unemittable)?))
 }
 
 /// The file-scope text `source.buffer.v1` contributes to a program it is part

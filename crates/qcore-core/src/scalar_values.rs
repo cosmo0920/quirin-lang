@@ -78,6 +78,89 @@ pub enum Operation {
     Convert(Operand, ScalarType),
 }
 
+/// A nested §G02t value expression (card `W48-QR-VALUE-STATEMENT-EXPRESSIONS`),
+/// typed bidirectionally and flattened to checked temporary steps in
+/// left-to-right post-order by [`Decider::decide_expr`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Expr<V = ()> {
+    /// A route-typed value (with its route handle `V` and check-time number
+    /// when known).
+    Value {
+        id: V,
+        ty: ScalarType,
+        known: Option<i128>,
+    },
+    /// An integer literal, typed by its context (`i32` when there is none).
+    Integer(i128),
+    /// A boolean literal (`bool`).
+    Bool(bool),
+    /// A float literal, typed by its context (`f64` when there is none).
+    Float(FloatLiteral),
+    Binary(Op, Box<Self>, Box<Self>),
+    Compare(Cmp, Box<Self>, Box<Self>),
+    Negate(Box<Self>),
+    Convert(Box<Self>, ScalarType),
+}
+
+/// One operand of a flattened checked step (card
+/// `W48-QR-VALUE-STATEMENT-EXPRESSIONS`): an original route value, an earlier
+/// step's temporary result, or a typed constant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepOperand<V> {
+    /// An original bound value from the route's environment.
+    Value(V),
+    /// The result of step `usize` in the same [`ExprDecision::steps`] vector.
+    Temp(usize),
+    /// A typed constant (a literal at its decided type).
+    Constant { ty: ScalarType, value: i128 },
+}
+
+/// One atomic operation in a flattened expression step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepOp<V> {
+    Binary(Op, StepOperand<V>, StepOperand<V>),
+    Compare(Cmp, StepOperand<V>, StepOperand<V>),
+    Negate(StepOperand<V>),
+    Convert(StepOperand<V>, ScalarType),
+    /// A bare value or constant copy (e.g. parenthesized `(a)` or `(5)`).
+    Copy(StepOperand<V>),
+}
+
+/// One checked, flattened step of a nested value expression, in left-to-right
+/// post-order evaluation order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CheckedStep<V> {
+    pub op: StepOp<V>,
+    /// The result's type (`bool` for a comparison).
+    pub ty: ScalarType,
+    /// The operation's own operand type (`ty` for everything except a
+    /// comparison or conversion).
+    pub operand_ty: ScalarType,
+    /// The folded number when every operand of this step is known at check time.
+    pub known: Option<i128>,
+    /// Whether a run can raise `ArithmeticError` at this step.
+    pub raises: bool,
+}
+
+/// The complete decision for a nested value expression (card
+/// `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExprDecision<V> {
+    /// The overall result's type.
+    pub ty: ScalarType,
+    /// The final step's operand type.
+    pub operand_ty: ScalarType,
+    /// The folded number when every operand in the expression is known at
+    /// check time.
+    pub known: Option<i128>,
+    /// Whether any step in the expression can raise `ArithmeticError` at run
+    /// time.
+    pub raises: bool,
+    /// Checked steps in left-to-right post-order evaluation order. Always
+    /// non-empty: the last step produces the expression's final result.
+    pub steps: Vec<CheckedStep<V>>,
+}
+
 /// What the decision says about one admitted statement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Decision {
@@ -446,6 +529,313 @@ impl Decider {
             operand_ty,
             known,
             raises,
+        })
+    }
+
+    /// Synthesize the type of a nested expression, or `None` when the
+    /// expression is made of untyped numeric literals alone (matching
+    /// `source.scalar-calls.v1`'s bidirectional `synth`).
+    fn synth<V>(expr: &Expr<V>) -> Result<Option<ScalarType>, ValueRefusal> {
+        match expr {
+            Expr::Value { ty, .. } => Ok(Some(*ty)),
+            Expr::Bool(_) => Ok(Some(ScalarType::Bool)),
+            Expr::Integer(_) | Expr::Float(_) => Ok(None),
+            Expr::Compare(..) => Ok(Some(ScalarType::Bool)),
+            Expr::Convert(_, to) => Ok(Some(*to)),
+            Expr::Negate(x) => {
+                let ty = Self::synth(x)?;
+                if ty == Some(ScalarType::Bool) {
+                    return Err(ValueRefusal::NotAnInteger {
+                        operation: "negation",
+                    });
+                }
+                Ok(ty)
+            }
+            Expr::Binary(_, a, b) => {
+                let lt = Self::synth(a)?;
+                let rt = Self::synth(b)?;
+                if lt == Some(ScalarType::Bool) || rt == Some(ScalarType::Bool) {
+                    return Err(ValueRefusal::NotAnInteger {
+                        operation: "arithmetic",
+                    });
+                }
+                match (lt, rt) {
+                    (Some(left), Some(right)) if left != right => {
+                        Err(ValueRefusal::MixedTypes { left, right })
+                    }
+                    (Some(ty), _) | (_, Some(ty)) => Ok(Some(ty)),
+                    (None, None) => Ok(None),
+                }
+            }
+        }
+    }
+
+    /// Default type for an expression composed purely of untyped numeric
+    /// literals: `f64` if any leaf is a float literal, `i32` otherwise.
+    fn literal_default<V>(expr: &Expr<V>) -> ScalarType {
+        fn has_float<V>(expr: &Expr<V>) -> bool {
+            match expr {
+                Expr::Float(_) => true,
+                Expr::Negate(x) => has_float(x),
+                Expr::Binary(_, a, b) => has_float(a) || has_float(b),
+                _ => false,
+            }
+        }
+        if has_float(expr) {
+            ScalarType::F64
+        } else {
+            ScalarType::I32
+        }
+    }
+
+    /// Check, fold, and flatten `expr` at expected type `want` into `steps`
+    /// in left-to-right post-order.
+    fn elab_expr<V: Copy>(
+        &mut self,
+        expr: &Expr<V>,
+        want: ScalarType,
+        raises_permitted: bool,
+        target: Option<&RecordedTarget>,
+        steps: &mut Vec<CheckedStep<V>>,
+    ) -> Result<(StepOperand<V>, Option<i128>), ValueRefusal> {
+        match expr {
+            Expr::Value { id, ty, known } => {
+                if *ty != want {
+                    return Err(ValueRefusal::MixedTypes {
+                        left: want,
+                        right: *ty,
+                    });
+                }
+                self.width(*ty, target)?;
+                Ok((StepOperand::Value(*id), *known))
+            }
+            Expr::Integer(literal) => {
+                let value = self.literal_at(*literal, want, target)?;
+                Ok((StepOperand::Constant { ty: want, value }, Some(value)))
+            }
+            Expr::Bool(value) => {
+                if want != ScalarType::Bool {
+                    return Err(ValueRefusal::MixedTypes {
+                        left: want,
+                        right: ScalarType::Bool,
+                    });
+                }
+                let encoded = i128::from(*value);
+                Ok((
+                    StepOperand::Constant {
+                        ty: ScalarType::Bool,
+                        value: encoded,
+                    },
+                    Some(encoded),
+                ))
+            }
+            Expr::Float(literal) => {
+                if !want.is_float() {
+                    return Err(ValueRefusal::LiteralKind {
+                        ty: want,
+                        float: true,
+                    });
+                }
+                let value = literal
+                    .at(want)
+                    .map_err(|error| ValueRefusal::FloatLiteral { ty: want, error })?;
+                Ok((StepOperand::Constant { ty: want, value }, Some(value)))
+            }
+            Expr::Negate(x) => {
+                if want == ScalarType::Bool {
+                    return Err(ValueRefusal::NotAnInteger {
+                        operation: "negation",
+                    });
+                }
+                self.width(want, target)?;
+                let (op_x, known_x) = self.elab_expr(x, want, raises_permitted, target, steps)?;
+                let known = match known_x {
+                    Some(a) => Some(
+                        st::negate_error(want, a, target)
+                            .map_err(|error| ValueRefusal::StaticFault { error, ty: want })?,
+                    ),
+                    None => None,
+                };
+                let raises = known.is_none() && !want.is_float();
+                if raises && !raises_permitted {
+                    return Err(ValueRefusal::NeedsPermission { ty: want });
+                }
+                let idx = steps.len();
+                steps.push(CheckedStep {
+                    op: StepOp::Negate(op_x),
+                    ty: want,
+                    operand_ty: want,
+                    known,
+                    raises,
+                });
+                Ok((StepOperand::Temp(idx), known))
+            }
+            Expr::Binary(op, a, b) => {
+                if want == ScalarType::Bool {
+                    return Err(ValueRefusal::NotAnInteger {
+                        operation: "arithmetic",
+                    });
+                }
+                if want.is_float() && *op == Op::Rem {
+                    return Err(ValueRefusal::NoFloatRemainder { ty: want });
+                }
+                self.width(want, target)?;
+                let (op_a, known_a) = self.elab_expr(a, want, raises_permitted, target, steps)?;
+                let (op_b, known_b) = self.elab_expr(b, want, raises_permitted, target, steps)?;
+                let known = match (known_a, known_b) {
+                    (Some(va), Some(vb)) => Some(
+                        st::checked_error(*op, want, va, vb, target)
+                            .map_err(|error| ValueRefusal::StaticFault { error, ty: want })?,
+                    ),
+                    _ => None,
+                };
+                let raises = known.is_none() && !want.is_float();
+                if raises && !raises_permitted {
+                    return Err(ValueRefusal::NeedsPermission { ty: want });
+                }
+                let idx = steps.len();
+                steps.push(CheckedStep {
+                    op: StepOp::Binary(*op, op_a, op_b),
+                    ty: want,
+                    operand_ty: want,
+                    known,
+                    raises,
+                });
+                Ok((StepOperand::Temp(idx), known))
+            }
+            Expr::Compare(cmp, a, b) => {
+                if want != ScalarType::Bool {
+                    return Err(ValueRefusal::MixedTypes {
+                        left: want,
+                        right: ScalarType::Bool,
+                    });
+                }
+                let lt = Self::synth(a)?;
+                let rt = Self::synth(b)?;
+                let ty = match (lt, rt) {
+                    (Some(left), Some(right)) if left != right => {
+                        return Err(ValueRefusal::MixedTypes { left, right });
+                    }
+                    (Some(ty), _) | (_, Some(ty)) => ty,
+                    (None, None) => {
+                        let left = Self::literal_default(a);
+                        let right = Self::literal_default(b);
+                        if left != right {
+                            return Err(ValueRefusal::LiteralKind {
+                                ty: left,
+                                float: right.is_float(),
+                            });
+                        }
+                        left
+                    }
+                };
+                if ty == ScalarType::Bool && cmp.is_ordering() {
+                    return Err(ValueRefusal::NotAnInteger {
+                        operation: "ordering",
+                    });
+                }
+                if ty.is_integer() {
+                    self.range(ty, target)?;
+                }
+                if ty.is_float() {
+                    let effect = FloatEffect::of(*cmp);
+                    if !self.permitted.contains(effect) {
+                        return Err(ValueRefusal::NeedsFloatEffect { effect, ty });
+                    }
+                    self.used.insert(effect);
+                }
+                let (op_a, known_a) = self.elab_expr(a, ty, raises_permitted, target, steps)?;
+                let (op_b, known_b) = self.elab_expr(b, ty, raises_permitted, target, steps)?;
+                let known = match (known_a, known_b) {
+                    (Some(va), Some(vb)) => st::compare(*cmp, ty, va, vb).map(i128::from),
+                    _ => None,
+                };
+                let idx = steps.len();
+                steps.push(CheckedStep {
+                    op: StepOp::Compare(*cmp, op_a, op_b),
+                    ty: ScalarType::Bool,
+                    operand_ty: ty,
+                    known,
+                    raises: false,
+                });
+                Ok((StepOperand::Temp(idx), known))
+            }
+            Expr::Convert(a, to) => {
+                if want != *to {
+                    return Err(ValueRefusal::MixedTypes {
+                        left: want,
+                        right: *to,
+                    });
+                }
+                let from = Self::synth(a)?.unwrap_or_else(|| {
+                    let default = Self::literal_default(a);
+                    if to.is_float() && default.is_float() {
+                        *to
+                    } else {
+                        default
+                    }
+                });
+                if from == ScalarType::Bool || *to == ScalarType::Bool {
+                    return Err(ValueRefusal::NoConversion { from, to: *to });
+                }
+                self.width(from, target)?;
+                self.width(*to, target)?;
+                let (op_a, known_a) = self.elab_expr(a, from, raises_permitted, target, steps)?;
+                let known = match known_a {
+                    Some(va) => Some(
+                        st::convert_error(from, *to, va, target)
+                            .map_err(|error| ValueRefusal::StaticFault { error, ty: *to })?,
+                    ),
+                    None => None,
+                };
+                let total = st::conversion_is_total(from, *to, target).unwrap_or(false);
+                let raises = known.is_none() && !total;
+                if raises && !raises_permitted {
+                    return Err(ValueRefusal::NeedsPermission { ty: from });
+                }
+                let idx = steps.len();
+                steps.push(CheckedStep {
+                    op: StepOp::Convert(op_a, *to),
+                    ty: *to,
+                    operand_ty: from,
+                    known,
+                    raises,
+                });
+                Ok((StepOperand::Temp(idx), known))
+            }
+        }
+    }
+
+    /// Decide a nested value expression against the function's permission to
+    /// raise `ArithmeticError`, folding known subexpressions and flattening
+    /// every operation into checked temporary steps in left-to-right
+    /// evaluation order (card `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
+    pub fn decide_expr<V: Copy>(
+        &mut self,
+        expr: &Expr<V>,
+        raises_permitted: bool,
+        target: Option<&RecordedTarget>,
+    ) -> Result<ExprDecision<V>, ValueRefusal> {
+        let want = Self::synth(expr)?.unwrap_or_else(|| Self::literal_default(expr));
+        let mut steps = Vec::new();
+        let (operand, known) = self.elab_expr(expr, want, raises_permitted, target, &mut steps)?;
+        if steps.is_empty() {
+            steps.push(CheckedStep {
+                op: StepOp::Copy(operand),
+                ty: want,
+                operand_ty: want,
+                known,
+                raises: false,
+            });
+        }
+        let last = steps.last().expect("steps is non-empty");
+        let raises = steps.iter().any(|step| step.raises);
+        Ok(ExprDecision {
+            ty: last.ty,
+            operand_ty: last.operand_ty,
+            known: last.known,
+            raises,
+            steps,
         })
     }
 }

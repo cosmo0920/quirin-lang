@@ -1914,23 +1914,64 @@ fn parse_value_statement(
         ValueExpressionSyntax as Syntax, ValueOperandSyntax as Operand,
         parse_value_expression_admitting_floats,
     };
+    use qcore_core::extern_call::ValueExpr;
     if word(tokens.first()) != Some("let") || !symbol(tokens.get(2), Symbol::Equal) {
         return None;
     }
-    let operand = |operand: Operand<ValueId>| match operand {
-        Operand::Value(value) => ValueOperand::Value(value),
-        Operand::Integer(literal) => ValueOperand::Integer(literal),
-        Operand::Bool(value) => ValueOperand::Bool(value),
-        Operand::Float(literal) => ValueOperand::Float(literal),
-    };
+    fn lower_operand(operand: Operand<ValueId>) -> ValueOperand {
+        match operand {
+            Operand::Value(value) => ValueOperand::Value(value),
+            Operand::Integer(literal) => ValueOperand::Integer(literal),
+            Operand::Bool(value) => ValueOperand::Bool(value),
+            Operand::Float(literal) => ValueOperand::Float(literal),
+        }
+    }
+    fn lower_expr(syntax: Syntax<ValueId>) -> ValueExpr {
+        match syntax {
+            Syntax::Operand(op) => ValueExpr::Operand(lower_operand(op)),
+            Syntax::Binary(op, a, b) => {
+                ValueExpr::Binary(op, Box::new(lower_expr(*a)), Box::new(lower_expr(*b)))
+            }
+            Syntax::Compare(cmp, a, b) => {
+                ValueExpr::Compare(cmp, Box::new(lower_expr(*a)), Box::new(lower_expr(*b)))
+            }
+            Syntax::Negate(a) => ValueExpr::Negate(Box::new(lower_expr(*a))),
+            Syntax::Convert(a, to) => ValueExpr::Convert(Box::new(lower_expr(*a)), to),
+        }
+    }
     // Card `W48-QR-FLOATING-POINT`: this route admits floats.
     let parsed =
         parse_value_expression_admitting_floats(&tokens[3..], |name| values.get(name).copied())?;
     Some(parsed.map(|syntax| match syntax {
-        Syntax::Binary(op, a, b) => ValueOperation::Binary(op, operand(a), operand(b)),
-        Syntax::Compare(cmp, a, b) => ValueOperation::Compare(cmp, operand(a), operand(b)),
-        Syntax::Negate(a) => ValueOperation::Negate(operand(a)),
-        Syntax::Convert(a, to) => ValueOperation::Convert(operand(a), to),
+        Syntax::Binary(op, a, b)
+            if matches!(&*a, Syntax::Operand(_)) && matches!(&*b, Syntax::Operand(_)) =>
+        {
+            let (Syntax::Operand(a), Syntax::Operand(b)) = (*a, *b) else {
+                unreachable!()
+            };
+            ValueOperation::Binary(op, lower_operand(a), lower_operand(b))
+        }
+        Syntax::Compare(cmp, a, b)
+            if matches!(&*a, Syntax::Operand(_)) && matches!(&*b, Syntax::Operand(_)) =>
+        {
+            let (Syntax::Operand(a), Syntax::Operand(b)) = (*a, *b) else {
+                unreachable!()
+            };
+            ValueOperation::Compare(cmp, lower_operand(a), lower_operand(b))
+        }
+        Syntax::Negate(a) if matches!(&*a, Syntax::Operand(_)) => {
+            let Syntax::Operand(a) = *a else {
+                unreachable!()
+            };
+            ValueOperation::Negate(lower_operand(a))
+        }
+        Syntax::Convert(a, to) if matches!(&*a, Syntax::Operand(_)) => {
+            let Syntax::Operand(a) = *a else {
+                unreachable!()
+            };
+            ValueOperation::Convert(lower_operand(a), to)
+        }
+        other => ValueOperation::Expr(Box::new(lower_expr(other))),
     }))
 }
 

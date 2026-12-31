@@ -321,11 +321,14 @@ fn value_statements_keep_every_refusal() {
         "Q053",
         "`256` is not a value of `u8`",
     );
+    // Card `W48-QR-VALUE-STATEMENT-EXPRESSIONS`: chained arithmetic is now
+    // admitted; chained comparisons remain refused.
+    let _ = buffer_admitted(&body("u8", "1", "    let z = x + 1 + 2;\n"));
     refused_at(
-        &body("u8", "1", "    let z = x + 1 + 2;\n"),
+        &body("u8", "1", "    let z = x < 1 < 2;\n"),
         Some(&target),
         "Q051",
-        "one operation per statement",
+        "comparisons do not chain",
     );
     refused_at(
         &body("u8", "1", "    let z = x + 1;\n    buf[z] = 1;\n"),

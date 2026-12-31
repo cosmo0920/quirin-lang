@@ -490,11 +490,12 @@ fn main() -> i32 effects {{ {ENTRY} }} {{
         "Q020",
         "no conversion from bool",
     );
-    // A chained expression is one operation per statement.
+    // Card `W48-QR-VALUE-STATEMENT-EXPRESSIONS`: chained arithmetic is now
+    // admitted; chained comparisons remain refused.
     refused(
-        &worker("x: u8) -> u8", "let z = x + 1 + 2; return z;"),
+        &worker("x: u8) -> u8", "let z = x < 1 < 2; return x;"),
         "Q500",
-        "one operation per statement",
+        "comparisons do not chain",
     );
     // The entry's result is published, never a fixed-width value.
     refused(

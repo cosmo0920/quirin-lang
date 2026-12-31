@@ -260,9 +260,66 @@ pub enum ValueOperand {
     Float(crate::scalar_floats::FloatLiteral),
 }
 
-/// The one §G02t operation a value statement performs on this route (card
-/// `W48-QR-SCALAR-TYPES-R5`). The fourth, `as`, is [`BufferEvent::Convert`],
-/// the statement card `W48-QR-SCALAR-TYPES-R3` gave the route.
+/// A nested §G02t value expression on `source.buffer.v1` (card
+/// `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ValueExpr {
+    Operand(ValueOperand),
+    Binary(st::Op, Box<Self>, Box<Self>),
+    Compare(st::Cmp, Box<Self>, Box<Self>),
+    Negate(Box<Self>),
+    Convert(Box<Self>, ScalarType),
+}
+
+impl ValueExpr {
+    /// All leaf operands in left-to-right evaluation order.
+    #[must_use]
+    pub fn operands(&self) -> Vec<&ValueOperand> {
+        let mut out = Vec::new();
+        self.collect_operands(&mut out);
+        out
+    }
+
+    fn collect_operands<'a>(&'a self, out: &mut Vec<&'a ValueOperand>) {
+        match self {
+            Self::Operand(operand) => out.push(operand),
+            Self::Binary(_, a, b) | Self::Compare(_, a, b) => {
+                a.collect_operands(out);
+                b.collect_operands(out);
+            }
+            Self::Negate(a) | Self::Convert(a, _) => a.collect_operands(out),
+        }
+    }
+
+    /// Whether any leaf is a float literal or any conversion targets a float.
+    #[must_use]
+    pub fn uses_floats(&self) -> bool {
+        match self {
+            Self::Operand(ValueOperand::Float(_)) => true,
+            Self::Operand(_) => false,
+            Self::Binary(_, a, b) | Self::Compare(_, a, b) => a.uses_floats() || b.uses_floats(),
+            Self::Negate(a) => a.uses_floats(),
+            Self::Convert(a, to) => to.is_float() || a.uses_floats(),
+        }
+    }
+
+    /// Whether any conversion targets `isize` or `usize`.
+    #[must_use]
+    pub fn names_target_width(&self) -> bool {
+        match self {
+            Self::Operand(_) => false,
+            Self::Binary(_, a, b) | Self::Compare(_, a, b) => {
+                a.names_target_width() || b.names_target_width()
+            }
+            Self::Negate(a) => a.names_target_width(),
+            Self::Convert(a, to) => to.is_target_width() || a.names_target_width(),
+        }
+    }
+}
+
+/// The §G02t operation or nested expression a value statement performs on this
+/// route (cards `W48-QR-SCALAR-TYPES-R5` and
+/// `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ValueOperation {
     /// `a OP b`, checked at the operands' one type.
@@ -273,21 +330,43 @@ pub enum ValueOperation {
     Negate(ValueOperand),
     /// `LITERAL as TYPE` of a float literal, and the literal binding
     /// `let NAME = FLOAT;`, which is `FLOAT as f64` (card
-    /// `W48-QR-FLOAT-BUFFER-PAYLOADS`). A literal converted to a float type is
-    /// read once at that type; one converted to an integer type is the `f64`
-    /// literal truncated, `OutOfRange` when it does not fit. Every other
-    /// conversion — of a name or an `i32` literal — stays
-    /// [`BufferEvent::Convert`].
+    /// `W48-QR-FLOAT-BUFFER-PAYLOADS`).
     Convert(ValueOperand, ScalarType),
+    /// A nested value expression (card `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
+    Expr(Box<ValueExpr>),
 }
 
 impl ValueOperation {
+    /// Convert any single-operation or nested value statement to its uniform
+    /// expression tree.
+    #[must_use]
+    pub fn to_expr(&self) -> ValueExpr {
+        match self {
+            Self::Binary(op, a, b) => ValueExpr::Binary(
+                *op,
+                Box::new(ValueExpr::Operand(a.clone())),
+                Box::new(ValueExpr::Operand(b.clone())),
+            ),
+            Self::Compare(cmp, a, b) => ValueExpr::Compare(
+                *cmp,
+                Box::new(ValueExpr::Operand(a.clone())),
+                Box::new(ValueExpr::Operand(b.clone())),
+            ),
+            Self::Negate(a) => ValueExpr::Negate(Box::new(ValueExpr::Operand(a.clone()))),
+            Self::Convert(a, to) => {
+                ValueExpr::Convert(Box::new(ValueExpr::Operand(a.clone())), *to)
+            }
+            Self::Expr(expr) => (**expr).clone(),
+        }
+    }
+
     /// The operands, in order.
     #[must_use]
     pub fn operands(&self) -> Vec<&ValueOperand> {
         match self {
             Self::Binary(_, a, b) | Self::Compare(_, a, b) => vec![a, b],
             Self::Negate(a) | Self::Convert(a, _) => vec![a],
+            Self::Expr(expr) => expr.operands(),
         }
     }
 
@@ -301,6 +380,29 @@ impl ValueOperation {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Whether any leaf is a float literal or any conversion targets a float.
+    #[must_use]
+    pub fn uses_floats(&self) -> bool {
+        match self {
+            Self::Binary(_, a, b) | Self::Compare(_, a, b) => {
+                matches!(a, ValueOperand::Float(_)) || matches!(b, ValueOperand::Float(_))
+            }
+            Self::Negate(a) => matches!(a, ValueOperand::Float(_)),
+            Self::Convert(a, to) => matches!(a, ValueOperand::Float(_)) || to.is_float(),
+            Self::Expr(expr) => expr.uses_floats(),
+        }
+    }
+
+    /// Whether any conversion targets `isize` or `usize`.
+    #[must_use]
+    pub fn names_target_width(&self) -> bool {
+        match self {
+            Self::Convert(_, to) => to.is_target_width(),
+            Self::Expr(expr) => expr.names_target_width(),
+            Self::Binary(..) | Self::Compare(..) | Self::Negate(_) => false,
+        }
     }
 }
 
@@ -3681,36 +3783,50 @@ impl BufferEvaluation {
         }
     }
 
-    /// One value statement's result, decided now by the shared decision (card
-    /// `W48-QR-SCALAR-TYPES-R5`): its type and its number, or the refusal.
+    /// One value statement's result, decided now by the shared decision (cards
+    /// `W48-QR-SCALAR-TYPES-R5` and `W48-QR-VALUE-STATEMENT-EXPRESSIONS`): its
+    /// type and its number, or the refusal.
     pub fn compute(
         &mut self,
         event: usize,
         operation: &ValueOperation,
     ) -> Result<(ScalarType, i128), BufferError> {
-        use crate::scalar_values::{Decider, Operand, Operation};
-        let operand = |operand: &ValueOperand| -> Result<Operand, BufferError> {
-            Ok(match operand {
-                ValueOperand::Name(name) => {
-                    let (ty, value) = self.scalar_value(event, name)?;
-                    Operand::Typed {
+        use crate::scalar_values::{Decider, Expr};
+        fn lower_expr(
+            state: &BufferEvaluation,
+            event: usize,
+            expr: &ValueExpr,
+        ) -> Result<Expr<()>, BufferError> {
+            Ok(match expr {
+                ValueExpr::Operand(ValueOperand::Name(name)) => {
+                    let (ty, value) = state.scalar_value(event, name)?;
+                    Expr::Value {
+                        id: (),
                         ty,
                         known: Some(value),
                     }
                 }
-                ValueOperand::Integer(value) => Operand::Integer(*value),
-                ValueOperand::Bool(value) => Operand::Bool(*value),
-                ValueOperand::Float(literal) => Operand::Float(*literal),
+                ValueExpr::Operand(ValueOperand::Integer(value)) => Expr::Integer(*value),
+                ValueExpr::Operand(ValueOperand::Bool(value)) => Expr::Bool(*value),
+                ValueExpr::Operand(ValueOperand::Float(literal)) => Expr::Float(*literal),
+                ValueExpr::Binary(op, a, b) => Expr::Binary(
+                    *op,
+                    Box::new(lower_expr(state, event, a)?),
+                    Box::new(lower_expr(state, event, b)?),
+                ),
+                ValueExpr::Compare(cmp, a, b) => Expr::Compare(
+                    *cmp,
+                    Box::new(lower_expr(state, event, a)?),
+                    Box::new(lower_expr(state, event, b)?),
+                ),
+                ValueExpr::Negate(a) => Expr::Negate(Box::new(lower_expr(state, event, a)?)),
+                ValueExpr::Convert(a, to) => {
+                    Expr::Convert(Box::new(lower_expr(state, event, a)?), *to)
+                }
             })
-        };
-        let shared = match operation {
-            ValueOperation::Binary(op, a, b) => Operation::Binary(*op, operand(a)?, operand(b)?),
-            ValueOperation::Compare(cmp, a, b) => {
-                Operation::Compare(*cmp, operand(a)?, operand(b)?)
-            }
-            ValueOperation::Negate(a) => Operation::Negate(operand(a)?),
-            ValueOperation::Convert(a, to) => Operation::Convert(operand(a)?, *to),
-        };
+        }
+        let expr = operation.to_expr();
+        let shared = lower_expr(self, event, &expr)?;
         let refused = |refusal| BufferError::Typed {
             event,
             refusal: TypedRefusal::Value(refusal),
@@ -3722,7 +3838,7 @@ impl BufferEvaluation {
             ..Decider::default()
         };
         let decision = decider
-            .decide(shared, false, self.target.as_ref())
+            .decide_expr(&shared, false, self.target.as_ref())
             .map_err(refused)?;
         for effect in st::FloatEffect::ALL {
             if decider.used.contains(effect) {
@@ -4130,6 +4246,7 @@ pub fn names_target_width(program: &BufferProgram) -> bool {
         })
     }) || any_event(&program.events, |event| match event {
         BufferEvent::Convert { to, .. } => to.is_target_width(),
+        BufferEvent::Compute { operation, .. } => operation.names_target_width(),
         // Card `W48-QR-SCALAR-TYPES-R5`: a loop whose index is `isize` or
         // `usize` depends on the target too.
         BufferEvent::Repeat { index, .. } => index.ty().is_target_width(),
@@ -4152,13 +4269,7 @@ pub fn uses_floats(program: &BufferProgram) -> bool {
             .any(|field| field.field_type.scalar().is_some_and(ScalarType::is_float))
     }) || any_event(&program.events, |event| match event {
         BufferEvent::Convert { to, .. } => to.is_float(),
-        BufferEvent::Compute { operation, .. } => {
-            matches!(operation, ValueOperation::Convert(_, to) if to.is_float())
-                || operation
-                    .operands()
-                    .iter()
-                    .any(|operand| matches!(operand, ValueOperand::Float(_)))
-        }
+        BufferEvent::Compute { operation, .. } => operation.uses_floats(),
         _ => false,
     })
 }

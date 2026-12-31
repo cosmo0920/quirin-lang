@@ -58,7 +58,7 @@ use crate::ResourceId;
 use crate::c_program::{self, Fragment, Section};
 use crate::extern_call::{
     AbiType, CallParameter, ExternArgument, ExternCallCertificate, ExternCallee, ExternEvent,
-    ExternProgram, ValueComputation, ValueId, ValueOperand, ValueOperation, ValueStatement,
+    ExternProgram, ValueComputation, ValueId, ValueOperand, ValueStatement,
 };
 use crate::scalar_calls_c_emit::{Helper, scalar_helper_definition};
 use crate::scalar_types::{self as st, ScalarType};
@@ -485,33 +485,33 @@ pub fn emit_extern_c11(
     })
 }
 
-/// The one helper a value statement's operation calls, if any (card
-/// `W48-QR-SCALAR-TYPES-R3`): the scalar route's own, so the extern route
-/// emits the same operand-first tests. A statement that can raise calls the
-/// `try` helper, whose tag the entry turns into `80 + tag`; one whose operands
-/// the checker knew calls the checked helper, whose `exit(86)` the checker
-/// proved never taken. A comparison and a total conversion call none.
-fn computation_helper(
-    statement: &ValueStatement,
-    computation: &ValueComputation,
+/// The one helper a checked step calls, if any (cards `W48-QR-SCALAR-TYPES-R3`
+/// and `W48-QR-VALUE-STATEMENT-EXPRESSIONS`): the scalar route's own, so the
+/// extern route emits the same operand-first tests. A step that can raise calls
+/// the `try` helper, whose tag the entry turns into `80 + tag`; one whose
+/// operands the checker knew calls the checked helper, whose `exit(86)` the
+/// checker proved never taken. A total conversion and a bare copy call none.
+fn step_helper(
+    step: &crate::scalar_values::CheckedStep<ValueId>,
     target: Option<&st::RecordedTarget>,
 ) -> Option<Helper> {
-    let ty = computation.operand_ty;
-    match statement.operation {
-        ValueOperation::Binary(op, ..) => Some(if computation.raises {
+    use crate::scalar_values::StepOp;
+    let ty = step.operand_ty;
+    match step.op {
+        StepOp::Binary(op, ..) => Some(if step.raises {
             Helper::TryOp(op, ty)
         } else {
             Helper::Op(op, ty)
         }),
-        ValueOperation::Negate(_) => Some(if computation.raises {
+        StepOp::Negate(_) => Some(if step.raises {
             Helper::TryNeg(ty)
         } else {
             Helper::Neg(ty)
         }),
-        ValueOperation::Convert(_, to) => {
+        StepOp::Convert(_, to) => {
             if st::conversion_is_total(ty, to, target).unwrap_or(false) {
                 None
-            } else if computation.raises {
+            } else if step.raises {
                 Some(Helper::TryConvert(ty, to))
             } else {
                 Some(Helper::Convert(ty, to))
@@ -520,7 +520,8 @@ fn computation_helper(
         // Card `W48-QR-SCALAR-TYPES-R6` (`W48-QR-INLINE-COMPARISON-WERROR`): a
         // comparison is a two-parameter function, so `x == x` compiles under
         // `-Werror`.
-        ValueOperation::Compare(cmp, ..) => Some(Helper::Compare(cmp, ty)),
+        StepOp::Compare(cmp, ..) => Some(Helper::Compare(cmp, ty)),
+        StepOp::Copy(_) => None,
     }
 }
 
@@ -556,8 +557,10 @@ pub fn scalar_fragments(
         if let ExternEvent::Compute(statement) = event {
             computes = true;
             let computation = computation_for(certificate, statement, index)?;
-            if let Some(helper) = computation_helper(statement, computation, target) {
-                helpers.insert(helper);
+            for step in &computation.steps {
+                if let Some(helper) = step_helper(step, target) {
+                    helpers.insert(helper);
+                }
             }
         }
     }
@@ -627,91 +630,92 @@ pub fn uses_floats(program: &ExternProgram) -> bool {
             .arguments
             .iter()
             .any(|argument| matches!(argument, ExternArgument::Float { .. })),
-        ExternEvent::Compute(statement) => {
-            let operand = |operand: ValueOperand| matches!(operand, ValueOperand::Float(_));
-            match statement.operation {
-                ValueOperation::Binary(_, a, b) | ValueOperation::Compare(_, a, b) => {
-                    operand(a) || operand(b)
-                }
-                ValueOperation::Negate(a) => operand(a),
-                ValueOperation::Convert(a, to) => operand(a) || to.is_float(),
-            }
-        }
+        ExternEvent::Compute(statement) => statement.operation.uses_floats(),
         ExternEvent::Bind(_) | ExternEvent::Return => false,
     })
 }
 
-/// The C expression of one value-statement operand at the operation's type.
-fn value_operand_expression(operand: ValueOperand, ty: ScalarType) -> String {
+/// The C expression of one flattened step operand.
+fn step_operand_expression(
+    operand: crate::scalar_values::StepOperand<ValueId>,
+    base_name: &str,
+) -> String {
+    use crate::scalar_values::StepOperand;
     match operand {
-        ValueOperand::Value(value) => value_name(value),
-        ValueOperand::Integer(literal) => st::c_literal(ty, literal),
-        ValueOperand::Bool(value) => st::c_literal(ScalarType::Bool, i128::from(value)),
-        // Card `W48-QR-FLOATING-POINT`: the literal at the operation's type,
-        // which the checker already read it at.
-        ValueOperand::Float(literal) => st::c_literal(ty, literal.at(ty).unwrap_or_default()),
+        StepOperand::Value(value) => value_name(value),
+        StepOperand::Temp(index) => format!("{base_name}_t{index}"),
+        StepOperand::Constant { ty, value } => st::c_literal(ty, value),
     }
 }
 
-/// The C statements of one checked value statement (card
-/// `W48-QR-SCALAR-TYPES-R3`).
+/// The C statements of one checked value statement (cards
+/// `W48-QR-SCALAR-TYPES-R3` and `W48-QR-VALUE-STATEMENT-EXPRESSIONS`): one
+/// checked step per operation in left-to-right evaluation order.
 fn value_statement_text(
     statement: &ValueStatement,
     computation: &ValueComputation,
     target: Option<&st::RecordedTarget>,
 ) -> String {
+    use crate::scalar_values::StepOp;
     let name = value_name(statement.value);
-    let result = st::c_type(computation.ty);
-    let ty = computation.operand_ty;
-    let operands: Vec<String> = match statement.operation {
-        ValueOperation::Binary(_, a, b) | ValueOperation::Compare(_, a, b) => vec![
-            value_operand_expression(a, ty),
-            value_operand_expression(b, ty),
-        ],
-        ValueOperation::Negate(a) | ValueOperation::Convert(a, _) => {
-            vec![value_operand_expression(a, ty)]
-        }
-    };
     let mut source = String::new();
-    match (
-        computation_helper(statement, computation, target),
-        statement.operation,
-    ) {
-        (Some(helper), _) if computation.raises => {
-            // The typed error path: the helper returns the tag, and a nonzero
-            // tag ends the run with `80 + tag` after the lines already
-            // written — the entry's published error outcome.
-            let _ = writeln!(source, "    {result} {name} = 0;");
-            let _ = writeln!(
-                source,
-                "    int qe_{name} = {}({}, &{name});",
-                helper.name(),
-                operands.join(", ")
-            );
-            let _ = writeln!(
-                source,
-                "    if (qe_{name} != 0) {{\n        \
-                 qcore_diagnostic_log(QCORE_LOG_DEBUG, QCORE_DIAG_RUN_OUTCOME, UINT64_C(0), UINT64_C(0), (int64_t)qe_{name}, \"raise ArithmeticError\");\n        \
-                 return 80 + qe_{name};\n    }}"
-            );
+    let last = computation.steps.len().saturating_sub(1);
+    for (idx, step) in computation.steps.iter().enumerate() {
+        let var = if idx == last {
+            name.clone()
+        } else {
+            format!("{name}_t{idx}")
+        };
+        let result = st::c_type(step.ty);
+        let operands: Vec<String> = match step.op {
+            StepOp::Binary(_, a, b) | StepOp::Compare(_, a, b) => vec![
+                step_operand_expression(a, &name),
+                step_operand_expression(b, &name),
+            ],
+            StepOp::Negate(a) | StepOp::Convert(a, _) | StepOp::Copy(a) => {
+                vec![step_operand_expression(a, &name)]
+            }
+        };
+        match (step_helper(step, target), step.op) {
+            (Some(helper), _) if step.raises => {
+                // The typed error path: the helper returns the tag, and a
+                // nonzero tag ends the run with `80 + tag` after the lines
+                // already written — the entry's published error outcome.
+                let _ = writeln!(source, "    {result} {var} = 0;");
+                let _ = writeln!(
+                    source,
+                    "    int qe_{var} = {}({}, &{var});",
+                    helper.name(),
+                    operands.join(", ")
+                );
+                let _ = writeln!(
+                    source,
+                    "    if (qe_{var} != 0) {{\n        \
+                     qcore_diagnostic_log(QCORE_LOG_DEBUG, QCORE_DIAG_RUN_OUTCOME, UINT64_C(0), UINT64_C(0), (int64_t)qe_{var}, \"raise ArithmeticError\");\n        \
+                     return 80 + qe_{var};\n    }}"
+                );
+            }
+            (Some(helper), _) => {
+                let _ = writeln!(
+                    source,
+                    "    {result} {var} = {}({});",
+                    helper.name(),
+                    operands.join(", ")
+                );
+            }
+            (None, StepOp::Convert(_, to)) => {
+                let _ = writeln!(
+                    source,
+                    "    {result} {var} = ({})({});",
+                    st::c_type(to),
+                    operands[0]
+                );
+            }
+            (None, StepOp::Copy(_)) => {
+                let _ = writeln!(source, "    {result} {var} = {};", operands[0]);
+            }
+            (None, _) => unreachable!("an arithmetic step always calls a helper"),
         }
-        (Some(helper), _) => {
-            let _ = writeln!(
-                source,
-                "    {result} {name} = {}({});",
-                helper.name(),
-                operands.join(", ")
-            );
-        }
-        (None, ValueOperation::Convert(_, to)) => {
-            let _ = writeln!(
-                source,
-                "    {result} {name} = ({})({});",
-                st::c_type(to),
-                operands[0]
-            );
-        }
-        (None, _) => unreachable!("an arithmetic statement always calls a helper"),
     }
     let _ = writeln!(source, "    (void) {name};");
     source
@@ -1057,13 +1061,7 @@ pub fn emit_extern_statements(
             // Card `W48-QR-SCALAR-TYPES-R3`: a value statement, emitted from
             // what the checker decided about it.
             ExternEvent::Compute(statement) => {
-                let operands = match statement.operation {
-                    ValueOperation::Binary(_, a, b) | ValueOperation::Compare(_, a, b) => {
-                        vec![a, b]
-                    }
-                    ValueOperation::Negate(a) | ValueOperation::Convert(a, _) => vec![a],
-                };
-                for operand in operands {
+                for operand in statement.operation.operands() {
                     if let ValueOperand::Value(value) = operand
                         && !bound_values.contains(&value)
                     {

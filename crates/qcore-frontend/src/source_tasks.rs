@@ -2075,10 +2075,11 @@ impl<'a> Builder<'a> {
         )
     }
 
-    /// `let NAME = VALUE_EXPRESSION;` (card `W48-QR-SCALAR-TYPES-R4`): one
-    /// §G02t operation, decided by the shared decision. A statement that can
-    /// raise at run time lowers to the checked terminator whose error edge is
-    /// this route's ordinary error exit; any other to one instruction.
+    /// `let NAME = VALUE_EXPRESSION;` (cards `W48-QR-SCALAR-TYPES-R4` and
+    /// `W48-QR-VALUE-STATEMENT-EXPRESSIONS`): one or more §G02t operations
+    /// decided and flattened by the shared decision. Each step that can raise
+    /// at run time lowers to a checked terminator whose error edge is this
+    /// route's ordinary error exit; every other step lowers to one instruction.
     fn value_statement(
         &mut self,
         syntax: crate::source_value_statement::ValueExpressionSyntax<(SymbolId, Scalar)>,
@@ -2091,38 +2092,43 @@ impl<'a> Builder<'a> {
         use qcore_core::prelude::concurrency::task_execution::{
             TaskValueOperand, TaskValueOperation,
         };
-        use qcore_core::scalar_values::{self, Decider, ValueRefusal};
-        let shared = |operand: Operand<(SymbolId, Scalar)>, known: &BTreeMap<SymbolId, i128>| {
-            match operand {
-                Operand::Value((symbol, scalar)) => scalar_values::Operand::Typed {
+        use qcore_core::scalar_values::{Decider, Expr, StepOp, StepOperand, ValueRefusal};
+        fn lower_expr(
+            syntax: &Syntax<(SymbolId, Scalar)>,
+            known: &BTreeMap<SymbolId, i128>,
+        ) -> Expr<SymbolId> {
+            match syntax {
+                Syntax::Operand(Operand::Value((symbol, scalar))) => Expr::Value {
+                    id: *symbol,
                     ty: match scalar {
-                        Scalar::Fixed(ty) => ty,
+                        Scalar::Fixed(ty) => *ty,
                         _ => FixedType::I32,
                     },
-                    known: known.get(&symbol).copied(),
+                    known: known.get(symbol).copied(),
                 },
-                Operand::Integer(literal) => scalar_values::Operand::Integer(literal),
-                Operand::Bool(value) => scalar_values::Operand::Bool(value),
-                Operand::Float(literal) => scalar_values::Operand::Float(literal),
+                Syntax::Operand(Operand::Integer(literal)) => Expr::Integer(*literal),
+                Syntax::Operand(Operand::Bool(value)) => Expr::Bool(*value),
+                Syntax::Operand(Operand::Float(literal)) => Expr::Float(*literal),
+                Syntax::Binary(op, a, b) => Expr::Binary(
+                    *op,
+                    Box::new(lower_expr(a, known)),
+                    Box::new(lower_expr(b, known)),
+                ),
+                Syntax::Compare(cmp, a, b) => Expr::Compare(
+                    *cmp,
+                    Box::new(lower_expr(a, known)),
+                    Box::new(lower_expr(b, known)),
+                ),
+                Syntax::Negate(a) => Expr::Negate(Box::new(lower_expr(a, known))),
+                Syntax::Convert(a, to) => Expr::Convert(Box::new(lower_expr(a, known)), *to),
             }
-        };
-        let operation = match syntax {
-            Syntax::Binary(op, a, b) => {
-                scalar_values::Operation::Binary(op, shared(a, &self.known), shared(b, &self.known))
-            }
-            Syntax::Compare(cmp, a, b) => scalar_values::Operation::Compare(
-                cmp,
-                shared(a, &self.known),
-                shared(b, &self.known),
-            ),
-            Syntax::Negate(a) => scalar_values::Operation::Negate(shared(a, &self.known)),
-            Syntax::Convert(a, to) => scalar_values::Operation::Convert(shared(a, &self.known), to),
-        };
+        }
+        let expr = lower_expr(&syntax, &self.known);
         let decision = Decider {
             permitted: self.signature.effects.comparisons,
             ..Decider::default()
         }
-        .decide(operation, self.raises_arithmetic(), self.target)
+        .decide_expr(&expr, self.raises_arithmetic(), self.target)
         .map_err(|refusal| match refusal {
             ValueRefusal::NeedsPermission { ty } => failure(
                 span,
@@ -2136,52 +2142,104 @@ impl<'a> Builder<'a> {
             ),
             other => failure(span, SemanticPass::OrdinaryTypes, other.to_string()),
         })?;
-        // A literal takes the operation's own type, as the decision typed it.
-        let lower_operand = |operand: Operand<(SymbolId, Scalar)>| match operand {
-            Operand::Value((symbol, _)) => TaskValueOperand::Slot(symbol.0 as usize),
-            Operand::Integer(value) => TaskValueOperand::Literal {
-                ty: decision.operand_ty,
-                value,
-            },
-            Operand::Bool(value) => TaskValueOperand::Literal {
-                ty: FixedType::Bool,
-                value: i128::from(value),
-            },
-            // Card `W48-QR-FLOATING-POINT`: the literal at the type the
-            // decision gave it, which it has already read there.
-            Operand::Float(literal) => TaskValueOperand::Literal {
-                ty: decision.operand_ty,
-                value: literal.at(decision.operand_ty).unwrap_or_default(),
-            },
-        };
-        let operation = match syntax {
-            Syntax::Binary(op, a, b) => {
-                TaskValueOperation::Binary(op, lower_operand(a), lower_operand(b))
+        let step_count = decision.steps.len();
+        let mut slots = Vec::with_capacity(step_count);
+        for _ in 0..step_count.saturating_sub(1) {
+            slots.push(self.temporary(span)?);
+        }
+        slots.push(binding.0 as usize);
+        for (idx, step) in decision.steps.iter().enumerate() {
+            let slot = slots[idx];
+            let lower_operand = |operand: StepOperand<SymbolId>| match operand {
+                StepOperand::Value(symbol) => TaskValueOperand::Slot(symbol.0 as usize),
+                StepOperand::Temp(temp_idx) => TaskValueOperand::Slot(slots[temp_idx]),
+                StepOperand::Constant { ty, value } => TaskValueOperand::Literal { ty, value },
+            };
+            match step.op {
+                StepOp::Copy(operand) => {
+                    let value = match operand {
+                        StepOperand::Value(symbol) => ScalarOperand::Slot(symbol.0 as usize),
+                        StepOperand::Temp(temp_idx) => ScalarOperand::Slot(slots[temp_idx]),
+                        StepOperand::Constant { ty, value } => {
+                            if ty == FixedType::I32 {
+                                ScalarOperand::I32(value as i32)
+                            } else {
+                                ScalarOperand::Fixed { ty, value }
+                            }
+                        }
+                    };
+                    self.instruction(span, TaskInstructionKind::BindScalar { slot, value });
+                }
+                StepOp::Binary(op, a, b) => {
+                    let operation =
+                        TaskValueOperation::Binary(op, lower_operand(a), lower_operand(b));
+                    if step.raises {
+                        let success = self.block_id(span)?;
+                        let error_slot = self.temporary(span)?;
+                        let error = self.error_block(span, ErrorOperand::Slot(error_slot))?;
+                        self.finish(
+                            span,
+                            TaskTerminatorKind::TryCompute {
+                                slot,
+                                operation,
+                                error_slot,
+                                success,
+                                error,
+                            },
+                        );
+                        self.current = success;
+                    } else {
+                        self.instruction(span, TaskInstructionKind::Compute { slot, operation });
+                    }
+                }
+                StepOp::Compare(cmp, a, b) => {
+                    let operation =
+                        TaskValueOperation::Compare(cmp, lower_operand(a), lower_operand(b));
+                    self.instruction(span, TaskInstructionKind::Compute { slot, operation });
+                }
+                StepOp::Negate(a) => {
+                    let operation = TaskValueOperation::Negate(lower_operand(a));
+                    if step.raises {
+                        let success = self.block_id(span)?;
+                        let error_slot = self.temporary(span)?;
+                        let error = self.error_block(span, ErrorOperand::Slot(error_slot))?;
+                        self.finish(
+                            span,
+                            TaskTerminatorKind::TryCompute {
+                                slot,
+                                operation,
+                                error_slot,
+                                success,
+                                error,
+                            },
+                        );
+                        self.current = success;
+                    } else {
+                        self.instruction(span, TaskInstructionKind::Compute { slot, operation });
+                    }
+                }
+                StepOp::Convert(a, to) => {
+                    let operation = TaskValueOperation::Convert(lower_operand(a), to);
+                    if step.raises {
+                        let success = self.block_id(span)?;
+                        let error_slot = self.temporary(span)?;
+                        let error = self.error_block(span, ErrorOperand::Slot(error_slot))?;
+                        self.finish(
+                            span,
+                            TaskTerminatorKind::TryCompute {
+                                slot,
+                                operation,
+                                error_slot,
+                                success,
+                                error,
+                            },
+                        );
+                        self.current = success;
+                    } else {
+                        self.instruction(span, TaskInstructionKind::Compute { slot, operation });
+                    }
+                }
             }
-            Syntax::Compare(cmp, a, b) => {
-                TaskValueOperation::Compare(cmp, lower_operand(a), lower_operand(b))
-            }
-            Syntax::Negate(a) => TaskValueOperation::Negate(lower_operand(a)),
-            Syntax::Convert(a, to) => TaskValueOperation::Convert(lower_operand(a), to),
-        };
-        let slot = binding.0 as usize;
-        if decision.raises {
-            let success = self.block_id(span)?;
-            let error_slot = self.temporary(span)?;
-            let error = self.error_block(span, ErrorOperand::Slot(error_slot))?;
-            self.finish(
-                span,
-                TaskTerminatorKind::TryCompute {
-                    slot,
-                    operation,
-                    error_slot,
-                    success,
-                    error,
-                },
-            );
-            self.current = success;
-        } else {
-            self.instruction(span, TaskInstructionKind::Compute { slot, operation });
         }
         if let Some(known) = decision.known {
             self.known.insert(binding, known);

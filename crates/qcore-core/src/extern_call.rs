@@ -1360,10 +1360,52 @@ pub enum ValueOperand {
     Float(crate::scalar_floats::FloatLiteral),
 }
 
-/// The one §G02t operation a value statement performs (card
-/// `W48-QR-SCALAR-TYPES-R3`). One operation per statement: a longer
-/// computation is a sequence of bindings, each checked on its own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A nested §G02t value expression on the extern route (card
+/// `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ValueExpr {
+    Operand(ValueOperand),
+    Binary(Op, Box<Self>, Box<Self>),
+    Compare(Cmp, Box<Self>, Box<Self>),
+    Negate(Box<Self>),
+    Convert(Box<Self>, ScalarType),
+}
+
+impl ValueExpr {
+    /// All leaf operands in left-to-right evaluation order.
+    pub fn operands(&self) -> Vec<ValueOperand> {
+        let mut out = Vec::new();
+        self.collect_operands(&mut out);
+        out
+    }
+
+    fn collect_operands(&self, out: &mut Vec<ValueOperand>) {
+        match self {
+            Self::Operand(operand) => out.push(*operand),
+            Self::Binary(_, a, b) | Self::Compare(_, a, b) => {
+                a.collect_operands(out);
+                b.collect_operands(out);
+            }
+            Self::Negate(a) | Self::Convert(a, _) => a.collect_operands(out),
+        }
+    }
+
+    /// Whether any leaf is a float literal or any conversion targets a float.
+    #[must_use]
+    pub fn uses_floats(&self) -> bool {
+        match self {
+            Self::Operand(ValueOperand::Float(_)) => true,
+            Self::Operand(_) => false,
+            Self::Binary(_, a, b) | Self::Compare(_, a, b) => a.uses_floats() || b.uses_floats(),
+            Self::Negate(a) => a.uses_floats(),
+            Self::Convert(a, to) => to.is_float() || a.uses_floats(),
+        }
+    }
+}
+
+/// The §G02t operation or nested expression a value statement performs (cards
+/// `W48-QR-SCALAR-TYPES-R3` and `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ValueOperation {
     /// `a OP b`, checked at the operands' one type.
     Binary(Op, ValueOperand, ValueOperand),
@@ -1373,6 +1415,54 @@ pub enum ValueOperation {
     Negate(ValueOperand),
     /// `a as TYPE`, total or checked.
     Convert(ValueOperand, ScalarType),
+    /// A nested value expression (card `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
+    Expr(Box<ValueExpr>),
+}
+
+impl ValueOperation {
+    /// Convert any single-operation or nested value statement to its uniform
+    /// expression tree.
+    #[must_use]
+    pub fn to_expr(&self) -> ValueExpr {
+        match self {
+            Self::Binary(op, a, b) => ValueExpr::Binary(
+                *op,
+                Box::new(ValueExpr::Operand(*a)),
+                Box::new(ValueExpr::Operand(*b)),
+            ),
+            Self::Compare(cmp, a, b) => ValueExpr::Compare(
+                *cmp,
+                Box::new(ValueExpr::Operand(*a)),
+                Box::new(ValueExpr::Operand(*b)),
+            ),
+            Self::Negate(a) => ValueExpr::Negate(Box::new(ValueExpr::Operand(*a))),
+            Self::Convert(a, to) => ValueExpr::Convert(Box::new(ValueExpr::Operand(*a)), *to),
+            Self::Expr(expr) => (**expr).clone(),
+        }
+    }
+
+    /// All leaf operands in left-to-right evaluation order.
+    #[must_use]
+    pub fn operands(&self) -> Vec<ValueOperand> {
+        match self {
+            Self::Binary(_, a, b) | Self::Compare(_, a, b) => vec![*a, *b],
+            Self::Negate(a) | Self::Convert(a, _) => vec![*a],
+            Self::Expr(expr) => expr.operands(),
+        }
+    }
+
+    /// Whether any leaf is a float literal or any conversion targets a float.
+    #[must_use]
+    pub fn uses_floats(&self) -> bool {
+        match self {
+            Self::Binary(_, a, b) | Self::Compare(_, a, b) => {
+                matches!(a, ValueOperand::Float(_)) || matches!(b, ValueOperand::Float(_))
+            }
+            Self::Negate(a) => matches!(a, ValueOperand::Float(_)),
+            Self::Convert(a, to) => matches!(a, ValueOperand::Float(_)) || to.is_float(),
+            Self::Expr(expr) => expr.uses_floats(),
+        }
+    }
 }
 
 /// `let NAME = VALUE_EXPRESSION;` — a value statement (card
@@ -1380,7 +1470,7 @@ pub enum ValueOperation {
 /// values and literals. It calls nothing and carries no custody. Whether its
 /// number is known at check time — every operand known — or only at run time
 /// is the checker's to decide, and so is whether it can fault.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValueStatement {
     pub value: ValueId,
     pub operation: ValueOperation,
@@ -1957,22 +2047,24 @@ pub struct ExternCallCertificate {
     pub live_after: Vec<Vec<ResourceId>>,
 }
 
-/// What the checker decided about one value statement (card
-/// `W48-QR-SCALAR-TYPES-R3`).
+/// What the checker decided about one value statement (cards
+/// `W48-QR-SCALAR-TYPES-R3` and `W48-QR-VALUE-STATEMENT-EXPRESSIONS`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValueComputation {
     pub value: ValueId,
     /// The result's type (`bool` for a comparison).
     pub ty: ScalarType,
-    /// The operation's own type — its operands' — which is the result's for
-    /// everything but a comparison and a conversion.
+    /// The final step's operand type — its operands' — which is the result's
+    /// for everything but a comparison and a conversion.
     pub operand_ty: ScalarType,
     /// The number, when every operand is known at check time.
     pub known: Option<i128>,
     /// Whether a run can raise `ArithmeticError` here: an operand is known only
-    /// at run time and the operation can fault. Admitted only under the row's
+    /// at run time and an operation can fault. Admitted only under the row's
     /// `throws<ArithmeticError>`.
     pub raises: bool,
+    /// Flattened checked steps in left-to-right post-order evaluation order.
+    pub steps: Vec<scalar_values::CheckedStep<ValueId>>,
 }
 
 /// The §G02t checking of the value namespace (card `W48-QR-SCALAR-TYPES-R3`):
@@ -2060,17 +2152,36 @@ impl ValueTyping {
         }
     }
 
-    /// One operand as the shared decision sees it, or `None` for a value that
-    /// was never bound.
-    fn resolve(&self, operand: ValueOperand) -> Option<scalar_values::Operand> {
-        Some(match operand {
-            ValueOperand::Value(value) => scalar_values::Operand::Typed {
-                ty: *self.types.get(&value)?,
-                known: self.known.get(&value).copied(),
+    /// Lower a `ValueExpr` into the shared `scalar_values::Expr<ValueId>`, or
+    /// `None` if any referenced `ValueId` was never bound.
+    fn resolve_expr(&self, expr: &ValueExpr) -> Option<scalar_values::Expr<ValueId>> {
+        Some(match expr {
+            ValueExpr::Operand(ValueOperand::Value(id)) => scalar_values::Expr::Value {
+                id: *id,
+                ty: *self.types.get(id)?,
+                known: self.known.get(id).copied(),
             },
-            ValueOperand::Integer(literal) => scalar_values::Operand::Integer(literal),
-            ValueOperand::Bool(value) => scalar_values::Operand::Bool(value),
-            ValueOperand::Float(literal) => scalar_values::Operand::Float(literal),
+            ValueExpr::Operand(ValueOperand::Integer(literal)) => {
+                scalar_values::Expr::Integer(*literal)
+            }
+            ValueExpr::Operand(ValueOperand::Bool(value)) => scalar_values::Expr::Bool(*value),
+            ValueExpr::Operand(ValueOperand::Float(literal)) => {
+                scalar_values::Expr::Float(*literal)
+            }
+            ValueExpr::Binary(op, a, b) => scalar_values::Expr::Binary(
+                *op,
+                Box::new(self.resolve_expr(a)?),
+                Box::new(self.resolve_expr(b)?),
+            ),
+            ValueExpr::Compare(cmp, a, b) => scalar_values::Expr::Compare(
+                *cmp,
+                Box::new(self.resolve_expr(a)?),
+                Box::new(self.resolve_expr(b)?),
+            ),
+            ValueExpr::Negate(a) => scalar_values::Expr::Negate(Box::new(self.resolve_expr(a)?)),
+            ValueExpr::Convert(a, to) => {
+                scalar_values::Expr::Convert(Box::new(self.resolve_expr(a)?), *to)
+            }
         })
     }
 
@@ -2081,27 +2192,11 @@ impl ValueTyping {
         raises_permitted: bool,
         target: Option<&RecordedTarget>,
     ) -> Result<ValueComputation, Option<ValueRefusal>> {
-        let operation = match statement.operation {
-            ValueOperation::Binary(op, a, b) => scalar_values::Operation::Binary(
-                op,
-                self.resolve(a).ok_or(None)?,
-                self.resolve(b).ok_or(None)?,
-            ),
-            ValueOperation::Compare(cmp, a, b) => scalar_values::Operation::Compare(
-                cmp,
-                self.resolve(a).ok_or(None)?,
-                self.resolve(b).ok_or(None)?,
-            ),
-            ValueOperation::Negate(a) => {
-                scalar_values::Operation::Negate(self.resolve(a).ok_or(None)?)
-            }
-            ValueOperation::Convert(a, to) => {
-                scalar_values::Operation::Convert(self.resolve(a).ok_or(None)?, to)
-            }
-        };
+        let expr = statement.operation.to_expr();
+        let shared = self.resolve_expr(&expr).ok_or(None)?;
         let decision = self
             .decider
-            .decide(operation, raises_permitted, target)
+            .decide_expr(&shared, raises_permitted, target)
             .map_err(Some)?;
         self.types.insert(statement.value, decision.ty);
         if let Some(known) = decision.known {
@@ -2113,6 +2208,7 @@ impl ValueTyping {
             operand_ty: decision.operand_ty,
             known: decision.known,
             raises: decision.raises,
+            steps: decision.steps,
         })
     }
 }
@@ -2409,13 +2505,7 @@ pub fn check_extern_program(
                             });
                         }
                         Err(None) => {
-                            let operands = match statement.operation {
-                                ValueOperation::Binary(_, a, b)
-                                | ValueOperation::Compare(_, a, b) => vec![a, b],
-                                ValueOperation::Negate(a) | ValueOperation::Convert(a, _) => {
-                                    vec![a]
-                                }
-                            };
+                            let operands = statement.operation.operands();
                             for (parameter, operand) in operands.into_iter().enumerate() {
                                 if let ValueOperand::Value(value) = operand
                                     && !typing.types.contains_key(&value)
