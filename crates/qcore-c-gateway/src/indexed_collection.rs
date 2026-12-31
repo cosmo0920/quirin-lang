@@ -57,6 +57,22 @@
 
 use std::collections::BTreeSet;
 
+use qcore_schemas::contract::ResourceKind;
+
+/// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: what owns a
+/// tracked collection.
+///
+/// * [`Self::HeapSite`] — a heap-allocated array (`T **` or `int *`) this
+///   body acquired, identified by its acquisition site.
+/// * [`Self::AutomaticArray`] — a fixed-size automatic array (`T *a[N]` or
+///   `int fds[N]`) with frame lifetime: it is never heap-released, cannot
+///   escape, and every live element must be released before function exit.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CollectionOwner {
+    HeapSite(usize),
+    AutomaticArray(String),
+}
+
 /// A symbolic index bound.
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
@@ -237,13 +253,19 @@ pub fn eq(a: &Term, b: &Term, facts: &dyn Scalars) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Slot {
     Unfilled,
+    /// Null pointer (pointer-carried kinds) or `-1` sentinel (integer-carried
+    /// descriptor kinds): owes nothing.
     Null,
     Live {
+        /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: the
+        /// resource kind carried by elements in this segment.
+        kind: ResourceKind,
         may_be_null: bool,
         /// Acquisition sites the elements may come from; for diagnostics only.
         sites: BTreeSet<usize>,
     },
     Released {
+        kind: ResourceKind,
         sites: BTreeSet<usize>,
     },
 }
@@ -255,13 +277,24 @@ impl Slot {
             (Self::Unfilled, Self::Unfilled) | (Self::Null, Self::Null) => true,
             (
                 Self::Live {
-                    may_be_null: left, ..
+                    kind: left_kind,
+                    may_be_null: left,
+                    ..
                 },
                 Self::Live {
-                    may_be_null: right, ..
+                    kind: right_kind,
+                    may_be_null: right,
+                    ..
                 },
-            ) => left == right,
-            (Self::Released { .. }, Self::Released { .. }) => true,
+            ) => left_kind == right_kind && left == right,
+            (
+                Self::Released {
+                    kind: left_kind, ..
+                },
+                Self::Released {
+                    kind: right_kind, ..
+                },
+            ) => left_kind == right_kind,
             _ => false,
         }
     }
@@ -269,7 +302,7 @@ impl Slot {
     fn absorb_sites(&mut self, other: &Self) {
         match (self, other) {
             (Self::Live { sites, .. }, Self::Live { sites: more, .. })
-            | (Self::Released { sites }, Self::Released { sites: more }) => {
+            | (Self::Released { sites, .. }, Self::Released { sites: more, .. }) => {
                 sites.extend(more.iter().copied());
             }
             _ => {}
@@ -278,7 +311,7 @@ impl Slot {
 
     pub fn sites(&self) -> BTreeSet<usize> {
         match self {
-            Self::Live { sites, .. } | Self::Released { sites } => sites.clone(),
+            Self::Live { sites, .. } | Self::Released { sites, .. } => sites.clone(),
             _ => BTreeSet::new(),
         }
     }
@@ -322,16 +355,25 @@ pub enum StoreOutcome {
 /// The outcome of releasing one element through the collection.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReleaseOutcome {
-    /// A live element was released. `may_be_null` says whether it may have
-    /// been a null pointer, which a non-null contract must not receive.
+    /// A live element was released with a matching kind. `may_be_null` says
+    /// whether it may have been a null pointer (or `-1` sentinel), which a
+    /// non-null / valid contract must not receive.
     Released {
         may_be_null: bool,
     },
-    /// The element provably holds a null pointer.
+    /// The element provably holds a null pointer (or `-1` sentinel).
     Null,
     /// The element was provably released already: a `double_release`
     /// candidate.
     Again(BTreeSet<usize>),
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: the element
+    /// provably holds a live resource of kind `acquired`, which does not match
+    /// the release callee's `released` kind. Discharges nothing.
+    KindMismatch {
+        acquired: ResourceKind,
+        released: ResourceKind,
+        sites: BTreeSet<usize>,
+    },
     Refused,
 }
 
@@ -463,6 +505,7 @@ impl Ranges {
                 Slot::Live {
                     may_be_null: false,
                     sites,
+                    ..
                 } => {
                     let sites = sites.clone();
                     let at = self.isolate(k, index);
@@ -480,27 +523,43 @@ impl Ranges {
         outcome
     }
 
-    /// Release element `index` through the collection.
-    pub fn release(&mut self, index: &Term, facts: &dyn Scalars) -> ReleaseOutcome {
+    /// Release element `index` through the collection with `expected_kind`.
+    pub fn release(
+        &mut self,
+        index: &Term,
+        expected_kind: ResourceKind,
+        facts: &dyn Scalars,
+    ) -> ReleaseOutcome {
         let Some(Position::In(k)) = self.position(index, facts) else {
             return ReleaseOutcome::Refused;
         };
         let outcome = match &self.slots[k] {
-            Slot::Live { may_be_null, sites } => {
-                let (may_be_null, sites) = (*may_be_null, sites.clone());
+            Slot::Live {
+                kind,
+                may_be_null,
+                sites,
+            } => {
+                if *kind != expected_kind {
+                    return ReleaseOutcome::KindMismatch {
+                        acquired: *kind,
+                        released: expected_kind,
+                        sites: sites.clone(),
+                    };
+                }
+                let (kind, may_be_null, sites) = (*kind, *may_be_null, sites.clone());
                 let at = self.isolate(k, index);
-                self.slots[at] = Slot::Released { sites };
+                self.slots[at] = Slot::Released { kind, sites };
                 ReleaseOutcome::Released { may_be_null }
             }
             Slot::Null => ReleaseOutcome::Null,
-            Slot::Released { sites } => return ReleaseOutcome::Again(sites.clone()),
+            Slot::Released { sites, .. } => return ReleaseOutcome::Again(sites.clone()),
             Slot::Unfilled => return ReleaseOutcome::Refused,
         };
         self.normalize(facts);
         outcome
     }
 
-    /// Refine element `index` on one edge of a null test.
+    /// Refine element `index` on one edge of a null or validity test.
     pub fn test_null(
         &mut self,
         index: &Term,
@@ -512,15 +571,17 @@ impl Ranges {
         };
         let outcome = match &self.slots[k] {
             Slot::Live {
+                kind,
                 may_be_null: true,
                 sites,
             } => {
-                let sites = sites.clone();
+                let (kind, sites) = (*kind, sites.clone());
                 let at = self.isolate(k, index);
                 self.slots[at] = if assume_null {
                     Slot::Null
                 } else {
                     Slot::Live {
+                        kind,
                         may_be_null: false,
                         sites,
                     }
@@ -543,7 +604,7 @@ impl Ranges {
                     TestOutcome::Infeasible
                 };
             }
-            Slot::Released { sites } => return TestOutcome::Released(sites.clone()),
+            Slot::Released { sites, .. } => return TestOutcome::Released(sites.clone()),
             Slot::Unfilled => return TestOutcome::Refused,
         };
         self.normalize(facts);
@@ -595,8 +656,17 @@ impl Ranges {
         if self.points.get(pos + 1) == Some(upper) {
             return;
         }
+        let kind = pos
+            .checked_sub(1)
+            .and_then(|k| self.slots.get(k))
+            .and_then(|slot| match slot {
+                Slot::Live { kind, .. } | Slot::Released { kind, .. } => Some(*kind),
+                _ => None,
+            })
+            .unwrap_or(ResourceKind::Heap);
         if pos + 1 == self.points.len() {
             self.slots.push(Slot::Released {
+                kind,
                 sites: BTreeSet::new(),
             });
             self.points.push(upper.clone());
@@ -604,6 +674,7 @@ impl Ranges {
             self.slots.insert(
                 pos,
                 Slot::Released {
+                    kind,
                     sites: BTreeSet::new(),
                 },
             );
@@ -626,8 +697,17 @@ impl Ranges {
         if self.points.get(pos + 1) == Some(upper) {
             return;
         }
+        let kind = pos
+            .checked_sub(1)
+            .and_then(|k| self.slots.get(k))
+            .and_then(|slot| match slot {
+                Slot::Live { kind, .. } | Slot::Released { kind, .. } => Some(*kind),
+                _ => None,
+            })
+            .unwrap_or(ResourceKind::Heap);
         if pos + 1 == self.points.len() {
             self.slots.push(Slot::Released {
+                kind,
                 sites: BTreeSet::new(),
             });
             self.points.push(upper.clone());
@@ -635,6 +715,7 @@ impl Ranges {
             self.slots.insert(
                 pos,
                 Slot::Released {
+                    kind,
                     sites: BTreeSet::new(),
                 },
             );
@@ -729,7 +810,7 @@ impl Ranges {
         for slot in &mut self.slots {
             match slot {
                 Slot::Live { sites, .. } => sites.extend(live.iter().copied()),
-                Slot::Released { sites } => sites.extend(released.iter().copied()),
+                Slot::Released { sites, .. } => sites.extend(released.iter().copied()),
                 _ => {}
             }
         }
@@ -891,6 +972,89 @@ pub fn store_statement<'a>(
 /// Whether a store's value is the null constant.
 pub fn is_null_value(value: &[&str]) -> bool {
     is_null_constant(value)
+}
+
+/// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: whether a store's
+/// value is the invalid file-descriptor sentinel `-1` (optionally
+/// parenthesised). `0` is a valid descriptor and is NOT a sentinel.
+pub fn is_sentinel_value(value: &[&str]) -> bool {
+    let tokens = strip_parentheses(value);
+    matches!(tokens, ["-", "1"])
+}
+
+/// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: a descriptor
+/// validity test of one element `BASE[INDEX]` against `0` or `-1`.
+///
+/// Returns `(place, true_is_invalid)`:
+/// * `E < 0`, `0 > E`, `E <= -1`, `-1 >= E`, `E == -1`, `-1 == E` → `true`
+/// * `E >= 0`, `0 <= E`, `E > -1`, `-1 < E`, `E != -1`, `-1 != E` → `false`
+/// * `!( ... )` negates `true_is_invalid`.
+///
+/// Null-shaped tests (`E`, `!E`, `E == 0`, `E != 0`) return `None` because
+/// `0` is a valid file descriptor.
+pub fn descriptor_validity_condition(texts: &[&str]) -> Option<((String, IndexSpelling), bool)> {
+    let texts = strip_parentheses(texts);
+    if let Some(rest) = texts.strip_prefix(&["!"]) {
+        let (place, true_is_invalid) = descriptor_validity_condition(rest)?;
+        return Some((place, !true_is_invalid));
+    }
+    let mut depth = 0usize;
+    for index in 0..texts.len() {
+        match texts[index] {
+            "(" | "[" => {
+                depth += 1;
+                continue;
+            }
+            ")" | "]" => {
+                depth = depth.checked_sub(1)?;
+                continue;
+            }
+            _ if depth > 0 => continue,
+            _ => {}
+        }
+        let (op_len, op) = match (texts[index], texts.get(index + 1).copied()) {
+            ("<", Some("=")) => (2, "<="),
+            (">", Some("=")) => (2, ">="),
+            ("=", Some("=")) => (2, "=="),
+            ("!", Some("=")) => (2, "!="),
+            ("<", next) if !matches!(next, Some("<" | "=")) => (1, "<"),
+            (">", next) if !matches!(next, Some(">" | "=")) => (1, ">"),
+            _ => continue,
+        };
+        let left = &texts[..index];
+        let right = &texts[index + op_len..];
+        let literal = |toks: &[&str]| -> Option<i8> {
+            match strip_parentheses(toks) {
+                ["0"] => Some(0),
+                ["-", "1"] => Some(-1),
+                _ => None,
+            }
+        };
+        let (place, normalized_op, lit) = if let Some(lit) = literal(right) {
+            (element_place(left)?, op, lit)
+        } else if let Some(lit) = literal(left) {
+            let mirrored = match op {
+                "<" => ">",
+                "<=" => ">=",
+                ">" => "<",
+                ">=" => "<=",
+                other => other,
+            };
+            (element_place(right)?, mirrored, lit)
+        } else {
+            return None;
+        };
+        if matches!(place.1, IndexSpelling::PostIncrement(_)) {
+            return None;
+        }
+        let true_is_invalid = match (normalized_op, lit) {
+            ("<", 0) | ("<=", -1) | ("==", -1) => true,
+            (">=", 0) | (">", -1) | ("!=", -1) => false,
+            _ => return None,
+        };
+        return Some((place, true_is_invalid));
+    }
+    None
 }
 
 /// Card **W43-COLLECTION-NAME-STORE**: whether a store's value is a plain
@@ -1265,6 +1429,178 @@ pub fn body_keeps_exit_equation_with_options(
     true
 }
 
+/// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: check that a
+/// candidate local automatic array `name` is declared exactly once with a
+/// positive integer constant bound (`name[N]` with `N > 0`), has no
+/// initializer (`= ...` or `= { ... }`), never decays to a pointer
+/// (every non-member mention is immediately subscripted `name[...]`), and
+/// never has its own or an element's address taken (`&name`, `&name[i]`).
+fn automatic_array_ok(body: &[&str], name: &str) -> bool {
+    let mut seen_decl = 0usize;
+    for (at, text) in body.iter().enumerate() {
+        if *text != name {
+            continue;
+        }
+        // Skip struct/union member accesses `s.name` or `s->name`.
+        if (at >= 1 && body[at - 1] == ".")
+            || (at >= 2 && body[at - 2] == "-" && body[at - 1] == ">")
+        {
+            continue;
+        }
+        // Every non-member occurrence of `name` MUST be immediately followed by
+        // `[` (either its declaration `T *a[N]` / `int fds[N]` or a subscript
+        // `a[i]`). Any bare mention (`x_free(a)`, `x_note(a)`, `return a;`,
+        // `p = a;`, `a + 1`, `*a`, `&a`, `sizeof(a)`) decays and refuses.
+        if body.get(at + 1) != Some(&"[") {
+            return false;
+        }
+        // Refuse `&name[i]` and `&(name[i])` as well as `++name[i]`.
+        let mut head = at;
+        while head > 0 && body[head - 1] == "(" {
+            head -= 1;
+        }
+        if preceded_by_address_or_step(body, head) {
+            return false;
+        }
+        // Find the matching `]` of `name[...]`.
+        let mut depth = 0usize;
+        let mut close = None;
+        for (idx, tok) in body.iter().enumerate().skip(at + 1) {
+            match *tok {
+                "[" => depth += 1,
+                "]" => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        close = Some(idx);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(close) = close else {
+            return false;
+        };
+        // Detect whether this occurrence is the declaration of `name`:
+        // preceded by `*` (in a declaration, not an expression) or by a type
+        // identifier (e.g. `int fds[N]`). Specifically, walk back to the start
+        // of the enclosing statement; if this is a declaration statement, the
+        // bound must be a single positive decimal literal and the token after
+        // `]` must be `;` or `,` (never `=`).
+        let is_decl = is_declaration_occurrence(body, at);
+        if is_decl {
+            let bound = &body[at + 2..close];
+            let positive_const = matches!(
+                bound,
+                [lit] if !lit.is_empty()
+                    && lit.bytes().all(|b| b.is_ascii_digit())
+                    && lit.parse::<u64>().ok().is_some_and(|v| v > 0)
+            );
+            if !positive_const {
+                return false;
+            }
+            if !matches!(body.get(close + 1), Some(&";" | &",")) {
+                return false;
+            }
+            seen_decl += 1;
+        }
+    }
+    seen_decl == 1
+}
+
+/// Whether token `at` (`body[at]`) sits in declarator position of a local
+/// declaration statement (e.g. `char *a[4];`, `struct s *a[4];`, `int fds[4];`,
+/// `int x, fds[4];`).
+fn is_declaration_occurrence(body: &[&str], at: usize) -> bool {
+    if at == 0 {
+        return false;
+    }
+    let prev = body[at - 1];
+    // `T *a[N]` has `*` immediately before `a`; `int fds[N]` has a type name
+    // or `,` immediately before `fds`.
+    if prev == "*" {
+        // Walk back over consecutive `*` and qualifiers; what precedes them
+        // must be a type specifier / identifier (or `,` in a multi-declarator
+        // declaration), NOT an expression operator or `(`.
+        let mut cur = at - 1;
+        while cur > 0 && matches!(body[cur], "*" | "const" | "restrict") {
+            cur -= 1;
+        }
+        let before_stars = body[cur];
+        if before_stars == "," {
+            return true;
+        }
+        if !is_plain_name(before_stars) {
+            return false;
+        }
+        // Exclude keywords that can precede `*a[i]` in expressions.
+        !matches!(
+            before_stars,
+            "return" | "case" | "else" | "do" | "goto" | "sizeof"
+        )
+    } else if prev == "," {
+        // Walk back to statement start to check if it's a declaration.
+        let mut cur = at - 1;
+        while cur > 0 && !matches!(body[cur - 1], "{" | "}" | ";" | ":") {
+            cur -= 1;
+        }
+        is_plain_name(body[cur])
+            && !matches!(
+                body[cur],
+                "return" | "if" | "for" | "while" | "do" | "else" | "switch" | "case" | "goto"
+            )
+    } else {
+        is_plain_name(prev)
+            && !matches!(
+                prev,
+                "return" | "case" | "else" | "do" | "goto" | "sizeof"
+            )
+    }
+}
+
+/// Whether `body` contains `base[...] = callee(` or `callee(base[...])` for
+/// any `callee` in `callees`.
+fn body_uses_array_with_callees(body: &[&str], base: &str, callees: &BTreeSet<String>) -> bool {
+    if callees.is_empty() {
+        return false;
+    }
+    for (at, text) in body.iter().enumerate() {
+        if *text != base || body.get(at + 1) != Some(&"[") {
+            continue;
+        }
+        // Check `callee(base[...])`.
+        if at >= 2 && body[at - 1] == "(" && callees.contains(body[at - 2]) {
+            return true;
+        }
+        // Find matching `]` and check `base[...] = callee(`.
+        let mut depth = 0usize;
+        let mut close = None;
+        for (idx, tok) in body.iter().enumerate().skip(at + 1) {
+            match *tok {
+                "[" => depth += 1,
+                "]" => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        close = Some(idx);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(close) = close
+            && body.get(close + 1) == Some(&"=")
+            && body.get(close + 2) != Some(&"=")
+            && let Some(rhs_callee) = body.get(close + 2)
+            && callees.contains(*rhs_callee)
+            && body.get(close + 3) == Some(&"(")
+        {
+            return true;
+        }
+    }
+    false
+}
+
 /// The declaration facts the collection rules read, from the same
 /// total-or-reject reader as every other typed rule: empty when that reader
 /// refuses the function, so nothing is admitted there.
@@ -1273,6 +1609,19 @@ pub(crate) struct CollectionTypes {
     /// Names declared, at every declaration, exactly `T ** name`: a pointer to
     /// pointers, so one subscript designates one pointer object.
     pointer_elements: BTreeSet<String>,
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: local
+    /// fixed-size automatic pointer arrays (`T *a[N]`) with no initializer, no
+    /// array decay, and no element address taken.
+    automatic_pointer_arrays: BTreeSet<String>,
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: `int *fds`
+    /// heap descriptor arrays that are targeted by a descriptor callee in this
+    /// function.
+    descriptor_elements: BTreeSet<String>,
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: local
+    /// fixed-size automatic descriptor arrays (`int fds[N]`) with no
+    /// initializer, no decay, and targeted by a descriptor callee in this
+    /// function.
+    automatic_descriptor_arrays: BTreeSet<String>,
     /// Names declared, at every declaration, with one integer class and no
     /// declarator.
     integers: std::collections::BTreeMap<String, crate::typed_field_access::IntegerClass>,
@@ -1287,11 +1636,21 @@ impl CollectionTypes {
         model: &crate::typed_field_access::TypedAccessModel,
         parameters: &[&str],
         body: &[&str],
+        descriptor_callees: &BTreeSet<String>,
     ) -> Self {
         let Some(facts) = crate::typed_field_access::declarator_facts(parameters, body) else {
             return Self::default();
         };
+        let formal_names: BTreeSet<String> =
+            crate::typed_field_access::declarator_facts(parameters, &[])
+                .unwrap_or_default()
+                .into_iter()
+                .map(|fact| fact.name)
+                .collect();
         let mut pointer = std::collections::BTreeMap::<String, bool>::new();
+        let mut auto_pointer = std::collections::BTreeMap::<String, bool>::new();
+        let mut desc_heap = std::collections::BTreeMap::<String, bool>::new();
+        let mut desc_auto = std::collections::BTreeMap::<String, bool>::new();
         let mut integer = std::collections::BTreeMap::<
             String,
             Option<crate::typed_field_access::IntegerClass>,
@@ -1305,11 +1664,36 @@ impl CollectionTypes {
             let rejecting = specifiers
                 .iter()
                 .any(|text| matches!(*text, "volatile" | "_Atomic"));
+            let auto_rejecting = rejecting
+                || specifiers
+                    .iter()
+                    .any(|text| matches!(*text, "static" | "extern" | "_Thread_local" | "typedef"));
+            let is_formal = formal_names.contains(&fact.name);
             let is_pointer_element = fact.stars == 2 && fact.dimensions == 0 && !rejecting;
             pointer
                 .entry(fact.name.clone())
                 .and_modify(|all| *all &= is_pointer_element)
                 .or_insert(is_pointer_element);
+            let is_auto_pointer =
+                !is_formal && fact.stars == 1 && fact.dimensions == 1 && !auto_rejecting;
+            auto_pointer
+                .entry(fact.name.clone())
+                .and_modify(|all| *all &= is_auto_pointer)
+                .or_insert(is_auto_pointer);
+            let is_int = model
+                .integer_class(&specifiers)
+                .is_some_and(|c| c.signed && c.rank == 3);
+            let is_desc_heap = is_int && fact.stars == 1 && fact.dimensions == 0 && !rejecting;
+            desc_heap
+                .entry(fact.name.clone())
+                .and_modify(|all| *all &= is_desc_heap)
+                .or_insert(is_desc_heap);
+            let is_desc_auto =
+                !is_formal && is_int && fact.stars == 0 && fact.dimensions == 1 && !auto_rejecting;
+            desc_auto
+                .entry(fact.name.clone())
+                .and_modify(|all| *all &= is_desc_auto)
+                .or_insert(is_desc_auto);
             let class = (fact.stars == 0 && fact.dimensions == 0)
                 .then(|| model.integer_class(&specifiers))
                 .flatten();
@@ -1333,11 +1717,35 @@ impl CollectionTypes {
                 mutated_or_addressed_fields.insert((*text).to_owned());
             }
         }
+        let automatic_pointer_arrays = auto_pointer
+            .into_iter()
+            .filter_map(|(name, all)| {
+                (all && automatic_array_ok(body, &name)).then_some(name)
+            })
+            .collect();
+        let descriptor_elements = desc_heap
+            .into_iter()
+            .filter_map(|(name, all)| {
+                (all && body_uses_array_with_callees(body, &name, descriptor_callees))
+                    .then_some(name)
+            })
+            .collect();
+        let automatic_descriptor_arrays = desc_auto
+            .into_iter()
+            .filter_map(|(name, all)| {
+                (all && automatic_array_ok(body, &name)
+                    && body_uses_array_with_callees(body, &name, descriptor_callees))
+                .then_some(name)
+            })
+            .collect();
         Self {
             pointer_elements: pointer
                 .into_iter()
                 .filter_map(|(name, all)| all.then_some(name))
                 .collect(),
+            automatic_pointer_arrays,
+            descriptor_elements,
+            automatic_descriptor_arrays,
             integers: integer
                 .into_iter()
                 .filter_map(|(name, class)| Some((name, class?)))
@@ -1352,6 +1760,26 @@ impl CollectionTypes {
 
     pub(crate) fn pointer_element(&self, name: &str) -> bool {
         self.pointer_elements.contains(name)
+    }
+
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: whether `name`
+    /// is a pointer-element collection base (`T **v` or automatic `T *a[N]`).
+    pub(crate) fn pointer_collection_base(&self, name: &str) -> bool {
+        self.pointer_elements.contains(name) || self.automatic_pointer_arrays.contains(name)
+    }
+
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: whether `name`
+    /// is a descriptor-element collection base (`int *fds` or automatic
+    /// `int fds[N]`) targeted by a descriptor callee in this function.
+    pub(crate) fn descriptor_collection_base(&self, name: &str) -> bool {
+        self.descriptor_elements.contains(name) || self.automatic_descriptor_arrays.contains(name)
+    }
+
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: whether `name`
+    /// is a fixed-size automatic collection array (`T *a[N]` or `int fds[N]`).
+    pub(crate) fn is_automatic_collection(&self, name: &str) -> bool {
+        self.automatic_pointer_arrays.contains(name)
+            || self.automatic_descriptor_arrays.contains(name)
     }
 
     pub(crate) fn integer(&self, name: &str) -> Option<crate::typed_field_access::IntegerClass> {
@@ -1431,6 +1859,7 @@ mod tests {
 
     fn live(site: usize) -> Slot {
         Slot::Live {
+            kind: ResourceKind::Heap,
             may_be_null: false,
             sites: BTreeSet::from([site]),
         }
@@ -1475,7 +1904,7 @@ mod tests {
         ranges.store(&second, live(8), &NoFacts);
         // The sites of one run of live elements are not told apart.
         assert_eq!(live_at(&ranges, &first), Some(vec![7, 8]));
-        ranges.release(&first, &NoFacts);
+        ranges.release(&first, ResourceKind::Heap, &NoFacts);
         assert_eq!(live_at(&ranges, &first), None);
         assert_eq!(live_at(&ranges, &second), Some(vec![7, 8]));
         assert_eq!(live_at(&ranges, &Term::var("i")), None);
@@ -1492,14 +1921,14 @@ mod tests {
         let body = Zero(&[], vec![("j", Term::var("n"))]);
         let mut first = filled.clone();
         assert_eq!(
-            first.release(&Term::var("j"), &entry),
+            first.release(&Term::var("j"), ResourceKind::Heap, &entry),
             ReleaseOutcome::Released { may_be_null: false }
         );
         first.step("j", &body);
         let joined = Ranges::join(&filled, &entry, &first, &body).expect("joins");
         let mut second = joined.clone();
         assert_eq!(
-            second.release(&Term::var("j"), &body),
+            second.release(&Term::var("j"), ResourceKind::Heap, &body),
             ReleaseOutcome::Released { may_be_null: false }
         );
         second.step("j", &body);
@@ -1518,11 +1947,11 @@ mod tests {
         let mut ranges = Ranges::default();
         ranges.store(&Term::Const(0), live(1), &NoFacts);
         assert_eq!(
-            ranges.release(&Term::Const(0), &NoFacts),
+            ranges.release(&Term::Const(0), ResourceKind::Heap, &NoFacts),
             ReleaseOutcome::Released { may_be_null: false }
         );
         assert_eq!(
-            ranges.release(&Term::Const(0), &NoFacts),
+            ranges.release(&Term::Const(0), ResourceKind::Heap, &NoFacts),
             ReleaseOutcome::Again(BTreeSet::from([1]))
         );
     }
@@ -1534,7 +1963,7 @@ mod tests {
             slots: vec![live(1)],
         };
         assert_eq!(
-            ranges.release(&Term::var("k"), &NoFacts),
+            ranges.release(&Term::var("k"), ResourceKind::Heap, &NoFacts),
             ReleaseOutcome::Refused
         );
         assert_eq!(
@@ -1624,7 +2053,7 @@ mod tests {
         iter1.step_dec("i", &NoFacts);
         iter1.insert_empty_released_at("i", &snapshot);
         assert_eq!(
-            iter1.release(&Term::var("i"), &NoFacts),
+            iter1.release(&Term::var("i"), ResourceKind::Heap, &NoFacts),
             ReleaseOutcome::Released { may_be_null: false }
         );
         assert_eq!(
@@ -1640,7 +2069,7 @@ mod tests {
         let mut iter2 = joined.clone();
         iter2.step_dec("i", &NoFacts);
         assert_eq!(
-            iter2.release(&Term::var("i"), &NoFacts),
+            iter2.release(&Term::var("i"), ResourceKind::Heap, &NoFacts),
             ReleaseOutcome::Released { may_be_null: false }
         );
         assert_eq!(iter2, joined);

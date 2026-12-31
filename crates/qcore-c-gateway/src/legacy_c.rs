@@ -1130,6 +1130,10 @@ pub enum LegacyInstruction {
         callee: String,
         /// The contract's `nullable` flag: whether a null element may be passed.
         nullable: bool,
+        /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: the
+        /// resource kind the release callee expects.
+        #[serde(default)]
+        kind: ResourceKind,
         fallback: Box<LegacyInstruction>,
     },
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: an `if` testing one element
@@ -1911,6 +1915,12 @@ pub struct LegacyCfg {
     )]
     pub formal_array_element_releases:
         crate::formal_array_element_release::FormalArrayElementReleases,
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: fixed-size
+    /// automatic collection arrays (`T *a[N]` or `int fds[N]`) with frame
+    /// lifetime that are targeted by element operations in this CFG. Empty
+    /// (and omitted) in every function without one. Derived from source.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub automatic_collection_arrays: BTreeSet<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -5228,7 +5238,7 @@ fn build_function_cfg_unscoped(
         let end = matching(tokens, body_start, "{", "}").map_or(tokens.len(), |end| end + 1);
         parenthesised_callee::TypeNames::read(&texts, start..end)
     };
-    let collection_types = collection_types(tokens, function, body_start, &typed_model);
+    let collection_types = collection_types(tokens, function, body_start, &typed_model, contracts);
     // Card FQ-12 (rule 61a): bases spelled through a struct alias, for rule
     // W44's `B->F` pointer read only.
     let alias_bases = alias_bases(tokens, function, body_start, &typed_model, &typed_types);
@@ -5710,6 +5720,21 @@ fn build_function_cfg_unscoped(
     // after `source_record_reads::settle` so admitted distinct-index loop
     // releases clear their self-peer `items[i]/items[i]` read.
     formal_array_element_release_route::settle(&mut cfg, &parser);
+    // Card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS: record fixed-size
+    // automatic collection arrays actually used in element nodes of this CFG.
+    for node in &cfg.nodes {
+        let base = match &node.instruction {
+            LegacyInstruction::ElementStore { base, .. }
+            | LegacyInstruction::ElementRelease { base, .. }
+            | LegacyInstruction::BranchOnElementNull { base, .. } => Some(base.as_str()),
+            _ => None,
+        };
+        if let Some(base) = base
+            && parser.collection_types.is_automatic_collection(base)
+        {
+            cfg.automatic_collection_arrays.insert(base.to_owned());
+        }
+    }
     // Card CG25-VOID-CAST-GUARD-ESCAPE (rule 11v (6)), asked last, over the
     // finished CFG: every mention of a tracked object, whichever route
     // lowered it, is its declarator, a `sizeof` operand or a custody actual
@@ -6192,13 +6217,15 @@ fn typed_access_facts(
     (model, types, bases, stores, publications, frame_protected)
 }
 
-/// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: the declaration facts of the
-/// collection rules, read from the same token stream as every typed fact.
+/// Card **W43-INDEXED-RESOURCE-COLLECTIONS** &
+/// **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: the declaration facts
+/// of the collection rules, read from the same token stream as every typed fact.
 fn collection_types(
     tokens: &[Token],
     function: &str,
     body_start: usize,
     model: &TypedAccessModel,
+    contracts: &ResourceContracts,
 ) -> crate::indexed_collection::CollectionTypes {
     let (Some((open, close)), Some(body_end)) = (
         function_parameter_range(tokens, function, body_start),
@@ -6210,10 +6237,27 @@ fn collection_types(
         .iter()
         .map(|token| token.text.as_str())
         .collect::<Vec<_>>();
+    let body = &texts[body_start + 1..body_end];
+    let mut descriptor_callees = BTreeSet::new();
+    for pair in body.windows(2) {
+        if pair[1] == "("
+            && let Some(contract) = contracts.function_entry(pair[0])
+            && ((contract.result_kind.is_integer()
+                && matches!(contract.result, ResourceReturnMode::Owned { .. }))
+                || (contract.parameter_kind(0).is_integer()
+                    && matches!(
+                        contract.parameters.first(),
+                        Some(ResourceParameterMode::Released { .. })
+                    )))
+        {
+            descriptor_callees.insert(pair[0].to_owned());
+        }
+    }
     crate::indexed_collection::CollectionTypes::read(
         model,
         &texts[open + 1..close],
-        &texts[body_start + 1..body_end],
+        body,
+        &descriptor_callees,
     )
 }
 
@@ -7730,10 +7774,18 @@ impl Parser<'_> {
             .then(|| self.condition_call_instruction(&condition))
             .flatten()
             .map(Box::new);
-        let condition_access =
-            (!condition_supported && condition_call.is_none() && relational_plan.is_none())
-                .then(|| self.condition_access(&condition))
-                .flatten();
+        let descriptor_element_condition = (!condition_supported
+            && relational_plan.is_none()
+            && condition_call.is_none()
+            && null_condition.is_none())
+        .then(|| self.descriptor_element_condition(&condition))
+        .flatten();
+        let condition_access = (!condition_supported
+            && condition_call.is_none()
+            && relational_plan.is_none()
+            && descriptor_element_condition.is_none())
+        .then(|| self.condition_access(&condition))
+        .flatten();
         #[cfg(feature = "indirect-census")]
         self.census_traversal_condition(
             line,
@@ -7741,13 +7793,15 @@ impl Parser<'_> {
             &condition,
             !condition_supported && condition_call.is_none() && null_condition.is_none(),
         );
-        let element_condition = (!condition_supported
-            && relational_plan.is_none()
-            && condition_call.is_none()
-            && condition_access.is_none()
-            && null_condition.is_none())
-        .then(|| self.element_condition(&condition))
-        .flatten();
+        let element_condition = descriptor_element_condition.or_else(|| {
+            (!condition_supported
+                && relational_plan.is_none()
+                && condition_call.is_none()
+                && condition_access.is_none()
+                && null_condition.is_none())
+            .then(|| self.element_condition(&condition))
+            .flatten()
+        });
         if let Some((_base, _, _)) = &element_condition {
             self.element_lowerings += 1;
             #[cfg(feature = "indirect-census")]

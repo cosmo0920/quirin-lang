@@ -905,4 +905,180 @@ theorem narrower_unsigned_index_member_bound_refuses (p : MemberBoundPremise)
     memberBoundAdmitted p = false := by
   simp [memberBoundAdmitted, h]
 
+/-! ## Automatic arrays and kind-indexed elements (card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS)
+
+Soundness of the two extensions implemented by `indexed_collection.rs`,
+`legacy_classify.rs`, and `legacy_transfer.rs`:
+
+1. **Automatic collection arrays (`T *a[N]` and `int fds[N]`)**: admitted as
+   collection owners with frame lifetime only when local (not formal), fixed
+   positive constant bound (`N > 0`), no initializer (`= ...` or braced
+   `{ ... }`), no storage/volatile/atomic qualifiers, never decaying
+   unsubscripted (every non-member mention is subscripted `a[...]`), and never
+   addressed (`&a`, `&a[i]`). Because an automatic array has frame lifetime,
+   it can never escape: any live element remaining at function exit is an
+   element leak.
+2. **Kind-indexed elements and kind-matched releases**: each live collection
+   slot carries its `Kind`; a release discharges the slot if and only if its
+   expected kind equals the slot's kind. Any cross-kind release accuses
+   `kindMismatch` and leaves the live obligation intact. Pointer arrays admit
+   pointer-carried kinds (`heap`, `stream`, `directory`); descriptor arrays
+   admit only integer-carried `descriptor` elements with `-1` sentinel
+   validity. -/
+
+/-! ### 1. Automatic array ownership, decay refusal, and frame lifetime -/
+
+/-- Premises checked by `automatic_array_ok` and `CollectionTypes::read` for
+an automatic collection array (`T *a[N]` or `int fds[N]`). -/
+structure AutoArrayPremise where
+  isLocal : Bool
+  positiveConstBound : Bool
+  noInitializer : Bool
+  neverDecays : Bool
+  neverAddressed : Bool
+  noStorageQualifier : Bool
+  deriving DecidableEq, Repr
+
+/-- Whether a local array declaration is admitted as an automatic collection
+owner. -/
+def autoArrayAdmitted (p : AutoArrayPremise) : Bool :=
+  p.isLocal && p.positiveConstBound && p.noInitializer &&
+    p.neverDecays && p.neverAddressed && p.noStorageQualifier
+
+theorem auto_array_admitted_iff (p : AutoArrayPremise) :
+    autoArrayAdmitted p = true ↔
+      (p.isLocal = true ∧ p.positiveConstBound = true ∧ p.noInitializer = true ∧
+       p.neverDecays = true ∧ p.neverAddressed = true ∧ p.noStorageQualifier = true) := by
+  cases p
+  simp [autoArrayAdmitted, and_assoc]
+
+theorem formal_array_refuses (p : AutoArrayPremise) (h : p.isLocal = false) :
+    autoArrayAdmitted p = false := by
+  simp [autoArrayAdmitted, h]
+
+theorem vla_or_zero_bound_refuses (p : AutoArrayPremise) (h : p.positiveConstBound = false) :
+    autoArrayAdmitted p = false := by
+  simp [autoArrayAdmitted, h]
+
+theorem braced_initializer_refuses (p : AutoArrayPremise) (h : p.noInitializer = false) :
+    autoArrayAdmitted p = false := by
+  simp [autoArrayAdmitted, h]
+
+theorem decayed_array_refuses (p : AutoArrayPremise) (h : p.neverDecays = false) :
+    autoArrayAdmitted p = false := by
+  simp [autoArrayAdmitted, h]
+
+theorem addressed_array_refuses (p : AutoArrayPremise) (h : p.neverAddressed = false) :
+    autoArrayAdmitted p = false := by
+  simp [autoArrayAdmitted, h]
+
+/-- What owns a tracked collection: a heap-allocated array or a fixed-size
+automatic array with frame lifetime. -/
+inductive CollectionOwnerKind where
+  | heap
+  | automatic
+  deriving DecidableEq, Repr
+
+/-- What one exit claims for a collection owner. An automatic array has frame
+lifetime and can never escape, so `escapedExactly` is ignored (forced `false`). -/
+def ownerExitClaim (owner : CollectionOwnerKind) (known escapedExactly someLive : Bool) :
+    ExitClaim :=
+  match owner with
+  | .heap => exitClaim known escapedExactly someLive
+  | .automatic => exitClaim known false someLive
+
+theorem automatic_array_with_live_elements_always_leaks (escaped : Bool) :
+    ownerExitClaim .automatic true escaped true = .elementLeak := rfl
+
+theorem automatic_array_with_no_live_elements_discharges (escaped : Bool) :
+    ownerExitClaim .automatic true escaped false = .discharged := rfl
+
+theorem automatic_array_unknown_ranges_undecided (escaped live : Bool) :
+    ownerExitClaim .automatic false escaped live = .undecided := rfl
+
+/-! ### 2. Kind-indexed elements and kind-matched releases -/
+
+/-- The carrier of a resource kind: pointer-carried (NULL failure) vs
+integer-carried (`-1` sentinel failure). -/
+inductive Carrier where
+  | pointer
+  | integer
+  deriving DecidableEq, Repr
+
+def Kind.carrier : Kind → Carrier
+  | .descriptor => .integer
+  | .heap | .stream | .directory => .pointer
+
+/-- Whether an array with carrier `arrayCarrier` admits elements of `elementKind`. -/
+def carrierAdmits (arrayCarrier : Carrier) (elementKind : Kind) : Bool :=
+  arrayCarrier == elementKind.carrier
+
+theorem descriptor_array_admits_only_descriptors (k : Kind) :
+    carrierAdmits .integer k = true ↔ k = .descriptor := by
+  cases k <;> simp [carrierAdmits, Kind.carrier]
+
+theorem pointer_array_refuses_descriptors :
+    carrierAdmits .pointer .descriptor = false := rfl
+
+theorem pointer_array_admits_heap_stream_directory :
+    carrierAdmits .pointer .heap = true ∧
+    carrierAdmits .pointer .stream = true ∧
+    carrierAdmits .pointer .directory = true := ⟨rfl, rfl, rfl⟩
+
+/-- A kind-indexed collection slot. -/
+inductive KindSlot where
+  | unfilled
+  | invalid
+  | live (k : Kind)
+  | released (k : Kind)
+  deriving DecidableEq, Repr
+
+/-- The outcome of releasing one kind-indexed slot with a callee expecting
+`expected`. -/
+inductive KindReleaseOutcome where
+  | released
+  | invalid
+  | again
+  | kindMismatch (acquired released : Kind)
+  | refused
+  deriving DecidableEq, Repr
+
+def kindReleaseOutcome (expected : Kind) : KindSlot → KindReleaseOutcome
+  | .live k => if k == expected then .released else .kindMismatch k expected
+  | .invalid => .invalid
+  | .released _ => .again
+  | .unfilled => .refused
+
+/-- The resulting slot after attempting a release of kind `expected`: a
+matching release transitions `.live k` to `.released k`; a cross-kind mismatch
+leaves `.live k` unchanged so the obligation stays open. -/
+def kindSlotAfterRelease (expected : Kind) : KindSlot → KindSlot
+  | .live k => if k == expected then .released k else .live k
+  | other => other
+
+theorem matching_kind_release_discharges (k : Kind) :
+    kindReleaseOutcome k (.live k) = .released ∧
+    kindSlotAfterRelease k (.live k) = .released k := by
+  simp [kindReleaseOutcome, kindSlotAfterRelease]
+
+theorem cross_kind_release_accuses_mismatch (k1 k2 : Kind) (h : k1 ≠ k2) :
+    kindReleaseOutcome k2 (.live k1) = .kindMismatch k1 k2 := by
+  have hbeq : (k1 == k2) = false := beq_false_of_ne h
+  simp [kindReleaseOutcome, hbeq]
+
+theorem cross_kind_release_preserves_live_obligation (k1 k2 : Kind) (h : k1 ≠ k2) :
+    kindSlotAfterRelease k2 (.live k1) = .live k1 := by
+  have hbeq : (k1 == k2) = false := beq_false_of_ne h
+  simp [kindSlotAfterRelease, hbeq]
+
+theorem kind_release_discharges_iff (expected : Kind) (s : KindSlot) :
+    kindReleaseOutcome expected s = .released ↔ s = .live expected := by
+  cases s with
+  | unfilled | invalid | released _ => simp [kindReleaseOutcome]
+  | live k =>
+    by_cases h : k = expected
+    · subst h; simp [kindReleaseOutcome]
+    · have hbeq : (k == expected) = false := beq_false_of_ne h
+      simp [kindReleaseOutcome, hbeq, h]
+
 end QCore.IndexedCollection

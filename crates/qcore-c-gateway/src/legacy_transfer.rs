@@ -330,7 +330,8 @@ pub(super) struct AbstractState {
     /// stored into, so all its elements are unfilled. Empty in every function
     /// that lowers no element operation, which keeps the join, and with it
     /// the work-list schedule, exactly as it was there (constraint 6).
-    pub(super) collections: BTreeMap<usize, crate::indexed_collection::Collection>,
+    pub(super) collections:
+        BTreeMap<crate::indexed_collection::CollectionOwner, crate::indexed_collection::Collection>,
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: `name < bound` facts a
     /// counted loop's body edge established, dropped when either name is
     /// written. Recorded only while some collection exists.
@@ -1135,15 +1136,15 @@ impl AbstractState {
         if before.collections.is_empty() && incoming.collections.is_empty() {
             return;
         }
-        let sites = before
+        let owners = before
             .collections
             .keys()
             .chain(incoming.collections.keys())
-            .copied()
+            .cloned()
             .collect::<BTreeSet<_>>();
-        for site in sites {
-            let mine = before.collections.get(&site).cloned().unwrap_or_default();
-            let theirs = incoming.collections.get(&site).cloned().unwrap_or_default();
+        for owner in owners {
+            let mine = before.collections.get(&owner).cloned().unwrap_or_default();
+            let theirs = incoming.collections.get(&owner).cloned().unwrap_or_default();
             let joined = match (&mine, &theirs) {
                 (Collection::Known(left), Collection::Known(right)) => {
                     Ranges::join(left, before, right, incoming)
@@ -1151,7 +1152,7 @@ impl AbstractState {
                 }
                 _ => Collection::Unknown,
             };
-            self.collections.insert(site, joined);
+            self.collections.insert(owner, joined);
         }
     }
 
@@ -2873,21 +2874,34 @@ pub(super) fn classify_diagnostics(diagnostics: &[LegacyDiagnostic]) -> Analysis
     verdict::classify(diagnostics)
 }
 
-/// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: what decides a collection's
-/// owner: `resolved_aggregate_owner` (one known, non-null, live identity this
-/// body acquired, not a caller's) of **heap** kind. A stream, directory or
-/// descriptor identity is never a collection (integration of
-/// W43-DESCRIPTOR-RESOURCE-TRACKING), so an element operation over one keeps
-/// its fallback refusal.
+/// Card **W43-INDEXED-RESOURCE-COLLECTIONS** &
+/// **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: what decides a
+/// collection's owner:
+///
+/// * a fixed-size automatic collection array (`T *a[N]` or `int fds[N]`) with
+///   frame lifetime ([`CollectionOwner::AutomaticArray`]), or
+/// * `resolved_aggregate_owner` (one known, non-null, live identity this body
+///   acquired, not a caller's) of **heap** kind ([`CollectionOwner::HeapSite`]).
 pub(super) struct CollectionOwners<'a> {
     pub(super) caller_sites: &'a BTreeSet<usize>,
     pub(super) kinds: &'a BTreeMap<usize, ResourceKind>,
+    pub(super) automatic_arrays: &'a BTreeSet<String>,
 }
 
 impl CollectionOwners<'_> {
-    pub(super) fn owner(&self, state: &AbstractState, base: &str) -> Option<usize> {
+    pub(super) fn owner(
+        &self,
+        state: &AbstractState,
+        base: &str,
+    ) -> Option<crate::indexed_collection::CollectionOwner> {
+        if self.automatic_arrays.contains(base) {
+            return Some(crate::indexed_collection::CollectionOwner::AutomaticArray(
+                base.to_owned(),
+            ));
+        }
         resolved_aggregate_owner(state, base, self.caller_sites)
             .filter(|site| kind_of(self.kinds, *site).is_heap())
+            .map(crate::indexed_collection::CollectionOwner::HeapSite)
     }
 }
 
@@ -2896,6 +2910,7 @@ impl TransferContext<'_> {
         CollectionOwners {
             caller_sites: &self.caller_sites,
             kinds: &self.site_kinds,
+            automatic_arrays: &self.automatic_collection_arrays,
         }
     }
 }
@@ -2959,6 +2974,10 @@ pub(super) struct TransferContext<'a> {
     /// element operations and counted loops read. Empty in every function
     /// with none, so no other function's state gains a fact.
     pub(super) collection_names: BTreeSet<String>,
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: fixed-size
+    /// automatic collection arrays (`T *a[N]` or `int fds[N]`) with frame
+    /// lifetime.
+    pub(super) automatic_collection_arrays: BTreeSet<String>,
     /// Card **DETACH-RESULT-WRAPPER-COMPOSITION** (rule 33): the selection
     /// entry's facts; `None` in every other analysis.
     pub(super) selection: Option<selection_route::SelectionEntry>,
@@ -3214,6 +3233,7 @@ fn analyze_cfg_with_entry_collected(
             .collect(),
         publications: cfg.publications.clone(),
         collection_names: collection_names(&cfg),
+        automatic_collection_arrays: cfg.automatic_collection_arrays.clone(),
         derived_bases: entry_custody.derived_bases.keys().copied().collect(),
         exact_return_bases: entry_custody.derived_bases.clone(),
         selection: entry_custody.selection.clone(),
@@ -3877,7 +3897,7 @@ pub(super) fn refine_collection_edge(
                 !*true_is_null
             };
             let mut feasible = true;
-            with_collection(state, owner, |ranges, facts| {
+            with_collection(state, &owner, |ranges, facts| {
                 if ranges.test_null(&index.term(), assume_null, facts)
                     == crate::indexed_collection::TestOutcome::Infeasible
                 {
@@ -3895,7 +3915,7 @@ pub(super) fn refine_collection_edge(
             if *require_entry_zero && !state.counted_entry_zero.contains(index) {
                 if edge != 0 {
                     state.index_bounds.remove(index);
-                    let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                    let owners = state.collections.keys().cloned().collect::<Vec<_>>();
                     for owner in owners {
                         if state
                             .collections
@@ -3937,7 +3957,7 @@ pub(super) fn refine_collection_edge(
                     state.clamped_zero.insert(name.to_owned());
                 }
                 state.index_eq.insert(index.clone(), bound.clone());
-                let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                let owners = state.collections.keys().cloned().collect::<Vec<_>>();
                 for owner in owners {
                     if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
                         state.collections.get(&owner).cloned()
@@ -3975,7 +3995,7 @@ pub(super) fn refine_collection_edge(
                 {
                     state.clamped_zero.insert(name.to_owned());
                 }
-                let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                let owners = state.collections.keys().cloned().collect::<Vec<_>>();
                 for owner in owners {
                     if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
                         state.collections.get(&owner).cloned()
@@ -4085,13 +4105,25 @@ pub(super) fn report_collection_violations(
             continue;
         };
         match &node.instruction {
-            LegacyInstruction::ElementRelease { .. } => {
-                if let crate::indexed_collection::ReleaseOutcome::Again(sites) =
-                    ranges.release(&index.term(), state)
-                {
-                    report(LegacyDiagnosticKind::DoubleRelease {
-                        acquisition_line: element_line(acquisition_lines, &sites),
-                    });
+            LegacyInstruction::ElementRelease { kind, .. } => {
+                match ranges.release(&index.term(), *kind, state) {
+                    crate::indexed_collection::ReleaseOutcome::Again(sites) => {
+                        report(LegacyDiagnosticKind::DoubleRelease {
+                            acquisition_line: element_line(acquisition_lines, &sites),
+                        });
+                    }
+                    crate::indexed_collection::ReleaseOutcome::KindMismatch {
+                        acquired,
+                        released,
+                        sites,
+                    } => {
+                        report(LegacyDiagnosticKind::KindMismatchedRelease {
+                            acquisition_line: element_line(acquisition_lines, &sites),
+                            acquired,
+                            released,
+                        });
+                    }
+                    _ => {}
                 }
             }
             LegacyInstruction::BranchOnElementNull { .. } => {
@@ -4140,14 +4172,24 @@ pub(super) fn report_collection_exit(
         return;
     }
     for (owner, collection) in &state.collections {
-        let status = state.resources.get(owner).copied().unwrap_or(0);
-        let status = if exempt.contains(owner) && status == LIVE {
-            ESCAPED
-        } else {
-            status
+        let (status, escaped, unresolved) = match owner {
+            crate::indexed_collection::CollectionOwner::HeapSite(site) => {
+                let status = state.resources.get(site).copied().unwrap_or(0);
+                let status = if exempt.contains(site) && status == LIVE {
+                    ESCAPED
+                } else {
+                    status
+                };
+                (
+                    status,
+                    status & ESCAPED != 0,
+                    state.unresolved_effect_sites.contains(site),
+                )
+            }
+            // Card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS: an
+            // automatic array has frame lifetime and can never escape.
+            crate::indexed_collection::CollectionOwner::AutomaticArray(_) => (0, false, false),
         };
-        let escaped = status & ESCAPED != 0;
-        let unresolved = state.unresolved_effect_sites.contains(owner);
         let undecided = match collection {
             crate::indexed_collection::Collection::Unknown => true,
             crate::indexed_collection::Collection::Known(ranges) => {
@@ -4192,7 +4234,13 @@ pub(super) fn collection_blocks_claim(state: &AbstractState) -> bool {
     !state.collection_vacuous
         && state.collections.iter().any(|(owner, collection)| {
             matches!(collection, crate::indexed_collection::Collection::Unknown)
-                || (collection.may_owe(state) && state.resources.get(owner) != Some(&ESCAPED))
+                || (collection.may_owe(state)
+                    && match owner {
+                        crate::indexed_collection::CollectionOwner::HeapSite(site) => {
+                            state.resources.get(site) != Some(&ESCAPED)
+                        }
+                        crate::indexed_collection::CollectionOwner::AutomaticArray(_) => true,
+                    })
         })
 }
 
@@ -4202,7 +4250,7 @@ pub(super) fn carries_collection(state: &AbstractState, site: usize) -> bool {
     !state.collection_vacuous
         && state
             .collections
-            .get(&site)
+            .get(&crate::indexed_collection::CollectionOwner::HeapSite(site))
             .is_some_and(|collection| collection.may_owe(state))
 }
 
@@ -5067,19 +5115,19 @@ pub(super) fn transfer_dispatch(
                     // handed a collection that still owes an element.
                     refuse_collection_owner_uses(function, &call_node, &mut state, diagnostics);
                     let mut state = base(&call_node, state, diagnostics);
-                    let slot = take_element_result(&mut state, &place);
+                    let slot = take_element_result(&mut state, &place, &context.site_kinds);
                     (state, slot)
                 }
                 (None, Some(source_name)) => {
                     let mut state = state;
-                    match take_named_element(&mut state, array, owner, source_name, context) {
+                    match take_named_element(&mut state, array, &owner, source_name, context) {
                         Some(slot) => (state, Some(slot)),
                         None => {
                             // Card W43-COLLECTION-NAME-STORE: when the named
                             // source does not resolve to a single live,
-                            // non-aliased, frame-acquired heap identity, keep
-                            // the fallback refusal (and withdraw any existing
-                            // collection ranges on `owner`).
+                            // non-aliased, frame-acquired pointer-carried
+                            // identity, keep the fallback refusal (and withdraw
+                            // any existing collection ranges on `owner`).
                             if state.collections.contains_key(&owner) {
                                 state
                                     .collections
@@ -5094,7 +5142,7 @@ pub(super) fn transfer_dispatch(
                 }
             };
             let stored = slot.is_some_and(|slot| {
-                with_collection(&mut state, owner, |ranges, facts| {
+                with_collection(&mut state, &owner, |ranges, facts| {
                     ranges.store(&index.term(), slot, facts)
                         != crate::indexed_collection::StoreOutcome::Refused
                 })
@@ -5111,6 +5159,7 @@ pub(super) fn transfer_dispatch(
             base: array,
             index,
             nullable,
+            kind,
             fallback,
             ..
         } => {
@@ -5130,25 +5179,27 @@ pub(super) fn transfer_dispatch(
             };
             let mut state = state;
             let place = crate::indexed_collection::place_spelling(array, &index.term());
-            let mut again = false;
-            let released = with_collection(&mut state, owner, |ranges, facts| {
-                match ranges.release(&index.term(), facts) {
+            let mut accused = false;
+            let released = with_collection(&mut state, &owner, |ranges, facts| {
+                match ranges.release(&index.term(), *kind, facts) {
                     crate::indexed_collection::ReleaseOutcome::Released { may_be_null } => {
                         *nullable || !may_be_null
                     }
                     crate::indexed_collection::ReleaseOutcome::Null => *nullable,
-                    crate::indexed_collection::ReleaseOutcome::Again(_) => {
-                        again = true;
+                    crate::indexed_collection::ReleaseOutcome::Again(_)
+                    | crate::indexed_collection::ReleaseOutcome::KindMismatch { .. } => {
+                        accused = true;
                         false
                     }
                     crate::indexed_collection::ReleaseOutcome::Refused => false,
                 }
             });
-            if again {
-                // A `double_release` candidate, reported from the settled
-                // states by `report_collection_violations`. The ranges are kept
-                // as they were, so the settled state still shows the element
-                // released; the path supports no further custody claim.
+            if accused {
+                // A `double_release` or `kind_mismatched_release` candidate,
+                // reported from the settled states by `report_collection_violations`.
+                // The ranges are kept as they were, so the settled state still
+                // shows the element released (or still live on kind mismatch);
+                // the path supports no further custody claim.
                 state.unmodeled = true;
             } else if !released {
                 refuse_element(function, node.line, &place, owner, &mut state, diagnostics);
@@ -5179,7 +5230,7 @@ pub(super) fn transfer_dispatch(
             let mut released = false;
             let decided = [true, false].into_iter().all(|assume_null| {
                 let mut probe = state.clone();
-                with_collection(&mut probe, owner, |ranges, facts| {
+                with_collection(&mut probe, &owner, |ranges, facts| {
                     match ranges.test_null(&index.term(), assume_null, facts) {
                         crate::indexed_collection::TestOutcome::Refined
                         | crate::indexed_collection::TestOutcome::Infeasible => true,
@@ -5222,7 +5273,7 @@ pub(super) fn transfer_dispatch(
                         } = &target
                         {
                             let index_term = crate::indexed_collection::Term::var(index);
-                            let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                            let owners = state.collections.keys().cloned().collect::<Vec<_>>();
                             for owner in owners {
                                 if let Some(crate::indexed_collection::Collection::Known(
                                     mut ranges,
@@ -5244,7 +5295,7 @@ pub(super) fn transfer_dispatch(
                         state.index_eq.insert(index.clone(), snap.clone());
                         snap
                     };
-                    let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                    let owners = state.collections.keys().cloned().collect::<Vec<_>>();
                     for owner in owners {
                         if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
                             state.collections.get(&owner).cloned()
@@ -5389,6 +5440,7 @@ pub(crate) fn offset_produced_sites(instruction: &mut LegacyInstruction, offset:
 pub(super) fn take_element_result(
     state: &mut AbstractState,
     place: &str,
+    site_kinds: &BTreeMap<usize, ResourceKind>,
 ) -> Option<crate::indexed_collection::Slot> {
     let binding = state.pointers.remove(place)?;
     let site = match binding
@@ -5408,6 +5460,7 @@ pub(super) fn take_element_result(
         mark_unresolved_effect(state, &binding);
         return None;
     }
+    let kind = kind_of(site_kinds, site);
     let may_be_null = binding.may_be_null || state.nullable_sites.remove(&site);
     state.resources.remove(&site);
     released_binding_route::remove_site(state, site);
@@ -5419,25 +5472,27 @@ pub(super) fn take_element_result(
         }
     }
     Some(crate::indexed_collection::Slot::Live {
+        kind,
         may_be_null,
         sites: BTreeSet::from([site]),
     })
 }
 
-/// Card **W43-COLLECTION-NAME-STORE**: take an owned heap element from a named
-/// pointer binding `source` and retire `source` into a refusal-bearing state
-/// (`Invalid::CollectionStored`).
+/// Card **W43-COLLECTION-NAME-STORE** &
+/// **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: take an owned
+/// pointer-carried element from a named pointer binding `source` and retire
+/// `source` into a refusal-bearing state (`Invalid::CollectionStored`).
 ///
 /// Admitted only when `source` resolves to a single live, non-aliased,
-/// frame-acquired heap identity with no external custody relations. On
-/// admission, removes `site` from `state.resources`, removes `source` from
+/// frame-acquired pointer-carried identity with no external custody relations.
+/// On admission, removes `site` from `state.resources`, removes `source` from
 /// `state.pointers`, and marks `source` in `state.invalidated` so every later
 /// read of `source` refuses until `source` is rebound. On refusal, leaves
 /// `state` unchanged and returns `None` so the caller keeps the fallback.
 pub(super) fn take_named_element(
     state: &mut AbstractState,
     array: &str,
-    owner: usize,
+    owner: &crate::indexed_collection::CollectionOwner,
     source: &str,
     context: &TransferContext<'_>,
 ) -> Option<crate::indexed_collection::Slot> {
@@ -5460,9 +5515,14 @@ pub(super) fn take_named_element(
         return None;
     }
     let site = *binding.targets.first()?;
-    if site == owner
-        || !is_new_site(&context.not_new, site)
-        || !kind_of(&context.site_kinds, site).is_heap()
+    let kind = kind_of(&context.site_kinds, site);
+    let kind_admitted = kind.carrier() == qcore_schemas::contract::ResourceCarrier::Pointer
+        && kind != ResourceKind::Reference;
+    if matches!(
+        owner,
+        crate::indexed_collection::CollectionOwner::HeapSite(owner_site) if *owner_site == site
+    ) || !is_new_site(&context.not_new, site)
+        || !kind_admitted
         || state.resources.get(&site) != Some(&LIVE)
         || state.unresolved_effect_sites.contains(&site)
     {
@@ -5478,7 +5538,9 @@ pub(super) fn take_named_element(
         return None;
     }
     // No other custody structure may reference `site`.
-    if state.collections.contains_key(&site)
+    if state
+        .collections
+        .contains_key(&crate::indexed_collection::CollectionOwner::HeapSite(site))
         || state.contained.contains_key(&site)
         || state
             .contained
@@ -5513,6 +5575,7 @@ pub(super) fn take_named_element(
         slot_move_route::Invalid::CollectionStored,
     );
     Some(crate::indexed_collection::Slot::Live {
+        kind,
         may_be_null,
         sites: BTreeSet::from([site]),
     })
@@ -5523,7 +5586,7 @@ pub(super) fn take_named_element(
 /// back. An `Unknown` collection answers `false` without running it.
 pub(super) fn with_collection(
     state: &mut AbstractState,
-    owner: usize,
+    owner: &crate::indexed_collection::CollectionOwner,
     operation: impl FnOnce(
         &mut crate::indexed_collection::Ranges,
         &dyn crate::indexed_collection::Scalars,
@@ -5532,14 +5595,15 @@ pub(super) fn with_collection(
     if state.collection_vacuous {
         return true;
     }
-    let mut ranges = match state.collections.get(&owner).cloned().unwrap_or_default() {
+    let mut ranges = match state.collections.get(owner).cloned().unwrap_or_default() {
         crate::indexed_collection::Collection::Known(ranges) => ranges,
         crate::indexed_collection::Collection::Unknown => return false,
     };
     let answer = operation(&mut ranges, state);
-    state
-        .collections
-        .insert(owner, crate::indexed_collection::Collection::Known(ranges));
+    state.collections.insert(
+        owner.clone(),
+        crate::indexed_collection::Collection::Known(ranges),
+    );
     answer
 }
 
@@ -5550,7 +5614,7 @@ pub(super) fn refuse_element(
     function: &str,
     line: usize,
     place: &str,
-    owner: usize,
+    owner: crate::indexed_collection::CollectionOwner,
     state: &mut AbstractState,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) {
@@ -5578,7 +5642,7 @@ pub(super) fn step_collections(state: &mut AbstractState, name: &str) {
     for bounds in state.index_bounds.values_mut() {
         bounds.retain(|bound| bound.name() != Some(name));
     }
-    let owners = state.collections.keys().copied().collect::<Vec<_>>();
+    let owners = state.collections.keys().cloned().collect::<Vec<_>>();
     for owner in owners {
         if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
             state.collections.get(&owner).cloned()
@@ -5611,7 +5675,7 @@ pub(super) fn step_dec_collections(
     for bounds in state.index_bounds.values_mut() {
         bounds.retain(|bound| bound.name() != Some(name));
     }
-    let owners = state.collections.keys().copied().collect::<Vec<_>>();
+    let owners = state.collections.keys().cloned().collect::<Vec<_>>();
     for owner in owners {
         if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
             state.collections.get(&owner).cloned()
@@ -5676,7 +5740,7 @@ pub(super) fn writes_scalar(instruction: &LegacyInstruction, name: &str) -> bool
 /// A write to a scalar a collection bound or an index fact reads: the
 /// collection is `Unknown` and the fact is dropped.
 pub(super) fn forget_written_bounds(instruction: &LegacyInstruction, state: &mut AbstractState) {
-    let owners = state.collections.keys().copied().collect::<Vec<_>>();
+    let owners = state.collections.keys().cloned().collect::<Vec<_>>();
     for owner in owners {
         let written = match state.collections.get(&owner) {
             Some(crate::indexed_collection::Collection::Known(ranges)) => ranges
@@ -5721,15 +5785,16 @@ pub(super) fn forget_written_bounds(instruction: &LegacyInstruction, state: &mut
 /// elements are unfilled. If the old array may still owe an element, that
 /// obligation cannot be followed, so the collection is `Unknown` instead.
 pub(super) fn retire_reacquired_collection(state: &mut AbstractState, site: usize) {
-    let Some(collection) = state.collections.get(&site) else {
+    let owner = crate::indexed_collection::CollectionOwner::HeapSite(site);
+    let Some(collection) = state.collections.get(&owner) else {
         return;
     };
     if collection.may_owe(state) {
         state
             .collections
-            .insert(site, crate::indexed_collection::Collection::Unknown);
+            .insert(owner, crate::indexed_collection::Collection::Unknown);
     } else {
-        state.collections.remove(&site);
+        state.collections.remove(&owner);
     }
 }
 
@@ -5784,18 +5849,19 @@ pub(super) fn refuse_collection_owner_uses(
                 continue;
             };
             for site in &binding.targets {
+                let owner = crate::indexed_collection::CollectionOwner::HeapSite(*site);
                 if state
                     .collections
-                    .get(site)
+                    .get(&owner)
                     .is_some_and(|collection| collection.may_owe(state))
                 {
-                    refused.push((place.to_owned(), *site));
+                    refused.push((place.to_owned(), owner));
                 }
             }
         }
     }
-    for (place, site) in refused {
-        refuse_element(function, node.line, &place, site, state, diagnostics);
+    for (place, owner) in refused {
+        refuse_element(function, node.line, &place, owner, state, diagnostics);
     }
 }
 
@@ -10659,7 +10725,9 @@ pub(super) fn remove_null_site(state: &mut AbstractState, site: usize) {
     state.nullable_sites.remove(&site);
     state.conditional_replacements.remove(&site);
     // Card W43-INDEXED-RESOURCE-COLLECTIONS: a null array has no elements.
-    state.collections.remove(&site);
+    state
+        .collections
+        .remove(&crate::indexed_collection::CollectionOwner::HeapSite(site));
     // Card CUSTODY-BREAKAGE-HELPER-ADOPTION: a null result holds no outgoing
     // aggregate edges either, so any adopted/contained actual stays with the
     // caller on the `result == NULL` branch.

@@ -90,7 +90,11 @@ fn mentioned(state: &AbstractState, identity: usize) -> bool {
         || state.nullable_sites.contains(&identity)
         || state.unresolved_effect_sites.contains(&identity)
         || state.published.contains(&identity)
-        || state.collections.contains_key(&identity)
+        || state
+            .collections
+            .contains_key(&crate::indexed_collection::CollectionOwner::HeapSite(
+                identity,
+            ))
         || state.conditional_replacements.contains_key(&identity)
         || state.contained.contains_key(&identity)
         || state.field_links.contains_key(&identity)
@@ -218,22 +222,24 @@ fn rename(state: &mut AbstractState, from: usize, into: usize) {
     replace_in(&mut state.published_may, from, into);
     // Card FORGET-MARK-BORROWED-USE: the forget marks follow.
     super::forget_marked_use_route::rename(state, from, into);
-    match state.collections.remove(&from) {
+    let from_owner = crate::indexed_collection::CollectionOwner::HeapSite(from);
+    let into_owner = crate::indexed_collection::CollectionOwner::HeapSite(into);
+    match state.collections.remove(&from_owner) {
         // A summary's element ranges would describe several arrays at once:
         // two generations' ranges (or one generation's ranges and another
         // generation with none stored, all unfilled) are not joined.
-        Some(_) if summary && (into_present || state.collections.contains_key(&into)) => {
+        Some(_) if summary && (into_present || state.collections.contains_key(&into_owner)) => {
             state
                 .collections
-                .insert(into, crate::indexed_collection::Collection::Unknown);
+                .insert(into_owner, crate::indexed_collection::Collection::Unknown);
         }
         Some(collection) => {
-            state.collections.insert(into, collection);
+            state.collections.insert(into_owner, collection);
         }
-        None if summary && from_present && state.collections.contains_key(&into) => {
+        None if summary && from_present && state.collections.contains_key(&into_owner) => {
             state
                 .collections
-                .insert(into, crate::indexed_collection::Collection::Unknown);
+                .insert(into_owner, crate::indexed_collection::Collection::Unknown);
         }
         None => {}
     }

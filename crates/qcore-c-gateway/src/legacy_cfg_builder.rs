@@ -165,6 +165,7 @@ impl CfgBuilder {
             nonzero_scalar_writes: Default::default(),
             scalar_eq_one_branches: Default::default(),
             formal_array_element_releases: Default::default(),
+            automatic_collection_arrays: Default::default(),
         };
         (cfg, builder.guard_nodes)
     }

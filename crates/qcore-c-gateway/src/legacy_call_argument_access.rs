@@ -2345,7 +2345,9 @@ pub(super) fn refused_reads(
                         .contained
                         .get(site)
                         .is_some_and(|children| !children.is_empty())
-                    || state.collections.contains_key(site)
+                    || state
+                        .collections
+                        .contains_key(&crate::indexed_collection::CollectionOwner::HeapSite(*site))
             })
         });
         if owns_sub_custody && !refused.contains(base) {

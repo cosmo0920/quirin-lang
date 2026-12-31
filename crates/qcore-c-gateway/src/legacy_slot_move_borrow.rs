@@ -407,7 +407,9 @@ pub(super) fn held_elsewhere(state: &AbstractState, site: usize) -> bool {
             .retained
             .iter()
             .any(|(object, _)| object.site() == Some(site))
-        || state.collections.contains_key(&site)
+        || state
+            .collections
+            .contains_key(&crate::indexed_collection::CollectionOwner::HeapSite(site))
         || state
             .conditional_replacements
             .iter()
@@ -1110,6 +1112,7 @@ fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
             index,
             callee: _,
             nullable: _,
+            kind: _,
             fallback,
         }
         | LegacyInstruction::BranchOnElementNull {

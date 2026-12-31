@@ -111,15 +111,22 @@ pub(super) fn is_live(state: &AbstractState, not_new: &BTreeSet<usize>, read: &S
     let Some((base, index)) = element_place(&words) else {
         return false;
     };
-    let Some(owner) = bound(&base)
+    let owner = if let Some(site) = bound(&base)
         .filter(|pointer| pointer.targets.len() == 1)
         .and_then(|pointer| pointer.targets.first())
-    else {
-        return false;
+    {
+        crate::indexed_collection::CollectionOwner::HeapSite(*site)
+    } else {
+        let auto = crate::indexed_collection::CollectionOwner::AutomaticArray(base);
+        if state.collections.contains_key(&auto) {
+            auto
+        } else {
+            return false;
+        }
     };
     // No execution takes a vacuous edge, so the element is not read there.
     state.collection_vacuous
-        || matches!(state.collections.get(owner), Some(Collection::Known(ranges))
+        || matches!(state.collections.get(&owner), Some(Collection::Known(ranges))
         if ranges.live_element_sites(&index.term(), state).is_some_and(|mut sites| {
             sites.all(|&site| super::is_new_site(not_new, site))
         }))

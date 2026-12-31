@@ -675,12 +675,29 @@ impl Parser<'_> {
         base: &str,
         index: &crate::indexed_collection::IndexSpelling,
     ) -> bool {
+        self.element_index_premises(base, index)
+            && self.collection_types.pointer_collection_base(base)
+    }
+
+    pub(super) fn descriptor_element_premises(
+        &self,
+        base: &str,
+        index: &crate::indexed_collection::IndexSpelling,
+    ) -> bool {
+        self.element_index_premises(base, index)
+            && self.collection_types.descriptor_collection_base(base)
+    }
+
+    fn element_index_premises(
+        &self,
+        base: &str,
+        index: &crate::indexed_collection::IndexSpelling,
+    ) -> bool {
         use crate::indexed_collection::IndexSpelling;
         // W43-DESCRIPTOR-RESOURCE-TRACKING integration: an index that may hold
         // a tracked descriptor would be read as custody-neutral data.
         let neutral = |name: &str| !self.descriptor_names.contains(name);
-        self.collection_types.pointer_element(base)
-            && self.frame_protected.contains(base)
+        self.frame_protected.contains(base)
             && neutral(base)
             && match index {
                 IndexSpelling::Literal(_) => true,
@@ -734,7 +751,9 @@ impl Parser<'_> {
             offset: None,
         };
         if let Some(((base, index), value)) = crate::indexed_collection::store_statement(&texts) {
-            if !self.element_premises(&base, &index) {
+            let is_pointer_base = self.element_premises(&base, &index);
+            let is_descriptor_base = !is_pointer_base && self.descriptor_element_premises(&base, &index);
+            if !is_pointer_base && !is_descriptor_base {
                 return None;
             }
             if let IndexSpelling::PostIncrement(counter) = &index
@@ -743,13 +762,18 @@ impl Parser<'_> {
                 return None;
             }
             let place = crate::indexed_collection::place_spelling(&base, &index.term());
-            let (call, source) = if crate::indexed_collection::is_null_value(value) {
+            let (call, source) = if is_pointer_base && crate::indexed_collection::is_null_value(value)
+            {
                 (None, None)
-            } else if let Some(name) = crate::indexed_collection::named_store_value(value) {
+            } else if is_descriptor_base && crate::indexed_collection::is_sentinel_value(value) {
+                (None, None)
+            } else if is_pointer_base
+                && let Some(name) = crate::indexed_collection::named_store_value(value)
+            {
                 // Card W43-COLLECTION-NAME-STORE: admit `v[i] = p` into
                 // `ElementStore`; transfer time validates that `p` is a
-                // single live, non-aliased, frame-acquired heap identity and
-                // falls back to `fallback` otherwise.
+                // single live, non-aliased, frame-acquired pointer-carried
+                // identity and falls back to `fallback` otherwise.
                 (None, Some(name))
             } else {
                 let mut rewritten = vec![synthetic(ELEMENT_TEMPORARY), synthetic("=")];
@@ -764,10 +788,17 @@ impl Parser<'_> {
                         ..
                     } if destination == ELEMENT_TEMPORARY
                         && matches!(contract.result, ResourceReturnMode::Owned { .. })
-                        // W43-DESCRIPTOR-RESOURCE-TRACKING integration: a
-                        // collection holds heap elements only; a stream, a
-                        // directory or a descriptor keeps the refusal.
-                        && contract.result_kind.is_heap()
+                        // Card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS:
+                        // pointer collections admit pointer-carried owned kinds
+                        // (Heap, Stream, Directory, ...; not Reference);
+                        // descriptor collections admit integer-carried Descriptor.
+                        && if is_pointer_base {
+                            contract.result_kind.carrier()
+                                == qcore_schemas::contract::ResourceCarrier::Pointer
+                                && contract.result_kind != ResourceKind::Reference
+                        } else {
+                            contract.result_kind == ResourceKind::Descriptor
+                        }
                         && contract
                             .parameters
                             .iter()
@@ -791,7 +822,9 @@ impl Parser<'_> {
             });
         }
         let (callee, (base, index)) = crate::indexed_collection::release_statement(&texts)?;
-        if !self.element_premises(&base, &index) {
+        let is_pointer_base = self.element_premises(&base, &index);
+        let is_descriptor_base = !is_pointer_base && self.descriptor_element_premises(&base, &index);
+        if !is_pointer_base && !is_descriptor_base {
             return None;
         }
         let rewritten = [
@@ -817,10 +850,19 @@ impl Parser<'_> {
         let [ResourceParameterMode::Released { nullable }] = contract.parameters.as_slice() else {
             return None;
         };
-        // W43-DESCRIPTOR-RESOURCE-TRACKING integration: only a heap release
-        // discharges a (heap) collection element; `fclose(v[i])` or
-        // `close(fds[i])` keeps the refusal.
-        if !contract.parameter_kind(0).is_heap() {
+        // Card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS: pointer
+        // collections admit pointer-carried release kinds; descriptor
+        // collections admit integer-carried Descriptor releases. Cross-kind
+        // mismatches (e.g. `fclose` on a heap element or `free` on a stream
+        // element) are checked against the slot's recorded kind in transfer.
+        let release_kind = contract.parameter_kind(0);
+        let kind_carrier_ok = if is_pointer_base {
+            release_kind.carrier() == qcore_schemas::contract::ResourceCarrier::Pointer
+                && release_kind != ResourceKind::Reference
+        } else {
+            release_kind == ResourceKind::Descriptor
+        };
+        if !kind_carrier_ok {
             return None;
         }
         (function == callee
@@ -832,6 +874,7 @@ impl Parser<'_> {
             index,
             callee,
             nullable: *nullable,
+            kind: release_kind,
             fallback: Box::new(fallback.clone()),
         })
     }
@@ -1015,8 +1058,28 @@ impl Parser<'_> {
         .then_some(index)
     }
 
+    /// Card **W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS**: an `if`
+    /// condition testing one element of a descriptor collection (`int *fds` or
+    /// `int fds[N]`) against the `-1` / `0` validity boundary.
+    pub(super) fn descriptor_element_condition(
+        &self,
+        condition: &[Token],
+    ) -> Option<(String, crate::indexed_collection::IndexSpelling, bool)> {
+        if self.opaque_callee(condition) {
+            return None;
+        }
+        let texts = condition
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        let ((base, index), true_is_invalid) =
+            crate::indexed_collection::descriptor_validity_condition(&texts)?;
+        self.descriptor_element_premises(&base, &index)
+            .then_some((base, index, true_is_invalid))
+    }
+
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: a refused `if` condition that
-    /// tests one element of a pointer-to-pointer base against the null
+    /// tests one element of a pointer collection base against the null
     /// constant.
     pub(super) fn element_condition(
         &self,

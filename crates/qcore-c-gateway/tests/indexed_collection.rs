@@ -69,6 +69,22 @@ extern fn x_sclose(p: ptr<mut, u8>) -> unit\n\
 contract { requires resource_contract_v1; ensures normal resource_released(p, nonnull);\n\
            ensures normal resource_kind(p, stream);\n\
            ensures normal resource_return_none(); };\n\
+extern fn x_dopen(s: ptr<const, u8>) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(s);\n\
+           ensures normal resource_return_owned(nullable);\n\
+           ensures normal resource_return_kind(directory); };\n\
+extern fn x_dclose(p: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_released(p, nonnull);\n\
+           ensures normal resource_kind(p, directory);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_open(s: ptr<const, u8>) -> i32\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(s);\n\
+           ensures normal resource_return_owned(sentinel);\n\
+           ensures normal resource_return_kind(descriptor); };\n\
+extern fn x_fdclose(fd: i32) -> i32\n\
+contract { requires resource_contract_v1; ensures normal resource_released(fd, valid);\n\
+           ensures normal resource_kind(fd, descriptor);\n\
+           ensures normal resource_return_none(); };\n\
 extern fn x_take(p: ptr<mut, u8>) -> unit\n\
 contract { requires resource_contract_v1; ensures normal resource_consumed(p, nullable);\n\
            ensures normal resource_return_none(); };";
@@ -76,7 +92,9 @@ contract { requires resource_contract_v1; ensures normal resource_consumed(p, nu
 const DECLARATIONS: &str = "\
 void *x_alloc(__SIZE_TYPE__ n); char *x_fresh(__SIZE_TYPE__ n); char *x_dup(const char *s); \
 void x_free(void *p); void x_close(void *p); void x_note(void *p); void x_take(void *p); char *x_copy(void *p); \
-void *x_sopen(__SIZE_TYPE__ n); void x_sclose(void *p);";
+void *x_sopen(__SIZE_TYPE__ n); void x_sclose(void *p); \
+void *x_dopen(const char *s); void x_dclose(void *p); \
+int x_open(const char *s); int x_fdclose(int fd);";
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
@@ -572,36 +590,35 @@ fn a_helper_returning_a_filled_collection_publishes_no_summary() {
     );
 }
 
-// -- Kinds (integration of W43-DESCRIPTOR-RESOURCE-TRACKING) ------------------
+// -- Kinds (W43-DESCRIPTOR-RESOURCE-TRACKING & W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS)
 
 #[test]
-fn a_stream_element_keeps_the_refusal_it_had() {
+fn a_stream_element_without_null_guard_refuses_nonnull_stream_close() {
+    // Updated by card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS: stream
+    // elements are now tracked with kind `Stream`; `x_sopen` is nullable while
+    // `x_sclose` requires non-null, so an unguarded `x_sclose(v[0])` still
+    // refuses fail-closed (`unknown_alias:v[0]`, `Unknown`).
     expect(
-        "a collection holds heap elements only: a stream-kind acquisition is not stored",
+        "unchecked nullable stream element refuses non-null `x_sclose`",
         "void w(void) { char **v = x_alloc(16); if (!v) return; v[0] = x_sopen(1); \
          x_sclose(v[0]); x_free(v); }",
         "Unknown",
-        &["unknown_alias:v[0]/v[0]", INDIRECT],
+        &["unknown_alias:v[0]"],
     );
 }
 
 #[test]
-fn a_stream_release_of_a_heap_element_keeps_the_refusal_it_had() {
-    // The kind-mismatched release keeps its refusal, so the element is still
-    // owed when the array is freed: it was an element leak candidate, exactly
-    // as a refused release of a named heap pointer leaves its site owed.
-    //
-    // Card W44-LEAK-PIN-AUDIT: the one-line body's refused store names `v`'s
-    // line, and on that line `x_free(v)` hands `v` to a call, so the refused
-    // hand-on rule (keyed by line) withdraws the array and its elements. The
-    // release still never discharges the element: the verdict is `Unknown`,
-    // never `Safe`.
+fn a_stream_release_of_a_heap_element_accuses_kind_mismatch_and_leak() {
+    // Updated by card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS: kind-
+    // indexed elements track `Heap` on `v[0] = x_fresh(1)` and accuse
+    // `KindMismatchedRelease` (`invalid_release`) on `x_sclose(v[0])`, leaving
+    // the heap element live (`leak` when `v` is freed).
     expect(
-        "`x_sclose` releases a stream, so it never discharges a heap element",
+        "`x_sclose` releases a stream, accusing kind mismatch and leaking the heap element",
         "void w(void) { char **v = x_alloc(16); if (!v) return; v[0] = x_fresh(1); \
          x_sclose(v[0]); x_free(v); }",
-        "Unknown",
-        &[INDIRECT],
+        "Unsafe",
+        &["invalid_release", "leak"],
     );
 }
 
@@ -804,20 +821,16 @@ fn storing_unchecked_nullable_named_pointer_refuses_nonnull_release() {
 }
 
 #[test]
-fn storing_non_heap_named_pointer_into_collection_stays_refused() {
-    if !clang_available() {
-        return;
-    }
-    let body = "void w(void) { char **v = x_alloc(16); char *p; if (!v) return; \
-         p = x_sopen(1); if (!p) { x_free(v); return; } v[0] = p; x_sclose(v[0]); x_free(v); }";
-    let (status, keys) = outcome(body);
-    assert_eq!(
-        status, "Unknown",
-        "stream-kind `p` must stay refused\n{body}"
-    );
-    assert!(
-        keys.iter().any(|k| k == INDIRECT),
-        "expected `{INDIRECT}` in {keys:?}"
+fn storing_stream_named_pointer_transfers_kind_and_certifies() {
+    // Updated by card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS: named
+    // pointer-carried stream elements transfer their `Stream` kind into the
+    // collection and discharge under kind-matched `x_sclose`.
+    expect(
+        "guarded stream-kind `p` stored into `v[0]` and closed with `x_sclose` certifies",
+        "void w(void) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_sopen(1); if (!p) { x_free(v); return; } v[0] = p; x_sclose(v[0]); x_free(v); }",
+        "Safe",
+        &[],
     );
 }
 
@@ -1058,5 +1071,236 @@ fn member_bound_narrower_unsigned_index_refuses() {
     assert_eq!(
         status, "Unknown",
         "narrower `unsigned int i` vs `__SIZE_TYPE__ args->qcnt` must refuse\n{body}"
+    );
+}
+
+// -- Card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS ---------------------
+// Fixed-size automatic pointer arrays (`T *a[N]`) and descriptor arrays
+// (`int fds[N]` / `int *fds`) with frame lifetime, array-decay refusal, and
+// kind-indexed elements (`Heap`, `Stream`, `Directory`, `Descriptor`).
+// Every fixture uses `__SIZE_TYPE__` (LLP64-safe on Windows and LP64 Linux).
+
+#[test]
+fn auto_pointer_array_loop_fill_and_release_certifies() {
+    // LLP64-safe: `__SIZE_TYPE__` matches `usize` on both Linux and Windows.
+    expect(
+        "automatic array `char *a[4]` filled and released in counted loops certifies",
+        "void w(const char *s) { char *a[4]; __SIZE_TYPE__ i; \
+         for (i = 0; i < 4; i++) a[i] = x_dup(s); \
+         for (i = 0; i < 4; i++) x_free(a[i]); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn auto_pointer_array_constant_indices_certify() {
+    expect(
+        "automatic array `char *a[2]` with constant indices certifies",
+        "void w(void) { char *a[2]; a[0] = x_fresh(1); a[1] = x_fresh(2); \
+         x_close(a[0]); x_close(a[1]); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn auto_pointer_array_missing_release_is_an_element_leak() {
+    expect(
+        "automatic array with live elements at function exit leaks them",
+        "void w(const char *s) { char *a[2]; a[0] = x_dup(s); a[1] = x_dup(s); \
+         x_free(a[0]); }",
+        "Unsafe",
+        &["leak"],
+    );
+}
+
+#[test]
+fn auto_pointer_array_decay_to_call_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s) { char *a[2]; a[0] = x_dup(s); x_note(a); x_free(a[0]); }";
+    let (status, _) = outcome(body);
+    assert_eq!(
+        status, "Unknown",
+        "passing automatic array `a` unsubscripted to a call decays and must refuse\n{body}"
+    );
+}
+
+#[test]
+fn auto_pointer_array_free_of_array_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s) { char *a[2]; a[0] = x_dup(s); x_free(a[0]); x_free(a); }";
+    let (status, _) = outcome(body);
+    assert_eq!(
+        status, "Unknown",
+        "`x_free(a)` on an automatic array decays and must never certify\n{body}"
+    );
+}
+
+#[test]
+fn auto_pointer_array_decay_to_assignment_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body =
+        "void w(const char *s) { char *a[2]; char **p = a; a[0] = x_dup(s); x_free(a[0]); }";
+    let (status, _) = outcome(body);
+    assert_eq!(
+        status, "Unknown",
+        "assigning automatic array `a` to a pointer decays and must refuse\n{body}"
+    );
+}
+
+#[test]
+fn auto_pointer_array_decay_to_return_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "char **w(const char *s) { char *a[2]; a[0] = x_dup(s); return a; }";
+    let (status, _) = outcome(body);
+    assert_eq!(
+        status, "Unknown",
+        "returning automatic array `a` decays and must refuse\n{body}"
+    );
+}
+
+#[test]
+fn auto_pointer_array_addressed_element_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body =
+        "void w(const char *s) { char *a[2]; char **p = &a[0]; a[0] = x_dup(s); x_free(a[0]); }";
+    let (status, _) = outcome(body);
+    assert_eq!(
+        status, "Unknown",
+        "taking `&a[0]` on an automatic array must refuse\n{body}"
+    );
+}
+
+#[test]
+fn auto_pointer_array_braced_initializer_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s) { char *a[2] = { 0, 0 }; a[0] = x_dup(s); x_free(a[0]); }";
+    let (status, _) = outcome(body);
+    assert_eq!(
+        status, "Unknown",
+        "braced initializer on automatic array must refuse\n{body}"
+    );
+}
+
+#[test]
+fn stream_elements_guarded_fill_and_release_in_heap_array_certifies() {
+    // LLP64-safe: `__SIZE_TYPE__` matches `usize` on both Linux and Windows.
+    expect(
+        "stream elements in heap `void **` with null guard and `x_sclose` certify",
+        "void w(__SIZE_TYPE__ n) { void **v = x_alloc(n * 8); __SIZE_TYPE__ i; \
+         if (!v) return; \
+         for (i = 0; i < n; i++) { v[i] = x_sopen(1); } \
+         for (i = 0; i < n; i++) { if (v[i]) x_sclose(v[i]); } \
+         x_free(v); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn stream_elements_in_auto_array_certify() {
+    expect(
+        "stream elements in automatic `void *a[2]` with null guard and `x_sclose` certify",
+        "void w(void) { void *a[2]; a[0] = x_sopen(1); a[1] = x_sopen(2); \
+         if (a[0]) x_sclose(a[0]); if (a[1]) x_sclose(a[1]); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn directory_elements_in_auto_array_certify() {
+    expect(
+        "directory elements in automatic `void *dirs[2]` with null guard and `x_dclose` certify",
+        "void w(const char *s) { void *dirs[2]; dirs[0] = x_dopen(s); dirs[1] = x_dopen(s); \
+         if (dirs[0]) x_dclose(dirs[0]); if (dirs[1]) x_dclose(dirs[1]); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn cross_kind_heap_free_of_stream_element_accuses_mismatch() {
+    expect(
+        "releasing a `Stream` element with `x_free` accuses kind mismatch and leaks",
+        "void w(void) { void *a[2]; a[0] = x_sopen(1); if (!a[0]) return; \
+         x_free(a[0]); }",
+        "Unsafe",
+        &["invalid_release", "leak"],
+    );
+}
+
+#[test]
+fn cross_kind_dir_close_of_stream_element_accuses_mismatch() {
+    expect(
+        "releasing a `Stream` element with `x_dclose` accuses kind mismatch and leaks",
+        "void w(void) { void *a[2]; a[0] = x_sopen(1); if (!a[0]) return; \
+         x_dclose(a[0]); }",
+        "Unsafe",
+        &["invalid_release", "leak"],
+    );
+}
+
+#[test]
+fn auto_descriptor_array_guarded_fill_and_close_certifies() {
+    // LLP64-safe: `__SIZE_TYPE__` matches `usize` on both Linux and Windows.
+    expect(
+        "automatic descriptor array `int fds[3]` with `>= 0` guard and `x_fdclose` certifies",
+        "void w(const char *s) { int fds[3]; __SIZE_TYPE__ i; \
+         for (i = 0; i < 3; i++) fds[i] = x_open(s); \
+         for (i = 0; i < 3; i++) { if (fds[i] >= 0) x_fdclose(fds[i]); } }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn auto_descriptor_array_missing_close_is_a_leak() {
+    expect(
+        "automatic descriptor array `int fds[2]` with unclosed descriptor leaks",
+        "void w(const char *s) { int fds[2]; fds[0] = x_open(s); fds[1] = x_open(s); \
+         if (fds[0] >= 0) x_fdclose(fds[0]); }",
+        "Unsafe",
+        &["leak"],
+    );
+}
+
+#[test]
+fn auto_descriptor_array_sentinel_store_owes_nothing() {
+    expect(
+        "storing `-1` sentinel into `int fds[2]` owes nothing",
+        "void w(const char *s) { int fds[2]; fds[0] = x_open(s); fds[1] = -1; \
+         if (fds[0] >= 0) x_fdclose(fds[0]); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn heap_descriptor_array_fill_and_close_certifies() {
+    // LLP64-safe: `__SIZE_TYPE__` matches `usize` on both Linux and Windows.
+    expect(
+        "heap descriptor array `int *fds` with `< 0` failure cleanup and `x_fdclose` certifies",
+        "int w(const char *s, __SIZE_TYPE__ n) { int *fds; __SIZE_TYPE__ i; __SIZE_TYPE__ j; \
+         fds = x_alloc(n * 4); if (!fds) return 0; \
+         for (i = 0; i < n; i++) { fds[i] = x_open(s); \
+           if (fds[i] < 0) { for (j = 0; j < i; j++) x_fdclose(fds[j]); x_free(fds); return 0; } } \
+         for (i = 0; i < n; i++) x_fdclose(fds[i]); \
+         x_free(fds); return 1; }",
+        "Safe",
+        &[],
     );
 }

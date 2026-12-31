@@ -701,6 +701,12 @@ pub(crate) fn site_kinds<'a>(
         if let Some((site, kind)) = super::reference_route::site_kind(instruction) {
             kinds.insert(site, kind);
         }
+        let instruction = match instruction {
+            LegacyInstruction::ElementStore {
+                call: Some(call), ..
+            } => call.as_ref(),
+            other => other,
+        };
         let LegacyInstruction::ContractCall {
             contract,
             produced_sites,
