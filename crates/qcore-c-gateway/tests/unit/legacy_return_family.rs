@@ -148,8 +148,36 @@ fn a_may_bind_name_is_a_base_of_one_unconditional_dereference_only() {
         // ... and a may-bind name inside a cast a `*` applies to
         // (`*(int32_t *)rl->rl_elems[idx]`, rd_list_get_int32).
         "* ( q * ) p",
+        // Card W45-RETURN-BOUND-BASE-POSITIONS (Part A negative controls):
+        // dereferencing a pointer member of a bound record object still refuses.
+        "* q . ip",
+        "* ( q . ip )",
+        "q . ptr - > cnt",
+        "( q . ptr ) - > cnt",
+        "q . arr [ 0 ]",
+        "n [ q . ip ]",
     ] {
         assert_eq!(read(expression), None, "{expression}");
+    }
+}
+
+#[test]
+fn a_bound_record_object_member_read_needs_no_pointer_base() {
+    for expression in [
+        "q . err",
+        "q . err + 1",
+        "q . sub . err",
+        "p ? q . err : 0",
+        "n & & q . err",
+    ] {
+        assert_eq!(
+            read(expression),
+            Some(ScalarRead {
+                bases: vec![],
+                arrow_roots: vec![],
+            }),
+            "{expression}"
+        );
     }
 }
 

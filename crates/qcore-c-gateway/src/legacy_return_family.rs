@@ -1632,6 +1632,24 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
             index += 1;
             continue;
         }
+        // Card W45-RETURN-BOUND-BASE-POSITIONS (Part A): a record-object
+        // member read (`state.err`, `state.sub.err`) using `.` performs no
+        // pointer dereference. Admit it without requiring a pointer base check
+        // (even after `?`, `&&`, or `||`, since no dereference occurs), while
+        // keeping every pointer dereference (`*state.p`, `state.p->f`,
+        // `*(state.p + 1)`, `(state.p)->f`, `n[state.p]`) fail-closed.
+        if next == Some(".")
+            && stars_before(texts, index, names, usize::MAX, Reading::Cast, true) == 0
+            && texts
+                .get(index + 2)
+                .is_some_and(|member| super::is_identifier(member))
+            && ends_one_dereference(texts, index + 3)
+            && !outside_dereference(texts, index, names)
+            && !inside_undecided_subscript(texts, index, names)
+        {
+            index += 1;
+            continue;
+        }
         // A name this body may bind: the root of exactly one dereference C
         // always evaluates, and nothing else.
         if conditional[index] {
@@ -1838,6 +1856,13 @@ fn inside_undecided_subscript(texts: &[&str], index: usize, names: &impl NameFac
     false
 }
 
+/// Whether `texts` contains any short-circuiting connective (`?`, `&&`, `||`).
+fn has_short_circuit_connective(texts: &[&str]) -> bool {
+    texts.iter().enumerate().any(|(index, text)| {
+        *text == "?" || (matches!(*text, "&" | "|") && texts.get(index + 1) == Some(text))
+    })
+}
+
 /// Family K's shape: the casts (`true` for a pointer target), in order, and
 /// the half-open token span of the whole call they convert.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1996,32 +2021,150 @@ impl Parser<'_> {
         {
             return None;
         }
-        let read = scalar_read(texts, &ParserNames::new(self))?;
-        Some((
-            LegacyInstruction::IndirectScalarAccess {
-                typed_alternative: None,
-                // Card UNREAD-MEMBER-SPELLINGS: a scalar read through a base of
-                // a record class reads a member of that record, `p[i].f` as
-                // `p->f`; a base of no class carries no obligation.
-                alias_reads: read
-                    .arrow_roots
-                    .iter()
-                    .chain(
-                        read.bases
-                            .iter()
-                            .filter(|base| !read.arrow_roots.contains(base)),
-                    )
-                    .filter_map(|root| self.read_alias(Some(root)))
-                    .collect(),
-                bases: read.bases,
-                destination: None,
-                frame: None,
-                chains: Vec::new(),
-                borrowed_destination: false,
-                readback: None,
+        if let Some(read) = scalar_read(texts, &ParserNames::new(self)) {
+            return Some((
+                LegacyInstruction::IndirectScalarAccess {
+                    typed_alternative: None,
+                    // Card UNREAD-MEMBER-SPELLINGS: a scalar read through a base of
+                    // a record class reads a member of that record, `p[i].f` as
+                    // `p->f`; a base of no class carries no obligation.
+                    alias_reads: read
+                        .arrow_roots
+                        .iter()
+                        .chain(
+                            read.bases
+                                .iter()
+                                .filter(|base| !read.arrow_roots.contains(base)),
+                        )
+                        .filter_map(|root| self.read_alias(Some(root)))
+                        .collect(),
+                    bases: read.bases,
+                    destination: None,
+                    frame: None,
+                    chains: Vec::new(),
+                    borrowed_destination: false,
+                    readback: None,
+                },
+                false,
+            ));
+        }
+        // Card W45-RETURN-BOUND-BASE-POSITIONS (Part C): unconditional chained
+        // scalar member reads through a bound (or untracked) base
+        // (`rkb->rkb_rsal->rsal_cnt`), carrying W44-INDIRECT-CHAIN-ACCESS link
+        // obligations for every dereferenced link. Short-circuiting
+        // expressions (`?`, `&&`, `||`) are excluded here so Part B desugars
+        // them through the condition/branch route instead.
+        if !has_short_circuit_connective(texts)
+            && !super::contains_call(expression)
+            && !super::contains_braces(expression)
+            && let Some(mut chained) = crate::indirect_chain_access::chain_condition(
+                texts,
+                &self.typed_model,
+                &self.typed_types,
+                &self.typed_bases,
+            )
+        {
+            super::bound_untracked_store_address_route::mark_scalar_chains(
+                self,
+                &mut chained.chains,
+            );
+            return Some((self.chain_access_instruction(chained, false), false));
+        }
+        None
+    }
+
+    /// Card **W45-RETURN-BOUND-BASE-POSITIONS** (Part B): desugar a
+    /// short-circuiting scalar-result `return` expression (`*str == '+' ||
+    /// *str == '-'`, `p && p->flag`, `cond ? p->a : p->b`, `!(*str == '+' ||
+    /// *str == '-')`, or a scalar-cast connective `(int)(...)`) through the
+    /// condition/branch route (constraint 5h), so each dereference of a bound
+    /// base is checked only on the edge C evaluates it and the two exits join
+    /// into a custody-free `NoOp` return.
+    ///
+    /// Consulted only after every earlier return route (including `scalar_read`,
+    /// `typed_return_instruction`, and `typed_connective_return`) has declined.
+    /// Fails closed and restores full probe state on any refusal.
+    pub(super) fn return_bound_base_connective_desugar(
+        &mut self,
+        expression: &[Token],
+        line: usize,
+    ) -> Option<super::Statement> {
+        if !self.return_facts.scalar_result
+            || expression.is_empty()
+            || super::contains_call(expression)
+            || super::contains_braces(expression)
+            || self.opaque_callee(expression)
+        {
+            return None;
+        }
+        let texts = expression
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        if !has_short_circuit_connective(&texts)
+            || (0..texts.len()).any(|index| {
+                matches!(texts[index], "," | ";")
+                    || (texts[index] == "=" && is_assignment(&texts, index))
+                    || (texts[index] == "?" && texts.get(index + 1) == Some(&":"))
+            })
+            || Token::contains_step(expression)
+            || descriptor_custody::value_carries_descriptor(&texts, &self.descriptor_names)
+                .is_some()
+        {
+            return None;
+        }
+        let (mut start, mut end) = strip_group(&texts, 0, texts.len());
+        let names = ParserNames::new(self);
+        while texts.get(start) == Some(&"(") {
+            let Some(close) = close_of(&texts, start) else {
+                break;
+            };
+            if close + 1 < end && cast_target(&texts[start + 1..close], &names) == Some(false) {
+                (start, end) = strip_group(&texts, close + 1, end);
+            } else {
+                break;
+            }
+        }
+        let inner = &expression[start..end];
+        let inner_texts = &texts[start..end];
+        if inner.is_empty() || !has_short_circuit_connective(inner_texts) {
+            return None;
+        }
+        let saved = self.probe_state();
+        let uses = self.typed_position_uses.get();
+        let plan = self.condition_plan(inner, super::condition_desugar::Position::Branch);
+        self.typed_position_uses.set(uses);
+        let Ok(plan) = plan else {
+            self.restore_probe_state(&saved);
+            return None;
+        };
+        let writes = self.expression_writes(expression);
+        Some(super::Statement::Block(vec![
+            super::Statement::If {
+                line,
+                condition_supported: false,
+                condition_call: None,
+                condition_access: None,
+                writes: writes.clone(),
+                null_condition: None,
+                distinct_condition: None,
+                element_condition: None,
+                condition_plan: Some(Box::new(plan)),
+                cell_test: None,
+                correlation: None,
+                then_body: Vec::new(),
+                else_body: Vec::new(),
             },
-            false,
-        ))
+            super::Statement::Return {
+                line,
+                expression_supported: true,
+                writes,
+                returned_place: None,
+                returned_evaluation: None,
+                returned_evaluation_escapes: false,
+                returns_null_constant: false,
+            },
+        ]))
     }
 
     /// Family K: classify the converted call as W4 classifies a whole call,

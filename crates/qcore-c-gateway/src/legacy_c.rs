@@ -8978,6 +8978,17 @@ impl Parser<'_> {
                 {
                     return desugared;
                 }
+                // Card W45-RETURN-BOUND-BASE-POSITIONS (Part B): scalar-result
+                // short-circuiting return desugared through the condition route
+                // when `typed_connective_return` declined.
+                if !strict
+                    && !untracked_pointer
+                    && returned_evaluation.is_none()
+                    && let Some(desugared) =
+                        self.return_bound_base_connective_desugar(&expression, line)
+                {
+                    return desugared;
+                }
                 // Card CG10-INDIRECT-ACCESS-SOLE-BLOCKERS (rule 12i). Asked
                 // last, where every route above declined or only re-attributed
                 // the gate's refusal.
