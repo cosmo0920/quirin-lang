@@ -1135,6 +1135,7 @@ mod tests {
                 path_retentions: Vec::new(),
                 removals: Vec::new(),
                 overwritten_paths: Vec::new(),
+                pure_setter_body: false,
                 descriptor_cells: Default::default(),
                 lifetime: None,
                 registration: None,

@@ -401,6 +401,11 @@ fn visit(node: &Value, f: &mut impl FnMut(&Value)) {
 pub(crate) struct Stated {
     pub(crate) retentions: Vec<PathRetention>,
     pub(crate) overwritten: Vec<OverwrittenPath>,
+    /// Card **CUSTODY-BREAKAGE-SETTER-HANDOFF**: true iff the body consists
+    /// solely of the retained store(s) along a single straight-line acyclic
+    /// path with no other instructions, branches, or static publications,
+    /// distinct retained formals and places, and every formal participating.
+    pub(crate) pure_setter_body: bool,
 }
 
 thread_local! {
@@ -484,7 +489,81 @@ fn statement(cfg: &crate::legacy_c::LegacyCfg, parameters: &[Option<String>]) ->
         }
     }
     // A body whose every pointer store is rule 10v's keeps 10v's gate.
-    (!stated.retentions.is_empty()).then_some(stated)
+    if stated.retentions.is_empty() {
+        return None;
+    }
+    stated.pure_setter_body = is_pure_setter_body(cfg, parameters, &stated);
+    Some(stated)
+}
+
+/// Card **CUSTODY-BREAKAGE-SETTER-HANDOFF**: whether `cfg` consists solely of
+/// the rule-70 retained store(s) along a single acyclic straight-line path
+/// from entry to exit, with no other instructions, no branches, no static
+/// publications, distinct retained formals, distinct destination paths, and
+/// every formal participating in the retained store(s).
+fn is_pure_setter_body(
+    cfg: &crate::legacy_c::LegacyCfg,
+    parameters: &[Option<String>],
+    stated: &Stated,
+) -> bool {
+    if stated.retentions.is_empty()
+        || stated.retentions.len() != stated.overwritten.len()
+        || !cfg.publications.destinations.is_empty()
+    {
+        return false;
+    }
+    let mut retained_params = std::collections::BTreeSet::new();
+    let mut places = std::collections::BTreeSet::new();
+    let mut participating = std::collections::BTreeSet::new();
+    for retention in &stated.retentions {
+        if retention.retained == retention.root
+            || !retained_params.insert(retention.retained)
+            || !places.insert((retention.root, retention.fields.clone()))
+        {
+            return false;
+        }
+        participating.insert(retention.root);
+        participating.insert(retention.retained);
+    }
+    if participating.len() != parameters.len() {
+        return false;
+    }
+    for node in &cfg.nodes {
+        if node.successors.len() > 1 {
+            return false;
+        }
+        match &node.instruction {
+            crate::legacy_c::LegacyInstruction::NoOp => {}
+            crate::legacy_c::LegacyInstruction::PointerStore { store, .. }
+                if store.value == RETAINED => {}
+            _ => return false,
+        }
+    }
+    let mut visited = std::collections::BTreeSet::new();
+    let mut current = cfg.entry;
+    let mut stores_on_path = 0usize;
+    loop {
+        if !visited.insert(current) {
+            return false;
+        }
+        let Some(node) = cfg.nodes.get(current) else {
+            return false;
+        };
+        if matches!(
+            &node.instruction,
+            crate::legacy_c::LegacyInstruction::PointerStore { store, .. }
+                if store.value == RETAINED
+        ) {
+            stores_on_path += 1;
+        }
+        if node.is_exit {
+            return node.successors.is_empty() && stores_on_path == stated.retentions.len();
+        }
+        match node.successors.as_slice() {
+            [next] => current = *next,
+            _ => return false,
+        }
+    }
 }
 
 /// The retention summary of `name`: the validated W4 contract of the body
@@ -521,6 +600,7 @@ pub(crate) fn infer(
     let mut retaining = RetainingContract::custody_only(contract);
     retaining.path_retentions = stated.retentions;
     retaining.overwritten_paths = stated.overwritten;
+    retaining.pure_setter_body = stated.pure_setter_body;
     Some(retaining)
 }
 

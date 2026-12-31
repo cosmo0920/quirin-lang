@@ -35,3 +35,14 @@ import QCore.MemberHandoff
 #print axioms QCore.MemberHandoff.a_callers_decision_is_unchanged
 #print axioms QCore.MemberHandoff.decision_vectors_hold
 #print axioms QCore.MemberHandoff.the_tables_are_counted
+#print axioms QCore.MemberHandoff.setter_admitted_exactly_when
+#print axioms QCore.MemberHandoff.setter_handoff_requires_pure_rule70_body
+#print axioms QCore.MemberHandoff.setter_handoff_requires_every_store_admitted
+#print axioms QCore.MemberHandoff.setter_handoff_h1_violation_falls_back
+#print axioms QCore.MemberHandoff.setter_handoff_h2_violation_falls_back
+#print axioms QCore.MemberHandoff.setter_handoff_h3_violation_falls_back
+#print axioms QCore.MemberHandoff.setter_handoff_rebound_formal_falls_back
+#print axioms QCore.MemberHandoff.setter_handoff_overlapping_places_fall_back
+#print axioms QCore.MemberHandoff.setter_fallback_never_yields_safe_for_tracked
+#print axioms QCore.MemberHandoff.setter_admit_requires_premise_for_safe
+#print axioms QCore.MemberHandoff.setter_decision_vectors_hold

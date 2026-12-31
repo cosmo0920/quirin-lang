@@ -442,4 +442,174 @@ theorem the_tables_are_counted :
         "forall (#o: obj) { (#mes_holds(#mes_place,#o) => !#mes_owed(#o)) }") := by
   decide
 
+/-! ## Rule-70 setter hand-off (card CUSTODY-BREAKAGE-SETTER-HANDOFF)
+
+A call `set(ctx, p, ...)` to a same-unit setter whose derived rule-70 summary
+is path retention (body consisting solely of the retained store(s) on a single
+straight-line acyclic path, every formal `Borrowed`, result `None`, distinct
+retained formals and destination places) is read as rule 38k's hand-off
+store(s) under `mes_caller_slot` when the call's places are disjoint and every
+store satisfies rule 38k's `decide` (including H1–H3). Every failing condition
+falls back fail-closed to rule 70's retaining call (`Unknown`, never `Safe`
+for a tracked identity). -/
+
+/-- `member_handoff::SetterBodyFacts`, field for field. -/
+structure SetterBodyFacts where
+  sameUnitRule70 : Bool
+  bodySolelyRetainedStores : Bool
+  allFormalsBorrowed : Bool
+  distinctStores : Bool
+  deriving DecidableEq, Repr
+
+/-- Whether the callee body qualifies as a pure rule-70 setter. -/
+def SetterBodyFacts.eligible (b : SetterBodyFacts) : Bool :=
+  b.sameUnitRule70 && b.bodySolelyRetainedStores && b.allFormalsBorrowed && b.distinctStores
+
+/-- `member_handoff::SetterCallFacts`, field for field. -/
+structure SetterCallFacts where
+  body : SetterBodyFacts
+  placesDisjoint : Bool
+  stores : List Facts
+  deriving DecidableEq, Repr
+
+/-- `member_handoff::SetterDecision`. -/
+inductive SetterDecision where
+  | admit
+  | fallback
+  deriving DecidableEq, Repr
+
+/-- Every condition for reading a rule-70 setter call as rule 38k's hand-off. -/
+def setterAdmits (s : SetterCallFacts) : Bool :=
+  s.body.eligible && s.placesDisjoint && !s.stores.isEmpty &&
+    s.stores.all (fun f => decide f == none)
+
+/-- `member_handoff::decide_setter`. -/
+def decideSetter (s : SetterCallFacts) : SetterDecision :=
+  if setterAdmits s then .admit else .fallback
+
+theorem setter_admitted_exactly_when (s : SetterCallFacts) :
+    decideSetter s = .admit ↔ setterAdmits s = true := by
+  unfold decideSetter
+  cases h : setterAdmits s <;> simp
+
+theorem setter_handoff_requires_pure_rule70_body (s : SetterCallFacts)
+    (h : s.body.sameUnitRule70 = false ∨ s.body.bodySolelyRetainedStores = false ∨
+         s.body.allFormalsBorrowed = false ∨ s.body.distinctStores = false) :
+    decideSetter s = .fallback := by
+  have he : s.body.eligible = false := by
+    unfold SetterBodyFacts.eligible
+    rcases h with h | h | h | h <;> simp [h]
+  simp [decideSetter, setterAdmits, he]
+
+theorem setter_handoff_requires_every_store_admitted (s : SetterCallFacts)
+    (ha : decideSetter s = .admit) (f : Facts) (hf : f ∈ s.stores) :
+    decide f = none := by
+  have htrue := (setter_admitted_exactly_when s).mp ha
+  simp [setterAdmits] at htrue
+  have hmem := htrue.2 f hf
+  simpa using hmem
+
+theorem setter_handoff_h1_violation_falls_back (s : SetterCallFacts) (f : Facts)
+    (hf : f ∈ s.stores) (h1 : f.placeOnlyAtStore = false) :
+    decideSetter s = .fallback := by
+  cases hd : decideSetter s with
+  | fallback => rfl
+  | admit =>
+    have hnone := setter_handoff_requires_every_store_admitted s hd f hf
+    exact absurd hnone (a_second_store_keeps_the_refusal f h1)
+
+theorem setter_handoff_h2_violation_falls_back (s : SetterCallFacts) (f : Facts)
+    (hf : f ∈ s.stores) (h2 : f.localKept = false) :
+    decideSetter s = .fallback := by
+  cases hd : decideSetter s with
+  | fallback => rfl
+  | admit =>
+    have hnone := setter_handoff_requires_every_store_admitted s hd f hf
+    exact absurd hnone (a_used_local_keeps_the_refusal f h2)
+
+theorem setter_handoff_h3_violation_falls_back (s : SetterCallFacts) (f : Facts)
+    (hf : f ∈ s.stores) (h3 : f.valueLiveOwed = false) :
+    decideSetter s = .fallback := by
+  cases hd : decideSetter s with
+  | fallback => rfl
+  | admit =>
+    have hnone := setter_handoff_requires_every_store_admitted s hd f hf
+    exact absurd hnone (a_released_local_keeps_the_refusal f h3)
+
+theorem setter_handoff_rebound_formal_falls_back (s : SetterCallFacts) (f : Facts)
+    (hf : f ∈ s.stores) (hr : f.formalKept = false) :
+    decideSetter s = .fallback := by
+  cases hd : decideSetter s with
+  | fallback => rfl
+  | admit =>
+    have hnone := setter_handoff_requires_every_store_admitted s hd f hf
+    exact absurd hnone (a_rebound_formal_is_refused f hr)
+
+theorem setter_handoff_overlapping_places_fall_back (s : SetterCallFacts)
+    (h : s.placesDisjoint = false) : decideSetter s = .fallback := by
+  simp [decideSetter, setterAdmits, h]
+
+/-- When a setter call falls back to rule 70's path retention for a tracked
+identity, rule 12t's exit refusal keeps the row out of `Safe` (`Unknown`). -/
+def setterTrackedStatus (s : SetterCallFacts) (premiseListed : Bool) : Status :=
+  match decideSetter s with
+  | .admit => if premiseListed then .safe else .unknown
+  | .fallback => .unknown
+
+theorem setter_fallback_never_yields_safe_for_tracked (s : SetterCallFacts)
+    (premiseListed : Bool) (h : decideSetter s = .fallback) :
+    setterTrackedStatus s premiseListed = .unknown := by
+  simp [setterTrackedStatus, h]
+
+theorem setter_admit_requires_premise_for_safe (s : SetterCallFacts)
+    (h : setterTrackedStatus s false = .safe) : False := by
+  unfold setterTrackedStatus at h
+  cases hd : decideSetter s <;> simp [hd] at h
+
+/-- `member_handoff::admitting_setter`. -/
+def admittingSetter (v : ValueKind) : SetterCallFacts :=
+  { body := ⟨true, true, true, true⟩, placesDisjoint := true, stores := [admitting v] }
+
+/-- `member_handoff::setter_vector_facts`. -/
+def setterVectorFacts (differs : String) : SetterCallFacts :=
+  let s := admittingSetter .ownedResult
+  if differs == "" then s
+  else if differs == "same_unit_rule70" then { s with body := { s.body with sameUnitRule70 := false } }
+  else if differs == "body_solely_retained_stores" then { s with body := { s.body with bodySolelyRetainedStores := false } }
+  else if differs == "all_formals_borrowed" then { s with body := { s.body with allFormalsBorrowed := false } }
+  else if differs == "distinct_stores" then { s with body := { s.body with distinctStores := false } }
+  else if differs == "places_disjoint" then { s with placesDisjoint := false }
+  else if differs == "empty_stores" then { s with stores := [] }
+  else { s with stores := [vectorFacts differs] }
+
+def setterCode : SetterDecision → String
+  | .admit => "admit"
+  | .fallback => "fallback"
+
+/-- The Rust `SETTER_DECISION_VECTORS`: `(label, differs, expected)`. -/
+def setterDecisionVectors : List (String × String × String) := [
+  ("set_ctx(ctx, p) [local]", "value=local", "admit"),
+  ("set_ctx(ctx, k_alloc()) [owned]", "", "admit"),
+  ("external setter", "same_unit_rule70", "fallback"),
+  ("setter with extra side effect", "body_solely_retained_stores", "fallback"),
+  ("setter with non-borrowed formal", "all_formals_borrowed", "fallback"),
+  ("setter duplicating retained formal", "distinct_stores", "fallback"),
+  ("multi-store overlapping places", "places_disjoint", "fallback"),
+  ("empty store list", "empty_stores", "fallback"),
+  ("H1: place used after setter", "place_only_at_store", "fallback"),
+  ("H2: local used after setter", "local_kept", "fallback"),
+  ("H3: stale/released value", "value_live_owed", "fallback"),
+  ("rebound formal ctx", "formal_kept", "fallback"),
+  ("local alias of formal", "formal_root", "fallback"),
+  ("setter in loop", "not_in_loop", "fallback"),
+  ("formal passed after setter", "nothing_released_after", "fallback"),
+  ("tracked owner", "untracked_owner", "fallback"),
+  ("old value bound", "old_value_unbound", "fallback"),
+  ("null or borrowed actual", "value=other", "fallback")
+]
+
+theorem setter_decision_vectors_hold :
+    setterDecisionVectors.all (fun (_, d, e) => setterCode (decideSetter (setterVectorFacts d)) == e) = true := by
+  decide
+
 end QCore.MemberHandoff

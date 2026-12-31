@@ -322,3 +322,34 @@ fn indirect_accesses_after_the_store() {
     assert!(check("p -> a = q_alloc ( ) ; * v = 0 ;"));
     assert!(!check("p -> a = q_alloc ( ) ; n = sizeof ( r -> a ) ;"));
 }
+
+#[test]
+fn the_setter_decision_vectors_hold_and_are_lean_s() {
+    for (label, differs, expected) in SETTER_DECISION_VECTORS {
+        let decided = decide_setter(&setter_vector_facts(differs)).code();
+        assert_eq!(decided, *expected, "{label}");
+    }
+    let rows = SETTER_DECISION_VECTORS
+        .iter()
+        .map(|(label, differs, expected)| format!("  (\"{label}\", \"{differs}\", \"{expected}\")"))
+        .collect::<Vec<_>>()
+        .join(",\n");
+    let table =
+        format!("def setterDecisionVectors : List (String × String × String) := [\n{rows}\n]");
+    assert!(LEAN.contains(&table), "no Lean setter table\n{table}");
+}
+
+#[test]
+fn setter_multi_store_requires_every_store_admitted_and_disjoint() {
+    let mut facts = admitting_setter(ValueKind::LocalAcquisition);
+    facts.stores.push(admitting(ValueKind::OwnedResult));
+    assert_eq!(decide_setter(&facts), SetterDecision::Admit);
+
+    let mut bad_h2 = facts.clone();
+    bad_h2.stores[1].local_kept = false;
+    assert_eq!(decide_setter(&bad_h2), SetterDecision::Fallback);
+
+    let mut overlapping = facts.clone();
+    overlapping.places_disjoint = false;
+    assert_eq!(decide_setter(&overlapping), SetterDecision::Fallback);
+}

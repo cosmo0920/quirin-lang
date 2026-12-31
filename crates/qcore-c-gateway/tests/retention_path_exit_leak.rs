@@ -138,15 +138,19 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
 
 /// `(id, body, verdict, whether the exit refusal is present, whether a leak is)`.
 const CASES: &[(&str, &str, &str, bool, bool)] = &[
-    // The inline setter: refused at the exit, no leak accused.
+    // The inline setter: since CUSTODY-BREAKAGE-SETTER-HANDOFF, a pure rule-70
+    // setter call satisfying H1-H3 is read as rule 38k's hand-off (`Safe` under
+    // `mes_caller_slot`).
     (
         "setter_01_simple",
         "int w(struct s *ctx) { void *p = k_alloc(8); if (!p) return -1; set_ctx(ctx, p); return 0; }",
-        "Unknown",
-        true,
+        "Safe",
+        false,
         false,
     ),
-    // `sampling_probabilistic.c::cb_init` at 26af7778, generic surface.
+    // `sampling_probabilistic.c::cb_init` at 26af7778, generic surface: H2
+    // rejects `p` as a call actual before the setter, so CB-4's path-retention
+    // exit refusal still applies (`Unknown`, no leak).
     (
         "setter_02_cb_init_shape",
         "int w(struct s *ctx) { int ret; void *p; p = k_alloc(8); if (!p) { return -1; } \
@@ -164,17 +168,18 @@ const CASES: &[(&str, &str, &str, bool, bool)] = &[
         false,
         true,
     ),
-    // Control: a second allocation the setter does not hold still leaks.
+    // Control: `p` is handed off via the setter (rule 38k), and the second
+    // allocation `q` still leaks (`Unsafe`, no exit refusal).
     (
         "control_02_unheld_second_allocation_leaks",
         "int w(struct s *ctx) { void *p = k_alloc(8); void *q; if (!p) return -1; \
          q = k_alloc(8); set_ctx(ctx, p); if (!q) return -1; return 0; }",
         "Unsafe",
-        true,
+        false,
         true,
     ),
-    // Control: a release of the held identity is refused as before (and the
-    // record still outlives the frame).
+    // Control: a release of the held identity fails H2, so it falls back to
+    // rule 70 and is refused as before (`Unknown`).
     (
         "control_03_released_while_held",
         "int w(struct s *ctx) { void *p = k_alloc(8); if (!p) return -1; set_ctx(ctx, p); \
@@ -191,16 +196,16 @@ const CASES: &[(&str, &str, &str, bool, bool)] = &[
         false,
         false,
     ),
-    // Boundary: held on one arm only. The records join by union, so the
-    // other arm's leak is withheld behind the refusal: `Unknown`, never
-    // `Safe` (`QCore.RetentionPathExitLeak.withholding_never_yields_safe`).
+    // Boundary: held on one arm only. Since CUSTODY-BREAKAGE-SETTER-HANDOFF,
+    // the true arm hands `p` off (rule 38k) while the false arm leaks `p`
+    // (`Unsafe`).
     (
         "boundary_01_setter_on_one_arm",
         "int w(struct s *ctx, int c) { void *p = k_alloc(8); if (!p) return -1; \
          if (c) set_ctx(ctx, p); return 0; }",
-        "Unknown",
-        true,
+        "Unsafe",
         false,
+        true,
     ),
 ];
 

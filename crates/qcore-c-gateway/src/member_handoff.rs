@@ -923,3 +923,145 @@ pub fn local_kept(
 #[cfg(test)]
 #[path = "../tests/unit/member_handoff.rs"]
 mod tests;
+
+// ---------------------------------------------------------------------------
+// Card CUSTODY-BREAKAGE-SETTER-HANDOFF: reading a pure rule-70 setter call
+// `set(ctx, p)` as rule 38k's hand-off store(s).
+// ---------------------------------------------------------------------------
+
+/// Eligibility facts for a callee's body to be read as a rule-38k setter
+/// (`QCore.MemberHandoff.SetterBodyFacts`, field for field).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
+pub struct SetterBodyFacts {
+    /// Same-unit function whose derived summary is rule 70's path retention
+    /// (not external, declared, uncontracted, or held).
+    pub same_unit_rule70: bool,
+    /// The setter's body consists solely of the retained store(s) along a
+    /// single straight-line acyclic path, with no other instructions,
+    /// branches, static publications, or unused formals.
+    pub body_solely_retained_stores: bool,
+    /// Every formal of the setter is `Borrowed` and its result is `None`.
+    pub all_formals_borrowed: bool,
+    /// Every retained formal is distinct and every overwritten place is
+    /// distinct.
+    pub distinct_stores: bool,
+}
+
+impl SetterBodyFacts {
+    /// Whether the callee body qualifies as a pure rule-70 setter.
+    #[must_use]
+    pub const fn eligible(self) -> bool {
+        self.same_unit_rule70
+            && self.body_solely_retained_stores
+            && self.all_formals_borrowed
+            && self.distinct_stores
+    }
+}
+
+/// Facts for deciding whether a setter call `set(ctx, p, ...)` is read as
+/// rule 38k's hand-off (`QCore.MemberHandoff.SetterCallFacts`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SetterCallFacts {
+    pub body: SetterBodyFacts,
+    /// All `(actual_root, fields)` places written by the call are pairwise
+    /// disjoint and all local retained actuals are distinct.
+    pub places_disjoint: bool,
+    /// Rule 38k's `Facts` for each store performed by the setter call.
+    pub stores: Vec<Facts>,
+}
+
+/// Decision for a setter call (`QCore.MemberHandoff.SetterDecision`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetterDecision {
+    /// Read the setter call as rule 38k's hand-off store(s) under
+    /// `mes_caller_slot`.
+    Admit,
+    /// Fall back to rule 70's retaining call (fail-closed).
+    Fallback,
+}
+
+impl SetterDecision {
+    /// The code the Lean vectors spell.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Admit => "admit",
+            Self::Fallback => "fallback",
+        }
+    }
+}
+
+/// Pure decision for reading a rule-70 setter call as rule 38k's hand-off
+/// (`QCore.MemberHandoff.decideSetter`).
+#[must_use]
+pub fn decide_setter(facts: &SetterCallFacts) -> SetterDecision {
+    if facts.body.eligible()
+        && facts.places_disjoint
+        && !facts.stores.is_empty()
+        && facts.stores.iter().all(|store| decide(store).is_ok())
+    {
+        SetterDecision::Admit
+    } else {
+        SetterDecision::Fallback
+    }
+}
+
+/// An admitting [`SetterCallFacts`] for a single-store setter handing off
+/// `value`.
+#[must_use]
+pub fn admitting_setter(value: ValueKind) -> SetterCallFacts {
+    SetterCallFacts {
+        body: SetterBodyFacts {
+            same_unit_rule70: true,
+            body_solely_retained_stores: true,
+            all_formals_borrowed: true,
+            distinct_stores: true,
+        },
+        places_disjoint: true,
+        stores: vec![admitting(value)],
+    }
+}
+
+/// Single-source setter decision vectors shared with
+/// `proof/QCore/MemberHandoff.lean` (`setterDecisionVectors`):
+/// `(label, differs, expected)`.
+pub const SETTER_DECISION_VECTORS: &[(&str, &str, &str)] = &[
+    ("set_ctx(ctx, p) [local]", "value=local", "admit"),
+    ("set_ctx(ctx, k_alloc()) [owned]", "", "admit"),
+    ("external setter", "same_unit_rule70", "fallback"),
+    ("setter with extra side effect", "body_solely_retained_stores", "fallback"),
+    ("setter with non-borrowed formal", "all_formals_borrowed", "fallback"),
+    ("setter duplicating retained formal", "distinct_stores", "fallback"),
+    ("multi-store overlapping places", "places_disjoint", "fallback"),
+    ("empty store list", "empty_stores", "fallback"),
+    ("H1: place used after setter", "place_only_at_store", "fallback"),
+    ("H2: local used after setter", "local_kept", "fallback"),
+    ("H3: stale/released value", "value_live_owed", "fallback"),
+    ("rebound formal ctx", "formal_kept", "fallback"),
+    ("local alias of formal", "formal_root", "fallback"),
+    ("setter in loop", "not_in_loop", "fallback"),
+    ("formal passed after setter", "nothing_released_after", "fallback"),
+    ("tracked owner", "untracked_owner", "fallback"),
+    ("old value bound", "old_value_unbound", "fallback"),
+    ("null or borrowed actual", "value=other", "fallback"),
+];
+
+/// The [`SetterCallFacts`] a setter vector's differing-fact spelling stands for.
+#[must_use]
+pub fn setter_vector_facts(differs: &str) -> SetterCallFacts {
+    let mut facts = admitting_setter(ValueKind::OwnedResult);
+    match differs {
+        "" => {}
+        "same_unit_rule70" => facts.body.same_unit_rule70 = false,
+        "body_solely_retained_stores" => facts.body.body_solely_retained_stores = false,
+        "all_formals_borrowed" => facts.body.all_formals_borrowed = false,
+        "distinct_stores" => facts.body.distinct_stores = false,
+        "places_disjoint" => facts.places_disjoint = false,
+        "empty_stores" => facts.stores.clear(),
+        other => {
+            facts.stores = vec![vector_facts(other)];
+        }
+    }
+    facts
+}

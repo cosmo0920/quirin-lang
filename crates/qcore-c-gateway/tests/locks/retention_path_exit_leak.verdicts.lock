@@ -4,12 +4,12 @@
       "contracts": "descriptor_generic",
       "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
       "diagnostics": [
-        "unsupported:a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+        "leak"
       ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "883e8ce70286009b2dfe5703cacbf4b150a1fa6c4f795fbd25a69a2ffebafec1",
-      "verdict": "Unknown"
+      "verdict": "Unsafe"
     },
     "control_01_no_setter_leaks": {
       "contracts": "descriptor_generic",
@@ -26,8 +26,7 @@
       "contracts": "descriptor_generic",
       "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
       "diagnostics": [
-        "leak",
-        "unsupported:a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+        "leak"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -58,13 +57,11 @@
     "setter_01_simple": {
       "contracts": "descriptor_generic",
       "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
-      "diagnostics": [
-        "unsupported:a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
-      ],
+      "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "ec8d520875832a9c3ea5c518cf4a28c5f4d54c7b183d211a773ef2034394d9ce",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "setter_02_cb_init_shape": {
       "contracts": "descriptor_generic",
