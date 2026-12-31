@@ -1428,6 +1428,7 @@ impl StatementIndex {
             unevaluated_queries: false,
             pointer_pairs: false,
             static_result_call: None,
+            saw_union: false,
             plan: StatementPlan {
                 scalar: TypedScalarPlan::default(),
                 chains: Vec::new(),
@@ -1734,6 +1735,10 @@ pub(crate) struct Reader<'a> {
     /// custody-free `ResourceReturnMode::None` call node in the RHS of a
     /// pointer store; `None` everywhere else so every other route refuses calls.
     pub(crate) static_result_call: Option<&'a Value>,
+    /// Card W45-RETURN-POINTER-RESULT-READS: set when any step in a read path
+    /// traverses a union member (`MemberStorage::Union` or `UnionBitfield`),
+    /// so pointer-valued `return` reads refuse union members fail-closed.
+    pub(crate) saw_union: bool,
     fields: &'a BTreeMap<String, Option<FieldFacts>>,
     enums: &'a EnumFacts,
     /// Card CG13 (rule 10w): union and bit-field record facts.
@@ -2157,6 +2162,13 @@ impl<'a> Reader<'a> {
                         return None;
                     }
                     if storage != crate::union_bitfield::MemberStorage::Ordinary {
+                        if matches!(
+                            storage,
+                            crate::union_bitfield::MemberStorage::Union
+                                | crate::union_bitfield::MemberStorage::UnionBitfield
+                        ) {
+                            self.saw_union = true;
+                        }
                         member_steps.push(crate::union_bitfield::MemberStep {
                             storage,
                             field: field_id.to_owned(),

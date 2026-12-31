@@ -407,7 +407,14 @@ impl StatementIndex {
             }
             None => reader.value(node)?,
         };
-        if pointer && !reader.roots_admit(&pointer_root) {
+        // Card W45-RETURN-POINTER-RESULT-READS: a pointer-valued return read
+        // distinguishes pointer loads (`B->ptr`, `B->a->ptr`, `B->elems[i]`)
+        // from interior addresses (`&B->F`, array decay `B->arr`), which never
+        // pass `strip_pointer_value` / `value` and stay refused on the
+        // escape-free route (validated only as `Derived` under
+        // `admit_derived_returns`). A union pointer member is also refused
+        // fail-closed here so interprocedural union punning cannot escape.
+        if pointer && (reader.saw_union || !reader.roots_admit(&pointer_root)) {
             return None;
         }
         Some(reader.plan)

@@ -187,11 +187,18 @@
 //! is not a new instruction, so `descriptor_custody::admits_descriptor_read`
 //! needs no new arm (and no descriptor reaches it).
 //!
-//! A **pointer-valued** result is not this rule: `p->buf` may be a load, an
-//! array member's decay or, as `&p->f`, an interior address, which is a result
-//! derived from `p`; telling them apart needs member typing, and publishing a
-//! derived pointer as a result that carries nothing would let a caller free
-//! `p` and keep using the result unaccused. It keeps the refusal.
+//! A **pointer-valued** result is not family S (card
+//! **W45-RETURN-POINTER-RESULT-READS**): `p->buf` is a load when `buf` is a
+//! non-union, non-volatile, non-atomic object pointer member, an interior
+//! address when `buf` is an array member (its decay), and `&p->f` is always an
+//! interior address. Pointer loads through never-bound roots lower via the
+//! typed return route (`typed_access_positions::StatementIndex::returned`) with
+//! full base/chain dereference obligations and a custody-free exit (refusing
+//! union, volatile/`_Atomic`, bound, released, and unchecked-NULL bases),
+//! while interior addresses (`&B->F`, array decay `B->arr`) stay strictly
+//! refused on the escape-free route and are validated only as `Derived`
+//! bindings under `admit_derived_returns` (`derived_member_return`,
+//! `QCore.ReturnPointerResultReads`).
 //!
 //! # K — a cast of a whole call
 //!
