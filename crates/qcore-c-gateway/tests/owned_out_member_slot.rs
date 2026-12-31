@@ -349,3 +349,254 @@ fn the_refusal_text_is_the_gates() {
 // verdict-locked, in `tests/typedef_alias_actual.rs`
 // (`accepted_gzip`;
 // `locks/typedef_alias_actual.verdicts.lock`).
+
+// ============================================================================
+// Card CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72 extended):
+// plain heap out-slot delivery into a direct member `R->m` of a frame-allocated
+// owner `R`, linked under `state.field_links[(owner, m)]` (O04-B08).
+// ============================================================================
+
+const TRACKED_OWNER_CONTRACTS: &str = "module contract;
+extern fn make_out_nonnull(out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out, nonnull);
+    ensures normal resource_return_none();
+};
+extern fn make_out_nullable(out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out, nullable);
+    ensures normal resource_return_none();
+};
+extern fn use_nonnull_and_free(p: ptr<mut, u8>) -> void
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nonnull);
+    ensures normal resource_return_none();
+};
+extern fn destroy_rec(r: ptr<mut, u8>) -> void
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(r, nullable);
+    ensures normal resource_return_none();
+};
+";
+
+// LLP64-safe declarations: size_t via __SIZE_TYPE__, no hosted headers, no plain long.
+const TRACKED_OWNER_DECLS: &str = "\
+int make_out_nonnull(cfl_sds_t *out); \
+int make_out_nullable(cfl_sds_t *out); \
+void use_nonnull_and_free(void *p); \
+void destroy_rec(void *r); \
+struct nested_rec { struct cmt_label *inner; };\n";
+
+fn with_tracked_owner_contracts() -> ResourceContracts {
+    load_resource_contract_sources(&BTreeMap::from([
+        ("libc/memory.qv".to_owned(), normalize_newlines(LIBC_MEMORY)),
+        (
+            "cmetrics/mpack_string_out.qv".to_owned(),
+            normalize_newlines(CMETRICS),
+        ),
+        (
+            "tracked/plain_out.qv".to_owned(),
+            normalize_newlines(TRACKED_OWNER_CONTRACTS),
+        ),
+    ]))
+    .unwrap_or_else(|error| panic!("tracked-owner contract text rejected: {error}"))
+}
+
+fn run_tracked(source: &str) -> Run {
+    let body = format!("{TRACKED_OWNER_DECLS}{source}");
+    run(&body, &with_tracked_owner_contracts())
+}
+
+#[test]
+fn tracked_owner_delivery_and_release_is_safe() {
+    if !clang_available() {
+        return;
+    }
+    // Nonnull plain out-slot delivery into frame-allocated record, both freed.
+    let nonnull = run_tracked(
+        "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return -1; make_out_nonnull(&l->key); free(l->key); free(l); return 0; }",
+    );
+    assert_eq!(nonnull.status, AnalysisStatus::Safe, "{nonnull:?}");
+
+    // Nullable plain out-slot delivery into frame-allocated record, both freed.
+    let nullable = run_tracked(
+        "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return -1; make_out_nullable(&l->key); free(l->key); free(l); return 0; }",
+    );
+    assert_eq!(nullable.status, AnalysisStatus::Safe, "{nullable:?}");
+
+    // Two distinct fields on the same tracked owner: sibling link preserved.
+    let two_fields = run_tracked(
+        "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return -1; make_out_nonnull(&l->key); make_out_nonnull(&l->val); \
+           free(l->key); free(l->val); free(l); return 0; }",
+    );
+    assert_eq!(two_fields.status, AnalysisStatus::Safe, "{two_fields:?}");
+
+    // Returning the owner cascades escape to the field-linked delivered child.
+    let escaped = run_tracked(
+        "struct cmt_label *subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return 0; make_out_nonnull(&l->key); return l; }",
+    );
+    assert_eq!(escaped.status, AnalysisStatus::Safe, "{escaped:?}");
+
+    // Release then re-deliver into the same field is clean and Safe.
+    let refill = run_tracked(
+        "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return -1; make_out_nonnull(&l->key); free(l->key); \
+           make_out_nonnull(&l->key); free(l->key); free(l); return 0; }",
+    );
+    assert_eq!(refill.status, AnalysisStatus::Safe, "{refill:?}");
+}
+
+#[test]
+fn tracked_owner_unreleased_delivery_reports_leak() {
+    if !clang_available() {
+        return;
+    }
+    let leaked = run_tracked(
+        "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return -1; make_out_nonnull(&l->key); free(l); return 0; }",
+    );
+    assert_eq!(leaked.status, AnalysisStatus::Unsafe, "{leaked:?}");
+    assert!(
+        leaked
+            .descriptions
+            .iter()
+            .any(|text| text.contains("Leak")),
+        "{leaked:?}"
+    );
+}
+
+#[test]
+fn tracked_owner_released_before_delivery_catches_uaf() {
+    if !clang_available() {
+        return;
+    }
+    let uaf = run_tracked(
+        "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return -1; free(l); make_out_nonnull(&l->key); return 0; }",
+    );
+    assert_eq!(uaf.status, AnalysisStatus::Unsafe, "{uaf:?}");
+    assert!(
+        uaf.descriptions
+            .iter()
+            .any(|text| text.contains("UseAfterRelease")),
+        "{uaf:?}"
+    );
+}
+
+#[test]
+fn tracked_owner_overwrite_of_live_link_reports_leak() {
+    if !clang_available() {
+        return;
+    }
+    // Overwriting a live field link without releasing the first child leaks it.
+    let overwrite_free = run_tracked(
+        "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return -1; make_out_nonnull(&l->key); make_out_nonnull(&l->key); \
+           free(l->key); free(l); return 0; }",
+    );
+    assert_eq!(
+        overwrite_free.status,
+        AnalysisStatus::Unsafe,
+        "{overwrite_free:?}"
+    );
+    assert!(
+        overwrite_free
+            .descriptions
+            .iter()
+            .any(|text| text.contains("Leak")),
+        "{overwrite_free:?}"
+    );
+
+    // Escaping the owner after an overwrite still leaks the overwritten child.
+    let overwrite_escape = run_tracked(
+        "struct cmt_label *subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+           if (!l) return 0; make_out_nonnull(&l->key); make_out_nonnull(&l->key); \
+           return l; }",
+    );
+    assert_eq!(
+        overwrite_escape.status,
+        AnalysisStatus::Unsafe,
+        "{overwrite_escape:?}"
+    );
+    assert!(
+        overwrite_escape
+            .descriptions
+            .iter()
+            .any(|text| text.contains("Leak")),
+        "{overwrite_escape:?}"
+    );
+}
+
+#[test]
+fn tracked_owner_fail_closed_negative_controls() {
+    if !clang_available() {
+        return;
+    }
+    let controls: &[(&str, &str)] = &[
+        (
+            "nullable owner (missing null check after malloc)",
+            "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+               make_out_nonnull(&l->key); free(l->key); free(l); return 0; }",
+        ),
+        (
+            "ambiguous owner (two allocations joined)",
+            "int subject(int c) { struct cmt_label *l; \
+               if (c) { l = malloc(sizeof *l); } else { l = malloc(sizeof *l); } \
+               if (!l) return -1; make_out_nonnull(&l->key); free(l->key); free(l); return 0; }",
+        ),
+        (
+            "aliased owner",
+            "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+               struct cmt_label *q = l; if (!l) return -1; \
+               make_out_nonnull(&l->key); free(l->key); free(q); return 0; }",
+        ),
+        (
+            "relational C04.13 disposition into tracked owner stays refused",
+            "int subject(mpack_reader_t *reader) { struct cmt_label *l = malloc(sizeof *l); \
+               if (!l) return -1; cmt_mpack_consume_string_tag(reader, &l->key); \
+               free(l->key); free(l); return 0; }",
+        ),
+        (
+            "multi-hop tracked owner stays refused",
+            "int subject(void) { struct nested_rec *n = malloc(sizeof *n); \
+               if (!n) return -1; make_out_nonnull(&n->inner->key); free(n); return 0; }",
+        ),
+        (
+            "stack-local pointer stays refused",
+            "int subject(void) { struct cmt_label v; struct cmt_label *p = &v; \
+               make_out_nonnull(&p->key); return 0; }",
+        ),
+        (
+            "rebound formal stays refused",
+            "int subject(struct cmt_label *a, struct cmt_label *b) { a = b; \
+               make_out_nonnull(&a->key); return 0; }",
+        ),
+        (
+            "nullable delivery passed to nonnull consumer without null check refuses",
+            "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+               if (!l) return -1; make_out_nullable(&l->key); \
+               use_nonnull_and_free(l->key); free(l); return 0; }",
+        ),
+        (
+            "non-raw destructor with live linked field refuses fail-closed",
+            "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
+               if (!l) return -1; make_out_nonnull(&l->key); destroy_rec(l); return 0; }",
+        ),
+    ];
+    for (why, body) in controls {
+        let result = run_tracked(body);
+        assert_ne!(
+            result.status,
+            AnalysisStatus::Safe,
+            "{why}: {body}\n{result:?}"
+        );
+    }
+}

@@ -473,6 +473,7 @@ fn guarded_initializer(
                 owner: None,
                 value: "null",
                 name: None,
+                tracked_out: None,
             },
             access: Box::new(access),
             fallback: Box::new(fallback.clone()),

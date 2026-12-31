@@ -329,6 +329,20 @@ pub(crate) const DECISION_VECTORS: &[(&str, &str, bool, &str, &str)] = &[
     ),
 ];
 
+/// Card **CG10-OWNED-OUT-MEMBER-TRACKED-OWNER** (rule 72 extended): a plain
+/// heap out slot delivered into a direct member `R->m` of a frame-allocated
+/// owner `R`, linked into `state.field_links[(owner, field)]` (O04-B08).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrackedOutDelivery {
+    /// The member name (`m` in `&R->m`).
+    pub field: String,
+    /// The fresh abstract resource site produced by the out parameter.
+    pub site: usize,
+    /// Whether the out parameter is declared `nullable`.
+    pub nullable: bool,
+}
+
 /// The admitted store the flow decides ([`LegacyInstruction::PointerStore`]).
 ///
 /// [`LegacyInstruction::PointerStore`]: crate::legacy_c::LegacyInstruction::PointerStore
@@ -345,6 +359,9 @@ pub struct PointerStore {
     pub value: &'static str,
     /// The named value of a function-pointer name, decided by the flow.
     pub name: Option<String>,
+    /// Tracked-owner field-link delivery metadata for rule 72 (`R = alloc(); f(&R->m)`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracked_out: Option<TrackedOutDelivery>,
 }
 
 // Decode through owned data; never leak or borrow a serialized static label.
@@ -358,6 +375,8 @@ impl<'de> serde::Deserialize<'de> for PointerStore {
             owner: Option<AccessChain>,
             value: String,
             name: Option<String>,
+            #[serde(default)]
+            tracked_out: Option<TrackedOutDelivery>,
         }
         let owned = Owned::deserialize(deserializer)?;
         let classes = [
@@ -391,6 +410,7 @@ impl<'de> serde::Deserialize<'de> for PointerStore {
             owner: owned.owner,
             value,
             name: owned.name,
+            tracked_out: owned.tracked_out,
         })
     }
 }
@@ -780,6 +800,7 @@ pub(crate) fn read_store(reader: &mut Reader<'_>, place: &Value, value: &Value) 
         owner,
         value: reading.class.code(),
         name: reading.name.map(|(name, _)| name),
+        tracked_out: None,
     });
     Some(())
 }

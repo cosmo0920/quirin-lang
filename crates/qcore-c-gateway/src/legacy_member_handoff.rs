@@ -372,6 +372,7 @@ impl Parser<'_> {
                 owner: Some(chain),
                 value: rule::HANDOFF,
                 name: Some(name),
+                tracked_out: None,
             },
             access: Box::new(stored),
             fallback: Box::new(fallback),

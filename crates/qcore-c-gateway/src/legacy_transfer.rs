@@ -4885,10 +4885,16 @@ pub(super) fn transfer_dispatch(
             )
         }
         // MEMBER-EFFECT-STORES hook (rule 38k): end
-        // Card CG11-POINTER-VALUED-STORES (rule 10v).
-        LegacyInstruction::PointerStore { .. } => {
-            pointer_store_flow::transfer(function, node, state, diagnostics, &base)
-        }
+        // Card CG11-POINTER-VALUED-STORES (rule 10v) and
+        // CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72 extended).
+        LegacyInstruction::PointerStore { .. } => pointer_store_flow::transfer(
+            function,
+            node,
+            state,
+            &context.caller_sites,
+            diagnostics,
+            &base,
+        ),
         LegacyInstruction::ElementStore {
             base: array,
             index,
@@ -5090,6 +5096,13 @@ pub(crate) fn instruction_produced_sites(instruction: &LegacyInstruction) -> Vec
             value: sub_object_store::StoredValue::Call(call),
             ..
         } => instruction_produced_sites(call),
+        // Card CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72 extended): a
+        // tracked-owner out-slot delivery's fresh site.
+        LegacyInstruction::PointerStore { store, .. } => store
+            .tracked_out
+            .as_ref()
+            .map(|delivery| vec![delivery.site])
+            .unwrap_or_default(),
         _ => Vec::new(),
     }
 }
@@ -5125,6 +5138,13 @@ pub(crate) fn offset_produced_sites(instruction: &mut LegacyInstruction, offset:
             value: sub_object_store::StoredValue::Call(call),
             ..
         } => offset_produced_sites(call, offset),
+        // Card CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72 extended): shift
+        // a tracked-owner out-slot delivery's site.
+        LegacyInstruction::PointerStore { store, .. } => {
+            if let Some(delivery) = &mut store.tracked_out {
+                delivery.site += offset;
+            }
+        }
         _ => {}
     }
 }

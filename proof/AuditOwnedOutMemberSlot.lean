@@ -29,3 +29,14 @@ import QCore.OwnedOutMemberSlot
 #print axioms QCore.OwnedOutMemberSlot.a_tracked_owner_is_refused
 #print axioms QCore.OwnedOutMemberSlot.a_frame_obligation_survives
 #print axioms QCore.OwnedOutMemberSlot.a_delivery_withholds_the_summary
+#print axioms QCore.OwnedOutMemberSlot.tracked_decision_vectors_hold
+#print axioms QCore.OwnedOutMemberSlot.tracked_admitted_iff
+#print axioms QCore.OwnedOutMemberSlot.relational_tracked_owner_is_refused
+#print axioms QCore.OwnedOutMemberSlot.nested_chain_tracked_owner_is_refused
+#print axioms QCore.OwnedOutMemberSlot.released_owner_catches_uaf
+#print axioms QCore.OwnedOutMemberSlot.tracked_delivery_owes_fresh
+#print axioms QCore.OwnedOutMemberSlot.tracked_delivery_preserves_prior_obligations
+#print axioms QCore.OwnedOutMemberSlot.tracked_delivery_records_field_link
+#print axioms QCore.OwnedOutMemberSlot.tracked_delivery_preserves_sibling_links
+#print axioms QCore.OwnedOutMemberSlot.releasing_delivered_field_discharges_fresh
+#print axioms QCore.OwnedOutMemberSlot.escaping_owner_discharges_linked_child

@@ -347,6 +347,7 @@ fn pointer_store_static_labels_decode_without_leaking_or_accepting_unknown_label
             owner: None,
             value: label,
             name: None,
+            tracked_out: None,
         };
         let encoded = serde_json::to_value(&value).unwrap();
         let decoded: PointerStore = serde_json::from_value(encoded).unwrap();

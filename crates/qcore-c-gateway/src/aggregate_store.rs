@@ -675,6 +675,21 @@ fn refuse_rebinding_arguments(
             if !rebinding {
                 continue;
             }
+            // Card CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72 extended): a
+            // plain heap out-slot parameter handed `&BASE->FIELD` writes to
+            // the member `BASE->FIELD`, never rebinding `BASE` itself.
+            if matches!(
+                contract.parameters.get(position),
+                Some(ResourceParameterMode::Out { .. })
+            ) && crate::owned_out_member::plain_out_contract(contracts, body[index])
+                .is_some_and(|(_, slot, _)| slot == position)
+                && matches!(
+                    &body[start..end],
+                    ["&", base, "-", ">", field] if is_name(base) && is_name(field)
+                )
+            {
+                continue;
+            }
             for text in &body[start..end] {
                 if is_name(text) {
                     refused.insert((*text).to_owned());

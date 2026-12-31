@@ -179,3 +179,86 @@ fn a_parenthesised_write_is_a_write_of_a_root() {
         BTreeSet::from(["e", "r"].map(str::to_owned))
     );
 }
+
+fn slot_kind(code: &str) -> SlotContractKind {
+    match code {
+        "plain-nonnull" => SlotContractKind::Plain { nullable: false },
+        "plain-nullable" => SlotContractKind::Plain { nullable: true },
+        "relational" => SlotContractKind::Relational,
+        other => panic!("unknown slot contract kind {other}"),
+    }
+}
+
+fn tracked_owner(code: &str) -> TrackedOwnerStatus {
+    match code {
+        "live-frame" => TrackedOwnerStatus::LiveFrame,
+        "released" => TrackedOwnerStatus::Released,
+        "caller" => TrackedOwnerStatus::Caller,
+        "nullable" => TrackedOwnerStatus::Nullable,
+        "ambiguous" => TrackedOwnerStatus::Ambiguous,
+        "unresolved" => TrackedOwnerStatus::Unresolved,
+        other => panic!("unknown tracked owner status {other}"),
+    }
+}
+
+#[test]
+fn tracked_decision_vectors() {
+    for &(kind, direct, owner, prior_unknown, expected) in TRACKED_DECISION_VECTORS {
+        assert_eq!(
+            decide_tracked_delivery(
+                slot_kind(kind),
+                direct,
+                tracked_owner(owner),
+                prior_unknown,
+            )
+            .code(),
+            expected,
+            "{kind} direct={direct} owner={owner} prior_unknown={prior_unknown}"
+        );
+    }
+}
+
+#[test]
+fn plain_out_contract_excludes_relational_dispositions() {
+    use qcore_contract::contract_loader::load_resource_contract_sources;
+    let text = "module contract;
+extern fn slot_rc(reader: ptr<mut, u8>, out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_on_return(eq, 0, resource_out(out, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out));
+    ensures normal resource_return_none();
+};
+extern fn slot_plain_nonnull(out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out, nonnull);
+    ensures normal resource_return_none();
+};
+extern fn slot_plain_nullable(out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out, nullable);
+    ensures normal resource_return_none();
+};
+";
+    let contracts = load_resource_contract_sources(&std::collections::BTreeMap::from([(
+        "t.qv".to_owned(),
+        text.to_owned(),
+    )]))
+    .unwrap();
+    assert!(plain_out_contract(&contracts, "slot_rc").is_none());
+    assert_eq!(
+        minted_slot(&contracts, "slot_rc").map(|(_, s, k)| (s, k)),
+        Some((1, SlotContractKind::Relational))
+    );
+    assert_eq!(
+        plain_out_contract(&contracts, "slot_plain_nonnull").map(|(_, s, n)| (s, n)),
+        Some((0, false))
+    );
+    assert_eq!(
+        plain_out_contract(&contracts, "slot_plain_nullable").map(|(_, s, n)| (s, n)),
+        Some((0, true))
+    );
+}

@@ -297,4 +297,212 @@ theorem a_delivery_withholds_the_summary (b : Body) (hw : b.wellFormed)
   have : b.pointerStores ≠ 0 := by omega
   simp [this]
 
+/-! ## 6. Tracked-owner delivery (card CG10-OWNED-OUT-MEMBER-TRACKED-OWNER)
+
+When the slot actual is a direct member `&R->m` of a record `R` this frame
+allocated, and the callee is a plain unconditional heap out-slot contract
+(`SlotContractKind.plain`), the delivered identity is owed by this frame and
+linked under `(owner, m)` in `field_links` (O04-B08 semantics). -/
+
+/-- Whether the out-slot callee is a plain unconditional heap out-slot
+contract or a return-code disposition (§C04.13). -/
+inductive SlotContractKind where
+  | plain (nullable : Bool)
+  | relational
+  deriving DecidableEq, Repr
+
+/-- Abstract status of the owner `R` at the tracked-owner delivery node. -/
+inductive OwnerStatus where
+  | liveFrame (owner : Nat)
+  | released (owner : Nat)
+  | caller
+  | nullable
+  | ambiguous
+  | unresolved
+  deriving DecidableEq, Repr
+
+/-- Outcome of the tracked-owner delivery decision. -/
+inductive TrackedDecision where
+  | admitLink (owner : Nat)
+  | refuseUaf
+  | refuse
+  deriving DecidableEq, Repr
+
+/-- `owned_out_member::decide_tracked_delivery`: only a plain heap out-slot
+contract handed a direct member `&R->m` of one live, non-null, frame-acquired
+owner with no unmodeled prior slot binding is admitted to link; a released
+owner catches UAF; everything else refuses fail-closed. -/
+def decideTrackedDelivery (kind : SlotContractKind) (directMember : Bool)
+    (owner : OwnerStatus) (priorUnknown : Bool) : TrackedDecision :=
+  match kind, directMember, owner, priorUnknown with
+  | .plain _, true, .liveFrame o, false => .admitLink o
+  | .plain _, true, .released _, _ => .refuseUaf
+  | _, _, _, _ => .refuse
+
+/-- The Rust `TRACKED_DECISION_VECTORS`. -/
+def trackedDecisionVectors :
+    List (SlotContractKind × Bool × OwnerStatus × Bool × TrackedDecision) := [
+  (.plain false, true, .liveFrame 0, false, .admitLink 0),
+  (.plain true, true, .liveFrame 0, false, .admitLink 0),
+  (.plain false, true, .released 0, false, .refuseUaf),
+  (.plain false, true, .released 0, true, .refuseUaf),
+  (.plain false, true, .liveFrame 0, true, .refuse),
+  (.plain false, false, .liveFrame 0, false, .refuse),
+  (.relational, true, .liveFrame 0, false, .refuse),
+  (.plain false, true, .caller, false, .refuse),
+  (.plain false, true, .nullable, false, .refuse),
+  (.plain false, true, .ambiguous, false, .refuse),
+  (.plain false, true, .unresolved, false, .refuse)
+]
+
+theorem tracked_decision_vectors_hold :
+    trackedDecisionVectors.all (fun (k, d, o, u, r) =>
+      decideTrackedDelivery k d o u == r) = true := by
+  decide
+
+/-- Admitted to link iff plain contract, direct member, single live frame
+owner, and known prior slot state. -/
+theorem tracked_admitted_iff (kind : SlotContractKind) (direct : Bool)
+    (owner : OwnerStatus) (priorUnknown : Bool) (o : Nat) :
+    decideTrackedDelivery kind direct owner priorUnknown = .admitLink o ↔
+      (∃ n, kind = .plain n) ∧ direct = true ∧ owner = .liveFrame o ∧ priorUnknown = false := by
+  cases kind <;> cases direct <;> cases owner <;> cases priorUnknown <;>
+    simp [decideTrackedDelivery]
+
+/-- A relational (§C04.13) disposition is never admitted into a tracked owner. -/
+theorem relational_tracked_owner_is_refused (direct : Bool) (owner : OwnerStatus)
+    (priorUnknown : Bool) :
+    decideTrackedDelivery .relational direct owner priorUnknown = .refuse := by
+  cases direct <;> cases owner <;> cases priorUnknown <;> rfl
+
+/-- A multi-hop chain (`&R->a->b`) is never admitted into a tracked owner. -/
+theorem nested_chain_tracked_owner_is_refused (kind : SlotContractKind) (owner : OwnerStatus)
+    (priorUnknown : Bool) :
+    decideTrackedDelivery kind false owner priorUnknown = .refuse := by
+  cases kind <;> cases owner <;> cases priorUnknown <;> rfl
+
+/-- A released owner on a plain direct delivery catches use-after-release. -/
+theorem released_owner_catches_uaf (n : Bool) (o : Nat) (priorUnknown : Bool) :
+    decideTrackedDelivery (.plain n) true (.released o) priorUnknown = .refuseUaf := by
+  cases priorUnknown <;> rfl
+
+/-- Frame state with O04-B08 field links: identities the frame owes, and
+`(owner, field, child)` field links. -/
+structure TrackedFrame where
+  owed : List Nat
+  fieldLinks : List (Nat × String × Nat)
+  deriving DecidableEq, Repr
+
+/-- Update `(owner, field)` in `fieldLinks` to `fresh`, preserving all other
+`(owner', field')` links (sibling fields). -/
+def setFieldLink (links : List (Nat × String × Nat)) (owner : Nat) (field : String)
+    (fresh : Nat) : List (Nat × String × Nat) :=
+  (owner, field, fresh) :: links.filter (fun (o, f, _) => !(o == owner && f == field))
+
+/-- Tracked-owner delivery transition: when admitted, `fresh` is owed by this
+frame and linked under `(owner, field)`. -/
+def deliverTracked (st : TrackedFrame) (kind : SlotContractKind) (direct : Bool)
+    (owner : OwnerStatus) (priorUnknown : Bool) (field : String) (fresh : Nat) :
+    Option TrackedFrame :=
+  match decideTrackedDelivery kind direct owner priorUnknown with
+  | .admitLink o =>
+    some {
+      owed := fresh :: st.owed,
+      fieldLinks := setFieldLink st.fieldLinks o field fresh
+    }
+  | _ => none
+
+/-- Releasing the delivered field `(owner, field)` discharges its linked child
+and drops the link. -/
+def releaseField (st : TrackedFrame) (owner : Nat) (field : String) (child : Nat) :
+    TrackedFrame :=
+  {
+    owed := st.owed.filter (· != child),
+    fieldLinks := st.fieldLinks.filter (fun (o, f, _) => !(o == owner && f == field))
+  }
+
+/-- Escaping `owner` discharges `owner` and every child currently linked under
+`owner` (`cascade_field_links_on_escape`). -/
+def escapeOwner (st : TrackedFrame) (owner : Nat) : TrackedFrame :=
+  let linkedChildren :=
+    st.fieldLinks.filterMap (fun (o, _, c) => if o == owner then some c else none)
+  {
+    owed := st.owed.filter (fun id => id != owner && !linkedChildren.contains id),
+    fieldLinks := st.fieldLinks.filter (fun (o, _, _) => o != owner)
+  }
+
+/-- **An unreleased tracked delivery is a leak**: the delivered identity is
+added to `owed`. -/
+theorem tracked_delivery_owes_fresh (st st' : TrackedFrame) (kind : SlotContractKind)
+    (direct : Bool) (owner : OwnerStatus) (priorUnknown : Bool) (field : String) (fresh : Nat)
+    (h : deliverTracked st kind direct owner priorUnknown field fresh = some st') :
+    fresh ∈ st'.owed := by
+  unfold deliverTracked at h
+  cases hd : decideTrackedDelivery kind direct owner priorUnknown <;> rw [hd] at h <;> cases h
+  simp
+
+/-- **Overwriting a live link never drops the prior obligation**: every
+identity owed before the delivery remains owed after it. -/
+theorem tracked_delivery_preserves_prior_obligations (st st' : TrackedFrame)
+    (kind : SlotContractKind) (direct : Bool) (owner : OwnerStatus) (priorUnknown : Bool)
+    (field : String) (fresh n : Nat)
+    (h : deliverTracked st kind direct owner priorUnknown field fresh = some st')
+    (hn : n ∈ st.owed) : n ∈ st'.owed := by
+  unfold deliverTracked at h
+  cases hd : decideTrackedDelivery kind direct owner priorUnknown <;> rw [hd] at h <;> cases h
+  exact List.mem_cons_of_mem fresh hn
+
+/-- **The delivered identity is linked under `(owner, field)`**. -/
+theorem tracked_delivery_records_field_link (st st' : TrackedFrame) (kind : SlotContractKind)
+    (o : Nat) (field : String) (fresh : Nat)
+    (h : deliverTracked st kind true (.liveFrame o) false field fresh = some st') :
+    (o, field, fresh) ∈ st'.fieldLinks := by
+  cases kind with
+  | relational => simp [deliverTracked, decideTrackedDelivery] at h
+  | plain _ =>
+    simp [deliverTracked, decideTrackedDelivery, setFieldLink] at h
+    subst h
+    simp
+
+/-- **Sibling field links are preserved**: delivering into `(o, field)` keeps
+every link `(o', f', c)` where `(o', f') ≠ (o, field)`. -/
+theorem tracked_delivery_preserves_sibling_links (st st' : TrackedFrame)
+    (kind : SlotContractKind) (o o' : Nat) (field f' : String) (fresh c : Nat)
+    (h : deliverTracked st kind true (.liveFrame o) false field fresh = some st')
+    (hmem : (o', f', c) ∈ st.fieldLinks) (hne : o' ≠ o ∨ f' ≠ field) :
+    (o', f', c) ∈ st'.fieldLinks := by
+  cases kind with
+  | relational => simp [deliverTracked, decideTrackedDelivery] at h
+  | plain _ =>
+    simp [deliverTracked, decideTrackedDelivery, setFieldLink] at h
+    subst h
+    apply List.mem_cons_of_mem
+    rw [List.mem_filter]
+    refine ⟨hmem, ?_⟩
+    cases hne with
+    | inl ho => simp [ho]
+    | inr hf => simp [hf]
+
+/-- **Releasing the delivered field discharges it**: `fresh` is no longer owed. -/
+theorem releasing_delivered_field_discharges_fresh (st : TrackedFrame) (o : Nat)
+    (field : String) (fresh : Nat) :
+    fresh ∉ (releaseField st o field fresh).owed := by
+  simp [releaseField]
+
+/-- **Escaping the owner cascades to the delivered field**: if `(o, field, fresh)`
+is linked under `o`, escaping `o` discharges `fresh`. -/
+theorem escaping_owner_discharges_linked_child (st : TrackedFrame) (o : Nat)
+    (field : String) (fresh : Nat) (hlink : (o, field, fresh) ∈ st.fieldLinks) :
+    fresh ∉ (escapeOwner st o).owed := by
+  simp only [escapeOwner, List.mem_filter, Bool.and_eq_true, bne_iff_ne, Bool.not_eq_true']
+  intro ⟨_, _, hnot⟩
+  have hmem : fresh ∈ st.fieldLinks.filterMap (fun (o', _, c) => if o' == o then some c else none) := by
+    rw [List.mem_filterMap]
+    exact ⟨(o, field, fresh), hlink, by simp⟩
+  have hcontains : (st.fieldLinks.filterMap (fun (o', _, c) => if o' == o then some c else none)).contains fresh = true := by
+    rw [List.contains_iff_mem]
+    exact hmem
+  rw [hcontains] at hnot
+  cases hnot
+
 end QCore.OwnedOutMemberSlot

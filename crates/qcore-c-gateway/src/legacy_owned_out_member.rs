@@ -34,7 +34,9 @@ use super::{
     LegacyInstruction, Parser, RefusedWrites, Statement, Token, call_argument_access::GATE_REFUSAL,
     contains_braces, find_call, return_call, return_call_access::is_gate_refusal,
 };
-use crate::owned_out_member::{OWNED_OUT, caller_roots, minted_contract, minted_name, read_slot};
+use crate::owned_out_member::{
+    OWNED_OUT, SlotContractKind, caller_roots, minted_name, minted_slot, read_slot,
+};
 
 impl Parser<'_> {
     /// Rule 72, the statement form: the lowering of `tokens` (refused by the
@@ -131,7 +133,7 @@ impl Parser<'_> {
         if close + 1 != texts.len() || texts[close] != ")" {
             return None;
         }
-        let (_, slot) = minted_contract(self.contracts, callee)?;
+        let (_, slot, slot_kind) = minted_slot(self.contracts, callee)?;
         let minted = minted_name(callee);
         let minted_contract = self.contracts.contract(&minted)?.clone();
         let &(start, end) = spans.get(slot)?;
@@ -141,9 +143,23 @@ impl Parser<'_> {
             .map(|(text, _)| text.as_str())
             .collect::<Vec<_>>();
         let slot_actual = read_slot(&actual)?;
-        if !self.owned_out_member_roots().contains(&slot_actual.root) {
-            return None;
-        }
+        let is_caller_root = self.owned_out_member_roots().contains(&slot_actual.root);
+        // Card CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72 extended): a
+        // non-caller root is eligible only for a plain unconditional heap out
+        // slot handed a direct member `&R->m` (O04-B08 field-link shape). A
+        // relational disposition or multi-hop chain keeps the refusal.
+        let tracked_nullable = if is_caller_root {
+            None
+        } else {
+            match slot_kind {
+                SlotContractKind::Plain { nullable }
+                    if slot_actual.links.is_empty() && !slot_actual.member.contains('.') =>
+                {
+                    Some(nullable)
+                }
+                _ => return None,
+            }
+        };
         let callee = callee.to_owned();
         let mut synthetic = Vec::with_capacity(tokens.len());
         for (index, token) in tokens.iter().enumerate() {
@@ -230,11 +246,27 @@ impl Parser<'_> {
         // never address-taken: premise P-72-CALLER-OBJECT) and the flow finds
         // its binding absent or target-free, nothing rooted at it bound and no
         // refused path reaching the call.
-        let never_bound = self.position_never_bound(&slot_actual.root);
-        let chain = slot_actual.chain(
-            never_bound,
-            !never_bound && self.position_answered(&slot_actual.root),
-        );
+        // For a tracked-owner delivery, never treat an unbound root as
+        // untracked: fail-closed if the owner does not resolve to one live
+        // frame-acquired site.
+        let chain = if tracked_nullable.is_some() {
+            slot_actual.chain(false, false)
+        } else {
+            let never_bound = self.position_never_bound(&slot_actual.root);
+            slot_actual.chain(
+                never_bound,
+                !never_bound && self.position_answered(&slot_actual.root),
+            )
+        };
+        let tracked_out = tracked_nullable.map(|nullable| {
+            let site = self.next_site;
+            self.next_site += 1;
+            crate::pointer_store::TrackedOutDelivery {
+                field: slot_actual.member.clone(),
+                site,
+                nullable,
+            }
+        });
         let mut lowered = vec![LegacyInstruction::IndirectScalarAccess {
             alias_reads: self
                 .read_alias(Some(&slot_actual.root))
@@ -256,6 +288,7 @@ impl Parser<'_> {
                 owner: Some(chain),
                 value: OWNED_OUT,
                 name: None,
+                tracked_out,
             },
             access: Box::new(call),
             fallback: Box::new(LegacyInstruction::Unknown {

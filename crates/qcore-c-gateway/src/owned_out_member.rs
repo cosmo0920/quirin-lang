@@ -75,44 +75,54 @@ pub(crate) fn minted_name(callee: &str) -> String {
     format!("{MINTED_PREFIX}{callee}")
 }
 
+/// Whether a rule-72 out-slot callee is a plain unconditional heap out-slot
+/// contract or a return-code disposition (§C04.13).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SlotContractKind {
+    /// A plain function contract with one unconditional heap `Out { nullable }`
+    /// position. Eligible for both untracked (caller-supplied) and tracked
+    /// (frame-allocated, O04-B08 field-link) owners.
+    Plain { nullable: bool },
+    /// A return-code disposition (§C04.13) with `Out` in some classes and
+    /// `Borrowed` in others. Eligible only for an untracked (caller-supplied)
+    /// owner; a tracked owner stays refused without a decided class.
+    Relational,
+}
+
 /// The contract `callee` is read with when its out slot is handed a member
-/// path, and that slot's position: `None` unless the contract in force is
-///
-/// * a plain contract (the function map) with exactly one `Out` position, or
-/// * a return-code disposition (§C04.13, not withdrawn) whose classes are
-///   `Out` or `Borrowed` (the class leaves the slot unwritten) at exactly one
-///   position, `Out` in at least one class, and agree everywhere else;
-///
-/// and the contract with that position read `Borrowed` is the neutral one:
-/// every other formal `Borrowed`, a `None` result, no kind, container,
-/// counted-user or link clause. Every class then delivers either fresh
-/// custody or nothing through the slot, so where the slot's object is the
-/// caller's the classes need no decision: whatever the call returns, the
-/// frame owes nothing for the slot.
-pub(crate) fn minted_contract(
+/// path, its slot position, and whether the contract is plain or relational.
+pub(crate) fn minted_slot(
     contracts: &ResourceContracts,
     callee: &str,
-) -> Option<(ResourceFunctionContract, usize)> {
+) -> Option<(ResourceFunctionContract, usize, SlotContractKind)> {
     let neutralised = |contract: &ResourceFunctionContract, slot: usize| {
         let mut minted = contract.clone();
         minted.parameters[slot] = ResourceParameterMode::Borrowed;
         minted
     };
-    let (minted, slot) = if let Some(contract) = contracts.function_entry(callee) {
+    let (minted, slot, kind) = if let Some(contract) = contracts.function_entry(callee) {
         let slots = contract
             .parameters
             .iter()
             .enumerate()
-            .filter(|(_, mode)| matches!(mode, ResourceParameterMode::Out { .. }))
-            .map(|(index, _)| index)
+            .filter_map(|(index, mode)| match mode {
+                ResourceParameterMode::Out { nullable } => Some((index, *nullable)),
+                _ => None,
+            })
             .collect::<Vec<_>>();
-        let [slot] = slots.as_slice() else {
+        let [(slot, nullable)] = slots.as_slice() else {
             return None;
         };
         if !contract.parameter_kind(*slot).is_heap() {
             return None;
         }
-        (neutralised(contract, *slot), *slot)
+        (
+            neutralised(contract, *slot),
+            *slot,
+            SlotContractKind::Plain {
+                nullable: *nullable,
+            },
+        )
     } else {
         let relational = contracts.relational().get(callee)?;
         if relational.withdrawn.is_some() || relational.classes.len() < 2 {
@@ -151,14 +161,46 @@ pub(crate) fn minted_contract(
         }) {
             return None;
         }
-        (minted, slot)
+        (minted, slot, SlotContractKind::Relational)
     };
     let neutral = ResourceFunctionContract {
         parameters: vec![ResourceParameterMode::Borrowed; minted.parameters.len()],
         result: ResourceReturnMode::None,
         ..ResourceFunctionContract::default()
     };
-    (minted == neutral).then_some((minted, slot))
+    (minted == neutral).then_some((minted, slot, kind))
+}
+
+/// The contract `callee` is read with when its out slot is handed a member
+/// path, and that slot's position: `None` unless the contract in force is
+///
+/// * a plain contract (the function map) with exactly one `Out` position, or
+/// * a return-code disposition (§C04.13, not withdrawn) whose classes are
+///   `Out` or `Borrowed` (the class leaves the slot unwritten) at exactly one
+///   position, `Out` in at least one class, and agree everywhere else;
+///
+/// and the contract with that position read `Borrowed` is the neutral one:
+/// every other formal `Borrowed`, a `None` result, no kind, container,
+/// counted-user or link clause. Every class then delivers either fresh
+/// custody or nothing through the slot, so where the slot's object is the
+/// caller's the classes need no decision: whatever the call returns, the
+/// frame owes nothing for the slot.
+pub(crate) fn minted_contract(
+    contracts: &ResourceContracts,
+    callee: &str,
+) -> Option<(ResourceFunctionContract, usize)> {
+    minted_slot(contracts, callee).map(|(minted, slot, _)| (minted, slot))
+}
+
+/// Plain unconditional heap out-slot contract (`SlotContractKind::Plain`).
+pub(crate) fn plain_out_contract(
+    contracts: &ResourceContracts,
+    callee: &str,
+) -> Option<(ResourceFunctionContract, usize, bool)> {
+    match minted_slot(contracts, callee)? {
+        (minted, slot, SlotContractKind::Plain { nullable }) => Some((minted, slot, nullable)),
+        (_, _, SlotContractKind::Relational) => None,
+    }
 }
 
 /// The environment with every callee the stream names that [`minted_contract`]
@@ -430,6 +472,58 @@ pub(crate) fn decide(owner: OwnerClass) -> Decision {
     }
 }
 
+/// Card **CG10-OWNED-OUT-MEMBER-TRACKED-OWNER** (rule 72 extended): abstract
+/// owner status for tracked-owner delivery (`R = alloc(); f(&R->m)`).
+/// Matches `QCore.OwnedOutMemberSlot.OwnerStatus`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TrackedOwnerStatus {
+    LiveFrame,
+    Released,
+    Caller,
+    Nullable,
+    Ambiguous,
+    Unresolved,
+}
+
+/// Outcome of the tracked-owner delivery decision.
+/// Matches `QCore.OwnedOutMemberSlot.TrackedDecision`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TrackedDecision {
+    AdmitLink,
+    RefuseUaf,
+    Refuse,
+}
+
+impl TrackedDecision {
+    #[cfg(test)]
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::AdmitLink => "admit-link",
+            Self::RefuseUaf => "refuse-uaf",
+            Self::Refuse => "refuse",
+        }
+    }
+}
+
+/// Pure decision for a tracked-owner rule-72 delivery (`R = alloc(); f(&R->m)`).
+/// `QCore.OwnedOutMemberSlot.decideTrackedDelivery` is the same function.
+pub(crate) fn decide_tracked_delivery(
+    kind: SlotContractKind,
+    direct_member: bool,
+    owner: TrackedOwnerStatus,
+    prior_unknown: bool,
+) -> TrackedDecision {
+    match (kind, direct_member, owner, prior_unknown) {
+        (SlotContractKind::Plain { .. }, true, TrackedOwnerStatus::LiveFrame, false) => {
+            TrackedDecision::AdmitLink
+        }
+        (SlotContractKind::Plain { .. }, true, TrackedOwnerStatus::Released, _) => {
+            TrackedDecision::RefuseUaf
+        }
+        _ => TrackedDecision::Refuse,
+    }
+}
+
 /// The decision vectors shared with `proof/QCore/OwnedOutMemberSlot.lean`
 /// (`decisionVectors`): `(owner, decision)`.
 #[cfg(test)]
@@ -437,6 +531,24 @@ pub(crate) const DECISION_VECTORS: &[(&str, &str)] = &[
     ("untracked", "admit"),
     ("tracked", "owned-field"),
     ("unresolved", "unresolved-owner"),
+];
+
+/// The tracked-owner decision vectors shared with
+/// `proof/QCore/OwnedOutMemberSlot.lean` (`trackedDecisionVectors`):
+/// `(kind, direct_member, owner, prior_unknown, decision)`.
+#[cfg(test)]
+pub(crate) const TRACKED_DECISION_VECTORS: &[(&str, bool, &str, bool, &str)] = &[
+    ("plain-nonnull", true, "live-frame", false, "admit-link"),
+    ("plain-nullable", true, "live-frame", false, "admit-link"),
+    ("plain-nonnull", true, "released", false, "refuse-uaf"),
+    ("plain-nonnull", true, "released", true, "refuse-uaf"),
+    ("plain-nonnull", true, "live-frame", true, "refuse"),
+    ("plain-nonnull", false, "live-frame", false, "refuse"),
+    ("relational", true, "live-frame", false, "refuse"),
+    ("plain-nonnull", true, "caller", false, "refuse"),
+    ("plain-nonnull", true, "nullable", false, "refuse"),
+    ("plain-nonnull", true, "ambiguous", false, "refuse"),
+    ("plain-nonnull", true, "unresolved", false, "refuse"),
 ];
 
 /// One slot vector: a fused actual, and its root, links and member, or `None`.

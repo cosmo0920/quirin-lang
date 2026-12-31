@@ -129,6 +129,7 @@ pub(super) fn transfer(
     function: &str,
     node: &super::LegacyCfgNode,
     state: super::AbstractState,
+    caller_sites: &BTreeSet<usize>,
     diagnostics: &mut BTreeSet<super::LegacyDiagnostic>,
     base: &dyn Fn(
         &super::LegacyCfgNode,
@@ -144,6 +145,103 @@ pub(super) fn transfer(
     else {
         return base(node, state, diagnostics);
     };
+    // Card CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72 extended): a plain
+    // heap out slot delivered into a direct member `R->m` of a frame-allocated
+    // owner `R` links the fresh site into `state.field_links[(owner, m)]`
+    // (O04-B08). Any unresolved, nullable, aliased, ambiguous, caller-owned,
+    // released, or unknown-prior-slot state refuses fail-closed via `fallback`
+    // (with any prior `IndirectScalarAccess` catching UAF on a released `R`).
+    if store.value == crate::owned_out_member::OWNED_OUT
+        && let Some(delivery) = &store.tracked_out
+    {
+        use crate::owned_out_member::{
+            SlotContractKind, TrackedDecision, TrackedOwnerStatus, decide_tracked_delivery,
+        };
+        let resolved = super::resolved_aggregate_owner(&state, &store.root, caller_sites);
+        let owner_status = if resolved.is_some() {
+            TrackedOwnerStatus::LiveFrame
+        } else if let Some(pointer) = state.pointers.get(&store.root) {
+            if pointer.unknown || !pointer.derivation.is_identity() || pointer.targets.is_empty() {
+                TrackedOwnerStatus::Unresolved
+            } else if pointer.targets.len() > 1 {
+                TrackedOwnerStatus::Ambiguous
+            } else if pointer.may_be_null {
+                TrackedOwnerStatus::Nullable
+            } else {
+                let site = *pointer.targets.first().expect("single target");
+                if caller_sites.contains(&site) {
+                    TrackedOwnerStatus::Caller
+                } else if state.nullable_sites.contains(&site) {
+                    TrackedOwnerStatus::Nullable
+                } else if state
+                    .resources
+                    .get(&site)
+                    .is_some_and(|&status| status & super::RELEASED != 0)
+                {
+                    TrackedOwnerStatus::Released
+                } else {
+                    TrackedOwnerStatus::Unresolved
+                }
+            }
+        } else {
+            TrackedOwnerStatus::Unresolved
+        };
+        let prior_unmodeled = state.pointers.get(&store.place).is_some_and(|pointer| {
+            pointer.unknown
+                || !pointer.derivation.is_identity()
+                || pointer.targets.iter().any(|site| {
+                    caller_sites.contains(site) || state.unresolved_effect_sites.contains(site)
+                })
+        });
+        let tracked_decision = decide_tracked_delivery(
+            SlotContractKind::Plain {
+                nullable: delivery.nullable,
+            },
+            true,
+            owner_status,
+            prior_unmodeled,
+        );
+        let (Some(owner_site), TrackedDecision::AdmitLink) = (resolved, tracked_decision) else {
+            let flow_decision = if prior_unmodeled {
+                Decision::OwnedField
+            } else {
+                Decision::UnresolvedOwner
+            };
+            let owner = owned_out_owner_class(function, node.line, &state, store);
+            crate::pointer_store::record_flow(function, node.line, store, owner, flow_decision);
+            return base(&super::with_instruction(node, fallback), state, diagnostics);
+        };
+        let mut state = base(&super::with_instruction(node, access), state, diagnostics);
+        if super::resolved_aggregate_owner(&state, &store.root, caller_sites) != Some(owner_site) {
+            crate::pointer_store::record_flow(
+                function,
+                node.line,
+                store,
+                OwnerClass::Unresolved,
+                Decision::UnresolvedOwner,
+            );
+            return base(&super::with_instruction(node, fallback), state, diagnostics);
+        }
+        crate::pointer_store::record_flow(
+            function,
+            node.line,
+            store,
+            OwnerClass::Tracked,
+            Decision::Admit,
+        );
+        super::create_resource(&mut state, &store.place, delivery.site, delivery.nullable);
+        state
+            .field_links
+            .entry(owner_site)
+            .or_default()
+            .insert(delivery.field.clone(), BTreeSet::from([delivery.site]));
+        super::field_link_join_route::stored(&mut state, owner_site, &delivery.field);
+        state.null_member_places.remove(&store.place);
+        if delivery.nullable {
+            state.null_member_places.insert(store.place.clone());
+        }
+        return state;
+    }
     // 2. The value.
     let carries = store.name.as_ref().is_some_and(|name| {
         state
