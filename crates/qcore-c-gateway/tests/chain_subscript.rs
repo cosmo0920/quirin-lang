@@ -22,6 +22,9 @@
 //! Fixtures use `int` and `long long` only (no plain `long`/`unsigned long`)
 //! for LLP64 Windows compatibility.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -134,6 +137,7 @@ fn outcome(extra_decls: &str, body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -292,4 +296,31 @@ fn subscript_released_root_accuses_uaf_and_fail_closed_controls() {
         status, "Unknown",
         "volatile struct array member must refuse: {keys:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/chain_subscript.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "chain_subscript",
+        "w",
+        "chain_subscript",
+        &verdict_lock::canonical_contracts_sha256(&[("chain_subscript.qcore", CONTRACTS)]),
+        &[
+            (
+                "subscript_chain_shapes_certify",
+                subscript_chain_shapes_certify as fn(),
+            ),
+            (
+                "subscript_released_root_accuses_uaf_and_fail_closed_controls",
+                subscript_released_root_accuses_uaf_and_fail_closed_controls as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/chain_subscript.verdicts.lock"));
 }
