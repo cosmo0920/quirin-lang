@@ -914,6 +914,13 @@ fn lean_float_vectors_match_the_rust_kernel() {
             expected,
             "{row}"
         );
+        if to == ScalarType::Bool {
+            assert_eq!(
+                st::convert(ScalarType::F32, to, sf::of_f32(value as f32), None),
+                expected,
+                "f32 {row}"
+            );
+        }
         rows += 1;
     }
     assert!(rows >= 12, "{rows}");

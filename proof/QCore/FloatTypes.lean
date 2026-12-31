@@ -26,8 +26,8 @@ of `source.scalar-calls.v1`'s effect check that the card proves:
   lacks an effect reaches no float comparison needing it, through any chain of
   calls. `caller_declares_callee_effects`: effects propagate through calls.
 * **Float → integer.** `toInt` truncates a finite value toward zero and fails
-  exactly when the truncation is not a value of the target; NaN and ±inf always
-  fail (`toInt_succeeds_iff`).
+  exactly when the target is `.bool` or the truncation is not a value of the
+  target; `.bool`, NaN and ±inf always fail (`toInt_succeeds_iff`, `toInt_bool`).
 * **Integer → float.** `roundInt p n` rounds to `p` significant bits, to
   nearest, ties to even (`roundNat_error_le_half`, `roundInt_exact_small`).
 
@@ -190,43 +190,57 @@ inductive FValue where
 def truncDyadic (m e : Int) : Int :=
   if 0 ≤ e then m * 2 ^ e.toNat else m.tdiv (2 ^ (-e).toNat)
 
-/-- `x as ty` for a float `x`: the truncation when it is a value of `ty`;
-`none` — the typed `OutOfRange` — for NaN, ±inf and a truncation that does not
-fit. -/
-def toInt (t : Option Width) (ty : Ty) : FValue → Option Int
-  | .finite m e => if fits t ty (truncDyadic m e) = true then some (truncDyadic m e) else none
-  | _ => none
+/-- `x as ty` for a float `x`: the truncation when `ty` is an integer target
+(`ty ≠ .bool`) and the truncation is a value of `ty`; `none` — the typed
+`OutOfRange` (or refusal of `bool`) — for `.bool`, NaN, ±inf and a truncation
+that does not fit. -/
+def toInt (t : Option Width) (ty : Ty) (x : FValue) : Option Int :=
+  if ty = .bool then none
+  else match x with
+    | .finite m e => if fits t ty (truncDyadic m e) = true then some (truncDyadic m e) else none
+    | _ => none
 
-/-- **Float → integer succeeds exactly when the truncated value fits.** -/
+/-- **Float → integer succeeds exactly when the target is an integer type
+(`ty ≠ .bool`) and the truncated value fits.** -/
 theorem toInt_succeeds_iff {t : Option Width} {ty : Ty} {x : FValue} {n : Int} :
     toInt t ty x = some n ↔
-      ∃ m e, x = .finite m e ∧ n = truncDyadic m e ∧ fits t ty n = true := by
+      ty ≠ .bool ∧ ∃ m e, x = .finite m e ∧ n = truncDyadic m e ∧ fits t ty n = true := by
   constructor
   · intro h
-    cases x with
-    | nan => simp [toInt] at h
-    | inf _ => simp [toInt] at h
-    | finite m e =>
-      simp only [toInt] at h
-      split at h
-      · rename_i hfit
-        cases h
-        exact ⟨m, e, rfl, rfl, hfit⟩
-      · contradiction
-  · rintro ⟨m, e, rfl, rfl, hfit⟩
-    simp [toInt, hfit]
+    unfold toInt at h
+    split at h
+    · contradiction
+    · rename_i hne
+      cases x with
+      | nan => simp at h
+      | inf _ => simp at h
+      | finite m e =>
+        simp only at h
+        split at h
+        · rename_i hfit
+          cases h
+          exact ⟨hne, m, e, rfl, rfl, hfit⟩
+        · contradiction
+  · rintro ⟨hne, m, e, rfl, rfl, hfit⟩
+    simp [toInt, hne, hfit]
+
+/-- `bool` is not a float → integer target: `x as bool` is always refused
+(even for `0.0` and `1.0`). -/
+theorem toInt_bool (t : Option Width) (x : FValue) : toInt t .bool x = none := rfl
 
 /-- NaN never converts to an integer. -/
-theorem toInt_nan (t : Option Width) (ty : Ty) : toInt t ty .nan = none := rfl
+theorem toInt_nan (t : Option Width) (ty : Ty) : toInt t ty .nan = none := by
+  simp [toInt]
 
 /-- Neither infinity converts to an integer. -/
 theorem toInt_inf (t : Option Width) (ty : Ty) (negative : Bool) :
-    toInt t ty (.inf negative) = none := rfl
+    toInt t ty (.inf negative) = none := by
+  simp [toInt]
 
 /-- A successful conversion's result is a value of the target. -/
 theorem toInt_in_range {t : Option Width} {ty : Ty} {x : FValue} {n : Int}
     (h : toInt t ty x = some n) : ∃ lo hi, ty.range t = some (lo, hi) ∧ lo ≤ n ∧ n ≤ hi := by
-  obtain ⟨_, _, _, _, hfit⟩ := toInt_succeeds_iff.mp h
+  obtain ⟨_, _, _, _, _, hfit⟩ := toInt_succeeds_iff.mp h
   exact fits_bounds hfit
 
 /-- A value with a non-negative exponent is an integer, converted exactly. -/
@@ -349,7 +363,11 @@ def truncationVectors : List (Int × Int × Ty × Bool × Int) := [
   (9007199254740991, 11, .u64, true, 18446744073709549568),
   (1, 31, .i32, false, 0),
   (-1, 31, .i32, true, -2147483648),
-  (1, -60, .i32, true, 0)
+  (1, -60, .i32, true, 0),
+  (0, 0, .bool, false, 0),
+  (1, 0, .bool, false, 0),
+  (1, -1, .bool, false, 0),
+  (3, -1, .bool, false, 0)
 ]
 
 theorem truncation_vectors_hold :

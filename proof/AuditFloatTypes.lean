@@ -25,6 +25,7 @@ import QCore.FloatTypes
 #print axioms QCore.FloatTypes.undeclared_callee_effect_is_refused
 #print axioms QCore.FloatTypes.integer_comparisons_need_no_effect
 #print axioms QCore.FloatTypes.toInt_succeeds_iff
+#print axioms QCore.FloatTypes.toInt_bool
 #print axioms QCore.FloatTypes.toInt_nan
 #print axioms QCore.FloatTypes.toInt_inf
 #print axioms QCore.FloatTypes.toInt_in_range

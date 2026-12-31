@@ -422,13 +422,15 @@ def integerTargets : List Ty := [.i8, .i16, .i32, .i64, .isize, .u8, .u16, .u32,
 /-- A float `as bool` converts nothing, as in the kernel. -/
 theorem toInt_bool (f : Format) (t : Option Width) (d : Datum) : toInt f t .bool d = none := rfl
 
-/-- The float card's `QCore.FloatTypes.toInt` does admit `.bool` (`0.5` →
-`0`), unlike the kernel; recorded as `W48-QR-FLOAT-TOINT-BOOL-TARGET`, not
-edited here. -/
-theorem floatTypes_toInt_bool_differs :
-    QCore.FloatTypes.toInt none .bool (.finite 1 (-1)) = some 0 ∧
-      toInt binary64 none .bool (.fin false (2 ^ 1073)) = none := by
-  decide +kernel
+/-- `QCore.FloatTypes.toInt` and `QCore.Ieee754.toInt` agree on every target,
+including `.bool` (card `W48-QR-FLOAT-TOINT-BOOL-TARGET`). -/
+theorem toInt_eq_floatTypes (f : Format) (t : Option Width) (ty : Ty) (d : Datum) :
+    toInt f t ty d = QCore.FloatTypes.toInt t ty (d.toFValue f) := by
+  unfold toInt
+  by_cases hty : ty = .bool
+  · subst hty
+    simp [QCore.FloatTypes.toInt_bool]
+  · simp [hty]
 
 theorem roundUnb_scaled (f : Format) (a Q : Nat) :
     roundUnb f (a * 2 ^ Q) 1 = QCore.FloatTypes.roundNat f.p a * 2 ^ Q := by
@@ -549,7 +551,7 @@ theorem toInt_some_iff (f : Format) {t : Option Width} {ty : Ty} {d : Datum} {n 
   simp only [hty, ↓reduceIte]
   rw [QCore.FloatTypes.toInt_succeeds_iff]
   constructor
-  · rintro ⟨m, e, hd, rfl, hfit⟩
+  · rintro ⟨_, m, e, hd, rfl, hfit⟩
     cases d with
     | nan => cases hd
     | inf _ => cases hd
@@ -558,7 +560,7 @@ theorem toInt_some_iff (f : Format) {t : Option Width} {ty : Ty} {d : Datum} {n 
       obtain ⟨rfl, rfl⟩ := hd
       exact ⟨s, N, rfl, truncDyadic_fin f hq s N, hfit⟩
   · rintro ⟨s, N, rfl, rfl, hfit⟩
-    exact ⟨_, _, rfl, (truncDyadic_fin f hq s N).symm, hfit⟩
+    exact ⟨hty, _, _, rfl, (truncDyadic_fin f hq s N).symm, hfit⟩
 
 /-- **The `OutOfRange` condition.** Float → integer fails exactly for NaN,
 an infinity, or a finite value whose truncation is not a value of the

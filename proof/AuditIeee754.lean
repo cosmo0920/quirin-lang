@@ -116,7 +116,7 @@ import QCore.Ieee754Vectors64
 #print axioms QCore.Ieee754.gated_relations
 #print axioms QCore.Ieee754.partial_not_total
 #print axioms QCore.Ieee754.toInt_bool
-#print axioms QCore.Ieee754.floatTypes_toInt_bool_differs
+#print axioms QCore.Ieee754.toInt_eq_floatTypes
 #print axioms QCore.Ieee754.roundUnb_scaled
 #print axioms QCore.Ieee754.ofInt_roundNat
 #print axioms QCore.Ieee754.ofInt_value
