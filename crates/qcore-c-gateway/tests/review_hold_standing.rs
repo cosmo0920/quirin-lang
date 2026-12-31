@@ -47,6 +47,7 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract_revision::PinMismatchReason;
+use qcore_schemas::reason::ReasonCategory;
 use qcore_schemas::verdict::Verdict;
 
 const BARE: &str = "module contract;
@@ -644,4 +645,89 @@ fn second_pass_preserves_checked_spec_withdrawal_fail_closed() {
         "unrelated function must not be derived in pass 2: {:?}",
         obs.derivation_scope
     );
+}
+
+/// Card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST:
+/// - a pure `Pending` unit classifies as human-resolvable;
+/// - an `Unknown` unit with a standing reason beside a held call counts the
+///   standing reason separately and NEVER classifies as human-resolvable;
+/// - a mixed unit with one `Pending` function and one `Unknown` function is
+///   `Unknown` and NEVER classifies as human-resolvable.
+#[test]
+fn held_unit_reason_code_is_human_resolvable_only_for_pending_units() {
+    if qcore_c_gateway::clang_command().is_err() {
+        eprintln!("skipping Clang-dependent W45-HELD-UNIT-REASON-CODE test");
+        return;
+    }
+
+    // 1. Pure Pending unit (`PLAIN_ACTUAL`): human-resolvable reason code.
+    let pure_pending = format!("{PRELUDE}{PLAIN_ACTUAL}");
+    let unit = C11TranslationUnit {
+        source: &pure_pending,
+        ..Default::default()
+    };
+    for (contracts, expected_cat, expected_suffix) in [
+        (
+            deferred("k_input_new"),
+            ReasonCategory::AwaitingHumanReview,
+            ", 1 call(s) held awaiting human review",
+        ),
+        (
+            pin_withheld("k_input_new"),
+            ReasonCategory::ContractPinMismatch,
+            ", 1 call(s) held for a contract pin mismatch",
+        ),
+    ] {
+        let result = analyze_unrestricted_c11(&unit, "w", &contracts).unwrap();
+        assert_eq!(result.verdict(), Verdict::Pending);
+        let UnrestrictedLegacyResult::Unknown { reason, .. } = result else {
+            panic!("expected Pending via Unknown variant");
+        };
+        assert!(reason.ends_with(expected_suffix), "{reason}");
+        let cat = ReasonCategory::classify(&reason).unwrap();
+        assert_eq!(cat, expected_cat);
+        assert!(cat.is_human_resolvable());
+    }
+
+    // 2. Held call with a standing reason (`ARGUMENT_ACCESS`): unit is Unknown,
+    // standing reason is counted apart, and reason code is NOT human-resolvable.
+    let standing_unit_src = format!("{PRELUDE}{ARGUMENT_ACCESS}");
+    let standing_unit = C11TranslationUnit {
+        source: &standing_unit_src,
+        ..Default::default()
+    };
+    for contracts in [deferred("k_input_new"), pin_withheld("k_input_new")] {
+        let result = analyze_unrestricted_c11(&standing_unit, "w", &contracts).unwrap();
+        assert_eq!(result.verdict(), Verdict::Unknown);
+        let UnrestrictedLegacyResult::Unknown { reason, .. } = result else {
+            panic!("expected Unknown");
+        };
+        assert!(reason.contains("standing reason(s)"), "{reason}");
+        let cat = ReasonCategory::classify(&reason).unwrap();
+        assert_eq!(cat, ReasonCategory::UnsupportedSyntax);
+        assert!(!cat.is_human_resolvable());
+    }
+
+    // 3. Mixed unit: one Pending function (`w`) + one Unknown function (`u`).
+    let mixed_src = format!(
+        "{PRELUDE}{PLAIN_ACTUAL}\n\
+         int u(struct k_ctx *x) {{\n\
+             x->next->next = x;\n\
+             return 0;\n\
+         }}\n"
+    );
+    let mixed_unit = C11TranslationUnit {
+        source: &mixed_src,
+        ..Default::default()
+    };
+    for contracts in [deferred("k_input_new"), pin_withheld("k_input_new")] {
+        let result = analyze_unrestricted_c11(&mixed_unit, "w", &contracts).unwrap();
+        assert_eq!(result.verdict(), Verdict::Unknown);
+        let UnrestrictedLegacyResult::Unknown { reason, .. } = result else {
+            panic!("expected Unknown");
+        };
+        let cat = ReasonCategory::classify(&reason).unwrap();
+        assert_eq!(cat, ReasonCategory::UnsupportedSyntax);
+        assert!(!cat.is_human_resolvable());
+    }
 }

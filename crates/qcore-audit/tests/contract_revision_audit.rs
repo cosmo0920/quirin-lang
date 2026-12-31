@@ -266,12 +266,24 @@ fn a_pin_holds_until_the_source_changes_and_the_change_report_says_why() {
     // `Pending`. The re-pin below shows why: with the declaration back in
     // force its body conflicts with it, so no re-pin alone makes `user_drop`
     // `Safe`, and that standing reason is recorded beside the held call.
+    // Card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST: because the unit is
+    // `Unknown` with a standing reason, its unit-level `reason_code` is not
+    // human-resolvable (`contract-pin-mismatch`) — it carries the standing
+    // source reason code (`unsupported-syntax`) instead.
     assert_eq!(user_drop.1, "Unknown");
     assert_eq!(user_drop.2, ["contract-pin-mismatch", "unsupported"]);
-    assert_eq!(
-        tree.read("after/r.json")["units"][0]["reason_code"],
-        "contract-pin-mismatch"
+    let after_report = tree.read("after/r.json");
+    let after_unit = &after_report["units"][0];
+    assert_eq!(after_unit["status"], "Unknown");
+    assert!(
+        after_unit["reason"]
+            .as_str()
+            .unwrap()
+            .ends_with(", 1 call(s) held for a contract pin mismatch, 1 standing reason(s)"),
+        "{}",
+        after_unit["reason"]
     );
+    assert_eq!(after_unit["reason_code"], "unsupported-syntax");
     // The change report separates lost coverage from detected violations.
     let compare = tree.quirin(&[
         "compare",

@@ -163,9 +163,10 @@ fn reason_corpus() -> Vec<(&'static str, ReasonCategory)> {
              0 unresolved alias(es), 1 custody summary conflict(s)",
             Custody,
         ),
-        // Card W45-CONTRACT-DEFERRED-REVIEW: the held-call component is named
-        // only when present, and a held call is named before every source
-        // category, whatever else the unit leaves open.
+        // Card W45-CONTRACT-DEFERRED-REVIEW &
+        // W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST: the held-call component
+        // is named only when present, and classifies as human-resolvable ONLY
+        // when the unit is `Pending` (nothing else open, no standing reason).
         (
             "resource projection unresolved: 0 unsupported operation(s), \
              0 unresolved alias(es), 0 custody summary conflict(s), \
@@ -176,16 +177,29 @@ fn reason_corpus() -> Vec<(&'static str, ReasonCategory)> {
             "resource projection unresolved: 4 unsupported operation(s), \
              2 unresolved alias(es), 0 custody summary conflict(s), \
              3 call(s) held awaiting human review",
-            Review,
+            Syntax,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             1 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held awaiting human review",
+            Custody,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held awaiting human review, 1 standing reason(s)",
+            Syntax,
         ),
         (
             "call to `k_close` whose declared contract awaits human review \
              (awaiting-human-review)",
             Review,
         ),
-        // Card W45-CONTRACT-REVISION-MODE: the pin component follows the
-        // review component, is named only when present, and a pin-held call
-        // is named before every source category.
+        // Card W45-CONTRACT-REVISION-MODE &
+        // W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST: the pin component follows
+        // the review component, is named only when present, and classifies as
+        // `contract-pin-mismatch` ONLY for a `Pending` unit.
         (
             "resource projection unresolved: 0 unsupported operation(s), \
              0 unresolved alias(es), 0 custody summary conflict(s), \
@@ -196,7 +210,19 @@ fn reason_corpus() -> Vec<(&'static str, ReasonCategory)> {
             "resource projection unresolved: 5 unsupported operation(s), \
              1 unresolved alias(es), 0 custody summary conflict(s), \
              1 call(s) held for a contract pin mismatch",
-            Pin,
+            Syntax,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 1 custody summary conflict(s), \
+             1 call(s) held for a contract pin mismatch",
+            Custody,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held for a contract pin mismatch, 1 standing reason(s)",
+            Syntax,
         ),
         (
             "resource projection unresolved: 0 unsupported operation(s), \
@@ -228,6 +254,12 @@ fn reason_corpus() -> Vec<(&'static str, ReasonCategory)> {
         (
             "resource projection unresolved: 0 unsupported operation(s), \
              0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 retention(s) held for a lifetime review, 1 standing reason(s)",
+            Syntax,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
              1 call(s) held awaiting human review, 1 retention(s) held for a lifetime review",
             Review,
         ),
@@ -236,7 +268,7 @@ fn reason_corpus() -> Vec<(&'static str, ReasonCategory)> {
              0 unresolved alias(es), 0 custody summary conflict(s), \
              1 call(s) held for a contract pin mismatch, 1 retention(s) held for a lifetime \
              review",
-            Pin,
+            Syntax,
         ),
         (
             "call to `k_close` whose pinned contract is not in force: the audited source \
@@ -633,6 +665,20 @@ fn an_unrecognised_reason_is_refused_and_never_defaulted() {
         "resource projection unresolved: 0 unsupported operation(s), \
          0 unresolved alias(es), 0 custody summary conflict(s), \
          1 retention(s) held for a lifetime review, 1 retention(s) held for a lifetime review",
+        // Card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST: a zero, malformed,
+        // repeated or misplaced standing-reason component is refused likewise.
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         0 standing reason(s)",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         many standing reason(s)",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         1 standing reason(s), 1 call(s) held awaiting human review",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         1 standing reason(s), 1 standing reason(s)",
         // A per-call retention refusal is not a projection summary and is
         // not classified: its verdict is the gateway's, not this table's.
         "call to `keep` retains `p` in `h`, whose lifetime this body does not decide \

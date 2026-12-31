@@ -3687,6 +3687,11 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
     // Card FQ-41 (rule 12t amended): named retentions held for a lifetime
     // review, counted and named in the same way, after the pin component.
     let mut retention_held = 0;
+    // Card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST: reasons that stand
+    // without the hold (`review_standing::is_standing_reason`), counted apart
+    // and named after the held components so the unit summary distinguishes a
+    // `Pending` unit from an `Unknown` unit with standing reasons.
+    let mut standing = 0;
     for diagnostic in summary
         .functions
         .values()
@@ -3707,6 +3712,11 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
                 if verdict::is_retention_hold(description) =>
             {
                 retention_held += 1;
+            }
+            LegacyDiagnosticKind::Unsupported { description }
+                if review_standing::is_standing_reason(description) =>
+            {
+                standing += 1;
             }
             LegacyDiagnosticKind::Unsupported { .. } => unsupported += 1,
             LegacyDiagnosticKind::UnknownAlias { .. } => aliases += 1,
@@ -3730,6 +3740,9 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
         reason.push_str(&format!(
             ", {retention_held} retention(s) held for a lifetime review"
         ));
+    }
+    if standing > 0 {
+        reason.push_str(&format!(", {standing} standing reason(s)"));
     }
     reason
 }

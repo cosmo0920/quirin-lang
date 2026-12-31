@@ -282,45 +282,34 @@ impl ReasonCategory {
         // counts, so it is decided exactly rather than by a marker. Both arms
         // speak about the analysed source; an unparseable count is refused.
         if let Some(rest) = reason.strip_prefix(PROJECTION_UNRESOLVED_PREFIX) {
-            let unsupported = rest.split(' ').next().and_then(|n| n.parse::<u64>().ok());
-            // Card W45-CONTRACT-DEFERRED-REVIEW: the summary names its calls
-            // held for a pending review only when there is at least one, so
-            // every summary written before the card classifies as it did.
-            // Card W45-CONTRACT-REVISION-MODE: a second optional component
-            // names calls held for a pinned contract that is not in force, in
-            // the same way and after the review component. Card FQ-41: a
-            // third names retentions held for a lifetime review, after both.
-            let held = match rest.split_once(PROJECTION_HELD_SEPARATOR) {
-                None => Some((0, 0, 0)),
-                Some((_, tail)) => held_components(tail),
-            };
-            return match (held, unsupported) {
-                (None, _) | (_, None) => Err(UnclassifiedReason),
-                // A call held for review withholds a declared contract, and
-                // whatever the projection then leaves open downstream of it
-                // is not a statement about the source: the held premise is
-                // named first, so no held row reaches a source category.
-                (Some((review, _, _)), Some(_)) if review > 0 => Ok(Self::AwaitingHumanReview),
-                // A call held for a pin mismatch withholds a declared contract
-                // in the same way.
-                (Some((_, pinned, _)), Some(_)) if pinned > 0 => Ok(Self::ContractPinMismatch),
-                // Card FQ-41: retentions held for a lifetime review name the
-                // unit's reason only when nothing else is open (no unmodeled
-                // operation, unresolved alias or summary conflict). Beside
-                // anything else they count as the unsupported operations they
-                // were before the card, so no other summary moves category.
-                (Some((_, _, retained)), Some(other)) if retained > 0 => {
-                    if other == 0 && nothing_else_open(rest) {
-                        Ok(Self::RetentionUndecided)
-                    } else {
-                        Ok(Self::UnsupportedSyntax)
-                    }
+            let summary = parse_projection_summary(rest).ok_or(UnclassifiedReason)?;
+            // Card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST: a human-resolvable
+            // category (`awaiting-human-review`, `contract-pin-mismatch`, or
+            // `retention-undecided`) is named ONLY for a `Pending` unit — one
+            // with no unsupported operation, unresolved alias, custody summary
+            // conflict, or standing reason (`review_standing::is_standing_reason`).
+            // Whenever any non-held reason is open, the unit is `Unknown` and
+            // receives its non-human-resolvable source reason code instead.
+            let pending_only = summary.unsupported == 0
+                && summary.aliases == 0
+                && summary.conflicts == 0
+                && summary.standing == 0;
+            if pending_only {
+                if summary.review_held > 0 {
+                    return Ok(Self::AwaitingHumanReview);
                 }
-                // No unmodeled operation: the model ran and left custody open.
-                (Some(_), Some(0)) => Ok(Self::ResidualCustody),
-                // At least one construct the model does not cover.
-                (Some(_), Some(_)) => Ok(Self::UnsupportedSyntax),
-            };
+                if summary.pin_held > 0 {
+                    return Ok(Self::ContractPinMismatch);
+                }
+                if summary.retention_held > 0 {
+                    return Ok(Self::RetentionUndecided);
+                }
+                return Ok(Self::ResidualCustody);
+            }
+            if summary.unsupported > 0 || summary.standing > 0 || summary.retention_held > 0 {
+                return Ok(Self::UnsupportedSyntax);
+            }
+            return Ok(Self::ResidualCustody);
         }
         for (marker, category) in REASON_RULES {
             if reason.contains(marker) {
@@ -334,9 +323,10 @@ impl ReasonCategory {
 /// `qcore_c_gateway::legacy_c`'s resource-projection summary prefix.
 const PROJECTION_UNRESOLVED_PREFIX: &str = "resource projection unresolved: ";
 
-/// The separator before the optional held-call component of that summary
-/// (card W45-CONTRACT-DEFERRED-REVIEW).
-const PROJECTION_HELD_SEPARATOR: &str = "custody summary conflict(s), ";
+/// The fixed base components of a projection summary.
+const PROJECTION_UNSUPPORTED_SUFFIX: &str = " unsupported operation(s)";
+const PROJECTION_ALIAS_SUFFIX: &str = " unresolved alias(es)";
+const PROJECTION_CONFLICT_SUFFIX: &str = " custody summary conflict(s)";
 
 /// The held-call component's suffix.
 const PROJECTION_HELD_SUFFIX: &str = " call(s) held awaiting human review";
@@ -349,25 +339,48 @@ const PROJECTION_PIN_HELD_SUFFIX: &str = " call(s) held for a contract pin misma
 /// (card FQ-41).
 const PROJECTION_RETENTION_HELD_SUFFIX: &str = " retention(s) held for a lifetime review";
 
-/// The held components after the summary's conflict count: an optional review
-/// component, then an optional pin component, then (card FQ-41) an optional
-/// retention component, each named only when its count is positive and in
-/// that order. `None` for anything else, so a malformed, zero, repeated or
-/// reordered count refuses.
-fn held_components(tail: &str) -> Option<(u64, u64, u64)> {
-    let positive = |text: &str, suffix: &str| {
+/// The suffix of the component naming standing reasons beside a held call
+/// (card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST).
+const PROJECTION_STANDING_SUFFIX: &str = " standing reason(s)";
+
+/// Parsed counts of a `resource projection unresolved: …` unit summary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ProjectionSummary {
+    unsupported: u64,
+    aliases: u64,
+    conflicts: u64,
+    review_held: u64,
+    pin_held: u64,
+    retention_held: u64,
+    standing: u64,
+}
+
+/// Parse the base and optional components of a projection summary after
+/// [`PROJECTION_UNRESOLVED_PREFIX`]. Optional components (review holds, pin
+/// holds, retention holds, standing reasons) are each named only when positive
+/// and in that exact order; `None` for any malformed, zero, repeated or
+/// reordered component.
+fn parse_projection_summary(rest: &str) -> Option<ProjectionSummary> {
+    let parse_count = |text: &str, suffix: &str| {
         text.strip_suffix(suffix)
             .and_then(|n| n.parse::<u64>().ok())
-            .filter(|n| *n > 0)
     };
+    let positive = |text: &str, suffix: &str| parse_count(text, suffix).filter(|n| *n > 0);
+
+    let mut parts = rest.split(", ");
+    let unsupported = parse_count(parts.next()?, PROJECTION_UNSUPPORTED_SUFFIX)?;
+    let aliases = parse_count(parts.next()?, PROJECTION_ALIAS_SUFFIX)?;
+    let conflicts = parse_count(parts.next()?, PROJECTION_CONFLICT_SUFFIX)?;
+
     let suffixes = [
         PROJECTION_HELD_SUFFIX,
         PROJECTION_PIN_HELD_SUFFIX,
         PROJECTION_RETENTION_HELD_SUFFIX,
+        PROJECTION_STANDING_SUFFIX,
     ];
-    let mut counts = [0u64; 3];
+    let mut counts = [0u64; 4];
     let mut next = 0;
-    for part in tail.split(", ") {
+    for part in parts {
         let (slot, count) = suffixes
             .iter()
             .enumerate()
@@ -376,22 +389,15 @@ fn held_components(tail: &str) -> Option<(u64, u64, u64)> {
         counts[slot] = count;
         next = slot + 1;
     }
-    Some((counts[0], counts[1], counts[2]))
-}
-
-/// Card FQ-41: whether the summary (after its prefix) names no unresolved
-/// alias and no custody summary conflict; the unsupported count is read by the
-/// caller. Fail-closed: a malformed count answers `false`.
-fn nothing_else_open(rest: &str) -> bool {
-    let mut parts = rest.split(", ");
-    let _unsupported = parts.next();
-    let zero = |part: Option<&str>, suffix: &str| {
-        part.and_then(|text| text.strip_suffix(suffix))
-            .and_then(|n| n.parse::<u64>().ok())
-            == Some(0)
-    };
-    zero(parts.next(), " unresolved alias(es)")
-        && zero(parts.next(), " custody summary conflict(s)")
+    Some(ProjectionSummary {
+        unsupported,
+        aliases,
+        conflicts,
+        review_held: counts[0],
+        pin_held: counts[1],
+        retention_held: counts[2],
+        standing: counts[3],
+    })
 }
 
 /// The ordered, documented string → category rules used by
@@ -1038,5 +1044,91 @@ mod tests {
             .into_iter()
             .collect()
         );
+    }
+
+    #[test]
+    fn held_unit_is_human_resolvable_only_when_pending_only() {
+        // Pure Pending summaries classify as human-resolvable.
+        for (summary, expected) in [
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 0 unresolved alias(es), 0 custody summary conflict(s), \
+                 1 call(s) held awaiting human review",
+                ReasonCategory::AwaitingHumanReview,
+            ),
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 0 unresolved alias(es), 0 custody summary conflict(s), \
+                 2 call(s) held for a contract pin mismatch",
+                ReasonCategory::ContractPinMismatch,
+            ),
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 0 unresolved alias(es), 0 custody summary conflict(s), \
+                 1 retention(s) held for a lifetime review",
+                ReasonCategory::RetentionUndecided,
+            ),
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 0 unresolved alias(es), 0 custody summary conflict(s), \
+                 1 call(s) held awaiting human review, 2 call(s) held for a contract pin mismatch, \
+                 1 retention(s) held for a lifetime review",
+                ReasonCategory::AwaitingHumanReview,
+            ),
+        ] {
+            let category = ReasonCategory::classify(summary).unwrap();
+            assert_eq!(category, expected, "{summary}");
+            assert!(category.is_human_resolvable(), "{summary}");
+        }
+
+        // Mixed Pending + Unknown summaries (standing reasons, unsupported ops,
+        // unresolved aliases, custody summary conflicts) are NEVER human-resolvable.
+        for (summary, expected) in [
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 0 unresolved alias(es), 0 custody summary conflict(s), \
+                 1 call(s) held awaiting human review, 1 standing reason(s)",
+                ReasonCategory::UnsupportedSyntax,
+            ),
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 0 unresolved alias(es), 0 custody summary conflict(s), \
+                 1 call(s) held for a contract pin mismatch, 2 standing reason(s)",
+                ReasonCategory::UnsupportedSyntax,
+            ),
+            (
+                "resource projection unresolved: 1 unsupported operation(s), \
+                 0 unresolved alias(es), 0 custody summary conflict(s), \
+                 1 call(s) held awaiting human review",
+                ReasonCategory::UnsupportedSyntax,
+            ),
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 1 unresolved alias(es), 0 custody summary conflict(s), \
+                 1 call(s) held awaiting human review",
+                ReasonCategory::ResidualCustody,
+            ),
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 0 unresolved alias(es), 1 custody summary conflict(s), \
+                 1 call(s) held for a contract pin mismatch",
+                ReasonCategory::ResidualCustody,
+            ),
+            (
+                "resource projection unresolved: 0 unsupported operation(s), \
+                 0 unresolved alias(es), 0 custody summary conflict(s), \
+                 1 call(s) held awaiting human review, 1 call(s) held for a contract pin mismatch, \
+                 1 standing reason(s)",
+                ReasonCategory::UnsupportedSyntax,
+            ),
+        ] {
+            let category = ReasonCategory::classify(summary).unwrap();
+            assert_eq!(category, expected, "{summary}");
+            assert!(
+                !category.is_human_resolvable(),
+                "Unknown unit must not classify as human-resolvable: {summary}"
+            );
+            assert!(category.describes_analysed_source(), "{summary}");
+        }
     }
 }
