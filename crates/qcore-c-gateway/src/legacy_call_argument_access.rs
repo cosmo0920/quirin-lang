@@ -1934,6 +1934,92 @@ impl Parser<'_> {
         })
     }
 
+    /// Card **W45-MEMBER-RELEASE-CHAINS**: type-validate a multi-hop member
+    /// chain actual (`a->b->c`, `a->b.c`, etc.) at a `Released` position,
+    /// enforcing every intermediate link's `W44-INDIRECT-CHAIN-ACCESS`
+    /// non-union / non-volatile / complete-record / bounded-depth obligations
+    /// and returning an `ArgumentRead` carrying the `AccessChain`.
+    fn chain_member_release_read(
+        &self,
+        callee: &str,
+        index: usize,
+        arity: usize,
+        argument: &[&str],
+        line: usize,
+    ) -> Option<ArgumentRead> {
+        let stripped = super::strip_parentheses(argument);
+        match crate::indirect_chain_access::parse_chain(
+            stripped,
+            0,
+            &self.typed_model,
+            &self.typed_types,
+        ) {
+            Ok(parsed) => {
+                if parsed.end != stripped.len()
+                    || !parsed.dereferenced_root
+                    || parsed.member_kind != crate::indirect_chain_access::MemberKind::Pointer
+                    || parsed.links.iter().any(|link| link.contains('['))
+                    || parsed.member.contains('[')
+                {
+                    return None;
+                }
+                let root = parsed.root.clone();
+                let chain = crate::indirect_chain_access::AccessChain {
+                    root_never_bound: self.typed_bases.never_bound(&parsed.root),
+                    root_bound_untracked: false,
+                    root_untracked_only: false,
+                    root: parsed.root,
+                    dereferenced_root: parsed.dereferenced_root,
+                    links: parsed.links,
+                    member: parsed.member,
+                };
+                let mut chains = vec![chain];
+                super::bound_untracked_store_address_route::mark_scalar_chains(self, &mut chains);
+                let mut read = ArgumentRead {
+                    pointer_valued: true,
+                    chains,
+                    ..ArgumentRead::default()
+                };
+                read.add_base(&root, true);
+                Some(read)
+            }
+            // Typedef'd struct root or intermediate pointer link: ask Clang's
+            // typed actual reader, which enforces non-union, non-volatile,
+            // non-atomic, complete-record and bounded-depth obligations.
+            // Hard refusals (IncompleteRecord, DotLink, VoidLink, DepthLimit,
+            // NonPointerLink, Subscript, Call) never fall back.
+            Err(
+                crate::indirect_chain_access::ChainRefusal::RootUntyped
+                | crate::indirect_chain_access::ChainRefusal::UntypedPointerLink,
+            ) => {
+                let typed = self.typed_call_argument(callee, index, arity, argument, line)?;
+                if !typed.pointer_valued
+                    || typed.decayed_scalar_array
+                    || typed.uncast_operand_tokens.is_some()
+                    || typed.plan.scalar.bases.is_empty()
+                    || typed.plan.chains.len() != 1
+                {
+                    return None;
+                }
+                let chain = &typed.plan.chains[0];
+                if !chain.dereferenced_root
+                    || chain.links.iter().any(|link| link.contains('['))
+                    || chain.member.contains('[')
+                {
+                    return None;
+                }
+                Some(ArgumentRead {
+                    bases: typed.plan.scalar.bases,
+                    record_bases: typed.plan.scalar.record_bases,
+                    pointer_valued: true,
+                    chains: typed.plan.chains,
+                    uncast_operand_tokens: None,
+                })
+            }
+            Err(_) => None,
+        }
+    }
+
     /// Card **K7-UNION-MEMBER-ADDRESS-ACTUAL**: `&P->member` on a pointer to a
     /// complete `union` at a `Borrowed` formal, under rule 10w's union punning
     /// and sibling custody-free checks.
@@ -2165,6 +2251,26 @@ impl Parser<'_> {
                             element_read(&argument, &unit, &self.typed_model, &self.typed_types)
                         })
                         .ok_or(refusal),
+                    // Card W45-MEMBER-RELEASE-CHAINS: a bounded multi-hop
+                    // member chain (`a->b->c`, `a->b.c`, etc.) at a `Released
+                    // { nullable: true }` position (or guarded non-null
+                    // `Released { nullable: false }`), with every intermediate
+                    // link's `W44-INDIRECT-CHAIN-ACCESS` obligation and rule
+                    // 5k's last-use premises on all prefix and leaf places.
+                    Err(
+                        refusal @ (Refusal::Chain | Refusal::UntypedMember | Refusal::UntypedBase),
+                    ) if self.member_releases.admits_chain(argument)
+                        && match contract.and_then(|contract| contract.parameters.get(index)) {
+                            Some(ResourceParameterMode::Released { nullable: true }) => true,
+                            Some(ResourceParameterMode::Released { nullable: false }) => {
+                                self.member_releases.admits_chain_guarded_nonnull(argument)
+                            }
+                            _ => false,
+                        } =>
+                    {
+                        self.chain_member_release_read(callee, index, arity, argument, lines[start])
+                            .ok_or(refusal)
+                    }
                     // Card MEMBER-EFFECT-COMPONENT-SCOPE (rule 38j amended):
                     // a member spelled through a pointer typedef, at a
                     // nullable release of a place rule 5k or rule 38j
@@ -2204,18 +2310,26 @@ impl Parser<'_> {
                     other => other,
                 }
             });
-            // Card W45-CALLEE-SUMMARY-CASCADE: a pointer member handed to a
-            // nullable release (or a guarded non-null release inside
-            // `if (B->F)`) is admitted too (`member_release`, rule 1).
+            // Card W45-CALLEE-SUMMARY-CASCADE & W45-MEMBER-RELEASE-CHAINS: a
+            // pointer member (or bounded member chain) handed to a nullable
+            // release (or a guarded non-null release) is admitted too
+            // (`member_release`, rule 1).
             let release = matches!(&answer, Some(Ok(read))
                 if !position.admits()
-                    && super::member_release::admits_guarded_release(
-                        contract,
-                        index,
-                        read,
-                        self.member_releases.admits_guarded_nonnull(argument),
-                    )
-                    && self.member_releases.admits(argument));
+                    && ((self.member_releases.admits(argument)
+                        && super::member_release::admits_guarded_release(
+                            contract,
+                            index,
+                            read,
+                            self.member_releases.admits_guarded_nonnull(argument),
+                        ))
+                        || (self.member_releases.admits_chain(argument)
+                            && super::member_release::admits_guarded_release(
+                                contract,
+                                index,
+                                read,
+                                self.member_releases.admits_chain_guarded_nonnull(argument),
+                            ))));
             if let Some(Ok(read)) = &answer
                 && (position.admits() || release)
             {

@@ -294,6 +294,31 @@ impl Parser<'_> {
                         readback: None,
                     }));
                 }
+                // Card W45-MEMBER-RELEASE-CHAINS: a pointer-valued member chain
+                // null test (`if (a && a->b && a->b->c)`) carries every
+                // intermediate link's `W44-INDIRECT-CHAIN-ACCESS` obligation.
+                if let Some((base, chain)) = member_release::member_chain_null_test(
+                    &texts,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.typed_bases,
+                ) {
+                    let mut chains = vec![chain];
+                    super::bound_untracked_store_address_route::mark_scalar_chains(
+                        self,
+                        &mut chains,
+                    );
+                    return Some(Box::new(LegacyInstruction::IndirectScalarAccess {
+                        typed_alternative: None,
+                        alias_reads: self.read_alias(Some(&base)).into_iter().collect(),
+                        bases: vec![base],
+                        destination: None,
+                        frame: None,
+                        chains,
+                        borrowed_destination: false,
+                        readback: None,
+                    }));
+                }
                 // Card AG3-FUNCTION-POINTER-MEMBER-TEST: a function-pointer
                 // member truth or NULL test in a condition is a custody-neutral
                 // typed read carrying each dereferenced base's obligation.

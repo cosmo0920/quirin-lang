@@ -3095,6 +3095,12 @@ pub(super) struct TransferContext<'a> {
     /// element release and guarding null-branch node IDs.
     pub(super) formal_array_element_releases:
         crate::formal_array_element_release::FormalArrayElementReleases,
+    /// Card **W45-MEMBER-RELEASE-CHAINS**: formal roots of admitted
+    /// member-release chains (and their pointer-chain null tests), keyed by
+    /// node line, so a formal root seeded as a live `caller_site` during W4
+    /// destructor summary derivation reads its unbound, unlinked, non-null
+    /// intermediate links as untracked.
+    pub(super) member_release_chain_roots: BTreeMap<usize, BTreeSet<String>>,
     /// Card **W45-PLUGIN-LINK-CFG-PREMISE**: contract names actually applied
     /// during CFG transfer of this function.
     pub(super) applied_contracts: std::cell::RefCell<BTreeSet<String>>,
@@ -3351,6 +3357,61 @@ fn analyze_cfg_with_entry_collected(
         bound_untracked_roots: cfg.bound_untracked_roots.clone(),
         correlated_prunes: BTreeMap::new(),
         formal_array_element_releases: cfg.formal_array_element_releases.clone(),
+        member_release_chain_roots: {
+            let formal_names: BTreeSet<String> = entry_custody
+                .parameter_names
+                .iter()
+                .flatten()
+                .cloned()
+                .collect();
+            let mut roots = BTreeMap::<usize, BTreeSet<String>>::new();
+            for node in &cfg.nodes {
+                let LegacyInstruction::IndirectScalarAccess { bases, chains, .. } =
+                    &node.instruction
+                else {
+                    continue;
+                };
+                if chains.is_empty() {
+                    continue;
+                }
+                let feeds_member_release = matches!(
+                    node.successors.as_slice(),
+                    [next]
+                        if matches!(
+                            cfg.nodes.get(*next).map(|n| &n.instruction),
+                            Some(LegacyInstruction::ArgumentReads { .. })
+                        ) && cfg.nodes.get(*next).is_some_and(|arg_node| {
+                            matches!(
+                                arg_node.successors.as_slice(),
+                                [call]
+                                    if matches!(
+                                        cfg.nodes.get(*call).map(|n| &n.instruction),
+                                        Some(LegacyInstruction::ContractCall {
+                                            member_release_actuals,
+                                            ..
+                                        }) if !member_release_actuals.is_empty()
+                                    )
+                            )
+                        })
+                );
+                let formal_chain_branch = node.successors.len() == 2
+                    && bases.len() == 1
+                    && chains.len() == 1
+                    && chains[0].dereferenced_root
+                    && formal_names.contains(&chains[0].root);
+                if feeds_member_release || formal_chain_branch {
+                    for chain in chains {
+                        if formal_names.contains(&chain.root) {
+                            roots
+                                .entry(node.line)
+                                .or_default()
+                                .insert(chain.root.clone());
+                        }
+                    }
+                }
+            }
+            roots
+        },
         applied_contracts: std::cell::RefCell::new(BTreeSet::new()),
     };
     // Card CB-2 (rule 11qc): G6 on the finished CFG, the caller's sites
@@ -6643,12 +6704,47 @@ pub(super) fn transfer_base(
             if let Err(variable) =
                 null_premise_route::chain_resolves_premised(function, node.line, read_state, chain)
             {
-                read_failed = true;
-                diagnostics.insert(LegacyDiagnostic {
-                    function: function.to_owned(),
-                    line: node.line,
-                    kind: LegacyDiagnosticKind::UnknownAlias { variable },
-                });
+                // Card W45-MEMBER-RELEASE-CHAINS: a formal root seeded as a
+                // live `caller_site` during W4 destructor summary derivation
+                // has no in-body store for its guarded intermediate links.
+                // When the formal is live, non-null, identity-derived, owns no
+                // field link for the first link, and no prefix was stored NULL,
+                // the intermediate links read as untracked (matching 1-hop
+                // `B->F` member release).
+                let formal_member_release_ok = context
+                    .member_release_chain_roots
+                    .get(&node.line)
+                    .is_some_and(|roots| roots.contains(&chain.root))
+                    && chain.dereferenced_root
+                    && !chain.links.is_empty()
+                    && read_state.pointers.get(&chain.root).is_some_and(|ptr| {
+                        !ptr.unknown
+                            && !ptr.may_be_null
+                            && ptr.derivation.is_identity()
+                            && ptr.targets.len() == 1
+                            && ptr.targets.iter().all(|&site| {
+                                context.caller_sites.contains(&site)
+                                    && !read_state.nullable_sites.contains(&site)
+                                    && !read_state.unresolved_effect_sites.contains(&site)
+                                    && read_state.resources.get(&site) == Some(&LIVE)
+                                    && read_state
+                                        .field_links
+                                        .get(&site)
+                                        .and_then(|fields| fields.get(&chain.links[0]))
+                                        .is_none()
+                            })
+                    })
+                    && !read_state.pointers.contains_key(&chain.prefix(1))
+                    && (1..=chain.links.len())
+                        .all(|k| !read_state.null_member_places.contains(&chain.prefix(k)));
+                if !formal_member_release_ok {
+                    read_failed = true;
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line: node.line,
+                        kind: LegacyDiagnosticKind::UnknownAlias { variable },
+                    });
+                }
             }
         }
         let lookup_binding = if !read_failed && view.is_some() {

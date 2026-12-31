@@ -324,6 +324,64 @@ fn comparison(texts: &[&str]) -> Option<usize> {
     found
 }
 
+/// Rule 2 (chain extension, card W45-MEMBER-RELEASE-CHAINS): a pointer-valued
+/// member chain null test (`a->b->c`, `!a->b->c`, `a->b->c != NULL`, etc.),
+/// returning `(root_base, AccessChain)` so the condition carries every
+/// intermediate link's `W44-INDIRECT-CHAIN-ACCESS` obligation.
+pub(super) fn member_chain_null_test(
+    texts: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    bases: &crate::borrowed_actual::UntrackedBases,
+) -> Option<(String, crate::indirect_chain_access::AccessChain)> {
+    let texts = strip_parentheses(texts);
+    if let Some(rest) = texts.strip_prefix(&["!"]) {
+        return member_chain_null_test(rest, model, types, bases);
+    }
+    if let Some(split) = comparison(texts) {
+        let (left, right) = (&texts[..split], &texts[split + 2..]);
+        if is_null_constant(right) {
+            return pointer_chain_access(left, model, types, bases);
+        }
+        if is_null_constant(left) {
+            return pointer_chain_access(right, model, types, bases);
+        }
+        return None;
+    }
+    pointer_chain_access(texts, model, types, bases)
+}
+
+/// `B -> L1 (-> L2 | . L2)+` ending in a pointer member, with `W44-INDIRECT-CHAIN-ACCESS`
+/// typing on every intermediate link.
+fn pointer_chain_access(
+    texts: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    bases: &crate::borrowed_actual::UntrackedBases,
+) -> Option<(String, crate::indirect_chain_access::AccessChain)> {
+    let texts = strip_parentheses(texts);
+    let parsed = crate::indirect_chain_access::parse_chain(texts, 0, model, types).ok()?;
+    if parsed.end != texts.len()
+        || !parsed.dereferenced_root
+        || parsed.member_kind != crate::indirect_chain_access::MemberKind::Pointer
+        || parsed.links.iter().any(|l| l.contains('['))
+        || parsed.member.contains('[')
+    {
+        return None;
+    }
+    let root = parsed.root.clone();
+    let chain = crate::indirect_chain_access::AccessChain {
+        root_never_bound: bases.never_bound(&parsed.root),
+        root_bound_untracked: false,
+        root_untracked_only: false,
+        root: parsed.root,
+        dereferenced_root: parsed.dereferenced_root,
+        links: parsed.links,
+        member: parsed.member,
+    };
+    Some((root, chain))
+}
+
 /// `B -> F` with `B` declared `struct T *` and `F` a pointer member of `T`.
 fn pointer_member_base(
     texts: &[&str],
@@ -424,8 +482,138 @@ pub(super) fn guard_unit_callees(
     }
 }
 
+/// Card **W45-MEMBER-RELEASE-CHAINS**: a canonical member-chain place rooted
+/// at a formal parameter `base`, e.g. `a->b->c` (`[(true, "b"), (true, "c")]`)
+/// or `a->b.c` (`[(true, "b"), (false, "c")]`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct ChainPlace {
+    pub(super) base: String,
+    /// `(is_arrow, field_name)` for each member selection, in order.
+    pub(super) steps: Vec<(bool, String)>,
+}
+
+impl ChainPlace {
+    /// Whether `self` is a strict prefix of `other` (e.g. `a->b` of `a->b->c`).
+    fn is_strict_prefix_of(&self, other: &Self) -> bool {
+        self.base == other.base
+            && self.steps.len() < other.steps.len()
+            && other.steps.starts_with(&self.steps)
+    }
+
+    /// Every strict non-empty prefix of `self`, from outermost to innermost.
+    fn strict_prefixes(&self) -> Vec<Self> {
+        (1..self.steps.len())
+            .map(|len| Self {
+                base: self.base.clone(),
+                steps: self.steps[..len].to_vec(),
+            })
+            .collect()
+    }
+
+    /// Every strict non-empty prefix of `self` that is dereferenced by a
+    /// following `->` step (an intermediate pointer link whose non-nullness
+    /// must be guarded at the release site).
+    fn intermediate_pointer_prefixes(&self) -> Vec<Self> {
+        (1..self.steps.len())
+            .filter(|&len| self.steps[len].0)
+            .map(|len| Self {
+                base: self.base.clone(),
+                steps: self.steps[..len].to_vec(),
+            })
+            .collect()
+    }
+
+    /// The flat token sequence spelling `self` (e.g. `["a", "-", ">", "b", "-", ">", "c"]`).
+    fn token_sequence(&self) -> Vec<&str> {
+        let mut out = Vec::with_capacity(1 + self.steps.len() * 3);
+        out.push(self.base.as_str());
+        for (is_arrow, field) in &self.steps {
+            if *is_arrow {
+                out.push("-");
+                out.push(">");
+            } else {
+                out.push(".");
+            }
+            out.push(field.as_str());
+        }
+        out
+    }
+
+    /// Spelled form (`a->b->c`, `a->b.c`) for diagnostics.
+    fn spell(&self) -> String {
+        let mut out = self.base.clone();
+        for (is_arrow, field) in &self.steps {
+            out.push_str(if *is_arrow { "->" } else { "." });
+            out.push_str(field);
+        }
+        out
+    }
+}
+
+/// Parse a multi-hop member chain (`2..=CHAIN_SELECTION_LIMIT` selections,
+/// starting with `B -> f1`, continuing with `-> fk` or `. fk`) from a whole
+/// actual (parenthesised or not).
+pub(super) fn parse_chain_tokens(argument: &[&str]) -> Option<ChainPlace> {
+    let stripped = strip_parentheses(argument);
+    let (place, len) = parse_maximal_chain_at(stripped, 0)?;
+    (len == stripped.len() && place.steps.len() >= 2).then_some(place)
+}
+
+/// Parse the maximal member chain starting at `texts[at]` (`1..=CHAIN_SELECTION_LIMIT`
+/// selections, starting with `B -> f1`). Returns `None` if `at` is preceded by
+/// `&`, if the chain exceeds `CHAIN_SELECTION_LIMIT`, or if it is immediately
+/// followed by another selector (`->`, `.`, `[`).
+fn parse_maximal_chain_at(texts: &[&str], at: usize) -> Option<(ChainPlace, usize)> {
+    let base = *texts.get(at)?;
+    if !is_name(base) {
+        return None;
+    }
+    if texts.get(at + 1) != Some(&"-") || texts.get(at + 2) != Some(&">") {
+        return None;
+    }
+    let first = *texts.get(at + 3)?;
+    if !is_name(first) {
+        return None;
+    }
+    let mut steps = vec![(true, first.to_owned())];
+    let mut cursor = at + 4;
+    loop {
+        if texts.get(cursor) == Some(&"-") && texts.get(cursor + 1) == Some(&">") {
+            let field = *texts.get(cursor + 2)?;
+            if !is_name(field)
+                || steps.len() >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT
+            {
+                return None;
+            }
+            steps.push((true, field.to_owned()));
+            cursor += 3;
+        } else if texts.get(cursor) == Some(&".") {
+            let field = *texts.get(cursor + 1)?;
+            if !is_name(field)
+                || steps.len() >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT
+            {
+                return None;
+            }
+            steps.push((false, field.to_owned()));
+            cursor += 2;
+        } else if texts.get(cursor) == Some(&"[") {
+            return None;
+        } else {
+            break;
+        }
+    }
+    Some((
+        ChainPlace {
+            base: base.to_owned(),
+            steps,
+        },
+        cursor - at,
+    ))
+}
+
 /// Rule 1's lexical premises P1–P4 (module documentation), read once per
-/// body: the `(base, member)` places whose single release may be admitted.
+/// body: the `(base, member)` places (and card W45-MEMBER-RELEASE-CHAINS's
+/// bounded multi-hop [`ChainPlace`]s) whose single release may be admitted.
 ///
 /// Card W45-SR5-SOUNDNESS adds `double_releases`: the places whose release a
 /// later `R(B)` repeats because `R`'s body, defined in this unit, releases the
@@ -437,6 +625,9 @@ pub(super) struct AdmissibleReleases {
     places: Places,
     guarded_nonnull: Places,
     double_releases: DoubleReleases,
+    chain_places: BTreeSet<ChainPlace>,
+    chain_guarded_nonnull: BTreeSet<ChainPlace>,
+    chain_double_releases: BTreeMap<ChainPlace, String>,
 }
 
 impl AdmissibleReleases {
@@ -461,6 +652,20 @@ impl AdmissibleReleases {
         }
     }
 
+    /// Card **W45-MEMBER-RELEASE-CHAINS**: whether the whole actual `argument`
+    /// is an admissible multi-hop member chain (`a->b->c`, `a->b.c`, etc.).
+    pub(super) fn admits_chain(&self, argument: &[&str]) -> bool {
+        parse_chain_tokens(argument).is_some_and(|place| self.chain_places.contains(&place))
+    }
+
+    /// Card **W45-MEMBER-RELEASE-CHAINS**: whether the whole actual `argument`
+    /// is an admissible multi-hop member chain whose leaf is also proven
+    /// non-null at the release site.
+    pub(super) fn admits_chain_guarded_nonnull(&self, argument: &[&str]) -> bool {
+        parse_chain_tokens(argument)
+            .is_some_and(|place| self.chain_guarded_nonnull.contains(&place))
+    }
+
     /// Card W45-SR5-SOUNDNESS: the refusal of a release statement whose
     /// actual is a place a later callee releases again, if `argument` is one.
     pub(super) fn double_release(&self, argument: &[&str]) -> Option<String> {
@@ -469,7 +674,16 @@ impl AdmissibleReleases {
                 .double_releases
                 .get(&((*base).to_owned(), (*field).to_owned()))
                 .map(|callee| double_release_description(base, field, callee)),
-            _ => None,
+            _ => parse_chain_tokens(argument).and_then(|place| {
+                self.chain_double_releases.get(&place).map(|callee| {
+                    format!(
+                        "release of `{}` before `{callee}({})`, whose body releases the same \
+                         member again ({DOUBLE_RELEASE_KEY})",
+                        place.spell(),
+                        place.base
+                    )
+                })
+            }),
         }
     }
 
@@ -495,19 +709,14 @@ impl AdmissibleReleases {
             .iter()
             .map(|token| token.text.as_str())
             .collect::<Vec<_>>();
-        let (places, guarded_nonnull, double_releases) = admissible_places(
+        admissible_places(
             tokens,
             function,
             &texts,
             formals,
             ordered_formals,
             contracts,
-        );
-        Self {
-            places,
-            guarded_nonnull,
-            double_releases,
-        }
+        )
     }
 }
 
@@ -628,6 +837,214 @@ pub(super) fn releases_its_only_parameter(contract: Option<&ResourceFunctionCont
                 ResourceParameterMode::Released { .. }
             )
     })
+}
+
+/// Every call argument of `texts` that is a multi-hop member chain
+/// (`a->b->c`, `a->b.c`, etc., parenthesised or not): the index of the root
+/// mapped to `(callee, argument index)`.
+fn chain_actuals<'a>(texts: &[&'a str]) -> BTreeMap<usize, (&'a str, usize)> {
+    let mut actuals = BTreeMap::new();
+    for at in 0..texts.len() {
+        if !is_name(texts[at]) || texts.get(at + 1) != Some(&"(") || NOT_CALLS.contains(&texts[at])
+        {
+            continue;
+        }
+        let Some(spans) = call_argument_spans(texts, at) else {
+            continue;
+        };
+        for (index, (start, end)) in spans.into_iter().enumerate() {
+            let argument = &texts[start..end];
+            let stripped = strip_parentheses(argument);
+            if parse_chain_tokens(stripped).is_some() {
+                let offset = argument.len() - stripped.len();
+                actuals.insert(start + offset / 2, (texts[at], index));
+            }
+        }
+    }
+    actuals
+}
+
+/// Given `at` (the start of a call's actual inside `callee ( ... )`), return
+/// the token index of `callee` (stepping past any enclosing `(` around the
+/// actual, then past the call's `(`).
+fn call_start_before(texts: &[&str], at: usize) -> Option<usize> {
+    let mut cursor = at;
+    while cursor > 0 && texts[cursor - 1] == "(" {
+        cursor -= 1;
+    }
+    if cursor == at || cursor == 0 || !is_name(texts[cursor - 1]) {
+        return None;
+    }
+    Some(cursor - 1)
+}
+
+/// Whether statement/call position `to` executes unconditionally after `from`
+/// (same or enclosing block, no intervening `return`, `break`, or `continue`,
+/// and `to` starts a statement in its block).
+fn unconditionally_after_pos(texts: &[&str], depth: &[usize], from: usize, to: usize) -> bool {
+    to > from
+        && depth[to] <= depth[from]
+        && depth[from..=to].iter().all(|&d| d >= depth[to])
+        && (to == 0 || matches!(texts[to - 1], ";" | "{" | "}"))
+        && !texts[from..to]
+            .iter()
+            .any(|text| matches!(*text, "return" | "break" | "continue"))
+}
+
+/// Split `expr` on top-level occurrences of `op` (`"&"` for `&&`, `"|"` for `||`).
+/// Returns `None` if `op` does not appear at top level.
+fn split_top_level_logical<'a>(expr: &'a [&'a str], op: &str) -> Option<Vec<&'a [&'a str]>> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    let mut index = 0usize;
+    while index < expr.len() {
+        match expr[index] {
+            "(" => depth += 1,
+            ")" => depth = depth.checked_sub(1)?,
+            t if depth == 0 && t == op && expr.get(index + 1) == Some(&op) => {
+                parts.push(&expr[start..index]);
+                index += 2;
+                start = index;
+                continue;
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    parts.push(&expr[start..]);
+    Some(parts)
+}
+
+/// Whether condition `cond` evaluating to true proves `place_tokens` is non-null.
+fn cond_proves_nonnull(cond: &[&str], place_tokens: &[&str]) -> bool {
+    let cond = strip_parentheses(cond);
+    if let Some(conjuncts) = split_top_level_logical(cond, "&") {
+        return conjuncts
+            .into_iter()
+            .any(|part| cond_proves_nonnull(part, place_tokens));
+    }
+    if split_top_level_logical(cond, "|").is_some() {
+        return false;
+    }
+    if cond == place_tokens {
+        return true;
+    }
+    if let Some(split) = comparison(cond)
+        && cond.get(split..split + 2) == Some(&["!", "="])
+    {
+        let left = strip_parentheses(&cond[..split]);
+        let right = strip_parentheses(&cond[split + 2..]);
+        return (left == place_tokens && is_null_constant(right))
+            || (right == place_tokens && is_null_constant(left));
+    }
+    false
+}
+
+/// Whether condition `cond` evaluating to false proves `place_tokens` is non-null
+/// (for dominating early-return guards `if (!a || !a->b) return;`).
+fn cond_false_proves_nonnull(cond: &[&str], place_tokens: &[&str]) -> bool {
+    let cond = strip_parentheses(cond);
+    if let Some(disjuncts) = split_top_level_logical(cond, "|") {
+        return disjuncts
+            .into_iter()
+            .any(|part| cond_false_proves_nonnull(part, place_tokens));
+    }
+    if split_top_level_logical(cond, "&").is_some() {
+        return false;
+    }
+    if let Some(rest) = cond.strip_prefix(&["!"]) {
+        return strip_parentheses(rest) == place_tokens;
+    }
+    if let Some(split) = comparison(cond)
+        && cond.get(split..split + 2) == Some(&["=", "="])
+    {
+        let left = strip_parentheses(&cond[..split]);
+        let right = strip_parentheses(&cond[split + 2..]);
+        return (left == place_tokens && is_null_constant(right))
+            || (right == place_tokens && is_null_constant(left));
+    }
+    false
+}
+
+/// Whether `place` is lexically proven non-null at token position `at`:
+/// either `at` sits inside the `then` branch of an enclosing `if (cond)` where
+/// `cond_proves_nonnull(cond, place)`, or a dominating `if (cond) return ...;`
+/// precedes `at` in the same/enclosing block where `cond_false_proves_nonnull(cond, place)`.
+fn is_place_guarded_nonnull(
+    texts: &[&str],
+    depth: &[usize],
+    at: usize,
+    place: &ChainPlace,
+) -> bool {
+    let place_tokens = place.token_sequence();
+    for if_at in 0..at {
+        if texts[if_at] != "if" || texts.get(if_at + 1) != Some(&"(") {
+            continue;
+        }
+        let Some(cond_close) = close_of(texts, if_at + 1, "(", ")") else {
+            continue;
+        };
+        if cond_close >= at {
+            continue;
+        }
+        let cond = &texts[if_at + 2..cond_close];
+        // Pattern 1: enclosing `if (cond) { ... at ... }` or braceless `if (cond) ... at ... ;`
+        if cond_proves_nonnull(cond, &place_tokens) {
+            if texts.get(cond_close + 1) == Some(&"{") {
+                if let Some(block_close) = close_of(texts, cond_close + 1, "{", "}")
+                    && at < block_close
+                {
+                    return true;
+                }
+            } else {
+                let stmt_end = (cond_close + 1..texts.len())
+                    .find(|&i| texts[i] == ";")
+                    .unwrap_or(texts.len());
+                if at < stmt_end {
+                    return true;
+                }
+            }
+        }
+        // Pattern 2: dominating early-return guard `if (neg_cond) return ...;`
+        if cond_false_proves_nonnull(cond, &place_tokens)
+            && depth[if_at] <= depth[at]
+            && depth[if_at..=at].iter().all(|&d| d >= depth[if_at])
+            && (if_at == 0 || matches!(texts[if_at - 1], ";" | "{" | "}"))
+        {
+            if texts.get(cond_close + 1) == Some(&"{") {
+                if let Some(block_close) = close_of(texts, cond_close + 1, "{", "}")
+                    && block_close < at
+                    && texts.get(cond_close + 2) == Some(&"return")
+                {
+                    return true;
+                }
+            } else if texts.get(cond_close + 1) == Some(&"return") {
+                let stmt_end = (cond_close + 1..texts.len())
+                    .find(|&i| texts[i] == ";")
+                    .unwrap_or(texts.len());
+                if stmt_end < at {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Whether the occurrence of a chain place of `len` tokens at `at` is a
+/// nullifying store `place = <null_constant>;`.
+fn is_chain_nullifying_store(texts: &[&str], at: usize, len: usize) -> bool {
+    if texts.get(at + len) != Some(&"=") {
+        return false;
+    }
+    let Some(semi) = (at + len + 1..texts.len()).find(|&i| texts[i] == ";") else {
+        return false;
+    };
+    is_null_constant(&texts[at + len + 1..semi])
 }
 
 /// Every call argument of `texts` that is exactly `B -> F` (parenthesised or
@@ -804,8 +1221,9 @@ type Places = BTreeSet<(String, String)>;
 type DoubleReleases = BTreeMap<(String, String), String>;
 
 /// P1–P4 over the body's tokens (without its outer braces), with card
-/// W45-SR5-SOUNDNESS's condition on every `R(B)`; `tokens` is the whole unit,
-/// where the callees' bodies are read.
+/// W45-SR5-SOUNDNESS's condition on every `R(B)` and card
+/// W45-MEMBER-RELEASE-CHAINS's bounded multi-hop chain release premises;
+/// `tokens` is the whole unit, where the callees' bodies are read.
 fn admissible_places(
     tokens: &[Token],
     function: &str,
@@ -813,18 +1231,23 @@ fn admissible_places(
     formals: &BTreeSet<String>,
     ordered_formals: &[Option<String>],
     contracts: &ResourceContracts,
-) -> (Places, Places, DoubleReleases) {
+) -> AdmissibleReleases {
     let mut admitted = BTreeSet::new();
     let mut guarded_nonnull = BTreeSet::new();
     let mut double_releases = BTreeMap::new();
+    let mut chain_places = BTreeSet::new();
+    let mut chain_guarded_nonnull = BTreeSet::new();
+    let mut chain_double_releases = BTreeMap::new();
     if texts.iter().any(|text| NON_LOCAL_JUMPS.contains(text)) {
-        return (admitted, guarded_nonnull, double_releases);
+        return AdmissibleReleases::default();
     }
     let depth = brace_depths(texts);
     let loops = loop_spans(texts, &depth);
     let actuals = member_actuals(texts);
+    let chains_actuals = chain_actuals(texts);
     'formal: for base in formals {
         let mut members = BTreeMap::<&str, Vec<usize>>::new();
+        let mut all_places = BTreeMap::<ChainPlace, Vec<(usize, usize)>>::new();
         let mut base_releases = Vec::new();
         let mut base_borrows = Vec::new();
         for at in 0..texts.len() {
@@ -835,13 +1258,12 @@ fn admissible_places(
             if previous == Some(".") || (previous == Some(">") && at >= 2 && texts[at - 2] == "-") {
                 continue; // a member name that spells the formal's name
             }
-            if let (Some("-"), Some(">"), Some(field)) = (
-                texts.get(at + 1).copied(),
-                texts.get(at + 2).copied(),
-                texts.get(at + 3).copied(),
-            ) && is_name(field)
-            {
-                members.entry(field).or_default().push(at);
+            if let Some((place, len)) = parse_maximal_chain_at(texts, at) {
+                if place.steps.len() == 1 {
+                    let field = texts[at + 3];
+                    members.entry(field).or_default().push(at);
+                }
+                all_places.entry(place).or_default().push((at, len));
                 continue;
             }
             // A null test of the base itself reads its value and copies
@@ -871,7 +1293,11 @@ fn admissible_places(
             }
             continue 'formal; // P1: any other use of the base
         }
-        for (field, occurrences) in members {
+        // Single-hop `B->F` release admission (W45-CALLEE-SUMMARY-CASCADE).
+        // Also record the single release index of each 1-hop place so multi-hop
+        // chains can verify P4-CascadeRelease on their intermediate prefixes.
+        let mut single_place_release = BTreeMap::<ChainPlace, usize>::new();
+        for (field, occurrences) in &members {
             let releases = occurrences
                 .iter()
                 .copied()
@@ -896,6 +1322,18 @@ fn admissible_places(
             let [(release, is_nonnull_guarded)] = releases[..] else {
                 continue; // P2: none, or more than one
             };
+            let place_key = ChainPlace {
+                base: base.clone(),
+                steps: vec![(true, (*field).to_owned())],
+            };
+            // No descendant chain of `B->F` (e.g. `B->F->G`) may occur after
+            // `B->F` is released (use-after-release of the parent).
+            let descendant_after = all_places.iter().any(|(other, occs)| {
+                place_key.is_strict_prefix_of(other) && occs.iter().any(|&(at, _)| at > release)
+            });
+            if descendant_after {
+                continue;
+            }
             // Frame-interior resetter (e.g. `flb_pack_state_reset`): when the
             // enclosing function declares `resource_interior_limited_released(base, field)`,
             // an immediate nullifying store `base->field = NULL;` after the release
@@ -946,11 +1384,8 @@ fn admissible_places(
                 continue; // P3
             }
             let unconditionally_after = |call: usize| {
-                call > release
-                    && depth[call] == 0
-                    && (call == 0 || matches!(texts[call - 1], ";" | "{" | "}"))
+                unconditionally_after_pos(texts, &depth, release, call)
                     && texts.get(call + 4) == Some(&";")
-                    && !texts[release..call].contains(&"return")
             };
             let released_after = base_releases
                 .iter()
@@ -958,9 +1393,8 @@ fn admissible_places(
             let interior_nullified_after = declared_interior_release
                 && occurrences.iter().any(|at| {
                     *at > release
-                        && depth[*at] == 0
+                        && unconditionally_after_pos(texts, &depth, release, *at)
                         && is_nullifying_store(*at)
-                        && !texts[release..*at].contains(&"return")
                 });
             // Card W45-SR5-SOUNDNESS: every `R(B)` of the body, before or
             // after the release, is read for what `R` does to `B->F`. A
@@ -976,12 +1410,12 @@ fn admissible_places(
                     Some(MemberEffect::Characterised {
                         touched, released, ..
                     }) => {
-                        if released.contains(field) && unconditionally_after(*call) {
+                        if released.contains(*field) && unconditionally_after(*call) {
                             double_releases
-                                .entry((base.clone(), field.to_owned()))
+                                .entry((base.clone(), (*field).to_owned()))
                                 .or_insert_with(|| callee.to_owned());
                         }
-                        withheld |= touched.contains(field);
+                        withheld |= touched.contains(*field);
                     }
                     Some(MemberEffect::Unknown) => withheld = true,
                 }
@@ -995,7 +1429,7 @@ fn admissible_places(
                     Some(MemberEffect::Characterised {
                         touched, released, ..
                     }) => {
-                        if released.contains(field) || (*call > release && touched.contains(field))
+                        if released.contains(*field) || (*call > release && touched.contains(*field))
                         {
                             withheld = true;
                         }
@@ -1004,14 +1438,259 @@ fn admissible_places(
                 }
             }
             if (released_after || interior_nullified_after) && !withheld {
-                admitted.insert((base.clone(), field.to_owned()));
+                admitted.insert((base.clone(), (*field).to_owned()));
                 if is_nonnull_guarded {
-                    guarded_nonnull.insert((base.clone(), field.to_owned()));
+                    guarded_nonnull.insert((base.clone(), (*field).to_owned()));
+                }
+                single_place_release.insert(place_key, release);
+            }
+        }
+
+        // Multi-hop chain release admission (card W45-MEMBER-RELEASE-CHAINS).
+        // Helper to find the single release position (at, callee_at) of any
+        // prefix place (1-hop or multi-hop) at a Released contract position.
+        let find_place_releases = |place: &ChainPlace| -> Vec<(usize, bool)> {
+            let Some(occs) = all_places.get(place) else {
+                return Vec::new();
+            };
+            let lookup = if place.steps.len() == 1 {
+                &actuals
+            } else {
+                &chains_actuals
+            };
+            occs.iter()
+                .filter_map(|&(at, _)| {
+                    let (callee, index) = lookup.get(&at)?;
+                    match contracts
+                        .contract(callee)
+                        .and_then(|contract| contract.parameters.get(*index))
+                    {
+                        Some(ResourceParameterMode::Released { nullable: true }) => {
+                            Some((at, false))
+                        }
+                        Some(ResourceParameterMode::Released { nullable: false })
+                            if is_place_guarded_nonnull(texts, &depth, at, place) =>
+                        {
+                            Some((at, true))
+                        }
+                        _ => None,
+                    }
+                })
+                .collect()
+        };
+
+        for (chain_place, occurrences) in &all_places {
+            if chain_place.steps.len() < 2 {
+                continue;
+            }
+            let releases = find_place_releases(chain_place);
+            let [(release, is_nonnull_guarded)] = releases[..] else {
+                continue; // P2: none, or more than one release
+            };
+            // Every intermediate pointer link MUST be proven non-null at `release`.
+            let ptr_prefixes = chain_place.intermediate_pointer_prefixes();
+            if !ptr_prefixes
+                .iter()
+                .all(|prefix| is_place_guarded_nonnull(texts, &depth, release, prefix))
+            {
+                continue;
+            }
+            // P2 for the leaf chain place: only null tests before `release`,
+            // the single `release`, and at most one nullifying store after `release`.
+            let mut nullify_at = None::<usize>;
+            let mut p2_ok = true;
+            for &(occ_at, occ_len) in occurrences {
+                if occ_at == release || (occ_at < release && is_null_test(texts, occ_at, occ_len)) {
+                    continue;
+                }
+                if occ_at > release
+                    && is_chain_nullifying_store(texts, occ_at, occ_len)
+                    && nullify_at.is_none()
+                {
+                    nullify_at = Some(occ_at);
+                    continue;
+                }
+                p2_ok = false;
+                break;
+            }
+            if !p2_ok {
+                continue;
+            }
+            // No strict descendant of `chain_place` may occur after `release`
+            // (use-after-release of the released leaf).
+            if all_places.iter().any(|(other, occs)| {
+                chain_place.is_strict_prefix_of(other) && occs.iter().any(|&(at, _)| at > release)
+            }) {
+                continue;
+            }
+            // P3: not inside any loop.
+            if loops
+                .iter()
+                .any(|(start, end)| *start < release && release < *end)
+            {
+                continue;
+            }
+            // Last-use & no-aliasing premises for every strict prefix of `chain_place`:
+            // each direct occurrence of a prefix must be either a null test before
+            // `release`, or a single release of that prefix AFTER `release` (never
+            // before `release`, never copied, never passed to a non-release callee,
+            // never mutated).
+            let mut prefixes_ok = true;
+            for prefix in chain_place.strict_prefixes() {
+                let prefix_rels = find_place_releases(&prefix);
+                let single_rel = match prefix_rels[..] {
+                    [(rel_at, _)] if rel_at > release => Some(rel_at),
+                    [] => None,
+                    _ => {
+                        prefixes_ok = false;
+                        break;
+                    }
+                };
+                if let Some(prefix_occs) = all_places.get(&prefix) {
+                    let mut prefix_nullified = false;
+                    for &(p_at, p_len) in prefix_occs {
+                        if p_at < release && is_null_test(texts, p_at, p_len) {
+                            continue;
+                        }
+                        if single_rel == Some(p_at) {
+                            continue;
+                        }
+                        if let Some(rel_at) = single_rel
+                            && p_at > rel_at
+                            && !prefix_nullified
+                            && is_chain_nullifying_store(texts, p_at, p_len)
+                        {
+                            prefix_nullified = true;
+                            continue;
+                        }
+                        prefixes_ok = false;
+                        break;
+                    }
+                    if !prefixes_ok {
+                        break;
+                    }
+                }
+            }
+            if !prefixes_ok {
+                continue;
+            }
+            // P4: either the leaf is unconditionally nullified after `release`
+            // (and no ancestor is released before the nullification), OR every
+            // enclosing pointer ancestor up to `base` is unconditionally released
+            // in bottom-up order (or an ancestor is unconditionally nullified
+            // after its own release).
+            let p4_nullify = nullify_at.is_some_and(|n_at| {
+                unconditionally_after_pos(texts, &depth, release, n_at)
+                    && !base_releases.iter().any(|&c| c < n_at)
+            });
+            let p4_cascade = if p4_nullify {
+                false
+            } else {
+                let mut prev_time = release;
+                let mut satisfied_by_ancestor_nullify = false;
+                let mut chain_ok = true;
+                for prefix in ptr_prefixes.iter().rev() {
+                    let prefix_rels = find_place_releases(prefix);
+                    let [(p_rel, _)] = prefix_rels[..] else {
+                        chain_ok = false;
+                        break;
+                    };
+                    let Some(p_call_start) = call_start_before(texts, p_rel) else {
+                        chain_ok = false;
+                        break;
+                    };
+                    if !unconditionally_after_pos(texts, &depth, prev_time, p_call_start) {
+                        chain_ok = false;
+                        break;
+                    }
+                    // Also require the 1-hop prefix to have passed its own check
+                    // if it's 1-hop (unless nullified after release).
+                    let prefix_nullified_after = all_places.get(prefix).is_some_and(|occs| {
+                        occs.iter().any(|&(at, len)| {
+                            at > p_rel
+                                && unconditionally_after_pos(texts, &depth, p_rel, at)
+                                && is_chain_nullifying_store(texts, at, len)
+                        })
+                    });
+                    if prefix_nullified_after {
+                        satisfied_by_ancestor_nullify = true;
+                        break;
+                    }
+                    if prefix.steps.len() == 1 && !single_place_release.contains_key(prefix) {
+                        chain_ok = false;
+                        break;
+                    }
+                    prev_time = p_rel;
+                }
+                if !chain_ok {
+                    false
+                } else if satisfied_by_ancestor_nullify {
+                    true
+                } else {
+                    base_releases.iter().any(|&call| {
+                        unconditionally_after_pos(texts, &depth, prev_time, call)
+                            && texts.get(call + 4) == Some(&";")
+                    })
+                }
+            };
+            if !p4_nullify && !p4_cascade {
+                continue;
+            }
+            // Card W45-SR5-SOUNDNESS: check every `R(B)` and `H(B)` for the
+            // chain's first field so a callee cannot double-release or touch it.
+            let first_field = chain_place.steps[0].1.as_str();
+            let mut withheld = false;
+            for call in &base_releases {
+                let callee = texts[*call];
+                match member_effect(tokens, callee, contracts, &mut BTreeSet::new()) {
+                    None => {}
+                    Some(MemberEffect::Characterised {
+                        touched, released, ..
+                    }) => {
+                        if released.contains(first_field)
+                            && unconditionally_after_pos(texts, &depth, release, *call)
+                            && texts.get(call + 4) == Some(&";")
+                        {
+                            chain_double_releases
+                                .entry(chain_place.clone())
+                                .or_insert_with(|| callee.to_owned());
+                        }
+                        withheld |= touched.contains(first_field);
+                    }
+                    Some(MemberEffect::Unknown) => withheld = true,
+                }
+            }
+            for call in &base_borrows {
+                let callee = texts[*call];
+                match member_effect(tokens, callee, contracts, &mut BTreeSet::new()) {
+                    Some(MemberEffect::Characterised {
+                        touched, released, ..
+                    }) => {
+                        if released.contains(first_field)
+                            || (*call > release && touched.contains(first_field))
+                        {
+                            withheld = true;
+                        }
+                    }
+                    None | Some(MemberEffect::Unknown) => withheld = true,
+                }
+            }
+            if !withheld {
+                chain_places.insert(chain_place.clone());
+                if is_nonnull_guarded {
+                    chain_guarded_nonnull.insert(chain_place.clone());
                 }
             }
         }
     }
-    (admitted, guarded_nonnull, double_releases)
+    AdmissibleReleases {
+        places: admitted,
+        guarded_nonnull,
+        double_releases,
+        chain_places,
+        chain_guarded_nonnull,
+        chain_double_releases,
+    }
 }
 
 /// The brace depth of every token, 0 in the body's own block.
@@ -1358,14 +2037,14 @@ fn definition_name(tokens: &[Token], open: usize) -> Option<String> {
     is_name(name).then(|| name.clone())
 }
 
-/// `B -> F`, `B [ ... ]` or `* B`, parenthesised or not: the actuals rule 1
-/// may admit.
+/// `B -> F`, `B -> L1 -> ... -> F`, `B [ ... ]` or `* B`, parenthesised or
+/// not: the actuals rule 1 (including card W45-MEMBER-RELEASE-CHAINS) may admit.
 fn pointer_read_shape(argument: &[&str]) -> bool {
     match strip_parentheses(argument) {
         [base, "-", ">", field] => is_name(base) && is_name(field),
         ["*", base] => is_name(base),
         [base, "[", .., "]"] => is_name(base),
-        _ => false,
+        other => parse_chain_tokens(other).is_some(),
     }
 }
 
