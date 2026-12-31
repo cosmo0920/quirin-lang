@@ -740,6 +740,75 @@ def embedded_paths(executable_bytes, paths):
     return sorted(set(found))
 
 
+# Card PROVIDER-PACKAGE-PY-WRITES-EXECUTABLE-IN-PROCESS. Install a built
+# executable through a separate, single-threaded child process so the
+# packaging process never holds a write descriptor on the destination inode.
+# While a process holds one, a fork by any other thread copies it into the
+# child, which keeps it until its own `exec`; executing the installed binary
+# in that window fails with `ETXTBSY` on Linux (close-on-exec and temp+rename
+# do not close that window). Using `sys.executable -c` works on Linux, macOS,
+# and Windows without assuming external utilities like `tee` or `install`.
+_EXECUTABLE_INSTALLER_SCRIPT = (
+    "import os, shutil, sys\n"
+    "src, dst = sys.argv[1], sys.argv[2]\n"
+    "with open(src, 'rb') as fin, open(dst, 'xb') as fout:\n"
+    "    shutil.copyfileobj(fin, fout)\n"
+    "os.chmod(dst, 0o755)\n"
+)
+
+
+def install_executable(source, destination, writer=None):
+    """Install `source` to `destination` with mode `0o755` out-of-process.
+
+    The calling process never opens `destination` for writing: a short-lived
+    child process creates and writes `destination`, sets `0o755`, and exits
+    before this function returns. Fail-closed: refuses symlinked or non-regular
+    inputs/outputs, existing destinations, non-zero writer exits, byte
+    mismatches, and (on POSIX) mode mismatches.
+    """
+    source = Path(source)
+    destination = Path(destination)
+    expected = regular_bytes(source, "provider executable")
+    if destination.exists() or destination.is_symlink():
+        raise ValueError(f"destination executable already exists: {destination}")
+    command = (
+        list(writer)
+        if writer is not None
+        else [sys.executable, "-c", _EXECUTABLE_INSTALLER_SCRIPT]
+    )
+    if not command:
+        raise ValueError("no executable installer command configured")
+    try:
+        result = subprocess.run(
+            [*command, str(source), str(destination)],
+            capture_output=True,
+            text=True,
+        )
+    except OSError as error:
+        raise ValueError(
+            f"{destination}: out-of-process executable installer could not start: {error}"
+        ) from error
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip()
+        raise ValueError(
+            f"{destination}: out-of-process executable installer failed "
+            f"(exit {result.returncode}): {detail}"
+        )
+    written = regular_bytes(destination, "installed executable")
+    if written != expected:
+        raise ValueError(
+            f"{destination}: out-of-process executable installer wrote {len(written)} bytes "
+            f"that differ from {source} ({len(expected)} bytes)"
+        )
+    if os.name != "nt":
+        mode = destination.stat().st_mode & 0o7777
+        if mode != 0o755:
+            raise ValueError(
+                f"{destination}: out-of-process executable installer left mode "
+                f"{oct(mode)}, expected 0o755"
+            )
+
+
 def build(output, target, checks=True, quiet=False):
     if output.exists():
         raise ValueError(f"output already exists: {output}")
@@ -779,8 +848,7 @@ def build(output, target, checks=True, quiet=False):
         package = output / manifest["plugin_id"]
         package.mkdir()
         executable = target / "release" / template.parent.name
-        shutil.copyfile(executable, package / "provider")
-        (package / "provider").chmod(0o755)
+        install_executable(executable, package / "provider")
         shutil.copyfile(template.parent / "contracts.json", package / "contracts.json")
         shutil.copytree(template.parent / "contracts", package / "contracts")
         install_includes(package, json.loads((template.parent / "contracts.json").read_text()))
@@ -1055,8 +1123,7 @@ def checkers(target, audit_bin=None):
         if package.exists():
             shutil.rmtree(package)
         package.mkdir(parents=True)
-        shutil.copyfile(executable, package / binaries[0])
-        (package / binaries[0]).chmod(0o755)
+        install_executable(executable, package / binaries[0])
         template["package_digest"] = digest(package / binaries[0])
         (package / "verifier-plugin.json").write_text(json.dumps(template, indent=2) + "\n")
         # The installed executable's bytes are the digested ones and carry
