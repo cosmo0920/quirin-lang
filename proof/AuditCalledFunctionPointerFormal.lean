@@ -14,10 +14,11 @@
 
 
 import QCore.CalledFunctionPointerFormal
+import QCore.Vectors.CalledFunctionPointerFormalVectors
 
 /-! Audited companion to CG10-CALLED-FUNCTION-POINTER-FORMALS. -/
 
-#print axioms QCore.CalledFunctionPointerFormal.decision_vectors_hold
+#print axioms QCore.Vectors.CalledFunctionPointerFormalVectors.decide_vectors_hold
 #print axioms QCore.CalledFunctionPointerFormal.summary_withheld_for_called_fp_formal
 #print axioms QCore.CalledFunctionPointerFormal.admit_iff
 #print axioms QCore.CalledFunctionPointerFormal.volatile_refuses

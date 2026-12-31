@@ -138,7 +138,6 @@ LEGACY_UNLOCKED_GATEWAY_TESTS = frozenset({
     "atomic_weak_memory_events",
     "boolean_frame_helpers",
     "borrow_liveness_boundary",
-    "borrow_residuals_boundary",
     "borrowed_field_actuals",
     "bound_untracked_roots",
     "bounds_body_evidence",

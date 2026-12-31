@@ -982,6 +982,7 @@ import QCore.Vectors.CallInSubscriptIndexVectors
 import QCore.Vectors.CallResultUnionPathVectors
 import QCore.Vectors.CallbackBodyValidationVectors
 import QCore.Vectors.CallbackReturnOutVectors
+import QCore.Vectors.CalledFunctionPointerFormalVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.CompatibleFunctionCastVectors
 import QCore.Vectors.ConditionalReleaseVectors

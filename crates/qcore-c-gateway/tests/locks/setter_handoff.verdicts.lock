@@ -1,0 +1,331 @@
+{
+  "cases": {
+    "allocation_not_handed_off_still_leaks#01": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5229e275ef61d20adb53552106f56fafcfd6111553dee740f41b5805bf82ba5d",
+      "verdict": "Unsafe"
+    },
+    "allocation_not_handed_off_still_leaks#02": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ee468523ff8ca3326b139467cbb05ac419215c0c12cb3a2ecad1ac85c1eaf89d",
+      "verdict": "Unsafe"
+    },
+    "caller_of_setter_handoff_function_keeps_summary_withheld#01": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3887cd09882186fce3b202df0a62387407a56a086b09155238f6d3209b4cf0ac",
+      "verdict": "Safe"
+    },
+    "caller_of_setter_handoff_function_keeps_summary_withheld#02": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "call to uncontracted function `init_ctx`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "37b0ea4009f2ac41701dd54b6206f84ac7e52466b17e081bf4f857363b3c0dbd",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#01": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)",
+        "call to uncontracted function `use_ptr`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0a4fcc8491235126f4f0da8062973206e015d443809851672dc8c5c1c3b5b78e",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#02": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "call to `set_ctx` retains `p` in `ctx->buf`, whose lifetime this body does not decide against it (retention-undecided)",
+        "call to `set_ctx` retains `q` in `ctx->buf`, whose lifetime this body does not decide against it (retention-undecided)",
+        "reason standing beside a call held for a human act: with every held retention review accepted, this function still carries: call to `set_ctx` overwrites `ctx->buf`, which is not a member path of an unrebound formal this body holds no custody of (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e416847d6b2467eaa32df8c1092ee7b5bf6bba1f7128b51909d3e4ac7079f7e0",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#03": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e37c0b5878104986714598bb4831b4b436c467aa999107ade5f8f9d2f9f43478",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#04": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)",
+        "call to uncontracted function `use_ptr`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "38f09d217de3843ead60f32430e2ab022432532237f6f774d5c53258ac0562e3",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#05": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"other\" }",
+        "call to `set_ctx` retains `p` in `ctx->buf`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "956050a21e84bd30ef7f95dfa1bcfc016fd1545da4095b89c8b5f1e7eb548498",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#06": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"ctx\" }",
+        "call to `set_ctx` retains `p` in `m->buf`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6726f521bdd45efd1051c5249045aaa771ad17bccaacd858997557132d3f9b8a",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#07": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d364893a842e05f687738412cf198c4ec2f2af1ec8ae1ab398e4d0a3632fbb61",
+      "verdict": "Unsafe"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#08": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "call to `set_ctx` retains `p` in `ctx->buf`, whose lifetime this body does not decide against it (retention-undecided)",
+        "call to uncontracted function `take_ctx`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c6d679350f9d1b1bbd6fefa8e43bb3e1fd1c364ad1610dee749100c99642f8a0",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#09": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cc7b904c950bc89f6cbcfe4516af8436c9861e348b20910728ff40e54e5e5077",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#10": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b7a33021a43f1ef6078693b749566057194b7984ffe20dcac6202d259b8d62f0",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#11": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ebcb14fbcdab7cdcf869b8a7bdc9397d8776ae2c25f7ffeda86135b3c26eb86d",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#12": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d81cac32552f48d555d0cc8a4a29162453c9280580f720a18a8860da30dab939",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#13": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f9af756514adec7850a5c5673994d1ad462550306f09694d0f64f364e5826980",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#14": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "call to uncontracted function `ext_set_ctx`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3ec026968bf9e61a1ecce2996227498f4531195b849a9cc419c6812e0d4666d9",
+      "verdict": "Unknown"
+    },
+    "h1_h2_h3_and_setter_body_violations_fail_closed#15": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "call to `set_two_roots` retains `p` in `ctx->buf`, whose lifetime this body does not decide against it (retention-undecided)",
+        "call to `set_two_roots` retains `q` in `ctx->buf`, whose lifetime this body does not decide against it (retention-undecided)",
+        "reason standing beside a call held for a human act: with every held retention review accepted, this function still carries: a leak candidate, not validated: it rests on a retention review awaiting a human act"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "52d1a3b8283b350ee4b8c0bf105351db954c67c69c81a0dabcf99e4aadda1a5d",
+      "verdict": "Unknown"
+    },
+    "pure_rule70_setter_handoff_is_safe_under_mes_caller_slot#01": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "006c884ad136a462008cd62e92312d6e3d0c94a77ad27f694beaae51ea29143a",
+      "verdict": "Safe"
+    },
+    "pure_rule70_setter_handoff_is_safe_under_mes_caller_slot#02": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "345a57bd614bb106946a8c8a426c2fac7aa8e0c37301342c8ca6d64970174165",
+      "verdict": "Safe"
+    },
+    "pure_rule70_setter_handoff_is_safe_under_mes_caller_slot#03": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "94d2e5a3bfe6a7f37c98885d7da469acd8083f1269ccc74f670837582bd1cf76",
+      "verdict": "Safe"
+    },
+    "pure_rule70_setter_handoff_is_safe_under_mes_caller_slot#04": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7fadef12c293954a27745ca3dd5063d8e7916d2a4d1ae30b4a6a2d761bed106e",
+      "verdict": "Safe"
+    },
+    "pure_rule70_setter_handoff_is_safe_under_mes_caller_slot#05": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cc3c6f41491637c2bcf17fd58dbc0b4800f65e9a4682c5e7131769b0b9ed934c",
+      "verdict": "Safe"
+    },
+    "pure_rule70_setter_handoff_is_safe_under_mes_caller_slot#06": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "815c0972df97ee03f10f38c3fc185cb0fb6bc5697a82c70f33729136ced580bb",
+      "verdict": "Safe"
+    },
+    "pure_rule70_setter_handoff_is_safe_under_mes_caller_slot#07": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6e1c6057b8aae7ca462065f35e33d74d59dbd8d5f4a949f29a50ded5b854df1a",
+      "verdict": "Safe"
+    },
+    "release_after_handoff_and_stale_value_are_never_safe#01": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "`p` is released or transferred while a live holder retains it (retention-released-while-held)",
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c3b41bac3e6bb200ab86154866ee78a26dedeb6ac05eb9b63c89b4b2242acb5e",
+      "verdict": "Unknown"
+    },
+    "release_after_handoff_and_stale_value_are_never_safe#02": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "`q` is released or transferred while a live holder retains it (retention-released-while-held)",
+        "a holder retaining `a pointer this body tracks` may outlive this function's frame (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7a0238684ca7a3770eff6b504a16d9b30aaa3c2ce522d2df7e2fb8865a1ae297",
+      "verdict": "Unknown"
+    },
+    "release_after_handoff_and_stale_value_are_never_safe#03": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "call to `set_ctx` retains `p` in `ctx->buf`, whose lifetime this body does not decide against it (retention-undecided)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4e6f19d009064f77a3d8ddcc4ccd955ec68e778195917516b95e82ee9cde240e",
+      "verdict": "Unknown"
+    },
+    "setter_handed_null_stays_rule70_safe_without_handoff_premise#01": {
+      "contracts": "setter_handoff",
+      "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b421570c38fc9e03d33d5e7a2687e4b07100d485587af944c6f7a09113b3b6d8",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "setter_handoff"
+}

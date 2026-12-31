@@ -1,0 +1,207 @@
+{
+  "cases": {
+    "local_leak_alongside_called_fp_formal_is_detected_as_unsafe#01": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "Leak { acquisition_line: 5 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "30c8445688f17c8231809d37ebad621d8f9a428571fc1c1215703161704a062a",
+      "verdict": "Unsafe"
+    },
+    "null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe#01": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dbe8ac95900d9fc6d28d7f31a3a8eed6462686c2b1a396284152e55fe9363549",
+      "verdict": "Safe"
+    },
+    "null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe#02": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aaa98c9d8a58086d3a1661a0762775d97b7cafb091001b29507a216ca04ecb2d",
+      "verdict": "Safe"
+    },
+    "null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe#03": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2e5685e277a52a18c113379a26810aa2eb7c9a7ea845576425399cf9099a8e0c",
+      "verdict": "Safe"
+    },
+    "null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe#04": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0d4edaee013c8d5ecaf73ea76b14e3a32ff65270b8ae6a7bcbe799d631e4f06c",
+      "verdict": "Safe"
+    },
+    "null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe#05": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fc8cd549a4768271e654f2e1ec7ec5c5207d663fe4cf3bff6e1c1683cf44a324",
+      "verdict": "Safe"
+    },
+    "null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe#06": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e14f4aba777b62583178d231600474dee041e9b9d01baa61281d5927aa2e5789",
+      "verdict": "Safe"
+    },
+    "null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe#07": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6b79e355fbb79a119db0056bc31899eabba802b8f97c0c1c66ff502bd0f5a5a3",
+      "verdict": "Safe"
+    },
+    "plain_summary_publication_stays_withheld_for_called_fp_formal_body#01": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "call to uncontracted function `apply`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "15fb35f792b60018b38395ef923466683027494b694d328314fbb34fa5152051",
+      "verdict": "Unknown"
+    },
+    "rebound_and_volatile_fp_formals_stay_unknown#01": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cb\" }",
+        "UnknownAlias { variable: \"fallback_cb\" }",
+        "call through rebound function-pointer formal `cb`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c005be2a9d2e2b80a4878ab70aacf7879517c7467d446d52d722c3389fef29a5",
+      "verdict": "Unknown"
+    },
+    "rebound_and_volatile_fp_formals_stay_unknown#02": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "call through volatile function-pointer formal `cb`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "35c65aa76b911e4c9ddb0d767ea0c69e1b23260240231e305de954c6e2ae51fc",
+      "verdict": "Unknown"
+    },
+    "tracked_allocation_passed_to_unknown_callback_stays_unknown#01": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "tracked pointer `p` passed to unknown callback formal `cb`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7008d713c1dd3f6e29076a077ea5e38a129f95d49b3b9aa4bc98fbe95bbe7002",
+      "verdict": "Unknown"
+    },
+    "tracked_allocation_passed_to_unknown_callback_stays_unknown#02": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "Leak { acquisition_line: 5 }",
+        "tracked pointer `p` passed to unknown callback formal `cb`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dbe3c2a9da8f711d786987d90be81669527b398babc99ae5b257156b28d63c30",
+      "verdict": "Unsafe"
+    },
+    "tracked_allocation_passed_to_unknown_callback_stays_unknown#03": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "callback invocation through `cb` has unmodeled argument expression",
+        "nullable resource `p` used by a non-null contract"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "59acc9fcc20389059745049b69957a4eb0c673423ef82ddc32cdf9ebe40626db",
+      "verdict": "Unknown"
+    },
+    "tracked_allocation_passed_to_unknown_callback_stays_unknown#04": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "Leak { acquisition_line: 5 }",
+        "tracked pointer `p` passed to unknown callback formal `q_free`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "50ab5c0ca6cace70e50c97ec08950f71ec70a5f6763a981680fc41a75b4f5b47",
+      "verdict": "Unsafe"
+    },
+    "unguarded_nullable_fp_formal_stays_unknown#01": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "call through unguarded nullable function-pointer formal `cb`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b3fbb947e9d2d08e18083782eda25e26f4800a194a92b955d5f2fbf8d51e5057",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_fp_formal_stays_unknown#02": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "call through unguarded nullable function-pointer formal `cb`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "661124492032dda21b84845eb2819daf27ade4f5abfa1eef8889eea6fc327235",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_fp_formal_stays_unknown#03": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "call through unguarded nullable function-pointer formal `cb`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "51acdb8196acb00d1fa8f9e52768cfb7094f6228e469ccb276b68ebe6bb82a7e",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_fp_formal_stays_unknown#04": {
+      "contracts": "called_function_pointer_formal",
+      "contracts_sha256": "3a81b9c6a76ddd2103884891a9304b255d57fc8ff28d50e7b4a3d5ae526af7e7",
+      "diagnostics": [
+        "call through unguarded nullable function-pointer formal `cb`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "72fd57163b684aae76322a3647a5f13c5464c52fbee7bae8cd870d97edd535ef",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "called_function_pointer_formal"
+}

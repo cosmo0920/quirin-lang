@@ -25,6 +25,9 @@
 //! `mes_caller_slot`, which the row lists; every `Safe` certificate is
 //! rechecked.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -102,11 +105,23 @@ fn row(body: &str, function: &str) -> LegacyFunctionSummary {
         } => summary,
         other => panic!("no projection for `{function}`: {other:?}"),
     };
-    summary
+    let row = summary
         .functions
         .get(function)
         .cloned()
-        .unwrap_or_else(|| panic!("`{function}` not analysed: {summary:?}"))
+        .unwrap_or_else(|| panic!("`{function}` not analysed: {summary:?}"));
+    verdict_lock::record_running_case(
+        &format!("// function: {function}\n{source}"),
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| match &diagnostic.kind {
+                LegacyDiagnosticKind::Unsupported { description } => description.clone(),
+                other => format!("{other:?}"),
+            })
+            .collect(),
+    );
+    row
 }
 
 // ---------------------------------------------------------------------------
@@ -276,4 +291,50 @@ fn caller_of_setter_handoff_function_keeps_summary_withheld() {
         AnalysisStatus::Unknown,
         "summary must stay withheld from caller: {caller_row:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/setter_handoff.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "setter_handoff",
+        "subject",
+        "setter_handoff",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "descriptor_generic.qv",
+            include_str!("fixtures/contracts/descriptor_generic.qv"),
+        )]),
+        &[
+            (
+                "pure_rule70_setter_handoff_is_safe_under_mes_caller_slot",
+                pure_rule70_setter_handoff_is_safe_under_mes_caller_slot as fn(),
+            ),
+            (
+                "setter_handed_null_stays_rule70_safe_without_handoff_premise",
+                setter_handed_null_stays_rule70_safe_without_handoff_premise as fn(),
+            ),
+            (
+                "allocation_not_handed_off_still_leaks",
+                allocation_not_handed_off_still_leaks as fn(),
+            ),
+            (
+                "release_after_handoff_and_stale_value_are_never_safe",
+                release_after_handoff_and_stale_value_are_never_safe as fn(),
+            ),
+            (
+                "h1_h2_h3_and_setter_body_violations_fail_closed",
+                h1_h2_h3_and_setter_body_violations_fail_closed as fn(),
+            ),
+            (
+                "caller_of_setter_handoff_function_keeps_summary_withheld",
+                caller_of_setter_handoff_function_keeps_summary_withheld as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/setter_handoff.verdicts.lock"));
 }

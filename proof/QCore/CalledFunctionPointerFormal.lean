@@ -72,22 +72,6 @@ def decide
 def summaryPublicationAllowed (hasCalledFpFormal : Bool) : Bool :=
   !hasCalledFpFormal
 
-/-- Bound 1-to-1 to Rust's `DECISION_VECTORS`. -/
-def decisionVectors : List (Bool × Bool × Bool × Bool × Bool × Bool × CallDecision) :=
-  [ (false, false, false, true,  false, false, .admit),
-    (false, true,  false, true,  false, false, .refuseVolatile),
-    (true,  true,  false, true,  false, false, .refuseVolatile),
-    (true,  false, false, true,  false, false, .refuseRebound),
-    (false, false, true,  true,  false, false, .refuseUnmodeledArgument),
-    (false, false, false, false, false, false, .refuseUnguardedNull),
-    (false, false, false, true,  true,  false, .refuseTrackedArgument),
-    (false, false, false, true,  false, true,  .refuseTrackedDestination) ]
-
-theorem decision_vectors_hold :
-    decisionVectors.all (fun (r, v, u, g, ta, td, expected) =>
-      decide r v u g ta td == expected) = true := by
-  decide
-
 theorem summary_withheld_for_called_fp_formal :
     summaryPublicationAllowed true = false := rfl
 

@@ -243,6 +243,7 @@ fn instruction(instruction: &LegacyInstruction) -> String {
             }
             text
         }
+        LegacyInstruction::CallbackFormalCall { .. } => "CallbackFormalCall".to_owned(),
         LegacyInstruction::BranchOnNull {
             source,
             true_is_null,

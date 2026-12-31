@@ -33,6 +33,9 @@
 //! is `Safe` for a synthetic declared custody projection over trusted test
 //! assumptions; nothing here promotes any raw unit.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -85,7 +88,7 @@ fn contracts() -> qcore_c_gateway::legacy_c::ResourceContracts {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS} {body}");
-    analyze_unrestricted_c11(
+    let result = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
@@ -93,7 +96,10 @@ fn analyze(body: &str) -> UnrestrictedLegacyResult {
         "w",
         &contracts(),
     )
-    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    let w = entry(program(&result));
+    verdict_lock::record_running_case(&source, &format!("{:?}", w.status), vector(w));
+    result
 }
 
 fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
@@ -625,4 +631,120 @@ fn a_null_out_actual_is_refused_on_its_own_terms() {
         AnalysisStatus::Unknown,
         &["unsupported"],
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/borrow_residuals_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "borrow_residuals_boundary",
+        "w",
+        "borrow_residuals_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("borrow_residuals.qcore", CONTRACTS),
+            ("raw_free.qcore", RAW_FREE),
+        ]),
+        &[
+            (
+                "a_call_that_releases_what_it_borrows_no_longer_certifies",
+                a_call_that_releases_what_it_borrows_no_longer_certifies as fn(),
+            ),
+            (
+                "the_mirror_parameter_order_answers_the_same_way",
+                the_mirror_parameter_order_answers_the_same_way as fn(),
+            ),
+            (
+                "two_names_settled_to_one_identity_are_refused",
+                two_names_settled_to_one_identity_are_refused as fn(),
+            ),
+            (
+                "a_later_borrow_of_the_retired_identity_is_still_refused",
+                a_later_borrow_of_the_retired_identity_is_still_refused as fn(),
+            ),
+            (
+                "a_bound_read_a_call_releases_and_borrows_is_refused",
+                a_bound_read_a_call_releases_and_borrows_is_refused as fn(),
+            ),
+            (
+                "a_bound_read_in_the_mirror_order_is_refused",
+                a_bound_read_in_the_mirror_order_is_refused as fn(),
+            ),
+            (
+                "a_bound_read_of_a_released_child_keeps_o04_s_refusal",
+                a_bound_read_of_a_released_child_keeps_o04_s_refusal as fn(),
+            ),
+            (
+                "a_bound_read_through_a_released_owner_keeps_its_whole_answer",
+                a_bound_read_through_a_released_owner_keeps_its_whole_answer as fn(),
+            ),
+            (
+                "a_member_address_through_a_released_owner_keeps_o04_s_refusal",
+                a_member_address_through_a_released_owner_keeps_o04_s_refusal as fn(),
+            ),
+            (
+                "a_member_address_through_a_live_owner_is_admitted",
+                a_member_address_through_a_live_owner_is_admitted as fn(),
+            ),
+            (
+                "an_untracked_base_field_read_is_untouched",
+                an_untracked_base_field_read_is_untouched as fn(),
+            ),
+            (
+                "an_unadmitted_member_access_is_refused_before_the_call",
+                an_unadmitted_member_access_is_refused_before_the_call as fn(),
+            ),
+            (
+                "a_scalar_at_the_borrowed_position_is_untouched",
+                a_scalar_at_the_borrowed_position_is_untouched as fn(),
+            ),
+            (
+                "a_consumed_and_borrowed_pair_is_not_a_destruction",
+                a_consumed_and_borrowed_pair_is_not_a_destruction as fn(),
+            ),
+            (
+                "distinct_identities_at_the_two_positions_are_admitted",
+                distinct_identities_at_the_two_positions_are_admitted as fn(),
+            ),
+            (
+                "a_may_alias_pair_keeps_exactly_its_existing_answer",
+                a_may_alias_pair_keeps_exactly_its_existing_answer as fn(),
+            ),
+            (
+                "an_out_slot_over_a_released_binding_is_re_acquisition",
+                an_out_slot_over_a_released_binding_is_re_acquisition as fn(),
+            ),
+            (
+                "the_identity_an_out_slot_produced_is_borrowable",
+                the_identity_an_out_slot_produced_is_borrowable as fn(),
+            ),
+            (
+                "an_out_slot_over_a_live_binding_is_the_existing_leak",
+                an_out_slot_over_a_live_binding_is_the_existing_leak as fn(),
+            ),
+            (
+                "a_member_address_out_actual_needs_a_live_checked_owner",
+                a_member_address_out_actual_needs_a_live_checked_owner as fn(),
+            ),
+            (
+                "a_dead_borrow_beside_an_out_slot_keeps_its_refusal",
+                a_dead_borrow_beside_an_out_slot_keeps_its_refusal as fn(),
+            ),
+            (
+                "a_forwarded_out_formal_is_untouched",
+                a_forwarded_out_formal_is_untouched as fn(),
+            ),
+            (
+                "a_null_out_actual_is_refused_on_its_own_terms",
+                a_null_out_actual_is_refused_on_its_own_terms as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/borrow_residuals_boundary.verdicts.lock"
+    ));
 }

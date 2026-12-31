@@ -1,0 +1,145 @@
+{
+  "lean_audit": "AuditCalledFunctionPointerFormal.lean",
+  "lean_module": "QCore.CalledFunctionPointerFormal",
+  "module": "called_function_pointer_formal",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "rebound"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "volatile"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "unmodeled_arg"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "guarded_nonnull"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "tracked_arg"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "tracked_dest"
+        }
+      ],
+      "lean_fn": "decide",
+      "lean_output_type": "CallDecision",
+      "name": "decide",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admit",
+          "id": "all_discharged",
+          "input": {
+            "guarded_nonnull": true,
+            "rebound": false,
+            "tracked_arg": false,
+            "tracked_dest": false,
+            "unmodeled_arg": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": "refuseVolatile",
+          "id": "volatile",
+          "input": {
+            "guarded_nonnull": true,
+            "rebound": false,
+            "tracked_arg": false,
+            "tracked_dest": false,
+            "unmodeled_arg": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": "refuseVolatile",
+          "id": "volatile_before_rebound",
+          "input": {
+            "guarded_nonnull": true,
+            "rebound": true,
+            "tracked_arg": false,
+            "tracked_dest": false,
+            "unmodeled_arg": false,
+            "volatile": true
+          }
+        },
+        {
+          "expected": "refuseRebound",
+          "id": "rebound",
+          "input": {
+            "guarded_nonnull": true,
+            "rebound": true,
+            "tracked_arg": false,
+            "tracked_dest": false,
+            "unmodeled_arg": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": "refuseUnmodeledArgument",
+          "id": "unmodeled_argument",
+          "input": {
+            "guarded_nonnull": true,
+            "rebound": false,
+            "tracked_arg": false,
+            "tracked_dest": false,
+            "unmodeled_arg": true,
+            "volatile": false
+          }
+        },
+        {
+          "expected": "refuseUnguardedNull",
+          "id": "unguarded_null",
+          "input": {
+            "guarded_nonnull": false,
+            "rebound": false,
+            "tracked_arg": false,
+            "tracked_dest": false,
+            "unmodeled_arg": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": "refuseTrackedArgument",
+          "id": "tracked_argument",
+          "input": {
+            "guarded_nonnull": true,
+            "rebound": false,
+            "tracked_arg": true,
+            "tracked_dest": false,
+            "unmodeled_arg": false,
+            "volatile": false
+          }
+        },
+        {
+          "expected": "refuseTrackedDestination",
+          "id": "tracked_destination",
+          "input": {
+            "guarded_nonnull": true,
+            "rebound": false,
+            "tracked_arg": false,
+            "tracked_dest": true,
+            "unmodeled_arg": false,
+            "volatile": false
+          }
+        }
+      ]
+    }
+  ]
+}

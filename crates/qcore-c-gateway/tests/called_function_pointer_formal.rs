@@ -18,6 +18,9 @@
 //!
 //! Every fixture is target-portable C (LLP64-safe: no `long`, no host header).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -76,6 +79,18 @@ fn run_function(source: &str, function: &str) -> (AnalysisStatus, Vec<String>) {
     let result = summary
         .and_then(|summary| summary.functions.get(function))
         .unwrap_or_else(|| panic!("`{function}` projected: {outcome:?}"));
+    verdict_lock::record_running_case(
+        &format!("// function: {function}\n{text}"),
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| match &diagnostic.kind {
+                LegacyDiagnosticKind::Unsupported { description } => description.clone(),
+                other => format!("{other:?}"),
+            })
+            .collect(),
+    );
     (
         result.status,
         result
@@ -269,4 +284,52 @@ fn plain_summary_publication_stays_withheld_for_called_fp_formal_body() {
          void subject(void) { void *t = q_alloc(); apply(t, my_free); q_free(t); }",
         "call to uncontracted function `apply`",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/called_function_pointer_formal.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "called_function_pointer_formal",
+        "subject",
+        "called_function_pointer_formal",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "q_base.qv",
+            include_str!("fixtures/contracts/q_base.qv"),
+        )]),
+        &[
+            (
+                "null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe",
+                null_guarded_direct_and_dereferenced_fp_formal_calls_are_safe as fn(),
+            ),
+            (
+                "local_leak_alongside_called_fp_formal_is_detected_as_unsafe",
+                local_leak_alongside_called_fp_formal_is_detected_as_unsafe as fn(),
+            ),
+            (
+                "unguarded_nullable_fp_formal_stays_unknown",
+                unguarded_nullable_fp_formal_stays_unknown as fn(),
+            ),
+            (
+                "rebound_and_volatile_fp_formals_stay_unknown",
+                rebound_and_volatile_fp_formals_stay_unknown as fn(),
+            ),
+            (
+                "tracked_allocation_passed_to_unknown_callback_stays_unknown",
+                tracked_allocation_passed_to_unknown_callback_stays_unknown as fn(),
+            ),
+            (
+                "plain_summary_publication_stays_withheld_for_called_fp_formal_body",
+                plain_summary_publication_stays_withheld_for_called_fp_formal_body as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/called_function_pointer_formal.verdicts.lock"
+    ));
 }

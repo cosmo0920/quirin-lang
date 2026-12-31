@@ -15,8 +15,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    CallDecision, DECISION_VECTORS, ParsedCallbackCall, called_as_formal_in, decide,
-    decide_at_transfer, extract, parse_return, parse_statement, summary_publication_allowed,
+    CallDecision, ParsedCallbackCall, called_as_formal_in, decide, decide_at_transfer, extract,
+    parse_return, parse_statement, summary_publication_allowed,
 };
 use crate::legacy_c::{AbstractPointer, Token};
 
@@ -37,95 +37,35 @@ fn words(src: &str) -> Vec<&str> {
 
 #[test]
 fn decision_vectors_hold() {
-    for &(rebound, volatile, unmodeled_arg, guarded_nonnull, tracked_arg, tracked_dest, expected) in
-        DECISION_VECTORS
-    {
-        assert_eq!(
-            decide(
-                rebound,
-                volatile,
-                unmodeled_arg,
-                guarded_nonnull,
-                tracked_arg,
-                tracked_dest
-            ),
-            expected,
-            "rebound={rebound} volatile={volatile} unmodeled={unmodeled_arg} \
-             guarded={guarded_nonnull} tracked_arg={tracked_arg} tracked_dest={tracked_dest}"
-        );
-    }
-}
-
-/// Bound 1-to-1 to `QCore.CalledFunctionPointerFormal.decisionVectors`.
-#[test]
-fn lean_vectors_match_the_rust_table() {
-    let lean: &[(bool, bool, bool, bool, bool, bool, CallDecision)] = &[
-        (false, false, false, true, false, false, CallDecision::Admit),
-        (
-            false,
-            true,
-            false,
-            true,
-            false,
-            false,
-            CallDecision::RefuseVolatile,
-        ),
-        (
-            true,
-            true,
-            false,
-            true,
-            false,
-            false,
-            CallDecision::RefuseVolatile,
-        ),
-        (
-            true,
-            false,
-            false,
-            true,
-            false,
-            false,
-            CallDecision::RefuseRebound,
-        ),
-        (
-            false,
-            false,
-            true,
-            true,
-            false,
-            false,
-            CallDecision::RefuseUnmodeledArgument,
-        ),
-        (
-            false,
-            false,
-            false,
-            false,
-            false,
-            false,
-            CallDecision::RefuseUnguardedNull,
-        ),
-        (
-            false,
-            false,
-            false,
-            true,
-            true,
-            false,
-            CallDecision::RefuseTrackedArgument,
-        ),
-        (
-            false,
-            false,
-            false,
-            true,
-            false,
-            true,
-            CallDecision::RefuseTrackedDestination,
-        ),
-    ];
-    assert_eq!(lean, DECISION_VECTORS);
+    let vectors = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/called_function_pointer_formal.vectors.json"
+    ));
+    let mut harness = vectors.harness();
+    let rows = harness.assert_table(
+        "decide",
+        |row| {
+            match decide(
+                row.bool("rebound"),
+                row.bool("volatile"),
+                row.bool("unmodeled_arg"),
+                row.bool("guarded_nonnull"),
+                row.bool("tracked_arg"),
+                row.bool("tracked_dest"),
+            ) {
+                CallDecision::Admit => "admit",
+                CallDecision::RefuseRebound => "refuseRebound",
+                CallDecision::RefuseVolatile => "refuseVolatile",
+                CallDecision::RefuseUnguardedNull => "refuseUnguardedNull",
+                CallDecision::RefuseTrackedArgument => "refuseTrackedArgument",
+                CallDecision::RefuseTrackedDestination => "refuseTrackedDestination",
+                CallDecision::RefuseUnmodeledArgument => "refuseUnmodeledArgument",
+            }
+            .to_owned()
+        },
+        |row| row.expected_str().to_owned(),
+    );
+    assert_eq!(rows.len(), 8);
+    harness.finish();
 }
 
 #[test]

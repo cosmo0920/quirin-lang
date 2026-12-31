@@ -1,0 +1,300 @@
+{
+  "cases": {
+    "a_bound_read_a_call_releases_and_borrows_is_refused#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:b->item"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9d50e4670c8303489d13b2b8d15fea8402e195dcc1058ca9044c1dbd9b1c44ca",
+      "verdict": "Unknown"
+    },
+    "a_bound_read_in_the_mirror_order_is_refused#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:b->item"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7b8a1b9d18f351f06af53430aa39815c961d9a40d110a3ac4bf703e55f206786",
+      "verdict": "Unknown"
+    },
+    "a_bound_read_of_a_released_child_keeps_o04_s_refusal#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:b",
+        "unknown_alias:b->item/b->item"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e7d3a9f5529b31ed3ac5b4395c0930a291e2e44eeef314e53a987ba17eb36162",
+      "verdict": "Unknown"
+    },
+    "a_bound_read_through_a_released_owner_keeps_its_whole_answer#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:b",
+        "unsupported"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0e9f2a44e58e35b08fb00bbbd51cc47ee941ba5e6e24b79e9acb545d51e7aac8",
+      "verdict": "Unknown"
+    },
+    "a_bound_read_through_a_released_owner_keeps_its_whole_answer#02": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "leak",
+        "unknown_alias:b"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "daf222f338eb8501fe70fe1f769acb3f7474709c38715452090742bde584e1a0",
+      "verdict": "Unsafe"
+    },
+    "a_call_that_releases_what_it_borrows_no_longer_certifies#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:one"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "82638bec757059643f7d0a77c0a822c5aacdda7598d89fe711a6cc217b11cd3d",
+      "verdict": "Unknown"
+    },
+    "a_consumed_and_borrowed_pair_is_not_a_destruction#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0b387d313c3aa90ff3845eac65fcfd35097375a651446b921d31f404baa965b8",
+      "verdict": "Safe"
+    },
+    "a_dead_borrow_beside_an_out_slot_keeps_its_refusal#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:one"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d8632783a0c44fd7387bbcb7c6a8cee93a9e3b963471bb7c503087ab09d74b54",
+      "verdict": "Unknown"
+    },
+    "a_forwarded_out_formal_is_untouched#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "97fc33cff2c3097372abe4f8eb639d28a52b7646cc4da14d98dcfb3f74227b26",
+      "verdict": "Safe"
+    },
+    "a_later_borrow_of_the_retired_identity_is_still_refused#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:one"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "219c2fb99c4c5da449a872cfce8d0cdfe0e317c52a4220e6b067cc6637eee935",
+      "verdict": "Unknown"
+    },
+    "a_may_alias_pair_keeps_exactly_its_existing_answer#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bf742d8ed77362f813af83aab0309ef078800d2732ff41eb5d3c29452c1e7910",
+      "verdict": "Safe"
+    },
+    "a_member_address_out_actual_needs_a_live_checked_owner#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "22b9584d475701084e3a2f51d882f060f09a561fdefc095fa498023798f2aa65",
+      "verdict": "Safe"
+    },
+    "a_member_address_out_actual_needs_a_live_checked_owner#02": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unsupported"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fac01fc901f8b50bbccdc1b42f12ce1c9f9eec74e690ed826f329b5c73788b02",
+      "verdict": "Unknown"
+    },
+    "a_member_address_out_actual_needs_a_live_checked_owner#03": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:b",
+        "unsupported"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1d2423fbd369e2da8047de6504a58a335ef8ce97403f7e5a110ce85fd2dc60ff",
+      "verdict": "Unknown"
+    },
+    "a_member_address_out_actual_needs_a_live_checked_owner#04": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:b",
+        "unsupported"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2f478452b4c10d5f5d571fe1362f5d926e90651ad1b94f41c72aa8a51199da61",
+      "verdict": "Unknown"
+    },
+    "a_member_address_out_actual_needs_a_live_checked_owner#05": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e16e1d43c323a5e3f4e5a4532ec31b012c227bc41c3bd479651e36bb83a93ce6",
+      "verdict": "Unsafe"
+    },
+    "a_member_address_through_a_live_owner_is_admitted#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cc78e5125e77350799804df2f651e85329b477fe21df04fb213269616e50ef4d",
+      "verdict": "Safe"
+    },
+    "a_member_address_through_a_released_owner_keeps_o04_s_refusal#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:b"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "65b5d8d936b12439e9c6a87ee97628018291c10b71332c91f97798312929d194",
+      "verdict": "Unknown"
+    },
+    "a_null_out_actual_is_refused_on_its_own_terms#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unsupported"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e4df2b931bd73691e58909653dd82304fe7dd9b3b77876821c221a35a8ef56f0",
+      "verdict": "Unknown"
+    },
+    "a_scalar_at_the_borrowed_position_is_untouched#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "178a55f6eb95521cdff4f495e862939583bd7e9146c3b682bbd37ce62be37bd0",
+      "verdict": "Safe"
+    },
+    "an_out_slot_over_a_live_binding_is_the_existing_leak#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "92e30c4412b4c3edd49fc493c41f813a4a5497e5859a043b12c64230280c3c3c",
+      "verdict": "Unsafe"
+    },
+    "an_out_slot_over_a_released_binding_is_re_acquisition#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "418dc7594dd7f0eb46bb1785133516d180e20c57788017a3ab079eb7ad95550f",
+      "verdict": "Safe"
+    },
+    "an_unadmitted_member_access_is_refused_before_the_call#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:one",
+        "unknown_alias:one->next/one"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2ddc60901c38d12184d5c7b7fb59392b608d44ab23a7cbe16898935090c0f9c3",
+      "verdict": "Unknown"
+    },
+    "an_untracked_base_field_read_is_untouched#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5295d2ae33d82d5a2998ea3b85de24e7c500fde8c8e4188f0740e99d6193609a",
+      "verdict": "Safe"
+    },
+    "distinct_identities_at_the_two_positions_are_admitted#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "136d09e19be2247c11dc857d638bf1987ec52fdccc25da8e837b3674b52da573",
+      "verdict": "Safe"
+    },
+    "the_identity_an_out_slot_produced_is_borrowable#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "24b2f53843a9538eee8e06001631611af062a92488076edb6f114a16d6a532b4",
+      "verdict": "Safe"
+    },
+    "the_mirror_parameter_order_answers_the_same_way#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:one"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "53f34881c98292feca123d4a2b6334cb77f410c885df96dbdeb0c9bfc28ae976",
+      "verdict": "Unknown"
+    },
+    "two_names_settled_to_one_identity_are_refused#01": {
+      "contracts": "borrow_residuals_boundary",
+      "contracts_sha256": "7541709a4df4d5a8029483fa8d7b0d40e5b33bdf288c4eb0102c045a2c506e90",
+      "diagnostics": [
+        "unknown_alias:two"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "128b6914852deafef684d59086f78702b500588a996bfac120f90bfbf7955a5f",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "borrow_residuals_boundary"
+}
