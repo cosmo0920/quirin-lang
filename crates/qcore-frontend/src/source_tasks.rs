@@ -161,22 +161,32 @@ struct ParsedEffects {
     /// unsupported effect it has always been, refused at `Q020`.
     mutates: bool,
     errors: BTreeSet<String>,
-    /// Card T06. The declared subset of `errors` whose variants carry exactly
-    /// one `own<Buffer>`. It is derived from the error type declaration, never
-    /// from a use site, so one tag cannot carry a payload in one function and
-    /// not in another.
-    error_payloads: BTreeSet<String>,
+    /// Card T06 / `W48-QR-TYPES-ERROR-PAYLOAD`. The declared subset of `errors`
+    /// whose variants carry exactly one `own<Buffer<T>>`, mapped to its payload
+    /// type (`FixedType::I32` for plain `own<Buffer>`). It is derived from the
+    /// error type declaration, never from a use site, so one tag cannot carry a
+    /// payload in one function and not in another.
+    error_payloads: BTreeMap<String, FixedType>,
     /// Card `W48-QR-FLOATING-POINT`: `partial_eq`/`partial_ord`, the
     /// permission a float comparison of this function's own body needs.
     comparisons: qcore_core::scalar_types::FloatEffects,
 }
 
+impl ParsedEffects {
+    /// The single payload type carried by this function's error row, if its
+    /// error variants carry owned Buffers. Row uniformity is enforced when the
+    /// signature is parsed.
+    fn error_payload_type(&self) -> Option<FixedType> {
+        self.error_payloads.values().next().copied()
+    }
+}
+
 /// A declared nominal error type: its complete variant set and the subset that
-/// carries one owned Buffer.
+/// carries one owned `Buffer<T>`, mapped to its payload type.
 #[derive(Clone, Debug, Default)]
 struct ErrorType {
     variants: BTreeSet<String>,
-    payloads: BTreeSet<String>,
+    payloads: BTreeMap<String, FixedType>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -382,7 +392,7 @@ fn error_declarations(
         variants: BTreeSet::from([tag.to_owned()]),
         // Both are raised by the runtime after a failure that acquired
         // nothing, so neither can ever hold a payload.
-        payloads: BTreeSet::new(),
+        payloads: BTreeMap::new(),
     };
     let mut errors = BTreeMap::from([
         ("AllocError".to_owned(), builtin("AllocError")),
@@ -396,7 +406,7 @@ fn error_declarations(
                     .iter()
                     .map(|error| error.to_string())
                     .collect(),
-                payloads: BTreeSet::new(),
+                payloads: BTreeMap::new(),
             },
         ),
     ]);
@@ -428,47 +438,36 @@ fn error_declarations(
                 return Err(bad());
             };
             let tag = format!("{}::{variant}", declaration.value.name);
-            // `V;` is payload-free; `V(own<Buffer>);` carries exactly one owned
-            // Buffer. Nothing else is admitted, so a scalar, a borrow, several
-            // fields and an empty list each reject rather than degrade.
-            // Card `W48-QR-SCALAR-TYPES-R6`: a typed payload in an error
-            // variant (`V(own<Buffer<T>>);`) is refused by name — the error
-            // payload stays the `i32` Buffer (`W48-QR-TYPES-ERROR-PAYLOAD`).
-            if symbol(inner.get(cursor + 1), Symbol::LeftParen)
-                && inner.len() > cursor + 10
-                && matches!(
-                    scalar(&inner[cursor + 2..cursor + 9]),
-                    Some(Scalar::OwnedBuffer(ty)) if ty != FixedType::I32
-                )
-                && symbol(inner.get(cursor + 9), Symbol::RightParen)
-            {
-                return Err(failure(
-                    declaration.span,
-                    SemanticPass::TypedErrors,
-                    "an error variant's payload is `own<Buffer>`, the i32 payload; a typed \
-                     payload `own<Buffer<T>>` in an error is not admitted \
-                     (W48-QR-TYPES-ERROR-PAYLOAD)",
-                ));
-            }
+            // `V;` is payload-free; `V(own<Buffer>);` and `V(own<Buffer<T>>);`
+            // (card `W48-QR-TYPES-ERROR-PAYLOAD`, for every §G02t scalar type
+            // `T`) carry exactly one owned Buffer. Nothing else is admitted, so
+            // a scalar, a borrow, several fields and an empty list each reject
+            // rather than degrade.
             let payload = if symbol(inner.get(cursor + 1), Symbol::Semicolon) {
                 cursor += 2;
-                false
-            } else if symbol(inner.get(cursor + 1), Symbol::LeftParen)
-                && inner.len() > cursor + 7
-                && scalar(&inner[cursor + 2..cursor + 6]) == Some(Scalar::OWNED_BUFFER)
-                && symbol(inner.get(cursor + 6), Symbol::RightParen)
-                && symbol(inner.get(cursor + 7), Symbol::Semicolon)
-            {
-                cursor += 8;
-                true
+                None
+            } else if symbol(inner.get(cursor + 1), Symbol::LeftParen) {
+                let Some(close) =
+                    matching(inner, cursor + 1, Symbol::LeftParen, Symbol::RightParen)
+                else {
+                    return Err(bad());
+                };
+                if !symbol(inner.get(close + 1), Symbol::Semicolon) {
+                    return Err(bad());
+                }
+                let Some(Scalar::OwnedBuffer(ty)) = scalar(&inner[cursor + 2..close]) else {
+                    return Err(bad());
+                };
+                cursor = close + 2;
+                Some(ty)
             } else {
                 return Err(bad());
             };
             if !declared.variants.insert(tag.clone()) {
                 return Err(bad());
             }
-            if payload {
-                declared.payloads.insert(tag);
+            if let Some(ty) = payload {
+                declared.payloads.insert(tag, ty);
             }
         }
         if declared.variants.is_empty()
@@ -834,7 +833,7 @@ fn result_and_effects(
                     effects.errors.extend(declared.variants.iter().cloned());
                     effects
                         .error_payloads
-                        .extend(declared.payloads.iter().cloned());
+                        .extend(declared.payloads.iter().map(|(k, v)| (k.clone(), *v)));
                     key = format!("throws<{error}>");
                     cursor += 4;
                 }
@@ -861,12 +860,29 @@ fn result_and_effects(
     // row would make the payload's presence depend on which variant occurred,
     // which this profile does not represent. It is a refusal, not a silent
     // widening: the core would still reject the take on the payload-free path.
-    if !effects.error_payloads.is_empty() && effects.error_payloads != effects.errors {
-        return Err(failure(
-            declaration.span,
-            SemanticPass::TypedErrors,
-            "a declared error row must carry an owned payload on every variant or on none",
-        ));
+    if !effects.error_payloads.is_empty() {
+        if effects.error_payloads.len() != effects.errors.len()
+            || !effects
+                .error_payloads
+                .keys()
+                .all(|tag| effects.errors.contains(tag))
+        {
+            return Err(failure(
+                declaration.span,
+                SemanticPass::TypedErrors,
+                "a declared error row must carry an owned payload on every variant or on none",
+            ));
+        }
+        let mut payload_types = effects.error_payloads.values().copied();
+        if let Some(first) = payload_types.next()
+            && payload_types.any(|ty| ty != first)
+        {
+            return Err(failure(
+                declaration.span,
+                SemanticPass::TypedErrors,
+                "a declared error row must carry one Buffer payload type across every variant",
+            ));
+        }
     }
     Ok((result, effects))
 }
@@ -1265,18 +1281,19 @@ enum ValueType {
         /// result, unpacked into leaf slots where it is taken.
         value: Shape,
         errors: BTreeSet<String>,
-        /// True when some variant this Result can carry declares an owned
-        /// Buffer payload. Such a Result cannot be propagated with `?`: its
-        /// payload has to be taken on an explicit error arm.
-        error_payload: bool,
+        /// The payload type when every variant this Result can carry declares
+        /// an owned `Buffer<T>` payload. Such a Result cannot be propagated
+        /// with `?`: its payload has to be taken on an explicit error arm.
+        error_payload: Option<FixedType>,
     },
     Scope,
     KnownError(String),
     Error {
         errors: BTreeSet<String>,
-        /// True until `qcore_error_payload` takes the Buffer out. While it is
-        /// true the binding cannot be re-raised or silently dropped.
-        payload: bool,
+        /// `Some(T)` until `qcore_error_payload` takes the `Buffer<T>` out.
+        /// While it is `Some`, the binding cannot be re-raised or silently
+        /// dropped.
+        payload: Option<FixedType>,
     },
     /// A record binding: a slot per leaf (card `W48-QR-TASK-RECORD-CAPTURES`).
     Record(RecordValue),
@@ -2841,7 +2858,7 @@ impl<'a> Builder<'a> {
             let (id, kind) = self.lookup(binding, span)?;
             let ValueType::Error {
                 errors,
-                payload: true,
+                payload: Some(payload_ty),
             } = kind
             else {
                 return Err(self.bad(
@@ -2862,10 +2879,10 @@ impl<'a> Builder<'a> {
                 binding,
                 ValueType::Error {
                     errors,
-                    payload: false,
+                    payload: None,
                 },
             );
-            return Ok(Some(ValueType::Scalar(Scalar::OWNED_BUFFER)));
+            return Ok(Some(ValueType::Scalar(Scalar::OwnedBuffer(payload_ty))));
         }
         Ok(None)
     }
@@ -3245,7 +3262,7 @@ impl<'a> Builder<'a> {
         value_slot: usize,
         value: Shape,
         errors: &BTreeSet<String>,
-        error_payload: bool,
+        error_payload: Option<FixedType>,
     ) -> Result<ValueType, SourceDiagnostic> {
         if !errors.is_subset(&self.signature.effects.errors) {
             return Err(failure(
@@ -3257,7 +3274,7 @@ impl<'a> Builder<'a> {
         // `?` has no place to name the payload, so it could only discard or
         // silently forward it. Both are refused: the payload has to be taken
         // on an explicit error arm.
-        if error_payload {
+        if error_payload.is_some() {
             return Err(failure(
                 span,
                 SemanticPass::TypedErrors,
@@ -4111,7 +4128,7 @@ impl<'a> Builder<'a> {
                 let errors = worker.effects.errors.clone();
                 // The worker's own declared payload row, not the caller's: a
                 // caller cannot decide that a joined error holds nothing.
-                let error_payload = !worker.effects.error_payloads.is_empty();
+                let error_payload = worker.effects.error_payload_type();
                 if task.syntax.propagates_error {
                     let result_slot = self.temporary(span)?;
                     let value_slot = match slot {
@@ -4274,7 +4291,7 @@ impl<'a> Builder<'a> {
                             (
                                 worker.result.clone(),
                                 worker.effects.errors.clone(),
-                                !worker.effects.error_payloads.is_empty(),
+                                worker.effects.error_payload_type(),
                             )
                         };
                         if propagates {
@@ -4400,7 +4417,7 @@ impl<'a> Builder<'a> {
                         Some((
                             worker.result.clone(),
                             worker.effects.errors.clone(),
-                            !worker.effects.error_payloads.is_empty(),
+                            worker.effects.error_payload_type(),
                         ))
                     }) {
                         Some((value, errors, error_payload)) => (
@@ -4959,7 +4976,7 @@ impl<'a> Builder<'a> {
                                 // tag alone cannot carry a Buffer onward: take
                                 // the payload first, then decide what to do with
                                 // it and which tag to raise.
-                                if payload {
+                                if payload.is_some() {
                                     return Err(failure(
                                         statement.span,
                                         SemanticPass::TypedErrors,
@@ -5013,14 +5030,22 @@ impl<'a> Builder<'a> {
                                 "raised variant must be declared and covered by throws effects",
                             ));
                         }
-                        if self.signature.effects.error_payloads.contains(&tag) != carried {
+                        let expected_payload =
+                            self.signature.effects.error_payloads.get(&tag).copied();
+                        if expected_payload.is_some() != carried {
                             return Err(failure(
                                 statement.span,
                                 SemanticPass::TypedErrors,
                                 "raised payload disagrees with the declared error variant",
                             ));
                         }
-                        let payload = if carried {
+                        let payload = if let Some(expected_ty) = expected_payload {
+                            let expected = Scalar::OwnedBuffer(expected_ty);
+                            let expected_spelling = if expected_ty == FixedType::I32 {
+                                "own<Buffer>".to_owned()
+                            } else {
+                                format!("own<Buffer<{expected_ty}>>")
+                            };
                             let close = tokens.len() - 2;
                             let Some((root, path, after)) = records::token_path(&tokens, 5) else {
                                 return Err(self.bad(
@@ -5036,15 +5061,15 @@ impl<'a> Builder<'a> {
                             }
                             let slot = if path.is_empty() {
                                 let (id, kind) = self.lookup(&root, statement.span)?;
-                                // A loan, a scalar and a Result each fail here:
-                                // the payload has to be an owned Buffer this
-                                // frame may give away, and the raise consumes
-                                // it. Card `W48-QR-SCALAR-TYPES-R6`: exactly
-                                // the `i32` Buffer a payload variant declares.
-                                if kind != ValueType::Scalar(Scalar::OWNED_BUFFER) {
+                                // A loan, a scalar, a Result, or a Buffer of
+                                // another payload type each fail here: the
+                                // payload has to be an owned Buffer of the
+                                // exact declared type, and the raise consumes
+                                // it.
+                                if kind != ValueType::Scalar(expected) {
                                     return Err(self.bad(
                                         statement.span,
-                                        "an error payload requires own<Buffer>",
+                                        format!("an error payload requires {expected_spelling}"),
                                     ));
                                 }
                                 id.0 as usize
@@ -5057,15 +5082,15 @@ impl<'a> Builder<'a> {
                                         statement.span,
                                         format!(
                                             "`{spelled}` is a sub-record, not an owned Buffer; \
-                                             an error payload requires own<Buffer>"
+                                             an error payload requires {expected_spelling}"
                                         ),
                                     ));
                                 };
-                                if leaf.kind != Scalar::OWNED_BUFFER {
+                                if leaf.kind != expected {
                                     return Err(self.bad(
                                         statement.span,
                                         format!(
-                                            "an error payload requires own<Buffer>; `{spelled}` \
+                                            "an error payload requires {expected_spelling}; `{spelled}` \
                                              is {}",
                                             scalar_spelling(leaf.kind)
                                         ),

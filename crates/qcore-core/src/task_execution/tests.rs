@@ -37,7 +37,7 @@ fn module(worker_error: Option<&str>) -> TaskModule {
         parameters: vec![],
         result: ScalarType::I32,
         errors,
-        error_payloads: BTreeSet::new(),
+        error_payloads: BTreeMap::new(),
         declared_effects: TaskEffects {
             alloc: false,
             spawn: true,
@@ -123,7 +123,7 @@ fn module(worker_error: Option<&str>) -> TaskModule {
         errors: worker_error
             .map(|tag| BTreeSet::from([tag.into()]))
             .unwrap_or_default(),
-        error_payloads: BTreeSet::new(),
+        error_payloads: BTreeMap::new(),
         declared_effects: TaskEffects::default(),
         entry: 0,
         span: span(),
@@ -741,7 +741,7 @@ fn byte_access_function(
         parameters,
         result: ScalarType::I32,
         errors: BTreeSet::new(),
-        error_payloads: BTreeSet::new(),
+        error_payloads: BTreeMap::new(),
         declared_effects: TaskEffects {
             alloc: false,
             spawn: false,
@@ -985,7 +985,7 @@ fn the_generation_liveness_obligation_refuses_a_stale_read_by_itself() {
                     parameters: vec![],
                     result: ScalarType::I32,
                     errors: BTreeSet::from([ALLOC_ERROR.to_owned()]),
-                    error_payloads: BTreeSet::new(),
+                    error_payloads: BTreeMap::new(),
                     declared_effects: TaskEffects {
                         alloc: true,
                         ..TaskEffects::default()

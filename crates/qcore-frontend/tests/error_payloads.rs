@@ -163,7 +163,7 @@ fn the_join_transfers_the_tagged_payload_exactly_once() {
         .find(|function| function.name == "worker")
         .expect("the worker is lowered");
     assert_eq!(
-        worker.error_payloads.iter().collect::<Vec<_>>(),
+        worker.error_payloads.keys().collect::<Vec<_>>(),
         ["Recovery::Failed"],
         "the payload row comes from the declaration, not from a use site"
     );

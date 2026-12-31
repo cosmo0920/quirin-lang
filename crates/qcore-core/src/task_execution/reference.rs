@@ -1543,6 +1543,21 @@ impl Runtime<'_> {
                                         "reference error payload requires an owned Buffer".into()
                                     );
                                 };
+                                let Some(expected_ty) = function.error_payloads.get(&tag).copied()
+                                else {
+                                    return Err(
+                                        "reference error payload raised for a payload-free variant"
+                                            .into(),
+                                    );
+                                };
+                                let Some((actual_ty, _)) = self.buffers.get(&buffer).copied() else {
+                                    return Err("reference error payload buffer is unavailable".into());
+                                };
+                                if actual_ty != expected_ty {
+                                    return Err(format!(
+                                        "reference error payload type mismatch: expected {expected_ty}, got {actual_ty}"
+                                    ));
+                                }
                                 TaskOutcome::ErrorWithBuffer { tag, buffer }
                             }
                         };

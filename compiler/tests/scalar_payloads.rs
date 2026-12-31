@@ -467,13 +467,16 @@ fn typed_payload_refusals() {
         "Q600",
         "outside the payload's [0, 1) extent",
     );
-    // A typed payload in an error variant.
+    // Card `W48-QR-TYPES-ERROR-PAYLOAD` admitted typed `own<Buffer<T>>` error
+    // payloads (tested in `compiler/tests/typed_error_payloads.rs`); raising a
+    // mismatched payload type (`Buffer<u16>` into `Failed(own<Buffer<u8>>)`)
+    // remains refused fail-closed.
     refused(
         &format!(
-            "{IMPORTS}error Lost {{ Failed(own<Buffer<u8>>); }}\nfn w(p: own<Buffer<u8>> use one) -> i32 effects {{ throws<Lost> }} {{ raise Lost::Failed(p); }}\nfn main() -> i32 effects {{ {ENTRY} }} {{\n    let v: u8 = 7;\n    let b = qcore_buffer_new(v)?;\n    drop b;\n    return 0;\n}}\n"
+            "{IMPORTS}error Lost {{ Failed(own<Buffer<u8>>); }}\nfn w(p: own<Buffer<u16>> use one) -> i32 effects {{ throws<Lost> }} {{ raise Lost::Failed(p); }}\nfn main() -> i32 effects {{ {ENTRY} }} {{\n    let v: u16 = 7;\n    let b = qcore_buffer_new(v)?;\n    drop b;\n    return 0;\n}}\n"
         ),
-        "Q300",
-        "W48-QR-TYPES-ERROR-PAYLOAD",
+        "Q020",
+        "an error payload requires own<Buffer<u8>>",
     );
     let spawn = |parameter: &str, capture: &str, result: &str, ret: &str| {
         format!(

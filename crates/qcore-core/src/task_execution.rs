@@ -295,9 +295,11 @@ pub struct TaskFunction {
     pub result: ScalarType,
     pub errors: BTreeSet<String>,
     /// The declared subset of `errors` whose raise carries exactly one owned
-    /// Buffer. Membership is part of the signature, not of a path: a tag either
-    /// always carries a payload here or never does.
-    pub error_payloads: BTreeSet<String>,
+    /// `Buffer<T>`, mapped to its payload [`st::ScalarType`] (defaulting to
+    /// [`st::ScalarType::I32`] for plain `own<Buffer>`). Membership and payload
+    /// type are part of the signature, not of a path: a tag either always
+    /// carries one payload of that exact type here or never does.
+    pub error_payloads: BTreeMap<String, st::ScalarType>,
     pub declared_effects: TaskEffects,
     pub entry: BlockId,
     pub blocks: BTreeMap<BlockId, TaskBlock>,
@@ -653,6 +655,14 @@ pub fn function_fixed_types(function: &TaskFunction) -> BTreeSet<st::ScalarType>
         for (_, parameter) in &function.parameters {
             kind(&mut types, parameter);
         }
+        // Card `W48-QR-TYPES-ERROR-PAYLOAD`: a typed error payload is part of
+        // the fixed-width surface — its reads and writes are values of that
+        // type.
+        for payload in function.error_payloads.values() {
+            if *payload != st::ScalarType::I32 {
+                types.insert(*payload);
+            }
+        }
         for block in function.blocks.values() {
             for instruction in &block.instructions {
                 match &instruction.kind {
@@ -862,16 +872,18 @@ enum AbstractSlot {
         /// This is a property of the signature, so it is the same on the normal
         /// and error alternatives of one creation.
         declared_payloads: bool,
-        /// The owned Buffer this Result's error alternative carries, if any.
-        /// Normal and error alternatives are separate states, so at most one of
-        /// `value` and `error_payload` is ever populated.
-        error_payload: Option<ResourceId>,
+        /// The owned Buffer this Result's error alternative carries, if any,
+        /// paired with its checked payload type. Normal and error alternatives
+        /// are separate states, so at most one of `value` and `error_payload`
+        /// is ever populated.
+        error_payload: Option<(ResourceId, st::ScalarType)>,
     },
     Error {
         errors: BTreeSet<String>,
-        /// Still-undelivered payload. While this is `Some`, the error may not
-        /// be discarded at an exit and may not be re-raised.
-        payload: Option<ResourceId>,
+        /// Still-undelivered payload and its checked type. While this is
+        /// `Some`, the error may not be discarded at an exit and may not be
+        /// re-raised.
+        payload: Option<(ResourceId, st::ScalarType)>,
     },
     Handle {
         worker: FunctionId,
@@ -881,7 +893,7 @@ enum AbstractSlot {
         /// none, one Buffer, or each owned leaf of a record result (card
         /// `W48-QR-TASK-RECORD-CAPTURES`).
         returned: Vec<ResourceId>,
-        error_payload: Option<ResourceId>,
+        error_payload: Option<(ResourceId, st::ScalarType)>,
         errors: BTreeSet<String>,
         normal: bool,
     },
@@ -902,10 +914,11 @@ struct WorkerExit {
     returned: Vec<WorkerReturn>,
     dropped: Vec<usize>,
     error: Option<String>,
-    /// The owned Buffer this error exit carries out of the worker. It is
-    /// derived from the worker's own checked exit, exactly like `returned`,
-    /// and is `None` for every normal exit and every payload-free error.
-    error_payload: Option<WorkerReturn>,
+    /// The owned Buffer this error exit carries out of the worker, paired with
+    /// its checked payload type. It is derived from the worker's own checked
+    /// exit, exactly like `returned`, and is `None` for every normal exit and
+    /// every payload-free error.
+    error_payload: Option<(WorkerReturn, st::ScalarType)>,
 }
 /// What one checked function tells its callers. The resource-effect exits are
 /// card T04's; the **lease footprint** is card `WRITE-LEND-TASKS-EXERCISE`'s:
@@ -1302,14 +1315,18 @@ fn check_function(
     // A declared payload row is checked before any path: an undeclared tag, a
     // runtime-raised tag and the entry function are refused outright rather
     // than becoming a per-path surprise.
-    if !function.error_payloads.is_subset(&function.errors) {
+    if !function
+        .error_payloads
+        .keys()
+        .all(|tag| function.errors.contains(tag))
+    {
         return Err(fail(
             function.span,
             "an error payload is declared for a tag outside the declared error row".into(),
         ));
     }
-    if function.error_payloads.contains(SPAWN_ERROR)
-        || function.error_payloads.contains(ALLOC_ERROR)
+    if function.error_payloads.contains_key(SPAWN_ERROR)
+        || function.error_payloads.contains_key(ALLOC_ERROR)
     {
         return Err(fail(
             function.span,
@@ -2053,7 +2070,7 @@ fn check_function(
                                 "taking a payload requires an initialized typed error slot".into(),
                             );
                         };
-                        let payload =
+                        let (payload, payload_ty) =
                             payload.ok_or("this typed error carries no owned payload to take")?;
                         // The error keeps its tags and loses its payload, so a
                         // second take of the same binding is refused here and
@@ -2065,11 +2082,11 @@ fn check_function(
                                 payload: None,
                             },
                         );
-                        // A declared error payload is an `i32`-payload Buffer:
-                        // a typed error payload is refused at its raise below.
+                        // Card `W48-QR-TYPES-ERROR-PAYLOAD`: bind the taken
+                        // Buffer at the exact payload type carried by the error.
                         state.bind(
                             *buffer_slot,
-                            AbstractSlot::Value(AbstractValue::Owned(payload, st::ScalarType::I32)),
+                            AbstractSlot::Value(AbstractValue::Owned(payload, payload_ty)),
                         )?;
                     }
                     // Card `W48-QR-TASK-RECORD-CAPTURES`: each leaf slot takes
@@ -2185,7 +2202,7 @@ fn check_function(
                             != returned
                                 .iter()
                                 .copied()
-                                .chain(error_payload)
+                                .chain(error_payload.map(|(resource, _)| resource))
                                 .collect::<Vec<_>>()
                         {
                             return Err("join changed returned resource identity".into());
@@ -2541,8 +2558,11 @@ fn check_function(
                                     .ok_or("a returned identity did not resolve")?,
                             );
                         }
-                        let error_payload =
-                            resolve(exit.error_payload.as_ref(), &mut success_state)?;
+                        let error_payload = match &exit.error_payload {
+                            Some((carried, payload_ty)) => resolve(Some(carried), &mut success_state)?
+                                .map(|resource| (resource, *payload_ty)),
+                            None => None,
+                        };
                         if !returned.is_empty() && error_payload.is_some() {
                             return Err(
                                 "a worker exit cannot both return and raise a Buffer".into()
@@ -2550,7 +2570,7 @@ fn check_function(
                         }
                         let outcome = if let Some(tag) = &exit.error {
                             match error_payload {
-                                Some(buffer) => TaskOutcome::ErrorWithBuffer {
+                                Some((buffer, _)) => TaskOutcome::ErrorWithBuffer {
                                     tag: tag.clone(),
                                     buffer,
                                 },
@@ -2604,7 +2624,7 @@ fn check_function(
                                 &returned
                                     .iter()
                                     .copied()
-                                    .chain(error_payload)
+                                    .chain(error_payload.map(|(resource, _)| resource))
                                     .collect::<Vec<_>>(),
                             )
                             .map_err(|e| format!("{e:?}"))?;
@@ -2791,25 +2811,39 @@ fn check_function(
                         return Err("raised errors are absent from the declared row".into());
                     }
                     // The declared payload row decides, tag by tag, whether
-                    // this raise must move a Buffer in. Both directions are
-                    // refusals: a missing payload and an unexpected one.
-                    let declared = errors
+                    // this raise must move a `Buffer<T>` in and at what type.
+                    // Missing payloads, unexpected payloads, mixed payload
+                    // types, and `Buffer<U>` vs `Buffer<T>` (`U != T`) are all
+                    // refused fail-closed.
+                    let declared_types = errors
                         .iter()
-                        .filter(|tag| function.error_payloads.contains(*tag))
-                        .count();
+                        .map(|tag| function.error_payloads.get(tag).copied())
+                        .collect::<Vec<_>>();
+                    let declared = declared_types.iter().filter(|ty| ty.is_some()).count();
                     if declared != 0 && declared != errors.len() {
                         return Err(
                             "a raise cannot mix payload-carrying and payload-free tags".into()
                         );
                     }
-                    if (declared != 0) != payload.is_some() {
+                    let expected_payload = if declared != 0 {
+                        let first = declared_types[0].expect("declared != 0");
+                        if declared_types.iter().any(|ty| *ty != Some(first)) {
+                            return Err(
+                                "a raise cannot mix different error payload types".into()
+                            );
+                        }
+                        Some(first)
+                    } else {
+                        None
+                    };
+                    if expected_payload.is_some() != payload.is_some() {
                         return Err(
                             "raised payload presence disagrees with the declared error payload row"
                                 .into(),
                         );
                     }
-                    let carried = match payload {
-                        Some(operand) => {
+                    let carried = match (payload, expected_payload) {
+                        (Some(operand), Some(expected_ty)) => {
                             if !matches!(operand, ScalarOperand::Move(_)) {
                                 return Err(
                                     "an error payload requires an explicit owned Buffer move"
@@ -2818,36 +2852,35 @@ fn check_function(
                             }
                             let value = state.take(operand)?;
                             match value.ty() {
-                                ScalarType::OwnedBuffer(st::ScalarType::I32) => {}
-                                // Card `W48-QR-SCALAR-TYPES-R6`: a declared
-                                // error payload is `own<Buffer>`, the `i32`
-                                // payload; a typed one has no declaration
-                                // (`W48-QR-TYPES-ERROR-PAYLOAD`).
-                                ScalarType::OwnedBuffer(payload) => {
+                                ScalarType::OwnedBuffer(actual_ty) if actual_ty == expected_ty => {}
+                                ScalarType::OwnedBuffer(actual_ty) => {
                                     return Err(format!(
-                                        "an error payload is an `own<Buffer>` of an i32 \
-                                         payload; a `{payload}` payload is not one \
-                                         (W48-QR-TYPES-ERROR-PAYLOAD)"
+                                        "an error payload requires `own<Buffer<{expected_ty}>>`, \
+                                         not `own<Buffer<{actual_ty}>>`"
                                     ));
                                 }
                                 _ => {
                                     return Err("an error payload must be an owned Buffer".into());
                                 }
                             }
-                            value.resource()
+                            value.resource().map(|resource| (resource, expected_ty))
                         }
-                        None => None,
+                        (None, None) => None,
+                        _ => unreachable!("payload presence checked above"),
                     };
-                    state.exit(carried.as_slice())?;
+                    let carried_ids: Vec<ResourceId> =
+                        carried.map(|(resource, _)| resource).into_iter().collect();
+                    state.exit(&carried_ids)?;
                     if let Some(paths) = &mut paths {
                         paths.push(state.ledger.recorded_steps());
                     }
-                    let carried_index = carried.and_then(|resource| {
+                    let carried_index = carried.and_then(|(resource, payload_ty)| {
                         inputs
                             .get(&resource)
                             .copied()
                             .map(WorkerReturn::Input)
                             .or(Some(WorkerReturn::Fresh))
+                            .map(|ret| (ret, payload_ty))
                     });
                     for error in errors {
                         exits.push(WorkerExit {
@@ -2855,7 +2888,7 @@ fn check_function(
                             dropped: inputs
                                 .iter()
                                 .filter_map(|(&resource, &index)| {
-                                    (Some(resource) != carried).then_some(index)
+                                    (Some(resource) != carried.map(|(r, _)| r)).then_some(index)
                                 })
                                 .collect(),
                             error: Some(error),
@@ -3136,6 +3169,9 @@ fn validate_fixed_width(module: &TaskModule, function: &TaskFunction) -> Result<
     check_kind(&function.result)?;
     for (_, kind) in &function.parameters {
         check_kind(kind)?;
+    }
+    for payload in function.error_payloads.values() {
+        check_type(*payload)?;
     }
     for block in function.blocks.values() {
         for instruction in &block.instructions {
