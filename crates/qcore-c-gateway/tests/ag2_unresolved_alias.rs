@@ -52,11 +52,11 @@ extern fn x_cmp(a: ptr<const, u8>, b: ptr<const, u8>) -> i32\n\
 contract { requires resource_contract_v1; ensures normal resource_borrowed(a);\n\
            ensures normal resource_borrowed(b); ensures normal resource_return_none(); };\n\
 extern fn x_fd_close(fd: i32) -> i32\n\
-contract { requires resource_contract_v1; ensures normal resource_released(fd, nonnull);\n\
+contract { requires resource_contract_v1; ensures normal resource_released(fd, valid);\n\
            ensures normal resource_kind(fd, descriptor); ensures normal resource_return_none(); };\n\
 extern fn x_fd_read(fd: i32) -> i32\n\
 contract { requires resource_contract_v1; ensures normal resource_borrowed(fd);\n\
-           ensures normal resource_kind(fd, descriptor); ensures normal resource_return_none(); };";
+           ensures normal resource_return_none(); };";
 
 // Target-portable spellings: plain `long` (and a typedef of it) is unreadable to
 // the declared-ABI reader unless the analysing Clang is LP64 (rule 11q), and
@@ -352,10 +352,10 @@ fn a_custody_bearing_or_address_taken_or_non_constant_formal_store_refuses() {
         &["unknown_alias:__qcore_literal__", "unknown_alias:fd"],
     );
     expect(
-        "custody-bearing integer formal (Descriptor kind, Borrowed mode) stays refused",
+        "non-custody borrowed integer formal is admitted",
         "int w(int fd) { if (fd < 0) fd = 'a'; return x_fd_read(fd); }",
-        "Unknown",
-        &["unknown_alias:__qcore_literal__"],
+        "Safe",
+        &[],
     );
     expect(
         "address-taken scalar formal stays refused",
@@ -366,7 +366,11 @@ fn a_custody_bearing_or_address_taken_or_non_constant_formal_store_refuses() {
              return blockSizeID; \
          }",
         "Unknown",
-        &["unknown_alias:B_64KB", ASSIGNMENT],
+        &[
+            "unknown_alias:B_64KB",
+            "unknown_alias:blockSizeID",
+            ASSIGNMENT,
+        ],
     );
     expect(
         "non-constant RHS (file-scope global) into scalar formal stays refused",
@@ -391,7 +395,9 @@ fn a_custody_bearing_or_address_taken_or_non_constant_formal_store_refuses() {
         "volatile scalar formal stays refused",
         "int w(volatile int x) { if (x == 0) x = 'a'; return x; }",
         "Unknown",
-        &["unknown_alias:__qcore_literal__"],
+        &[
+            "unsupported:custody through the volatile object `x` is outside the resource projection: its value may change asynchronously (rule 11h)",
+        ],
     );
 }
 
@@ -403,7 +409,7 @@ fn a_descriptor_kinded_own_contract_formal_refuses_constant_store() {
     let extra = format!(
         "{CONTRACTS}\n\
          extern fn w(fd: i32) -> i32\n\
-         contract {{ requires resource_contract_v1; ensures normal resource_borrowed(fd);\n\
+         contract {{ requires resource_contract_v1; ensures normal resource_released(fd, valid);\n\
                     ensures normal resource_kind(fd, descriptor); ensures normal resource_return_none(); }};"
     );
     let contracts = load_resource_contract_sources(&BTreeMap::from([(

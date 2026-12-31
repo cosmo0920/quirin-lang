@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1025
+  "named_followups": 1018
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -14092,13 +14092,6 @@
    "recorded_by": "CG25-THREAD-KEY-AUTOMATIC-REVISIT"
   },
   {
-   "id": "AG1-TWO-BORROWED-CALLS",
-   "title": "A scalar statement or a nested call holding several Borrowed-only, None-result calls stays refused (rule 14a reads exactly one)",
-   "why": "Rule 14a admits a scalar statement whose value holds exactly one call whose contract has a None result and every position Borrowed, and says `Do not admit two calls` (QCore.ResidualAccessReadings.two_calls_are_never_read). Its own argument (such a call changes no binding any read decides on) holds for each of several calls, and for a nested `store(&d->x, load(&s->x))`. Shapes: `len = strlen(a->p) + strlen(b->q) + 2` (get_stream_path), `cmt_atomic_store(&dst->f, cmt_atomic_load(&src->f))` (cat_summary_values), `cmt_math_uint64_to_d64(cmt_atomic_load(&m->f))` (append_metric_value); AG1 probes s11 and s12 refused at a9c6dcf44. DISCHARGE: amend rule 14a (or 10y's data reading) with the generalised commutation lemma in Lean, fixtures with a releasing or owned call as the near-miss, and a measurement. AMENDED (CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3): the sibling half is discharged by gateway rule 67, which lifts rule 14a's one-call limit (several sibling calls, none inside another's actuals, each `None`-result and all-`Borrowed`, each lowered alone; QCore.SiblingBorrowedCalls proves every order leaves every read decided alike and the releasing sibling the counterexample; `two_calls_are_never_read` withdrawn): `get_stream_path` Unknown -> Safe on the opt-in route. Open: the nested half (`cmt_atomic_store(&dst->f, cmt_atomic_load(&src->f))`, `cmt_math_uint64_to_d64(cmt_atomic_load(...))` in append_metric_value), which needs the inner call's scalar result as the outer call's actual; and the `rd_kafka_dbg`/`rd_rkb_log` macro blocks whose callees include the held logger rd_kafka_log0 (the largest two-call class, not an access question). AMENDED (CG10-EMBEDDED-LIST-BORROWED-CONTAINER): `pack_static_labels` (cmetrics `cmt_encode_msgpack.c`, blocked by the access refusal alone) is the nested half: `mpack_start_array(writer, cfl_list_size(&cmt->static_labels->list))`, an all-Borrowed None-result call over an embedded list nested in another call's actual; rule 69 reads only the first call's own actuals and leaves it.",
-   "source": "docs/reports/archive/gateway-and-clang/ag1-indirect-member-access/README.md, docs/reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r3/README.md, docs/reports/archive/gateway-and-clang/cg10-embedded-list-borrowed-container/README.md",
-   "recorded_by": "AG1-INDIRECT-MEMBER-ACCESS"
-  },
-  {
    "id": "AG1-POINTER-TYPEDEF-MEMBER",
    "title": "A member declared through a pointer typedef (`cfl_sds_t name;`) or as a pointer to a defining-typedef enum is in no aggregate-store member class",
    "why": "The lexical reader records a pointer typedef unresolved, so a member spelled through one is in none of O04-B08's member classes and `ins_scope->name = cfl_sds_create(name)` stays refused on an acquired local (ctr_instrumentation_scope_create; AG1 probe s6). C11 6.7.8p3 makes the member exactly `char *`. 19 + 9 census leaf groups of owned-result stores into local members have a member type with no `*` in Clang's spelling. The same holds for a pointer to an enum defined by a typedef (`rd_kafka_share_internal_acknowledgement_type *types;`), which keeps `rd_kafka_share_ack_batch_entry_new` Unknown after rule 61 (its only leaf, `entry->types = rd_calloc(…)`). DISCHARGE: read a typedef whose every declaration is exactly `T *` over a resolved scalar or struct specifier as a single-pointer member for B08 only (as rule 61 reads the base), with Lean parity and fixtures. AMENDED (CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3): the pointer-typedef half is discharged by gateway rule 68 (a member `A NAME;` where every typedef declaration of `A` is `typedef SPEC * A;` with one `SPEC` resolving to a scalar or a struct joins the single-pointer and borrowable member classes; QCore.PointerTypedefMember): 14 cmetrics/ctraces rows re-attributed (28 access leaves removed; 35 more rows lose unresolved-identity leaves), no status move; `ctr_instrumentation_scope_create`'s stores are read and the row is re-attributed to `unresolved resource identity ins_scope`. Open: a pointer to a defining-typedef enum (`rd_kafka_share_internal_acknowledgement_type *types;`, rd_kafka_share_ack_batch_entry_new), which is not a pointer typedef.",
@@ -14120,24 +14113,10 @@
    "recorded_by": "AG2-UNRESOLVED-ALIAS"
   },
   {
-   "id": "AG2-LITERAL-OR-CONSTANT-INTO-FORMAL",
-   "title": "A literal or enumeration constant stored into a formal keeps its unresolved-identity report",
-   "why": "Rule 62 (AG2-UNRESOLVED-ALIAS) writes only automatic locals. `if (blockSizeID == 0) blockSizeID = LZ4F_BLOCKSIZEID_DEFAULT;` (LZ4F_getBlockSize, the one S2 row blocked alone in the user's 2026-11-18 current run) rebinds a by-value scalar formal to an enumerator. A formal's binding is the entry custody a contract or W4 summary seeds, so unbinding it needs the same argument as rule 41's protected-formal exclusion: safe for a scalar formal no contract binds, to be stated and proved before admission.",
-   "source": "docs/reports/archive/gateway-and-clang/ag2-unresolved-alias/README.md",
-   "recorded_by": "AG2-UNRESOLVED-ALIAS"
-  },
-  {
    "id": "AG3-RETURN-MEMBER-ADDRESS-DERIVED",
    "title": "A returned member address `&p->f` needs a derived result, not None",
    "why": "Registered by AG3-CONDITION-RETURN-CALLS. `return &p->f;` and `return &p->a[i];` (rd_kafka_conf, rd_kafka_MemberDescription_assignment, rd_kafka_TopicDescription_topic_id, mk_plugin_time_now_human, mk_sched_next_target, rd_kafka_mock_partition_find: 6 AG3-only rows of the user's current run) return an interior address of a formal's object. Published as a result that carries nothing it would let a caller release p and keep using the result unaccused (W45's reason). DISCHARGE: lower the return as a pointer step derived from p (extent Interior or Borrowed, rule 12y) so the derived-summary route (W43-RESULT-ALIAS-RETURNED) validates `Derived { parameter, extent }`, with fixtures for a caller that releases p before using the result, and Lean parity. K5-LOCAL-ORIGIN-ALIASES: the same interior address held in a local blocks two rows alone in the user's 2026-11-24 current run: mk_vhost_fdt_chain_lookup (`hc = &ht->chain[i]; ... return hc;`) and snappy's append (`iov = &s->iov[s->curvec]; ... iov++;`). Rule 77 admits loads only and withholds a local written an address. K6-DIRECT-POSITION-ACCESS (round 37, base 5087f9295; re-census of the user's 2026-11-24 current run, 1,173 Safe / 3,750 Unknown / 11 Unsafe rows): 6 of the rows bundle K6 frees alone are this shape (rd_kafka_conf, rd_kafka_MemberDescription_assignment, rd_kafka_TopicDescription_topic_id, rd_kafka_UserScramCredentialsDescription_scramcredentialinfo, rd_kafka_mock_partition_find, and mk_plugin_time_now_human, whose leaf moved line); none admitted.",
    "source": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md, docs/reports/archive/wave-48/k5-local-origin-aliases/README.md, docs/reports/archive/wave-48/k6-direct-position-access/README.md",
-   "recorded_by": "AG3-CONDITION-RETURN-CALLS"
-  },
-  {
-   "id": "AG3-ERRNO-RETURN",
-   "title": "`return errno;` stays refused",
-   "why": "Registered by AG3-CONDITION-RETURN-CALLS. `return (*__errno_location ());` (rd_kafka_errno, one AG3-only row of the user's current run) is refused: the scalar accessor route (W48-BOTTOM-UP-BATCH3) reads `__errno_location` only in a controlling expression. DISCHARGE: the same exact scalar observation in a scalar-result return, with its reading-site evidence, fixtures and Lean parity. RE-MEASURED by K7-RESIDUAL-CAUSES (the user's 2026-11-24 current run): `errno` is the sole blocker of 2 rows, `return errno;` (rd_kafka_errno) and `cmt_errno()` in cmt_labels_create (an actual of the cross-unit cmt_errno_print, Safe in its own unit: reading the actual would exchange the refusal for the callee's). AMENDED (FQ-18, base b5b08dea4): `return (*__errno_location ());` (rd_kafka_errno's `return errno;`) in a scalar-result function is admitted by rule 10u's scalar return fallback under the W48-BOTTOM-UP-BATCH3 accessor admission plus the scalar result (Lean QCore.ScalarAccessorReturn, 10 audited theorems, 64 shared vectors; fixtures crates/qcore-c-gateway/tests/fq_18_scalar_accessor_return.rs move that shape Unknown to Safe; no pinned lock moved). REMAINS: (1) the corpus re-measure of rd_kafka_errno on the user's current run; (2) `cmt_errno()` as an actual of the cross-unit cmt_errno_print in cmt_labels_create, a different position not read here; (3) published reading-site evidence for the return position, now AG3-ERRNO-RETURN-READING-BINDING; (4) the bare spelling, now AG3-ERRNO-RETURN-BARE-SPELLING.",
-   "source": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md, docs/reports/archive/wave-48/k7-residual-causes/README.md, docs/reports/fq-18-ag3-errno-return/README.md",
    "recorded_by": "AG3-CONDITION-RETURN-CALLS"
   },
   {
@@ -14230,13 +14209,6 @@
    "why": "MEASURED by card STATUS-COMPACT from the committed integrator records (docs/reports/status-compact/artifacts/landing-comparisons.txt): CURRENT-CONTEXT-NEW-TRIAGE D3's comparison ends at 8e190aa83 with corpus 1,082 / 0 / 3,742 / 10; the CG25 comparisons start at 36b2cf931 and 5c824e443 with 1,078 / 0 / 3,746 / 10; the AG comparisons start at a9c6dcf44 with 1,079 / 0 / 3,745 / 10. No committed native comparison covers 8e190aa83 -> 36b2cf931 (four Safe rows to Unknown) or 5c824e443 -> a9c6dcf44 (one back); system and slice at the CG25 bases equal THREAD-LOCAL-CUSTODY-FREE-READ's measured tip (107 / 0 / 337 / 4 and 63 / 4 / 336 / 1), so only the corpus is unaccounted. DISCHARGE: a quirin-audit measure comparison over each gap, committed with the rows and the landing each is attributed to. PRIORITY0-ATTRIBUTION attributed both gaps from its chain over the priority0 sides and the records' figures: the four Safe -> Unknown rows between 8e190aa83 and 36b2cf931 are sched_thread_cleanup, mk_sched_threads_destroy_conn, mk_sched_threads_purge and mk_sched_threads_destroy_all (RULE50-CONSUMER-COMPOSITION's merge 5b5ff2912 on these inputs; the last two Safe since LIST-ENTRY-RELEASE-IDENTITY), and the one back before a9c6dcf44 is rd_kafka_ApiVersion_check (CG22-CALLBACK-CANDIDATE-CONTRACTS, 05085afa1). A per-gap measure comparison, the stated discharge, was not run.",
    "source": "docs/reports/status-compact/README.md, docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md",
    "recorded_by": "STATUS-COMPACT"
-  },
-  {
-   "id": "LANDING-GATE-RECORD-UNSTRUCTURED",
-   "title": "Landing gate records carry their landing identity only in free text",
-   "why": "MEASURED by card STATUS-REGROWTH-BY-PREPEND (base bdad6a04e): the generated unpublished-landings sentence reads each landing from the free-text note of docs/reports/*/integration/gate.json: the label from a leading 'Landing integrate/<label>' and the cards from the 'merges CARD <revision>' clause. On the tree merged with main 590f7d9f1, 46 records name 44 landings; r17 (the merge of both lanes), r21 (a branch move/busy-state-fluent-bit) and r42 (branch fix/windows-plain-long-fixtures) have no parsable card and are named by their report directories; integrate/ag-gaps and integrate/cg25-thread-key have no rN; r18 and r40 have no record at all; two lanes both produced an r15. 'python3 scripts/land.py unpublished' lists these as problems. DISCHARGE: the landing step writes a structured landing object (label, cards, merge revision) into the gate record, the generator reads it, and the free-text parser remains only for the committed historical records.",
-   "source": "docs/reports/status-regrowth-by-prepend/README.md",
-   "recorded_by": "STATUS-REGROWTH-BY-PREPEND"
   },
   {
    "id": "OPENSSL-ALLOCATOR-FREE-HOOK",
@@ -14389,20 +14361,6 @@
    "recorded_by": "K5-LOCAL-ORIGIN-ALIASES"
   },
   {
-   "id": "K7-CTYPE-TABLE-READS",
-   "title": "`<ctype.h>` classification reads (`(*__ctype_b_loc())[c]`) stay refused: 4 sole-blocker rows on current",
-   "why": "Registered by K7-RESIDUAL-CAUSES. glibc spells isspace/isblank/isprint as `((*__ctype_b_loc())[(int)(c)] & (unsigned short)MASK)`; `__ctype_b_loc` has no libc declaration (probe on base 3ca85c7a6: `call to uncontracted function `__ctype_b_loc` in branch condition`), and the typed reader has no call-result root. Sole blocker of line_protocol_escape, rtrim, rd_hexdump and Monkey's check_indent in the user's 2026-11-24 current run (positions: a `?:` condition, a connective, a variadic actual's `?:`, a branch). DISCHARGE: a quirin-provider-libc declaration of `__ctype_b_loc` with a never-released static-table result (contracts.py sync and the lock diff), and a scalar read of one element of that result in the positions the condition and statement readers own, with fixtures and Lean parity; no bound is claimed.",
-   "source": "docs/reports/archive/wave-48/k7-residual-causes/README.md",
-   "recorded_by": "K7-RESIDUAL-CAUSES"
-  },
-  {
-   "id": "K7-OWN-ARRAY-ELEMENT-PLACES",
-   "title": "Element places of a function's own block-scope array (`exp[i].in`) stay refused: 4 sole-blocker rows on current",
-   "why": "Registered by K7-RESIDUAL-CAUSES. Probes on base 3ca85c7a6: `exp[i].in` over a block-scope `const struct {long in; int out;} exp[]` is refused (indirect access, for-loop condition) whether automatic or static, while the same table at file scope and a static `long tab[]` are Safe: the path is mixed (`[]` then `.`), the root is not proved never bound, rule 10t refuses an array root and rule 12j calls a subscript a hop and excludes static roots. An array subscript reads no pointer (array-to-pointer decay of the declared object). Sole blocker of unittest_msg_seq_wrap and ut_strcasestr (with RD_UT_ASSERT's statement expression), do_unittest_illegal_extension_keys_should_fail (a pointer element handed to an Unknown callee) and rd_kafka_fetch_pos2str (a static thread-local buffer, written). DISCHARGE: a no-hop place (`.` and array subscripts of the declared array) on a block-scope array object of the function (automatic, or static with a stated reentrancy premise for stores) read with no root premise as rule 12j reads a record object, with fixtures and Lean parity; thread-local and written static storage decided separately.",
-   "source": "docs/reports/archive/wave-48/k7-residual-causes/README.md",
-   "recorded_by": "K7-RESIDUAL-CAUSES"
-  },
-  {
    "id": "K7-UNION-MEMBER-ADDRESS-ACTUAL",
    "title": "A union member's address handed to a same-unit callee (`LZ4_prepareTable(&ctx->internal_donotuse, …)`) stays refused: 2 sole-blocker rows",
    "why": "Registered by K7-RESIDUAL-CAUSES. LZ4_resetStream_fast and LZ4_createHC (user's 2026-11-24 current run) pass `&P->internal_donotuse` (a member of `union LZ4_stream_u`, the same address as `P`, C11 6.7.2.1p16) to LZ4_prepareTable (Safe) and LZ4HC_init_internal (itself Unknown). DISCHARGE: an interior address actual at a formal whose summary or contract borrows it, with rule 10w's punning check on the union; the two cast spellings (LZ4_compressHC2_*) stay CAST-FORMALIZATION (a).",
@@ -14539,13 +14497,6 @@
    "id": "P0-EVIDENCE-ONLY-UNATTRIBUTED",
    "title": "Evidence-only row changes since 556460e31 that no record, introduced text, declaration or card note attributes",
    "why": "PRIORITY0-ATTRIBUTION classified every evidence-only change of its chain over the priority0 sides (scripts/evidence_classes.py, artifacts/evidence-classes.json.gz): 495 row-steps (corpus 197, twelve-home 197, system 60, slice 41; 432 of them in common->tip) are tied to no committed pinned landing record, no declaration, atom or leaf text introduced in the step, no summary cascade and no card note. They are mostly removals of generic leaves (unresolved resource identity, indirect memory access) and NULL-premise id changes; no verdict moves with them. Their causes lie in the landings after 2c07390b6 that did not measure the pinned routes (r41-r73 except the SP cards). DISCHARGE: a pinned-route measurement of each such landing (or of each gap between committed records), committed with its rows, which attributes each listed row-step or names it as a cross-card interaction.",
-   "source": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md",
-   "recorded_by": "PRIORITY0-ATTRIBUTION"
-  },
-  {
-   "id": "CONNECT-CHAIN-NULL-PROPERTY",
-   "title": "measure chain reconciles resource-custody rows only, not the NULL property's",
-   "why": "Found by PRIORITY0-ATTRIBUTION: the corpus NULL document moved 4 rows Unknown -> Safe between 2c07390b6 and 9aed1913a (and twelve-home the same), which the chain record does not contain; they were found by docs/reports/archive/language-and-tooling/priority0-remeasurement/scripts/null_moves.py. DISCHARGE: reconcile every published property's rows (c.null.deref.v1 included) with their checks' outcome changes, and attribute them like custody moves.",
    "source": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md",
    "recorded_by": "PRIORITY0-ATTRIBUTION"
   },
