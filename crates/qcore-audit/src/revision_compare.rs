@@ -26,7 +26,8 @@
 //! * **sources** — selected units added and removed, and the units each run
 //!   could not analyse because the source or its compile record was missing;
 //! * **contracts** — contracts in force added, removed and changed (text
-//!   digest, mode or status), from each run's `contract_revision` section;
+//!   digest, mode, status or matched reviewed identity), from each run's
+//!   `contract_revision` section;
 //! * **pin mismatches** — each run's, and which are new and which resolved;
 //! * **tip tracking** (card CONTRACT-PIN-TIP-MODE) — each run's tip entries
 //!   with their standing, ref, resolved commit and notice, and the tips that
@@ -61,7 +62,7 @@ pub const USAGE: &str =
     "usage: quirin-audit compare --before REPORT --after REPORT [--output FILE]";
 
 /// What the change report means, carried in the report itself.
-pub const MEANING: &str = "change report between two audit runs (card W45-CONTRACT-REVISION-MODE; four-value verdict, card W45-USER-CONTRACT-PLUGINS): `violation_detected` lists functions that moved to Unsafe and `coverage_lost` functions that moved from Safe to Pending or Unknown; the two are never pooled; `unknown_to_pending` and `pending_to_unknown` are moves between the two non-Safe undecided values, and Pending is never Safe; and a provisional Unsafe is not a validated upstream defect; obligations are per-function diagnostics compared as (category, description) multisets without lines; contracts are compared by status, mode and normalised text digest from each run's contract_revision section";
+pub const MEANING: &str = "change report between two audit runs (card W45-CONTRACT-REVISION-MODE; four-value verdict, card W45-USER-CONTRACT-PLUGINS; reviewed identity transitions, card W45-REVISION-COMPARE-MATCHED-IDENTITY): `violation_detected` lists functions that moved to Unsafe and `coverage_lost` functions that moved from Safe to Pending or Unknown; the two are never pooled; `unknown_to_pending` and `pending_to_unknown` are moves between the two non-Safe undecided values, and Pending is never Safe; and a provisional Unsafe is not a validated upstream defect; obligations are per-function diagnostics compared as (category, description) multisets without lines; contracts are compared by status, mode, normalised text digest and matched reviewed identity (matched_reviewed_at) from each run's contract_revision section";
 
 struct Run {
     path: PathBuf,
@@ -258,6 +259,111 @@ fn set_difference(before: &BTreeSet<String>, after: &BTreeSet<String>) -> Value 
     })
 }
 
+/// Card W45-REVISION-COMPARE-MATCHED-IDENTITY: classification of a contract
+/// across two audit runs, matching `QCore.RevisionCompareIdentity.compareContractRevision`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ContractRevisionChange {
+    Unchanged,
+    Added,
+    Removed,
+    Changed {
+        mode_status_digest_changed: bool,
+        reviewed_identity_changed: bool,
+    },
+}
+
+fn compare_contract_revision(
+    before_in_force: bool,
+    after_in_force: bool,
+    mode_status_digest_changed: bool,
+    reviewed_identity_changed: bool,
+) -> ContractRevisionChange {
+    match (before_in_force, after_in_force) {
+        (false, true) => ContractRevisionChange::Added,
+        (true, false) => ContractRevisionChange::Removed,
+        (true, true) if mode_status_digest_changed || reviewed_identity_changed => {
+            ContractRevisionChange::Changed {
+                mode_status_digest_changed,
+                reviewed_identity_changed,
+            }
+        }
+        _ => ContractRevisionChange::Unchanged,
+    }
+}
+
+/// Card W45-REVISION-COMPARE-MATCHED-IDENTITY: each contract in force's
+/// `matched_reviewed_at` identity from the `contract_revision` section, keyed
+/// by declaration label (matching `section["contracts"]`).
+fn matched_reviewed_at(section: &Value) -> BTreeMap<String, Value> {
+    let mut map = BTreeMap::new();
+    for record in section["pinned_in_force"].as_array().into_iter().flatten() {
+        if let (Some(label), Some(reviewed_at)) =
+            (declaration_label(record), record.get("matched_reviewed_at"))
+            && !reviewed_at.is_null()
+        {
+            map.insert(label, reviewed_at.clone());
+        }
+    }
+    if let Some(contracts) = section["contracts"].as_object() {
+        for (name, record) in contracts {
+            if !map.contains_key(name)
+                && let Some(reviewed_at) = record.get("matched_reviewed_at")
+                && !reviewed_at.is_null()
+            {
+                map.insert(name.clone(), reviewed_at.clone());
+            }
+        }
+    }
+    map
+}
+
+fn canonical_reviewed_at(value: &Value) -> Option<Vec<(String, Option<String>)>> {
+    let items = value.as_array()?;
+    let mut normalized = items
+        .iter()
+        .map(|item| {
+            (
+                item["kind"].as_str().unwrap_or_default().to_owned(),
+                item["revision"].as_str().map(str::to_owned),
+            )
+        })
+        .collect::<Vec<_>>();
+    normalized.sort();
+    normalized.dedup();
+    Some(normalized)
+}
+
+fn reviewed_at_changed(before: Option<&Value>, after: Option<&Value>) -> bool {
+    match (before, after) {
+        (None, None) => false,
+        (Some(b), Some(a)) => match (canonical_reviewed_at(b), canonical_reviewed_at(a)) {
+            (Some(cb), Some(ca)) => cb != ca,
+            _ => b != a,
+        },
+        _ => true,
+    }
+}
+
+fn format_reviewed_at(value: &Value) -> String {
+    let Some(items) = value.as_array() else {
+        return "none".to_owned();
+    };
+    if items.is_empty() {
+        return "none".to_owned();
+    }
+    items
+        .iter()
+        .map(|item| {
+            let kind = item["kind"].as_str().unwrap_or_default();
+            match item["revision"].as_str() {
+                Some(revision) => format!("{kind} {revision}"),
+                None => kind.to_owned(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The change report between two finished runs.
 ///
 /// # Errors
@@ -294,6 +400,10 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
             .unwrap_or_default()
     };
     let (before_contracts, after_contracts) = (inventory(before_section), inventory(after_section));
+    let (before_matched, after_matched) = (
+        matched_reviewed_at(before_section),
+        matched_reviewed_at(after_section),
+    );
     let in_force = |record: &Value| {
         !matches!(
             record["status"].as_str(),
@@ -303,6 +413,7 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
     let mut added = Vec::new();
     let mut removed = Vec::new();
     let mut changed = Vec::new();
+    let mut reviewed_identity_changed = Vec::new();
     let names = before_contracts
         .keys()
         .chain(after_contracts.keys())
@@ -312,10 +423,12 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
         let (old, new) = (before_contracts.get(name), after_contracts.get(name));
         let old_in = old.is_some_and(in_force);
         let new_in = new.is_some_and(in_force);
-        let entry = json!({"function": name, "before": old, "after": new});
-        // A contract changes with its mode, status or text digest; the
-        // module key names where a run loaded it from, which two runs may
-        // spell differently for the same text.
+        let mut entry = json!({"function": name, "before": old, "after": new});
+        // A contract changes with its mode, status, text digest or matched
+        // reviewed identity (`matched_reviewed_at`, card
+        // W45-REVISION-COMPARE-MATCHED-IDENTITY); the module key names where a
+        // run loaded it from, which two runs may spell differently for the same
+        // text.
         let identity = |record: Option<&Value>| {
             record.map(|r| {
                 (
@@ -325,11 +438,34 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
                 )
             })
         };
-        match (old_in, new_in) {
-            (false, true) => added.push(entry),
-            (true, false) => removed.push(entry),
-            (true, true) if identity(old) != identity(new) => changed.push(entry),
-            _ => {}
+        let old_reviewed = before_matched.get(name);
+        let new_reviewed = after_matched.get(name);
+        match compare_contract_revision(
+            old_in,
+            new_in,
+            identity(old) != identity(new),
+            reviewed_at_changed(old_reviewed, new_reviewed),
+        ) {
+            ContractRevisionChange::Added => added.push(entry),
+            ContractRevisionChange::Removed => removed.push(entry),
+            ContractRevisionChange::Changed {
+                reviewed_identity_changed: id_changed,
+                ..
+            } => {
+                if id_changed {
+                    let before_val = old_reviewed.cloned().unwrap_or(Value::Null);
+                    let after_val = new_reviewed.cloned().unwrap_or(Value::Null);
+                    entry["before_reviewed_at"] = before_val.clone();
+                    entry["after_reviewed_at"] = after_val.clone();
+                    reviewed_identity_changed.push(json!({
+                        "function": name,
+                        "before_reviewed_at": before_val,
+                        "after_reviewed_at": after_val,
+                    }));
+                }
+                changed.push(entry);
+            }
+            ContractRevisionChange::Unchanged => {}
         }
     }
     // Pin mismatches.
@@ -482,6 +618,7 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
         "contracts_added": added.len(),
         "contracts_removed": removed.len(),
         "contracts_changed": changed.len(),
+        "contracts_reviewed_identity_changed": reviewed_identity_changed.len(),
         "pin_mismatches_before": before_pins.len(),
         "pin_mismatches_after": after_pins.len(),
         "obligations_added": obligation_added.iter().map(|r| r["count"].as_u64().unwrap_or(0)).sum::<u64>(),
@@ -513,7 +650,12 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
             },
             "missing": {"before": missing_of(&before_units), "after": missing_of(&after_units)},
         },
-        "contracts_in_force": {"added": added, "removed": removed, "changed": changed},
+        "contracts_in_force": {
+            "added": added,
+            "removed": removed,
+            "changed": changed,
+            "reviewed_identity_changed": reviewed_identity_changed,
+        },
         "pin_mismatches": {
             "before": before_pins.values().collect::<Vec<_>>(),
             "after": after_pins.values().collect::<Vec<_>>(),
@@ -573,6 +715,27 @@ pub fn summary(report: &Value) -> String {
         count("units_added"),
         count("units_removed"),
     ) + &tip_summary(report)
+        + &reviewed_identity_summary(report)
+}
+
+/// Card W45-REVISION-COMPARE-MATCHED-IDENTITY: one line per contract in force
+/// whose `matched_reviewed_at` identity moved between the two runs, only when
+/// at least one moved.
+fn reviewed_identity_summary(report: &Value) -> String {
+    let mut text = String::new();
+    for record in report["contracts_in_force"]["reviewed_identity_changed"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let function = record["function"].as_str().unwrap_or_default();
+        let before = format_reviewed_at(&record["before_reviewed_at"]);
+        let after = format_reviewed_at(&record["after_reviewed_at"]);
+        text.push_str(&format!(
+            "\ncompare contract identity: {function}: {before} -> {after}"
+        ));
+    }
+    text
 }
 
 /// Card CONTRACT-PIN-TIP-MODE: the tip clause and each run's notices, only
