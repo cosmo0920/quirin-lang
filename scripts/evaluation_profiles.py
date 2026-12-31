@@ -141,6 +141,7 @@ from __future__ import annotations
 import argparse
 import collections
 import copy
+import gzip
 import hashlib
 import json
 import os
@@ -155,9 +156,11 @@ RECORD = "evaluation.json"
 BINDINGS = PROFILES / "bindings.json"
 MATRIX = PurePosixPath("docs/reviews/r0_3/acceptance_matrix.json")
 CYCLES = PurePosixPath("docs/cycles")
+LIVE_INPUTS = PurePosixPath("crates/quirin-audit-plugin-measure/inputs/live.json")
 PROFILE_SCHEMA = "quirin-evaluation-profile/1"
 BASELINE_SCHEMA = "quirin-evaluation-baseline/1"
 BINDINGS_SCHEMA = "quirin-evaluation-bindings/1"
+CHAIN_SCHEMAS = ("quirin-measure-chain/1", "quirin-measure-chain/2")
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
 SHA_RE = re.compile(r"[0-9a-f]{64}")
 REVISION_RE = re.compile(r"[0-9a-f]{40}")
@@ -718,7 +721,270 @@ def check_transition(name, old, new, changed, blobs, amendments, where):
             raise ProfileError(f"{where}: {name}'s new baseline is not in the commit")
 
 
-def check_history(root):
+def load_chain(path):
+    """Read a `quirin-measure-chain/1` or `/2` JSON (or `.json.gz`) record."""
+    target = Path(path)
+    try:
+        if target.suffix == ".gz":
+            with gzip.open(target, "rb") as stream:
+                data = stream.read()
+        else:
+            data = target.read_bytes()
+    except OSError as error:
+        raise ProfileError(f"{target}: cannot read chain record ({error})") from error
+    return load_json_bytes(data, str(target))
+
+
+def validate_chain(document, where="chain", expected_tip=None):
+    """Validate a `quirin-measure-chain/1` or `/2` record fail-closed.
+
+    Refuses any unknown schema, refused link, split segment, incomplete chain
+    or route, unattributed new Safe, row disagreement, structural mismatch, or
+    (when `expected_tip` is given) a last side whose revision differs from
+    `expected_tip`."""
+    if not isinstance(document, dict):
+        raise ProfileError(f"{where}: chain record must be a JSON object")
+    schema = document.get("schema")
+    if schema not in CHAIN_SCHEMAS:
+        raise ProfileError(f"{where}: schema is {schema!r}; expected one of {list(CHAIN_SCHEMAS)}")
+    steps = document.get("steps")
+    if not isinstance(steps, list) or len(steps) < 2:
+        raise ProfileError(f"{where}: chain must join two or more steps")
+    for index, step in enumerate(steps):
+        if not isinstance(step, dict):
+            raise ProfileError(f"{where}.steps[{index}] must be an object")
+        for side_name in ("before", "after"):
+            side = step.get(side_name)
+            if not isinstance(side, dict):
+                raise ProfileError(f"{where}.steps[{index}].{side_name} must be an object")
+            revision = side.get("revision")
+            if not isinstance(revision, str) or not revision.strip():
+                raise ProfileError(
+                    f"{where}.steps[{index}].{side_name}.revision must be a non-empty string")
+    links = document.get("links")
+    if not isinstance(links, list) or len(links) != len(steps) - 1:
+        raise ProfileError(
+            f"{where}: chain must carry {len(steps) - 1} link(s) for {len(steps)} step(s)")
+    refused_links = []
+    for index, link in enumerate(links):
+        if not isinstance(link, dict):
+            raise ProfileError(f"{where}.links[{index}] must be an object")
+        reasons = link.get("refused_because")
+        if link.get("joined") is not True or not isinstance(reasons, list) or reasons:
+            between = link.get("between", [index + 1, index + 2])
+            detail = ", ".join(
+                f"{item.get('formula')} ({item.get('field')})"
+                for item in (reasons if isinstance(reasons, list) else [])
+                if isinstance(item, dict))
+            refused_links.append(f"steps {between}" + (f": {detail}" if detail else ""))
+    if refused_links:
+        raise ProfileError(f"{where}: chain link refused ({'; '.join(refused_links)})")
+    status = document.get("status")
+    if status == "refused":
+        raise ProfileError(f"{where}: chain status is 'refused'")
+    if status == "incomplete":
+        raise ProfileError(f"{where}: chain status is 'incomplete'")
+    if status != "complete":
+        raise ProfileError(f"{where}: chain status is {status!r}; expected 'complete'")
+    segments = document.get("segments")
+    if not isinstance(segments, list) or len(segments) != 1 or not isinstance(segments[0], dict):
+        raise ProfileError(f"{where}: a joined chain must have exactly one segment")
+    segment = segments[0]
+    first_revision = steps[0]["before"]["revision"]
+    tip_revision = steps[-1]["after"]["revision"]
+    points = segment.get("points")
+    if points is not None:
+        if not isinstance(points, list) or len(points) != len(steps) + 1:
+            raise ProfileError(
+                f"{where}.segments[0].points must have {len(steps) + 1} point(s)")
+        if (not isinstance(points[0], dict) or points[0].get("revision") != first_revision
+                or not isinstance(points[-1], dict) or points[-1].get("revision") != tip_revision):
+            raise ProfileError(
+                f"{where}.segments[0].points endpoints do not match step revisions")
+    if expected_tip is not None and tip_revision != expected_tip:
+        raise ProfileError(
+            f"{where}: chain last side revision {tip_revision!r} does not match expected tip "
+            f"{expected_tip!r}")
+    unattributed_safe = document.get("unattributed_new_safe")
+    if not isinstance(unattributed_safe, list):
+        raise ProfileError(f"{where}: unattributed_new_safe must be a list")
+    if unattributed_safe:
+        flagged = ", ".join(
+            f"{item.get('route')}:{item.get('row')} (steps {item.get('steps')})"
+            if isinstance(item, dict) else repr(item)
+            for item in unattributed_safe[:5])
+        raise ProfileError(
+            f"{where}: chain has {len(unattributed_safe)} unattributed new Safe row(s) "
+            f"flagged for review: {flagged}")
+    routes = segment.get("routes")
+    if not isinstance(routes, dict) or not routes:
+        raise ProfileError(f"{where}.segments[0].routes must be a non-empty object")
+    expected_points = len(steps) + 1
+    for route_name, route_entry in sorted(routes.items()):
+        if not isinstance(route_entry, dict):
+            raise ProfileError(f"{where}: route {route_name!r} entry must be an object")
+        route_status = route_entry.get("status")
+        causes = route_entry.get("incomplete_because")
+        if route_status != "complete" or (causes is not None and (not isinstance(causes, list) or causes)):
+            raise ProfileError(
+                f"{where}: route {route_name!r} is incomplete (status={route_status!r}, "
+                f"causes={causes!r})")
+        rows = route_entry.get("rows")
+        if not isinstance(rows, list):
+            raise ProfileError(f"{where}: route {route_name!r} rows must be a list")
+        for row_index, row in enumerate(rows):
+            at = f"{where}: route {route_name!r} rows[{row_index}]"
+            if not isinstance(row, dict):
+                raise ProfileError(f"{at} must be an object")
+            row_key = row.get("row")
+            if not isinstance(row_key, str) or not row_key:
+                raise ProfileError(f"{at}.row must be a non-empty string")
+            if row.get("review") is True:
+                raise ProfileError(
+                    f"{at} ({row_key}): flagged for review (unattributed new Safe)")
+            disagreements = row.get("disagreements")
+            if isinstance(disagreements, list) and disagreements:
+                raise ProfileError(
+                    f"{at} ({row_key}): row disagrees across shared side ({disagreements!r})")
+            verdicts = row.get("verdicts")
+            if not isinstance(verdicts, list) or len(verdicts) != expected_points:
+                raise ProfileError(
+                    f"{at} ({row_key}): verdicts must have {expected_points} entries")
+            net = row.get("net")
+            if not isinstance(net, list) or len(net) != 2 or net[0] != verdicts[0] or net[1] != verdicts[-1]:
+                raise ProfileError(
+                    f"{at} ({row_key}): net {net!r} does not match verdicts endpoints "
+                    f"[{verdicts[0]!r}, {verdicts[-1]!r}]")
+            moved_in = row.get("moved_in")
+            if not isinstance(moved_in, list):
+                raise ProfileError(f"{at} ({row_key}): moved_in must be a list")
+            pattern = row.get("pattern")
+            if not isinstance(pattern, str) or not pattern:
+                raise ProfileError(f"{at} ({row_key}): pattern must be a non-empty string")
+            if pattern == "cancelled" and (verdicts[0] != verdicts[-1] or len(moved_in) < 2):
+                raise ProfileError(
+                    f"{at} ({row_key}): cancelled pattern requires equal endpoints and >= 2 moves")
+    return {
+        "schema": schema,
+        "first_revision": first_revision,
+        "tip_revision": tip_revision,
+        "steps": steps,
+        "routes": routes,
+    }
+
+
+def chain_row_histories(document, where="chain", expected_tip=None):
+    """Validate a `quirin-measure-chain/1` or `/2` record and return its
+    per-route, per-row verdict histories."""
+    validated = validate_chain(document, where=where, expected_tip=expected_tip)
+    steps = validated["steps"]
+    revisions = [steps[0]["before"]["revision"]] + [step["after"]["revision"] for step in steps]
+    routes = {}
+    for route_name, route_entry in sorted(validated["routes"].items()):
+        routes[route_name] = {
+            "net_status_delta": route_entry.get("net_status_delta"),
+            "counts": route_entry.get("counts"),
+            "rows": [
+                {
+                    "row": row["row"],
+                    "property": row.get("property"),
+                    "kind": row.get("kind"),
+                    "verdicts": list(row["verdicts"]),
+                    "moved_in": list(row["moved_in"]),
+                    "net": list(row["net"]),
+                    "pattern": row["pattern"],
+                    "attributed": list(row.get("attributed") or []),
+                    "unattributed_in": list(row.get("unattributed_in") or []),
+                }
+                for row in route_entry["rows"]
+            ],
+        }
+    return {
+        "schema": validated["schema"],
+        "first_revision": validated["first_revision"],
+        "tip_revision": validated["tip_revision"],
+        "revisions": revisions,
+        "routes": routes,
+    }
+
+
+def route_profile_map(root):
+    """Map measure route names to evaluation profile names from live.json when present."""
+    path = Path(root) / LIVE_INPUTS
+    if not path.is_file():
+        return {}
+    document = load_json_bytes(path.read_bytes(), str(LIVE_INPUTS))
+    mapping = {}
+    for entry in document.get("routes", []):
+        if isinstance(entry, dict) and entry.get("name") and entry.get("profile"):
+            mapping[entry["name"]] = entry["profile"]
+    return mapping
+
+
+def _commit_exists(root, revision):
+    return (isinstance(revision, str) and bool(SHORT_REVISION_RE.fullmatch(revision))
+            and _git(root, "cat-file", "-e", f"{revision}^{{commit}}", check=False).returncode == 0)
+
+
+def _route_has_net_move(route_history):
+    delta = route_history.get("net_status_delta")
+    if isinstance(delta, dict) and any(isinstance(v, int) and v != 0 for v in delta.values()):
+        return True
+    return any(row["net"][0] != row["net"][1] for row in route_history.get("rows", []))
+
+
+def check_chain_history(root, chains, profiles=None):
+    """Validate `quirin-measure-chain/1` or `/2` records and verify their
+    per-row histories against the repository's evaluation-profile policy.
+
+    Returns the list of extracted per-row history records."""
+    root = Path(root)
+    profiles = profiles if profiles is not None else load_profiles(root)
+    route_map = route_profile_map(root)
+    histories = []
+    for item in chains:
+        if isinstance(item, dict):
+            where = "chain"
+            document = item
+            expected_tip = None
+        elif isinstance(item, tuple) and len(item) == 2:
+            source, expected_tip = item
+            if isinstance(source, dict):
+                where, document = "chain", source
+            else:
+                where = str(source)
+                document = load_chain(source)
+        else:
+            where = str(item)
+            document = load_chain(item)
+            expected_tip = None
+        history = chain_row_histories(document, where=where, expected_tip=expected_tip)
+        first_rev, tip_rev = history["first_revision"], history["tip_revision"]
+        both_in_git = _commit_exists(root, first_rev) and _commit_exists(root, tip_rev)
+        for route_name, route_history in history["routes"].items():
+            profile_name = route_map.get(route_name)
+            if profile_name is None and route_name in profiles:
+                profile_name = route_name
+            if profile_name is None or profile_name not in profiles:
+                continue
+            record = profiles[profile_name]
+            if record["policy"]["kind"] == "frozen":
+                raise ProfileError(
+                    f"{where}: route {route_name!r} maps to frozen profile {profile_name!r}; "
+                    "a frozen profile's results never move")
+            if both_in_git and _route_has_net_move(route_history):
+                old = _record_at(root, first_rev, profile_name)
+                new = _record_at(root, tip_rev, profile_name)
+                if (old is not None and new is not None
+                        and old["baseline"]["sha256"] == new["baseline"]["sha256"]):
+                    raise ProfileError(
+                        f"{where}: route {route_name!r} ({profile_name}) moved between "
+                        f"{first_rev[:12]} and {tip_rev[:12]} without a committed baseline change")
+        histories.append(history)
+    return histories
+
+
+def check_history(root, chains=None):
     root = Path(root)
     bindings_now = load_json_bytes((root / BINDINGS).read_bytes(), str(BINDINGS))
     amendments = bindings_now.get("frozen_amendments", [])
@@ -741,6 +1007,26 @@ def check_history(root):
 
             check_transition(name, old, new, changed, blobs, amendments, f"commit {commit[:12]}")
             checked += 1
+    profiles = load_profiles(root)
+    referenced_chains = []
+    for name, record in sorted(profiles.items()):
+        if record["policy"]["kind"] != "live":
+            continue
+        for entry in record["baseline_history"]:
+            source = entry["source"]
+            if not (source.endswith(".json") or source.endswith(".json.gz")):
+                continue
+            source_path = root / source
+            if not source_path.is_file():
+                continue
+            document = load_chain(source_path)
+            if isinstance(document, dict) and str(document.get("schema", "")).startswith(
+                    "quirin-measure-chain/"):
+                referenced_chains.append((source_path, entry["measured_revision"]))
+    if referenced_chains:
+        check_chain_history(root, referenced_chains, profiles=profiles)
+    if chains:
+        check_chain_history(root, chains, profiles=profiles)
     return checked
 
 
@@ -888,6 +1174,9 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check", help="check records, bindings and (with --history) policy")
     check.add_argument("--history", action="store_true")
+    check.add_argument("--chain", action="append", default=[], type=Path,
+                       help="with --history, verify quirin-measure-chain/1 or /2 record(s) and "
+                            "read per-row histories")
     summary = sub.add_parser("summarize", help="print a run's figures")
     for command in (summary, sub.add_parser("compare"), sub.add_parser("record")):
         command.add_argument("--report", type=Path, required=True)
@@ -903,12 +1192,22 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == "check":
+            if args.chain and not args.history:
+                raise ProfileError("--chain requires --history")
             profiles = check_tree(args.root)
             check_bindings(args.root, profiles)
             counts = collections.Counter(p["policy"]["kind"] for p in profiles.values())
             line = f"evaluation profiles: {counts['live']} live, {counts['frozen']} frozen; bindings ok"
             if args.history:
-                line += f"; policy ok over {check_history(args.root)} profile change(s)"
+                checked = check_history(args.root, chains=args.chain or None)
+                line += f"; policy ok over {checked} profile change(s)"
+                if args.chain:
+                    histories = check_chain_history(args.root, args.chain, profiles=profiles)
+                    row_count = sum(
+                        len(route["rows"])
+                        for history in histories
+                        for route in history["routes"].values())
+                    line += f" and {len(histories)} chain(s) ({row_count} row history entries)"
             print(line)
             return 0
         if args.command == "summarize":

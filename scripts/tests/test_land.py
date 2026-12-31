@@ -18,6 +18,8 @@ suite reruns. Card STATUS-REGROWTH-BY-PREPEND: it also refuses a STATUS page
 over 32 KiB and a stale unpublished-landings sentence, which `land.py
 unpublished --write` regenerates, and `publish` records each publication."""
 import contextlib
+import gzip
+import hashlib
 import io
 import json
 import shutil
@@ -495,6 +497,315 @@ else:
         self.matrix.pop("dimensions")
         self.write_matrix()
         self.assertEqual(run("check", "--root", str(self.root))[0], 1)
+
+
+def _write_step_record(path, before_rev, after_rev, routes=PROFILE_ROUTES,
+                       before_fig=FIGURES, after_fig=FIGURES, comparison_label="prev->tip"):
+    doc = {
+        "schema": "quirin-native-comparison/1",
+        "status": "complete",
+        "routes": [{"name": name, "profile": profile} for name, profile in routes],
+        "sides": {
+            "prev": {"revision": before_rev},
+            "tip": {"revision": after_rev},
+        },
+        "comparisons": [{
+            "comparison": comparison_label,
+            "before": "prev",
+            "after": "tip",
+            "routes": {
+                name: {"status": "complete", "figures": {"before": before_fig, "after": after_fig}}
+                for name, _ in routes
+            },
+        }],
+    }
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    raw = json.dumps(doc).encode("utf-8")
+    path.write_bytes(raw)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _make_chain(revs, routes=PROFILE_ROUTES, schema="quirin-measure-chain/1",
+                status="complete", step_sources=None, route_overrides=None,
+                links=None, unattributed_new_safe=None, rows_by_route=None,
+                net_delta=None, embedded_figures=None):
+    assert len(revs) >= 3
+    steps = []
+    for idx in range(len(revs) - 1):
+        source = (step_sources[idx] if step_sources is not None
+                  else {"kind": "record", "path": f"step{idx + 1}.json",
+                        "comparison": "prev->tip"})
+        steps.append({
+            "step": idx + 1,
+            "source": source,
+            "comparison": "prev->tip",
+            "before": {"side": "prev", "revision": revs[idx]},
+            "after": {"side": "tip", "revision": revs[idx + 1]},
+        })
+    if links is None:
+        links = [{"between": [i + 1, i + 2], "joined": True, "refused_because": []}
+                 for i in range(len(steps) - 1)]
+    route_entries = {}
+    for route_name, _ in routes:
+        entry = {
+            "status": "complete",
+            "incomplete_because": [],
+            "net_status_delta": dict(net_delta) if net_delta is not None else {"Safe": 0, "Unknown": 0},
+            "counts": {},
+            "rekeyed": [],
+            "rows": list((rows_by_route or {}).get(route_name, [])),
+        }
+        if embedded_figures is not None:
+            entry["figures"] = embedded_figures
+        if route_overrides and route_name in route_overrides:
+            entry.update(route_overrides[route_name])
+        route_entries[route_name] = entry
+    return {
+        "schema": schema,
+        "status": status,
+        "steps": steps,
+        "links": links,
+        "segments": [{
+            "steps": [s["step"] for s in steps],
+            "points": [{"side": "prev" if i == 0 else "tip", "revision": rev}
+                       for i, rev in enumerate(revs)],
+            "routes": route_entries,
+        }],
+        "unattributed_moves": [],
+        "unattributed_new_safe": [] if unattributed_new_safe is None else unattributed_new_safe,
+    }
+
+
+class ChainPublication(unittest.TestCase):
+    """Card CONNECT-PUBLICATION-CONSUMES-CHAINS: `land.py publish` consumes
+    joined `quirin-measure-chain/1` (and `/2`) records and refuses refused,
+    incomplete, unattributed-new-Safe, or mismatched-tip chains fail-closed."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.directory.name)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        (self.root / ".gitignore").write_text("private/\n")
+        release = self.root / "target/release"
+        release.mkdir(parents=True)
+        host = release / "quirin-audit"
+        host.write_text("#!" + sys.executable + "\n" + """import json, pathlib, sys
+args = sys.argv[1:]
+root = pathlib.Path.cwd()
+log = root / 'private/calls.jsonl'
+log.parent.mkdir(parents=True, exist_ok=True)
+with log.open('a') as stream:
+    stream.write(json.dumps(args) + '\\n')
+out = pathlib.Path(args[args.index('--output') + 1])
+if 'publish' in args:
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'published.marker').write_text('ok\\n')
+""")
+        host.chmod(0o755)
+        (release / "quirin-audit-measure").touch()
+        self.revs = [self._commit(msg) for msg in ("r0", "r1", "r2", "r3")]
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def _commit(self, message):
+        subprocess.run(["git", "-C", str(self.root), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=Test",
+                        "-c", "user.email=test@example.invalid", "commit", "-qm",
+                        message, "--allow-empty"], check=True)
+        return land.git_revision(self.root, "HEAD")
+
+    def _write_chain_fixture(self, dirname, revs, routes=PROFILE_ROUTES,
+                             schema="quirin-measure-chain/1", gz=False,
+                             before_fig=FIGURES, after_fig=FIGURES, **chain_kwargs):
+        base_dir = self.root / "private/chains" / dirname
+        step1_path = base_dir / "step1/native-comparison.json"
+        step2_path = base_dir / "step2/native-comparison.json"
+        sha1 = _write_step_record(step1_path, revs[0], revs[1], routes=routes,
+                                  before_fig=before_fig, after_fig=before_fig)
+        sha2 = _write_step_record(step2_path, revs[1], revs[2], routes=routes,
+                                  before_fig=before_fig, after_fig=after_fig)
+        tip_side = step2_path.parent / "sides/tip"
+        tip_side.mkdir(parents=True, exist_ok=True)
+        sources = [
+            {"kind": "record", "path": str(step1_path), "sha256": sha1, "comparison": "prev->tip"},
+            {"kind": "record", "path": str(step2_path), "sha256": sha2, "comparison": "prev->tip"},
+        ]
+        doc = _make_chain(revs, routes=routes, schema=schema, step_sources=sources, **chain_kwargs)
+        chain_path = base_dir / ("chain.json.gz" if gz else "chain.json")
+        if gz:
+            with gzip.open(chain_path, "wb") as stream:
+                stream.write(json.dumps(doc).encode("utf-8"))
+        else:
+            chain_path.write_text(json.dumps(doc), encoding="utf-8")
+        return chain_path, tip_side, doc
+
+    def test_publish_accepts_joined_chain_v1_and_v2_gz(self):
+        for schema, gz in (("quirin-measure-chain/1", False),
+                           ("quirin-measure-chain/2", True)):
+            with self.subTest(schema=schema, gz=gz):
+                # Fresh tip commit per subtest so baseline & ledger don't collide.
+                tip = self._commit(f"tip-{schema}")
+                revs = [self.revs[1], self.revs[2], tip]
+                chain_path, tip_side, _ = self._write_chain_fixture(
+                    f"clean-{gz}", revs, schema=schema, gz=gz)
+                fake = FakeProfiles()
+                with mock.patch.object(land, "evaluation_profiles", fake):
+                    code, out, err = run("publish", "--root", str(self.root),
+                                         "--chain", str(chain_path))
+                self.assertEqual(code, 0, err)
+                self.assertIn(tip, out)
+                self.assertTrue((self.root / "private/baselines" / tip / "published.marker").is_file())
+                calls = [json.loads(line)
+                         for line in (self.root / "private/calls.jsonl").read_text().splitlines()]
+                self.assertIn("publish", calls[-1])
+                self.assertIn(str(tip_side.resolve()), calls[-1])
+                ledger = json.loads(
+                    (self.root / "docs/development/landing-publications.json").read_text())
+                entry = ledger["publications"][-1]
+                self.assertEqual(entry["revision"], tip)
+                self.assertEqual(entry["previous"], revs[0])
+                self.assertEqual(len(entry["chains"]), 1)
+                self.assertEqual(entry["chains"][0]["schema"], schema)
+                self.assertEqual(entry["chains"][0]["routes"], ["corpus", "slice", "system"])
+
+    def test_publish_joins_multiple_chains_measured_at_different_baselines(self):
+        r0, r1, r2, r3 = self.revs
+        chain_a, tip_side, _ = self._write_chain_fixture(
+            "route-a", [r0, r2, r3], routes=(("corpus", "eight-home"),))
+        chain_b, _, _ = self._write_chain_fixture(
+            "route-b", [r1, r2, r3],
+            routes=(("system", "fluent-bit-system"), ("slice", "fluent-bit-tail-pause")))
+        fake = FakeProfiles()
+        with mock.patch.object(land, "evaluation_profiles", fake):
+            baseline = land.publish(self.root, chains=[chain_a, chain_b], tip_side=tip_side)
+        self.assertEqual(baseline, self.root / "private/baselines" / r3)
+        self.assertEqual(sorted(fake.compared),
+                         sorted(["eight-home", "fluent-bit-system", "fluent-bit-tail-pause"]))
+        ledger = json.loads((self.root / "docs/development/landing-publications.json").read_text())
+        self.assertEqual(len(ledger["publications"]), 1)
+        chains_meta = ledger["publications"][0]["chains"]
+        self.assertEqual([c["first_revision"] for c in chains_meta], [r0, r1])
+        self.assertEqual([c["routes"] for c in chains_meta], [["corpus"], ["slice", "system"]])
+
+    def test_chain_profile_policy_refuses_every_fail_closed_case(self):
+        r1, r2, r3 = self.revs[1], self.revs[2], self.revs[3]
+        route_map = dict(PROFILE_ROUTES)
+        figs = {"before": FIGURES, "after": FIGURES}
+
+        # Valid joined chain passes.
+        clean = _make_chain([r1, r2, r3], embedded_figures=figs)
+        self.assertEqual(
+            land.chain_profile_policy(self.root, clean, r3, FakeProfiles(), route_map), [])
+
+        # Wrong schema.
+        bad_schema = _make_chain([r1, r2, r3], schema="quirin-measure-chain/99", embedded_figures=figs)
+        found = land.chain_profile_policy(self.root, bad_schema, r3, FakeProfiles(), route_map)
+        self.assertTrue(any("schema" in msg for msg in found), found)
+
+        # Refused link.
+        refused = _make_chain(
+            [r1, r2, r3], status="refused", embedded_figures=figs,
+            links=[{"between": [1, 2], "joined": False, "refused_because": [
+                {"formula": "cx_refuse_revision", "field": "revision"}]}])
+        found = land.chain_profile_policy(self.root, refused, r3, FakeProfiles(), route_map)
+        self.assertTrue(any("chain link refused" in msg and "cx_refuse_revision" in msg
+                            for msg in found), found)
+
+        # Tampered status ("complete") with unjoined link still refuses fail-closed.
+        tampered = _make_chain(
+            [r1, r2, r3], status="complete", embedded_figures=figs,
+            links=[{"between": [1, 2], "joined": False, "refused_because": []}])
+        found = land.chain_profile_policy(self.root, tampered, r3, FakeProfiles(), route_map)
+        self.assertTrue(any("chain link refused" in msg for msg in found), found)
+
+        # Incomplete chain / route.
+        incomplete = _make_chain(
+            [r1, r2, r3], status="incomplete", embedded_figures=figs,
+            route_overrides={"corpus": {"status": "incomplete",
+                                        "incomplete_because": [{"step": 2, "cause": "unmatched"}]}})
+        found = land.chain_profile_policy(self.root, incomplete, r3, FakeProfiles(), route_map)
+        self.assertTrue(any("incomplete" in msg for msg in found), found)
+
+        # Unattributed new Safe.
+        unattr = _make_chain(
+            [r1, r2, r3], embedded_figures=figs,
+            unattributed_new_safe=[{"route": "corpus", "row": "f#0", "steps": [2]}])
+        found = land.chain_profile_policy(self.root, unattr, r3, FakeProfiles(), route_map)
+        self.assertTrue(any("unattributed new Safe" in msg for msg in found), found)
+
+        # Row-level review flag (defense in depth).
+        row_review = _make_chain(
+            [r1, r2, r3], embedded_figures=figs,
+            rows_by_route={"corpus": [{
+                "row": "f#0", "verdicts": ["Unknown", "Unknown", "Safe"],
+                "moved_in": [2], "net": ["Unknown", "Safe"], "pattern": "moved",
+                "review": True, "disagreements": [],
+            }]})
+        found = land.chain_profile_policy(self.root, row_review, r3, FakeProfiles(), route_map)
+        self.assertTrue(any("flagged for review" in msg for msg in found), found)
+
+        # Mismatched tip revision.
+        wrong_tip = _make_chain([r1, r2, self.revs[0]], embedded_figures=figs)
+        found = land.chain_profile_policy(self.root, wrong_tip, r3, FakeProfiles(), route_map)
+        self.assertTrue(any("does not match expected tip" in msg for msg in found), found)
+
+        # Missing live profile across chains.
+        missing_live = _make_chain([r1, r2, r3], routes=PROFILE_ROUTES[:2], embedded_figures=figs)
+        found = land.chain_profile_policy(self.root, missing_live, r3, FakeProfiles(), route_map)
+        self.assertEqual(found, ["fluent-bit-tail-pause: live profile not measured"])
+
+        # Duplicate profile across multiple chains.
+        dup_a = _make_chain([r1, r2, r3], routes=PROFILE_ROUTES[:2], embedded_figures=figs)
+        dup_b = _make_chain([r1, r2, r3], routes=PROFILE_ROUTES[1:], embedded_figures=figs)
+        found = land.chain_profile_policy(self.root, [dup_a, dup_b], r3, FakeProfiles(), route_map)
+        self.assertIn("fluent-bit-system: measured by more than one route", found)
+
+        # Figures moved since first_revision without baseline change.
+        moved_figs = {"before": dict(FIGURES, rows=1), "after": FIGURES}
+        moved = _make_chain([r1, r2, r3], embedded_figures=moved_figs)
+        found = land.chain_profile_policy(self.root, moved, r3, FakeProfiles(), route_map)
+        self.assertEqual(len(found), 3)
+        self.assertIn(f"the figures moved since {r1} but the committed baseline did not", found[0])
+        self.assertEqual(
+            land.chain_profile_policy(
+                self.root, moved, r3,
+                FakeProfiles(baseline_moved_since_prior=[p for _, p in PROFILE_ROUTES]),
+                route_map),
+            [])
+
+    def test_publish_refuses_bad_chains_without_publishing(self):
+        r0, r1, r2, r3 = self.revs
+        cases = [
+            ("refused", dict(revs=[r1, r2, r3], status="refused",
+                             links=[{"between": [1, 2], "joined": False, "refused_because": [
+                                 {"formula": "cx_refuse_bundles", "field": "bundles"}]}]),
+             "chain link refused"),
+            ("incomplete", dict(revs=[r1, r2, r3], status="incomplete"), "incomplete"),
+            ("unattributed", dict(revs=[r1, r2, r3],
+                                  unattributed_new_safe=[{"route": "corpus", "row": "f#0", "steps": [2]}]),
+             "unattributed new Safe"),
+            ("mismatched-tip", dict(revs=[r0, r1, r2]), "does not match expected tip"),
+        ]
+        for label, kwargs, pattern in cases:
+            with self.subTest(case=label):
+                chain_path, tip_side, _ = self._write_chain_fixture(f"bad-{label}", **kwargs)
+                with mock.patch.object(land, "evaluation_profiles", FakeProfiles()):
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        land.publish(self.root, chains=[chain_path], tip_side=tip_side)
+                self.assertFalse((self.root / "private/baselines").exists())
+                self.assertFalse((self.root / "docs/development/landing-publications.json").exists())
+
+    def test_publish_refuses_tampered_step_record_digest(self):
+        r1, r2, r3 = self.revs[1], self.revs[2], self.revs[3]
+        chain_path, tip_side, doc = self._write_chain_fixture("tampered-sha", [r1, r2, r3])
+        # Tamper with step2's native-comparison.json after chain creation.
+        step2 = Path(doc["steps"][1]["source"]["path"])
+        step2.write_text(step2.read_text() + " ", encoding="utf-8")
+        with mock.patch.object(land, "evaluation_profiles", FakeProfiles()):
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                land.publish(self.root, chains=[chain_path], tip_side=tip_side)
 
 
 if __name__ == "__main__":

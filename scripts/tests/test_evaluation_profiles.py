@@ -15,6 +15,7 @@
 """Evaluation profiles, cycle bindings and the frozen/live policy
 (card EVALUATION-PROFILES; `scripts/evaluation_profiles.py` is the authority)."""
 import copy
+import gzip
 import hashlib
 import json
 import os
@@ -549,6 +550,241 @@ class Bindings(unittest.TestCase):
         write(self.root, "docs/cycles/CYCLE_2.md", "# Cycle 2\n")
         commit(self.root)
         ep.check_bindings(self.root, ep.check_tree(self.root))
+
+
+def make_chain(revs, route="demo", schema="quirin-measure-chain/1", status="complete",
+               rows=None, net_delta=None, links=None, unattributed_new_safe=None,
+               route_status="complete", incomplete_because=None):
+    assert len(revs) >= 3
+    steps = [
+        {"step": i + 1, "source": {"kind": "record", "path": f"s{i + 1}.json"},
+         "comparison": "base->tip",
+         "before": {"side": "base", "revision": revs[i]},
+         "after": {"side": "tip", "revision": revs[i + 1]}}
+        for i in range(len(revs) - 1)
+    ]
+    if links is None:
+        links = [{"between": [i + 1, i + 2], "joined": True, "refused_because": []}
+                 for i in range(len(steps) - 1)]
+    return {
+        "schema": schema,
+        "status": status,
+        "steps": steps,
+        "links": links,
+        "segments": [{
+            "steps": [s["step"] for s in steps],
+            "points": [{"side": "base" if i == 0 else "tip", "revision": rev}
+                       for i, rev in enumerate(revs)],
+            "routes": {
+                route: {
+                    "status": route_status,
+                    "incomplete_because": [] if incomplete_because is None else incomplete_because,
+                    "net_status_delta": {"Safe": 0, "Unknown": 0} if net_delta is None else net_delta,
+                    "counts": {},
+                    "rekeyed": [],
+                    "rows": [] if rows is None else rows,
+                }
+            },
+        }],
+        "unattributed_moves": [],
+        "unattributed_new_safe": [] if unattributed_new_safe is None else unattributed_new_safe,
+    }
+
+
+class ChainHistory(unittest.TestCase):
+    """Card CONNECT-PUBLICATION-CONSUMES-CHAINS: `evaluation_profiles.py check
+    --history` reads `quirin-measure-chain/1` (and `/2`) records and extracts
+    per-row histories fail-closed."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.fixture = Fixture(self.temp.name)
+        self.root = self.fixture.root
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_chain_row_histories_reads_v1_v2_gz_and_committed_demo(self):
+        revs = ["1" * 40, "2" * 40, "3" * 40]
+        rows = [
+            {"row": "lib::a.c::unit#0::resource-custody.v1::lib::f#0",
+             "property": "resource-custody.v1", "kind": "function",
+             "verdicts": ["Unknown", "Safe", "Unknown"], "moved_in": [1, 2],
+             "net": ["Unknown", "Unknown"], "pattern": "cancelled",
+             "attributed": [{"step": 1, "declared": "p.md"}], "unattributed_in": [],
+             "review": False, "disagreements": []},
+            {"row": "lib::a.c::unit#0::resource-custody.v1::lib::g#0",
+             "property": "resource-custody.v1", "kind": "function",
+             "verdicts": ["Unknown", "Pending", "Safe"], "moved_in": [1, 2],
+             "net": ["Unknown", "Safe"], "pattern": "cascade",
+             "attributed": [{"step": 2, "declared": "p.md"}], "unattributed_in": [],
+             "review": False, "disagreements": []},
+        ]
+        for schema, suffix in (("quirin-measure-chain/1", ".json"),
+                               ("quirin-measure-chain/2", ".json.gz")):
+            with self.subTest(schema=schema):
+                doc = make_chain(revs, schema=schema, rows=rows, net_delta={"Safe": 1, "Unknown": -1})
+                path = self.root / f"chain{suffix}"
+                raw = json.dumps(doc).encode("utf-8")
+                if suffix == ".json.gz":
+                    with gzip.open(path, "wb") as stream:
+                        stream.write(raw)
+                else:
+                    path.write_bytes(raw)
+                loaded = ep.load_chain(path)
+                history = ep.chain_row_histories(loaded, where=str(path), expected_tip=revs[-1])
+                self.assertEqual(history["schema"], schema)
+                self.assertEqual(history["revisions"], revs)
+                extracted = history["routes"]["demo"]["rows"]
+                self.assertEqual([r["pattern"] for r in extracted], ["cancelled", "cascade"])
+                self.assertEqual(extracted[0]["verdicts"], ["Unknown", "Safe", "Unknown"])
+                self.assertEqual(extracted[1]["net"], ["Unknown", "Safe"])
+
+        # Committed demonstration record from QUIRIN-AUDIT-CONNECT.
+        demo_chain = (ROOT / "docs/reports/archive/language-and-tooling/quirin-audit-connect"
+                      "/demonstration/out-parameter-three-landings/chain.json.gz")
+        if demo_chain.is_file():
+            history = ep.chain_row_histories(ep.load_chain(demo_chain), where=str(demo_chain))
+            self.assertEqual(history["schema"], "quirin-measure-chain/1")
+            self.assertEqual(len(history["revisions"]), 4)
+            cancelled = [r for r in history["routes"]["corpus"]["rows"]
+                         if r["pattern"] == "cancelled"]
+            self.assertTrue(any("cio_file_content_copy" in r["row"] for r in cancelled))
+
+    def test_validate_chain_refuses_every_fail_closed_case(self):
+        revs = ["1" * 40, "2" * 40, "3" * 40]
+        cases = [
+            ("wrong schema", make_chain(revs, schema="quirin-native-comparison/1"), "schema"),
+            ("refused link", make_chain(
+                revs, status="refused",
+                links=[{"between": [1, 2], "joined": False, "refused_because": [
+                    {"formula": "cx_refuse_revision", "field": "revision"}]}]), "chain link refused"),
+            ("incomplete chain", make_chain(revs, status="incomplete"), "incomplete"),
+            ("incomplete route", make_chain(
+                revs, route_status="incomplete",
+                incomplete_because=[{"step": 1, "cause": "unmatched"}]), "incomplete"),
+            ("unattributed new safe", make_chain(
+                revs, unattributed_new_safe=[{"route": "demo", "row": "f#0", "steps": [2]}]),
+             "unattributed new Safe"),
+            ("row review true", make_chain(revs, rows=[{
+                "row": "f#0", "verdicts": ["Unknown", "Unknown", "Safe"], "moved_in": [2],
+                "net": ["Unknown", "Safe"], "pattern": "moved", "review": True, "disagreements": [],
+            }]), "flagged for review"),
+            ("row disagreement", make_chain(revs, rows=[{
+                "row": "f#0", "verdicts": ["Unknown", "Safe", "Safe"], "moved_in": [1],
+                "net": ["Unknown", "Safe"], "pattern": "moved", "review": False,
+                "disagreements": [{"steps": [1, 2], "verdicts": ["Safe", "Unknown"]}],
+            }]), "disagrees"),
+            ("net mismatch", make_chain(revs, rows=[{
+                "row": "f#0", "verdicts": ["Unknown", "Safe", "Safe"], "moved_in": [1],
+                "net": ["Unknown", "Unknown"], "pattern": "moved", "review": False, "disagreements": [],
+            }]), "does not match verdicts endpoints"),
+            ("bad cancelled", make_chain(revs, rows=[{
+                "row": "f#0", "verdicts": ["Unknown", "Safe", "Safe"], "moved_in": [1],
+                "net": ["Unknown", "Safe"], "pattern": "cancelled", "review": False, "disagreements": [],
+            }]), "cancelled pattern"),
+        ]
+        for label, doc, pattern in cases:
+            with self.subTest(case=label):
+                with self.assertRaisesRegex(ep.ProfileError, pattern):
+                    ep.validate_chain(doc, where=label)
+        with self.assertRaisesRegex(ep.ProfileError, "does not match expected tip"):
+            ep.validate_chain(make_chain(revs), expected_tip="9" * 40)
+
+    def test_check_history_validates_chains_against_profile_transitions(self):
+        rev1 = self.fixture.head
+        rev2 = commit(self.root, "no baseline change yet")
+        row_move = [{
+            "row": "lib::a.c::unit#0::resource-custody.v1::lib::f#0",
+            "verdicts": ["Unknown", "Unknown", "Safe"], "moved_in": [2],
+            "net": ["Unknown", "Safe"], "pattern": "moved",
+            "attributed": [{"step": 2, "declared": "p.md"}], "unattributed_in": [],
+            "review": False, "disagreements": [],
+        }]
+        # Chain shows net move from rev1 -> rev2, but demo's baseline did not change: refused.
+        chain_unrecorded = make_chain([rev1, rev1, rev2], route="demo", rows=row_move,
+                                      net_delta={"Safe": 1, "Unknown": -1})
+        with self.assertRaisesRegex(ep.ProfileError, "without a committed baseline change"):
+            ep.check_history(self.root, chains=[chain_unrecorded])
+
+        # Frozen profile in a chain is always refused.
+        chain_frozen = make_chain([rev1, rev1, rev2], route="old")
+        with self.assertRaisesRegex(ep.ProfileError, "frozen profile 'old'"):
+            ep.check_history(self.root, chains=[chain_frozen])
+
+        # Now commit a baseline update with a valid chain as baseline_history[].source.
+        history = self.fixture.record("demo")["baseline_history"]
+        rev3_placeholder_chain = self.root / "docs/reports/card/chain.json"
+        # Write the baseline update first so we know rev3, then verify via --chain.
+        self.fixture.write_live({"units": 1, "rows": 3}, "promoted f", history, rev2)
+        rev3 = commit(self.root, "update baseline")
+        chain_recorded = make_chain([rev1, rev2, rev3], route="demo", rows=row_move,
+                                    net_delta={"Safe": 1, "Unknown": -1})
+        write(self.root, "docs/reports/card/chain.json", chain_recorded)
+        histories = ep.check_chain_history(self.root, [rev3_placeholder_chain])
+        self.assertEqual(len(histories), 1)
+        self.assertEqual(len(histories[0]["routes"]["demo"]["rows"]), 1)
+        self.assertEqual(ep.check_history(self.root, chains=[rev3_placeholder_chain]), 3)
+
+    def test_check_history_validates_chain_referenced_by_baseline_history_source(self):
+        rev1 = self.fixture.head
+        rev2 = commit(self.root, "step")
+        # Write a chain whose tip matches rev2 and reference it from baseline_history[].source.
+        chain_rel = "docs/reports/card/chain.json"
+        write(self.root, chain_rel, make_chain([rev1, rev1, rev2], route="demo"))
+        history = self.fixture.record("demo")["baseline_history"]
+        baseline = {"schema": ep.BASELINE_SCHEMA, "profile": "demo", "measured_revision": rev2,
+                    "source": chain_rel, "figures": {"units": 1, "rows": 3}, "artifacts": []}
+        digest = write(self.root, "contract/evaluations/demo/baseline.json", baseline)
+        entry = {"sha256": digest, "measured_revision": rev2, "reason": "from chain",
+                 "source": chain_rel}
+        record = live_record("demo", digest, history + [entry], inputs=[{
+            "path": "contract/evaluations/demo/input.json",
+            "sha256": sha((self.root / "contract/evaluations/demo/input.json").read_bytes()),
+            "role": "r"}])
+        write(self.root, "contract/evaluations/demo/evaluation.json", record)
+        commit(self.root, "baseline from chain")
+        self.assertEqual(ep.check_history(self.root), 3)
+
+        # Corrupt the referenced chain so its tip no longer matches measured_revision: refused.
+        write(self.root, chain_rel, make_chain([rev1, rev1, "9" * 40], route="demo"))
+        with self.assertRaisesRegex(ep.ProfileError, "does not match expected tip"):
+            ep.check_history(self.root)
+
+    def test_cli_check_history_with_chain_flag(self):
+        revs = ["1" * 40, "2" * 40, "3" * 40]
+        chain_path = self.root / "chain.json"
+        write(self.root, "chain.json", make_chain(revs, route="demo", rows=[{
+            "row": "f#0", "verdicts": ["Unknown", "Unknown", "Unknown"], "moved_in": [],
+            "net": ["Unknown", "Unknown"], "pattern": "evidence-only",
+            "review": False, "disagreements": [],
+        }]))
+        # --chain without --history is refused.
+        bad = subprocess.run([sys.executable, str(ROOT / "scripts/evaluation_profiles.py"),
+                              "--root", str(self.root), "check", "--chain", str(chain_path)],
+                             capture_output=True, text=True)
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn("--chain requires --history", bad.stderr)
+
+        # --history --chain succeeds and reports row history count.
+        ok = subprocess.run([sys.executable, str(ROOT / "scripts/evaluation_profiles.py"),
+                             "--root", str(self.root), "check", "--history",
+                             "--chain", str(chain_path)],
+                            capture_output=True, text=True)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertIn("1 chain(s) (1 row history entries)", ok.stdout)
+
+        # Refused chain fails CLI exit 1.
+        bad_chain = self.root / "bad.json"
+        write(self.root, "bad.json", make_chain(revs, status="refused", links=[
+            {"between": [1, 2], "joined": False, "refused_because": [
+                {"formula": "cx_refuse_revision", "field": "revision"}]}]))
+        fail = subprocess.run([sys.executable, str(ROOT / "scripts/evaluation_profiles.py"),
+                               "--root", str(self.root), "check", "--history",
+                               "--chain", str(bad_chain)],
+                              capture_output=True, text=True)
+        self.assertEqual(fail.returncode, 1)
+        self.assertIn("chain link refused", fail.stderr)
 
 
 if __name__ == "__main__":
