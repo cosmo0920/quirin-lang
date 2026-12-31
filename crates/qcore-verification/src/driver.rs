@@ -8145,6 +8145,10 @@ fn resolve_ffi_links(
                     tag: tag_of(record)?,
                     constant: true,
                 },
+                FfiType::MutRecordPointer(record) => EntryType::StructPointer {
+                    tag: tag_of(record)?,
+                    constant: false,
+                },
             })
         };
         let parameters: Option<Vec<EntryType>> = callee
@@ -8474,7 +8478,7 @@ fn compile_ffi_source(
                     SemanticPass::ExternCall,
                     span,
                     format!(
-                        "`{name}` declares a type `source.ffi.v1` does not call through: a parameter is a §G02t scalar, an imported struct by value or `ptr<const, STRUCT>`; a result is `unit`, a scalar or an imported struct by value{}",
+                        "`{name}` declares a type `source.ffi.v1` does not call through: a parameter is a §G02t scalar, an imported struct by value, `ptr<const, STRUCT>` or `ptr<mut, STRUCT>`; a result is `unit`, a scalar or an imported struct by value{}",
                         unreadable.map(|ty| format!(" (`{ty}`)")).unwrap_or_default()
                     ),
                     ranges,
@@ -8485,7 +8489,14 @@ fn compile_ffi_source(
                 .iter()
                 .map(|(_, ty)| ty)
                 .chain([&result])
-                .any(|ty| matches!(ty, FfiType::Record(_) | FfiType::ConstRecordPointer(_)));
+                .any(|ty| {
+                    matches!(
+                        ty,
+                        FfiType::Record(_)
+                            | FfiType::ConstRecordPointer(_)
+                            | FfiType::MutRecordPointer(_)
+                    )
+                });
             if let Some(contract) = marked.get(name) {
                 let expected = |ty: &FfiType| -> Option<CAbiType> {
                     Some(match ty {
@@ -8494,6 +8505,9 @@ fn compile_ffi_source(
                         FfiType::Record(record) => CAbiType::Struct(tag_of(record)?),
                         FfiType::ConstRecordPointer(record) => {
                             CAbiType::ConstStructPointer(tag_of(record)?)
+                        }
+                        FfiType::MutRecordPointer(record) => {
+                            CAbiType::MutStructPointer(tag_of(record)?)
                         }
                     })
                 };

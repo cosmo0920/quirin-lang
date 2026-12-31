@@ -347,6 +347,18 @@ pub fn ffi_type(source: &str, records: &[String]) -> Option<FfiType> {
                 .any(|record| record == name)
                 .then(|| FfiType::ConstRecordPointer(name.to_owned()))
         }
+        6 if word(0) == Some("ptr")
+            && sym(1, Symbol::Less)
+            && word(2) == Some("mut")
+            && sym(3, Symbol::Comma)
+            && sym(5, Symbol::Greater) =>
+        {
+            let name = word(4)?;
+            records
+                .iter()
+                .any(|record| record == name)
+                .then(|| FfiType::MutRecordPointer(name.to_owned()))
+        }
         _ => None,
     }
 }
@@ -423,6 +435,15 @@ fn declared_effects(
 
 fn value(tokens: &[&Token], cursor: usize) -> Option<(FfiValue, usize)> {
     match tokens.get(cursor).map(|token| &token.kind) {
+        // Card `W48-QR-FFI-MUT-POINTER`: `&mut NAME` at a `ptr<mut, T>` call
+        // argument position.
+        Some(TokenKind::Symbol(Symbol::Ampersand))
+            if word(tokens, cursor + 1) == Some("mut") =>
+        {
+            let name = word(tokens, cursor + 2)?;
+            (!matches!(name, "true" | "false" | "mut"))
+                .then(|| (FfiValue::MutRef(name.to_owned()), cursor + 3))
+        }
         Some(TokenKind::Symbol(Symbol::Minus)) => {
             match tokens.get(cursor + 1).map(|token| &token.kind) {
                 Some(TokenKind::Integer(digits)) => {
@@ -518,7 +539,7 @@ fn call(
             at = next;
         } else {
             let (declared, next) = value(tokens, at)?;
-            if matches!(declared, FfiValue::Name(_)) {
+            if matches!(declared, FfiValue::Name(_) | FfiValue::MutRef(_)) {
                 return None;
             }
             outcome = Some(FfiOutcome::Scalar(declared));
@@ -746,31 +767,39 @@ fn lower_statement(tokens: &[&Token], records: &[String]) -> Result<FfiStatement
         };
     }
     if word(tokens, 0) == Some("let") {
-        let binding = word(tokens, 1).ok_or("`let` binds a name")?.to_owned();
-        if !symbol(tokens, 2, Symbol::Equal) {
-            return Err("`let NAME = …;`".into());
+        let (mutable, name_at) = if word(tokens, 1) == Some("mut") {
+            (true, 2)
+        } else {
+            (false, 1)
+        };
+        let binding = word(tokens, name_at).ok_or("`let` binds a name")?.to_owned();
+        let eq_at = name_at + 1;
+        let rhs = eq_at + 1;
+        if !symbol(tokens, eq_at, Symbol::Equal) {
+            return Err("`let [mut] NAME = …;`".into());
         }
         // A construction.
         if let Some(record) =
-            word(tokens, 3).filter(|name| records.iter().any(|record| record == name))
-            && symbol(tokens, 4, Symbol::LeftBrace)
+            word(tokens, rhs).filter(|name| records.iter().any(|record| record == name))
+            && symbol(tokens, rhs + 1, Symbol::LeftBrace)
         {
             let (fields, next) =
-                assignments(tokens, 4).ok_or("a construction is `TYPE { FIELD: VALUE, … }`")?;
+                assignments(tokens, rhs + 1).ok_or("a construction is `TYPE { FIELD: VALUE, … }`")?;
             if !(symbol(tokens, next, Symbol::Semicolon) && next + 1 == tokens.len()) {
                 return Err("a construction ends with `;`".into());
             }
             return Ok(FfiStatement::Construct {
                 binding,
+                mutable,
                 record: record.to_owned(),
                 fields,
             });
         }
         // A field read.
-        if symbol(tokens, 4, Symbol::Dot) {
-            let source = word(tokens, 3).ok_or("a field read is `RECORD.FIELD`")?;
-            let field = word(tokens, 5).ok_or("a field read is `RECORD.FIELD`")?;
-            if !(symbol(tokens, 6, Symbol::Semicolon) && tokens.len() == 7) {
+        if symbol(tokens, rhs + 1, Symbol::Dot) {
+            let source = word(tokens, rhs).ok_or("a field read is `RECORD.FIELD`")?;
+            let field = word(tokens, rhs + 2).ok_or("a field read is `RECORD.FIELD`")?;
+            if !(symbol(tokens, rhs + 3, Symbol::Semicolon) && tokens.len() == rhs + 4) {
                 return Err("a field read is `let NAME = RECORD.FIELD;`".into());
             }
             return Ok(FfiStatement::Read {
@@ -779,22 +808,24 @@ fn lower_statement(tokens: &[&Token], records: &[String]) -> Result<FfiStatement
                 field: field.to_owned(),
             });
         }
-        // Card `W48-QR-USABLE-RECORDS`: a copy, `let NAME = SOURCE;`.
-        if let Some(source) = word(tokens, 3)
-            && symbol(tokens, 4, Symbol::Semicolon)
-            && tokens.len() == 5
+        // Card `W48-QR-USABLE-RECORDS`: a copy, `let [mut] NAME = SOURCE;`.
+        if let Some(source) = word(tokens, rhs)
+            && symbol(tokens, rhs + 1, Symbol::Semicolon)
+            && tokens.len() == rhs + 2
             && !matches!(source, "true" | "false")
         {
             return Ok(FfiStatement::Copy {
                 binding,
+                mutable,
                 source: source.to_owned(),
             });
         }
-        let (callee, arguments, outcome) = call(tokens, 3, records).ok_or(
+        let (callee, arguments, outcome) = call(tokens, rhs, records).ok_or(
             "a binding on `source.ffi.v1` is a construction, a field read, a copy or a call",
         )?;
         return Ok(FfiStatement::Call {
             binding: Some(binding),
+            mutable,
             callee,
             arguments,
             outcome,
@@ -823,6 +854,7 @@ fn lower_statement(tokens: &[&Token], records: &[String]) -> Result<FfiStatement
         call(tokens, 0, records).ok_or("a statement `source.ffi.v1` does not model")?;
     Ok(FfiStatement::Call {
         binding: None,
+        mutable: false,
         callee,
         arguments,
         outcome,

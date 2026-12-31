@@ -73,6 +73,7 @@ fn c_type(program: &FfiProgram, ty: &FfiType) -> Option<String> {
         FfiType::Scalar(scalar) => st::c_type(*scalar).to_owned(),
         FfiType::Record(name) => c_struct(program.record(name)?),
         FfiType::ConstRecordPointer(name) => format!("const {} *", c_struct(program.record(name)?)),
+        FfiType::MutRecordPointer(name) => format!("{} *", c_struct(program.record(name)?)),
     })
 }
 
@@ -81,7 +82,7 @@ fn literal(value: &FfiValue, ty: ScalarType) -> Option<String> {
         FfiValue::Literal(number) => Some(st::c_literal(ty, *number)),
         FfiValue::Bool(flag) => Some(st::c_literal(ty, i128::from(*flag))),
         FfiValue::Float(literal) => Some(st::c_literal(ty, literal.at(ty).ok()?)),
-        FfiValue::Name(_) => None,
+        FfiValue::Name(_) | FfiValue::MutRef(_) => None,
     }
 }
 
@@ -314,7 +315,9 @@ pub fn emit_ffi_c11(
                         env.records.insert(name.clone(), record.clone());
                         let _ = writeln!(discards, "    (void) {};", record_variable(name));
                     }
-                    FfiType::Unit | FfiType::ConstRecordPointer(_) => {
+                    FfiType::Unit
+                    | FfiType::ConstRecordPointer(_)
+                    | FfiType::MutRecordPointer(_) => {
                         return Err(FfiEmissionRefusal::CertificateDisagrees);
                     }
                 }
@@ -429,6 +432,7 @@ fn emit_statements(
         match statement {
             FfiStatement::Construct {
                 binding,
+                mutable: _,
                 record,
                 fields,
             } => {
@@ -502,7 +506,11 @@ fn emit_statements(
                     operand(value, listed.ty, &env.scalars)?
                 );
             }
-            FfiStatement::Copy { binding, source } => {
+            FfiStatement::Copy {
+                binding,
+                mutable: _,
+                source,
+            } => {
                 if let Some(record) = env.records.get(source).cloned() {
                     let checked = program
                         .record(&record)
@@ -531,6 +539,7 @@ fn emit_statements(
             }
             FfiStatement::Call {
                 binding,
+                mutable: _,
                 callee,
                 arguments,
                 outcome,
@@ -598,6 +607,12 @@ fn emit_statements(
                         (FfiType::ConstRecordPointer(_), FfiValue::Name(name))
                             if env.records.contains_key(name) =>
                         {
+                            format!("&{}", record_variable(name))
+                        }
+                        (
+                            FfiType::MutRecordPointer(_),
+                            FfiValue::Name(name) | FfiValue::MutRef(name),
+                        ) if env.records.contains_key(name) => {
                             format!("&{}", record_variable(name))
                         }
                         _ => return Err(FfiEmissionRefusal::CertificateDisagrees),

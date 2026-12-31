@@ -212,6 +212,10 @@ fn entry_type(ty: &CAbiType) -> EntryType {
             tag: tag.clone(),
             constant: true,
         },
+        CAbiType::MutStructPointer(tag) => EntryType::StructPointer {
+            tag: tag.clone(),
+            constant: false,
+        },
     }
 }
 

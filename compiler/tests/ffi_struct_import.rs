@@ -818,8 +818,12 @@ fn a_marked_declaration_outside_the_ffi_table_does_not_load() {
             "extern fn f(header: ptr<mut, u8>) -> unit\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_consumed(header, nonnull);\n    ensures normal resource_return_none();\n};\n",
         ),
         (
-            "mut-pointer",
-            "extern fn f(header: ptr<mut, c\"struct qr_header\">) -> unit\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(header);\n    ensures normal resource_return_none();\n};\n",
+            "mut-non-struct",
+            "extern fn f(header: ptr<mut, u8>) -> unit\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(header);\n    ensures normal resource_return_none();\n};\n",
+        ),
+        (
+            "mut-return",
+            "extern fn f(header: ptr<mut, c\"struct qr_header\">) -> ptr<mut, c\"struct qr_header\">\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(header);\n    ensures normal resource_return_none();\n};\n",
         ),
         (
             "union",

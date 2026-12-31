@@ -6199,7 +6199,8 @@ pub struct DeclaredFfiFunction {
 }
 
 /// Read a `#c_ffi` signature type: a §G02t scalar, `c"struct TAG"`,
-/// `ptr<const, c"struct TAG">`, or (`result` only) `unit`.
+/// `ptr<const, c"struct TAG">`, `ptr<mut, c"struct TAG">` (parameter only),
+/// or (`result` only) `unit`.
 fn ffi_abi_type(source: &str, result: bool) -> Result<qcore_core::ffi::CAbiType, String> {
     use qcore_core::ffi::{CAbiType, parse_c_struct_spelling};
     use qcore_core::scalar_types::ScalarType;
@@ -6210,7 +6211,7 @@ fn ffi_abi_type(source: &str, result: bool) -> Result<qcore_core::ffi::CAbiType,
         .collect();
     let refuse = || {
         format!(
-            "`{source}` is not in the `#c_ffi` type table: a §G02t scalar, `c\"struct TAG\"` or `ptr<const, c\"struct TAG\">`{}",
+            "`{source}` is not in the `#c_ffi` type table: a §G02t scalar, `c\"struct TAG\"`, `ptr<const, c\"struct TAG\">` or `ptr<mut, c\"struct TAG\">`{}",
             if result {
                 ", or `unit` as a result"
             } else {
@@ -6254,6 +6255,17 @@ fn ffi_abi_type(source: &str, result: bool) -> Result<qcore_core::ffi::CAbiType,
             TokenKind::StringLiteral(_),
             TokenKind::Symbol(Symbol::Greater),
         ] if ptr == "ptr" && constness == "const" => c_struct(4).map(CAbiType::ConstStructPointer),
+        [
+            TokenKind::Word(ptr),
+            TokenKind::Symbol(Symbol::Less),
+            TokenKind::Word(constness),
+            TokenKind::Symbol(Symbol::Comma),
+            TokenKind::Word(_),
+            TokenKind::StringLiteral(_),
+            TokenKind::Symbol(Symbol::Greater),
+        ] if ptr == "ptr" && constness == "mut" && !result => {
+            c_struct(4).map(CAbiType::MutStructPointer)
+        }
         _ => Err(refuse()),
     }
 }

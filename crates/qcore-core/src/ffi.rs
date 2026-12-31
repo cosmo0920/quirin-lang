@@ -354,6 +354,8 @@ pub enum CAbiType {
     Struct(String),
     /// `ptr<const, c"struct TAG">`.
     ConstStructPointer(String),
+    /// `ptr<mut, c"struct TAG">` (card `W48-QR-FFI-MUT-POINTER`).
+    MutStructPointer(String),
 }
 
 impl fmt::Display for CAbiType {
@@ -363,6 +365,7 @@ impl fmt::Display for CAbiType {
             Self::Scalar(ty) => write!(f, "{ty}"),
             Self::Struct(tag) => write!(f, "c\"struct {tag}\""),
             Self::ConstStructPointer(tag) => write!(f, "ptr<const, c\"struct {tag}\">"),
+            Self::MutStructPointer(tag) => write!(f, "ptr<mut, c\"struct {tag}\">"),
         }
     }
 }
@@ -371,7 +374,10 @@ impl CAbiType {
     /// Whether this position carries an imported struct.
     #[must_use]
     pub fn carries_struct(&self) -> bool {
-        matches!(self, Self::Struct(_) | Self::ConstStructPointer(_))
+        matches!(
+            self,
+            Self::Struct(_) | Self::ConstStructPointer(_) | Self::MutStructPointer(_)
+        )
     }
 }
 
@@ -384,6 +390,8 @@ pub enum FfiType {
     Record(String),
     /// `ptr<const, NAME>` over an imported record.
     ConstRecordPointer(String),
+    /// `ptr<mut, NAME>` over an imported record (card `W48-QR-FFI-MUT-POINTER`).
+    MutRecordPointer(String),
 }
 
 impl fmt::Display for FfiType {
@@ -393,6 +401,7 @@ impl fmt::Display for FfiType {
             Self::Scalar(ty) => write!(f, "{ty}"),
             Self::Record(name) => write!(f, "{name}"),
             Self::ConstRecordPointer(name) => write!(f, "ptr<const, {name}>"),
+            Self::MutRecordPointer(name) => write!(f, "ptr<mut, {name}>"),
         }
     }
 }
@@ -438,6 +447,9 @@ pub enum FfiValue {
     Bool(bool),
     /// A name this entry bound.
     Name(String),
+    /// `&mut NAME` — a mutable reference to a bound record (card
+    /// `W48-QR-FFI-MUT-POINTER`), admitted only at a `ptr<mut, T>` parameter.
+    MutRef(String),
 }
 
 /// A declared outcome after `succeeds`: the number a scalar result carries,
@@ -454,9 +466,10 @@ pub enum FfiOutcome {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FfiStatement {
-    /// `let NAME = TYPE { FIELD: VALUE, … };` over every listed field.
+    /// `let [mut] NAME = TYPE { FIELD: VALUE, … };` over every listed field.
     Construct {
         binding: String,
+        mutable: bool,
         record: String,
         fields: Vec<(String, FfiValue)>,
     },
@@ -466,9 +479,10 @@ pub enum FfiStatement {
         source: String,
         field: String,
     },
-    /// `[let NAME =] CALLEE(ARGS) [succeeds OUTCOME];`
+    /// `[let [mut] NAME =] CALLEE(ARGS) [succeeds OUTCOME];`
     Call {
         binding: Option<String>,
+        mutable: bool,
         callee: String,
         arguments: Vec<FfiValue>,
         outcome: Option<FfiOutcome>,
@@ -486,10 +500,14 @@ pub enum FfiStatement {
         field: String,
         value: FfiValue,
     },
-    /// `let NAME = SOURCE;` — a copy of a record or a scalar (card
+    /// `let [mut] NAME = SOURCE;` — a copy of a record or a scalar (card
     /// `W48-QR-USABLE-RECORDS`). An imported record is plain data on this
     /// route, so a copy is a second value, not a second owner.
-    Copy { binding: String, source: String },
+    Copy {
+        binding: String,
+        mutable: bool,
+        source: String,
+    },
 }
 
 /// A `.qr` helper function of an FFI file (card `W48-QR-USABLE-RECORDS`,
@@ -802,6 +820,14 @@ enum Value {
     Record(String, BTreeMap<String, Option<i128>>),
 }
 
+/// One bound local in the abstract environment, carrying its mutability
+/// (card `W48-QR-FFI-MUT-POINTER`: `ptr<mut, T>` requires `mutable == true`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Binding {
+    value: Value,
+    mutable: bool,
+}
+
 fn error(statement: usize, code: &'static str, message: impl Into<String>) -> FfiError {
     FfiError {
         statement,
@@ -829,11 +855,11 @@ fn scalar_operand(
     value: &FfiValue,
     ty: ScalarType,
     what: &str,
-    env: &BTreeMap<String, Value>,
+    env: &BTreeMap<String, Binding>,
     target: &RecordedTarget,
 ) -> Result<Option<i128>, FfiError> {
     match value {
-        FfiValue::Name(name) => match env.get(name) {
+        FfiValue::Name(name) => match env.get(name).map(|binding| &binding.value) {
             Some(Value::Scalar(bound, number)) if *bound == ty => Ok(*number),
             Some(Value::Scalar(bound, _)) => Err(error(
                 index,
@@ -876,6 +902,7 @@ fn show(value: &FfiValue) -> String {
         },
         FfiValue::Bool(flag) => format!("`{flag}`"),
         FfiValue::Name(name) => format!("`{name}`"),
+        FfiValue::MutRef(name) => format!("`&mut {name}`"),
     }
 }
 
@@ -885,7 +912,7 @@ fn record_fields(
     index: usize,
     record: &CheckedStruct,
     fields: &[(String, FfiValue)],
-    env: &BTreeMap<String, Value>,
+    env: &BTreeMap<String, Binding>,
     target: &RecordedTarget,
     literal_only: bool,
 ) -> Result<BTreeMap<String, Option<i128>>, FfiError> {
@@ -902,7 +929,7 @@ fn record_fields(
             };
             return Err(error(index, "Q051", reason));
         };
-        if literal_only && matches!(value, FfiValue::Name(_)) {
+        if literal_only && matches!(value, FfiValue::Name(_) | FfiValue::MutRef(_)) {
             return Err(error(
                 index,
                 "Q025",
@@ -1164,6 +1191,17 @@ fn derived_effects(program: &FfiProgram, order: &[String]) -> DerivedEffects {
                     Some(row) => effects.extend(row.iter().cloned()),
                     None => {
                         effects.insert(Effect::Io);
+                        // Card `W48-QR-FFI-MUT-POINTER`: calling a C function
+                        // with a `ptr<mut, STRUCT>` parameter mutates a local
+                        // record of the program, so it derives `Mut`.
+                        if program.callees.get(callee).is_some_and(|admitted| {
+                            admitted
+                                .parameters
+                                .iter()
+                                .any(|(_, ty)| matches!(ty, FfiType::MutRecordPointer(_)))
+                        }) {
+                            effects.insert(Effect::Mut);
+                        }
                     }
                 },
                 FfiStatement::Line(StdIoEvent::LogLevel { .. } | StdIoEvent::Return) => {}
@@ -1214,7 +1252,7 @@ impl Checker<'_> {
         &mut self,
         statements: &[FfiStatement],
         base: usize,
-        env: &mut BTreeMap<String, Value>,
+        env: &mut BTreeMap<String, Binding>,
         function: Option<&FfiFunction>,
         depth: usize,
     ) -> Option<Value> {
@@ -1237,14 +1275,20 @@ impl Checker<'_> {
         index: usize,
         is_last: bool,
         statement: &FfiStatement,
-        env: &mut BTreeMap<String, Value>,
+        env: &mut BTreeMap<String, Binding>,
         function: Option<&FfiFunction>,
         depth: usize,
     ) -> Result<Option<Value>, FfiError> {
         let program = self.program;
         let target = &program.target;
-        let bind = |env: &mut BTreeMap<String, Value>, name: &str, value: Value| {
-            if env.insert(name.to_owned(), value).is_some() {
+        let bind = |env: &mut BTreeMap<String, Binding>,
+                    name: &str,
+                    value: Value,
+                    mutable: bool| {
+            if env
+                .insert(name.to_owned(), Binding { value, mutable })
+                .is_some()
+            {
                 Err(error(
                     index,
                     "Q026",
@@ -1257,6 +1301,7 @@ impl Checker<'_> {
         match statement {
             FfiStatement::Construct {
                 binding,
+                mutable,
                 record,
                 fields,
             } => {
@@ -1268,7 +1313,7 @@ impl Checker<'_> {
                     ));
                 };
                 let values = record_fields(index, checked, fields, env, target, false)?;
-                bind(env, binding, Value::Record(record.clone(), values))?;
+                bind(env, binding, Value::Record(record.clone(), values), *mutable)?;
                 Ok(None)
             }
             FfiStatement::Read {
@@ -1276,7 +1321,7 @@ impl Checker<'_> {
                 source,
                 field,
             } => {
-                let Some(Value::Record(record, values)) = env.get(source) else {
+                let Some(Value::Record(record, values)) = env.get(source).map(|b| &b.value) else {
                     return Err(error(
                         index,
                         "Q052",
@@ -1286,7 +1331,7 @@ impl Checker<'_> {
                 let checked = program.record(record).expect("a bound record is imported");
                 let listed = listed_field(index, checked, source, field)?;
                 let value = Value::Scalar(listed.ty, values.get(field).copied().flatten());
-                bind(env, binding, value)?;
+                bind(env, binding, value, false)?;
                 Ok(None)
             }
             // Card `W48-QR-USABLE-RECORDS`: the field write — a listed field
@@ -1297,7 +1342,7 @@ impl Checker<'_> {
                 field,
                 value,
             } => {
-                let Some(Value::Record(record, _)) = env.get(source) else {
+                let Some(Value::Record(record, _)) = env.get(source).map(|b| &b.value) else {
                     return Err(error(
                         index,
                         "Q052",
@@ -1315,7 +1360,11 @@ impl Checker<'_> {
                     env,
                     target,
                 )?;
-                if let Some(Value::Record(_, values)) = env.get_mut(source) {
+                if let Some(Binding {
+                    value: Value::Record(_, values),
+                    ..
+                }) = env.get_mut(source)
+                {
                     values.insert(field.clone(), number);
                 }
                 self.writes.push(FfiWrite {
@@ -1326,19 +1375,24 @@ impl Checker<'_> {
                 });
                 Ok(None)
             }
-            FfiStatement::Copy { binding, source } => {
-                let Some(value) = env.get(source).cloned() else {
+            FfiStatement::Copy {
+                binding,
+                mutable,
+                source,
+            } => {
+                let Some(value) = env.get(source).map(|b| b.value.clone()) else {
                     return Err(error(
                         index,
                         "Q052",
                         format!("`{source}` is not a value this function bound"),
                     ));
                 };
-                bind(env, binding, value)?;
+                bind(env, binding, value, *mutable)?;
                 Ok(None)
             }
             FfiStatement::Call {
                 binding,
+                mutable,
                 callee,
                 arguments,
                 outcome,
@@ -1363,7 +1417,7 @@ impl Checker<'_> {
                                 ),
                             ));
                         }
-                        (_, Some(name), Some(value)) => bind(env, name, value)?,
+                        (_, Some(name), Some(value)) => bind(env, name, value, *mutable)?,
                         // The helper refused before it returned; its refusal
                         // is the one reported.
                         (_, Some(_), None) => {}
@@ -1401,6 +1455,8 @@ impl Checker<'_> {
                         ),
                     ));
                 }
+                let mut mutated_records: Vec<String> = Vec::new();
+                let mut pointer_records: BTreeSet<String> = BTreeSet::new();
                 for ((parameter, ty), argument) in admitted.parameters.iter().zip(arguments) {
                     match ty {
                         FfiType::Scalar(scalar) => {
@@ -1416,7 +1472,7 @@ impl Checker<'_> {
                         }
                         FfiType::Record(record) | FfiType::ConstRecordPointer(record) => {
                             let ok = matches!(argument, FfiValue::Name(name)
-                                if matches!(env.get(name), Some(Value::Record(bound, _)) if bound == record));
+                                if matches!(env.get(name).map(|b| &b.value), Some(Value::Record(bound, _)) if bound == record));
                             if !ok {
                                 return Err(error(
                                     index,
@@ -1432,6 +1488,80 @@ impl Checker<'_> {
                                     ),
                                 ));
                             }
+                            if matches!(ty, FfiType::ConstRecordPointer(_))
+                                && let FfiValue::Name(name) = argument
+                            {
+                                if mutated_records.iter().any(|m| m == name) {
+                                    return Err(error(
+                                        index,
+                                        "Q024",
+                                        format!(
+                                            "`{name}` is passed both mutably and by pointer in the same call to `{callee}`"
+                                        ),
+                                    ));
+                                }
+                                pointer_records.insert(name.clone());
+                            }
+                        }
+                        // Card `W48-QR-FFI-MUT-POINTER`: `ptr<mut, T>` requires
+                        // a mutable binding of imported struct `T`, refuses
+                        // immutable or type-mismatched bindings fail-closed at
+                        // `Q024`, and havocs all listed fields after the call.
+                        FfiType::MutRecordPointer(record) => {
+                            let Some(name) = (match argument {
+                                FfiValue::MutRef(name) | FfiValue::Name(name) => Some(name),
+                                _ => None,
+                            }) else {
+                                return Err(error(
+                                    index,
+                                    "Q024",
+                                    format!(
+                                        "parameter `{parameter}` of `{callee}` takes a mutable pointer `ptr<mut, {record}>`, and {} is not a bound `{record}` record",
+                                        show(argument)
+                                    ),
+                                ));
+                            };
+                            match env.get(name) {
+                                Some(Binding {
+                                    value: Value::Record(bound, _),
+                                    mutable: true,
+                                }) if bound == record => {
+                                    if mutated_records.iter().any(|m| m == name)
+                                        || pointer_records.contains(name)
+                                    {
+                                        return Err(error(
+                                            index,
+                                            "Q024",
+                                            format!(
+                                                "`{name}` is passed mutably more than once or aliased in the same call to `{callee}`"
+                                            ),
+                                        ));
+                                    }
+                                    mutated_records.push(name.clone());
+                                }
+                                Some(Binding {
+                                    value: Value::Record(bound, _),
+                                    mutable: false,
+                                }) if bound == record => {
+                                    return Err(error(
+                                        index,
+                                        "Q024",
+                                        format!(
+                                            "parameter `{parameter}` of `{callee}` takes a mutable pointer `ptr<mut, {record}>`, and `{name}` is an immutable binding; bind it with `let mut {name} = …;`"
+                                        ),
+                                    ));
+                                }
+                                _ => {
+                                    return Err(error(
+                                        index,
+                                        "Q024",
+                                        format!(
+                                            "parameter `{parameter}` of `{callee}` takes a mutable pointer `ptr<mut, {record}>`, and {} is not a `{record}` record this function bound",
+                                            show(argument)
+                                        ),
+                                    ));
+                                }
+                            }
                         }
                         FfiType::Unit => {
                             return Err(error(
@@ -1439,6 +1569,20 @@ impl Checker<'_> {
                                 "Q024",
                                 format!("parameter `{parameter}` of `{callee}` is `unit`"),
                             ));
+                        }
+                    }
+                }
+                // Card `W48-QR-FFI-MUT-POINTER`: havoc all listed fields of
+                // every `ptr<mut, T>` argument so no stale pre-call field
+                // value is assumed post-call. Unrelated bindings are untouched.
+                for name in &mutated_records {
+                    if let Some(Binding {
+                        value: Value::Record(_, values),
+                        ..
+                    }) = env.get_mut(name)
+                    {
+                        for field_value in values.values_mut() {
+                            *field_value = None;
                         }
                     }
                 }
@@ -1463,7 +1607,11 @@ impl Checker<'_> {
                             ),
                         ));
                     }
-                    (FfiType::ConstRecordPointer(record), Some(_), _) => {
+                    (
+                        FfiType::ConstRecordPointer(record) | FfiType::MutRecordPointer(record),
+                        Some(_),
+                        _,
+                    ) => {
                         return Err(error(
                             index,
                             "Q024",
@@ -1533,7 +1681,7 @@ impl Checker<'_> {
                     }
                 };
                 if let (Some(name), Some(value)) = (binding, value) {
-                    bind(env, name, value)?;
+                    bind(env, name, value, *mutable)?;
                 }
                 Ok(None)
             }
@@ -1558,7 +1706,7 @@ impl Checker<'_> {
                                     ),
                                 ));
                             }
-                            StdIoOperand::Scalar(name) => match env.get(name) {
+                            StdIoOperand::Scalar(name) => match env.get(name).map(|b| &b.value) {
                                 Some(Value::Scalar(ty, Some(number))) => (*ty, *number),
                                 Some(Value::Scalar(ty, None)) => {
                                     return Err(error(
@@ -1638,7 +1786,7 @@ impl Checker<'_> {
         index: usize,
         helper: &FfiFunction,
         value: Option<&FfiValue>,
-        env: &BTreeMap<String, Value>,
+        env: &BTreeMap<String, Binding>,
     ) -> Result<Option<Value>, FfiError> {
         let name = &helper.name;
         match (&helper.result, value) {
@@ -1655,16 +1803,18 @@ impl Checker<'_> {
                 )?;
                 Ok(Some(Value::Scalar(*ty, number)))
             }
-            (FfiType::Record(record), Some(FfiValue::Name(bound))) => match env.get(bound) {
-                Some(Value::Record(found, values)) if found == record => {
-                    Ok(Some(Value::Record(found.clone(), values.clone())))
+            (FfiType::Record(record), Some(FfiValue::Name(bound))) => {
+                match env.get(bound).map(|b| &b.value) {
+                    Some(Value::Record(found, values)) if found == record => {
+                        Ok(Some(Value::Record(found.clone(), values.clone())))
+                    }
+                    _ => Err(error(
+                        index,
+                        "Q025",
+                        format!("`{name}` returns a `{record}` record, and `{bound}` is not one"),
+                    )),
                 }
-                _ => Err(error(
-                    index,
-                    "Q025",
-                    format!("`{name}` returns a `{record}` record, and `{bound}` is not one"),
-                )),
-            },
+            }
             (result, _) => Err(error(
                 index,
                 "Q025",
@@ -1681,7 +1831,7 @@ impl Checker<'_> {
         helper: &FfiFunction,
         arguments: &[FfiValue],
         outcome: &Option<FfiOutcome>,
-        env: &BTreeMap<String, Value>,
+        env: &BTreeMap<String, Binding>,
         depth: usize,
     ) -> Result<Option<Value>, FfiError> {
         let name = &helper.name;
@@ -1728,7 +1878,7 @@ impl Checker<'_> {
                     )?,
                 ),
                 FfiType::Record(record) => match argument {
-                    FfiValue::Name(bound) => match env.get(bound) {
+                    FfiValue::Name(bound) => match env.get(bound).map(|b| &b.value) {
                         Some(Value::Record(found, values)) if found == record => {
                             Value::Record(found.clone(), values.clone())
                         }
@@ -1753,7 +1903,7 @@ impl Checker<'_> {
                         ));
                     }
                 },
-                FfiType::Unit | FfiType::ConstRecordPointer(_) => {
+                FfiType::Unit | FfiType::ConstRecordPointer(_) | FfiType::MutRecordPointer(_) => {
                     return Err(error(
                         index,
                         "Q024",
@@ -1763,7 +1913,13 @@ impl Checker<'_> {
                     ));
                 }
             };
-            inner.insert(parameter.clone(), value);
+            inner.insert(
+                parameter.clone(),
+                Binding {
+                    value,
+                    mutable: false,
+                },
+            );
         }
         let before = self.errors.len();
         let value = self.run(
