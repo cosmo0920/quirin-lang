@@ -47,6 +47,11 @@ struct Inventory {
     /// that target. Absent for a package that includes nothing.
     #[serde(default)]
     includes: Option<BTreeMap<String, IncludePin>>,
+    /// Card W45-REVISION-LOCK-NOT-PACKAGED: SHA-256 pins for the crate's
+    /// packaged lock files (`contracts.lock`, `contract-inventory.lock`).
+    /// Absent for packages built without lock pins.
+    #[serde(default)]
+    locks: Option<BTreeMap<String, String>>,
 }
 
 /// One pinned included parent: crate, crate version, module path and the
@@ -307,6 +312,15 @@ impl ContractBundle {
             .any(|(path, hash)| !asset_path(path) || !digest(hash))
         {
             return Err("invalid contract path or digest".into());
+        }
+        if let Some(locks) = &inventory.locks
+            && (locks.is_empty()
+                || locks.iter().any(|(name, hash)| {
+                    !matches!(name.as_str(), "contracts.lock" | "contract-inventory.lock")
+                        || !digest(hash)
+                }))
+        {
+            return Err("invalid contract lock pin name or digest".into());
         }
         crate::extension_compatibility::reject_alias_collisions(
             inventory.contracts.keys().map(String::as_str),

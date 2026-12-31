@@ -1103,6 +1103,11 @@ fn copy_verified_package(src: &Path, dst: &Path) {
                 std::fs::copy(src.join(&rel), target).unwrap();
             }
         }
+        if let Some(locks) = inventory.get("locks").and_then(|v| v.as_object()) {
+            for lock_name in locks.keys() {
+                std::fs::copy(src.join(lock_name), dst.join(lock_name)).unwrap();
+            }
+        }
     }
 }
 

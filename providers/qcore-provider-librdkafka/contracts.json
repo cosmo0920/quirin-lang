@@ -35,5 +35,9 @@
       "module": "libc/string.qv",
       "sha256": "e299ba03d8d3db613837934cf3847150ae090c7b481137335a3516b13ee33261"
     }
+  },
+  "locks": {
+    "contract-inventory.lock": "d04b5e33b9df0208feab69f67dc77a9e6f77a1ed9090fa838d0d32f68ef79775",
+    "contracts.lock": "ec4b874d8918ff948c055ff3282c7c448bff54372b8124e2d4718e788ae15f72"
   }
 }

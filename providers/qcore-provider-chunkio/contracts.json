@@ -61,5 +61,9 @@
     "contracts/chunkio/unmap_wrapper.qv": "babdff23b769a99eb1c0b2bdb1cd3599f5b99328b72b6ec452354f4a4415bef6",
     "contracts/chunkio/unsupported_close.qv": "e2f377da00b347d5165a0d0bf72115c1e8d82cc5100e89bb6b4bbc15e1149026",
     "contracts/chunkio/unsupported_constructor_observation.qv": "7d0b0884ed0880e78b27d706d21d30a1adbacefba4e2e36750550c214de4df53"
+  },
+  "locks": {
+    "contract-inventory.lock": "5c1cc26e8b0be4d685b25c04c1b6f7e987b33de64f7af91fb2bb2fcbbe63b9eb",
+    "contracts.lock": "a101f44c0e563f66ec6af81d130325f21d9357ce47a63d8cd23ade142b4736cd"
   }
 }

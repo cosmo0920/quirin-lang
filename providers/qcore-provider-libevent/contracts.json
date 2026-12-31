@@ -51,5 +51,9 @@
       "module": "libc/memory.qv",
       "sha256": "647e223d864f5dfacfa57bb573f270fc7ae4dfd1c0af5f7fb022a0d00b534636"
     }
+  },
+  "locks": {
+    "contract-inventory.lock": "7f6300a7ecd70e0f8d27f8004204aa27dfd56b753ee957d58d4cc6c3a0c50c13",
+    "contracts.lock": "cbd17f3899e841cc64ed336c06bad838233e4f2787dee1a60128abc920666574"
   }
 }

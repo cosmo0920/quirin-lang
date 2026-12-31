@@ -346,6 +346,173 @@ def install_includes(package, inventory, root=ROOT):
     return len(pins)
 
 
+LOCK_FILES = ("contracts.lock", "contract-inventory.lock")
+
+
+def install_locks(package, crate_dir, inventory):
+    """Package each crate lock file (`contracts.lock`, `contract-inventory.lock`)
+    into `package` and verify its SHA-256 against `inventory["locks"]`
+    (card W45-REVISION-LOCK-NOT-PACKAGED).
+
+    Fail-closed: refuses any lock file present in `crate_dir` that is not
+    pinned in `inventory["locks"]`, any symlinked lock file, any unknown lock
+    name, any invalid SHA-256, or any digest mismatch between the source lock
+    and its pin. Returns `{lock_name: sha256}` in sorted order."""
+    crate_dir = Path(crate_dir)
+    present = set()
+    for name in LOCK_FILES:
+        candidate = crate_dir / name
+        if candidate.is_symlink():
+            raise ValueError(f"symbolic-link contract lock: {candidate}")
+        if candidate.exists():
+            if not candidate.is_file():
+                raise ValueError(f"non-regular contract lock: {candidate}")
+            present.add(name)
+    pins = inventory.get("locks")
+    if pins is None:
+        if present:
+            raise ValueError(
+                f"provider crate lock files are not pinned in contracts.json: {sorted(present)}"
+            )
+        return {}
+    if not isinstance(pins, dict) or not pins:
+        raise ValueError("contract lock pins must be a nonempty object")
+    installed = {}
+    for name, expected in sorted(pins.items()):
+        if name not in LOCK_FILES:
+            raise ValueError(f"unknown contract lock pin: {name!r}")
+        if not is_sha256_hex(expected):
+            raise ValueError(f"invalid SHA-256 for contract lock pin {name!r}")
+        source = crate_dir / name
+        data = regular_bytes(source, f"contract lock {name}")
+        actual = hashlib.sha256(data).hexdigest()
+        if actual != expected:
+            raise ValueError(f"contract lock changed since it was pinned: {name}")
+        (package / name).write_bytes(data)
+        installed[name] = actual
+    unpinned = sorted(present - set(pins))
+    if unpinned:
+        raise ValueError(
+            f"provider crate lock files are not pinned in contracts.json: {unpinned}"
+        )
+    return installed
+
+
+def verify_inventory_lock_agreement(doc, found):
+    """Verify a packaged `contract-inventory.lock` agrees with the packaged
+    contract files (`found`, keyed by `contracts/...`)."""
+    if not isinstance(doc, dict) or doc.get("schema_version") != 2:
+        raise ValueError("contract-inventory.lock must have schema_version 2")
+    files_map = doc.get("files")
+    if not isinstance(files_map, dict) or not files_map:
+        raise ValueError("contract-inventory.lock must declare a nonempty files object")
+    locked = {f"contracts/{rel}": entry for rel, entry in files_map.items()}
+    if set(locked) != set(found):
+        missing = sorted(set(found) - set(locked))
+        extra = sorted(set(locked) - set(found))
+        raise ValueError(
+            f"contract-inventory.lock file set mismatch: missing={missing}, extra={extra}"
+        )
+    for rel, entry in sorted(files_map.items()):
+        expected = entry.get("sha256") if isinstance(entry, dict) else None
+        if not is_sha256_hex(expected):
+            raise ValueError(f"contract-inventory.lock invalid SHA-256 for {rel!r}")
+        actual = hashlib.sha256(found[f"contracts/{rel}"]).hexdigest()
+        if actual != expected:
+            raise ValueError(
+                f"contract-inventory.lock disagrees with packaged contract {rel}: "
+                f"lock has {expected}, packaged file has {actual}"
+            )
+
+
+def verify_revision_lock_agreement(lock_path, doc, found, package):
+    """Verify a packaged `contracts.lock` agrees with the packaged contract
+    texts in `package/contracts` (card W45-REVISION-LOCK-NOT-PACKAGED)."""
+    if not isinstance(doc, dict):
+        raise ValueError("contracts.lock must be a JSON object")
+    lock_version = doc.get("lock_version")
+    if isinstance(lock_version, bool) or not isinstance(lock_version, int) or lock_version < 1:
+        raise ValueError(f"contracts.lock has invalid lock_version: {lock_version!r}")
+    for section in ("pinned", "flexible", "tip"):
+        entries = doc.get(section, [])
+        if not isinstance(entries, list):
+            raise ValueError(f"contracts.lock `{section}` must be a list")
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise ValueError(f"contracts.lock `{section}` entry must be an object")
+            fn = entry.get("function")
+            mod = entry.get("module")
+            sha = entry.get("contract_sha256")
+            if not isinstance(fn, str) or not fn:
+                raise ValueError("contracts.lock entry has invalid function name")
+            if not isinstance(mod, str) or not mod:
+                raise ValueError(f"contracts.lock entry for `{fn}` has invalid module")
+            if not is_sha256_hex(sha):
+                raise ValueError(f"contracts.lock entry for `{fn}` has invalid contract_sha256")
+            asset_key = f"contracts/{mod}"
+            if asset_key not in found:
+                raise ValueError(
+                    f"contracts.lock entry for `{fn}` references missing module {mod!r}"
+                )
+    command = [
+        root_workspace_executable("example", "verify_revision_lock", "revision lock probe"),
+        str(Path(lock_path).resolve()),
+        str(Path(package).resolve()),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        detail = result.stderr.strip() or result.stdout.strip()
+        raise ValueError(
+            f"contracts.lock disagrees with packaged contracts (exit {result.returncode}): {detail}"
+        )
+
+
+def verify_contract_locks(package, inventory, found):
+    """Verify the packaged lock files against `inventory["locks"]` and against
+    the packaged contract texts (card W45-REVISION-LOCK-NOT-PACKAGED).
+
+    Fail-closed on missing lock, stray unpinned lock, symlinked lock, digest
+    mismatch, malformed JSON, or contract/lock drift. Returns the count of
+    verified locks, or None when no locks are pinned and none are present."""
+    present = {
+        name for name in LOCK_FILES
+        if (package / name).exists() or (package / name).is_symlink()
+    }
+    pins = inventory.get("locks")
+    if pins is None:
+        if present:
+            raise ValueError(
+                f"installed contract locks have no pinned identities: {sorted(present)}"
+            )
+        return None
+    if not isinstance(pins, dict) or not pins:
+        raise ValueError("contract lock pins must be a nonempty object")
+    for name, expected in pins.items():
+        if name not in LOCK_FILES:
+            raise ValueError(f"unknown contract lock pin: {name!r}")
+        if not is_sha256_hex(expected):
+            raise ValueError(f"invalid SHA-256 for contract lock pin {name!r}")
+    if present != set(pins):
+        missing = sorted(set(pins) - present)
+        extra = sorted(present - set(pins))
+        raise ValueError(f"contract lock set mismatch: missing={missing}, extra={extra}")
+    for name, expected in sorted(pins.items()):
+        lock_path = package / name
+        data = regular_bytes(lock_path, f"contract lock {name}")
+        actual = hashlib.sha256(data).hexdigest()
+        if actual != expected:
+            raise ValueError(f"contract lock digest mismatch: {name}")
+        try:
+            doc = json.loads(data.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as error:
+            raise ValueError(f"malformed contract lock {name}: {error}") from error
+        if name == "contract-inventory.lock":
+            verify_inventory_lock_agreement(doc, found)
+        elif name == "contracts.lock":
+            verify_revision_lock_agreement(lock_path, doc, found, package)
+    return len(pins)
+
+
 def verify_contracts(package, executable_bytes, plugin_id, warn_legacy=False):
     embedded = embedded_contracts(executable_bytes)
     inventory_path = package / "contracts.json"
@@ -362,7 +529,7 @@ def verify_contracts(package, executable_bytes, plugin_id, warn_legacy=False):
     installed_bytes = regular_bytes(inventory_path, "contract inventory")
     if json.loads(installed_bytes.decode()) != inventory:
         raise ValueError("installed contracts.json diverges from the embedded inventory")
-    if set(inventory) - {"includes"} != {"schema_version", "plugin_id", "contracts"}:
+    if set(inventory) - {"includes", "locks"} != {"schema_version", "plugin_id", "contracts"}:
         raise ValueError("contract inventory has unknown or missing fields")
     if inventory["schema_version"] != 1 or inventory["plugin_id"] != plugin_id:
         raise ValueError("contract inventory schema or plugin identity mismatch")
@@ -390,6 +557,7 @@ def verify_contracts(package, executable_bytes, plugin_id, warn_legacy=False):
         if actual != expected:
             raise ValueError(f"contract asset digest mismatch: {name}")
     includes = verify_contract_includes(package, inventory, found)
+    locks = verify_contract_locks(package, inventory, found)
     source_paths = {name: package / name for name in found}
     if includes is not None:
         source_paths.update({name: package / name
@@ -398,6 +566,8 @@ def verify_contracts(package, executable_bytes, plugin_id, warn_legacy=False):
     result = {"payload_sha256": hashlib.sha256(payload).hexdigest(), "contracts": len(normalized)}
     if includes is not None:
         result["includes"] = includes
+    if locks is not None:
+        result["locks"] = locks
     return result
 
 
@@ -849,20 +1019,25 @@ def build(output, target, checks=True, quiet=False):
         package.mkdir()
         executable = target / "release" / template.parent.name
         install_executable(executable, package / "provider")
+        contracts_inventory = json.loads((template.parent / "contracts.json").read_text())
         shutil.copyfile(template.parent / "contracts.json", package / "contracts.json")
         shutil.copytree(template.parent / "contracts", package / "contracts")
-        install_includes(package, json.loads((template.parent / "contracts.json").read_text()))
+        install_includes(package, contracts_inventory)
+        installed_locks = install_locks(package, template.parent, contracts_inventory)
         manifest["package_digest"] = digest(package / "provider")
         (package / "verifier-plugin.json").write_text(json.dumps(manifest, indent=2) + "\n")
         if checks:
             verify(package)
         archive_path = output / (package.name + ".tar.gz")
         archive(package, archive_path)
-        artifacts.append({"plugin_id": manifest["plugin_id"],
-                          "executable_sha256": manifest["package_digest"],
-                          "manifest_sha256": digest(package / "verifier-plugin.json"),
-                          "contracts_manifest_sha256": digest(package / "contracts.json"),
-                          "archive_sha256": digest(archive_path)})
+        artifact = {"plugin_id": manifest["plugin_id"],
+                    "executable_sha256": manifest["package_digest"],
+                    "manifest_sha256": digest(package / "verifier-plugin.json"),
+                    "contracts_manifest_sha256": digest(package / "contracts.json"),
+                    "archive_sha256": digest(archive_path)}
+        if installed_locks:
+            artifact["locks"] = installed_locks
+        artifacts.append(artifact)
     record = {"schema_version": 1, "protocol_version": 1, "evidence_versions": [1, 2],
               "semantic_profile": "per_package_declared_profiles", "artifacts": artifacts,
               "rustc": version,
@@ -919,6 +1094,19 @@ def verify_dir(directory, check_source_tree=True):
             raise ValueError(f"packages.json manifest_sha256 mismatch for {plugin_id}")
         if digest(pkg_dir / "contracts.json") != artifact.get("contracts_manifest_sha256"):
             raise ValueError(f"packages.json contracts_manifest_sha256 mismatch for {plugin_id}")
+        if "locks" in artifact:
+            locks = artifact["locks"]
+            if not isinstance(locks, dict) or not locks:
+                raise ValueError(f"packages.json invalid locks for {plugin_id}")
+            for lock_name, lock_digest in locks.items():
+                if lock_name not in LOCK_FILES:
+                    raise ValueError(
+                        f"packages.json unknown lock {lock_name!r} for {plugin_id}"
+                    )
+                if digest(pkg_dir / lock_name) != lock_digest:
+                    raise ValueError(
+                        f"packages.json {lock_name} sha256 mismatch for {plugin_id}"
+                    )
     return record
 
 

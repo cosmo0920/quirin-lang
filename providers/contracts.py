@@ -851,6 +851,22 @@ def split_views(value):
 # the crate's current declarations, revision modes and contract-text digests;
 # the source identities themselves are compared at audit time.
 LOCK_FILE = "contracts.lock"
+PACKAGE_LOCK_FILES = ("contracts.lock", "contract-inventory.lock")
+
+
+def lock_pins(provider):
+    """The `locks` pins of a provider inventory (card W45-REVISION-LOCK-NOT-PACKAGED):
+    the checkout SHA-256 of each lock file (`contracts.lock`, `contract-inventory.lock`)
+    present beside the provider crate's Cargo.toml. Refuses symbolic links."""
+    provider = Path(provider)
+    pins = {}
+    for name in sorted(PACKAGE_LOCK_FILES):
+        path = provider / name
+        if path.is_symlink():
+            raise ValueError(f"symbolic-link contract lock: {path}")
+        if path.is_file():
+            pins[name] = canonical_lf_sha256(path)
+    return pins
 
 
 def verify_locks(root, load_path_file):
@@ -1643,6 +1659,9 @@ def maintain(root=ROOT, sync=False, load_path=None):
         pins = include_pins(canonical, load_path, root)
         if pins:
             expected["includes"] = pins
+        locks = lock_pins(provider)
+        if locks:
+            expected["locks"] = locks
         inventory = provider / "contracts.json"
         if inventory.is_symlink():
             raise ValueError(f"symbolic-link contract inventory: {inventory}")
@@ -1655,6 +1674,7 @@ def maintain(root=ROOT, sync=False, load_path=None):
                 raise ValueError(f"stale provider contract inventory: {inventory}")
         rows.append({"provider": template["plugin_id"], "crate": crate,
                      "contracts": len(canonical), "includes": len(pins),
+                     "locks": len(locks),
                      "inventory_sha256": canonical_lf_sha256(inventory)})
     return rows
 

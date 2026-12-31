@@ -14,5 +14,8 @@
     "contracts/ctraces/ctr_span.qv": "9b84476aa88aedf822e1d7843a0f64ab7cd296ba350162db1492053d9a133836",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
     "contracts/ctraces/resource_mpack_core.qv": "b8112ed9bdc5139a40af7e0ea61accb652ef14ab8382a275c8b66343a1e82948"
+  },
+  "locks": {
+    "contracts.lock": "c1c66d27a1b2dcb845f7ee0313e4d4816b96be6993c756745afa557231505867"
   }
 }

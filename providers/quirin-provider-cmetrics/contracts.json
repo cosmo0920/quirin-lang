@@ -44,5 +44,8 @@
     "contracts/cmetrics/resource_map.qv": "14a59ce1f36367273d086663837a53bcf0b33c067b3492a478304bec5f715b16",
     "contracts/cmetrics/resource_metrics.qv": "853041a77d1860216218a0e099040833f0adbc3a1e03be81d7e9f109730e7300",
     "contracts/cmetrics/typed_setters.qv": "9704f9b330dd0b86b20145fd001023c77bb0c001fef56c4dd316ebd091c70df2"
+  },
+  "locks": {
+    "contracts.lock": "b75b8f17a124886571acd9dafb6745780d604956f11691f5f0f78ef39e172197"
   }
 }
