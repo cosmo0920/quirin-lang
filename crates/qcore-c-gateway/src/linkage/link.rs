@@ -24,8 +24,9 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use qcore_core::ffi::{CheckedHeaderIdentity, FfiCertificate};
 use qcore_core::native_library::{LinkageKind, NativeLibraryManifest};
 
 use super::artifact::{TargetFacts, read_artifact, static_external_undefined};
@@ -58,6 +59,21 @@ pub enum LinkRefusal {
         reference: String,
         declared: Vec<String>,
         measured: Vec<String>,
+    },
+    /// A checked FFI header cannot be read on disk at build time (card
+    /// `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`).
+    HeaderUnreadable {
+        header: String,
+        path: String,
+        reason: String,
+    },
+    /// A checked FFI header's bytes on disk no longer hash to the SHA-256
+    /// recorded at check time (card `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`).
+    HeaderDigestChanged {
+        header: String,
+        path: String,
+        checked: String,
+        measured: String,
     },
 }
 
@@ -98,6 +114,23 @@ impl fmt::Display for LinkRefusal {
                 f,
                 "the static archive `{reference}` has external undefined references {:?}, but the manifest declares {:?}; every pulled member's external undefined reference must be named as a premise",
                 measured, declared
+            ),
+            Self::HeaderUnreadable {
+                header,
+                path,
+                reason,
+            } => write!(
+                f,
+                "the checked FFI header `{header}` (`{path}`) cannot be read at build time: {reason}"
+            ),
+            Self::HeaderDigestChanged {
+                header,
+                path,
+                checked,
+                measured,
+            } => write!(
+                f,
+                "the checked FFI header `{header}` (`{path}`) hashes to {measured}, not the checked {checked}; the build refuses a header whose bytes changed after checking"
             ),
         }
     }
@@ -261,4 +294,109 @@ impl LinkPlan {
             })
         }
     }
+}
+
+/// One checked FFI header verified on disk immediately before building emitted
+/// FFI C (card `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifiedFfiHeader {
+    /// The header reference as written in `struct!`.
+    pub header: String,
+    /// The resolved on-disk path that was re-hashed.
+    pub path: PathBuf,
+    /// The verified SHA-256 digest (`sha256:<64 hex>`).
+    pub digest: String,
+}
+
+fn normalize_sha256(raw: &str) -> String {
+    if raw.starts_with("sha256:") {
+        raw.to_owned()
+    } else {
+        format!("sha256:{raw}")
+    }
+}
+
+/// Verify every checked FFI header recorded in `certificate` against the
+/// on-disk file selected by `resolve`, immediately before invoking the C
+/// compiler (card `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`).
+///
+/// Fails closed if any checked header is missing/unreadable or if its on-disk
+/// SHA-256 differs from the digest recorded at check time — even when every
+/// listed struct member's type, offset, and `sizeof` remain unchanged.
+///
+/// # Errors
+///
+/// [`LinkRefusal::HeaderUnreadable`] or [`LinkRefusal::HeaderDigestChanged`].
+pub fn verify_ffi_headers_in(
+    certificate: &FfiCertificate,
+    resolve: &dyn Fn(&CheckedHeaderIdentity) -> PathBuf,
+) -> Result<Vec<VerifiedFfiHeader>, LinkRefusal> {
+    let mut verified = Vec::new();
+    for checked in certificate.checked_headers() {
+        let path = resolve(&checked);
+        let bytes = std::fs::read(&path).map_err(|error| LinkRefusal::HeaderUnreadable {
+            header: checked.header.clone(),
+            path: path.display().to_string(),
+            reason: error.to_string(),
+        })?;
+        let expected = normalize_sha256(&checked.sha256);
+        let measured = digest(&bytes);
+        if measured != expected {
+            return Err(LinkRefusal::HeaderDigestChanged {
+                header: checked.header,
+                path: path.display().to_string(),
+                checked: expected,
+                measured,
+            });
+        }
+        verified.push(VerifiedFfiHeader {
+            header: checked.header,
+            path,
+            digest: measured,
+        });
+    }
+    Ok(verified)
+}
+
+/// Verify every checked FFI header recorded in `certificate` against its
+/// recorded on-disk `header_path` (card `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`).
+///
+/// # Errors
+///
+/// [`LinkRefusal::HeaderUnreadable`] or [`LinkRefusal::HeaderDigestChanged`].
+pub fn verify_ffi_headers(
+    certificate: &FfiCertificate,
+) -> Result<Vec<VerifiedFfiHeader>, LinkRefusal> {
+    verify_ffi_headers_in(certificate, &|checked| PathBuf::from(&checked.path))
+}
+
+/// Verify every checked FFI header recorded in `certificate` against the
+/// on-disk file the C compiler will `#include` given `-I` `include_dirs`
+/// (card `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`).
+///
+/// For each checked header, searches `include_dirs` in order for the first
+/// matching file (matching the compiler's `-I` search), falling back to the
+/// recorded `header_path` if `include_dirs` is empty or does not contain the
+/// header. Any missing/unreadable file or digest mismatch refuses fail-closed.
+///
+/// # Errors
+///
+/// [`LinkRefusal::HeaderUnreadable`] or [`LinkRefusal::HeaderDigestChanged`].
+pub fn verify_ffi_headers_with_includes(
+    certificate: &FfiCertificate,
+    include_dirs: &[PathBuf],
+) -> Result<Vec<VerifiedFfiHeader>, LinkRefusal> {
+    verify_ffi_headers_in(certificate, &|checked| {
+        let header_path = Path::new(&checked.header);
+        if header_path.is_absolute() {
+            return header_path.to_path_buf();
+        }
+        for dir in include_dirs {
+            let candidate = dir.join(header_path);
+            if candidate.exists() {
+                return candidate;
+            }
+        }
+        PathBuf::from(&checked.path)
+    })
 }

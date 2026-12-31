@@ -1204,6 +1204,20 @@ pub struct FfiFunctionUse {
     pub marked: bool,
 }
 
+/// The header identity recorded at check time for an imported C struct
+/// (card `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckedHeaderIdentity {
+    /// The header reference as written in `struct!`.
+    pub header: String,
+    /// The resolved on-disk path read at check time.
+    pub path: String,
+    /// The directory passed via `-I` when building the emitted C.
+    pub directory: String,
+    /// The 64-character hex SHA-256 of the header bytes read at check time.
+    pub sha256: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FfiCertificate {
     pub entry: String,
@@ -1223,6 +1237,38 @@ pub struct FfiCertificate {
     pub helpers: Vec<String>,
     /// Every field write, in execution order (card `W48-QR-USABLE-RECORDS`).
     pub writes: Vec<FfiWrite>,
+}
+
+impl FfiCertificate {
+    /// Every checked header identity recorded across this certificate's
+    /// imported structs, in declaration order (card
+    /// `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`).
+    ///
+    /// Identical `(header, path, directory, sha256)` tuples are deduplicated;
+    /// any conflicting entries for the same header are preserved so build-time
+    /// verification checks every recorded digest.
+    #[must_use]
+    pub fn checked_headers(&self) -> Vec<CheckedHeaderIdentity> {
+        let mut seen = BTreeSet::new();
+        let mut headers = Vec::new();
+        for record in &self.structs {
+            let key = (
+                record.header.clone(),
+                record.facts.header_path.clone(),
+                record.facts.header_directory.clone(),
+                record.facts.header_sha256.clone(),
+            );
+            if seen.insert(key.clone()) {
+                headers.push(CheckedHeaderIdentity {
+                    header: key.0,
+                    path: key.1,
+                    directory: key.2,
+                    sha256: key.3,
+                });
+            }
+        }
+        headers
+    }
 }
 
 /// One checked field write (card `W48-QR-USABLE-RECORDS`): the statement, the

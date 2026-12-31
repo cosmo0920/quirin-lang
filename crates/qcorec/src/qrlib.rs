@@ -442,6 +442,14 @@ pub fn build_command(arguments: &[String]) -> Result<(), String> {
             includes.extend(directories.iter().cloned());
         }
     }
+    // Card `W48-QR-FFI-HEADER-IDENTITY-AT-BUILD`: re-hash every checked FFI
+    // header against the on-disk file the C compiler will `#include`,
+    // immediately before invoking the C compiler.
+    let include_paths: Vec<PathBuf> = includes.iter().map(PathBuf::from).collect();
+    if let qcore_compiler::CheckedSourceModule::Ffi(checked) = &module.checked {
+        link::verify_ffi_headers_with_includes(&checked.certificate, &include_paths)
+            .map_err(|refusal| format!("quirin build: {refusal}"))?;
+    }
     let compiler = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".into());
     let mut command = Command::new(&compiler);
     command.args([
