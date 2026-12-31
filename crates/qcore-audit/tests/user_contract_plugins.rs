@@ -1485,3 +1485,140 @@ fn non_admitted_checker_under_confined_policy_records_isolation_and_refuses_inva
     assert_eq!(refused["verdict"], "Unknown", "{refused}");
     assert!(refused.get("isolation").is_none(), "{refused}");
 }
+
+#[test]
+fn binding_execution_profile_selects_rlimit_and_confined_and_refuses_unknown_or_downgrade() {
+    use qcore_contract::load_path_manifest::BindingConfinement;
+
+    let (tree, _) = reviewed_tree();
+    let mut ext = load_contract_load_path_manifest(&tree.load_path())
+        .unwrap()
+        .extension
+        .unwrap();
+
+    // 1. Admitted external release refuses any downgrade below linux-admitted-v1
+    //    and refuses unknown profile names and custom confinement blocks.
+    for downgraded in ["unenforced-legacy", "linux-rlimit-v1", "linux-confined-v1"] {
+        ext.checkers[0].execution_profile = Some(downgraded.into());
+        let refused = qcore_audit::user_plugins::run(Some(&ext), PluginCheckers::default())
+            .unwrap()
+            .section["bindings"][0]
+            .clone();
+        assert_eq!(refused["code"], "QP006", "{downgraded}: {refused}");
+        assert_eq!(refused["verdict"], "Unknown", "{downgraded}: {refused}");
+        assert!(refused.get("isolation").is_none(), "{downgraded}: {refused}");
+    }
+    ext.checkers[0].execution_profile = Some("linux-admitted-v1".into());
+    ext.checkers[0].confinement = Some(BindingConfinement {
+        base: Some("linux-runtime-defaults".into()),
+        ..BindingConfinement::default()
+    });
+    let refused_grant = qcore_audit::user_plugins::run(Some(&ext), PluginCheckers::default())
+        .unwrap()
+        .section["bindings"][0]
+        .clone();
+    assert_eq!(refused_grant["code"], "QP006", "{refused_grant}");
+    assert_eq!(refused_grant["verdict"], "Unknown", "{refused_grant}");
+
+    // Clear admission to exercise inline/repository binding profile selection.
+    ext.admissions.clear();
+    ext.checkers[0].approved = None;
+    ext.checkers[0].replay = None;
+    ext.checkers[0].confinement = None;
+
+    // 2. Unknown execution_profile fails closed before spawning any process.
+    ext.checkers[0].execution_profile = Some("bogus-profile-v1".into());
+    let unknown = qcore_audit::user_plugins::run(Some(&ext), PluginCheckers::default())
+        .unwrap()
+        .section["bindings"][0]
+        .clone();
+    assert_eq!(unknown["code"], "QP006", "{unknown}");
+    assert_eq!(unknown["verdict"], "Unknown", "{unknown}");
+
+    // 3. Inline/repository binding selecting linux-rlimit-v1 records the
+    //    resolved profile and enforced rlimits on Linux (and refuses fail-closed
+    //    on non-Linux hosts).
+    ext.checkers[0].execution_profile = Some("linux-rlimit-v1".into());
+    let rlimit = qcore_audit::user_plugins::run(Some(&ext), PluginCheckers::default())
+        .unwrap()
+        .section["bindings"][0]
+        .clone();
+    assert_eq!(rlimit["execution_profile"], "linux-rlimit-v1", "{rlimit}");
+    if cfg!(target_os = "linux") {
+        assert_eq!(rlimit["verdict"], "Pending", "{rlimit}");
+        assert!(rlimit["rlimits"].is_array(), "{rlimit}");
+    } else {
+        assert_eq!(rlimit["code"], "QP006", "{rlimit}");
+        assert_eq!(rlimit["verdict"], "Unknown", "{rlimit}");
+    }
+
+    // 4. Inline/repository binding selecting linux-confined-v1 with an explicit
+    //    confinement block records the resolved profile and isolation receipt.
+    ext.checkers[0].execution_profile = Some("linux-confined-v1".into());
+    ext.checkers[0].confinement = Some(BindingConfinement {
+        base: Some("linux-runtime-defaults".into()),
+        ..BindingConfinement::default()
+    });
+    let confined = qcore_audit::user_plugins::run(Some(&ext), PluginCheckers::default())
+        .unwrap()
+        .section["bindings"][0]
+        .clone();
+    assert_eq!(
+        confined["execution_profile"], "linux-confined-v1",
+        "{confined}"
+    );
+    if cfg!(target_os = "linux") {
+        assert_eq!(confined["isolation"]["outcome"], "completed", "{confined}");
+        assert_eq!(confined["isolation"]["filesystem"], "landlock");
+        assert_eq!(confined["verdict"], "Pending", "{confined}");
+    } else {
+        assert_eq!(
+            confined["isolation"]["outcome"], "refused-by-profile",
+            "{confined}"
+        );
+        assert_eq!(confined["code"], "QP006", "{confined}");
+        assert_eq!(confined["verdict"], "Unknown", "{confined}");
+    }
+}
+
+#[test]
+fn manifest_loader_refuses_unknown_binding_profile_and_admitted_downgrade() {
+    let (tree, _) = reviewed_tree();
+    let user_dir = tree.0.join("user");
+    let settings_path = user_dir.join(SETTINGS);
+    let original = fs::read_to_string(&settings_path).unwrap();
+    let mut doc: Value = serde_json::from_str(&original).unwrap();
+
+    // Unknown profile in provider settings is refused at admission inspection.
+    doc["checkers"][0]["execution_profile"] = json!("not-a-profile");
+    fs::write(&settings_path, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    let err =
+        qcore_contract::load_path_manifest::admission_candidate(&user_dir, SETTINGS, "review")
+            .unwrap_err();
+    assert!(err.contains("unknown checker `execution_profile`"), "{err}");
+
+    // Admitted third-party provider attempting to downgrade to unenforced-legacy
+    // is refused at admission inspection.
+    doc["checkers"][0]["execution_profile"] = json!("unenforced-legacy");
+    fs::write(&settings_path, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    let err =
+        qcore_contract::load_path_manifest::admission_candidate(&user_dir, SETTINGS, "review")
+            .unwrap_err();
+    assert!(
+        err.contains("cannot downgrade `execution_profile`"),
+        "{err}"
+    );
+
+    // Admitted third-party provider attempting to add custom confinement grants
+    // is refused at admission inspection.
+    doc["checkers"][0]["execution_profile"] = json!("linux-admitted-v1");
+    doc["checkers"][0]["confinement"] = json!({"base": "linux-runtime-defaults"});
+    fs::write(&settings_path, serde_json::to_vec_pretty(&doc).unwrap()).unwrap();
+    let err =
+        qcore_contract::load_path_manifest::admission_candidate(&user_dir, SETTINGS, "review")
+            .unwrap_err();
+    assert!(err.contains("cannot supply a `confinement` block"), "{err}");
+
+    // Restore original settings.
+    fs::write(&settings_path, original).unwrap();
+}

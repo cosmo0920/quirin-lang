@@ -70,6 +70,19 @@ pub enum ConfinementBase {
     LinuxRuntimeDefaults,
 }
 
+impl ConfinementBase {
+    /// Parses a named confinement base (`none` or `linux-runtime-defaults`),
+    /// returning `None` for any unknown spelling.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "none" => Some(Self::None),
+            "linux-runtime-defaults" => Some(Self::LinuxRuntimeDefaults),
+            _ => None,
+        }
+    }
+}
+
 /// A written execution-profile selection.
 ///
 /// Serialized shape, with every field optional so an absent block and an empty
@@ -158,6 +171,17 @@ impl ConfinementSelection {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExecutionPolicyError {
     UnsupportedVersion(u16),
+    /// An unrecognized execution profile name (fail-closed).
+    UnknownProfile(String),
+    /// An unrecognized confinement base name (fail-closed).
+    UnknownConfinementBase(String),
+    /// An attempt to downgrade an admitted external release below the
+    /// mandatory `linux-admitted-v1` profile.
+    AdmittedDowngrade {
+        requested: ProcessExecutionProfile,
+    },
+    /// A valid execution profile that the current host cannot enforce.
+    HostUnsupported(ProcessExecutionProfile),
     /// The admission profile accepts only its own immutable policy.
     FixedAdmissionPolicy,
     /// A confining profile with neither a named base nor an admitted path.
@@ -174,6 +198,26 @@ pub enum ExecutionPolicyError {
 impl fmt::Display for ExecutionPolicyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::UnknownProfile(name) => write!(
+                formatter,
+                "unknown execution profile `{name}`; supported profiles are \
+                 `unenforced-legacy`, `linux-rlimit-v1`, `linux-confined-v1`, `linux-admitted-v1`"
+            ),
+            Self::UnknownConfinementBase(name) => write!(
+                formatter,
+                "unknown confinement base `{name}`; supported bases are `none`, \
+                 `linux-runtime-defaults`"
+            ),
+            Self::AdmittedDowngrade { requested } => write!(
+                formatter,
+                "admitted external checker cannot downgrade execution profile to `{requested}`; \
+                 mandatory profile is `{}`",
+                ProcessExecutionProfile::LinuxAdmittedV1
+            ),
+            Self::HostUnsupported(profile) => write!(
+                formatter,
+                "execution profile `{profile}` cannot be enforced on the current host"
+            ),
             Self::FixedAdmissionPolicy => formatter
                 .write_str("linux-admitted-v1 has a fixed policy and accepts no confinement block"),
             Self::UnsupportedVersion(version) => write!(
@@ -216,6 +260,16 @@ impl ExecutionPolicy {
     #[must_use]
     pub fn unenforced_legacy() -> Self {
         Self::default()
+    }
+
+    /// The Linux rlimit-enforcing profile (`linux-rlimit-v1`).
+    #[must_use]
+    pub fn linux_rlimit() -> Self {
+        Self {
+            version: EXECUTION_POLICY_VERSION,
+            profile: ProcessExecutionProfile::LinuxRlimitV1,
+            confinement: None,
+        }
     }
 
     /// A confining Linux policy starting from
@@ -296,15 +350,82 @@ impl ExecutionPolicy {
         Ok(())
     }
 
+    /// Resolves a checker binding's optional `execution_profile` and
+    /// `confinement` fields against the host fallback policy and admission
+    /// status (card W45-PLUGIN-EXECUTION-PROFILE).
+    ///
+    /// Fails closed on:
+    /// - any unknown profile name;
+    /// - any attempt to downgrade an admitted external release below
+    ///   `linux-admitted-v1` or attach custom filesystem grants to it;
+    /// - any invalid confinement policy (missing policy on `linux-confined-v1`,
+    ///   policy on a non-confining profile, relative paths).
+    pub fn resolve_for_binding(
+        requested_profile: Option<&str>,
+        confinement: Option<ConfinementSelection>,
+        fallback: &Self,
+        is_admitted: bool,
+    ) -> Result<Self, ExecutionPolicyError> {
+        if is_admitted {
+            if let Some(raw) = requested_profile {
+                let parsed = ProcessExecutionProfile::parse(raw)
+                    .ok_or_else(|| ExecutionPolicyError::UnknownProfile(raw.to_owned()))?;
+                if parsed != ProcessExecutionProfile::LinuxAdmittedV1 {
+                    return Err(ExecutionPolicyError::AdmittedDowngrade { requested: parsed });
+                }
+            }
+            if confinement.is_some() {
+                return Err(ExecutionPolicyError::FixedAdmissionPolicy);
+            }
+            return Ok(Self::linux_admitted());
+        }
+
+        let resolved = match requested_profile {
+            Some(raw) => {
+                let parsed = ProcessExecutionProfile::parse(raw)
+                    .ok_or_else(|| ExecutionPolicyError::UnknownProfile(raw.to_owned()))?;
+                Self {
+                    version: EXECUTION_POLICY_VERSION,
+                    profile: parsed,
+                    confinement,
+                }
+            }
+            None => {
+                if let Some(conf) = confinement {
+                    Self {
+                        version: EXECUTION_POLICY_VERSION,
+                        profile: fallback.profile,
+                        confinement: Some(conf),
+                    }
+                } else {
+                    fallback.clone()
+                }
+            }
+        };
+        resolved.validate()?;
+        Ok(resolved)
+    }
+
     /// Applies the written selection to a provider.
     ///
     /// Additive: a default policy returns the provider with the profile it
-    /// already had, which is the historical one.
+    /// already had, which is the historical one. Refuses to downgrade a
+    /// provider already pinned to `linux-admitted-v1`.
     pub fn apply(
         &self,
         provider: ProcessProvider,
     ) -> Result<ProcessProvider, ExecutionPolicyError> {
         self.validate()?;
+        if provider.execution_profile() == ProcessExecutionProfile::LinuxAdmittedV1 {
+            if self.profile != ProcessExecutionProfile::LinuxAdmittedV1 {
+                return Err(ExecutionPolicyError::AdmittedDowngrade {
+                    requested: self.profile,
+                });
+            }
+            if self.confinement.is_some() {
+                return Err(ExecutionPolicyError::FixedAdmissionPolicy);
+            }
+        }
         let provider = provider.with_execution_profile(self.profile);
         Ok(match &self.confinement {
             Some(selection) => provider.with_confinement_policy(selection.policy()),
@@ -490,5 +611,133 @@ mod tests {
                 Err(ExecutionPolicyError::ConfinementRequired(profile))
             );
         }
+    }
+
+    #[test]
+    fn resolve_for_binding_selects_supported_profiles_and_refuses_unknown_or_downgrade() {
+        let default_host = ExecutionPolicy::default();
+
+        // Absent binding profile inherits the host fallback policy.
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(None, None, &default_host, false),
+            Ok(ExecutionPolicy::unenforced_legacy())
+        );
+
+        // Explicit valid profile selections on non-admitted bindings.
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("unenforced-legacy"),
+                None,
+                &default_host,
+                false
+            ),
+            Ok(ExecutionPolicy::unenforced_legacy())
+        );
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("linux-rlimit-v1"),
+                None,
+                &default_host,
+                false
+            ),
+            Ok(ExecutionPolicy::linux_rlimit())
+        );
+        let runtime_conf = ConfinementSelection {
+            base: ConfinementBase::LinuxRuntimeDefaults,
+            ..ConfinementSelection::default()
+        };
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("linux-confined-v1"),
+                Some(runtime_conf.clone()),
+                &default_host,
+                false
+            ),
+            Ok(ExecutionPolicy::linux_confined_runtime_defaults())
+        );
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("linux-admitted-v1"),
+                None,
+                &default_host,
+                false
+            ),
+            Ok(ExecutionPolicy::linux_admitted())
+        );
+
+        // Unknown profile names fail closed for both non-admitted and admitted bindings.
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("linux-super-v99"),
+                None,
+                &default_host,
+                false
+            ),
+            Err(ExecutionPolicyError::UnknownProfile(
+                "linux-super-v99".into()
+            ))
+        );
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("linux-super-v99"),
+                None,
+                &default_host,
+                true
+            ),
+            Err(ExecutionPolicyError::UnknownProfile(
+                "linux-super-v99".into()
+            ))
+        );
+
+        // Admitted external releases stay pinned to linux-admitted-v1 and refuse
+        // every downgrade and every custom confinement block.
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(None, None, &default_host, true),
+            Ok(ExecutionPolicy::linux_admitted())
+        );
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("linux-admitted-v1"),
+                None,
+                &default_host,
+                true
+            ),
+            Ok(ExecutionPolicy::linux_admitted())
+        );
+        for downgraded in ["unenforced-legacy", "linux-rlimit-v1", "linux-confined-v1"] {
+            let expected = ProcessExecutionProfile::parse(downgraded).unwrap();
+            assert_eq!(
+                ExecutionPolicy::resolve_for_binding(Some(downgraded), None, &default_host, true),
+                Err(ExecutionPolicyError::AdmittedDowngrade {
+                    requested: expected
+                })
+            );
+        }
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("linux-admitted-v1"),
+                Some(runtime_conf.clone()),
+                &default_host,
+                true
+            ),
+            Err(ExecutionPolicyError::FixedAdmissionPolicy)
+        );
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(None, Some(runtime_conf), &default_host, true),
+            Err(ExecutionPolicyError::FixedAdmissionPolicy)
+        );
+
+        // Confining profile without confinement fails closed.
+        assert_eq!(
+            ExecutionPolicy::resolve_for_binding(
+                Some("linux-confined-v1"),
+                None,
+                &default_host,
+                false
+            ),
+            Err(ExecutionPolicyError::NoPolicy(
+                ProcessExecutionProfile::LinuxConfinedV1
+            ))
+        );
     }
 }

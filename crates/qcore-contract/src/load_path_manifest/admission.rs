@@ -164,6 +164,11 @@ pub(super) fn inspect(
         backend: "quirin-audit".into(),
     };
     for binding in &doc.checkers {
+        super::validate_binding_execution_profile(
+            binding.execution_profile.as_deref(),
+            binding.confinement.as_ref(),
+            true,
+        )?;
         for function in &binding.functions {
             if !seen.insert((&binding.module, function, &binding.package)) {
                 return Err(format!("duplicate checker for `{function}`"));

@@ -151,12 +151,158 @@ pub struct ProviderFunctionSignature {
     pub result: String,
 }
 
+/// Execution profiles supported by the verifier host for checker bindings
+/// (card W45-PLUGIN-EXECUTION-PROFILE).
+pub const SUPPORTED_EXECUTION_PROFILES: [&str; 4] = [
+    "unenforced-legacy",
+    "linux-rlimit-v1",
+    "linux-confined-v1",
+    "linux-admitted-v1",
+];
+
+/// Optional filesystem confinement policy declared on an inline or repository
+/// checker binding when `execution_profile` is `linux-confined-v1`
+/// (card W45-PLUGIN-EXECUTION-PROFILE).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct BindingConfinement {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub read_execute: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub read_only: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub read_write: Vec<String>,
+}
+
+/// Fail-closed validation of a checker binding's optional `execution_profile`
+/// and `confinement` fields (card W45-PLUGIN-EXECUTION-PROFILE).
+pub(super) fn validate_binding_execution_profile(
+    profile: Option<&str>,
+    confinement: Option<&BindingConfinement>,
+    is_admitted: bool,
+) -> Result<(), String> {
+    if is_admitted {
+        if let Some(name) = profile {
+            if !SUPPORTED_EXECUTION_PROFILES.contains(&name) {
+                return Err(format!(
+                    "unknown checker `execution_profile` `{name}`; supported profiles are {}",
+                    SUPPORTED_EXECUTION_PROFILES.join(", ")
+                ));
+            }
+            if name != "linux-admitted-v1" {
+                return Err(format!(
+                    "admitted external checker cannot downgrade `execution_profile` to `{name}`; \
+                     mandatory profile is `linux-admitted-v1`"
+                ));
+            }
+        }
+        if confinement.is_some() {
+            return Err(
+                "admitted external checker cannot supply a `confinement` block; \
+                 `linux-admitted-v1` has a fixed policy"
+                    .into(),
+            );
+        }
+        return Ok(());
+    }
+
+    match profile {
+        None => {
+            if confinement.is_some() {
+                return Err(
+                    "checker binding `confinement` requires `execution_profile` set to \
+                     `linux-confined-v1`"
+                        .into(),
+                );
+            }
+            Ok(())
+        }
+        Some(name) => {
+            if !SUPPORTED_EXECUTION_PROFILES.contains(&name) {
+                return Err(format!(
+                    "unknown checker `execution_profile` `{name}`; supported profiles are {}",
+                    SUPPORTED_EXECUTION_PROFILES.join(", ")
+                ));
+            }
+            match name {
+                "linux-admitted-v1" => {
+                    if confinement.is_some() {
+                        return Err(
+                            "checker `execution_profile` `linux-admitted-v1` has a fixed policy \
+                             and forbids a `confinement` block"
+                                .into(),
+                        );
+                    }
+                    Ok(())
+                }
+                "linux-confined-v1" => {
+                    let Some(conf) = confinement else {
+                        return Err(
+                            "checker `execution_profile` `linux-confined-v1` requires an explicit \
+                             `confinement` block"
+                                .into(),
+                        );
+                    };
+                    if let Some(base) = conf.base.as_deref()
+                        && !matches!(base, "none" | "linux-runtime-defaults")
+                    {
+                        return Err(format!(
+                            "unknown confinement base `{base}`; supported bases are `none`, \
+                             `linux-runtime-defaults`"
+                        ));
+                    }
+                    let no_base = matches!(conf.base.as_deref(), None | Some("none"));
+                    let no_paths = conf.read_execute.is_empty()
+                        && conf.read_only.is_empty()
+                        && conf.read_write.is_empty();
+                    if no_base && no_paths {
+                        return Err(
+                            "checker `execution_profile` `linux-confined-v1` requires a named \
+                             `base` or at least one admitted path"
+                                .into(),
+                        );
+                    }
+                    for path in conf
+                        .read_execute
+                        .iter()
+                        .chain(&conf.read_only)
+                        .chain(&conf.read_write)
+                    {
+                        if !path.starts_with('/') {
+                            return Err(format!(
+                                "checker confinement path `{path}` is relative; admitted paths \
+                                 must be absolute"
+                            ));
+                        }
+                    }
+                    Ok(())
+                }
+                _ => {
+                    if confinement.is_some() {
+                        return Err(format!(
+                            "checker `execution_profile` `{name}` enforces no confinement and \
+                             forbids a `confinement` block"
+                        ));
+                    }
+                    Ok(())
+                }
+            }
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProviderCheckerRecord {
     module: String,
     functions: Vec<String>,
     package: String,
+    #[serde(default)]
+    execution_profile: Option<String>,
+    #[serde(default)]
+    confinement: Option<BindingConfinement>,
 }
 
 #[derive(Deserialize)]
@@ -237,6 +383,10 @@ struct CheckerRecord {
     module: String,
     functions: Vec<String>,
     package: String,
+    #[serde(default)]
+    execution_profile: Option<String>,
+    #[serde(default)]
+    confinement: Option<BindingConfinement>,
 }
 
 /// Card W45-USER-CONTRACT-PLUGINS: an explicit, reported override — a user
@@ -266,6 +416,14 @@ pub struct CheckerBinding {
     pub package_spelling: String,
     /// The package directory, resolved against the manifest's directory.
     pub package: PathBuf,
+    /// Optional execution profile requested by the binding (card
+    /// W45-PLUGIN-EXECUTION-PROFILE). `None` preserves the host policy
+    /// default (`unenforced-legacy` for inline/repository bindings, or the
+    /// mandatory `linux-admitted-v1` for admitted external releases).
+    pub execution_profile: Option<String>,
+    /// Optional confinement policy requested by the binding when
+    /// `execution_profile` is `linux-confined-v1`.
+    pub confinement: Option<BindingConfinement>,
     /// Operator-approved identity for an external checker.
     pub approved: Option<CheckerIdentity>,
     /// Held by the operator, never read from provider settings.
@@ -736,6 +894,8 @@ fn read_manifest(
                     module: chk.module,
                     functions: chk.functions,
                     package: chk.package,
+                    execution_profile: chk.execution_profile,
+                    confinement: chk.confinement,
                 },
             ));
         }
@@ -1215,6 +1375,13 @@ fn read_manifest(
             owner.version.clone(),
             sha256_hex(owner.modules[&record.module].as_bytes()),
         );
+        let is_admitted = admissions.contains_key(&record.user_crate);
+        validate_binding_execution_profile(
+            record.execution_profile.as_deref(),
+            record.confinement.as_ref(),
+            is_admitted,
+        )
+        .map_err(|e| refuse(&record.user_crate, e))?;
         let approved = admissions
             .get(&record.user_crate)
             .map(|pin| {
@@ -1241,6 +1408,8 @@ fn read_manifest(
             functions: record.functions,
             package: checker_base.join(&record.package),
             package_spelling: record.package,
+            execution_profile: record.execution_profile,
+            confinement: record.confinement,
         });
     }
     for (owner, module) in replay.keys() {

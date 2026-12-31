@@ -66,7 +66,10 @@ pub use no_obligations::{
 };
 
 pub mod execution_policy;
-pub use execution_policy::{EXECUTION_POLICY_VERSION, ExecutionPolicy, ExecutionPolicyError};
+pub use execution_policy::{
+    ConfinementBase, ConfinementSelection, EXECUTION_POLICY_VERSION, ExecutionPolicy,
+    ExecutionPolicyError,
+};
 
 // Card W45-USER-CONTRACT-PLUGINS: a checker plugin's answer, classified into
 // the four-value verdict by the certificate firewall.
@@ -415,12 +418,49 @@ pub enum ProcessExecutionProfile {
 }
 
 impl ProcessExecutionProfile {
+    /// Every execution profile name this host recognizes.
+    pub const ALL: [Self; 4] = [
+        Self::UnenforcedLegacy,
+        Self::LinuxRlimitV1,
+        Self::LinuxConfinedV1,
+        Self::LinuxAdmittedV1,
+    ];
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::UnenforcedLegacy => "unenforced-legacy",
             Self::LinuxRlimitV1 => "linux-rlimit-v1",
             Self::LinuxConfinedV1 => "linux-confined-v1",
             Self::LinuxAdmittedV1 => "linux-admitted-v1",
+        }
+    }
+
+    /// Parses an execution profile name, returning `None` for any unknown
+    /// profile (fail-closed).
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "unenforced-legacy" => Some(Self::UnenforcedLegacy),
+            "linux-rlimit-v1" => Some(Self::LinuxRlimitV1),
+            "linux-confined-v1" => Some(Self::LinuxConfinedV1),
+            "linux-admitted-v1" => Some(Self::LinuxAdmittedV1),
+            _ => None,
+        }
+    }
+
+    /// Whether the current compilation target can enforce this profile at all.
+    /// Runtime kernel mechanism checks (Landlock ABI, user namespaces, seccomp)
+    /// are additionally enforced fail-closed in [`ProcessProvider::enforced_limits`].
+    #[must_use]
+    pub const fn host_supported(self) -> bool {
+        match self {
+            Self::UnenforcedLegacy => true,
+            Self::LinuxRlimitV1 | Self::LinuxConfinedV1 => cfg!(target_os = "linux"),
+            Self::LinuxAdmittedV1 => cfg!(all(
+                target_os = "linux",
+                target_arch = "x86_64",
+                target_pointer_width = "64"
+            )),
         }
     }
 
@@ -435,6 +475,14 @@ impl ProcessExecutionProfile {
     /// Whether this profile installs filesystem and network confinement.
     pub const fn confines(self) -> bool {
         matches!(self, Self::LinuxConfinedV1 | Self::LinuxAdmittedV1)
+    }
+}
+
+impl std::str::FromStr for ProcessExecutionProfile {
+    type Err = ExecutionPolicyError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse(s).ok_or_else(|| ExecutionPolicyError::UnknownProfile(s.to_owned()))
     }
 }
 
@@ -1116,6 +1164,21 @@ impl ProcessProvider {
     /// cannot be registered.
     pub fn from_package(package_root: impl AsRef<Path>) -> Result<Self, PackageLoadError> {
         verify_executable_package(package_root)
+    }
+
+    /// Verifies a package and configures it under `policy`, failing closed on
+    /// any invalid policy or unverified package (card
+    /// W45-PLUGIN-EXECUTION-PROFILE).
+    pub fn from_package_with_policy(
+        package_root: impl AsRef<Path>,
+        policy: &ExecutionPolicy,
+    ) -> Result<Self, PackageLoadError> {
+        let root = package_root.as_ref();
+        let provider = verify_executable_package(root)?;
+        policy.apply(provider).map_err(|error| PackageLoadError {
+            path: root.join("verifier-plugin.json").to_string_lossy().into_owned(),
+            message: error.to_string(),
+        })
     }
 }
 

@@ -60,15 +60,17 @@ use qcore_c_gateway::legacy_c::{
     LegacyCError, LegacyFunctionSummary, LegacyInstruction, UnrestrictedLegacyResult,
 };
 use qcore_contract::load_path_manifest::{
-    CheckerBinding, CheckerIdentity, LoadPathExtension, LoadPathManifest, ProviderAdmission,
+    BindingConfinement, CheckerBinding, CheckerIdentity, LoadPathExtension, LoadPathManifest,
+    ProviderAdmission,
 };
 use qcore_schemas::taint::TaintMask;
 use qcore_schemas::verdict::{ReasonedVerdict, Verdict, VerdictReason};
 use qcore_verifier_host::{
-    CounterexampleChecker, ExecutionPolicy, PLUGIN_EVIDENCE_VERSION_V2, PLUGIN_PROTOCOL_VERSION,
-    PluginAnswer, PluginClaim, ProcessExecutionProfile, ProcessExecutionRecord, ProcessOutcome,
-    ProcessProvider, UserContractWitnessChecker, VerificationRequestV2, VerificationTask,
-    VerifierCapability, VerifierProvider, VerifierRegistry, WitnessChecker,
+    ConfinementBase, ConfinementSelection, CounterexampleChecker, ExecutionPolicy,
+    ExecutionPolicyError, PLUGIN_EVIDENCE_VERSION_V2, PLUGIN_PROTOCOL_VERSION, PluginAnswer,
+    PluginClaim, ProcessExecutionProfile, ProcessExecutionRecord, ProcessOutcome, ProcessProvider,
+    UserContractWitnessChecker, VerificationRequestV2, VerificationTask, VerifierCapability,
+    VerifierProvider, VerifierRegistry, WitnessChecker,
 };
 use serde_json::{Value, json};
 
@@ -184,10 +186,16 @@ pub fn check_overrides(
         "user_crates": extension.user_crates,
         "overrides_applied": applied,
         "overrides_unused": unused,
-        "checkers": extension.checkers.iter().map(|binding| json!({
-            "crate": binding.user_crate, "module": binding.module,
-            "functions": binding.functions, "package": binding.package_spelling,
-        })).collect::<Vec<_>>(),
+        "checkers": extension.checkers.iter().map(|binding| {
+            let mut entry = json!({
+                "crate": binding.user_crate, "module": binding.module,
+                "functions": binding.functions, "package": binding.package_spelling,
+            });
+            if let Some(profile) = &binding.execution_profile {
+                entry["execution_profile"] = json!(profile);
+            }
+            entry
+        }).collect::<Vec<_>>(),
         "rule": "a selected user module that declares (extern fn NAME, read lexically) a function a shipped crate declares is refused unless an override names the function, the user crate, the shipped crate and a reason; each applied override is listed here",
     }))
 }
@@ -487,6 +495,44 @@ fn matches_approval(
     }
 }
 
+/// Convert a binding's optional `execution_profile` and `confinement` into a
+/// validated [`ExecutionPolicy`], failing closed on unknown profiles, invalid
+/// confinement, or any attempt to downgrade an admitted external release
+/// (card W45-PLUGIN-EXECUTION-PROFILE).
+fn resolve_binding_policy(
+    binding: &CheckerBinding,
+    admission: Option<&ProviderAdmission>,
+    fallback: &ExecutionPolicy,
+) -> Result<ExecutionPolicy, ExecutionPolicyError> {
+    let confinement = binding
+        .confinement
+        .as_ref()
+        .map(to_confinement_selection)
+        .transpose()?;
+    ExecutionPolicy::resolve_for_binding(
+        binding.execution_profile.as_deref(),
+        confinement,
+        fallback,
+        admission.is_some(),
+    )
+}
+
+fn to_confinement_selection(
+    conf: &BindingConfinement,
+) -> Result<ConfinementSelection, ExecutionPolicyError> {
+    let base = match conf.base.as_deref() {
+        None => ConfinementBase::None,
+        Some(raw) => ConfinementBase::parse(raw)
+            .ok_or_else(|| ExecutionPolicyError::UnknownConfinementBase(raw.to_owned()))?,
+    };
+    Ok(ConfinementSelection {
+        base,
+        read_execute: conf.read_execute.clone(),
+        read_only: conf.read_only.clone(),
+        read_write: conf.read_write.clone(),
+    })
+}
+
 /// Keep checkpoint evidence stable across runs. A requested policy or a
 /// failed spawn is insufficient to accept an answer.
 fn record_isolation(
@@ -577,12 +623,16 @@ pub fn run_with_policy(
                 )
             }
             Ok(provider) => {
-                let configured = if let Some(pin) = admission {
-                    row["publisher"] = json!(pin.publisher);
-                    Ok(provider.with_admitted_isolation())
-                } else {
-                    policy.apply(provider)
-                };
+                let configured = resolve_binding_policy(binding, admission, policy).and_then(
+                    |resolved| {
+                        if let Some(pin) = admission {
+                            row["publisher"] = json!(pin.publisher);
+                            Ok(provider.with_admitted_isolation())
+                        } else {
+                            resolved.apply(provider)
+                        }
+                    },
+                );
                 match configured {
                     Err(error) => (
                         binding.package_spelling.clone(),
@@ -646,6 +696,24 @@ pub fn run_with_policy(
                                 required_profile,
                                 &mut answer,
                             );
+                        } else if provider.execution_profile()
+                            == ProcessExecutionProfile::LinuxRlimitV1
+                        {
+                            let record = provider.last_execution();
+                            let enforced = record.as_ref().and_then(|r| r.enforced.as_ref());
+                            let completed = record.as_ref().is_some_and(|r| {
+                                r.outcome == ProcessOutcome::Completed
+                                    && r.profile == ProcessExecutionProfile::LinuxRlimitV1
+                            });
+                            if answer.proposed.is_some() && (!completed || enforced.is_none()) {
+                                answer.claim = PluginClaim::Failure {
+                                    code: "QP006".into(),
+                                    reason: "missing enforcement receipt for `linux-rlimit-v1` \
+                                             checker"
+                                        .into(),
+                                };
+                            }
+                            row["rlimits"] = json!(enforced.map(|l| &l.rlimits));
                         }
                         (manifest.plugin_id.to_string(), answer)
                     }
