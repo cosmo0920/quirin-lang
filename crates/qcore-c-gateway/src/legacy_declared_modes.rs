@@ -141,6 +141,33 @@ pub(crate) fn withdrawn_callee(function: &str) -> Option<(ModeRefusal, &str)> {
     Some((ModeRefusal::from_token(token)?, callee))
 }
 
+/// The refusal a mode-withdrawn call site carries.
+#[must_use]
+pub fn hold_description(callee: &str, refusal: ModeRefusal) -> String {
+    format!(
+        "call to `{callee}` whose declared contract was withdrawn against the \
+         summary derived from its body in this translation unit ({})",
+        refusal.as_str()
+    )
+}
+
+/// The callee and refusal a mode-withdrawn call site's description names, if
+/// `description` is one.
+#[must_use]
+pub fn held_call(description: &str) -> Option<(&str, ModeRefusal)> {
+    let rest = description.strip_prefix("call to `")?;
+    let (callee, tail) = rest.split_once(
+        "` whose declared contract was withdrawn against the summary derived \
+         from its body in this translation unit (",
+    )?;
+    let key = tail.strip_suffix(')')?;
+    let refusal = ModeRefusal::ALL
+        .iter()
+        .copied()
+        .find(|kind| kind.as_str() == key)?;
+    Some((callee, refusal))
+}
+
 /// Why one declared contract's application was withdrawn for one unit.
 ///
 /// The vocabulary is closed and carries a stable key, a full prose reason and a

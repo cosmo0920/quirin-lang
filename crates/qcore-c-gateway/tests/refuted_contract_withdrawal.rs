@@ -1055,3 +1055,197 @@ void c_rel_nullable(void)
         }
     }
 }
+
+// ---- W45-REFUTED-HOLD-UNIT-REASON: unit-level projection summary reason ----
+
+#[test]
+fn unit_with_only_refuted_hold_classifies_as_stale_evidence() {
+    use qcore_c_gateway::legacy_c::{
+        C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    };
+    use qcore_schemas::reason::ReasonCategory;
+    use qcore_schemas::verdict::Verdict;
+
+    let source = format!(
+        "{PRELUDE}\n\
+         void c_only_refuted(struct w_obj *o)\n\
+         {{\n\
+             w_keep(o);\n\
+         }}\n"
+    );
+    let unit = C11TranslationUnit {
+        source: &source,
+        ..Default::default()
+    };
+    let table = defining_table();
+    let result = analyze_unrestricted_c11(&unit, "c_only_refuted", &with_table(&table)).unwrap();
+    assert_eq!(result.verdict(), Verdict::Unknown);
+    let UnrestrictedLegacyResult::Unknown { reason, .. } = result else {
+        panic!("expected Unknown");
+    };
+    assert!(
+        reason.starts_with(
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s)"
+        ),
+        "{reason}"
+    );
+    assert!(
+        reason.ends_with(", 1 call(s) held for a refuted or withdrawn contract"),
+        "{reason}"
+    );
+    let category = ReasonCategory::classify(&reason).unwrap();
+    assert_eq!(category, ReasonCategory::StaleEvidence, "{reason}");
+    assert!(!category.is_human_resolvable());
+    assert!(!category.describes_analysed_source());
+}
+
+#[test]
+fn unit_with_only_mode_withdrawn_hold_classifies_as_stale_evidence() {
+    use qcore_c_gateway::legacy_c::{
+        C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    };
+    use qcore_schemas::reason::ReasonCategory;
+    use qcore_schemas::verdict::Verdict;
+
+    // `w_keep` is declared `resource_borrowed`, while its body in this same TU
+    // releases `o` (`mode-parameter-contradiction`). `c_keep` calls `w_keep`,
+    // so `w_keep` has a `SummaryConflict` and `c_keep` carries a mode-withdrawn
+    // hold — the unit's reason must classify as `stale-evidence`, not
+    // `unsupported-syntax` or `residual-custody`.
+    let source = format!(
+        "{PRELUDE}\n\
+         void w_keep(struct w_obj *o)\n\
+         {{\n\
+             w_free(o);\n\
+         }}\n\
+         void c_keep(void)\n\
+         {{\n\
+             struct w_obj *o;\n\
+             o = w_malloc(sizeof(struct w_obj));\n\
+             if (!o) {{\n\
+                 return;\n\
+             }}\n\
+             w_keep(o);\n\
+             w_free(o);\n\
+         }}\n"
+    );
+    let unit = C11TranslationUnit {
+        source: &source,
+        ..Default::default()
+    };
+    let result = analyze_unrestricted_c11(&unit, "c_keep", &contracts()).unwrap();
+    assert_eq!(result.verdict(), Verdict::Unknown);
+    let UnrestrictedLegacyResult::Unknown { reason, .. } = result else {
+        panic!("expected Unknown");
+    };
+    assert!(
+        reason.ends_with(", 1 call(s) held for a refuted or withdrawn contract"),
+        "{reason}"
+    );
+    let category = ReasonCategory::classify(&reason).unwrap();
+    assert_eq!(category, ReasonCategory::StaleEvidence, "{reason}");
+    assert!(!category.is_human_resolvable());
+}
+
+#[test]
+fn unit_with_refuted_hold_and_unsupported_syntax_classifies_hold_first() {
+    use qcore_c_gateway::legacy_c::{
+        C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    };
+    use qcore_schemas::reason::ReasonCategory;
+    use qcore_schemas::verdict::Verdict;
+
+    let source = format!(
+        "{PRELUDE}\n\
+         struct w_node {{ struct w_node *next; }};\n\
+         int c_refuted_and_unsup(struct w_task *t, struct w_node *n)\n\
+         {{\n\
+             int r;\n\
+             n->next->next = n;\n\
+             r = w_bad(t, 0);\n\
+             if (r == 0) {{\n\
+                 w_unref(t, 0);\n\
+             }}\n\
+             return r;\n\
+         }}\n"
+    );
+    let unit = C11TranslationUnit {
+        source: &source,
+        ..Default::default()
+    };
+    let table = defining_table();
+    let result =
+        analyze_unrestricted_c11(&unit, "c_refuted_and_unsup", &with_table(&table)).unwrap();
+    assert_eq!(result.verdict(), Verdict::Unknown);
+    let UnrestrictedLegacyResult::Unknown { reason, .. } = result else {
+        panic!("expected Unknown");
+    };
+    // Both the unsupported operation and the refuted hold are counted, and the
+    // refuted hold classifies ahead of `unsupported-syntax`.
+    assert!(
+        !reason.contains("0 unsupported operation(s)"),
+        "expected nonzero unsupported operation count: {reason}"
+    );
+    assert!(
+        reason.ends_with(", 1 call(s) held for a refuted or withdrawn contract"),
+        "{reason}"
+    );
+    assert_eq!(
+        ReasonCategory::classify(&reason).unwrap(),
+        ReasonCategory::StaleEvidence,
+        "{reason}"
+    );
+}
+
+#[test]
+fn unit_with_refuted_hold_and_pin_hold_is_unknown_stale_evidence() {
+    use qcore_c_gateway::legacy_c::{
+        C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    };
+    use qcore_schemas::reason::ReasonCategory;
+    use qcore_schemas::verdict::Verdict;
+
+    let source = format!(
+        "{PRELUDE}\n\
+         int c_both_holds(struct w_task *t, struct w_obj *o)\n\
+         {{\n\
+             int r;\n\
+             r = w_peek(o);\n\
+             r = w_bad(t, 0);\n\
+             if (r == 0) {{\n\
+                 w_unref(t, 0);\n\
+             }}\n\
+             return r;\n\
+         }}\n"
+    );
+    let mut env = with_table(&defining_table());
+    env.withhold_for_pin_mismatch(
+        "w_peek",
+        "refuted_contract.qcore".into(),
+        PinMismatchReason::SourceChanged,
+        None,
+        String::new(),
+    )
+    .unwrap();
+    let unit = C11TranslationUnit {
+        source: &source,
+        ..Default::default()
+    };
+    let result = analyze_unrestricted_c11(&unit, "c_both_holds", &env).unwrap();
+    assert_eq!(result.verdict(), Verdict::Unknown);
+    let UnrestrictedLegacyResult::Unknown { reason, .. } = result else {
+        panic!("expected Unknown");
+    };
+    assert!(
+        reason.contains(", 1 call(s) held for a contract pin mismatch"),
+        "{reason}"
+    );
+    assert!(
+        reason.ends_with(", 1 call(s) held for a refuted or withdrawn contract"),
+        "{reason}"
+    );
+    let category = ReasonCategory::classify(&reason).unwrap();
+    assert_eq!(category, ReasonCategory::StaleEvidence, "{reason}");
+    assert!(!category.is_human_resolvable());
+}

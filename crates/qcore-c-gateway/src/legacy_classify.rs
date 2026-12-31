@@ -1813,11 +1813,7 @@ impl Parser<'_> {
             find_call(&texts).and_then(|(_, function)| declared_modes::withdrawn_callee(function))
         {
             return LegacyInstruction::Unknown {
-                description: format!(
-                    "call to `{callee}` whose declared contract was withdrawn against the \
-                     summary derived from its body in this translation unit ({})",
-                    refusal.as_str()
-                ),
+                description: declared_modes::hold_description(callee, refusal),
                 writes: self.refused_writes(&texts),
             };
         }

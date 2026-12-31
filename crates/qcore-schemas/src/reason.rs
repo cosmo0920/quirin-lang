@@ -287,13 +287,16 @@ impl ReasonCategory {
             // category (`awaiting-human-review`, `contract-pin-mismatch`, or
             // `retention-undecided`) is named ONLY for a `Pending` unit — one
             // with no unsupported operation, unresolved alias, custody summary
-            // conflict, or standing reason (`review_standing::is_standing_reason`).
-            // Whenever any non-held reason is open, the unit is `Unknown` and
-            // receives its non-human-resolvable source reason code instead.
+            // conflict, standing reason (`review_standing::is_standing_reason`),
+            // or refuted/mode-withdrawn contract hold
+            // (`W45-REFUTED-HOLD-UNIT-REASON`). Whenever any non-held reason is
+            // open, the unit is `Unknown` and receives a non-human-resolvable
+            // reason code instead.
             let pending_only = summary.unsupported == 0
                 && summary.aliases == 0
                 && summary.conflicts == 0
-                && summary.standing == 0;
+                && summary.standing == 0
+                && summary.refuted_held == 0;
             if pending_only {
                 if summary.review_held > 0 {
                     return Ok(Self::AwaitingHumanReview);
@@ -305,6 +308,13 @@ impl ReasonCategory {
                     return Ok(Self::RetentionUndecided);
                 }
                 return Ok(Self::ResidualCustody);
+            }
+            // Card W45-REFUTED-HOLD-UNIT-REASON: a refuted-contract or
+            // mode-withdrawn hold is stale evidence about the contract, classed
+            // ahead of the source categories (`unsupported-syntax`,
+            // `residual-custody`) and never human-resolvable.
+            if summary.refuted_held > 0 {
+                return Ok(Self::StaleEvidence);
             }
             if summary.unsupported > 0 || summary.standing > 0 || summary.retention_held > 0 {
                 return Ok(Self::UnsupportedSyntax);
@@ -343,6 +353,10 @@ const PROJECTION_RETENTION_HELD_SUFFIX: &str = " retention(s) held for a lifetim
 /// (card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST).
 const PROJECTION_STANDING_SUFFIX: &str = " standing reason(s)";
 
+/// The suffix of the component naming calls held for a refuted or
+/// mode-withdrawn contract (card W45-REFUTED-HOLD-UNIT-REASON).
+const PROJECTION_REFUTED_HELD_SUFFIX: &str = " call(s) held for a refuted or withdrawn contract";
+
 /// Parsed counts of a `resource projection unresolved: …` unit summary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ProjectionSummary {
@@ -353,13 +367,14 @@ struct ProjectionSummary {
     pin_held: u64,
     retention_held: u64,
     standing: u64,
+    refuted_held: u64,
 }
 
 /// Parse the base and optional components of a projection summary after
 /// [`PROJECTION_UNRESOLVED_PREFIX`]. Optional components (review holds, pin
-/// holds, retention holds, standing reasons) are each named only when positive
-/// and in that exact order; `None` for any malformed, zero, repeated or
-/// reordered component.
+/// holds, retention holds, standing reasons, refuted/withdrawn contract holds)
+/// are each named only when positive and in that exact order; `None` for any
+/// malformed, zero, repeated or reordered component.
 fn parse_projection_summary(rest: &str) -> Option<ProjectionSummary> {
     let parse_count = |text: &str, suffix: &str| {
         text.strip_suffix(suffix)
@@ -377,8 +392,9 @@ fn parse_projection_summary(rest: &str) -> Option<ProjectionSummary> {
         PROJECTION_PIN_HELD_SUFFIX,
         PROJECTION_RETENTION_HELD_SUFFIX,
         PROJECTION_STANDING_SUFFIX,
+        PROJECTION_REFUTED_HELD_SUFFIX,
     ];
-    let mut counts = [0u64; 4];
+    let mut counts = [0u64; 5];
     let mut next = 0;
     for part in parts {
         let (slot, count) = suffixes
@@ -397,6 +413,7 @@ fn parse_projection_summary(rest: &str) -> Option<ProjectionSummary> {
         pin_held: counts[1],
         retention_held: counts[2],
         standing: counts[3],
+        refuted_held: counts[4],
     })
 }
 
@@ -620,6 +637,17 @@ const REASON_RULES: &[(&str, ReasonCategory)] = &[
     // statement.
     (
         "its own analysed body refutes",
+        ReasonCategory::StaleEvidence,
+    ),
+    // ---- a declared contract withdrawn against the summary derived from its
+    // own body in the same translation unit (constraint 8, card
+    // LOADER-ABI-MODES / W45-REFUTED-HOLD-UNIT-REASON): the call was held,
+    // and the declaration is evidence about a body other than the one it
+    // names, so the category is `stale-evidence`; never human-resolvable.
+    // Site: `qcore_c_gateway::legacy_c`'s held-call statement
+    // (`declared_modes::hold_description`).
+    (
+        "withdrawn against the summary derived from its body",
         ReasonCategory::StaleEvidence,
     ),
     // ---- a call inside its own caller frame (card W48-RK-LOG-CALLER-FRAME,
@@ -1129,6 +1157,47 @@ mod tests {
                 "Unknown unit must not classify as human-resolvable: {summary}"
             );
             assert!(category.describes_analysed_source(), "{summary}");
+        }
+    }
+
+    #[test]
+    fn refuted_or_withdrawn_hold_classifies_stale_evidence_ahead_of_source_categories() {
+        for summary in [
+            // Only refuted/withdrawn hold open: stale-evidence, NOT unsupported-syntax.
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held for a refuted or withdrawn contract",
+            // Refuted/withdrawn hold + unsupported operation: refuted hold beats unsupported-syntax.
+            "resource projection unresolved: 2 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held for a refuted or withdrawn contract",
+            // Refuted/withdrawn hold + unresolved alias / summary conflict.
+            "resource projection unresolved: 0 unsupported operation(s), \
+             1 unresolved alias(es), 1 custody summary conflict(s), \
+             2 call(s) held for a refuted or withdrawn contract",
+            // Refuted/withdrawn hold + review/pin/retention/standing: Unknown, stale-evidence,
+            // never human-resolvable.
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held awaiting human review, \
+             1 call(s) held for a refuted or withdrawn contract",
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held for a contract pin mismatch, \
+             1 call(s) held for a refuted or withdrawn contract",
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 retention(s) held for a lifetime review, \
+             1 call(s) held for a refuted or withdrawn contract",
+            "resource projection unresolved: 1 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held awaiting human review, 1 standing reason(s), \
+             1 call(s) held for a refuted or withdrawn contract",
+        ] {
+            let category = ReasonCategory::classify(summary).unwrap();
+            assert_eq!(category, ReasonCategory::StaleEvidence, "{summary}");
+            assert!(!category.is_human_resolvable(), "{summary}");
+            assert!(!category.describes_analysed_source(), "{summary}");
         }
     }
 }

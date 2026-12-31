@@ -289,6 +289,33 @@ fn reason_corpus() -> Vec<(&'static str, ReasonCategory)> {
              (contract-refuted-by-body)",
             Stale,
         ),
+        // Card W45-REFUTED-HOLD-UNIT-REASON (constraint 8): a call held
+        // because its callee's declared contract was mode-withdrawn in-unit,
+        // and unit projection summaries carrying refuted/withdrawn holds.
+        (
+            "call to `k_close` whose declared contract was withdrawn against the summary \
+             derived from its body in this translation unit (mode-parameter-contradiction)",
+            Stale,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held for a refuted or withdrawn contract",
+            Stale,
+        ),
+        (
+            "resource projection unresolved: 2 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held for a refuted or withdrawn contract",
+            Stale,
+        ),
+        (
+            "resource projection unresolved: 0 unsupported operation(s), \
+             0 unresolved alias(es), 0 custody summary conflict(s), \
+             1 call(s) held awaiting human review, \
+             1 call(s) held for a refuted or withdrawn contract",
+            Stale,
+        ),
         // Card W48-RK-LOG-CALLER-FRAME (rule 32a): a call held inside its own
         // caller frame (`qcore_c_gateway::legacy_c::caller_frame_hold`).
         (
@@ -679,6 +706,21 @@ fn an_unrecognised_reason_is_refused_and_never_defaulted() {
         "resource projection unresolved: 0 unsupported operation(s), \
          0 unresolved alias(es), 0 custody summary conflict(s), \
          1 standing reason(s), 1 standing reason(s)",
+        // Card W45-REFUTED-HOLD-UNIT-REASON: a zero, malformed, repeated or
+        // misplaced refuted/withdrawn component is refused likewise.
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         0 call(s) held for a refuted or withdrawn contract",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         many call(s) held for a refuted or withdrawn contract",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         1 call(s) held for a refuted or withdrawn contract, 1 standing reason(s)",
+        "resource projection unresolved: 0 unsupported operation(s), \
+         0 unresolved alias(es), 0 custody summary conflict(s), \
+         1 call(s) held for a refuted or withdrawn contract, \
+         1 call(s) held for a refuted or withdrawn contract",
         // A per-call retention refusal is not a projection summary and is
         // not classified: its verdict is the gateway's, not this table's.
         "call to `keep` retains `p` in `h`, whose lifetime this body does not decide \

@@ -3708,6 +3708,12 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
     // and named after the held components so the unit summary distinguishes a
     // `Pending` unit from an `Unknown` unit with standing reasons.
     let mut standing = 0;
+    // Card W45-REFUTED-HOLD-UNIT-REASON: calls held because their callee's
+    // declared contract was refuted by its own analysed body (C06.4) or
+    // withdrawn by the in-unit mode gate (constraint 8), counted apart from
+    // source `unsupported` operations so the unit summary classifies as
+    // `stale-evidence` ahead of source categories.
+    let mut refuted_held = 0;
     for diagnostic in summary
         .functions
         .values()
@@ -3734,6 +3740,12 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
             {
                 standing += 1;
             }
+            LegacyDiagnosticKind::Unsupported { description }
+                if refuted_contract::held_call(description).is_some()
+                    || declared_modes::held_call(description).is_some() =>
+            {
+                refuted_held += 1;
+            }
             LegacyDiagnosticKind::Unsupported { .. } => unsupported += 1,
             LegacyDiagnosticKind::UnknownAlias { .. } => aliases += 1,
             LegacyDiagnosticKind::SummaryConflict { .. } => conflicts += 1,
@@ -3759,6 +3771,11 @@ fn unresolved_projection_reason(summary: &LegacyProgramSummary) -> String {
     }
     if standing > 0 {
         reason.push_str(&format!(", {standing} standing reason(s)"));
+    }
+    if refuted_held > 0 {
+        reason.push_str(&format!(
+            ", {refuted_held} call(s) held for a refuted or withdrawn contract"
+        ));
     }
     reason
 }
