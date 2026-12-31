@@ -114,6 +114,17 @@ pub enum ObservedEvent {
         buffer: ResourceId,
         payload: i32,
     },
+    /// Card `W48-QR-F02-TYPED-PAYLOADS`: a Buffer allocated with a §G02t
+    /// payload type other than `i32` (including `f32`/`f64`, with NaN
+    /// canonicalised via [`crate::scalar_floats::canonical`]). Rendered
+    /// `QCORE_BUFFER_ALLOC TASK BUFFER TYPE VALUE`. `ty` is never `i32`.
+    /// Conservative on every `i32`-only trace (`QCore.F02TypedPayloads`).
+    TypedAllocated {
+        task: TaskId,
+        buffer: ResourceId,
+        ty: crate::scalar_types::ScalarType,
+        payload: i128,
+    },
     AllocationFailed {
         task: TaskId,
     },
@@ -134,6 +145,15 @@ pub enum ObservedEvent {
         buffer: ResourceId,
         value: i32,
     },
+    /// Card `W48-QR-F02-TYPED-PAYLOADS`: a Buffer read of a §G02t payload type
+    /// other than `i32` (including `f32`/`f64`, with NaN canonicalised).
+    /// Rendered `QCORE_BUFFER_READ TASK BUFFER TYPE VALUE`. `ty` is never `i32`.
+    TypedRead {
+        task: TaskId,
+        buffer: ResourceId,
+        ty: crate::scalar_types::ScalarType,
+        value: i128,
+    },
     /// Card `CT03-PROOF-ALPHABET`: the T05 Buffer write, previously refused by
     /// [`reference_trace`] as an unsupported observed event. Admitting it is a
     /// **conservative extension**: a trace without a write relates exactly as
@@ -143,6 +163,15 @@ pub enum ObservedEvent {
         task: TaskId,
         buffer: ResourceId,
         value: i32,
+    },
+    /// Card `W48-QR-F02-TYPED-PAYLOADS`: a Buffer write of a §G02t payload type
+    /// other than `i32` (including `f32`/`f64`, with NaN canonicalised).
+    /// Rendered `QCORE_BUFFER_WRITE TASK BUFFER TYPE VALUE`. `ty` is never `i32`.
+    TypedWritten {
+        task: TaskId,
+        buffer: ResourceId,
+        ty: crate::scalar_types::ScalarType,
+        value: i128,
     },
     Dropped {
         task: TaskId,
@@ -178,9 +207,12 @@ impl ObservedEvent {
     pub fn actor(&self) -> Option<TaskId> {
         match self {
             Self::Allocated { task, .. }
+            | Self::TypedAllocated { task, .. }
             | Self::AllocationFailed { task }
             | Self::Read { task, .. }
+            | Self::TypedRead { task, .. }
             | Self::Written { task, .. }
+            | Self::TypedWritten { task, .. }
             | Self::Dropped { task, .. }
             | Self::Completed { task, .. } => Some(*task),
             // P3: the creator (whether creation succeeds or fails), lender and
@@ -199,8 +231,11 @@ impl ObservedEvent {
     pub fn buffer(&self) -> Option<ResourceId> {
         match self {
             Self::Allocated { buffer, .. }
+            | Self::TypedAllocated { buffer, .. }
             | Self::Read { buffer, .. }
+            | Self::TypedRead { buffer, .. }
             | Self::Written { buffer, .. }
+            | Self::TypedWritten { buffer, .. }
             | Self::Dropped { buffer, .. }
             | Self::Loaned { buffer, .. }
             | Self::Returned { buffer, .. } => Some(*buffer),
@@ -215,8 +250,11 @@ impl ObservedEvent {
     pub fn buffers(&self) -> Vec<ResourceId> {
         match self {
             Self::Allocated { buffer, .. }
+            | Self::TypedAllocated { buffer, .. }
             | Self::Read { buffer, .. }
+            | Self::TypedRead { buffer, .. }
             | Self::Written { buffer, .. }
+            | Self::TypedWritten { buffer, .. }
             | Self::Dropped { buffer, .. }
             | Self::Loaned { buffer, .. }
             | Self::Returned { buffer, .. } => vec![*buffer],
@@ -230,8 +268,11 @@ impl ObservedEvent {
     pub fn mentions_buffer(&self, buffer: ResourceId) -> bool {
         match self {
             Self::Allocated { buffer: b, .. }
+            | Self::TypedAllocated { buffer: b, .. }
             | Self::Read { buffer: b, .. }
+            | Self::TypedRead { buffer: b, .. }
             | Self::Written { buffer: b, .. }
+            | Self::TypedWritten { buffer: b, .. }
             | Self::Dropped { buffer: b, .. }
             | Self::Loaned { buffer: b, .. }
             | Self::Returned { buffer: b, .. } => *b == buffer,
@@ -251,9 +292,12 @@ impl ObservedEvent {
             Self::Loaned { borrower, .. } | Self::Returned { borrower, .. } => Some(*borrower),
             Self::Completed { task, .. } if *task != ROOT_TASK => Some(*task),
             Self::Allocated { task, .. }
+            | Self::TypedAllocated { task, .. }
             | Self::AllocationFailed { task }
             | Self::Read { task, .. }
+            | Self::TypedRead { task, .. }
             | Self::Written { task, .. }
+            | Self::TypedWritten { task, .. }
             | Self::Dropped { task, .. }
                 if *task != ROOT_TASK =>
             {
@@ -380,13 +424,17 @@ fn signed(word: Option<&str>) -> Option<i32> {
     word?.parse::<i32>().ok()
 }
 
-/// A fixed-width worker outcome's `TYPE NUMBER` (card
-/// `W48-QR-SCALAR-TYPES-R6`): the type's upper-case name — never `I32`, which
-/// is its own arm — and a number of the type, `true`/`false` for `BOOL`. The
-/// parser knows no recorded target, so an `ISIZE`/`USIZE` number is read
-/// against the widest width; the relation then demands it equal the
-/// reference's, which is a value of the recorded one.
-fn fixed_outcome(kind: &str, word: Option<&str>) -> Option<ObservedOutcome> {
+/// A §G02t non-`i32` scalar's `TYPE NUMBER` (shared between fixed-width worker
+/// outcomes and typed Buffer payload events): the type's upper-case name —
+/// never `I32`, which has its own arm — and a number of the type, `true`/`false`
+/// for `BOOL`, or `nan`/bits for `F32`/`F64` (with every NaN canonicalised via
+/// [`crate::scalar_floats::canonical`]). The parser knows no recorded target,
+/// so an `ISIZE`/`USIZE` number is read against the widest width; the relation
+/// then demands it equal the reference's, which is a value of the recorded one.
+fn typed_scalar(
+    kind: &str,
+    word: Option<&str>,
+) -> Option<(crate::scalar_types::ScalarType, i128)> {
     use crate::scalar_types::{PointerWidth, RecordedTarget, ScalarType};
     // Card `W48-QR-FLOATING-POINT`: `F32`/`F64` too, a bit pattern or `nan`.
     let ty = crate::scalar_types::ALL
@@ -394,7 +442,7 @@ fn fixed_outcome(kind: &str, word: Option<&str>) -> Option<ObservedOutcome> {
         .chain(crate::scalar_types::FLOATS)
         .find(|ty| *ty != ScalarType::I32 && ty.name().to_ascii_uppercase() == kind)?;
     let word = word?;
-    let value = if ty == ScalarType::Bool {
+    let raw = if ty == ScalarType::Bool {
         match word {
             "true" => 1,
             "false" => 0,
@@ -410,8 +458,12 @@ fn fixed_outcome(kind: &str, word: Option<&str>) -> Option<ObservedOutcome> {
         triple: String::new(),
         compiler: String::new(),
     };
-    ty.contains(value, Some(&widest))
-        .then_some(ObservedOutcome::Fixed { ty, value })
+    ty.contains(raw, Some(&widest))
+        .then_some((ty, crate::scalar_floats::canonical(ty, raw)))
+}
+
+fn fixed_outcome(kind: &str, word: Option<&str>) -> Option<ObservedOutcome> {
+    typed_scalar(kind, word).map(|(ty, value)| ObservedOutcome::Fixed { ty, value })
 }
 
 /// Parse one leaf outcome line of a `QCORE_TASK_RESULT TASK RECORD N` block.
@@ -501,43 +553,67 @@ pub fn parse_observed_trace(text: &str) -> Result<Vec<ObservedEvent>, TraceParse
         }
         let mut rest = words.clone();
         let parsed = match tag {
-            "QCORE_BUFFER_ALLOC" => match (
-                number(rest.next()),
-                number(rest.next()),
-                signed(rest.next()),
-            ) {
-                (Some(task), Some(buffer), Some(payload)) => Some(ObservedEvent::Allocated {
-                    task,
-                    buffer,
-                    payload,
-                }),
+            "QCORE_BUFFER_ALLOC" => match (number(rest.next()), number(rest.next()), rest.next()) {
+                (Some(task), Some(buffer), Some(first)) => match rest.next() {
+                    None => signed(Some(first)).map(|payload| ObservedEvent::Allocated {
+                        task,
+                        buffer,
+                        payload,
+                    }),
+                    Some(second) => {
+                        typed_scalar(first, Some(second)).map(|(ty, payload)| {
+                            ObservedEvent::TypedAllocated {
+                                task,
+                                buffer,
+                                ty,
+                                payload,
+                            }
+                        })
+                    }
+                },
                 _ => None,
             },
             "QCORE_BUFFER_ALLOC_FAILED" => {
                 number(rest.next()).map(|task| ObservedEvent::AllocationFailed { task })
             }
-            "QCORE_BUFFER_READ" => match (
-                number(rest.next()),
-                number(rest.next()),
-                signed(rest.next()),
-            ) {
-                (Some(task), Some(buffer), Some(value)) => Some(ObservedEvent::Read {
-                    task,
-                    buffer,
-                    value,
-                }),
+            "QCORE_BUFFER_READ" => match (number(rest.next()), number(rest.next()), rest.next()) {
+                (Some(task), Some(buffer), Some(first)) => match rest.next() {
+                    None => signed(Some(first)).map(|value| ObservedEvent::Read {
+                        task,
+                        buffer,
+                        value,
+                    }),
+                    Some(second) => {
+                        typed_scalar(first, Some(second)).map(|(ty, value)| {
+                            ObservedEvent::TypedRead {
+                                task,
+                                buffer,
+                                ty,
+                                value,
+                            }
+                        })
+                    }
+                },
                 _ => None,
             },
-            "QCORE_BUFFER_WRITE" => match (
-                number(rest.next()),
-                number(rest.next()),
-                signed(rest.next()),
-            ) {
-                (Some(task), Some(buffer), Some(value)) => Some(ObservedEvent::Written {
-                    task,
-                    buffer,
-                    value,
-                }),
+            "QCORE_BUFFER_WRITE" => match (number(rest.next()), number(rest.next()), rest.next()) {
+                (Some(task), Some(buffer), Some(first)) => match rest.next() {
+                    None => signed(Some(first)).map(|value| ObservedEvent::Written {
+                        task,
+                        buffer,
+                        value,
+                    }),
+                    Some(second) => {
+                        typed_scalar(first, Some(second)).map(|(ty, value)| {
+                            ObservedEvent::TypedWritten {
+                                task,
+                                buffer,
+                                ty,
+                                value,
+                            }
+                        })
+                    }
+                },
                 _ => None,
             },
             "QCORE_BUFFER_DROP" => match (number(rest.next()), number(rest.next())) {
@@ -830,17 +906,58 @@ pub fn reference_trace(
                     buffer: *buffer,
                     value: *value,
                 },
-                // Card `W48-QR-SCALAR-TYPES-R6`: the observable alphabet's
-                // payloads are `i32` (`ObservedEvent::Allocated`, `Read`,
-                // `Written`), so a typed payload event is refused rather than
-                // encoded — never narrowed to an `i32` or dropped. Such a
-                // program sits outside F02 relational comparison, as a
-                // fixed-width worker outcome does, and its native evidence is
-                // the byte comparison of the maintained trace.
-                TaskEvent::TypedBufferAllocated { .. }
-                | TaskEvent::TypedBufferRead { .. }
-                | TaskEvent::TypedBufferWritten { .. } => {
-                    return Err(ReferenceTraceError::UnsupportedObservedEvent { index });
+                // Card `W48-QR-F02-TYPED-PAYLOADS`: typed Buffer payload events
+                // join the F02 observable alphabet alongside the untouched `i32`
+                // events, with float NaNs canonicalised. `i32` payloads always
+                // travel on `BufferAllocated`/`BufferRead`/`BufferWritten`, so
+                // a typed event carrying `ScalarType::I32` is refused fail-closed.
+                TaskEvent::TypedBufferAllocated {
+                    task,
+                    buffer,
+                    ty,
+                    value,
+                } => {
+                    if *ty == crate::scalar_types::ScalarType::I32 {
+                        return Err(ReferenceTraceError::UnsupportedObservedEvent { index });
+                    }
+                    ObservedEvent::TypedAllocated {
+                        task: *task,
+                        buffer: *buffer,
+                        ty: *ty,
+                        payload: crate::scalar_floats::canonical(*ty, *value),
+                    }
+                }
+                TaskEvent::TypedBufferRead {
+                    task,
+                    buffer,
+                    ty,
+                    value,
+                } => {
+                    if *ty == crate::scalar_types::ScalarType::I32 {
+                        return Err(ReferenceTraceError::UnsupportedObservedEvent { index });
+                    }
+                    ObservedEvent::TypedRead {
+                        task: *task,
+                        buffer: *buffer,
+                        ty: *ty,
+                        value: crate::scalar_floats::canonical(*ty, *value),
+                    }
+                }
+                TaskEvent::TypedBufferWritten {
+                    task,
+                    buffer,
+                    ty,
+                    value,
+                } => {
+                    if *ty == crate::scalar_types::ScalarType::I32 {
+                        return Err(ReferenceTraceError::UnsupportedObservedEvent { index });
+                    }
+                    ObservedEvent::TypedWritten {
+                        task: *task,
+                        buffer: *buffer,
+                        ty: *ty,
+                        value: crate::scalar_floats::canonical(*ty, *value),
+                    }
                 }
                 TaskEvent::BufferLeased { .. } | TaskEvent::BufferLeaseReturned { .. } => {
                     return Err(ReferenceTraceError::UnsupportedObservedEvent { index });
@@ -911,6 +1028,39 @@ fn projection(events: &[ObservedEvent], actor: TaskId) -> Vec<&ObservedEvent> {
         .collect()
 }
 
+/// Payload value tracked per Buffer generation by the class-8 payload conjunct
+/// in [`check_order`]. Keeps `i32` payloads distinct from typed §G02t/float
+/// payloads and compares float payloads under the canonical NaN rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PayloadValue {
+    I32(i32),
+    Typed {
+        ty: crate::scalar_types::ScalarType,
+        value: i128,
+    },
+}
+
+impl PayloadValue {
+    fn same_type(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::I32(_), Self::I32(_)) => true,
+            (Self::Typed { ty: ta, .. }, Self::Typed { ty: tb, .. }) => ta == tb,
+            _ => false,
+        }
+    }
+
+    fn matches(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::I32(a), Self::I32(b)) => a == b,
+            (
+                Self::Typed { ty: ta, value: va },
+                Self::Typed { ty: tb, value: vb },
+            ) => ta == tb && crate::scalar_floats::same_value(ta, va, vb),
+            _ => false,
+        }
+    }
+}
+
 /// R4–R9: the order constraints a single trace must satisfy on its own.
 fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
     use TraceRelationViolation as V;
@@ -929,17 +1079,27 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
     let has_join_failure = !join_failed.is_empty();
 
     // R4: allocation is unique and first.
-    let mut allocated: BTreeMap<ResourceId, (usize, i32)> = BTreeMap::new();
+    let mut allocated: BTreeMap<ResourceId, (usize, PayloadValue)> = BTreeMap::new();
     for &buffer in &buffers {
-        let sites = single(
-            &|event| matches!(event, ObservedEvent::Allocated { buffer: b, .. } if *b == buffer),
-        );
+        let sites = single(&|event| {
+            matches!(
+                event,
+                ObservedEvent::Allocated { buffer: b, .. }
+                    | ObservedEvent::TypedAllocated { buffer: b, .. }
+                    if *b == buffer
+            )
+        });
         if sites.len() > 1 {
             return Err(V::DuplicateAllocation { buffer });
         }
         if let Some(&index) = sites.first() {
-            let ObservedEvent::Allocated { payload, .. } = events[index] else {
-                unreachable!("selected an allocation")
+            let payload = match events[index] {
+                ObservedEvent::Allocated { payload, .. } => PayloadValue::I32(payload),
+                ObservedEvent::TypedAllocated { ty, payload, .. } => PayloadValue::Typed {
+                    ty,
+                    value: payload,
+                },
+                _ => unreachable!("selected an allocation"),
             };
             allocated.insert(buffer, (index, payload));
         }
@@ -957,35 +1117,104 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
     }
     // The payload rule is per generation and split on whether the generation
     // is ever written, so that a trace without writes is checked by exactly
-    // the pre-extension rule (`QCore.TaskTraceWrites` proves the split
-    // conservative): a never-written generation's reads must all report the
-    // allocated payload, and a written generation's reads must each report
-    // the value established by the nearest preceding allocation or write.
-    for (&buffer, &(_, payload)) in &allocated {
-        let written = events
-            .iter()
-            .any(|event| matches!(event, ObservedEvent::Written { buffer: b, .. } if *b == buffer));
+    // the pre-extension rule (`QCore.TaskTraceWrites` and
+    // `QCore.F02TypedPayloads` prove the split conservative): a never-written
+    // generation's reads must all match the allocated payload (type and
+    // value/bits, with NaN matching NaN), and a written generation's writes
+    // must match the generation's allocated type while its reads must each
+    // match the value established by the nearest preceding allocation or write.
+    for (&buffer, &(_, alloc_payload)) in &allocated {
+        let written = events.iter().any(|event| {
+            matches!(
+                event,
+                ObservedEvent::Written { buffer: b, .. }
+                    | ObservedEvent::TypedWritten { buffer: b, .. }
+                    if *b == buffer
+            )
+        });
         if written {
-            let mut established: Option<i32> = None;
+            let mut established: Option<PayloadValue> = None;
             for event in events {
                 match event {
                     ObservedEvent::Allocated {
                         buffer: b, payload, ..
-                    } if *b == buffer => established = Some(*payload),
+                    } if *b == buffer => established = Some(PayloadValue::I32(*payload)),
+                    ObservedEvent::TypedAllocated {
+                        buffer: b,
+                        ty,
+                        payload,
+                        ..
+                    } if *b == buffer => {
+                        established = Some(PayloadValue::Typed {
+                            ty: *ty,
+                            value: *payload,
+                        })
+                    }
                     ObservedEvent::Written {
                         buffer: b, value, ..
-                    } if *b == buffer => established = Some(*value),
+                    } if *b == buffer => {
+                        let next = PayloadValue::I32(*value);
+                        if !alloc_payload.same_type(next) {
+                            return Err(V::PayloadMismatch { buffer });
+                        }
+                        established = Some(next);
+                    }
+                    ObservedEvent::TypedWritten {
+                        buffer: b,
+                        ty,
+                        value,
+                        ..
+                    } if *b == buffer => {
+                        let next = PayloadValue::Typed {
+                            ty: *ty,
+                            value: *value,
+                        };
+                        if !alloc_payload.same_type(next) {
+                            return Err(V::PayloadMismatch { buffer });
+                        }
+                        established = Some(next);
+                    }
                     ObservedEvent::Read {
                         buffer: b, value, ..
-                    } if *b == buffer && established != Some(*value) => {
+                    } if *b == buffer
+                        && !established
+                            .is_some_and(|cur| cur.matches(PayloadValue::I32(*value))) =>
+                    {
+                        return Err(V::PayloadMismatch { buffer });
+                    }
+                    ObservedEvent::TypedRead {
+                        buffer: b,
+                        ty,
+                        value,
+                        ..
+                    } if *b == buffer
+                        && !established.is_some_and(|cur| {
+                            cur.matches(PayloadValue::Typed {
+                                ty: *ty,
+                                value: *value,
+                            })
+                        }) =>
+                    {
                         return Err(V::PayloadMismatch { buffer });
                     }
                     _ => {}
                 }
             }
-        } else if events.iter().any(
-            |event| matches!(event, ObservedEvent::Read { buffer: b, value, .. } if *b == buffer && *value != payload),
-        ) {
+        } else if events.iter().any(|event| match event {
+            ObservedEvent::Read {
+                buffer: b, value, ..
+            } if *b == buffer => !alloc_payload.matches(PayloadValue::I32(*value)),
+            ObservedEvent::TypedRead {
+                buffer: b,
+                ty,
+                value,
+                ..
+            } if *b == buffer => !alloc_payload.matches(PayloadValue::Typed {
+                ty: *ty,
+                value: *value,
+            }),
+            _ => false,
+        }) {
             return Err(V::PayloadMismatch { buffer });
         }
     }
@@ -1085,9 +1314,14 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
         let ObservedEvent::Loaned { borrower, buffer } = event else {
             continue;
         };
-        let reads = single(
-            &|other| matches!(other, ObservedEvent::Read { task, buffer: b, .. } if *task == *borrower && *b == *buffer),
-        );
+        let reads = single(&|other| {
+            matches!(
+                other,
+                ObservedEvent::Read { task, buffer: b, .. }
+                    | ObservedEvent::TypedRead { task, buffer: b, .. }
+                    if *task == *borrower && *b == *buffer
+            )
+        });
         if reads.iter().any(|&read| read < index) {
             return Err(V::LoanOrder {
                 borrower: *borrower,
@@ -1169,9 +1403,14 @@ impl AdmittedCausalOrder {
             else {
                 continue;
             };
-            if !events.iter().any(
-                |event| matches!(event, ObservedEvent::Allocated { buffer: b, .. } if *b == buffer),
-            ) {
+            if !events.iter().any(|event| {
+                matches!(
+                    event,
+                    ObservedEvent::Allocated { buffer: b, .. }
+                        | ObservedEvent::TypedAllocated { buffer: b, .. }
+                        if *b == buffer
+                )
+            }) {
                 return Err(TraceDeriveError::Violation(
                     TraceRelationViolation::UnallocatedUse { buffer },
                 ));
@@ -1208,9 +1447,14 @@ impl AdmittedCausalOrder {
         }
         for (index, event) in self.events.iter().enumerate() {
             for buffer in event.buffers() {
-                if let Some(allocation) = index_of(
-                    &|other| matches!(other, ObservedEvent::Allocated { buffer: b, .. } if *b == buffer),
-                ) {
+                if let Some(allocation) = index_of(&|other| {
+                    matches!(
+                        other,
+                        ObservedEvent::Allocated { buffer: b, .. }
+                            | ObservedEvent::TypedAllocated { buffer: b, .. }
+                            if *b == buffer
+                    )
+                }) {
                     edges.insert((allocation, index));
                 }
                 if let Some(release) = index_of(
@@ -1239,8 +1483,12 @@ impl AdmittedCausalOrder {
             }
             if let ObservedEvent::Loaned { borrower, buffer } = event {
                 for (other, candidate) in self.events.iter().enumerate() {
-                    if matches!(candidate, ObservedEvent::Read { task, buffer: b, .. } if task == borrower && b == buffer)
-                    {
+                    if matches!(
+                        candidate,
+                        ObservedEvent::Read { task, buffer: b, .. }
+                            | ObservedEvent::TypedRead { task, buffer: b, .. }
+                            if task == borrower && b == buffer
+                    ) {
                         edges.insert((index, other));
                     }
                 }

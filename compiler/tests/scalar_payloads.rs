@@ -414,23 +414,25 @@ fn a_lease_extent_is_the_payload_size() {
     }
 }
 
-/// The F02 observable alphabet's payloads are `i32`: a run carrying a typed
-/// payload event is refused by the reference encoding, never narrowed.
+/// Card `W48-QR-F02-TYPED-PAYLOADS`: the F02 observable alphabet now carries
+/// typed `Buffer<T>` payload events alongside `i32`, so a run carrying a typed
+/// payload is encoded, derives an admitted causal order, and relates to its
+/// own rendered trace without narrowing to `i32`.
 #[test]
-fn a_typed_payload_run_sits_outside_f02() {
-    use qcore_core::task_trace_relation::{ReferenceTraceError, reference_trace};
-    let module = admitted(&round_trip(ScalarType::U16, 1, 2));
-    let tasks = module.checked.as_scoped_tasks().unwrap();
-    let observation = execute_task_module(tasks, &TaskExecutionScript::default()).unwrap();
-    assert!(matches!(
-        reference_trace(&observation),
-        Err(ReferenceTraceError::UnsupportedObservedEvent { index: 0 })
-    ));
-    // The same program at `i32` is encoded.
-    let module = admitted(&round_trip(ScalarType::I32, 1, 2));
-    let tasks = module.checked.as_scoped_tasks().unwrap();
-    let observation = execute_task_module(tasks, &TaskExecutionScript::default()).unwrap();
-    assert!(reference_trace(&observation).is_ok());
+fn a_typed_payload_run_is_encoded_and_related_in_f02() {
+    use qcore_core::task_trace_relation::{
+        AdmittedCausalOrder, parse_observed_trace, reference_trace, relate,
+    };
+    for ty in [ScalarType::U16, ScalarType::I32] {
+        let module = admitted(&round_trip(ty, 1, 2));
+        let tasks = module.checked.as_scoped_tasks().unwrap();
+        let observation = execute_task_module(tasks, &TaskExecutionScript::default()).unwrap();
+        let encoded = reference_trace(&observation).expect("typed and i32 runs are encoded");
+        let order = AdmittedCausalOrder::derive(&observation).expect("admitted causal order");
+        let parsed = parse_observed_trace(&render_task_observation(&observation)).unwrap();
+        assert_eq!(parsed, encoded, "{ty}");
+        assert!(relate(&order, &parsed).is_ok(), "{ty}");
+    }
 }
 
 // ------------------------------------------------------------ refusals

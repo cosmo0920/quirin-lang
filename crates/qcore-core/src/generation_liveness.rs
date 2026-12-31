@@ -1379,6 +1379,7 @@ fn moved_into(events: &[ObservedEvent], child: TaskId) -> BTreeSet<ResourceId> {
                 buffer,
             }
             | ObservedEvent::Allocated { task, buffer, .. }
+            | ObservedEvent::TypedAllocated { task, buffer, .. }
                 if *task == child =>
             {
                 otherwise.insert(*buffer);
@@ -1401,7 +1402,8 @@ pub fn facts_of_trace(events: &[ObservedEvent]) -> Result<Vec<LivenessFact>, Sha
     let mut facts = Vec::new();
     for (index, event) in events.iter().enumerate() {
         facts.push(match event {
-            ObservedEvent::Allocated { task, buffer, .. } => LivenessFact::Create {
+            ObservedEvent::Allocated { task, buffer, .. }
+            | ObservedEvent::TypedAllocated { task, buffer, .. } => LivenessFact::Create {
                 task: *task,
                 generation: *buffer,
             },
@@ -1419,11 +1421,13 @@ pub fn facts_of_trace(events: &[ObservedEvent]) -> Result<Vec<LivenessFact>, Sha
                 borrower: *borrower,
                 generation: *buffer,
             },
-            ObservedEvent::Read { task, buffer, .. } => LivenessFact::Access {
+            ObservedEvent::Read { task, buffer, .. }
+            | ObservedEvent::TypedRead { task, buffer, .. } => LivenessFact::Access {
                 task: *task,
                 generation: *buffer,
             },
-            ObservedEvent::Written { task, buffer, .. } => LivenessFact::Write {
+            ObservedEvent::Written { task, buffer, .. }
+            | ObservedEvent::TypedWritten { task, buffer, .. } => LivenessFact::Write {
                 task: *task,
                 generation: *buffer,
             },

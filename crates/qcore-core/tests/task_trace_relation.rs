@@ -128,6 +128,13 @@ fn encode_event(event: &ObservedEvent) -> u64 {
         ObservedEvent::Completed { task, outcome } => 9 + 16 * (task + 8 * encode_outcome(outcome)),
         ObservedEvent::Joined { child } => 10 + 16 * child,
         ObservedEvent::JoinFailed { child } => 12 + 16 * child,
+        // Card `W48-QR-F02-TYPED-PAYLOADS`: typed payload events are outside
+        // the declared F02 domains.
+        ObservedEvent::TypedAllocated { .. }
+        | ObservedEvent::TypedRead { .. }
+        | ObservedEvent::TypedWritten { .. } => {
+            panic!("typed payload events are outside the declared F02 domains")
+        }
     }
 }
 
@@ -1080,6 +1087,284 @@ fn reference_trace_refuses_malformed_record_leaves() {
         assert_eq!(
             reference_trace(&observation),
             Err(ReferenceTraceError::UnsupportedOutcome { index: 0 })
+        );
+    }
+}
+
+/* --------------------- typed payloads (card W48-QR-F02-TYPED-PAYLOADS) */
+
+#[test]
+fn typed_payload_lines_parse_and_admit_valid_writes_and_reads() {
+    use qcore_core::scalar_floats::canonical_nan;
+    use qcore_core::scalar_types::ScalarType;
+
+    // Integer, bool, and float (including NaN) typed payloads round-trip
+    // through parse_observed_trace, declare, relate, and edges.
+    let text = "\
+QCORE_BUFFER_ALLOC 0 1 U8 7\n\
+QCORE_BUFFER_READ 0 1 U8 7\n\
+QCORE_BUFFER_WRITE 0 1 U8 255\n\
+QCORE_BUFFER_READ 0 1 U8 255\n\
+QCORE_BUFFER_DROP 0 1\n\
+QCORE_BUFFER_ALLOC 0 2 BOOL false\n\
+QCORE_BUFFER_WRITE 0 2 BOOL true\n\
+QCORE_BUFFER_READ 0 2 BOOL true\n\
+QCORE_BUFFER_DROP 0 2\n\
+QCORE_BUFFER_ALLOC 0 3 F32 nan\n\
+QCORE_BUFFER_READ 0 3 F32 nan\n\
+QCORE_BUFFER_WRITE 0 3 F32 1065353216\n\
+QCORE_BUFFER_READ 0 3 F32 1065353216\n\
+QCORE_BUFFER_DROP 0 3\n\
+QCORE_BUFFER_ALLOC 0 4 F64 nan\n\
+QCORE_BUFFER_READ 0 4 F64 nan\n\
+QCORE_BUFFER_DROP 0 4\n\
+QCORE_TASK_RESULT 0 I32 0\n";
+
+    let parsed = parse_observed_trace(text).expect("valid typed payload trace must parse");
+    assert_eq!(parsed.len(), 18);
+    assert_eq!(
+        parsed[0],
+        ObservedEvent::TypedAllocated {
+            task: 0,
+            buffer: 1,
+            ty: ScalarType::U8,
+            payload: 7,
+        }
+    );
+    assert_eq!(
+        parsed[6],
+        ObservedEvent::TypedWritten {
+            task: 0,
+            buffer: 2,
+            ty: ScalarType::Bool,
+            value: 1,
+        }
+    );
+    assert_eq!(
+        parsed[9],
+        ObservedEvent::TypedAllocated {
+            task: 0,
+            buffer: 3,
+            ty: ScalarType::F32,
+            payload: canonical_nan(ScalarType::F32),
+        }
+    );
+    assert_eq!(
+        parsed[14],
+        ObservedEvent::TypedAllocated {
+            task: 0,
+            buffer: 4,
+            ty: ScalarType::F64,
+            payload: canonical_nan(ScalarType::F64),
+        }
+    );
+
+    let order = AdmittedCausalOrder::declare(parsed.clone()).unwrap();
+    assert!(relate(&order, &parsed).unwrap().is_reference_order());
+    let edges = order.edges();
+    assert!(edges.contains(&(0, 1)), "typed alloc -> typed read");
+    assert!(edges.contains(&(0, 4)), "typed alloc -> drop");
+    assert!(edges.contains(&(9, 10)), "f32 nan alloc -> f32 nan read");
+}
+
+#[test]
+fn typed_payload_class8_refuses_mutated_value_and_type_mismatch() {
+    use qcore_core::scalar_types::ScalarType;
+
+    // 1. Stale read after typed write -> PayloadMismatch.
+    let stale_after_write = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 U8 1\n\
+         QCORE_BUFFER_WRITE 0 1 U8 42\n\
+         QCORE_BUFFER_READ 0 1 U8 1\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(stale_after_write),
+        Err(TraceRelationViolation::PayloadMismatch { buffer: 1 })
+    );
+
+    // 2. Wrong value on never-written typed buffer -> PayloadMismatch.
+    let wrong_initial_read = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 I64 -9\n\
+         QCORE_BUFFER_READ 0 1 I64 -8\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(wrong_initial_read),
+        Err(TraceRelationViolation::PayloadMismatch { buffer: 1 })
+    );
+
+    // 3. Same numeric value at a different type on read -> PayloadMismatch.
+    let wrong_read_type = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 U8 7\n\
+         QCORE_BUFFER_READ 0 1 U16 7\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(wrong_read_type),
+        Err(TraceRelationViolation::PayloadMismatch { buffer: 1 })
+    );
+
+    // 4. Write of a different type into a typed buffer -> PayloadMismatch.
+    let wrong_write_type = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 U8 7\n\
+         QCORE_BUFFER_WRITE 0 1 U16 8\n\
+         QCORE_BUFFER_READ 0 1 U16 8\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(wrong_write_type),
+        Err(TraceRelationViolation::PayloadMismatch { buffer: 1 })
+    );
+
+    // 5. Cross-boundary mismatch: typed read on an i32 buffer, or i32 read on a typed buffer.
+    let typed_read_on_i32 = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 7\n\
+         QCORE_BUFFER_READ 0 1 U8 7\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(typed_read_on_i32),
+        Err(TraceRelationViolation::PayloadMismatch { buffer: 1 })
+    );
+
+    let i32_read_on_typed = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 U8 7\n\
+         QCORE_BUFFER_READ 0 1 7\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(i32_read_on_typed),
+        Err(TraceRelationViolation::PayloadMismatch { buffer: 1 })
+    );
+
+    // 6. Float NaN canonical equivalence: two distinct raw NaN bit patterns of
+    // the same float type match each other, while f32 NaN vs f64 NaN is refused.
+    let nan_equiv = vec![
+        ObservedEvent::TypedAllocated {
+            task: 0,
+            buffer: 1,
+            ty: ScalarType::F32,
+            payload: 0x7FC0_0001,
+        },
+        ObservedEvent::TypedRead {
+            task: 0,
+            buffer: 1,
+            ty: ScalarType::F32,
+            value: 0xFFC0_0005,
+        },
+        ObservedEvent::Dropped { task: 0, buffer: 1 },
+        ObservedEvent::Completed {
+            task: 0,
+            outcome: ObservedOutcome::I32(0),
+        },
+    ];
+    assert!(AdmittedCausalOrder::declare(nan_equiv).is_ok());
+
+    let cross_float_nan = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 F32 nan\n\
+         QCORE_BUFFER_READ 0 1 F64 nan\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(cross_float_nan),
+        Err(TraceRelationViolation::PayloadMismatch { buffer: 1 })
+    );
+
+    // 7. Loan order (R8) applies to TypedRead as well as Read.
+    let typed_loan_before_open = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 U8 9\n\
+         QCORE_TASK_SPAWN 1 0\n\
+         QCORE_BUFFER_READ 1 1 U8 9\n\
+         QCORE_BUFFER_LOAN 1 1\n\
+         QCORE_TASK_RESULT 1 I32 0\n\
+         QCORE_TASK_JOIN 1\n\
+         QCORE_BUFFER_RETURN 1 1\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(typed_loan_before_open),
+        Err(TraceRelationViolation::LoanOrder {
+            borrower: 1,
+            buffer: 1
+        })
+    );
+}
+
+#[test]
+fn malformed_typed_payload_lines_fail_closed() {
+    for line in [
+        "QCORE_BUFFER_ALLOC 0 1 I32 42",
+        "QCORE_BUFFER_READ 0 1 I32 42",
+        "QCORE_BUFFER_WRITE 0 1 I32 42",
+        "QCORE_BUFFER_ALLOC 0 1 U8 256",
+        "QCORE_BUFFER_READ 0 1 I8 -129",
+        "QCORE_BUFFER_WRITE 0 1 BOOL 1",
+        "QCORE_BUFFER_ALLOC 0 1 U8 nan",
+        "QCORE_BUFFER_READ 0 1 F32 -1",
+        "QCORE_BUFFER_WRITE 0 1 F32 4294967296",
+        "QCORE_BUFFER_ALLOC 0 1 F64",
+        "QCORE_BUFFER_READ 0 1 U16 7 extra",
+        "QCORE_BUFFER_WRITE 0 1 FLOAT 1",
+    ] {
+        assert!(
+            parse_observed_trace(line).is_err(),
+            "malformed typed payload line must fail closed: {line}"
+        );
+    }
+}
+
+#[test]
+fn reference_trace_refuses_typed_buffer_events_with_i32_type() {
+    use qcore_core::scalar_types::ScalarType;
+    use qcore_core::scoped_tasks::TaskOutcome;
+    use qcore_core::task_execution::{TaskEvent, TaskExecutionObservation};
+    use qcore_core::task_trace_relation::{ReferenceTraceError, reference_trace};
+
+    for event in [
+        TaskEvent::TypedBufferAllocated {
+            task: 0,
+            buffer: 1,
+            ty: ScalarType::I32,
+            value: 1,
+        },
+        TaskEvent::TypedBufferRead {
+            task: 0,
+            buffer: 1,
+            ty: ScalarType::I32,
+            value: 1,
+        },
+        TaskEvent::TypedBufferWritten {
+            task: 0,
+            buffer: 1,
+            ty: ScalarType::I32,
+            value: 1,
+        },
+    ] {
+        let observation = TaskExecutionObservation {
+            tasks: Vec::new(),
+            events: vec![event],
+            root_outcome: TaskOutcome::Unit,
+        };
+        assert_eq!(
+            reference_trace(&observation),
+            Err(ReferenceTraceError::UnsupportedObservedEvent { index: 0 })
         );
     }
 }

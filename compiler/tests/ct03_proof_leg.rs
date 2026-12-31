@@ -129,6 +129,11 @@ fn encode_event(event: &ObservedEvent) -> u64 {
         }
         ObservedEvent::Joined { child } => 10 + 16 * child,
         ObservedEvent::JoinFailed { child } => 12 + 16 * child,
+        ObservedEvent::TypedAllocated { .. }
+        | ObservedEvent::TypedRead { .. }
+        | ObservedEvent::TypedWritten { .. } => {
+            panic!("typed payload events are outside CT03's trace")
+        }
     }
 }
 
