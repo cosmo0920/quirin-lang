@@ -502,6 +502,11 @@ pub(crate) trait ChainView {
     fn bound_untracked(&self, _root: &str) -> bool {
         false
     }
+    /// Card **RECORD-VALUE-NULL-MEMBER-DEREF**: whether `place` (e.g. `p->q`)
+    /// was stored as NULL or possibly-null on some reaching path.
+    fn member_may_be_null(&self, _place: &str) -> bool {
+        false
+    }
 }
 
 /// The reading of the object a pointer on the chain designates.
@@ -568,7 +573,24 @@ pub(crate) fn chain_owner(view: &impl ChainView, chain: &AccessChain) -> Result<
     };
     for (depth, field) in chain.links.iter().enumerate() {
         owner = match owner {
-            Owner::Untracked => Owner::Untracked,
+            Owner::Untracked if depth == 0 && !chain.dereferenced_root => {
+                // Card RECORD-VALUE-NULL-MEMBER-DEREF: a dereferenced pointer
+                // member of a record value (`r.q->n`) has no nullness proof in
+                // the untracked record-object reading (`struct s r = {0}`
+                // leaves `r` untracked while `r.q` is NULL). Refuse
+                // fail-closed.
+                return Err(chain.prefix(1));
+            }
+            Owner::Untracked => {
+                // Card RECORD-VALUE-NULL-MEMBER-DEREF: an intermediate link
+                // (`p->q->n`) whose place was stored as NULL or possibly-null
+                // on some reaching path refuses fail-closed.
+                let place = chain.prefix(depth + 1);
+                if view.member_may_be_null(&place) {
+                    return Err(place);
+                }
+                Owner::Untracked
+            }
             Owner::Tracked(_) if depth > 0 || !chain.dereferenced_root => {
                 return Err(chain.prefix(depth + 1));
             }
@@ -794,6 +816,7 @@ mod tests {
         bindings: BTreeMap<String, (BTreeSet<usize>, bool, bool, bool)>,
         live: BTreeSet<usize>,
         links: BTreeMap<(usize, String), BTreeSet<usize>>,
+        null_members: BTreeSet<String>,
     }
 
     impl ChainView for View {
@@ -812,6 +835,9 @@ mod tests {
         }
         fn field_link(&self, owner: usize, field: &str) -> Option<&BTreeSet<usize>> {
             self.links.get(&(owner, field.to_owned()))
+        }
+        fn member_may_be_null(&self, place: &str) -> bool {
+            self.null_members.contains(place)
         }
     }
 
@@ -942,10 +968,32 @@ mod tests {
     #[test]
     fn a_record_object_root_must_never_be_bound() {
         let view = View::default();
-        let mut object = chain(true, &["c"]);
-        object.dereferenced_root = false;
-        assert_eq!(chain_resolves(&view, &object), Ok(()));
-        object.root_never_bound = false;
-        assert_eq!(chain_resolves(&view, &object), Err("r".to_owned()));
+        // Direct member of a never-bound record value (no dereferenced link)
+        // resolves; a bound record object refuses.
+        let mut direct = chain(true, &[]);
+        direct.dereferenced_root = false;
+        assert_eq!(chain_resolves(&view, &direct), Ok(()));
+        direct.root_never_bound = false;
+        assert_eq!(chain_resolves(&view, &direct), Err("r".to_owned()));
+
+        // Card RECORD-VALUE-NULL-MEMBER-DEREF: dereferencing a pointer member
+        // of a record value (`r.c->n`) refuses fail-closed even when `r` is
+        // never bound.
+        let mut member_deref = chain(true, &["c"]);
+        member_deref.dereferenced_root = false;
+        assert_eq!(chain_resolves(&view, &member_deref), Err("r.c".to_owned()));
+        member_deref.root_never_bound = false;
+        assert_eq!(chain_resolves(&view, &member_deref), Err("r".to_owned()));
+    }
+
+    #[test]
+    fn an_untracked_intermediate_link_stored_null_refuses() {
+        let mut view = View::default();
+        assert_eq!(chain_resolves(&view, &chain(true, &["b"])), Ok(()));
+        view.null_members.insert("r->b".to_owned());
+        assert_eq!(
+            chain_resolves(&view, &chain(true, &["b"])),
+            Err("r->b".to_owned())
+        );
     }
 }

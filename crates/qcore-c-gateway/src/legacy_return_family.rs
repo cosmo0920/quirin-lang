@@ -1442,6 +1442,23 @@ fn conditional_roots(texts: &[&str], names: &impl NameFacts) -> Option<Condition
     Some(found)
 }
 
+/// Card **RECORD-VALUE-NULL-MEMBER-DEREF**: whether a member selection ending
+/// at `member` (`X . member` or `X -> member`) is itself dereferenced by a
+/// subsequent `->`, directly (`r.q->n`, `p->q->n`) or through closing
+/// parentheses (`(r.q)->n`, `(p->q)->n`), outside an untaken conditional arm.
+/// Family S tracks no nullness obligation for a pointer member, so any such
+/// dereference refuses fail-closed (`None`).
+fn member_dereferenced_by_arrow(texts: &[&str], member: usize, untaken: &[bool]) -> bool {
+    if untaken.get(member).copied().unwrap_or(false) {
+        return false;
+    }
+    let mut after = member + 1;
+    while texts.get(after) == Some(&")") {
+        after += 1;
+    }
+    arrow_at(texts, after)
+}
+
 /// Family S's shape and name premises over one `return` expression. `None`
 /// keeps the refusal. The declared-result premise and the descriptor premise
 /// are the caller's.
@@ -1472,12 +1489,16 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
             "&" if operator_at(texts, index, names).may_be_unary() => return None,
             "." | "-" if text == "." || next == Some(">") => {
                 // A member name is not a value name; a member called is a
-                // call.
+                // call. Card RECORD-VALUE-NULL-MEMBER-DEREF: a member pointer
+                // dereferenced by a subsequent `->` (`r.q->n`, `p->q->n`,
+                // `(r.q)->n`) carries no nullness obligation in family S and
+                // refuses fail-closed.
                 let member = index + if text == "." { 1 } else { 2 };
                 if !texts
                     .get(member)
                     .is_some_and(|text| super::is_identifier(text))
                     || texts.get(member + 1) == Some(&"(")
+                    || member_dereferenced_by_arrow(texts, member, &untaken)
                 {
                     return None;
                 }

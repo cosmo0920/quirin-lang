@@ -827,30 +827,36 @@ pub(crate) fn is_opaque_field_read(
 }
 
 /// Card **FQ-05** (`RETURN-CALL-ACTUAL-NULL-UNTRACKED-ROOT`, gateway rule
-/// 74va): what a C02-P admitted borrowed call actual dereferences.
+/// 74va) and card **RECORD-VALUE-NULL-MEMBER-DEREF**: what a C02-P admitted
+/// borrowed call actual dereferences.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BorrowedActualBase<'a> {
-    /// Record-value member access (`s.field` or `s.ptr->field`): the root `s`
-    /// is a record value, not a pointer dereferenced here.
+    /// Direct record-value member access (`s.field`, no further `->`): the
+    /// root `s` is a record value and no pointer is dereferenced here.
     Value,
-    /// Pointer-rooted member access (`p->field` or `p->q->field`): `p` is
-    /// dereferenced and carries family S's base obligation in `ContractCall`.
+    /// Single-hop pointer-rooted member access (`p->field`, no further `->`):
+    /// `p` is dereferenced and carries family S's base obligation in
+    /// `ContractCall`.
     Root(&'a str),
-    /// Any other spelling: fail-closed, not exempted.
+    /// Any other spelling — including a dereference through a record value's
+    /// pointer member (`s.ptr->field`) or an intermediate link (`p->q->field`)
+    /// — declines fail-closed so the typed chain route or lexical gate governs.
     Declined,
 }
 
 /// Rule 74va's reading of one C02-P admitted borrowed call actual.
 ///
-/// `ROOT - > FIELD ...` with two identifiers dereferences `ROOT`;
-/// `RECORD . FIELD ...` with two identifiers reads a record value's member and
-/// dereferences no root pointer; every other spelling declines (fail-closed).
+/// Exact `ROOT - > FIELD` with two identifiers dereferences `ROOT`;
+/// exact `RECORD . FIELD` with two identifiers reads a record value's member
+/// and dereferences no pointer; every other spelling (including `s.ptr->field`
+/// and `p->q->field`) declines fail-closed so intermediate pointer members
+/// never bypass nullness obligations.
 pub(crate) fn borrowed_actual_base<'a>(slice: &'a [&'a str]) -> BorrowedActualBase<'a> {
     match slice {
-        [root, "-", ">", field, ..] if is_name(root) && is_name(field) => {
+        [root, "-", ">", field] if is_name(root) && is_name(field) => {
             BorrowedActualBase::Root(root)
         }
-        [root, ".", field, ..] if is_name(root) && is_name(field) => BorrowedActualBase::Value,
+        [root, ".", field] if is_name(root) && is_name(field) => BorrowedActualBase::Value,
         _ => BorrowedActualBase::Declined,
     }
 }

@@ -294,6 +294,11 @@ pub(super) struct AbstractState {
     /// widened binding never re-accumulates targets and oscillates across loop
     /// joins.
     pub(super) widened_pointers: BTreeSet<String>,
+    /// Card **RECORD-VALUE-NULL-MEMBER-DEREF**: member places (e.g. `p->q`)
+    /// that some reaching path stored as NULL or possibly-null via an admitted
+    /// `PointerStore`. Joined by union; empty in every function with no null
+    /// member store, keeping the join and work-list schedule unchanged there.
+    pub(super) null_member_places: BTreeSet<String>,
     /// Card **CUSTODY-BREAKAGE-OUT-PARAMETER-SINK**: pairs `(a, b)` (`a <= b`)
     /// of abstract sites that were simultaneously live on some reaching path
     /// (or `(a, a)` when `a` was re-acquired while already live). Recorded only
@@ -695,6 +700,8 @@ impl AbstractState {
         self.co_live.extend(incoming.co_live.iter().copied());
         self.widened_pointers
             .extend(incoming.widened_pointers.iter().cloned());
+        self.null_member_places
+            .extend(incoming.null_member_places.iter().cloned());
         let variables = self
             .pointers
             .keys()
@@ -7582,6 +7589,10 @@ impl crate::indirect_chain_access::ChainView for AbstractState {
     // off this state (`legacy_bound_untracked.rs`).
     fn bound_untracked(&self, root: &str) -> bool {
         bound_untracked_route::premise(self, root, true) == crate::bound_untracked::Premise::Holds
+    }
+
+    fn member_may_be_null(&self, place: &str) -> bool {
+        self.null_member_places.contains(place)
     }
 
     fn field_link(&self, owner: usize, field: &str) -> Option<&BTreeSet<usize>> {

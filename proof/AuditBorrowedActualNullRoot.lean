@@ -26,9 +26,10 @@ and by `crates/qcore-c-gateway/tests/borrowed_actual_null_untracked_root.rs`. -/
 #print axioms QCore.BorrowedActualNullRoot.a_root_read_needs_its_base
 #print axioms QCore.BorrowedActualNullRoot.a_declined_read_defers
 
--- Family S's verdict.
+-- Family S's verdict and chained/record-value-member declines.
 #print axioms QCore.BorrowedActualNullRoot.a_single_arrow_actual_gets_family_s_verdict
-#print axioms QCore.BorrowedActualNullRoot.a_chained_arrow_actual_gets_family_s_verdict
+#print axioms QCore.BorrowedActualNullRoot.a_chained_arrow_actual_declines
+#print axioms QCore.BorrowedActualNullRoot.a_record_value_member_deref_declines
 #print axioms QCore.BorrowedActualNullRoot.a_discharged_root_keeps_its_admission
 
 -- What the reading names.

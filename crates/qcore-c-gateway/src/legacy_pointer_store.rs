@@ -183,6 +183,21 @@ pub(super) fn transfer(
     state
         .pointers
         .retain(|place, _| !rooted_at(place, &store.root));
+    // Card RECORD-VALUE-NULL-MEMBER-DEREF: record when a member place
+    // (e.g. `p->q`) is stored as NULL or possibly-null so subsequent
+    // intermediate-link dereferences (`p->q->n`) refuse fail-closed, and clear
+    // the place on a non-null overwrite.
+    state.null_member_places.remove(&store.place);
+    let stored_may_be_null = value_class(store.value) == ValueClass::Null
+        || store.name.as_ref().is_some_and(|name| {
+            state
+                .pointers
+                .get(name)
+                .is_some_and(|pointer| pointer.may_be_null)
+        });
+    if stored_may_be_null {
+        state.null_member_places.insert(store.place.clone());
+    }
     state
 }
 

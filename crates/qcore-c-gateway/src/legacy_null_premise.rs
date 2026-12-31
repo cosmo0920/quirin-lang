@@ -134,6 +134,10 @@ impl ChainView for Premised<'_> {
             self.state.unmodeled,
         ) == Premise::Holds
     }
+
+    fn member_may_be_null(&self, place: &str) -> bool {
+        self.state.member_may_be_null(place)
+    }
 }
 
 /// The chain obligation with decision 1's reading of a premised root.

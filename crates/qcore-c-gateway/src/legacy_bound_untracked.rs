@@ -163,6 +163,9 @@ impl crate::indirect_chain_access::ChainView for Without<'_> {
     fn field_link(&self, owner: usize, field: &str) -> Option<&std::collections::BTreeSet<usize>> {
         self.0.field_link(owner, field)
     }
+    fn member_may_be_null(&self, place: &str) -> bool {
+        self.0.member_may_be_null(place)
+    }
 }
 
 impl crate::indirect_chain_access::ChainView for With<'_> {
@@ -177,5 +180,8 @@ impl crate::indirect_chain_access::ChainView for With<'_> {
     }
     fn bound_untracked(&self, root: &str) -> bool {
         premise(self.0, root, true) == Premise::Holds
+    }
+    fn member_may_be_null(&self, place: &str) -> bool {
+        self.0.member_may_be_null(place)
     }
 }

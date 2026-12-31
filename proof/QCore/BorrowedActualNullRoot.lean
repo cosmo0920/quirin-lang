@@ -81,10 +81,15 @@ inductive Read where
   | declined
   deriving DecidableEq, Repr
 
-/-- Rule 74va's `borrowed_actual_base`. -/
+/-- Rule 74va + card RECORD-VALUE-NULL-MEMBER-DEREF's `borrowed_actual_base`.
+Only exact single-hop `ROOT - > FIELD` (`root`) and exact direct record-value
+`RECORD . FIELD` (`value`) are admitted here; a record-value pointer member
+dereference (`RECORD . PTR - > FIELD`) and a multi-hop chain
+(`ROOT - > L1 - > FIELD`) decline fail-closed so the typed chain obligation or
+lexical gate governs. -/
 def borrowedActualBase : List Tok → Read
-  | .ident r :: .minus :: .gt :: .ident _ :: _ => .root r
-  | .ident _ :: .dot :: .ident _ :: _ => .value
+  | [.ident r, .minus, .gt, .ident _] => .root r
+  | [.ident _, .dot, .ident _] => .value
   | _ => .declined
 
 /-- The base: C02-P exempted whatever it read, with no base obligation. -/
@@ -130,34 +135,39 @@ theorem a_single_arrow_actual_gets_family_s_verdict (r f : String) (ok : String 
     tipAdmits true [.ident r, .minus, .gt, .ident f] ok later = familySAdmits r ok := by
   simp [tipAdmits, borrowedActualBase, familySAdmits]
 
-theorem a_chained_arrow_actual_gets_family_s_verdict (r f : String) (rest : List Tok)
+theorem a_chained_arrow_actual_declines (r f : String) (t : Tok) (rest : List Tok)
     (ok : String → Bool) (later : Bool) :
-    tipAdmits true (.ident r :: .minus :: .gt :: .ident f :: rest) ok later = familySAdmits r ok := by
-  simp [tipAdmits, borrowedActualBase, familySAdmits]
+    tipAdmits true (.ident r :: .minus :: .gt :: .ident f :: t :: rest) ok later = later := by
+  simp [tipAdmits, borrowedActualBase]
 
-theorem a_discharged_root_keeps_its_admission (r f : String) (rest : List Tok)
+theorem a_record_value_member_deref_declines (r f : String) (t : Tok) (rest : List Tok)
+    (ok : String → Bool) (later : Bool) :
+    tipAdmits true (.ident r :: .dot :: .ident f :: t :: rest) ok later = later := by
+  simp [tipAdmits, borrowedActualBase]
+
+theorem a_discharged_root_keeps_its_admission (r f : String)
     (ok : String → Bool) (later : Bool) (h : ok r = true) :
-    tipAdmits true (.ident r :: .minus :: .gt :: .ident f :: rest) ok later = true := by
+    tipAdmits true [.ident r, .minus, .gt, .ident f] ok later = true := by
   simp [tipAdmits, borrowedActualBase, h]
 
 theorem the_root_is_the_dereferenced_name (ts : List Tok) (r : String)
     (h : borrowedActualBase ts = .root r) :
-    ∃ f rest, ts = .ident r :: .minus :: .gt :: .ident f :: rest := by
+    ∃ f, ts = [.ident r, .minus, .gt, .ident f] := by
   unfold borrowedActualBase at h
   split at h
   · cases h
-    exact ⟨_, _, rfl⟩
+    exact ⟨_, rfl⟩
   · cases h
   · cases h
 
 theorem a_value_read_starts_with_dot (ts : List Tok)
     (h : borrowedActualBase ts = .value) :
-    ∃ r f rest, ts = .ident r :: .dot :: .ident f :: rest := by
+    ∃ r f, ts = [.ident r, .dot, .ident f] := by
   unfold borrowedActualBase at h
   split at h
   · cases h
   · cases h
-    exact ⟨_, _, _, rfl⟩
+    exact ⟨_, _, rfl⟩
   · cases h
 
 /-- `k_read(p->n, 0, 0)` through a null `p`: admitted at the base, refused at the tip. -/
@@ -171,12 +181,12 @@ reading. The spelling is what the unit test hands `borrowed_actual_base`. -/
 def readVectors : List (String × List Tok × Read) := [
   ("p - > n", [.ident "p", .minus, .gt, .ident "n"], .root "p"),
   ("ctx - > buf", [.ident "ctx", .minus, .gt, .ident "buf"], .root "ctx"),
-  ("p - > q - > n", [.ident "p", .minus, .gt, .ident "q", .minus, .gt, .ident "n"], .root "p"),
+  ("p - > q - > n", [.ident "p", .minus, .gt, .ident "q", .minus, .gt, .ident "n"], .declined),
   ("a - > b - > c - > d",
     [.ident "a", .minus, .gt, .ident "b", .minus, .gt, .ident "c", .minus, .gt, .ident "d"],
-    .root "a"),
+    .declined),
   ("s . n", [.ident "s", .dot, .ident "n"], .value),
-  ("s . ptr - > n", [.ident "s", .dot, .ident "ptr", .minus, .gt, .ident "n"], .value),
+  ("s . ptr - > n", [.ident "s", .dot, .ident "ptr", .minus, .gt, .ident "n"], .declined),
   ("( p ) - > n", [.other, .ident "p", .other, .minus, .gt, .ident "n"], .declined),
   ("p [ 0 ]", [.ident "p", .other, .other, .other], .declined),
   ("* p", [.other, .ident "p"], .declined),
