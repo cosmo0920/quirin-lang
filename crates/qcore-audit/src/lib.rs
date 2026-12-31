@@ -60,6 +60,8 @@ pub mod pending_review;
 pub mod held_retentions;
 // Card W47-REVIEW-HOLD-CONCRETE-REASON: each held row's concrete review reasons.
 pub mod review_hold_reasons;
+// Card W47-PIN-MISMATCH-ROW-REASON: each pin-held row's concrete mismatch reasons.
+pub mod pin_hold_reasons;
 // Card W45-CONTRACT-REVISION-MODE: source identities, contract locks, the pin
 // evaluation and its report section.
 // Card CG16-BOUNDS-TRANSPORT-AND-CHUNKIO-NEIGHBOURS (rules 14f-14h).

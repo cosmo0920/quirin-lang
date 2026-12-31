@@ -1504,6 +1504,12 @@ fn record_projection(
     if let Some(row) = report.last_unit_mut() {
         crate::review_hold_reasons::annotate_unit(row, contracts)
             .map_err(|error| format!("{library}/{file}: {error}"))?;
+        // Card W47-PIN-MISMATCH-ROW-REASON: every row holding a pin-mismatch
+        // call names each withheld declaration and its concrete mismatch
+        // reason; additive, and fail-closed on a hold the pin evaluation
+        // cannot name.
+        crate::pin_hold_reasons::annotate_unit(row, contracts)
+            .map_err(|error| format!("{library}/{file}: {error}"))?;
         // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13f): the row fields, after
         // the verdict is settled; additive.
         crate::contract_dependencies::annotate_unit(row, dependencies, &result, contracts)?;
