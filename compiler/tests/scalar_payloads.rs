@@ -136,6 +136,7 @@ fn size(ty: ScalarType) -> usize {
         ScalarType::I32 | ScalarType::U32 | ScalarType::F32 => 4,
         ScalarType::I64 | ScalarType::U64 | ScalarType::F64 => 8,
         ScalarType::Isize | ScalarType::Usize => std::mem::size_of::<usize>(),
+        ScalarType::CLong | ScalarType::CULong => std::mem::size_of::<std::ffi::c_long>(),
     }
 }
 
@@ -475,7 +476,7 @@ fn typed_payload_refusals() {
         &format!(
             "{IMPORTS}error Lost {{ Failed(own<Buffer<u8>>); }}\nfn w(p: own<Buffer<u16>> use one) -> i32 effects {{ throws<Lost> }} {{ raise Lost::Failed(p); }}\nfn main() -> i32 effects {{ {ENTRY} }} {{\n    let v: u16 = 7;\n    let b = qcore_buffer_new(v)?;\n    drop b;\n    return 0;\n}}\n"
         ),
-        "Q020",
+        "Q500",
         "an error payload requires own<Buffer<u8>>",
     );
     let spawn = |parameter: &str, capture: &str, result: &str, ret: &str| {

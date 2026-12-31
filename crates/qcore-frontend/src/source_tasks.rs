@@ -323,6 +323,7 @@ fn scalar(tokens: &[Token]) -> Option<Scalar> {
 
 impl Scalar {
     /// The `i32`-payload Buffer, `own<Buffer>`.
+    #[allow(dead_code)]
     const OWNED_BUFFER: Self = Self::OwnedBuffer(FixedType::I32);
     /// The payload type of a Buffer, loan, lease, stack local, stack borrow,
     /// or raw pointer.

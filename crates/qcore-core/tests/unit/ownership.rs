@@ -1222,7 +1222,7 @@ fn move_record_rekeys_leaves_and_marks_source_moved() {
 
 #[test]
 fn refill_record_transfers_all_leaves_and_refuses_live_or_hollow_or_borrowed() {
-    use qcore_core::ownership::ComposePart;
+    use crate::ownership::ComposePart;
 
     let nested_path = |base: &str, fields: &[&str]| {
         FieldPath::nested(
@@ -1290,7 +1290,10 @@ fn refill_record_transfers_all_leaves_and_refuses_live_or_hollow_or_borrowed() {
         },
     ])
     .unwrap_err();
-    assert_eq!(error, OwnershipError::OverwriteOfLiveField("o.inner.b".into()));
+    assert_eq!(
+        error,
+        OwnershipError::OverwriteOfLiveField("o.inner.b".into())
+    );
 
     // Refuses if `k` has a hole (dropped leaf).
     let error = execute_ownership(&[

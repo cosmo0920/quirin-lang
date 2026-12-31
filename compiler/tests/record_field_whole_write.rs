@@ -77,8 +77,7 @@ fn lowered(module: &qcore_compiler::CompiledModule) -> &BufferProgram {
     }
 }
 
-const SCALAR_NESTED: &str =
-    "type Inner { a: i32, b: u8 }\ntype Outer { tag: i32, inner: Inner }";
+const SCALAR_NESTED: &str = "type Inner { a: i32, b: u8 }\ntype Outer { tag: i32, inner: Inner }";
 const SCALAR_IN_OWNING: &str =
     "type Inner { a: i32, b: i32 }\ntype Outer { inner: Inner, buf: bytes }";
 const OWNING_NESTED: &str =
@@ -358,7 +357,10 @@ fn type_mismatch_and_scalar_move_refuse_at_q052() {
          };\n    o.inner = k;\n",
     ));
     assert_eq!(codes, vec!["Q052"]);
-    assert!(msg.contains("declared `Inner` and is supplied a `Other`"), "{msg}");
+    assert!(
+        msg.contains("declared `Inner` and is supplied a `Other`"),
+        "{msg}"
+    );
 
     // Owning sub-record type mismatch with `move`.
     let (codes, msg) = refusal(&module(
@@ -368,7 +370,10 @@ fn type_mismatch_and_scalar_move_refuse_at_q052() {
          o.inner = move k;\n    drop k;\n    drop o;\n",
     ));
     assert_eq!(codes, vec!["Q052"]);
-    assert!(msg.contains("declared `Inner` and is supplied a `Other`"), "{msg}");
+    assert!(
+        msg.contains("declared `Inner` and is supplied a `Other`"),
+        "{msg}"
+    );
 
     // `move` on a scalar sub-record refuses at Q052.
     let (codes, _) = refusal(&module(

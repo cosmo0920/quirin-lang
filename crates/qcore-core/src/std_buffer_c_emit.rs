@@ -1594,7 +1594,8 @@ fn emit_event_sequence(
                                 name: from.clone(),
                             });
                         }
-                        let _ = writeln!(source, "{indent}{member} = {};", record_binding_name(from));
+                        let _ =
+                            writeln!(source, "{indent}{member} = {};", record_binding_name(from));
                     }
                 }
             }

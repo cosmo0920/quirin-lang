@@ -86,9 +86,12 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str, entry: &str) -> LegacyFunctionSummary {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let unit = C11TranslationUnit::inline("plugin_applied_contracts.c", &source);
-    let result = analyze_unrestricted_c11(&unit, entry, &contracts())
-        .expect("fixture parses and analyzes");
+    let unit = C11TranslationUnit {
+        source: &source,
+        ..Default::default()
+    };
+    let result =
+        analyze_unrestricted_c11(&unit, entry, &contracts()).expect("fixture parses and analyzes");
     let summary: LegacyProgramSummary = match result {
         UnrestrictedLegacyResult::Safe(certificate) => certificate.summary,
         UnrestrictedLegacyResult::Unsafe(summary) => summary,

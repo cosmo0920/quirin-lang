@@ -373,7 +373,8 @@ fn trace_events(
                         &branch.else_events
                     };
                     let mut arm_parts = Vec::new();
-                    let raised = trace_events(program, certificate, arm, Some(index), &mut arm_parts)?;
+                    let raised =
+                        trace_events(program, certificate, arm, Some(index), &mut arm_parts)?;
                     for (_, lines) in arm_parts {
                         trace.extend(lines);
                     }

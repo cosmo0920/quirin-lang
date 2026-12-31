@@ -2559,8 +2559,10 @@ fn check_function(
                             );
                         }
                         let error_payload = match &exit.error_payload {
-                            Some((carried, payload_ty)) => resolve(Some(carried), &mut success_state)?
-                                .map(|resource| (resource, *payload_ty)),
+                            Some((carried, payload_ty)) => {
+                                resolve(Some(carried), &mut success_state)?
+                                    .map(|resource| (resource, *payload_ty))
+                            }
                             None => None,
                         };
                         if !returned.is_empty() && error_payload.is_some() {
@@ -2828,9 +2830,7 @@ fn check_function(
                     let expected_payload = if declared != 0 {
                         let first = declared_types[0].expect("declared != 0");
                         if declared_types.iter().any(|ty| *ty != Some(first)) {
-                            return Err(
-                                "a raise cannot mix different error payload types".into()
-                            );
+                            return Err("a raise cannot mix different error payload types".into());
                         }
                         Some(first)
                     } else {

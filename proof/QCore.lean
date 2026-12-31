@@ -290,6 +290,7 @@ import QCore.EpochSourceLowering
 import QCore.ErrnoWriteSet
 import QCore.ErrorPayload
 import QCore.ErrorRegion
+import QCore.ErrorVariantInspection
 import QCore.EscapedBoundPremise
 import QCore.EventCompositionContext
 import QCore.EventConcurrencyRefinement
@@ -307,7 +308,10 @@ import QCore.ExitClassLinkPrecondition
 import QCore.ExitResiduals
 import QCore.ExternCall
 import QCore.ExternRouteReviewCategory
+import QCore.ExternValueBranches
 import QCore.ExternalIntegration
+import QCore.F02TypedPayloads
+import QCore.FfiHeaderBuildIdentity
 import QCore.FfiMutPointer
 import QCore.FfiNestedAndArrayFields
 import QCore.FfiStructImport
@@ -594,6 +598,7 @@ import QCore.PinMismatchRowReason
 import QCore.PinnedConfigurationSelection
 import QCore.PipeDesugaring
 import QCore.PlatformSymbolAlias
+import QCore.PluginAppliedContracts
 import QCore.PluginExecutionProfile
 import QCore.PluginNeutralOverlap
 import QCore.PluginPremiseDecomposition
@@ -664,6 +669,7 @@ import QCore.ReallocatedReturnWrapper
 import QCore.ReasonCarrier
 import QCore.ReasonCategory
 import QCore.Reclamation
+import QCore.RecordFieldWholeWrite
 import QCore.RecordObjectPlace
 import QCore.RecordValueNullMemberDeref
 import QCore.RecordWholeMove
@@ -915,6 +921,7 @@ import QCore.TypedActualCastSizeof
 import QCore.TypedConstPointerValue
 import QCore.TypedContractFacts
 import QCore.TypedDeclarationReading
+import QCore.TypedErrorPayloads
 import QCore.TypedErrors
 import QCore.TypedFieldAccess
 import QCore.TypedPlace

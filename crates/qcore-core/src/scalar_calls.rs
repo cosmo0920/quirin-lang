@@ -2267,28 +2267,6 @@ impl FunctionCheck<'_> {
             }
         })
     }
-    fn eval_match_error(
-        &self,
-        id: usize,
-        m: &TMatchError,
-        frame: &mut Frame,
-        budget: &mut usize,
-        out: &mut Output,
-        depth: usize,
-    ) -> Result<Flow, Refusal> {
-        let error = frame
-            .errors
-            .get(m.error)
-            .copied()
-            .flatten()
-            .ok_or_else(|| bad(id, "unbound error"))?;
-        let body = match error {
-            ArithmeticError::Overflow => &m.overflow,
-            ArithmeticError::DivisionByZero => &m.division_by_zero,
-            ArithmeticError::OutOfRange => &m.out_of_range,
-        };
-        self.block(id, body, frame, budget, out, depth)
-    }
     fn block(&mut self, b: &Block, allow_continue: bool) -> Result<TBlock, Refusal> {
         let id = self.id;
         let mut statements = Vec::new();

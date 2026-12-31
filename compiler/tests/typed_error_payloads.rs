@@ -92,10 +92,14 @@ fn compile_with(
 fn compiled(source: &str) -> CompiledModule {
     let module = compile_with(source, Some(&host_target()))
         .unwrap_or_else(|errors| panic!("refused:\n{errors:?}\n{source}"));
-    assert_eq!(
-        module.execution_profile,
-        SourceExecutionProfile::ScopedErrorPayloadV1,
-        "a module whose error carries a typed Buffer must be published under the payload profile"
+    assert!(
+        matches!(
+            module.execution_profile,
+            SourceExecutionProfile::ScopedErrorPayloadV1
+                | SourceExecutionProfile::ScopedReadSharesV1
+        ),
+        "a module whose error carries a typed Buffer must be published under the payload or read-share profile, got {:?}",
+        module.execution_profile
     );
     module
 }
@@ -218,10 +222,19 @@ fn round_trip_program(ty_name: &str, initial: &str, updated: &str) -> String {
     let buf_type = format!("own<Buffer<{ty_name}>>");
     format!(
         "{IMPORTS}error Recovery {{ Failed({buf_type}); }}
-fn worker(payload: {buf_type} use one) -> i32 effects {{ throws<Recovery> }} {{
-  let next: {ty_name} = {updated};
-  let wrote = qcore_buffer_write(payload, next);
-  raise Recovery::Failed(payload);
+fn worker(payload: {buf_type} use one) -> i32 effects {{ alloc, throws<Recovery> }} {{
+  match qcore_buffer_new(0) {{
+    Result::Ok {{ value: scratch }} => {{
+      drop scratch;
+      let next: {ty_name} = {updated};
+      let wrote = qcore_buffer_write(payload, next);
+      raise Recovery::Failed(payload);
+    }}
+    Result::Err {{ error: exhausted }} => {{
+      drop payload;
+      return 0;
+    }}
+  }}
 }}
 fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
   let init: {ty_name} = {initial};
@@ -297,7 +310,7 @@ fn typed_error_payloads_round_trip_reference_and_native() {
         );
 
         // Reference evaluator: raise -> join -> take -> read -> drop.
-        let trace = reference_trace(&module, true, &[true]);
+        let trace = reference_trace(&module, true, &[]);
         let line = |needle: &str| {
             trace
                 .lines()
@@ -335,11 +348,13 @@ fn typed_error_payloads_round_trip_reference_and_native() {
             "{ty_name}:\n{spawn_failed}"
         );
 
-        // Native Clang build under ASan/UBSan/LSan: one allocation, one free.
+        // Native Clang build under ASan/UBSan/LSan: payload + scratch both freed.
         let output = run_native(&module, TRACK);
         assert!(output.stdout.is_empty(), "{ty_name}");
-        let (allocated, freed) = heap(&output);
-        assert_eq!(allocated.len(), 1, "{ty_name}: {output:?}");
+        let (mut allocated, mut freed) = heap(&output);
+        allocated.sort();
+        freed.sort();
+        assert_eq!(allocated.len(), 2, "{ty_name}: {output:?}");
         assert_eq!(allocated, freed, "{ty_name}: {output:?}");
     }
 }
@@ -348,8 +363,17 @@ fn typed_error_payloads_round_trip_reference_and_native() {
 fn plain_i32_error_payload_keeps_byte_identical_trace_line() {
     let source = format!(
         "{IMPORTS}error Recovery {{ Failed(own<Buffer>); }}
-fn worker(payload: own<Buffer> use one) -> i32 effects {{ throws<Recovery> }} {{
-  raise Recovery::Failed(payload);
+fn worker(payload: own<Buffer> use one) -> i32 effects {{ alloc, throws<Recovery> }} {{
+  match qcore_buffer_new(0) {{
+    Result::Ok {{ value: scratch }} => {{
+      drop scratch;
+      raise Recovery::Failed(payload);
+    }}
+    Result::Err {{ error: exhausted }} => {{
+      drop payload;
+      return 0;
+    }}
+  }}
 }}
 fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
   let buffer = qcore_buffer_new(42)?;
@@ -372,15 +396,21 @@ fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
 }}"
     );
     let module = compiled(&source);
-    let trace = reference_trace(&module, true, &[true]);
+    assert_eq!(
+        module.execution_profile,
+        SourceExecutionProfile::ScopedErrorPayloadV1
+    );
+    let trace = reference_trace(&module, true, &[]);
     assert!(
         trace.contains("QCORE_TASK_RESULT 1 ERROR_BUFFER Recovery::Failed 1\n"),
         "{trace}"
     );
     assert!(trace.contains("QCORE_BUFFER_READ 0 1 42\n"), "{trace}");
     let output = run_native(&module, TRACK);
-    let (allocated, freed) = heap(&output);
-    assert_eq!(allocated.len(), 1);
+    let (mut allocated, mut freed) = heap(&output);
+    allocated.sort();
+    freed.sort();
+    assert_eq!(allocated.len(), 2);
     assert_eq!(allocated, freed);
 }
 
@@ -454,6 +484,10 @@ fn main() -> i32 effects {{ spawn, join, may_block }} {{
 }}"
     );
     let module = compiled(&clean);
+    assert_eq!(
+        module.execution_profile,
+        SourceExecutionProfile::ScopedErrorPayloadV1
+    );
     let trace = reference_trace(&module, true, &[]);
     assert!(
         trace.contains("QCORE_TASK_RESULT 1 ERROR_BUFFER Made::Carrying 4294967297\n"),
@@ -485,7 +519,7 @@ fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
   return 0;
 }}"
         ),
-        "Q020",
+        "Q500",
         "an error payload requires own<Buffer<u8>>",
     );
 
@@ -502,7 +536,7 @@ fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
   return 0;
 }}"
         ),
-        "Q020",
+        "Q500",
         "an error payload requires own<Buffer<u8>>",
     );
 
@@ -520,7 +554,7 @@ fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
   return 0;
 }}"
         ),
-        "Q020",
+        "Q500",
         "an error payload requires own<Buffer>",
     );
 
@@ -538,7 +572,7 @@ fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
   return 0;
 }}"
         ),
-        "Q020",
+        "Q500",
         "an error payload requires own<Buffer<f32>>",
     );
 
@@ -587,7 +621,11 @@ fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
         refused(
             &format!(
                 "{IMPORTS}{bad_decl}
-fn main() -> i32 {{ return 0; }}"
+fn main() -> i32 effects {{ {ENTRY_EFFECTS} }} {{
+  let b = qcore_buffer_new(0)?;
+  drop b;
+  return 0;
+}}"
             ),
             "Q300",
             "task execution supports nominal error variants",

@@ -934,10 +934,10 @@ fn a_bound_contract_applied_via_element_release_joins_its_binding() {
         true,
         &[],
         &[
-            "acme_pool_get",
-            "acme_pool_put",
             "acme_elem_alloc",
             "acme_elem_free",
+            "acme_pool_get",
+            "acme_pool_put",
         ],
     ));
     tree.install(&Checker::Answer(ProposedVerdict::Safe, false));

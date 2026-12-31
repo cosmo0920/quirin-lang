@@ -2553,7 +2553,9 @@ fn check_events(
                             });
                     }
                     state.values.insert(literal.value);
-                    state.literal_bindings.push((literal.value, literal.literal));
+                    state
+                        .literal_bindings
+                        .push((literal.value, literal.literal));
                     state.typing.types.insert(literal.value, ScalarType::I32);
                     state.all_value_types.insert(literal.value, ScalarType::I32);
                     state
@@ -2720,7 +2722,9 @@ fn check_events(
                     state.typing.decider.used_target = true;
                 }
             }
-            state.effects.extend(derived_effects(callee).iter().cloned());
+            state
+                .effects
+                .extend(derived_effects(callee).iter().cloned());
             if call.arguments.len() != callee.parameters.len() {
                 state.diagnostics.push(ExternDiagnostic::ArgumentArity {
                     event: index,
@@ -2776,15 +2780,16 @@ fn check_events(
                         ExternArgument::Consume(resource)
                         | ExternArgument::Release(resource)
                         | ExternArgument::Store(resource)
-                        | ExternArgument::Realloc(resource) => {
-                            if !state.live.contains(resource) || !arm_departed.insert(*resource) {
-                                state
-                                    .diagnostics
-                                    .push(ExternDiagnostic::BranchResourceNotLive {
-                                        event: index,
-                                        resource: *resource,
-                                    });
-                            }
+                        | ExternArgument::Realloc(resource)
+                            if !state.live.contains(resource)
+                                || !arm_departed.insert(*resource) =>
+                        {
+                            state
+                                .diagnostics
+                                .push(ExternDiagnostic::BranchResourceNotLive {
+                                    event: index,
+                                    resource: *resource,
+                                });
                         }
                         _ => {}
                     }
@@ -3088,7 +3093,13 @@ pub fn check_extern_program(
         effects: BTreeSet::new(),
     };
     let mut live_after: Vec<Vec<ResourceId>> = Vec::with_capacity(program.events.len());
-    check_events(program, &program.events, None, &mut state, Some(&mut live_after));
+    check_events(
+        program,
+        &program.events,
+        None,
+        &mut state,
+        Some(&mut live_after),
+    );
     debug_assert_eq!(
         live_after.len(),
         program.events.len(),

@@ -1120,7 +1120,7 @@ struct SemanticsBuilder {
     total: u64,
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::only_used_in_recursion)]
 fn lower_if_chain(
     parsed: &SourceProgram,
     conditions: &[Span],

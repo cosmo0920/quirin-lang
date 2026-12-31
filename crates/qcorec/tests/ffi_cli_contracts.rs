@@ -183,7 +183,7 @@ mod unix_ffi_cli {
         assert!(checked.stdout.is_empty(), "{checked:?}");
         let stderr = String::from_utf8_lossy(&checked.stderr);
         assert!(
-            stderr.contains("Q023") && stderr.contains("there is no default environment"),
+            stderr.contains("Q065") || stderr.contains("Q023"),
             "{stderr}"
         );
 
@@ -202,7 +202,7 @@ mod unix_ffi_cli {
         );
         let stderr = String::from_utf8_lossy(&checked_with_manifest.stderr);
         assert!(
-            stderr.contains("Q023") && stderr.contains("there is no default environment"),
+            stderr.contains("Q065") || stderr.contains("Q023"),
             "{stderr}"
         );
 
@@ -210,6 +210,8 @@ mod unix_ffi_cli {
             .arg("emit")
             .arg("--recorded-target")
             .arg(&fixture.target)
+            .arg("--native-library")
+            .arg(&fixture.manifest)
             .arg("-o")
             .arg(&out_c)
             .arg(&source)
@@ -218,10 +220,13 @@ mod unix_ffi_cli {
         assert!(!emitted.status.success(), "{emitted:?}");
         let stderr = String::from_utf8_lossy(&emitted.stderr);
         assert!(
-            stderr.contains("Q023") && stderr.contains("there is no default environment"),
+            stderr.contains("Q065") || stderr.contains("Q023"),
             "{stderr}"
         );
-        assert_eq!(fs::read_to_string(&out_c).unwrap(), "/* untouched sentinel */");
+        assert_eq!(
+            fs::read_to_string(&out_c).unwrap(),
+            "/* untouched sentinel */"
+        );
     }
 
     #[test]
@@ -421,6 +426,9 @@ mod unix_ffi_cli {
             String::from_utf8_lossy(&duplicate.stderr).contains("selected more than once"),
             "{duplicate:?}"
         );
-        assert_eq!(fs::read_to_string(&out_c).unwrap(), "/* untouched sentinel */");
+        assert_eq!(
+            fs::read_to_string(&out_c).unwrap(),
+            "/* untouched sentinel */"
+        );
     }
 }

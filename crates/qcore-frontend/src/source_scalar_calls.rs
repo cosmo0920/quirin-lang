@@ -487,11 +487,7 @@ impl Reader<'_> {
                 }
                 Some("match") => {
                     self.at += 1;
-                    let is_bare_ident = self
-                        .tokens
-                        .get(self.at)
-                        .and_then(|t| word(t))
-                        .is_some()
+                    let is_bare_ident = self.tokens.get(self.at).and_then(|t| word(t)).is_some()
                         && self
                             .tokens
                             .get(self.at + 1)

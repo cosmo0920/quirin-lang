@@ -103,7 +103,7 @@ extern fn qr_packet_score(pkt: ptr<const, Packet>) -> u32;
 fn main() -> unit effects { io } {
     let p = Packet { len: 40, flags: 1, id: 7, valid: true };
     let score = qr_packet_score(p) succeeds 42;
-    println(fmt_u32(score));
+    print dec score;
     return;
 }
 ";
@@ -223,7 +223,14 @@ fn build_with_header_guard(
 
     let compiler = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".into());
     let mut cmd = std::process::Command::new(&compiler);
-    cmd.args(["-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-pedantic"]);
+    cmd.args([
+        "-std=c11",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-pedantic",
+    ]);
     for dir in include_dirs {
         cmd.arg("-I").arg(dir);
     }

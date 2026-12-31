@@ -256,12 +256,29 @@ fn compiled_typed_payload_programs_relate_through_f02() {
     let loan_idx = loan_order
         .events()
         .iter()
-        .position(|e| matches!(e, ObservedEvent::Loaned { borrower: 1, buffer: 1 }))
+        .position(|e| {
+            matches!(
+                e,
+                ObservedEvent::Loaned {
+                    borrower: 1,
+                    buffer: 1
+                }
+            )
+        })
         .unwrap();
     let read_idx = loan_order
         .events()
         .iter()
-        .position(|e| matches!(e, ObservedEvent::TypedRead { task: 1, buffer: 1, .. }))
+        .position(|e| {
+            matches!(
+                e,
+                ObservedEvent::TypedRead {
+                    task: 1,
+                    buffer: 1,
+                    ..
+                }
+            )
+        })
         .unwrap();
     assert!(loan_order.edges().contains(&(loan_idx, read_idx)));
 }
@@ -281,7 +298,10 @@ fn mutated_value_retyped_payload_and_malformed_lines_fail_closed() {
     assert!(rendered.contains("QCORE_BUFFER_READ 0 1 U8 42\n"));
 
     // 1. Mutated read value -> refused by both declare (PayloadMismatch) and relate (EventMultisetMismatch).
-    let mutated = rendered.replace("QCORE_BUFFER_READ 0 1 U8 42\n", "QCORE_BUFFER_READ 0 1 U8 43\n");
+    let mutated = rendered.replace(
+        "QCORE_BUFFER_READ 0 1 U8 42\n",
+        "QCORE_BUFFER_READ 0 1 U8 43\n",
+    );
     let mutated_events = parse_observed_trace(&mutated).unwrap();
     assert_eq!(
         AdmittedCausalOrder::declare(mutated_events.clone()),
@@ -293,7 +313,10 @@ fn mutated_value_retyped_payload_and_malformed_lines_fail_closed() {
     );
 
     // 2. Changed payload type on read (same value 42, wrong type U16) -> PayloadMismatch & EventMultisetMismatch.
-    let retyped = rendered.replace("QCORE_BUFFER_READ 0 1 U8 42\n", "QCORE_BUFFER_READ 0 1 U16 42\n");
+    let retyped = rendered.replace(
+        "QCORE_BUFFER_READ 0 1 U8 42\n",
+        "QCORE_BUFFER_READ 0 1 U16 42\n",
+    );
     let retyped_events = parse_observed_trace(&retyped).unwrap();
     assert_eq!(
         AdmittedCausalOrder::declare(retyped_events.clone()),
@@ -305,10 +328,15 @@ fn mutated_value_retyped_payload_and_malformed_lines_fail_closed() {
     );
 
     // 3. Malformed trace line -> parse error.
-    let malformed = rendered.replace("QCORE_BUFFER_READ 0 1 U8 42\n", "QCORE_BUFFER_READ 0 1 U8 999\n");
+    let malformed = rendered.replace(
+        "QCORE_BUFFER_READ 0 1 U8 42\n",
+        "QCORE_BUFFER_READ 0 1 U8 999\n",
+    );
     assert!(parse_observed_trace(&malformed).is_err());
-    let malformed_i32_tag =
-        rendered.replace("QCORE_BUFFER_READ 0 1 U8 42\n", "QCORE_BUFFER_READ 0 1 I32 42\n");
+    let malformed_i32_tag = rendered.replace(
+        "QCORE_BUFFER_READ 0 1 U8 42\n",
+        "QCORE_BUFFER_READ 0 1 I32 42\n",
+    );
     assert!(parse_observed_trace(&malformed_i32_tag).is_err());
 }
 

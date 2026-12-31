@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 939
+  "named_followups": 931
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7127,7 +7127,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 881,
+  "lean_audits": 888,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7395,6 +7395,7 @@
    "AuditEpochSourceLowering.lean",
    "AuditErrnoWriteSet.lean",
    "AuditErrorPayload.lean",
+   "AuditErrorVariantInspection.lean",
    "AuditEscapedBoundPremise.lean",
    "AuditEventCompositionContext.lean",
    "AuditEventLoopConcurrency.lean",
@@ -7406,6 +7407,9 @@
    "AuditExitClassLinkPrecondition.lean",
    "AuditExternCall.lean",
    "AuditExternRouteReviewCategory.lean",
+   "AuditExternValueBranches.lean",
+   "AuditF02TypedPayloads.lean",
+   "AuditFfiHeaderBuildIdentity.lean",
    "AuditFfiMutPointer.lean",
    "AuditFfiNestedAndArrayFields.lean",
    "AuditFfiStructImport.lean",
@@ -7660,6 +7664,7 @@
    "AuditPinnedConfigurationSelection.lean",
    "AuditPipeDesugaring.lean",
    "AuditPlatformSymbolAlias.lean",
+   "AuditPluginAppliedContracts.lean",
    "AuditPluginExecutionProfile.lean",
    "AuditPluginNeutralOverlap.lean",
    "AuditPluginPremiseDecomposition.lean",
@@ -7727,6 +7732,7 @@
    "AuditReasonCategory.lean",
    "AuditReclamation.lean",
    "AuditRecordAccessObligation.lean",
+   "AuditRecordFieldWholeWrite.lean",
    "AuditRecordObjectPlace.lean",
    "AuditRecordValueNullMemberDeref.lean",
    "AuditRecordWholeMove.lean",
@@ -7957,6 +7963,7 @@
    "AuditTypedConstPointerValue.lean",
    "AuditTypedContractFacts.lean",
    "AuditTypedDeclarationReading.lean",
+   "AuditTypedErrorPayloads.lean",
    "AuditTypedPlace.lean",
    "AuditTypedRootDeclarations.lean",
    "AuditTypedSourceControl.lean",
@@ -10302,13 +10309,6 @@
    "recorded_by": "W45-USER-CONTRACT-PLUGINS"
   },
   {
-   "id": "W45-PLUGIN-LINK-CFG-PREMISE",
-   "title": "The callee chain reads applied contracts from the control-flow graph's contract calls",
-   "why": "`user_plugins::fold_unit` joins a bound contract's verdict into every function whose CFG holds a `LegacyInstruction::ContractCall` (or an admitted nested call) of it. Six call shapes (assignment, initialisation, return, condition, discarded cast, expression operand) were probed to lower to `ContractCall`; a contracted call applied through any other instruction would not carry its link, and a refused call applies no contract and already leaves its function `Unknown`. DISCHARGE: the gateway records the contracts each function applied as part of its summary (or a census proving every applied contract is a `ContractCall`), with a test per lowering route.",
-   "source": "docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md",
-   "recorded_by": "W45-USER-CONTRACT-PLUGINS"
-  },
-  {
    "id": "W45-PLUGIN-OBLIGATION-PROPERTY",
    "title": "A checker plugin's task borrows `parameter_mode_respected` for a whole-contract claim",
    "why": "The core-derived task for a binding has one obligation per bound function with property `parameter_mode_respected`, the closest existing `ObligationProperty`; what a user's checker actually checks is not in the closed vocabulary, so the claim's scope is the contract as a whole rather than a named property. DISCHARGE: a dedicated obligation property (a schema change) naming the checked claim, carried into the task digest, with the firewall and the report unchanged otherwise. PROVIDER-LAUNCH derives the dedicated user_contract_body_modes property for the independently checked v2 profile. Generic v1 binding claims still use parameter_mode_respected and cannot certify a caller.",
@@ -11019,13 +11019,6 @@
    "recorded_by": "W48-QR-SCALAR-TYPES"
   },
   {
-   "id": "W48-QR-ERROR-VARIANT-INSPECTION",
-   "title": "Let a handler inspect which ArithmeticError variant it caught",
-   "why": "W48-QR-SCALAR-TYPES-R2's `Result::Err { error: e }` arm can only re-raise `e` (`raise e;`) or discard it: there is no match on the variant and no rendering of an error, so a program cannot tell Overflow from DivisionByZero from OutOfRange except by propagating it out of the entry (exit 80 + tag). Size: a variant pattern or an error-to-scalar conversion on the scalar route, its evaluation and emission (the C tag is already an int), a std.fmt rendering if one is wanted; 0 fixtures move. DISCHARGE: a handler that branches on or renders the variant, checked, evaluated and emitted, with Lean parity and native runs. Amended by W48-QR-SCALAR-TYPES-R4: W48-QR-SCALAR-TYPES-R4 adds the task route: a creator's `Result::Err { error: e }` arm over a worker's ArithmeticError can re-raise or discard e, not inspect it; the task trace names the variant (QCORE_TASK_RESULT N ERROR ArithmeticError::VARIANT) but no source construct reads it.",
-   "source": "docs/reports/w48-qr-scalar-types-r2/README.md",
-   "recorded_by": "W48-QR-SCALAR-TYPES-R2"
-  },
-  {
    "id": "CG30-DIALECTS-FLAGS-TYPES",
    "title": "Dialect, target and type identities landed (rule 11y); residual: adopting C23/C2y differences and extension families, non-LP64 targets, reader use of CTypeId",
    "why": "Candidate implementation card from the supplied Quirin-Clang gap analysis (entries I01 I02 I03 I05 N12 N13 N14). Amended by CG30-DIALECTS-FLAGS-TYPES (wave 48 round 10, base b6a3dc42, gateway rule 11y, docs/reports/archive/gateway-and-clang/cg30-dialects-flags-types/, Lean QCore.DialectTargetIdentity, 18 audited theorems). LANDED: C17, C23 and C2y are explicit CCompilerDialect identities (exact -std= names; aliases refused); each dialect's AST differences are registered (C23 17, C2y 6 more) and join the request digest and the compile-task identity (baseline dialects keep their historical byte; no earlier digest moves); route G withdraws a definition spelling a registered difference to one reserved marker call before any reader (Unknown, no summary, never a misread Unsafe), a digit separator refuses the unit, route T refuses by node name; structured --target/-target/-mabi (closed vocabularies, transported as CFrontendFlag::Target/Abi, digested) admitted only under the readers' LP64 premise, -arch checked alike, no passthrough; CTypeId is one identity for route G, route T and the lexical ABI reader; _Complex, vector, _BitInt and fixed-point types are refused by name on G (read from each definition's typed AST, its own filtered AST where the unit cannot be indexed) and T. Corpus/system/slice: no status move on any route and no correction (BEFORE b6a3dc42; AFTER on main b934c560 with CG25's five published rows accounted for: corpus 630/10/4,194 638947d5, system 44/2/188, tail-pause slice 29/1/239/1 Pending); leaves only: 4 Unknown rdhttp.c definitions gain the unreadable-AST refusal (own AST deeper than serde_json's 128), the slice's flb_skip_leading_zeros_simd the vector refusal; CG20-ABI-READER-ARCH-FLAG retired (every admitted unit is LP64 by its own selection; an -arch i386 unit is refused). RESIDUAL (this entry stays open): (a) adopting any registered C23/C2y difference (nullptr as a null pointer constant, bool/true/false, constexpr, attributes, ...) needs every reader's semantics; census: 0 C17/C23/C2y units in the corpus, system and slice databases; (b) adopting an extension family; census: _Complex only in glibc floatn.h typedefs, vectors in 5 Fluent Bit definitions (flb_pack.c 2, flb_utils.c 2, tail_file.c 1, none Safe), _BitInt and fixed point 0; (c) non-LP64 targets (ILP32, LLP64) wait for CG20's widths keyed on CTargetIdentity (rule 11q); census: 0 target/ABI words in any measured database; (d) readers deciding admission by CTypeId (T's typedef profile, I03's refusal `result typedef outside unsigned scalar profile`, stands); (e) the pinned Cycle 19 route (compiler_options_compatibility) reads no target word, unchanged (constraint 11). DISCHARGE of the residual: each adoption with measured demand, Rust controls and audited Lean; the queue's section 4 acceptance applies.",
@@ -11046,13 +11039,6 @@
    "why": "Found by CG00-CLANG-GAP-BASELINE's executed controls (corrections to the static gap analysis): in G, `char c = 'a';` binds the character literal as the unresolved identity __qcore_literal__ (E14; CG01 closed only T), a `cleanup` local and a `_BitInt` local are refused through the indirect-access family rather than as an attribute or a type (C11, N14), and an inline asm statement is read as a call to an uncontracted function named `volatile`, `__asm__` or `goto` (C12). Each is fail-closed today (Unknown), so no Safe rests on it; the refusal reason is mislabelled, which misleads census attribution. Pinned by e14_g_reads_literals_except_a_character_initializer, c11_cleanup_attributes_are_refused, n14_bit_precise_integers_are_refused and c12_inline_asm_is_refused_as_a_call. Corpus size by CG00's attribution: C12 6 leaves / 2 functions; the others 0 leaves. DISCHARGE: each form refused under its own named reason (or modelled by its phase-4 card), with the controls updated deliberately. Wording updated (FT-2 triage): E14 (char c = 'a') is now Safe under AG2-UNRESOLVED-ALIAS rule 62 (crates/qcore-c-gateway/tests/clang_gap_phase1.rs:178-181) and N14 (_BitInt) is refused by name under CG30-DIALECTS-FLAGS-TYPES rule 11y (crates/qcore-c-gateway/tests/clang_gap_phase4.rs:691-701, beside the IND refusal); C11 (cleanup attribute) and C12 (inline asm) remain open for named refusal reasons.",
    "source": "docs/reports/archive/gateway-and-clang/cg00-clang-gap-baseline/README.md, docs/reports/ft-2-followup-triage/README.md",
    "recorded_by": "CG00-CLANG-GAP-BASELINE"
-  },
-  {
-   "id": "W48-QR-EXTERN-VALUE-BRANCHES",
-   "title": "Branch on an extern value's bool",
-   "why": "W48-QR-TYPES-EXTERN-VALUES was titled 'arithmetic, rendering and branches'; W48-QR-SCALAR-TYPES-R3 discharged arithmetic, comparisons, conversions and rendering, and a comparison produces a bool value, but the extern route has no `if` (G02i's source branching construct is the sequential route's), so no statement can branch on it. Size: admitting G02i's `if` on the extern route over a bool value of the namespace, a run-time condition needing both arms checked against the custody ledger (the extern route's error arms are the precedent), emission of the branch; 0 fixtures move. DISCHARGE: an `if` on an extern bool value, both arms checked and emitted, with native runs of each arm.",
-   "source": "docs/reports/archive/wave-48/w48-qr-scalar-types-r3/README.md",
-   "recorded_by": "W48-QR-SCALAR-TYPES-R3"
   },
   {
    "id": "CG10-TYPED-PLACE-RESIDUALS",
@@ -11160,20 +11146,6 @@
    "recorded_by": "CG05-NESTED-CALL-EFFECTS"
   },
   {
-   "id": "W48-QR-TYPES-ERROR-PAYLOAD",
-   "title": "Admit a typed Buffer as an error variant's payload",
-   "why": "W48-QR-SCALAR-TYPES-R6 typed the Buffer payload everywhere a Buffer is a value (own/borrow/lend<Buffer<T>>) but kept G02bc's error payload the i32 Buffer: an error declaration `V(own<Buffer<T>>);` refuses at Q300 by name, and a raise of a typed Buffer as a payload refuses in the checker. Size: a per-tag payload type in TaskFunction::error_payloads and ErrorType, the payload type carried through AbstractSlot::Error/Result/Handle and TaskOutcome::ErrorWithBuffer, the take's binding at that type, the ERROR_BUFFER trace line, native runs; 0 fixtures move. DISCHARGE: a worker raising an error that carries own<Buffer<T>> for every G02t type, collected and taken by its creator, checked, run natively, with Lean parity.",
-   "source": "docs/reports/archive/wave-48/w48-qr-scalar-types-r6/README.md",
-   "recorded_by": "W48-QR-SCALAR-TYPES-R6"
-  },
-  {
-   "id": "W48-QR-F02-TYPED-PAYLOADS",
-   "title": "Give the F02 observable alphabet typed Buffer payload events",
-   "why": "W48-QR-SCALAR-TYPES-R6 gave Buffers typed payloads and the F02 alphabet fixed-width outcomes, but ObservedEvent::{Allocated, Read, Written} carry an i32 payload, so reference_trace refuses a run with a TypedBufferAllocated/Read/Written event (UnsupportedObservedEvent, fail-closed, never narrowed) and parse_observed_trace refuses the `TYPE NUMBER` payload lines; such a program's native evidence is the byte comparison of the maintained trace. Size: typed payload variants in ObservedEvent and their lines in the parser, the payload conjunct (class 8) over typed values, a conservativity theorem on QCore.TaskTraceFixedOutcomes' renaming method; 0 fixtures move. DISCHARGE: a typed-payload run encoded, related natively and refused on a changed value, with the conservativity theorem. Amended by W48-QR-FLOAT-BUFFER-PAYLOADS: `Buffer<f32>`/`Buffer<f64>` events (`F32 BITS`/`F64 BITS`, every NaN `nan`) are typed payload events too and are refused by the same encoding; an extension would also have to carry the NaN rule.",
-   "source": "docs/reports/archive/wave-48/w48-qr-scalar-types-r6/README.md",
-   "recorded_by": "W48-QR-SCALAR-TYPES-R6"
-  },
-  {
    "id": "CG06-VALUE-CONNECTIVE-RESIDUALS",
    "title": "Value connectives and conditionals rule 10z consults and refuses (2,219 consultations over 528 functions)",
    "why": "Found by CG06-VALUE-CONNECTIVES-AND-CONDITIONAL (gateway rule 10z): a statement, declaration or return every older route refused is lowered by branching on each value region's deciding operand. On the corpus arbiter at its merge of main 41719835 (CG04 and CG05 landed; tip 6be67b0f; the same figures at main c0ccc66a) it is consulted 2,452 times (de-duplicated parity rows `position: value-connective-statement`/`-return`), admits 233 in 164 functions and refuses 2,219 in 528 (at its base 27dc7c9a: 232 / 2,220): 1,133 a sibling of the region with an effect (mostly `rd_kafka_log0(..., f(x), ...)` logging macros: nested calls: to be decided by composing with CG05's contract footprints, `EvalGraph::check_footprints`, never by a parallel check); 420 an edge's expression an older route refuses (CG11 owned `?:` stores `p->f = s ? strdup(s) : NULL`, CG16 pointer arithmetic, uncontracted calls, `sizeof` of an array); 291 a deciding operand no `if` route decides (CG04 / the condition routes); 284 no unique Clang node (two identical runs on one line, I04: CG10's occurrence identity serves statement runs only); 67 a region under a comma (the nanopb `PB_RETURN_ERROR` return, CG02-COMMA-OPERAND-RESIDUALS); 14 under an indirect callee (`__builtin_assume`, CG22); 4 a deciding call beside a non-inert sibling (CG05); 4 more than 8 leaves; 2 a nested assignment or a multi-declarator declaration (CG02). Of them, 97 are returns (58 Unknown functions keep a return leaf on a refused consultation). DISCHARGE: each sub-population closed by its owning card and re-measured here, or a recorded decision to keep it refused; the leaf cap and the I04 run identity are this card's to revisit with a measured population. AMENDED (CG06-VALUE-CONNECTIVE-RESIDUALS, sibling-effect part, gateway rule 11m, main 0a22a998; docs/reports/archive/gateway-and-clang/cg06-connective-footprints): on that main the consultations are 2,485 (255 admitted) and the two sibling-effect classes reproduce exactly (1,133 and 4). Rule 11m composes them with CG05's contract footprints (one graph per arm, EvalGraph::check_footprints unchanged): 987 compose and 150 stay refused (143 an uncontracted sibling call: rd_kafka_err2str 46, rd_kafka_err2name 23, rd_kafka_fetch_pos2str 15, rd_kafka_broker_name 13, ...; 3 overlapping footprints, mconn against rd_list_cnt; 2 an uncontracted deciding call; 1 a sibling increment; 1 an indirect sibling call). Of the 987, 2 are lowered (two cmetrics snprintf statements), 976 refuse on an edge an older route refuses (808 statements, 799 rd_kafka_log0: the lexical indirect-access gate first for 757, sizeof for 48), 5 exceed 8 leaves, 4 have an undecided deciding operand. No function moved on any route. Sizes now: 1,387 edge refusals (CG10 places and CG05-CALL-ROOTED-PLACES, CG08 sizeof, CG11, CG16, uncontracted calls), 315 undecided deciding operands (CG04 / conditions), 284 I04, 148 sibling with an effect, 67 under a comma (CG02), 14 indirect callee (CG22), 9 over 8 leaves, 2 deciding call beside a sibling, 2 nested assignment or declaration (CG02). The two sibling classes' DISCHARGE is now the uncontracted callees' contracts (CG05-UNCONTRACTED-INNER-CALLEES) and identity distinctness (CG05-FOOTPRINT-ADDRESS-CONSERVATISM); a sibling effect that is not a call stays refused by decision. RE-MEASURED by CG22-INDIRECT-CALLS-AND-CALLBACKS (main b6a3dc42): the class `under an indirect callee (CG22)` is 15 distinct statements; 8 are `__builtin_assume` (a builtin's `BuiltinFnToFnPtr` call: CG21's builtin boundary, a correction to the CG22 attribution) and 7 genuine indirect callees (`decode_interface->decode_error`, `rk_conf.connect_cb`), every one an open set under rule 11p (a member read through a pointer), so they stay refused. The `rd_kafka_log0` class round 8 named is the lexical indirect-access gate (`&rk->rk_conf`, a place: CG10 / CG05-CALL-ROOTED-PLACES), not an indirect call; unchanged by CG22: 1,100 `rd_kafka_log0` value-connective statements (de-duplicated per unit) refuse on an edge an older route refuses at BEFORE and at AFTER. K6-DIRECT-POSITION-ACCESS (round 37, base 5087f9295; re-census of the user's 2026-11-24 current run, 1,173 Safe / 3,750 Unknown / 11 Unsafe rows): two rows bundle K6 frees alone keep a rule 10z refusal: rd_kafka_broker_weight_usable (`(rd_clock() - (tx_last > 0 ? tx_last : rkb->rkb_ts_state))`, a sibling call beside the deciding operand, rule 10z (3)) and rd_kafka_sasl_cyrus_cb_canon (glibc's `strstr` expands to a `_Generic` selection over the condition, refused by name). Rule 81 lifts the `(&X)->f` edge refusal (the elaborator's place reader), not these.",
@@ -11188,23 +11160,9 @@
    "recorded_by": "W48-QR-C-STRUCT-IMPORT"
   },
   {
-   "id": "W48-QR-FFI-CLI-CONTRACT-SELECTION",
-   "title": "`quirin` selects no extern contracts, so an FFI file that calls C is checked only through the library API",
-   "why": "Found by W48-QR-C-STRUCT-IMPORT: an FFI file whose entry only constructs, reads and renders imported records checks and emits through `quirin --recorded-target`, but one that calls a `#c_ffi` function needs `CompileOptions::extern_contracts`, which the CLI never sets (the same gap every contracted extern example has). The published example `examples/ffi/header_sum.qr` is therefore checked by `compiler/tests/ffi_struct_import.rs`, not by a command line. Size S. DISCHARGE: a contract-selection flag (a manifest or `.qv` list) on `quirin check`/`emit`, loaded total-or-reject.",
-   "source": "docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md",
-   "recorded_by": "W48-QR-C-STRUCT-IMPORT"
-  },
-  {
    "id": "W48-QR-FFI-ROUTE-SCOPE",
    "title": "`source.ffi.v1` admits one flat entry and no other route's statements",
    "why": "Found by W48-QR-C-STRUCT-IMPORT: an FFI file is selected before every route and admits imported structs, extern declarations and one executable entry of constructions, field reads, calls and lines; a second function, a record passed between `.qr` functions, a library-mode FFI module, a value statement, a branch, a loop, a buffer or a task in an FFI file each refuse (`Q026`), and a C result renders only under a declared outcome (`Q043`). Size L, shared with cards 2–4. DISCHARGE: compose the FFI trust mark with the routes cards 2–4 widen (records across calls, task record captures, closures), each composition carrying the unsafe-FFI assumption on every result it publishes. Amended by W48-QR-USABLE-RECORDS: W48-QR-USABLE-RECORDS discharges the records part: `.qr` helper functions in an FFI file take and return imported structs by value and are checked at every call (the call graph acyclic, at most 16 deep, every helper reached from the entry), listed fields are written and records copied, and a function in a file of the bundle that does not itself import `std.ffi.unsafe` refuses (`Q032`), every result still under the unsafe-FFI assumption. Still refused: a library-mode FFI module, a value statement, a branch, a loop, a buffer or a task in an FFI file, and a nested imported struct (`W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`). Remaining size M; cards 3–4 compose the rest. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES composes records with the scoped-task route, not with an FFI file: a task in an FFI file still refuses (`Q026`), so an imported C struct is not yet a worker value, registered as `W48-QR-TASK-FFI-STRUCT-WORKER`. Remaining size unchanged (M).",
-   "source": "docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md",
-   "recorded_by": "W48-QR-C-STRUCT-IMPORT"
-  },
-  {
-   "id": "W48-QR-FFI-HEADER-IDENTITY-AT-BUILD",
-   "title": "The header read at check time and the one built against are bound by static assertions, not by the digest",
-   "why": "Found by W48-QR-C-STRUCT-IMPORT: the certificate names the header's SHA-256 and its resolved absolute path and directory (so it is host-specific), and the emitted C re-asserts the size, each listed offset and each listed type; a header edited after checking in a way that keeps every listed member's type and offset and the size still builds, though its digest differs. Size S. DISCHARGE: carry the digest into the build (a builder-side check, or a generated `#include` guard over the checked bytes), or state the weaker binding as the premise it is, with a relative header identity in the certificate.",
    "source": "docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md",
    "recorded_by": "W48-QR-C-STRUCT-IMPORT"
   },
@@ -11220,13 +11178,6 @@
    "title": "A whole sub-record that owns a buffer is read field by field only",
    "why": "Found by W48-QR-USABLE-RECORDS: `let j = o.inner;` copies a sub-record of scalars, and refuses by name (`Q051`) when `inner` holds an owned field anywhere below, since that would move an aggregate out of another and the IR has `MoveOut` for one leaf only. Size S–M. DISCHARGE: an IR `MoveOutRecord` re-keying every leaf under the path to the new binding and leaving holes, with the whole-record drop tolerating them, and Lean parity. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES refuses the same shape on the scoped-task route by the same name: a whole read `let j = r.inner;` and a whole `move r.inner` capture of a sub-record that owns (`Q600`); a sub-record of scalars is read and captured by `copy`.",
    "source": "docs/reports/w48-qr-usable-records/README.md",
-   "recorded_by": "W48-QR-USABLE-RECORDS"
-  },
-  {
-   "id": "W48-QR-RECORD-FIELD-WHOLE-WRITE",
-   "title": "A field whose type is a record is written field by field only",
-   "why": "Found by W48-QR-USABLE-RECORDS: `o.inner = k;` refuses by name (`Q051`); a write names a scalar field or refills an owned one. Size S for a record of scalars (a copy); M for one that owns (a refill of every leaf, each a hole). DISCHARGE: the whole write, by the copy rule for a record of scalars and by the refill rule over the sub-record's leaves for one that owns. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES refuses a whole sub-record write on the scoped-task route by this name too (`Q020`); a scalar field is written and an owned one refilled. Amended by CONF-18: source.scalar-calls.v1 now writes scalar fields of a record local and refuses a whole record field write by this name too (`Q020`).",
-   "source": "docs/reports/w48-qr-usable-records/README.md, docs/reports/conf-18-conf-scalar-call-recursion/README.md",
    "recorded_by": "W48-QR-USABLE-RECORDS"
   },
   {

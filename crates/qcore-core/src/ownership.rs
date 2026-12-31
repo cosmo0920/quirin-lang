@@ -935,7 +935,8 @@ impl OwnershipState {
         }
         // Check that every owned leaf under `into` is currently a hole.
         for t_leaf in &sub_leaves {
-            let target_place = Place::Field(FieldPath::nested(into.base.clone(), (*t_leaf).clone()));
+            let target_place =
+                Place::Field(FieldPath::nested(into.base.clone(), (*t_leaf).clone()));
             match self.bindings.get(&target_place) {
                 Some(Binding::Moved | Binding::Dropped) => {}
                 Some(Binding::Owned(_)) => {

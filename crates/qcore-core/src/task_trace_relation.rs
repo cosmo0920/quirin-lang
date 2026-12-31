@@ -431,10 +431,7 @@ fn signed(word: Option<&str>) -> Option<i32> {
 /// [`crate::scalar_floats::canonical`]). The parser knows no recorded target,
 /// so an `ISIZE`/`USIZE` number is read against the widest width; the relation
 /// then demands it equal the reference's, which is a value of the recorded one.
-fn typed_scalar(
-    kind: &str,
-    word: Option<&str>,
-) -> Option<(crate::scalar_types::ScalarType, i128)> {
+fn typed_scalar(kind: &str, word: Option<&str>) -> Option<(crate::scalar_types::ScalarType, i128)> {
     use crate::scalar_types::{PointerWidth, RecordedTarget, ScalarType};
     // Card `W48-QR-FLOATING-POINT`: `F32`/`F64` too, a bit pattern or `nan`.
     let ty = crate::scalar_types::ALL
@@ -560,16 +557,14 @@ pub fn parse_observed_trace(text: &str) -> Result<Vec<ObservedEvent>, TraceParse
                         buffer,
                         payload,
                     }),
-                    Some(second) => {
-                        typed_scalar(first, Some(second)).map(|(ty, payload)| {
-                            ObservedEvent::TypedAllocated {
-                                task,
-                                buffer,
-                                ty,
-                                payload,
-                            }
-                        })
-                    }
+                    Some(second) => typed_scalar(first, Some(second)).map(|(ty, payload)| {
+                        ObservedEvent::TypedAllocated {
+                            task,
+                            buffer,
+                            ty,
+                            payload,
+                        }
+                    }),
                 },
                 _ => None,
             },
@@ -583,16 +578,14 @@ pub fn parse_observed_trace(text: &str) -> Result<Vec<ObservedEvent>, TraceParse
                         buffer,
                         value,
                     }),
-                    Some(second) => {
-                        typed_scalar(first, Some(second)).map(|(ty, value)| {
-                            ObservedEvent::TypedRead {
-                                task,
-                                buffer,
-                                ty,
-                                value,
-                            }
-                        })
-                    }
+                    Some(second) => typed_scalar(first, Some(second)).map(|(ty, value)| {
+                        ObservedEvent::TypedRead {
+                            task,
+                            buffer,
+                            ty,
+                            value,
+                        }
+                    }),
                 },
                 _ => None,
             },
@@ -603,16 +596,14 @@ pub fn parse_observed_trace(text: &str) -> Result<Vec<ObservedEvent>, TraceParse
                         buffer,
                         value,
                     }),
-                    Some(second) => {
-                        typed_scalar(first, Some(second)).map(|(ty, value)| {
-                            ObservedEvent::TypedWritten {
-                                task,
-                                buffer,
-                                ty,
-                                value,
-                            }
-                        })
-                    }
+                    Some(second) => typed_scalar(first, Some(second)).map(|(ty, value)| {
+                        ObservedEvent::TypedWritten {
+                            task,
+                            buffer,
+                            ty,
+                            value,
+                        }
+                    }),
                 },
                 _ => None,
             },
@@ -1052,10 +1043,9 @@ impl PayloadValue {
     fn matches(self, other: Self) -> bool {
         match (self, other) {
             (Self::I32(a), Self::I32(b)) => a == b,
-            (
-                Self::Typed { ty: ta, value: va },
-                Self::Typed { ty: tb, value: vb },
-            ) => ta == tb && crate::scalar_floats::same_value(ta, va, vb),
+            (Self::Typed { ty: ta, value: va }, Self::Typed { ty: tb, value: vb }) => {
+                ta == tb && crate::scalar_floats::same_value(ta, va, vb)
+            }
             _ => false,
         }
     }
@@ -1095,10 +1085,9 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
         if let Some(&index) = sites.first() {
             let payload = match events[index] {
                 ObservedEvent::Allocated { payload, .. } => PayloadValue::I32(payload),
-                ObservedEvent::TypedAllocated { ty, payload, .. } => PayloadValue::Typed {
-                    ty,
-                    value: payload,
-                },
+                ObservedEvent::TypedAllocated { ty, payload, .. } => {
+                    PayloadValue::Typed { ty, value: payload }
+                }
                 _ => unreachable!("selected an allocation"),
             };
             allocated.insert(buffer, (index, payload));

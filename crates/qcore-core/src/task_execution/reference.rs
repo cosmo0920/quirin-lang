@@ -1550,8 +1550,11 @@ impl Runtime<'_> {
                                             .into(),
                                     );
                                 };
-                                let Some((actual_ty, _)) = self.buffers.get(&buffer).copied() else {
-                                    return Err("reference error payload buffer is unavailable".into());
+                                let Some((actual_ty, _)) = self.buffers.get(&buffer).copied()
+                                else {
+                                    return Err(
+                                        "reference error payload buffer is unavailable".into()
+                                    );
                                 };
                                 if actual_ty != expected_ty {
                                     return Err(format!(

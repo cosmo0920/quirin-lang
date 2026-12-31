@@ -298,7 +298,10 @@ fn main() -> unit effects {{ io }} {{\n\
     // True arm: 3 < 7 -> expects 10, then 99.
     // False arm: 7 < 3 (false) -> expects 20, then 99.
     // Equal arm: 5 < 5 (false) -> expects 20, then 99.
-    run_native_cases(&source, &[("3,7,10,99", 0), ("7,3,20,99", 0), ("5,5,20,99", 0)]);
+    run_native_cases(
+        &source,
+        &[("3,7,10,99", 0), ("7,3,20,99", 0), ("5,5,20,99", 0)],
+    );
 }
 
 #[cfg(unix)]
@@ -720,14 +723,12 @@ fn core_checker_refuses_branch_invariants_directly() {
         }),
         ExternEvent::Return,
     ]);
-    assert!(
-        check_extern_program(&double_release)
-            .unwrap_err()
-            .contains(&ExternDiagnostic::BranchResourceNotLive {
-                event: 2,
-                resource: 1
-            })
-    );
+    assert!(check_extern_program(&double_release).unwrap_err().contains(
+        &ExternDiagnostic::BranchResourceNotLive {
+            event: 2,
+            resource: 1
+        }
+    ));
 }
 
 #[cfg(unix)]
