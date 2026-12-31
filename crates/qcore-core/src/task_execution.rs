@@ -2407,32 +2407,23 @@ fn check_function(
                                 .into(),
                         );
                     }
-                    if loans.iter().any(|(resource, _)| {
-                        state
-                            .ledger
-                            .outstanding_loans()
-                            .iter()
-                            .any(|outstanding| outstanding != resource)
-                    }) {
-                        return Err(
-                            "this profile admits at most one outstanding read loan at a time"
-                                .into(),
-                        );
-                    }
-                    // Card `W48-QR-TASK-RECORD-CAPTURES` lifts card
-                    // `WRITE-LEND-TASKS`' "at most one write-leased resource at
-                    // a time" to a **per-resource** rule: the ledger keys every
-                    // lease by its resource and decides disjointness per
-                    // resource, and two resources are two allocations whose
-                    // bytes never coincide, so a lease of one field and a
-                    // lease of another — two leaves, two resources — hold no
-                    // byte in common. What stays is every per-resource bound:
-                    // pairwise-disjoint ranges, `MAX_WRITERS` holders, no
-                    // owner authority while any lease of that resource is out
-                    // (`QCore.TaskRecordCaptures.no_byte_has_two_write_authorities_per_leaf`).
-                    if (!leases.is_empty() && !state.ledger.outstanding_loans().is_empty())
-                        || (!loans.is_empty()
-                            && !state.ledger.outstanding_write_leases().is_empty())
+                    // Card `W48-QR-TASK-LEAF-SHARE-BOUNDS` lifts the two global
+                    // read-loan bounds to **per-resource** rules, matching card
+                    // `W48-QR-TASK-RECORD-CAPTURES`' per-resource write-lease
+                    // rule: the ledger keys every read share and write lease by
+                    // its resource and enforces share budgets, `MAX_READERS`,
+                    // pairwise-disjoint ranges, `MAX_WRITERS`, and owner
+                    // suspension per resource (`QCore.TaskLeafShareBounds`).
+                    // Two distinct resources (such as two record fields `r.a`
+                    // and `r.b`) may hold concurrent read shares or a read
+                    // share beside a write lease; the **same** resource still
+                    // refuses mixing a read loan and a write lease fail-closed.
+                    if leases
+                        .iter()
+                        .any(|(resource, _)| state.ledger.outstanding_loans().contains(resource))
+                        || loans.iter().any(|(resource, _)| {
+                            state.ledger.outstanding_write_leases().contains(resource)
+                        })
                     {
                         return Err(
                             "this profile does not mix outstanding read loans and write \

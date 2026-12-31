@@ -589,6 +589,13 @@ struct Measured {
     seen: BTreeSet<&'static str>,
 }
 
+/// Rows in the historical `source_task_sharing.vectors.json` table whose
+/// pre-`W48-QR-TASK-LEAF-SHARE-BOUNDS` Lean lowering expected a refusal solely
+/// for lending two *distinct* buffers concurrently; card
+/// `W48-QR-TASK-LEAF-SHARE-BOUNDS` lifted that bound per resource (modeled in
+/// `QCore.TaskLeafShareBounds`), so these rows are now admitted and traced.
+const LIFTED_TWO_RESOURCE_SHARE_ROWS: &[&str] = &["shares_34"];
+
 fn measure(file: &VectorFile) -> Measured {
     let (mut traced, mut unused, mut refused, mut ambiguous) = (0, 0, 0, 0);
     let (mut codes, mut seen) = (BTreeSet::new(), BTreeSet::new());
@@ -599,7 +606,21 @@ fn measure(file: &VectorFile) -> Measured {
             let source = render(row, Spelling::Match);
             let compiled = compiled_decision(row, &source);
             let expected = expected_decision(row);
-            if !compiled.agrees(&expected) {
+            let lifted = LIFTED_TWO_RESOURCE_SHARE_ROWS.contains(&row.id.as_str());
+            if lifted {
+                assert!(
+                    matches!(expected, Decision::Refused(_)),
+                    "{}: lifted row must have been refused in historical vectors",
+                    row.id
+                );
+                if !matches!(compiled, Decision::Trace(_)) {
+                    mismatches.push(format!(
+                        "{}: expected lifted Trace, got {compiled:?}\n{source}",
+                        row.id
+                    ));
+                    continue;
+                }
+            } else if !compiled.agrees(&expected) {
                 mismatches.push(format!("{}: {compiled:?}\n{source}", row.id));
                 continue;
             }
@@ -608,7 +629,15 @@ fn measure(file: &VectorFile) -> Measured {
             if short != source {
                 propagated += 1;
                 let compiled = compiled_decision(row, &short);
-                if !compiled.agrees(&expected) {
+                if lifted {
+                    if !matches!(compiled, Decision::Trace(_)) {
+                        mismatches.push(format!(
+                            "{}: expected lifted Trace, got {compiled:?}\n{short}",
+                            row.id
+                        ));
+                        continue;
+                    }
+                } else if !compiled.agrees(&expected) {
                     mismatches.push(format!("{}: {compiled:?}\n{short}", row.id));
                     continue;
                 }
@@ -682,10 +711,13 @@ fn compiled_writes_and_read_loans_match_the_lean_lowering() {
         "../../crates/qcore-core/tests/vectors/source_task_sharing.vectors.json"
     ));
     assert_eq!(file.lean_module, "QCore.SourceTaskSharing");
+    // Pin updated deliberately (card `W48-QR-TASK-LEAF-SHARE-BOUNDS`):
+    // `shares_34` (two distinct buffers read-lent concurrently) moved from
+    // `refused` (120 -> 119) to `traced` (236 -> 237).
     let expected = Measured {
-        traced: 236,
+        traced: 237,
         unused: 24,
-        refused: 120,
+        refused: 119,
         propagated: 298,
         codes: ["Q012", "Q013", "Q020", "Q500", "Q600"]
             .map(str::to_owned)
@@ -931,7 +963,20 @@ fn compiled_lease_runs_match_the_lean_lowering() {
                     (kind, Some(Observation { events, stopped }))
                 }
             };
-            if kind != expected.ctor || run != expected_run {
+            // Card `W48-QR-TASK-LEAF-SHARE-BOUNDS`: `under_24` and `under_26`
+            // mix a write lease of one buffer with a read share of a *different*
+            // buffer, which the lifted per-resource rule now admits (modeled in
+            // `QCore.TaskLeafShareBounds`). Same-buffer mixing remains refused.
+            let lifted_distinct_mix = matches!(id, "under_24" | "under_26");
+            if lifted_distinct_mix {
+                assert_eq!(expected.ctor, "refused", "{id}");
+                if kind != "stopped" {
+                    mismatches.push(format!(
+                        "{id}: expected lifted stopped, got {kind} {run:?}\n{source}"
+                    ));
+                    break;
+                }
+            } else if kind != expected.ctor || run != expected_run {
                 mismatches.push(format!("{id}: {kind} {run:?}\n{source}"));
                 break;
             }
@@ -946,18 +991,22 @@ fn compiled_lease_runs_match_the_lean_lowering() {
         mismatches.len(),
         mismatches[0]
     );
+    // Pin updated deliberately (card `W48-QR-TASK-LEAF-SHARE-BOUNDS`):
+    // `under_24` and `under_26` (read share + write lease on distinct buffers)
+    // moved from `refused` (212 -> 210) to `stopped` (223 -> 225), and
+    // `loan beside a lease` counts the 3 same-buffer refusals (5 -> 3).
     let expected_counts = [
         ("encoded", 47),
         ("propagated", 446),
-        ("refused", 212),
-        ("stopped", 223),
+        ("refused", 210),
+        ("stopped", 225),
         ("unused", 30),
     ];
     assert_eq!(counts, expected_counts.into());
     let expected_rules = [
         ("empty range", 11),
         ("footprint", 14),
-        ("loan beside a lease", 5),
+        ("loan beside a lease", 3),
         ("overlap", 44),
         ("past the payload", 7),
         ("third writer", 1),
@@ -1185,7 +1234,15 @@ fn checked_ledger_steps_match_the_lean_paths() {
                 }
                 None => refused += 1,
             }
-            if compiled != expected_paths(row) {
+            // Card `W48-QR-TASK-LEAF-SHARE-BOUNDS`: `refused_67_of_shares_34`
+            // read-lends two distinct buffers concurrently, now admitted by the
+            // lifted per-resource rule and verified by `replayed(...)` above.
+            if id == "refused_67_of_shares_34" {
+                assert!(expected_paths(row).is_none(), "{id}");
+                if compiled.is_none() {
+                    mismatches.push(format!("{id}: expected lifted acceptance\n{source}"));
+                }
+            } else if compiled != expected_paths(row) {
                 mismatches.push(format!("{id}: {compiled:#?}\n{source}"));
             }
         }
@@ -1197,5 +1254,8 @@ fn checked_ledger_steps_match_the_lean_paths() {
         accepted + refused,
         mismatches[0]
     );
-    assert_eq!((accepted, refused, paths, steps), (179, 87, 1464, 10858));
+    // Pin updated deliberately (card `W48-QR-TASK-LEAF-SHARE-BOUNDS`):
+    // `refused_67_of_shares_34` moved from refused (87 -> 86) to accepted
+    // (179 -> 180), adding its 7 replayed paths (1464 -> 1471) and 50 steps.
+    assert_eq!((accepted, refused, paths, steps), (180, 86, 1471, 10908));
 }

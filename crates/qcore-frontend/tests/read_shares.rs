@@ -21,9 +21,13 @@
 //! measured, so a refusal that moves to a different gate is a visible change
 //! rather than a silently satisfied substring.
 //!
-//! This file is about *two readers of one allocation*. It is not about
-//! disjoint slicing, write shares, more than two readers, nested workers, or
-//! several lent resources at once: each of those is a measured refusal below.
+//! This file is about counted fractional read shares per allocation. Card
+//! `W48-QR-TASK-LEAF-SHARE-BOUNDS` lifted the earlier global
+//! one-lent-allocation bound to a per-resource rule, so two distinct
+//! allocations (or two distinct record fields) may each hold independent read
+//! share budgets concurrently, while every per-resource bound (share budget,
+//! two-reader limit, exclusive-write / drop suspension, and no read+write-lease
+//! mixing on the same resource) remains fail-closed.
 use qcore_core::scoped_tasks::TaskOutcome;
 use qcore_core::task_execution::{
     CheckedTaskModule, TaskExecutionScript, check_task_module, execute_task_module,
@@ -229,9 +233,12 @@ fn reconstruction_to_full_authority_is_refused_while_a_share_is_retained() {
     );
 }
 
-/// One allocation at a time. Two *different* lent resources are outside this
-/// profile even when each has authority to spare, and the refusal says so
-/// rather than approximating a second budget.
+/// **Pin updated deliberately** (card `W48-QR-TASK-LEAF-SHARE-BOUNDS`,
+/// superseding card T05's `only_one_allocation_may_be_lent_at_a_time` refusal).
+/// Two *different* resources each have their own independent share budget, so
+/// lending `first` and `second` concurrently (even at `FULL` each) is admitted,
+/// while exceeding either resource's own share budget or reader bound still
+/// refuses fail-closed.
 #[test]
 fn only_one_allocation_may_be_lent_at_a_time() {
     let source = "#import std.concurrency; concurrency checked;
@@ -276,7 +283,110 @@ fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
     }
   }
 }";
-    rejects(source, "at most one outstanding read loan at a time");
+    let module = admits(source);
+    let result = execute_task_module(
+        &module,
+        &TaskExecutionScript {
+            spawn_outcomes: vec![true, true],
+            allocation_outcomes: vec![true, true],
+            join_outcomes: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(result.root_outcome, TaskOutcome::I32(1));
+    let trace = render_task_observation(&result);
+    assert!(trace.contains("QCORE_BUFFER_LOAN 1 1\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_LOAN 2 2\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_RETURN 1 1\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_RETURN 2 2\n"), "{trace}");
+
+    // Same resource still enforces its per-resource share budget.
+    rejects(
+        &source.replace("read second share 512", "read first share 513"),
+        "ShareExceedsAuthority { resource: 1, outstanding: 512, requested: 513 }",
+    );
+}
+
+/// Card `W48-QR-TASK-LEAF-SHARE-BOUNDS`: two distinct record fields each get
+/// their own share budget (512 + 512 on `r.a` and 512 on `r.b` concurrently),
+/// while exceeding `r.a`'s budget or mixing a read share and a write lease on
+/// `r.a` still refuses fail-closed.
+#[test]
+fn record_fields_have_independent_share_budgets_and_keep_same_field_bounds() {
+    const RECORD_BUDGETS: &str = "#import std.concurrency; concurrency checked;
+type Pair { a: own<Buffer>, b: own<Buffer> }
+fn reader(payload: borrow<Buffer>) -> i32 {
+  let seen = qcore_buffer_read(payload);
+  return seen;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+  let a = qcore_buffer_new(10)?;
+  match qcore_buffer_new(20) {
+    Result::Ok { value: b } => {
+      let r = Pair { a: a, b: b };
+      thread scope s {
+        match spawn s reader(read r.a share 512) {
+          Result::Ok { value: h1 } => {
+            match spawn s reader(read r.b share 512) {
+              Result::Ok { value: h2 } => {
+                match spawn s reader(read r.a share THIRD_SHARE) {
+                  Result::Ok { value: h3 } => {
+                    let x = join move h1?;
+                    let y = join move h2?;
+                    let z = join move h3?;
+                    drop r.a;
+                    drop r.b;
+                    return z;
+                  }
+                  Result::Err { error: e3 } => {
+                    let x = join move h1?;
+                    let y = join move h2?;
+                    drop r.a;
+                    drop r.b;
+                    return y;
+                  }
+                }
+              }
+              Result::Err { error: e2 } => {
+                let x = join move h1?;
+                drop r.a;
+                drop r.b;
+                return x;
+              }
+            }
+          }
+          Result::Err { error: e1 } => {
+            drop r.a;
+            drop r.b;
+            return 0;
+          }
+        }
+      }
+    }
+    Result::Err { error: e0 } => {
+      drop a;
+      return 0;
+    }
+  }
+}";
+    // 512 + 512 on r.a alongside 512 on r.b is within both per-field budgets.
+    let module = admits(&RECORD_BUDGETS.replace("THIRD_SHARE", "512"));
+    let result = execute_task_module(
+        &module,
+        &TaskExecutionScript {
+            spawn_outcomes: vec![true, true, true],
+            allocation_outcomes: vec![true, true],
+            join_outcomes: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(result.root_outcome, TaskOutcome::I32(10));
+
+    // 512 + 513 on r.a exceeds r.a's own budget even though r.b has room left.
+    rejects(
+        &RECORD_BUDGETS.replace("THIRD_SHARE", "513"),
+        "ShareExceedsAuthority { resource: 1, outstanding: 512, requested: 513 }",
+    );
 }
 
 /// A third simultaneous reader is a represented refusal, not an unmodelled

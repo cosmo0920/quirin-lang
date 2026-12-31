@@ -210,11 +210,30 @@ fn the_lender_cannot_release_or_relend_while_the_loan_is_outstanding() {
         &TWO_LENDERS.replace("SECOND_LENDER", "first"),
         "ShareExceedsAuthority { resource: 1, outstanding: 1024, requested: 1024 }",
     );
-    // A different resource: the structural bound refuses it instead.
-    rejects(
-        &TWO_LENDERS.replace("SECOND_LENDER", "second"),
-        "at most one outstanding read loan at a time",
-    );
+    // A different resource: **pin updated deliberately** (card
+    // `W48-QR-TASK-LEAF-SHARE-BOUNDS`). The ledger keys read shares per
+    // resource, so lifting the global one-outstanding-read-loan bound admits
+    // concurrent read loans of two distinct resources while keeping every
+    // same-resource refusal above intact.
+    let two_resources = checked(&TWO_LENDERS.replace("SECOND_LENDER", "second"))
+        .expect("concurrent read loans of two distinct resources are admitted");
+    let result = execute_task_module(
+        &two_resources,
+        &TaskExecutionScript {
+            spawn_outcomes: vec![true, true],
+            allocation_outcomes: vec![true, true],
+            join_outcomes: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(result.root_outcome, TaskOutcome::I32(1));
+    let trace = render_task_observation(&result);
+    assert!(trace.contains("QCORE_BUFFER_LOAN 1 1\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_LOAN 2 2\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_RETURN 1 1\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_RETURN 2 2\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_DROP 0 1\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_DROP 0 2\n"), "{trace}");
 }
 
 /// An outstanding loan keeps its scope busy, so a path that never joins its
@@ -495,5 +514,230 @@ fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
             "drop kept; drop given; return seen;",
         ),
         "not an initialized owned buffer",
+    );
+}
+
+/// Card `W48-QR-TASK-LEAF-SHARE-BOUNDS`: two distinct record fields (`p.a` and
+/// `p.b`) may hold concurrent read shares across two workers, while same-field
+/// over-budget shares and releasing a lent field still refuse fail-closed.
+#[test]
+fn two_record_fields_can_hold_concurrent_read_shares() {
+    const TWO_FIELD_SHARES: &str = "#import std.concurrency; concurrency checked;
+type Pair { a: own<Buffer>, b: own<Buffer> }
+fn reader(payload: borrow<Buffer>) -> i32 {
+  let seen = qcore_buffer_read(payload);
+  return seen;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+  let a = qcore_buffer_new(11)?;
+  match qcore_buffer_new(22) {
+    Result::Ok { value: b } => {
+      let p = Pair { a: a, b: b };
+      thread scope s {
+        match spawn s reader(read p.a share FULL) {
+          Result::Ok { value: h1 } => {
+            match spawn s reader(read p.SECOND_FIELD share FULL) {
+              Result::Ok { value: h2 } => {
+                let x = join move h1?;
+                let y = join move h2?;
+                drop p.a;
+                drop p.b;
+                return y;
+              }
+              Result::Err { error: e2 } => {
+                let x = join move h1?;
+                drop p.a;
+                drop p.b;
+                return x;
+              }
+            }
+          }
+          Result::Err { error: e1 } => {
+            drop p.a;
+            drop p.b;
+            return 0;
+          }
+        }
+      }
+    }
+    Result::Err { error: e0 } => {
+      drop a;
+      return 0;
+    }
+  }
+}";
+    let module = checked(&TWO_FIELD_SHARES.replace("SECOND_FIELD", "b"))
+        .expect("concurrent read shares of two distinct record fields are admitted");
+    let result = execute_task_module(
+        &module,
+        &TaskExecutionScript {
+            spawn_outcomes: vec![true, true],
+            allocation_outcomes: vec![true, true],
+            join_outcomes: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(result.root_outcome, TaskOutcome::I32(22));
+    let trace = render_task_observation(&result);
+    assert!(trace.contains("QCORE_BUFFER_LOAN 1 1\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_LOAN 2 2\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_READ 1 1 11\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_READ 2 2 22\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_RETURN 1 1\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_RETURN 2 2\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_DROP 0 1\n"), "{trace}");
+    assert!(trace.contains("QCORE_BUFFER_DROP 0 2\n"), "{trace}");
+
+    // Same field twice at FULL still exceeds that field's share budget.
+    rejects(
+        &TWO_FIELD_SHARES.replace("SECOND_FIELD", "a"),
+        "ShareExceedsAuthority { resource: 1, outstanding: 1024, requested: 1024 }",
+    );
+    // Dropping a lent field before joining its borrower still refuses.
+    rejects(
+        &TWO_FIELD_SHARES
+            .replace("SECOND_FIELD", "b")
+            .replace("let x = join move h1?;", "drop p.a; let x = join move h1?;"),
+        "LoanOutstanding { resource: 1, outstanding: 1024, borrowers: [3] }",
+    );
+}
+
+/// Card `W48-QR-TASK-LEAF-SHARE-BOUNDS`: a read share of one record field
+/// (`p.a`) beside a write lease of another field (`p.b`) is admitted in either
+/// order, while a read share and a write lease of the SAME field still refuse
+/// fail-closed in both orders.
+#[test]
+fn read_share_of_one_record_field_beside_write_lease_of_another_is_admitted() {
+    const READ_THEN_LEASE: &str = "#import std.concurrency; concurrency checked;
+type Pair { a: own<Buffer>, b: own<Buffer> }
+fn reader(payload: borrow<Buffer>) -> i32 {
+  let seen = qcore_buffer_read(payload);
+  return seen;
+}
+fn writer(half: lend<Buffer>) -> i32 {
+  let u = qcore_buffer_write(half, 0, 9);
+  return 1;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+  let a = qcore_buffer_new(11)?;
+  match qcore_buffer_new(22) {
+    Result::Ok { value: b } => {
+      let p = Pair { a: a, b: b };
+      thread scope s {
+        match spawn s reader(read p.a share 512) {
+          Result::Ok { value: h1 } => {
+            match spawn s writer(lend p.LEASE_FIELD 0..2) {
+              Result::Ok { value: h2 } => {
+                let x = join move h1?;
+                let y = join move h2?;
+                drop p.a;
+                drop p.b;
+                return x;
+              }
+              Result::Err { error: e2 } => {
+                let x = join move h1?;
+                drop p.a;
+                drop p.b;
+                return x;
+              }
+            }
+          }
+          Result::Err { error: e1 } => {
+            drop p.a;
+            drop p.b;
+            return 0;
+          }
+        }
+      }
+    }
+    Result::Err { error: e0 } => {
+      drop a;
+      return 0;
+    }
+  }
+}";
+    const LEASE_THEN_READ: &str = "#import std.concurrency; concurrency checked;
+type Pair { a: own<Buffer>, b: own<Buffer> }
+fn reader(payload: borrow<Buffer>) -> i32 {
+  let seen = qcore_buffer_read(payload);
+  return seen;
+}
+fn writer(half: lend<Buffer>) -> i32 {
+  let u = qcore_buffer_write(half, 0, 9);
+  return 1;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+  let a = qcore_buffer_new(11)?;
+  match qcore_buffer_new(22) {
+    Result::Ok { value: b } => {
+      let p = Pair { a: a, b: b };
+      thread scope s {
+        match spawn s writer(lend p.b 0..2) {
+          Result::Ok { value: h1 } => {
+            match spawn s reader(read p.READ_FIELD share 512) {
+              Result::Ok { value: h2 } => {
+                let x = join move h1?;
+                let y = join move h2?;
+                drop p.a;
+                drop p.b;
+                return y;
+              }
+              Result::Err { error: e2 } => {
+                let x = join move h1?;
+                drop p.a;
+                drop p.b;
+                return x;
+              }
+            }
+          }
+          Result::Err { error: e1 } => {
+            drop p.a;
+            drop p.b;
+            return 0;
+          }
+        }
+      }
+    }
+    Result::Err { error: e0 } => {
+      drop a;
+      return 0;
+    }
+  }
+}";
+    // Distinct fields: admitted in both orders.
+    let read_first = checked(&READ_THEN_LEASE.replace("LEASE_FIELD", "b"))
+        .expect("read share of p.a beside write lease of p.b is admitted");
+    let res1 = execute_task_module(
+        &read_first,
+        &TaskExecutionScript {
+            spawn_outcomes: vec![true, true],
+            allocation_outcomes: vec![true, true],
+            join_outcomes: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(res1.root_outcome, TaskOutcome::I32(11));
+
+    let lease_first = checked(&LEASE_THEN_READ.replace("READ_FIELD", "a"))
+        .expect("write lease of p.b beside read share of p.a is admitted");
+    let res2 = execute_task_module(
+        &lease_first,
+        &TaskExecutionScript {
+            spawn_outcomes: vec![true, true],
+            allocation_outcomes: vec![true, true],
+            join_outcomes: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(res2.root_outcome, TaskOutcome::I32(11));
+
+    // Same field: refused fail-closed in both orders.
+    rejects(
+        &READ_THEN_LEASE.replace("LEASE_FIELD", "a"),
+        "does not mix outstanding read loans and write leases",
+    );
+    rejects(
+        &LEASE_THEN_READ.replace("READ_FIELD", "b"),
+        "does not mix outstanding read loans and write leases",
     );
 }
