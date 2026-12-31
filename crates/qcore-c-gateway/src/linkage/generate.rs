@@ -99,6 +99,10 @@ pub enum GenerationRefusal {
     WrongProvenance { symbol: String, reason: String },
     /// A struct position with no header to bind it to.
     StructWithoutHeader { symbol: String },
+    /// A bound function's C declaration in the manifest header is missing,
+    /// unreadable, or disagrees with its contract (card
+    /// `W48-QRLIB-HEADER-DECLARATIONS`).
+    HeaderDeclaration(crate::ffi_layout::HeaderDeclRefusal),
     /// A dynamic link's runtime identity cannot be stated.
     Runtime(String),
     /// A static archive's transitive undefined references could not be
@@ -148,6 +152,9 @@ impl fmt::Display for GenerationRefusal {
                 f,
                 "`{symbol}` takes or returns a C struct, and no header is declared; the manifest's header digest is what a `struct!` read is compared with"
             ),
+            Self::HeaderDeclaration(refusal) => {
+                write!(f, "header declaration check failed: {refusal}")
+            }
             Self::Runtime(reason) => write!(f, "the runtime library: {reason}"),
             Self::StaticReferences(reason) => {
                 write!(f, "static archive undefined references: {reason}")
@@ -543,11 +550,30 @@ pub fn generate(
     };
     let header = match inputs.header {
         None => None,
-        Some((reference, bytes)) => Some(HeaderIdentity {
-            reference: token("header", reference)?,
-            digest: format!("sha256:{}", qcore_schemas::digest::sha256_hex(bytes)),
-            includes: Vec::new(),
-        }),
+        Some((reference, bytes)) => {
+            let reference = token("header", reference)?;
+            let expected: Vec<crate::ffi_layout::ExpectedCFunction<'_>> = contracted
+                .values()
+                .map(|entry| crate::ffi_layout::ExpectedCFunction {
+                    symbol: &entry.symbol,
+                    parameters: entry.parameters.iter().map(EntryType::c_spelling).collect(),
+                    result: entry.result.c_spelling(),
+                })
+                .collect();
+            crate::ffi_layout::verify_header_declarations(
+                &reference,
+                bytes,
+                &inputs.target.compiler,
+                &inputs.target.triple,
+                &expected,
+            )
+            .map_err(GenerationRefusal::HeaderDeclaration)?;
+            Some(HeaderIdentity {
+                reference,
+                digest: format!("sha256:{}", qcore_schemas::digest::sha256_hex(bytes)),
+                includes: Vec::new(),
+            })
+        }
     };
     let manifest = NativeLibraryManifest {
         identity: ArtifactIdentity {

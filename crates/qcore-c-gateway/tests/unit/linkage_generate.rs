@@ -335,17 +335,35 @@ fn a_struct_position_needs_a_header_and_is_spelled_with_its_tag() {
         generate(&request, &files, None),
         Err(GenerationRefusal::StructWithoutHeader { .. })
     ));
-    let header = b"struct qr_point { int x; };\n";
-    let mut with_header = request.clone();
-    with_header.header = Some(("qr_point.h", header));
-    let generated = generate(&with_header, &files, None).unwrap();
-    assert!(generated.text.contains(
-        "contract fn qr_add(const struct qr_point *, int32_t) -> struct qr_point from p.qv export qr_add global in libqr_demo.a(qr_ok.o);"
-    ));
-    assert!(generated.text.contains(&format!(
-        "header_hash sha256:{};",
-        qcore_schemas::digest::sha256_hex(header)
-    )));
+    // Card `W48-QRLIB-HEADER-DECLARATIONS`: when a header is supplied, the
+    // recorded compiler reads its C declarations, so the target must name the
+    // running compiler and the header must declare `qr_add`.
+    if let Ok((compiler, triple)) = crate::ffi_layout::running_compiler()
+        && triple == "x86_64-pc-linux-gnu"
+    {
+        let host_target = RecordedTarget {
+            pointer_width: PointerWidth::W64,
+            triple,
+            compiler,
+        };
+        let header =
+            b"#include <stdint.h>\nstruct qr_point { int32_t x; };\nstruct qr_point qr_add(const struct qr_point *point, int32_t dx);\n";
+        let mut with_header = inputs(
+            LinkageKind::Static,
+            "libqr_demo.a",
+            &host_target,
+            &contracts,
+        );
+        with_header.header = Some(("qr_point.h", header));
+        let generated = generate(&with_header, &files, None).unwrap();
+        assert!(generated.text.contains(
+            "contract fn qr_add(const struct qr_point *, int32_t) -> struct qr_point from p.qv export qr_add global in libqr_demo.a(qr_ok.o);"
+        ));
+        assert!(generated.text.contains(&format!(
+            "header_hash sha256:{};",
+            qcore_schemas::digest::sha256_hex(header)
+        )));
+    }
 }
 
 #[test]

@@ -569,3 +569,555 @@ pub fn read_struct_layout(
         triple: identity.target().to_owned(),
     })
 }
+
+// ---------------------------------------------------------------------------
+// Card W48-QRLIB-HEADER-DECLARATIONS: C function declaration probe for .qrlib
+// ---------------------------------------------------------------------------
+
+/// One explicit external C function declaration read from a manifest header by
+/// the recorded compiler's typed AST.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeaderFunctionDecl {
+    pub name: String,
+    /// Return type spelling from Clang's AST.
+    pub return_type: String,
+    /// Parameter type spellings from Clang's AST, in order.
+    pub parameter_types: Vec<String>,
+    /// Whether the declaration is variadic (`...`).
+    pub variadic: bool,
+    /// Whether the declaration has a C prototype (`false` for K&R `T f()`).
+    pub has_prototype: bool,
+    /// Full function type spelling from Clang's AST.
+    pub signature: String,
+}
+
+/// One bound contract's expected C signature, projected from QCore §G02t /
+/// struct types via `EntryType::c_spelling()`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExpectedCFunction<'a> {
+    pub symbol: &'a str,
+    pub parameters: Vec<String>,
+    pub result: String,
+}
+
+/// Why a manifest header's C declarations do not agree with the bound
+/// contracts (card `W48-QRLIB-HEADER-DECLARATIONS`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HeaderDeclRefusal {
+    /// The recorded compiler is unavailable/mismatched or could not parse the
+    /// header.
+    UnreadableHeader { header: String, reason: String },
+    /// A bound function has no explicit external `FunctionDecl` in the header.
+    MissingDeclaration { symbol: String, header: String },
+    /// A bound function is declared without a C prototype (e.g. `int f()`).
+    UnprototypedDeclaration { symbol: String, header: String },
+    /// A bound function is variadic in the header; contracts are non-variadic.
+    VariadicMismatch { symbol: String, header: String },
+    /// The header's parameter count disagrees with the contract.
+    ParameterCountMismatch {
+        symbol: String,
+        header: String,
+        header_count: usize,
+        contract_count: usize,
+    },
+    /// The header's return type disagrees with the contract.
+    ReturnTypeMismatch {
+        symbol: String,
+        header: String,
+        header_type: String,
+        contract_type: String,
+    },
+    /// A parameter type in the header disagrees with the contract.
+    ParameterTypeMismatch {
+        symbol: String,
+        header: String,
+        index: usize,
+        header_type: String,
+        contract_type: String,
+    },
+    /// The header's C11 function signature disagrees with the contract.
+    SignatureMismatch {
+        symbol: String,
+        header: String,
+        header_signature: String,
+        contract_signature: String,
+    },
+}
+
+impl std::fmt::Display for HeaderDeclRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnreadableHeader { header, reason } => {
+                write!(f, "header `{header}` cannot be read: {reason}")
+            }
+            Self::MissingDeclaration { symbol, header } => {
+                write!(f, "`{symbol}` is not declared in header `{header}`")
+            }
+            Self::UnprototypedDeclaration { symbol, header } => write!(
+                f,
+                "`{symbol}` is declared without a C prototype in header `{header}`"
+            ),
+            Self::VariadicMismatch { symbol, header } => write!(
+                f,
+                "`{symbol}` is variadic in header `{header}`, but the contract is non-variadic"
+            ),
+            Self::ParameterCountMismatch {
+                symbol,
+                header,
+                header_count,
+                contract_count,
+            } => write!(
+                f,
+                "`{symbol}` takes {header_count} parameter(s) in header `{header}`, but the contract declares {contract_count}"
+            ),
+            Self::ReturnTypeMismatch {
+                symbol,
+                header,
+                header_type,
+                contract_type,
+            } => write!(
+                f,
+                "`{symbol}` returns `{header_type}` in header `{header}`, but the contract expects `{contract_type}`"
+            ),
+            Self::ParameterTypeMismatch {
+                symbol,
+                header,
+                index,
+                header_type,
+                contract_type,
+            } => write!(
+                f,
+                "`{symbol}` parameter {index} has type `{header_type}` in header `{header}`, but the contract expects `{contract_type}`"
+            ),
+            Self::SignatureMismatch {
+                symbol,
+                header,
+                header_signature,
+                contract_signature,
+            } => write!(
+                f,
+                "`{symbol}` has signature `{header_signature}` in header `{header}`, but the contract expects `{contract_signature}`"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for HeaderDeclRefusal {}
+
+struct TempHeaderDir(std::path::PathBuf);
+
+impl Drop for TempHeaderDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+struct HeaderProbeContext {
+    include_line: String,
+    directory: std::path::PathBuf,
+    include_dir: Option<String>,
+    _temp_guard: Option<TempHeaderDir>,
+}
+
+fn prepare_header_probe_context(
+    header_reference: &str,
+    header_bytes: &[u8],
+) -> Result<HeaderProbeContext, HeaderDeclRefusal> {
+    let unreadable = |reason: String| HeaderDeclRefusal::UnreadableHeader {
+        header: header_reference.to_owned(),
+        reason,
+    };
+
+    // System header form: `<math.h>`, `<sys/types.h>`, etc.
+    if let Some(inner_name) = header_reference
+        .strip_prefix('<')
+        .and_then(|s| s.strip_suffix('>'))
+    {
+        if inner_name.is_empty()
+            || inner_name.contains(['<', '>', '"', '\r', '\n'])
+            || (!cfg!(windows) && inner_name.contains('\\'))
+        {
+            return Err(unreadable(
+                "the system header reference cannot be spelled in an `#include`".into(),
+            ));
+        }
+        let directory = std::env::current_dir()
+            .map_err(|error| unreadable(format!("cannot determine working directory: {error}")))?;
+        return Ok(HeaderProbeContext {
+            include_line: format!("#include <{inner_name}>\n"),
+            directory,
+            include_dir: None,
+            _temp_guard: None,
+        });
+    }
+
+    // Existing file on disk (absolute or relative to current directory): include
+    // by canonical path with its parent directory on `-I` so sibling includes
+    // resolve identically to a real build.
+    let path = Path::new(header_reference);
+    if path.is_file() {
+        let canonical_path = path
+            .canonicalize()
+            .map_err(|error| unreadable(format!("header path does not resolve: {error}")))?;
+        let directory = canonical_path
+            .parent()
+            .ok_or_else(|| unreadable("the header has no parent directory".into()))?
+            .to_owned();
+        let path_text = canonical_path
+            .to_str()
+            .ok_or_else(|| unreadable("the header path is not UTF-8".into()))?
+            .to_owned();
+        if path_text.contains(['"', '\r', '\n']) || (!cfg!(windows) && path_text.contains('\\')) {
+            return Err(unreadable(
+                "the header path cannot be spelled in an `#include`".into(),
+            ));
+        }
+        let include_dir = directory
+            .to_str()
+            .ok_or_else(|| unreadable("the header directory is not UTF-8".into()))?
+            .to_owned();
+        return Ok(HeaderProbeContext {
+            include_line: format!("#include \"{path_text}\"\n"),
+            directory,
+            include_dir: Some(include_dir),
+            _temp_guard: None,
+        });
+    }
+
+    // In-memory or non-CWD-relative header bytes: materialize to a private
+    // temporary file so Clang parses the exact digested bytes (including
+    // `#pragma once`) without touching the workspace.
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT_TEMP: AtomicUsize = AtomicUsize::new(0);
+    let temp_dir = std::env::temp_dir().join(format!(
+        "qcore-hdr-probe-{}-{}",
+        std::process::id(),
+        NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&temp_dir)
+        .map_err(|error| unreadable(format!("failed to create header probe directory: {error}")))?;
+    let guard = TempHeaderDir(temp_dir.clone());
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| {
+            !name.is_empty()
+                && !name.contains(['/', '\\', '"', '\r', '\n'])
+                && *name != "."
+                && *name != ".."
+        })
+        .unwrap_or("header.h");
+    let temp_file = temp_dir.join(file_name);
+    std::fs::write(&temp_file, header_bytes)
+        .map_err(|error| unreadable(format!("failed to write header probe file: {error}")))?;
+    let canonical_file = temp_file
+        .canonicalize()
+        .map_err(|error| unreadable(format!("header probe path does not resolve: {error}")))?;
+    let directory = canonical_file
+        .parent()
+        .ok_or_else(|| unreadable("the header probe file has no parent directory".into()))?
+        .to_owned();
+    let path_text = canonical_file
+        .to_str()
+        .ok_or_else(|| unreadable("the header probe path is not UTF-8".into()))?
+        .to_owned();
+    if path_text.contains(['"', '\r', '\n']) || (!cfg!(windows) && path_text.contains('\\')) {
+        return Err(unreadable(
+            "the header probe path cannot be spelled in an `#include`".into(),
+        ));
+    }
+    let include_dir = directory
+        .to_str()
+        .ok_or_else(|| unreadable("the header probe directory is not UTF-8".into()))?
+        .to_owned();
+    Ok(HeaderProbeContext {
+        include_line: format!("#include \"{path_text}\"\n"),
+        directory,
+        include_dir: Some(include_dir),
+        _temp_guard: Some(guard),
+    })
+}
+
+fn collect_function_decls(
+    nodes: &[Value],
+    wanted: &std::collections::BTreeSet<&str>,
+    out: &mut std::collections::BTreeMap<String, HeaderFunctionDecl>,
+) {
+    for node in nodes {
+        match kind(node) {
+            "LinkageSpecDecl" => {
+                collect_function_decls(inner(node), wanted, out);
+            }
+            "FunctionDecl" => {
+                if node.get("isImplicit").and_then(Value::as_bool) == Some(true) {
+                    continue;
+                }
+                if node.get("storageClass").and_then(Value::as_str) == Some("static") {
+                    continue;
+                }
+                let Some(name) = node.get("name").and_then(Value::as_str) else {
+                    continue;
+                };
+                if !wanted.contains(name) {
+                    continue;
+                }
+                let Some((qual_type, _)) = canonical(node) else {
+                    continue;
+                };
+                let variadic = node
+                    .get("variadic")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                let mut parameter_types = Vec::new();
+                for child in inner(node) {
+                    if kind(child) == "ParmVarDecl"
+                        && let Some((_, canon_ty)) = canonical(child)
+                    {
+                        parameter_types.push(canon_ty);
+                    }
+                }
+                let has_prototype = if !parameter_types.is_empty() || variadic {
+                    true
+                } else {
+                    // In C11, `T f(void)` has a prototype while `T f()` is
+                    // unprototyped (K&R).
+                    !qual_type.trim_end().ends_with("()")
+                };
+                let return_type = qual_type.split_once('(').map_or_else(
+                    || qual_type.trim().to_owned(),
+                    |(ret, _)| ret.trim().to_owned(),
+                );
+                let decl = HeaderFunctionDecl {
+                    name: name.to_owned(),
+                    return_type,
+                    parameter_types,
+                    variadic,
+                    has_prototype,
+                    signature: qual_type,
+                };
+                match out.get_mut(name) {
+                    Some(existing) => {
+                        let merged_variadic = existing.variadic || decl.variadic;
+                        if decl.has_prototype || !existing.has_prototype {
+                            *existing = decl;
+                        }
+                        existing.variadic = merged_variadic;
+                    }
+                    None => {
+                        out.insert(name.to_owned(), decl);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn is_simple_c_type_for_pointer_probe(ty: &str) -> bool {
+    !ty.is_empty() && !ty.contains(['(', ')', '[', ']'])
+}
+
+/// Read every bound function's C declaration from `header_reference` /
+/// `header_bytes` using the recorded compiler's typed AST, and verify
+/// fail-closed that each bound contract's C signature agrees with the header.
+///
+/// # Errors
+///
+/// A [`HeaderDeclRefusal`] when the recorded compiler is unavailable or
+/// mismatched, the header cannot be parsed, or any bound function is absent,
+/// unprototyped, variadic, or disagrees in parameter count, return type, or
+/// parameter types.
+pub fn verify_header_declarations(
+    header_reference: &str,
+    header_bytes: &[u8],
+    recorded_compiler: &str,
+    recorded_triple: &str,
+    expected: &[ExpectedCFunction<'_>],
+) -> Result<Vec<HeaderFunctionDecl>, HeaderDeclRefusal> {
+    let unreadable = |reason: String| HeaderDeclRefusal::UnreadableHeader {
+        header: header_reference.to_owned(),
+        reason,
+    };
+
+    let identity = crate::clang::ClangIdentity::capture()
+        .map_err(|error| unreadable(format!("the recorded compiler is unavailable: {error}")))?;
+    let running = identity.version().lines().next().unwrap_or("").trim();
+    if running != recorded_compiler.trim() || identity.target() != recorded_triple.trim() {
+        return Err(unreadable(format!(
+            "the running compiler is `{running}` for `{}`, not the recorded `{recorded_compiler}` for `{recorded_triple}`; header declarations are read only by the recorded compiler",
+            identity.target()
+        )));
+    }
+
+    let ctx = prepare_header_probe_context(header_reference, header_bytes)?;
+
+    // Pass 1: parse the header and inspect every explicit FunctionDecl in the
+    // typed JSON AST.
+    let mut probe =
+        String::from("#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n");
+    probe.push_str(&ctx.include_line);
+    let mut pass1_flags: Vec<&str> = Vec::new();
+    if let Some(inc) = ctx.include_dir.as_deref() {
+        pass1_flags.extend(["-I", inc]);
+    }
+    pass1_flags.extend(["-Xclang", "-ast-dump=json"]);
+    let ast_json = clang(&ctx.directory, &pass1_flags, &probe).map_err(|err| unreadable(err.0))?;
+    let tu: Value = serde_json::from_str(&ast_json)
+        .map_err(|error| unreadable(format!("unsupported Clang AST JSON: {error}")))?;
+
+    let wanted: std::collections::BTreeSet<&str> = expected.iter().map(|e| e.symbol).collect();
+    let mut found_decls: std::collections::BTreeMap<String, HeaderFunctionDecl> =
+        std::collections::BTreeMap::new();
+    collect_function_decls(inner(&tu), &wanted, &mut found_decls);
+
+    // Structural checks: presence, prototype, variadic status, arity.
+    let mut matched_decls = Vec::with_capacity(expected.len());
+    for exp in expected {
+        let Some(decl) = found_decls.get(exp.symbol) else {
+            return Err(HeaderDeclRefusal::MissingDeclaration {
+                symbol: exp.symbol.to_owned(),
+                header: header_reference.to_owned(),
+            });
+        };
+        if !decl.has_prototype {
+            return Err(HeaderDeclRefusal::UnprototypedDeclaration {
+                symbol: exp.symbol.to_owned(),
+                header: header_reference.to_owned(),
+            });
+        }
+        if decl.variadic {
+            return Err(HeaderDeclRefusal::VariadicMismatch {
+                symbol: exp.symbol.to_owned(),
+                header: header_reference.to_owned(),
+            });
+        }
+        if decl.parameter_types.len() != exp.parameters.len() {
+            return Err(HeaderDeclRefusal::ParameterCountMismatch {
+                symbol: exp.symbol.to_owned(),
+                header: header_reference.to_owned(),
+                header_count: decl.parameter_types.len(),
+                contract_count: exp.parameters.len(),
+            });
+        }
+        matched_decls.push(decl.clone());
+    }
+
+    if expected.is_empty() {
+        return Ok(matched_decls);
+    }
+
+    // Pass 2: verify canonical C11 type agreement using `_Generic` evaluated by
+    // the recorded Clang. This handles typedefs, fixed-width aliases (`int` vs
+    // `int32_t`, `size_t` vs `uintptr_t`), pointers, `const`, and structs with
+    // exact C11 compatibility semantics while reporting the first disagreeing
+    // component (return type or parameter index).
+    let mut check_probe =
+        String::from("#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n");
+    check_probe.push_str(&ctx.include_line);
+    check_probe.push_str("enum {\n");
+    for (idx, (exp, decl)) in expected.iter().zip(&matched_decls).enumerate() {
+        let exp_params = if exp.parameters.is_empty() {
+            "void".to_owned()
+        } else {
+            exp.parameters.join(", ")
+        };
+        check_probe.push_str(&format!(
+            "  __qcore_hdr_chk_sig_{idx} = _Generic(&{}, {} (*)({exp_params}): 1, default: 0),\n",
+            exp.symbol, exp.result
+        ));
+        if is_simple_c_type_for_pointer_probe(&decl.return_type) {
+            check_probe.push_str(&format!(
+                "  __qcore_hdr_chk_ret_{idx} = _Generic(({} *)0, {} *: 1, default: 0),\n",
+                decl.return_type, exp.result
+            ));
+        }
+        for (p_idx, (hdr_param, exp_param)) in
+            decl.parameter_types.iter().zip(&exp.parameters).enumerate()
+        {
+            if is_simple_c_type_for_pointer_probe(hdr_param) {
+                check_probe.push_str(&format!(
+                    "  __qcore_hdr_chk_param_{idx}_{p_idx} = _Generic(({hdr_param} *)0, {exp_param} *: 1, default: 0),\n"
+                ));
+            }
+        }
+    }
+    check_probe.push_str("};\n");
+
+    let mut pass2_flags: Vec<&str> = Vec::new();
+    if let Some(inc) = ctx.include_dir.as_deref() {
+        pass2_flags.extend(["-I", inc]);
+    }
+    pass2_flags.extend([
+        "-Xclang",
+        "-ast-dump=json",
+        "-Xclang",
+        "-ast-dump-filter",
+        "-Xclang",
+        "__qcore_hdr_chk_",
+    ]);
+    let check_ast =
+        clang(&ctx.directory, &pass2_flags, &check_probe).map_err(|err| unreadable(err.0))?;
+
+    let mut results: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    let stream = serde_json::Deserializer::from_str(&check_ast).into_iter::<Value>();
+    for node in stream {
+        let node = node.map_err(|error| {
+            unreadable(format!(
+                "unsupported Clang AST JSON in signature probe: {error}"
+            ))
+        })?;
+        if kind(&node) == "EnumConstantDecl"
+            && let Some(name) = node.get("name").and_then(Value::as_str)
+            && let Some(val) = inner(&node)
+                .iter()
+                .find(|child| kind(child) == "ConstantExpr")
+                .and_then(|ce| ce.get("value"))
+                .and_then(Value::as_str)
+        {
+            results.insert(name.to_owned(), val.to_owned());
+        }
+    }
+
+    for (idx, (exp, decl)) in expected.iter().zip(&matched_decls).enumerate() {
+        let sig_key = format!("__qcore_hdr_chk_sig_{idx}");
+        if results.get(&sig_key).map(String::as_str) == Some("1") {
+            continue;
+        }
+        let ret_key = format!("__qcore_hdr_chk_ret_{idx}");
+        if results.get(&ret_key).map(String::as_str) == Some("0") {
+            return Err(HeaderDeclRefusal::ReturnTypeMismatch {
+                symbol: exp.symbol.to_owned(),
+                header: header_reference.to_owned(),
+                header_type: decl.return_type.clone(),
+                contract_type: exp.result.clone(),
+            });
+        }
+        for (p_idx, (hdr_param, exp_param)) in
+            decl.parameter_types.iter().zip(&exp.parameters).enumerate()
+        {
+            let param_key = format!("__qcore_hdr_chk_param_{idx}_{p_idx}");
+            if results.get(&param_key).map(String::as_str) == Some("0") {
+                return Err(HeaderDeclRefusal::ParameterTypeMismatch {
+                    symbol: exp.symbol.to_owned(),
+                    header: header_reference.to_owned(),
+                    index: p_idx,
+                    header_type: hdr_param.clone(),
+                    contract_type: exp_param.clone(),
+                });
+            }
+        }
+        let exp_params = if exp.parameters.is_empty() {
+            "void".to_owned()
+        } else {
+            exp.parameters.join(", ")
+        };
+        return Err(HeaderDeclRefusal::SignatureMismatch {
+            symbol: exp.symbol.to_owned(),
+            header: header_reference.to_owned(),
+            header_signature: decl.signature.clone(),
+            contract_signature: format!("{} ({exp_params})", exp.result),
+        });
+    }
+
+    Ok(matched_decls)
+}

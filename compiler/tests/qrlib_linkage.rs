@@ -429,7 +429,8 @@ fn a_callee_the_bound_manifest_does_not_bind_refuses() {
 fn a_manifest_entry_that_disagrees_with_the_contract_refuses() {
     use unix::*;
     let demo = Demo::new("disagree");
-    // Generated from a module spelling `qr_twice` over `i64`; the program's
+    // Generated from a module spelling `qr_twice` over `i64` (matching its own
+    // header, as required by W48-QRLIB-HEADER-DECLARATIONS); the program's
     // selection spells it over `i32` under the same module key.
     let wide = BTreeMap::from([(
         "demo.qv".to_owned(),
@@ -442,11 +443,20 @@ fn a_manifest_entry_that_disagrees_with_the_contract_refuses() {
             contract("qr_twice", &[("x", "i64")], "i64"),
         ]),
     )]);
+    let wide_h = demo.scratch.path().join("qr_demo_wide.h");
+    std::fs::write(
+        &wide_h,
+        DEMO_H.replace(
+            "int32_t qr_twice(int32_t x);",
+            "int64_t qr_twice(int64_t x);",
+        ),
+    )
+    .unwrap();
     let generated = qrlib::manifest(
         "qr_demo",
         LinkageKind::Static,
         &demo.archive,
-        Some(&demo.scratch.path().join("qr_demo.h")),
+        Some(&wide_h),
         &host_target(),
         &wide,
     );
