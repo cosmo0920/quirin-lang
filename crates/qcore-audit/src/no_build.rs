@@ -412,6 +412,24 @@ impl AssumedConfiguration {
             "verdict_scope": VERDICT_SCOPE,
         })
     }
+
+    /// The library version probe's configuration for this run (card
+    /// LIBRARY-VERSION-PROBE-CONTRACTS-ROUTE-INCLUDES): explicit `-I`/`-D`
+    /// flags when any are configured, or
+    /// [`crate::library_version::ProbeDatabases::None`] otherwise.
+    #[must_use]
+    pub fn probe_databases(&self) -> crate::library_version::ProbeDatabases {
+        let mut flags = Vec::with_capacity(self.include_dirs.len() * 2 + self.defines.len() * 2);
+        for dir in &self.include_dirs {
+            flags.push("-I".to_owned());
+            flags.push(dir.display().to_string());
+        }
+        for define in &self.defines {
+            flags.push("-D".to_owned());
+            flags.push(define.clone());
+        }
+        crate::library_version::ProbeDatabases::explicit_flags(flags)
+    }
 }
 
 /// One selected translation unit.
@@ -698,13 +716,17 @@ impl NoBuildAudit {
         let mut contracts = input.load_for_audit()?;
         // Card W45-CONTRACT-REVISION-MODE: every pinned contract is compared
         // with its lock over the source root before any unit is analysed.
-        let pins = crate::contract_revision::apply_pins(
+        // Card LIBRARY-VERSION-PROBE-CONTRACTS-ROUTE-INCLUDES: hand the
+        // contracts route's own `-I`/`-D` flags to rule 53's probe.
+        let probe_databases = assumed.probe_databases();
+        let pins = crate::contract_revision::apply_pins_probing(
             &mut contracts,
             &crate::contract_revision::ModuleOwners::for_manifest(
                 input.manifest_path(),
                 input.manifest_text(),
             )?,
             &root,
+            &probe_databases,
         )?;
         // Card CHUNKIO-META-LEN-BOUNDS-CONTRACTS: the bounds environment.
         crate::bounds_selection::select_for_route(

@@ -36,19 +36,22 @@
 //! configurations are the distinct `-I`/`-isystem`/`-iquote`/`-idirafter`
 //! lists of the compile databases the run analyses ([`ProbeDatabases`],
 //! card LIBRARY-VERSION-PROBE-ROUTE-DATABASE): the configured and current
-//! routes (and the pinned route) hand the probe their own databases, and
-//! `quirin-audit pin` takes the same `--compile-database`. Precedence: the
-//! database `QCORE_LIBRARY_VERSION_COMPILE_DATABASE` names, when it is set,
-//! is an explicit override of the run's own (and the record says so); else
-//! the run's databases; else, for a run with no database (the contracts
-//! route, a pin without `--compile-database`), one configuration with Clang's
-//! default search path (which is the build's exactly when the build passes
-//! the library no include directory, as the prepared Fluent Bit build does
-//! for OpenSSL). A database that cannot be read, holds no compile command,
-//! or carries a command whose include configuration cannot be read
-//! ([`include_flags`]) never falls back to the default search path: every
-//! probe under it is [`LibraryVersionFailure::Unreadable`], and a pin
-//! refuses.
+//! routes (and the pinned route) hand the probe their own databases,
+//! `quirin-audit contracts` hands the probe its own `-I`/`-D` flags
+//! ([`ProbeDatabases::ExplicitFlags`], card
+//! LIBRARY-VERSION-PROBE-CONTRACTS-ROUTE-INCLUDES), and `quirin-audit pin`
+//! takes the same `--compile-database`. Precedence: the database
+//! `QCORE_LIBRARY_VERSION_COMPILE_DATABASE` names, when it is set, is an
+//! explicit override of the run's own (and the record says so); else the
+//! run's databases or explicit flags; else, for a run with neither (a
+//! contracts run with no `-I`/`-D`, a pin without `--compile-database`), one
+//! configuration with Clang's default search path (which is the build's
+//! exactly when the build passes the library no include directory, as the
+//! prepared Fluent Bit build does for OpenSSL). A database that cannot be
+//! read, holds no compile command, or carries a command whose include
+//! configuration cannot be read ([`include_flags`]) never falls back to the
+//! default search path: every probe under it is
+//! [`LibraryVersionFailure::Unreadable`], and a pin refuses.
 //!
 //! `quirin-audit pin` records the probed version in the crate's lock
 //! (`library_versions`); every audit probes again ([`evaluate`]) before any
@@ -182,16 +185,23 @@ pub struct Probed {
     pub configurations: usize,
 }
 
-/// The compile databases a run analyses units from, whose include
-/// configurations the probe reads (card LIBRARY-VERSION-PROBE-ROUTE-DATABASE).
+/// The compile databases or explicit include flags a run analyses units under,
+/// whose include configurations the probe reads (cards
+/// LIBRARY-VERSION-PROBE-ROUTE-DATABASE and
+/// LIBRARY-VERSION-PROBE-CONTRACTS-ROUTE-INCLUDES).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum ProbeDatabases {
-    /// A run with no compile database (the contracts route, a pin without
-    /// `--compile-database`): Clang's default search path.
+    /// A run with no compile database and no explicit include flags (a pin
+    /// without `--compile-database`, a contracts run with no `-I`/`-D`):
+    /// Clang's default search path.
     #[default]
     None,
     /// The run's own databases, in the order it reads them.
     Route(Vec<PathBuf>),
+    /// Explicit include/define flags (`-I`, `-isystem`, `-iquote`,
+    /// `-idirafter`, `-D`) supplied by a route with no compile database (e.g.,
+    /// `quirin-audit contracts`).
+    ExplicitFlags(Vec<String>),
 }
 
 impl ProbeDatabases {
@@ -199,6 +209,16 @@ impl ProbeDatabases {
     #[must_use]
     pub fn route(database: &Path) -> Self {
         Self::Route(vec![database.to_path_buf()])
+    }
+
+    /// Explicit include/define flags, or [`Self::None`] when empty.
+    #[must_use]
+    pub fn explicit_flags(flags: Vec<String>) -> Self {
+        if flags.is_empty() {
+            Self::None
+        } else {
+            Self::ExplicitFlags(flags)
+        }
     }
 }
 
@@ -214,7 +234,8 @@ pub struct Configurations {
 
 /// The include configurations of the audited build: the database
 /// [`PROBE_DATABASE_VARIABLE`] names (an explicit override, recorded as one),
-/// else `databases` (the run's own), else Clang's default search path.
+/// else `databases` (the run's own databases or explicit flags), else Clang's
+/// default search path.
 #[must_use]
 pub fn include_configurations(databases: &ProbeDatabases) -> Configurations {
     if let Some(path) = std::env::var_os(PROBE_DATABASE_VARIABLE) {
@@ -240,7 +261,60 @@ pub fn include_configurations(databases: &ProbeDatabases) -> Configurations {
                 .join(" + "),
             sets: database_configurations(paths),
         },
+        ProbeDatabases::ExplicitFlags(flags) if flags.is_empty() => Configurations {
+            source: DEFAULT_SEARCH_PATH.into(),
+            sets: Ok(vec![Vec::new()]),
+        },
+        ProbeDatabases::ExplicitFlags(flags) => Configurations {
+            source: format!("explicit-flags:{}", flags.join(" ")),
+            sets: explicit_flags_configuration(flags).map(|validated| vec![validated]),
+        },
     }
+}
+
+/// Validate one explicit include/define flag list (`-I`, `-isystem`,
+/// `-iquote`, `-idirafter`, `-D`, separate or joined). Any flag in
+/// [`UNREAD_SEARCH_FLAGS`], any dangling flag, or any unrecognised argument is
+/// refused (fail-closed -> [`LibraryVersionFailure::Unreadable`]), never
+/// falling back to the default search path.
+fn explicit_flags_configuration(arguments: &[String]) -> Result<Vec<String>, String> {
+    const FLAGS: [&str; 5] = ["-I", "-isystem", "-iquote", "-idirafter", "-D"];
+    let mut validated = Vec::with_capacity(arguments.len());
+    let mut index = 0;
+    while index < arguments.len() {
+        let argument = &arguments[index];
+        if let Some(flag) = UNREAD_SEARCH_FLAGS
+            .iter()
+            .find(|flag| argument.starts_with(**flag))
+        {
+            return Err(format!(
+                "`{argument}` changes the header search (`{flag}`) in a way the probe does not \
+                 reproduce"
+            ));
+        }
+        if let Some(flag) = FLAGS.iter().find(|flag| argument == *flag) {
+            let value = arguments
+                .get(index + 1)
+                .ok_or_else(|| format!("`{flag}` names no value"))?;
+            validated.push((*flag).to_owned());
+            validated.push(value.clone());
+            index += 2;
+            continue;
+        }
+        if let Some(flag) = FLAGS
+            .iter()
+            .find(|flag| argument.starts_with(*flag) && argument.len() > flag.len())
+        {
+            validated.push((*flag).to_owned());
+            validated.push(argument[flag.len()..].to_owned());
+            index += 1;
+            continue;
+        }
+        return Err(format!(
+            "`{argument}` is not an include or define flag supported by the library version probe"
+        ));
+    }
+    Ok(validated)
 }
 
 /// The distinct include configurations of `paths`, read by the routes' own
@@ -874,6 +948,68 @@ mod tests {
             vec![Vec::new(), vec!["-I".to_owned(), bundled]]
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn explicit_flags_are_validated_and_never_fall_back_to_default_search_path() {
+        if std::env::var_os(PROBE_DATABASE_VARIABLE).is_some() {
+            return;
+        }
+        // Empty explicit flags behave identically to ProbeDatabases::None.
+        let empty = include_configurations(&ProbeDatabases::ExplicitFlags(Vec::new()));
+        assert_eq!(empty.source, DEFAULT_SEARCH_PATH);
+        assert_eq!(empty.sets, Ok(vec![Vec::new()]));
+        assert_eq!(ProbeDatabases::explicit_flags(Vec::new()), ProbeDatabases::None);
+
+        // Separate and joined include/define flags are preserved in order.
+        let valid = include_configurations(&ProbeDatabases::explicit_flags(vec![
+            "-I".into(),
+            "/opt/bundled".into(),
+            "-isystem/opt/sys".into(),
+            "-DFOO=1".into(),
+            "-D".into(),
+            "BAR".into(),
+        ]));
+        assert_eq!(
+            valid.source,
+            "explicit-flags:-I /opt/bundled -isystem/opt/sys -DFOO=1 -D BAR"
+        );
+        assert_eq!(
+            valid.sets,
+            Ok(vec![vec![
+                "-I".into(),
+                "/opt/bundled".into(),
+                "-isystem".into(),
+                "/opt/sys".into(),
+                "-D".into(),
+                "FOO=1".into(),
+                "-D".into(),
+                "BAR".into(),
+            ]])
+        );
+
+        // Unread search flags, dangling flags and unrecognised flags fail closed.
+        let source = VersionSource {
+            header: "fakelib/fakelibv.h".into(),
+            major: "A".into(),
+            minor: "B".into(),
+            patch: "C".into(),
+        };
+        for bad in [
+            vec!["-I".to_owned()],
+            vec!["-isystem".to_owned()],
+            vec!["-D".to_owned()],
+            vec!["-I".to_owned(), "/opt/bundled".to_owned(), "--sysroot=/s".to_owned()],
+            vec!["-nostdinc".to_owned()],
+            vec!["-Wunknown".to_owned()],
+        ] {
+            let configurations = include_configurations(&ProbeDatabases::ExplicitFlags(bad.clone()));
+            assert!(configurations.sets.is_err(), "{bad:?}");
+            assert_eq!(
+                probe_under(&source, &configurations).unwrap_err().0,
+                LibraryVersionFailure::Unreadable
+            );
+        }
     }
 
     #[test]
