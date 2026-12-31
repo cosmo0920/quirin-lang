@@ -1410,3 +1410,214 @@ fn refill_record_transfers_all_leaves_and_refuses_live_or_hollow_or_borrowed() {
         );
     }
 }
+
+#[test]
+fn move_out_record_rekeys_subrecord_leaves_leaves_holes_and_refuses_fail_closed() {
+    let nested_path = |base: &str, fields: &[&str]| {
+        FieldPath::nested(base, fields.iter().map(|s| (*s).to_owned()).collect())
+    };
+    // Move out a multi-leaf sub-record, keep sibling live, drop parent (tolerating
+    // holes and freeing only the sibling), then access and drop the moved sub-record.
+    let state = execute_ownership(&[
+        acquire(1, "a1", 4),
+        acquire(2, "b1", 4),
+        acquire(3, "other", 4),
+        compose("i1", &[("a", "a1"), ("b", "b1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![
+                ComposePart::Record {
+                    field: "inner".into(),
+                    from: "i1".into(),
+                },
+                ComposePart::Buffer {
+                    field: "other".into(),
+                    from: "other".into(),
+                },
+            ],
+        },
+        OwnershipOp::MoveOutRecord {
+            from: nested_path("o", &["inner"]),
+            to: "j".into(),
+        },
+        OwnershipOp::AccessRecord("o".into()),
+        OwnershipOp::ReadField(nested_path("o", &["other"])),
+        OwnershipOp::ReadField(nested_path("j", &["a"])),
+        OwnershipOp::ReadField(nested_path("j", &["b"])),
+        OwnershipOp::Drop("o".into()),
+        OwnershipOp::WriteField(nested_path("j", &["a"])),
+        OwnershipOp::Drop("j".into()),
+    ])
+    .unwrap();
+    assert_eq!(state.live(), &Footprint::zero());
+
+    // Move out a sub-record and refill the holes with `RefillRecord`.
+    let state = execute_ownership(&[
+        acquire(1, "a1", 4),
+        compose("i1", &[("a", "a1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::MoveOutRecord {
+            from: nested_path("o", &["inner"]),
+            to: "j".into(),
+        },
+        acquire(2, "a2", 8),
+        compose("k", &[("a", "a2")]),
+        OwnershipOp::RefillRecord {
+            from: "k".into(),
+            into: nested_path("o", &["inner"]),
+        },
+        OwnershipOp::ReadField(nested_path("o", &["inner", "a"])),
+        OwnershipOp::ReadField(nested_path("j", &["a"])),
+        OwnershipOp::Drop("o".into()),
+        OwnershipOp::Drop("j".into()),
+    ])
+    .unwrap();
+    assert_eq!(state.live(), &Footprint::zero());
+
+    // Double-move of the same sub-record refuses (`UseAfterMove`).
+    let error = execute_ownership(&[
+        acquire(1, "a1", 4),
+        compose("i1", &[("a", "a1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::MoveOutRecord {
+            from: nested_path("o", &["inner"]),
+            to: "j".into(),
+        },
+        OwnershipOp::MoveOutRecord {
+            from: nested_path("o", &["inner"]),
+            to: "k".into(),
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::UseAfterMove("o.inner.a".into()));
+
+    // Moving out a sub-record after one leaf was already moved out refuses (`UseAfterMove`).
+    let error = execute_ownership(&[
+        acquire(1, "a1", 4),
+        acquire(2, "b1", 4),
+        compose("i1", &[("a", "a1"), ("b", "b1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::MoveOut {
+            from: nested_path("o", &["inner", "a"]),
+            to: "taken".into(),
+        },
+        OwnershipOp::MoveOutRecord {
+            from: nested_path("o", &["inner"]),
+            to: "j".into(),
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::UseAfterMove("o.inner.a".into()));
+
+    // Moving out a sub-record after one leaf was dropped refuses (`UseAfterDrop`).
+    let error = execute_ownership(&[
+        acquire(1, "a1", 4),
+        acquire(2, "b1", 4),
+        compose("i1", &[("a", "a1"), ("b", "b1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::DropField(nested_path("o", &["inner", "b"])),
+        OwnershipOp::MoveOutRecord {
+            from: nested_path("o", &["inner"]),
+            to: "j".into(),
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::UseAfterDrop("o.inner.b".into()));
+
+    // Moving out into an already-bound name refuses (`BindingAlreadyExists`).
+    let error = execute_ownership(&[
+        acquire(1, "a1", 4),
+        compose("i1", &[("a", "a1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::MoveOutRecord {
+            from: nested_path("o", &["inner"]),
+            to: "o".into(),
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::BindingAlreadyExists("o".into()));
+
+    // Every subsequent use of a moved-out leaf on `o` refuses (`UseAfterMove`).
+    for follow_up in [
+        OwnershipOp::ReadField(nested_path("o", &["inner", "a"])),
+        OwnershipOp::WriteField(nested_path("o", &["inner", "a"])),
+        OwnershipOp::MoveOut {
+            from: nested_path("o", &["inner", "a"]),
+            to: "x".into(),
+        },
+        OwnershipOp::DropField(nested_path("o", &["inner", "a"])),
+    ] {
+        let mut ops = vec![
+            acquire(1, "a1", 4),
+            compose("i1", &[("a", "a1")]),
+            OwnershipOp::ComposeNested {
+                owner: "o".into(),
+                parts: vec![ComposePart::Record {
+                    field: "inner".into(),
+                    from: "i1".into(),
+                }],
+            },
+            OwnershipOp::MoveOutRecord {
+                from: nested_path("o", &["inner"]),
+                to: "j".into(),
+            },
+        ];
+        ops.push(follow_up.clone());
+        let error = execute_ownership(&ops).unwrap_err();
+        assert_eq!(
+            error,
+            OwnershipError::UseAfterMove("o.inner.a".into()),
+            "expected UseAfterMove for {follow_up:?}"
+        );
+    }
+
+    // Forgetting to drop the moved-out sub-record `j` leaks (`NormalPathLeak`).
+    let error = check_ownership(&[
+        acquire(1, "a1", 4),
+        compose("i1", &[("a", "a1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::MoveOutRecord {
+            from: nested_path("o", &["inner"]),
+            to: "j".into(),
+        },
+        OwnershipOp::Drop("o".into()),
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::NormalPathLeak(vec!["j.a".into()]));
+}

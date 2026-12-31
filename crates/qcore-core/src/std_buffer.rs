@@ -1683,11 +1683,14 @@ pub fn custody_operations_with_gates(
                             self.composed.insert(binding.clone(), type_name.clone());
                         }
                     }
-                    // The partial move: a read of an owned field is the
-                    // `MoveOut`, and its binding is a custody name from here on.
-                    // Card `W48-QR-USABLE-RECORDS`: a read of a scalar field
-                    // — or a copy of a sub-record of scalars — of a composed
-                    // record asks that the record is live.
+                    // The partial move: a read of an owned leaf is `MoveOut`,
+                    // and its binding is a custody name from here on.
+                    // Card `W48-QR-NESTED-OWNED-SUBRECORD-MOVE`: a read of a
+                    // sub-record that owns is `MoveOutRecord`, re-keying every
+                    // owned leaf under `path` to `binding` and leaving holes in
+                    // `record`. Card `W48-QR-USABLE-RECORDS`: a read of a
+                    // scalar field — or a copy of a sub-record of scalars — of
+                    // a composed record asks that the record is live.
                     BufferEvent::Field {
                         binding,
                         record,
@@ -1699,9 +1702,20 @@ pub fn custody_operations_with_gates(
                                 to: binding.clone(),
                             });
                             self.moved_out.insert(binding.clone());
-                        } else if self.composed_field(record, path).is_some() {
-                            self.operations
-                                .push(OwnershipOp::AccessRecord(record.clone()));
+                        } else if let Some(field_type) = self.composed_field(record, path) {
+                            match field_type {
+                                FieldType::Record(inner) if self.owns(&inner) => {
+                                    self.operations.push(OwnershipOp::MoveOutRecord {
+                                        from: FieldPath::nested(record.clone(), path.clone()),
+                                        to: binding.clone(),
+                                    });
+                                    self.composed.insert(binding.clone(), inner);
+                                }
+                                _ => {
+                                    self.operations
+                                        .push(OwnershipOp::AccessRecord(record.clone()));
+                                }
+                            }
                         }
                     }
                     // Card `W48-QR-USABLE-RECORDS` & `W48-QR-RECORD-FIELD-WHOLE-WRITE`:
@@ -3535,23 +3549,38 @@ impl BufferEvaluation {
                         });
                         self.typed.insert(binding.clone(), (ty, read));
                     }
-                    // Card `W48-QR-USABLE-RECORDS`: a sub-record of scalars is
-                    // a plain value and is copied out; one with an owned field
-                    // below it would be a partial move of a whole aggregate,
-                    // which this revision does not spell — it is read field by
-                    // field instead.
+                    // Card `W48-QR-USABLE-RECORDS` &
+                    // `W48-QR-NESTED-OWNED-SUBRECORD-MOVE`: a sub-record of
+                    // scalars is a plain value and is copied out; one with an
+                    // owned field below it is moved out whole by
+                    // `OwnershipOp::MoveOutRecord`, transferring every owned
+                    // leaf under `path` to `binding` and marking the parent's
+                    // leaves `Moved` (holes). A move out of a hole is the IR's
+                    // use-after-move at `Q054`; the value half still binds the
+                    // name so that the one refusal is the custody one.
                     Some(FieldValue::Record(inner)) => {
-                        if self.owns(&inner.type_name) {
-                            step.errors.push(BufferError::Record {
-                                event: index,
-                                refusal: RecordRefusal::SubRecordOwns {
-                                    path: source_record::spell_path(record, path),
-                                    declared: inner.type_name.clone(),
-                                },
-                            });
-                            return step;
-                        }
                         let inner = inner.clone();
+                        if self.owns(&inner.type_name) {
+                            let mut moved_owned: BTreeMap<Vec<String>, OwnedField> =
+                                BTreeMap::new();
+                            if let Some(parent_owned) = self.owned_fields.get_mut(record) {
+                                for (leaf_path, owned) in parent_owned.iter_mut() {
+                                    if leaf_path.starts_with(path) && leaf_path.len() > path.len() {
+                                        let suffix = leaf_path[path.len()..].to_vec();
+                                        let moved_leaf = OwnedField {
+                                            extent: owned.extent,
+                                            contents: owned.contents.clone(),
+                                            state: OwnedFieldState::Live,
+                                        };
+                                        if owned.state == OwnedFieldState::Live {
+                                            owned.state = OwnedFieldState::Moved;
+                                        }
+                                        moved_owned.insert(suffix, moved_leaf);
+                                    }
+                                }
+                            }
+                            self.owned_fields.insert(binding.clone(), moved_owned);
+                        }
                         self.records.insert(binding.clone(), inner);
                     }
                     // Card `AGGREGATE-OWNED-FIELD`: the partial move. The
@@ -4593,18 +4622,35 @@ pub fn check_buffer_program_for_target(
     // (`OWNED-FIELD-LOOP-BODY`). A field read of an **outer** composed record
     // inside a body is refused for the same reason: the move would recur.
     {
-        let mut composed_outside: BTreeSet<&str> = BTreeSet::new();
+        let mut composed_outside: BTreeMap<&str, String> = BTreeMap::new();
         for event in &program.events {
             match event {
                 BufferEvent::Construct {
                     binding, type_name, ..
                 } if source_record::owns(&|name: &str| record_types.get(name), type_name) => {
-                    composed_outside.insert(binding.as_str());
+                    composed_outside.insert(binding.as_str(), type_name.clone());
                 }
-                BufferEvent::MoveBind { binding, source }
-                    if composed_outside.contains(source.as_str()) =>
-                {
-                    composed_outside.insert(binding.as_str());
+                BufferEvent::MoveBind { binding, source } => {
+                    if let Some(type_name) = composed_outside.get(source.as_str()).cloned() {
+                        composed_outside.insert(binding.as_str(), type_name);
+                    }
+                }
+                BufferEvent::Field {
+                    binding,
+                    record,
+                    path,
+                } => {
+                    if let Some(parent_type) = composed_outside.get(record.as_str()).cloned()
+                        && let Ok(FieldType::Record(inner)) = source_record::field_type_at(
+                            &|name: &str| record_types.get(name),
+                            record,
+                            &parent_type,
+                            path,
+                        )
+                        && source_record::owns(&|name: &str| record_types.get(name), &inner)
+                    {
+                        composed_outside.insert(binding.as_str(), inner);
+                    }
                 }
                 _ => {}
             }
@@ -4622,7 +4668,7 @@ pub fn check_buffer_program_for_target(
                         // and a scalar write keeps the reads' company.
                         | BufferEvent::FieldWrite { record, .. }
                         | BufferEvent::FieldMoveWrite { record, .. }
-                        if composed_outside.contains(record.as_str()))
+                        if composed_outside.contains_key(record.as_str()))
             });
             if offending {
                 return Err(vec![BufferError::Shape {

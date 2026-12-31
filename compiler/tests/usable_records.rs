@@ -308,14 +308,9 @@ fn the_nested_record_boundaries_refuse_by_name() {
     // Card `W48-QR-RECORD-FIELD-WHOLE-WRITE` discharged whole sub-record field
     // writes (`o.inner = k;` for scalar sub-records and `o.inner = move k;` for
     // owning sub-records); see `compiler/tests/record_field_whole_write.rs`.
-    refused_with(
-        compile(&buffer_program(
-            "type I { buf: bytes }\ntype O { inner: I }",
-            "    let b = bytes(2);\n    let i = I { buf: b };\n    let o = O { inner: i };\n    let j = o.inner;\n    drop o;\n",
-        )),
-        "Q051",
-        "W48-QR-NESTED-OWNED-SUBRECORD-MOVE",
-    );
+    // Card `W48-QR-NESTED-OWNED-SUBRECORD-MOVE` discharged whole owning
+    // sub-record move-outs (`let j = o.inner;`); see
+    // `compiler/tests/nested_owned_subrecord_move.rs`.
 }
 
 /// The owned-field window refusals cover a record that owns through a

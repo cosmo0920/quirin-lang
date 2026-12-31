@@ -1781,12 +1781,43 @@ fn emit_event_sequence(
                             buffer_name(binding)
                         );
                     }
-                    // Card `W48-QR-USABLE-RECORDS`: a sub-record of scalars is
-                    // copied out whole — one struct assignment. One holding an
-                    // owned buffer was refused by the checker.
+                    // Card `W48-QR-USABLE-RECORDS` &
+                    // `W48-QR-NESTED-OWNED-SUBRECORD-MOVE`: a sub-record of
+                    // scalars is copied out whole — one struct assignment. One
+                    // holding an owned buffer is moved out whole by the same C
+                    // struct value assignment, transferring every live owned
+                    // leaf under `path` (and its extent) from `record` to
+                    // `binding` so `record`'s drop skips the moved-out leaves
+                    // and `binding`'s drop frees them.
                     FieldType::Record(inner) => {
                         let emitted = record_binding_name(binding);
                         records.bound.insert(binding.clone(), inner.clone());
+                        if crate::source_record::owns(&|name: &str| records.types.get(name), &inner)
+                        {
+                            let mut moved_live: BTreeSet<Vec<String>> = BTreeSet::new();
+                            if let Some(parent_live) = records.live_fields.get_mut(record) {
+                                let moving: Vec<Vec<String>> = parent_live
+                                    .iter()
+                                    .filter(|leaf| {
+                                        leaf.starts_with(path) && leaf.len() > path.len()
+                                    })
+                                    .cloned()
+                                    .collect();
+                                for leaf in moving {
+                                    parent_live.remove(&leaf);
+                                    let suffix = leaf[path.len()..].to_vec();
+                                    if let Some(extent) =
+                                        records.field_extents.get(&(record.clone(), leaf)).copied()
+                                    {
+                                        records
+                                            .field_extents
+                                            .insert((binding.clone(), suffix.clone()), extent);
+                                    }
+                                    moved_live.insert(suffix);
+                                }
+                            }
+                            records.live_fields.insert(binding.clone(), moved_live);
+                        }
                         let _ = writeln!(
                             source,
                             "{indent}struct {} {emitted} = {member};",

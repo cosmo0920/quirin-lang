@@ -460,6 +460,22 @@ pub enum OwnershipOp {
         from: String,
         into: FieldPath,
     },
+    /// **The sub-record partial-move rule** (card
+    /// `W48-QR-NESTED-OWNED-SUBRECORD-MOVE`): move a sub-record at `from` out
+    /// of a live aggregate into a fresh aggregate binding `to`. Every owned
+    /// leaf under `from` must currently be live (`Owned`) and unborrowed (if
+    /// any leaf under `from` is `Moved` or `Dropped`, refuses fail-closed with
+    /// `UseAfterMove` / `UseAfterDrop`; if borrowed, `MoveWhileBorrowed`).
+    /// On success, every leaf `from.<suffix>` is re-keyed in the ledger to
+    /// `to.<suffix>`, `from.<suffix>` becomes [`Binding::Moved`] (a hole the
+    /// parent's whole-record `Drop` tolerates and a later access or move
+    /// refuses), `to` becomes [`Binding::Aggregate`] with those stripped leaf
+    /// paths, and the parent aggregate stays live with its remaining leaves
+    /// untouched. Every precondition is checked before any mutation.
+    MoveOutRecord {
+        from: FieldPath,
+        to: String,
+    },
     /// **The lexical-scope rule** (card `LOOP-SUMMARY-IN-ARM`). Run the body,
     /// then forget the names it bound. Each must have been released or moved:
     /// one that still holds a resource is refused
@@ -633,6 +649,7 @@ impl OwnershipState {
             OwnershipOp::AccessRecord(base) => self.access_record(base),
             OwnershipOp::MoveRecord { from, to } => self.move_record(from, to),
             OwnershipOp::RefillRecord { from, into } => self.refill_record(from, into),
+            OwnershipOp::MoveOutRecord { from, to } => self.move_out_record(from, to),
             OwnershipOp::Scope(body) => self.scope(body),
         }
     }
@@ -991,6 +1008,76 @@ impl OwnershipState {
             self.bindings.insert(dest_place, Binding::Owned(resource));
         }
         self.bindings.insert(Place::name(from), Binding::Moved);
+        Ok(())
+    }
+
+    /// **The sub-record partial-move rule** (card
+    /// `W48-QR-NESTED-OWNED-SUBRECORD-MOVE`): see
+    /// [`OwnershipOp::MoveOutRecord`]. Every precondition is checked before any
+    /// binding moves, so a refused move changes nothing.
+    fn move_out_record(&mut self, from: &FieldPath, to: &str) -> Result<(), OwnershipError> {
+        let dest = Place::name(to);
+        if self.bindings.contains_key(&dest) {
+            return Err(OwnershipError::BindingAlreadyExists(to.into()));
+        }
+        let parent_leaves = match self.binding(&Place::name(&from.base))? {
+            Binding::Aggregate { fields } => fields.clone(),
+            Binding::Moved => return Err(OwnershipError::UseAfterMove(from.base.clone())),
+            Binding::Dropped => return Err(OwnershipError::UseAfterDrop(from.base.clone())),
+            Binding::Borrowed { .. } => {
+                return Err(OwnershipError::MoveOfBorrow(from.base.clone()));
+            }
+            Binding::Owned(_) => return Err(OwnershipError::NotAnAggregate(from.base.clone())),
+        };
+        let sub_leaves: Vec<&Vec<String>> = parent_leaves
+            .iter()
+            .filter(|leaf| leaf.starts_with(&from.fields) && leaf.len() > from.fields.len())
+            .collect();
+        if sub_leaves.is_empty() {
+            return Err(OwnershipError::UnknownBinding(from.spelling()));
+        }
+        // Check every owned leaf under `from` is currently live (`Owned`) and
+        // unborrowed before mutating any binding or ledger entry.
+        let mut transfers: Vec<(Vec<String>, Place, Place, ResourceId)> =
+            Vec::with_capacity(sub_leaves.len());
+        for leaf in &sub_leaves {
+            let suffix = leaf[from.fields.len()..].to_vec();
+            let source_place = Place::Field(FieldPath::nested(from.base.clone(), (*leaf).clone()));
+            let dest_place = Place::Field(FieldPath::nested(to.to_owned(), suffix.clone()));
+            match self.bindings.get(&source_place) {
+                Some(Binding::Owned(resource)) => {
+                    if self.has_any_borrow(*resource) {
+                        return Err(OwnershipError::MoveWhileBorrowed(source_place.spelling()));
+                    }
+                    transfers.push((suffix, source_place, dest_place, *resource));
+                }
+                Some(Binding::Moved) => {
+                    return Err(OwnershipError::UseAfterMove(source_place.spelling()));
+                }
+                Some(Binding::Dropped) => {
+                    return Err(OwnershipError::UseAfterDrop(source_place.spelling()));
+                }
+                _ => return Err(OwnershipError::LedgerInvariantViolation),
+            }
+        }
+        // All preconditions satisfied; perform atomic transfer.
+        let mut dest_leaves = Vec::with_capacity(transfers.len());
+        for (suffix, source_place, dest_place, resource) in transfers {
+            let entry = self
+                .ledger
+                .get_mut(&resource)
+                .ok_or(OwnershipError::LedgerInvariantViolation)?;
+            entry.owner = dest_place.clone();
+            self.bindings.insert(source_place, Binding::Moved);
+            self.bindings.insert(dest_place, Binding::Owned(resource));
+            dest_leaves.push(suffix);
+        }
+        self.bindings.insert(
+            dest,
+            Binding::Aggregate {
+                fields: dest_leaves,
+            },
+        );
         Ok(())
     }
 
