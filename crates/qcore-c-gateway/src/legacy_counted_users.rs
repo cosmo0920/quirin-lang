@@ -1231,9 +1231,7 @@ fn extract_pointee_record_from_declarator(
         .filter(|text| !RECORD_QUALIFIERS.contains(text))
         .collect::<Vec<_>>();
     match before_star.as_slice() {
-        [kind @ ("struct" | "union"), tag] if is_identifier(tag) => {
-            Some(format!("{kind} {tag}"))
-        }
+        [kind @ ("struct" | "union"), tag] if is_identifier(tag) => Some(format!("{kind} {tag}")),
         [alias] if is_identifier(alias) => typedefs.get(*alias).and_then(Clone::clone),
         _ => None,
     }
@@ -1257,9 +1255,7 @@ fn parse_pointee_record_from_clang_type(ty: &str) -> Option<String> {
         .filter(|word| !RECORD_QUALIFIERS.contains(word))
         .collect::<Vec<_>>();
     match words.as_slice() {
-        [kind @ ("struct" | "union"), tag] if is_identifier(tag) => {
-            Some(format!("{kind} {tag}"))
-        }
+        [kind @ ("struct" | "union"), tag] if is_identifier(tag) => Some(format!("{kind} {tag}")),
         _ => None,
     }
 }
@@ -1356,10 +1352,7 @@ fn declared_parameter_record_type(
             };
             after = attr_close + 1;
         }
-        if !matches!(
-            tokens.get(after).map(|t| t.text.as_str()),
-            Some(";" | "{")
-        ) {
+        if !matches!(tokens.get(after).map(|t| t.text.as_str()), Some(";" | "{")) {
             continue;
         }
         let param_texts = tokens[index + 2..close]
@@ -1427,11 +1420,7 @@ fn collect_ast_record_types(
             .as_str()
             .or_else(|| node["type"]["qualType"].as_str());
         let parsed = ty.and_then(parse_pointee_record_from_clang_type);
-        if parsed.is_some()
-            && by_name
-                .get(name)
-                .is_none_or(std::option::Option::is_none)
-        {
+        if parsed.is_some() && by_name.get(name).is_none_or(std::option::Option::is_none) {
             by_name.insert(name.to_owned(), parsed);
         }
     } else if kind == "VarDecl"
@@ -1760,22 +1749,24 @@ impl Walker<'_> {
             // as it found them is summarized by the identity on the counts,
             // forgetting the values of the names it spells; any other loop is
             // refused with the pre-existing wording, never assumed.
-            Stmt::Loop(range) => match loops::neutral_loop(self.unit, self.base_types, self.texts, *range) {
-                Ok(names) => states
-                    .into_iter()
-                    .map(|mut state| {
-                        for name in &names {
-                            state.values.remove(name);
-                        }
-                        state
-                    })
-                    .collect(),
-                Err(_) => {
-                    *abandoned =
-                        Some("the body contains a loop, which this pass does not model".into());
-                    Vec::new()
+            Stmt::Loop(range) => {
+                match loops::neutral_loop(self.unit, self.base_types, self.texts, *range) {
+                    Ok(names) => states
+                        .into_iter()
+                        .map(|mut state| {
+                            for name in &names {
+                                state.values.remove(name);
+                            }
+                            state
+                        })
+                        .collect(),
+                    Err(_) => {
+                        *abandoned =
+                            Some("the body contains a loop, which this pass does not model".into());
+                        Vec::new()
+                    }
                 }
-            },
+            }
             Stmt::Expression(range) => states
                 .into_iter()
                 .flat_map(|state| {
@@ -1808,7 +1799,8 @@ impl Walker<'_> {
                 let zero_checked = open_coded_zero_checks(cond_texts, &self.unit.counters)
                     .into_iter()
                     .filter(|(formal, counter)| {
-                        self.unit.match_counter_record(self.base_types, counter, Some(formal))
+                        self.unit
+                            .match_counter_record(self.base_types, counter, Some(formal))
                             == CounterRecordMatch::Matched
                     })
                     .collect::<Vec<_>>();

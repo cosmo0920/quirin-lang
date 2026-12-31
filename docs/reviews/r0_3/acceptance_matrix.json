@@ -110,11 +110,11 @@
    },
    "corpus.contract_clause_pin": {
     "owner": "derived",
-    "source": "docs/reports/remaining-b00/ledger.json"
+    "source": "providers/*/contract-inventory.lock through scripts/contract_corpus.py"
    },
    "corpus.contract_modules_per_directory": {
     "owner": "derived",
-    "source": "docs/reports/remaining-b00/ledger.json"
+    "source": "contract/corpus.json canonical roots on disk through scripts/contract_corpus.py"
    },
    "corpus.libevent_submodule_pin": {
     "owner": "derived",
@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 983
+  "named_followups": 976
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -202,6 +202,7 @@
    "ct_inventory": "docs/reevaluation/ct_manifest.json",
    "checkpoint_and_corpus_reconciliation": "docs/reports/remaining-b00/ledger.json",
    "contract_corpus": "contract/corpus.json canonical roots on disk",
+   "contract_inventory_locks": "providers/*/contract-inventory.lock (via providers/contract-load-path.json)",
    "workspace_membership": "Cargo.toml, providers/Cargo.toml",
    "schema_version": "crates/qcore-schemas/Cargo.toml",
    "provider_package_versions": "providers/*/provider-template.json",
@@ -6774,25 +6775,30 @@
   ]
  },
  "corpus": {
-  "contract_modules": 618,
+  "contract_modules": 621,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
-   "const": "EXPECTED_CONTRACTS",
-   "extern_function_entries": 100,
-   "files_carrying_extern_contracts": 32,
-   "total_pinned_clauses": 519,
-   "note": "the pin test walks all 59 modules and requires every ExternFunction declaration to carry a contract; the 27 modules absent from the table declare no extern functions, so this is not a coverage gap"
+   "source": "providers/*/contract-inventory.lock (schema 2, checked by compiler/tests/qcore_contract_corpus.rs)",
+   "lock_schema_version": 2,
+   "locked_crates": 10,
+   "locked_modules": 621,
+   "files_carrying_extern_contracts": 621,
+   "extern_function_entries": 5581,
+   "total_pinned_clauses": 29458,
+   "note": "derived live from 10 provider contract-inventory.lock files covering all 621 canonical contract modules; 621 modules declare extern functions (5581 entries, 29458 pinned clauses) and 0 modules declare no extern functions"
   },
   "contract_modules_per_directory": {
-   "cfl": 2,
-   "chunkio": 40,
-   "cmetrics": 1,
-   "fluent_bit": 3,
-   "language": 1,
-   "libc": 1,
-   "library": 2,
-   "librdkafka": 4,
-   "monkey": 5
+   "cfl": 23,
+   "chunkio": 59,
+   "fluent_bit": 439,
+   "fluent_otel_proto": 3,
+   "language": 2,
+   "libc": 27,
+   "library": 3,
+   "librdkafka": 19,
+   "monkey": 41,
+   "mpack": 2,
+   "msgpack": 3
   },
   "libevent_submodule_pin": "d82464a277d0f42703702c4dfd9af6af38595a83",
   "cycle19_raw_units": {
@@ -6995,7 +7001,7 @@
   }
  },
  "workspace": {
-  "cargo_workspace_members": 25,
+  "cargo_workspace_members": 26,
   "cargo_workspace_member_paths": [
    "compiler",
    "crates/gateway-rules/rule-32a-caller-frame-hold",
@@ -7014,6 +7020,7 @@
    "crates/qcore-gateway-rule-api",
    "crates/qcore-schemas",
    "crates/qcore-verification",
+   "crates/qcore-verification-fixtures",
    "crates/qcore-verifier-host",
    "crates/qcorec",
    "crates/quirin-audit-plugin",
@@ -7040,6 +7047,7 @@
    "crates/qcore-gateway-rule-api",
    "crates/qcore-schemas",
    "crates/qcore-verification",
+   "crates/qcore-verification-fixtures",
    "crates/qcore-verifier-host",
    "crates/qcorec",
    "crates/quirin-audit-plugin",
@@ -7049,7 +7057,7 @@
    "crates/quirin-audit-plugin-openssl",
    "crates/quirin-source-analysis"
   ],
-  "provider_workspace_members": 57,
+  "provider_workspace_members": 60,
   "provider_workspace_member_paths": [
    "conformance",
    "qcore-provider-chunkio",
@@ -7072,8 +7080,11 @@
    "quirin-parallel-provider-flb-libco",
    "quirin-parallel-provider-fluent-bit",
    "quirin-parallel-provider-libc",
+   "quirin-parallel-provider-luajit",
    "quirin-parallel-provider-nghttp2",
    "quirin-parallel-provider-plugin",
+   "quirin-parallel-provider-sqlite",
+   "quirin-parallel-provider-wamr",
    "quirin-parallel-provider-windows",
    "quirin-parallel-provider-zstd",
    "quirin-plugin-runtime",
@@ -7116,7 +7127,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 826,
+  "lean_audits": 850,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7172,6 +7183,7 @@
    "AuditCallArgumentAccess.lean",
    "AuditCallExits.lean",
    "AuditCallFreeConditionReads.lean",
+   "AuditCallInSubscriptIndex.lean",
    "AuditCallInstantiation.lean",
    "AuditCallNotDeclarator.lean",
    "AuditCallResultUnionPath.lean",
@@ -7189,6 +7201,7 @@
    "AuditCallbackSuppliedNull.lean",
    "AuditCallbackTableMemberPathStates.lean",
    "AuditCallbackTaskHandoff.lean",
+   "AuditCalledFunctionPointerFormal.lean",
    "AuditCalleeSummaryScope.lean",
    "AuditCallerFrameHoldSwitch.lean",
    "AuditCandidateComposition.lean",
@@ -7209,6 +7222,7 @@
    "AuditCellResultSet.lean",
    "AuditCertificateScope.lean",
    "AuditCflAtomicEffects.lean",
+   "AuditChainNestedAggregate.lean",
    "AuditChainedAccess.lean",
    "AuditChainedAssignment.lean",
    "AuditChainedTailActual.lean",
@@ -7260,6 +7274,7 @@
    "AuditContractUnion.lean",
    "AuditContractViewProjection.lean",
    "AuditCopyBindSocketShape.lean",
+   "AuditCorpusModuleTally.lean",
    "AuditCorrelatedGuard.lean",
    "AuditCountedLoopFirstIteration.lean",
    "AuditCountedLoopMeasure.lean",
@@ -7305,6 +7320,7 @@
    "AuditCtMutexGuardProofs.lean",
    "AuditCtReasons.lean",
    "AuditCtTaskRefusals.lean",
+   "AuditCtypeTableRead.lean",
    "AuditCustodyFreeCopy.lean",
    "AuditCustodyTrait.lean",
    "AuditCycle10.lean",
@@ -7374,6 +7390,7 @@
    "AuditEpochSourceLowering.lean",
    "AuditErrnoWriteSet.lean",
    "AuditErrorPayload.lean",
+   "AuditEscapedBoundPremise.lean",
    "AuditEventCompositionContext.lean",
    "AuditEventLoopConcurrency.lean",
    "AuditEventPayloadBoundary.lean",
@@ -7382,6 +7399,7 @@
    "AuditExecutionCoverage.lean",
    "AuditExitClassLinkPrecondition.lean",
    "AuditExternCall.lean",
+   "AuditExternRouteReviewCategory.lean",
    "AuditFfiStructImport.lean",
    "AuditFieldInvarianceAcrossCall.lean",
    "AuditFieldLinkJoin.lean",
@@ -7391,6 +7409,7 @@
    "AuditFloatTypes.lean",
    "AuditForgetMarkedUse.lean",
    "AuditForgetPublishedJoin.lean",
+   "AuditFormalArrayElementRelease.lean",
    "AuditFormalBindingEnvironments.lean",
    "AuditFormalCallbackRegistryDelegation.lean",
    "AuditFragmentLinkStanding.lean",
@@ -7416,6 +7435,7 @@
    "AuditGuardedSourceAdoption.lean",
    "AuditHandOffDirect.lean",
    "AuditHandOffStoredReturnObjectType.lean",
+   "AuditHeldUnitReasonCode.lean",
    "AuditHelperAdoption.lean",
    "AuditHolderFrameIdentity.lean",
    "AuditHttpComputedLength.lean",
@@ -7456,6 +7476,7 @@
    "AuditLibcReadingSiteEvidence.lean",
    "AuditLibcurlContractPlugin.lean",
    "AuditLibraryVersionRange.lean",
+   "AuditLifecyclePathFeasibility.lean",
    "AuditLifetimeCorrespondence.lean",
    "AuditListIteration.lean",
    "AuditListLengthBound.lean",
@@ -7482,6 +7503,9 @@
    "AuditLoopSwitchCallEvaluation.lean",
    "AuditLoopWindows.lean",
    "AuditMayAlias.lean",
+   "AuditMeasureChainCheckpoints.lean",
+   "AuditMeasureChainReverse.lean",
+   "AuditMeasureComposeCurrentDigests.lean",
    "AuditMeasureConnect.lean",
    "AuditMemBufLimitBound.lean",
    "AuditMemberAddress.lean",
@@ -7607,6 +7631,7 @@
    "AuditOuterContract.lean",
    "AuditOuterListCandidates.lean",
    "AuditOutlivingStoreRefusal.lean",
+   "AuditOwnArrayElementPlace.lean",
    "AuditOwnedFieldCopyReach.lean",
    "AuditOwnedNullableNullConstant.lean",
    "AuditOwnedOutFormalDelivery.lean",
@@ -7620,6 +7645,7 @@
    "AuditParenthesisedMemberOperand.lean",
    "AuditParenthesisedWriteReaders.lean",
    "AuditPassCorrelatedLoop.lean",
+   "AuditPinMismatchRowReason.lean",
    "AuditPinnedConfigurationSelection.lean",
    "AuditPipeDesugaring.lean",
    "AuditPlatformSymbolAlias.lean",
@@ -7639,6 +7665,7 @@
    "AuditPointerStoreSelfOrNeutral.lean",
    "AuditPointerTypedefFormal.lean",
    "AuditPointerTypedefMember.lean",
+   "AuditPredefinedValueComparisons.lean",
    "AuditPremiseFlow.lean",
    "AuditPremiseFlowConsumer.lean",
    "AuditPremiseFormula.lean",
@@ -7684,6 +7711,7 @@
    "AuditReclamation.lean",
    "AuditRecordAccessObligation.lean",
    "AuditRecordObjectPlace.lean",
+   "AuditRecordValueNullMemberDeref.lean",
    "AuditReferenceBodyValidation.lean",
    "AuditReferenceCount.lean",
    "AuditReferenceResult.lean",
@@ -7733,6 +7761,7 @@
    "AuditReturnCallCustody.lean",
    "AuditReturnCastView.lean",
    "AuditReturnCodeHandOff.lean",
+   "AuditReturnCompoundCall.lean",
    "AuditReturnCorrectness.lean",
    "AuditReturnCorrelatedWrite.lean",
    "AuditReturnCorrelatedWriteBodyCheck.lean",
@@ -7756,8 +7785,10 @@
    "AuditReturnRefusedCallLowering.lean",
    "AuditReturnStrictMemberNull.lean",
    "AuditReturnTernary.lean",
+   "AuditReviewHoldCrossUnitRefutation.lean",
    "AuditReviewHoldStanding.lean",
    "AuditRkLogCallerFrame.lean",
+   "AuditRkMockNestedReturnMemberActual.lean",
    "AuditRouteSelection.lean",
    "AuditRuntimeImports.lean",
    "AuditScalarAccessorCondition.lean",
@@ -7794,6 +7825,7 @@
    "AuditSchedulerLifetime.lean",
    "AuditSettledLeakJoined.lean",
    "AuditSettledLeakLeafless.lean",
+   "AuditShiftMeasure.lean",
    "AuditSiblingBorrowedCalls.lean",
    "AuditSimdVectorValue.lean",
    "AuditSingleEmissionRoute.lean",
@@ -7879,6 +7911,7 @@
    "AuditTimeoutTeardown.lean",
    "AuditTokenRouteIfChain.lean",
    "AuditTokenStepAdjacency.lean",
+   "AuditTopLevelAssignmentScan.lean",
    "AuditTrackedSelfInit.lean",
    "AuditTrackedSelfInitDisjointFrame.lean",
    "AuditTransferability.lean",
@@ -7904,6 +7937,7 @@
    "AuditTypedefAggregateBase.lean",
    "AuditTypedefAliasActual.lean",
    "AuditTypedefAliasMemberAddress.lean",
+   "AuditTypedefChainRoot.lean",
    "AuditTypedefProjection.lean",
    "AuditTypedefScalarElement.lean",
    "AuditUncastLaterLowerings.lean",
@@ -7916,6 +7950,7 @@
    "AuditUninitStoreThroughAddress.lean",
    "AuditUnionArmLayout.lean",
    "AuditUnionBitfieldPlace.lean",
+   "AuditUnionMemberAddressActual.lean",
    "AuditUnparenthesisedLogicalAndSeed.lean",
    "AuditUnsanctionedStoreSink.lean",
    "AuditUntrackedMemberStore.lean",
@@ -8055,12 +8090,6 @@
    "title": "Hash-table contract residuals",
    "why": "the borrowed-mode contract with the machine-parsed literal-argument premise landed (corpus 60→61; the size-0 boundary enforced by a total-or-reject directive in retained text — the deliberate HASH-CONTRACTS-CLAUSE deviation pending a vocabulary clause). Rows 5–8 decide on the fixture tree but not yet in production (the neighboring flb_routes_mask_set_by_tag is uncontracted). B09B10's VALUE-DEPENDENT note corrected by reading the upstream body: the table frees only its own allocation; retention, not custody, is the arm-dependent fact and stays unmodeled (O00 B03/R13).",
    "source": "docs/reports/remaining-hash-contracts/README.md"
-  },
-  {
-   "id": "D02-BUCKETS-STALE",
-   "title": "Bucket tally and the CT reasons map both closed; the acceptance record's pair is the residual",
-   "why": "HYGIENE-16 measured this finding ALREADY REPAIRED at 8069a99: HYGIENE-14 made the counted set the manifest's own mapping_status and added the sum-refusal in both derivations, and CT-LABELS made the label derived, so the committed acceptance record is a fixed point of its own writer (--write leaves it byte-identical). The direction a tree-reading test cannot show is now covered: the literal sum-22 shape is re-inflated into a scratch record and refused by field name. Extending the same check to the companion newly_decidable_not_mapped_reasons map, in both derivations, immediately found one live staleness — the matrix still explained why CT39 was unmapped, four waves after wave 8 mapped it — which is dropped. Residual D02-GEN-CTREASONS: build_matrix.py owns ct_conformance wholly and drops that map on every regeneration, so it is re-added by hand and no derivation reads it; making it structural means either a field-level owner (moving the pinned DERIVED/MIXED contract) or deriving a map that is not derivable. The acceptance record's copy IS now checked in both derivations, which is where staleness can reach a published number. 14 audited theorems (QCore.BucketTally). GEN-CTREASONS CLOSED the residual in wave 17, correcting HYGIENE-16's own premise: the map IS derivable — it is the companion prose of a list the generator already derives (card T00's frozen newly-decidable judgment filtered by the manifest's own unmapped set), so its keys are now that list's ids by construction and each value carries the case's resolved label, reason and deciding record. Keying it to the list makes both staleness classes structurally impossible rather than guarded, and the second was found by doing it: beside HYGIENE-16's CT39 row the committed map carried a CT11 row explaining a case its own published list does not name, invisible to the wave-16 carry guard. Both refusal directions land in `ct_stage_summary.py --check`; the committed matrix is a fixed point of its own generator, scoped to the one derived key so a CT lane's commit is not what fails; and `readd_ct_reasons.py` retires itself loudly through its own tripwire, asserted by name, with its archived bytes untouched. 15 audited theorems (QCore.CtReasons), built on QCore.BucketTally. Successor D02-CTREASONS-ACCEPTANCE: `docs/reviews/r0_3/acceptance.json`'s hand-kept `newly_decidable_not_mapped` reads [CT11, CT24, CT47] while the matrix derives [CT24, CT47] from T00's frozen judgment — the two records have disagreed for several waves, and deriving the acceptance record's pair the same way would settle it, but whether CT11 belongs in a decidable-now list is ANALYSIS (card T05's own record says mapping it would answer a different question), so it is recorded and deliberately not decided. Second successor D02-B00-LEDGER-SNAPSHOT, recorded by the wave-17 consolidation: `corpus.contract_modules` derives from disk (69) while `corpus.contract_modules_per_directory` and `corpus.contract_clause_pin` derive verbatim from card B00's FROZEN ledger and still describe the 59-module checkpoint. That is constraint 21 working as designed — the archive is not edited — but the matrix publishes a snapshot beside a live count with nothing saying so. AMENDED (FT-1, base d861b75a6): CT is now 50/50 mapped (docs/reevaluation/ct_manifest.json), so D02-CTREASONS-ACCEPTANCE is moot; D02-B00-LEDGER-SNAPSHOT remains open with corpus.contract_modules at 247 beside B00's frozen 59-module contract_modules_per_directory and contract_clause_pin (docs/agents/evidence.md constraint 25).",
-   "source": "docs/reports/archive/early-waves/wave16-hygiene/README.md, docs/reports/archive/early-waves/remaining-hygiene-14/README.md, docs/reports/wave17-gen-ctreasons/README.md, docs/reports/ft-1-followup-triage/README.md"
   },
   {
    "id": "PROD-CONTRACTS-O",
@@ -9682,13 +9711,6 @@
    "recorded_by": "W43-DESCRIPTOR-NATIVE-CHECK"
   },
   {
-   "id": "W44-CHAIN-NESTED-AGGREGATE",
-   "title": "A member chain through a nested aggregate sub-object stays refused: 1,287 leaves on 517 Unknown functions, 35 sole-blocked",
-   "why": "Card W44-INDIRECT-CHAIN-ACCESS admits a chain only through links declared exactly `struct POINTEE *`. A `.` after the first selection selects an embedded record sub-object (`a->b.c`, `s.a.b`, `a->b.c->d`). The declaration reader records no tag for a record-valued member, so the chain reader refuses it (`dot-link`). Measured at the AFTER census (residuals.txt, chain-census-after.txt): 1,287 leaves (776 statement, 511 condition) in 517 Unknown functions, 35 sole-blocked. This is the largest real residual of the family. DISCHARGE: a card that types record-valued members (a complete, unambiguous, non-union `struct T m;`) in the declaration reader and admits a `.` selection of one as a same-object step between links (no dereference, so no new obligation). It needs Lean parity with QCore.IndirectChainAccess and a measured re-pin. AMENDED (W46-ACCESS-PATH-CENSUS): re-measured on the w46-external-callee-contracts baseline by its registering script, run unchanged over this card's census run (classes.json): 1,442 leaves / 548 / 33; Clang's typed AST of the analysed text types every step, and splits its IND/COND/RET leaves 455 P2 / 450 P3 expressible / 489 refused (union 424, pointer-valued store 111); 48 outside. AMENDED (CG10-COMMON-TYPED-PLACE): the Clang-typed fallback (rule 10t) now admits a `.` selection of an embedded record as a same-object step after the root and after the direct member link on a tracked root (R->in.x, R->F->in.x), with the chain obligations (QCore.TypedPlace, over QCore.IndirectChainAccess); on a never-bound root W46 already did. The lexical chain reader is unchanged, so the class's own census still names these shapes. Not re-measured under its registering script (chain_census.py needs the census streams of the retired compiler-example runner); the corpus effect is in the CG10 report (1,314 M01 leaves gone, almost all to an unknown_alias on a bound, untracked root). AMENDED (ACCESS-PATH-RESIDUAL-CENSUS, frozen incomplete; fluent-bit-system route only, base 6912ac342, 128/0/316/4; Clang typed AST of each unit's build command under the corrected declarator and condition classifiers; leaves / Unknown functions / sole-blocked): 62 / 24 / 4 dot-link leaves; deliberate 14 (pointer stores 10, casts 4); shape-admitted 48 (pointer actuals 20, null-store owner premise 14, call plus actual 8, flow 2, pointer value read 2, call 2); none outside rule 10t's reach on its own. The opt-in current route is not yet measured.",
-   "source": "docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md, docs/reports/access-path-residual-census/README.md",
-   "recorded_by": "W44-INDIRECT-CHAIN-ACCESS"
-  },
-  {
    "id": "W44-CHAIN-UNDECLARED-ROOT",
    "title": "A member chain whose root the function does not declare stays refused: 396 leaves on 122 Unknown functions, 4 sole-blocked",
    "why": "The chain reader types the root from the function's own declaration reader. A root that is a file-scope object, or any name in a function whose declarations the reader refused, has no declared type (`root-undeclared`). Measured at the AFTER census: 396 leaves (272 statement, 124 condition) in 122 Unknown functions, 4 sole-blocked. DISCHARGE: a card that types file-scope record pointers and objects the body does not shadow (with the publication premise of CTWIN-PUBLISH, since such an object outlives the call), or that narrows the unreadable-declaration refusal, measured. AMENDED (W46-ACCESS-PATH-CENSUS): re-measured on the w46-external-callee-contracts baseline by its registering script, run unchanged over this card's census run (classes.json): 222 leaves / 63 / 4; Clang's typed AST of the analysed text types every step, and splits its IND/COND/RET leaves 85 P2 / 79 P3 expressible / 51 refused (union 36, pointer-valued store 18); 7 outside.",
@@ -10804,13 +10826,6 @@
    "recorded_by": "W47-TAIL-PAUSE-BINDINGS"
   },
   {
-   "id": "W47-COUNTED-USER-MEMBER-NAME-MATCH",
-   "title": "Rule 10e's counter match is by member spelling, so a non-task `users` field reads as a counted user",
-   "why": "The tail-pause slice at 90978ac6 has one provisional Unsafe unit, plugins/in_tail/tail_file_budget.c, from one function, flb_tail_file_budget_destroy: counted_user `a user of budget dropped without a release check`. Classified by reading as an artifact: the function decrements budget->users and frees the budget when it reaches zero, both under budget_lock (tail_file_budget.c:129-135); legacy_counted_users.rs::counter_write matches any `B->users` by member name against the counter task_users.qv declares for flb_task, and an inline zero test followed by a release is not a declared release_check. Not an upstream defect claim. Size: 1 function, 1 unit, 1 counted_user leaf in the tail-pause slice; whether any corpus or system-slice counted_user leaf (system slice: 4) matches a non-task `users` member was not measured by this card. DISCHARGE: the counter is keyed by record type as well as member (or the pass refuses to Unknown on a record type the declaration does not name), with the Lean model QCore.CountedUsers updated, and a measured re-pin showing this leaf withdrawn to Unknown.",
-   "source": "docs/reports/archive/waves-40-47/w47-tail-pause-bindings/README.md",
-   "recorded_by": "W47-TAIL-PAUSE-BINDINGS"
-  },
-  {
    "id": "W47-TAIL-PAUSE-TEST-UNIT",
    "title": "tests/runtime/in_tail.c is outside the recorded audit route",
    "why": "The recorded prepare route configures FLB_DEV, which enables FLB_TESTS_INTERNAL but not FLB_TESTS_RUNTIME, so the compile database holds no record for tests/runtime/in_tail.c; a control selection including it gives one Unknown unit with reason environment-unavailable (artifacts/control-test-unit.json). The fluent_bit library profile also does not model the acutest harness. The sketch's C4/C5 bindings and negative cases NC2, NC4, NC5, NC8 and NC9 live in that file. DISCHARGE: a prepare variant that records FLB_TESTS_RUNTIME (a new, separately pinned build route) and a test-harness profile, or a recorded decision that test harnesses stay outside audit scope with the C4/C5 bindings carried by W47-CONDVAR-JOIN-PUBLICATION's own fixtures.",
@@ -10927,26 +10942,11 @@
    "recorded_by": "W47-LOOP-OWNER-INSTANCE-FLOW"
   },
   {
-   "id": "W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION",
-   "title": "Decide a held declaration against the other units' bodies before a row stays Pending",
-   "why": "W45-REVIEW-HOLD-PREEMPTS-STATEMENT-REFUSAL (gateway rule 10i as amended) keeps a row Pending only when its function carries no other reason in a second analysis of the same unit with every declaration held for a human act in force as written. That second analysis settles the unit's own refutations (checked_spec::settle, rule 10g in the defining unit), but the audit's cross-unit refutation table (rule 10g's first phase) is folded from the held rows only: a held declaration whose body another unit defines, and which that body would refute once accepted, is not in the table, so a caller in a third unit can stay Pending where the accepted declaration would be withdrawn (Unknown). Size: 0 Pending rows on the corpus, system and tail-pause slice at main fefb9199 (no review-held declaration; every pin in force); with W47-LOOP-OWNER-INSTANCE-FLOW's input_instance.qv the held flb_create, flb_input, flb_input_new and flb_service_set have bodies in src/flb_lib.c and src/flb_input.c, analysed units of the slice. DISCHARGE: a first-phase refutation table computed from the second analyses as well (or the held declarations' bodies decided against them in the table), with the table's digest in the run identity; measured on the three routes.",
-   "source": "docs/reports/archive/waves-40-47/w45-review-hold-preempts-statement-refusal/README.md",
-   "recorded_by": "W45-REVIEW-HOLD-PREEMPTS-STATEMENT-REFUSAL"
-  },
-  {
    "id": "W47-FB-PIN-EXPORT-IDENTITIES",
    "title": "51 older Fluent Bit contract declarations carry no reviewed identity at the fluent-bit-dev 90978ac6 export",
    "why": "Measured at the wave-47 in_tail resolution integration (docs/reports/archive/waves-40-47/w47-loop-owner-instance-flow/integration/): whole-crate `quirin-audit pin --check` for quirin-provider-fluent-bit exits 1 at the 90978ac6 export (13 recorded, 51 in force only through their 046accf6/66910c10 reviewed identities, 0 not in force, 0 stale) and 0 at 046accf6 and 66910c10. The condition predates the in_tail cards (main had the same 51). The tail-pause slice therefore relies on older identities for those 51 declarations. DISCHARGE: review each of the 51 bodies at the export and record its identity with `quirin-audit pin` (or record why a body differs), then `pin --check` exits 0 at all three trees. Wording updated (FT-2 triage): providers/quirin-provider-fluent-bit/contracts.lock currently records 0 identities at the 90978ac6 export (the earlier 13 were dropped/voided in later lock updates such as R131-INSTANCE-CONSTRUCTORS); reviewing/pinning the export identities or retiring the export pin remains open.",
    "source": "docs/reports/archive/waves-40-47/w47-loop-owner-instance-flow/integration/integration-confirmation.md, docs/reports/ft-2-followup-triage/README.md",
    "recorded_by": "INTEGRATOR (wave-47 in_tail resolution integration)"
-  },
-  {
-   "id": "W47-LIFECYCLE-PATH-FEASIBILITY",
-   "title": "Lifecycle states on paths past a helper's null return are undetermined",
-   "why": "W47-FLB-LIB-LIFECYCLE derives each declared lifecycle call's context state per path. The path reader follows both arms of a test it cannot decide, so after test_tail_ctx_create returned NULL (having destroyed ctx->flb at tests/runtime/in_tail.c:245 or :262, or before creating it) the root continues past its `if (!TEST_CHECK(ctx != NULL))` guard on paths that cannot run: there the key's history has no creation or ends in a destroy, and the call's state is undetermined (never a violation). Measured: 37 undetermined call sites at 90978ac6, 35 at 90978ac6~1; every one of the 46 roots conforms where derived and none is derived fully conforming, the fixed pause test included (its start, stop and destroy are undetermined on those paths only). A first reading that treated those histories as violations moved 90 releases; the undetermined reading moves none. DISCHARGE: track a helper's null return (`return NULL`) into the caller's test so those arms are pruned, measured on the census (the release readings must be re-attributed). AMENDED (W47-FLB-LIB-STRICT-PAIRING): under the strict pair a destroy reached after a refused stop is also undetermined on that path (an earlier call on the key was refused): 188 of 280 readings carry an undetermined path at each of the four trees (161 before). Releases now report their paths split into conforming, undetermined and refused; the fixed test's 5 releases after its stop have 2 conforming, 37 undetermined and 10 refused paths, the undetermined ones being exactly these infeasible continuations (a destroy at in_tail.c:245/:262 or flb_create's own error path, then the root's calls).",
-   "source": "docs/reports/archive/waves-40-47/w47-flb-lib-strict-pairing/README.md",
-   "recorded_by": "W47-FLB-LIB-LIFECYCLE",
-   "amended_by": "W47-FLB-LIB-STRICT-PAIRING"
   },
   {
    "id": "W47-LIFECYCLE-CREATOR-CONTRACT",
@@ -10960,13 +10960,6 @@
    "id": "W47-PREDEFINED-FACTS-UNGENERATED-SOURCES",
    "title": "Derive the predefined-macro facts of every command, generated sources included",
    "why": "W47-LOOP-OWNER-PREDEFINED-MACRO-ARMS derives, per recorded compile command of the 90978ac6 export's production build, the reserved macros defined at a unit's start and every #define/#undef its -E -dD preprocessing processes. 34 of the 1,421 commands fail at -E -dD because the prepared build (private/w47-tail/attempt-1/prep, native build of cmetrics-static only) never generated their sources or headers: luajit's lj_libdef.h and lj_vm.S, the bison/flex outputs of src/record_accessor, src/stream_processor/parser and plugins/processor_sql/parser, src/flb_dump.c and src/fluent-bit.c. Fail-closed: those files stay undecided and, because a failed unit may read any header, so does every file without a command, so at the export no header and not the test is decided (the census's 4 unstructured files, among them lib/monkey's acutest.h and libevent's bufferevent_sock.c, stay unstructured; the pre-implementation locator of PREDICTION.md structured those two). Size: 34 failed derivations; every census header undecided; 0 sites move today. DISCHARGE: the prepared build generates every source and header the database's commands read (or the derivation is run on a build that did), every derivation succeeds, and the census is remeasured with headers decided.",
-   "source": "docs/reports/archive/waves-40-47/w47-loop-owner-predefined-macro-arms/README.md",
-   "recorded_by": "W47-LOOP-OWNER-PREDEFINED-MACRO-ARMS"
-  },
-  {
-   "id": "W47-PREDEFINED-VALUE-COMPARISONS",
-   "title": "Evaluate comparisons of recorded predefined values in the configured reading",
-   "why": "W47-LOOP-OWNER-PREDEFINED-MACRO-ARMS decides reserved macros' definedness from the recorded compiler but, fail-closed, never evaluates a comparison of a predefined macro's value (#if __GNUC__ >= 4, __STDC_VERSION__ >= 201112L): the directive reader reads only defined, !, &&, || and parentheses, so both arms stay read. At the 90978ac6 export 30 conditional directives of census files compare a reserved macro's value. Size: 30 directives; 0 sites move on them today. DISCHARGE: such a comparison is decided only from the values the recorded compiler's -dM listing gives for every command of the file (integer literals evaluated exactly as the preprocessor does), undecided otherwise, with Lean parity and the census remeasured.",
    "source": "docs/reports/archive/waves-40-47/w47-loop-owner-predefined-macro-arms/README.md",
    "recorded_by": "W47-LOOP-OWNER-PREDEFINED-MACRO-ARMS"
   },
@@ -13575,13 +13568,6 @@
    "why": "Registered by MEASURE-CONTRACT-ONLY-SIDE-WIRING (docs/reports/archive/language-and-tooling/measure-contract-only-side-wiring/README.md section 3). quirin-audit measure builds and runs every rev: side under `unshare -rm` to bind its tree (and now its working directory) at one fixed path; on a host whose AppArmor policy refuses unprivileged user namespaces (kernel.apparmor_restrict_unprivileged_userns = 1, Ubuntu's default) `unshare` fails and no rev: side runs, so the reuse path was demonstrated by its command sequence by hand. DISCHARGE: the integrator's release-host run of `--reuse-contract-only --verify-reuse` on a contract-only landing passing, and either a namespace-free fixed spelling for rev: sides or a documented host requirement checked before anything is built.",
    "source": "docs/reports/archive/language-and-tooling/measure-contract-only-side-wiring/README.md",
    "recorded_by": "MEASURE-CONTRACT-ONLY-SIDE-WIRING"
-  },
-  {
-   "id": "W45-FB-LIST-HEAD-MEMBER-CHAIN",
-   "title": "Admit a list head reached through a member chain the frame never writes",
-   "why": "Rule 48 admits a head only as `&R->M` with `R` a stable local, so nine of the slice's list-length loops (`&ic->in->config->outputs`, `&context->cio->streams`, `&output_plugin->config->inputs`, ...) refuse `head-not-member`: an intermediate pointer could be rewritten by the frame. DISCHARGE: a head `&R->F1->...->M` is admitted when no write in the frame may reach any intermediate pointer field, with Lean parity, and the nine loops re-measured.",
-   "source": "docs/reports/archive/waves-40-47/w45-fb-list-finiteness-premise/README.md",
-   "recorded_by": "W45-FB-LIST-FINITENESS-PREMISE"
   },
   {
    "id": "W45-FB-LIST-EXTERNAL-CALLEE-FRAMES",

@@ -128,10 +128,22 @@ fn nested_aggregate_chain_shapes_certify() {
         return;
     }
     for (label, body) in [
-        ("a->b.c store", "void w(struct na_box *a) { a->mid.count = 1; }"),
-        ("a->b.c.d store", "void w(struct na_box *a) { a->mid.leaf.val = 2; }"),
-        ("s.a.b store", "void w(struct na_box s) { s.mid.count = 1; }"),
-        ("s.a.b.c store", "void w(struct na_box s) { s.mid.leaf.val = 3; }"),
+        (
+            "a->b.c store",
+            "void w(struct na_box *a) { a->mid.count = 1; }",
+        ),
+        (
+            "a->b.c.d store",
+            "void w(struct na_box *a) { a->mid.leaf.val = 2; }",
+        ),
+        (
+            "s.a.b store",
+            "void w(struct na_box s) { s.mid.count = 1; }",
+        ),
+        (
+            "s.a.b.c store",
+            "void w(struct na_box s) { s.mid.leaf.val = 3; }",
+        ),
         (
             "a->b.c->d store",
             "void w(struct na_box *a) { a->mid.leaf_ptr->val = 4; }",
@@ -180,7 +192,10 @@ fn nested_aggregate_released_root_accuses_uaf_and_fail_closed_controls() {
         "void w(int n) { struct na_box *a = na_make(n); if (!a) { return; } \
          a->mid.leaf_ptr->val = 1; na_drop(a); }",
     );
-    assert_eq!(status, "Unknown", "unlinked pointer after dot must refuse: {keys:?}");
+    assert_eq!(
+        status, "Unknown",
+        "unlinked pointer after dot must refuse: {keys:?}"
+    );
     assert!(
         keys.iter().any(|k| k == "unknown_alias:a->mid.leaf_ptr"),
         "expected unknown_alias:a->mid.leaf_ptr in {keys:?}"
@@ -191,12 +206,18 @@ fn nested_aggregate_released_root_accuses_uaf_and_fail_closed_controls() {
         "struct na_vol { volatile struct na_leaf leaf; };",
         "void w(struct na_vol *v) { v->leaf.val = 1; }",
     );
-    assert_eq!(status, "Unknown", "volatile embedded struct must refuse: {keys:?}");
+    assert_eq!(
+        status, "Unknown",
+        "volatile embedded struct must refuse: {keys:?}"
+    );
 
-    // Union embedded member overlapping a pointer arm must fail closed (`Unknown`).
+    // Pointer store into an embedded union arm must fail closed (`Unknown`).
     let (status, keys) = outcome(
         "union na_u { int x; void *p; }; struct na_with_u { union na_u u; };",
-        "void w(struct na_with_u *a) { a->u.x = 1; }",
+        "void w(struct na_with_u *a, void *q) { a->u.p = q; }",
     );
-    assert_eq!(status, "Unknown", "union embedded member with pointer arm must refuse: {keys:?}");
+    assert_eq!(
+        status, "Unknown",
+        "pointer store into embedded union arm must refuse: {keys:?}"
+    );
 }

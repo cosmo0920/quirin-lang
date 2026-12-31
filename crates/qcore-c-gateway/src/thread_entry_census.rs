@@ -675,15 +675,7 @@ fn expression_truth(text: &str, view: &MacroView<'_>) -> Truth {
         let byte = bytes[index];
         if byte.is_ascii_whitespace() {
             index += 1;
-        } else if byte.is_ascii_alphabetic() || byte == b'_' {
-            let start = index;
-            while index < bytes.len()
-                && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
-            {
-                index += 1;
-            }
-            tokens.push(&text[start..index]);
-        } else if byte.is_ascii_digit() {
+        } else if byte.is_ascii_alphanumeric() || byte == b'_' {
             let start = index;
             while index < bytes.len()
                 && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')

@@ -818,7 +818,10 @@ fn multi_hop_member_chain_head_refuses_when_intermediate_may_change() {
          }\n",
     );
     assert_eq!(code, "frame-writes-head");
-    assert!(detail.contains("`config`") && detail.contains("`rebind_cfg`"), "{detail}");
+    assert!(
+        detail.contains("`config`") && detail.contains("`rebind_cfg`"),
+        "{detail}"
+    );
 
     // Loop body takes `&ic->in` (plain traversal).
     let (code, detail) = refusal(

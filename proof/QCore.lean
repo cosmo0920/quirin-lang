@@ -115,6 +115,7 @@ import QCore.CellProtocolReleaseWindowFrames
 import QCore.CellResultSet
 import QCore.CertificateScope
 import QCore.CflAtomicEffects
+import QCore.ChainNestedAggregate
 import QCore.ChainedAccess
 import QCore.ChainedAssignment
 import QCore.ChainedTailActual
@@ -176,6 +177,7 @@ import QCore.ContractUnion
 import QCore.ContractViewProjection
 import QCore.ControlFlow
 import QCore.CopyBindSocketShape
+import QCore.CorpusModuleTally
 import QCore.CorrelatedGuard
 import QCore.CountedLoopFirstIteration
 import QCore.CountedLoopMeasure
@@ -393,6 +395,7 @@ import QCore.LibcReadingPremises
 import QCore.LibcReadingSiteEvidence
 import QCore.LibcurlContractPlugin
 import QCore.LibraryVersionRange
+import QCore.LifecyclePathFeasibility
 import QCore.LifetimeCorrespondence
 import QCore.ListIteration
 import QCore.ListLengthBound
@@ -596,6 +599,7 @@ import QCore.PointerStoreDerived
 import QCore.PointerStoreSelfOrNeutral
 import QCore.PointerTypedefFormal
 import QCore.PointerTypedefMember
+import QCore.PredefinedValueComparisons
 import QCore.PremiseFlow
 import QCore.PremiseFlowConsumer
 import QCore.PremiseFormula
@@ -721,6 +725,7 @@ import QCore.ReturnPositionEscape
 import QCore.ReturnRefusedCallLowering
 import QCore.ReturnStrictMemberNull
 import QCore.ReturnTernary
+import QCore.ReviewHoldCrossUnitRefutation
 import QCore.ReviewHoldStanding
 import QCore.RkLogCallerFrame
 import QCore.RkMockNestedReturnMemberActual

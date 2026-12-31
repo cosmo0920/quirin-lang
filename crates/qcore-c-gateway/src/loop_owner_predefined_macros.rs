@@ -1083,9 +1083,7 @@ impl UnitsView {
     /// Agreed integer value when every unit records the same `-dM` integer
     /// literal and no file of any unit `#define`s or `#undef`s the name.
     fn decide_value(&self, name: &str) -> Option<PpInt> {
-        if self.units == 0
-            || self.file_defined.contains(name)
-            || self.file_undefined.contains(name)
+        if self.units == 0 || self.file_defined.contains(name) || self.file_undefined.contains(name)
         {
             None
         } else {
@@ -1283,7 +1281,12 @@ pub fn fixture_command_with_values(
     file_defined: &[&str],
     file_undefined: &[&str],
 ) -> CommandFacts {
-    let set = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<BTreeSet<_>>();
+    let set = |names: &[&str]| {
+        names
+            .iter()
+            .map(|n| (*n).to_owned())
+            .collect::<BTreeSet<_>>()
+    };
     let mut predefined = set(defined);
     let mut predefined_values = BTreeMap::new();
     for &(name, val) in values {

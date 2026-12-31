@@ -115,11 +115,11 @@ pub enum GuardArm {
 /// * `ReturnsUnknown` is kept on both arms (fail-closed).
 #[must_use]
 pub const fn arm_feasible(tag: ReturnNullability, arm: GuardArm) -> bool {
-    match (tag, arm) {
-        (ReturnNullability::ReturnsNull, GuardArm::NonNullArm) => false,
-        (ReturnNullability::ReturnsNonNull, GuardArm::NullArm) => false,
-        _ => true,
-    }
+    !matches!(
+        (tag, arm),
+        (ReturnNullability::ReturnsNull, GuardArm::NonNullArm)
+            | (ReturnNullability::ReturnsNonNull, GuardArm::NullArm)
+    )
 }
 
 /// One lifecycle event of a context's history.

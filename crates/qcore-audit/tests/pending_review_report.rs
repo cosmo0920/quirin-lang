@@ -501,7 +501,10 @@ fn cross_unit_conforming_held_declaration_keeps_caller_pending() {
         .iter()
         .find(|f| f["function"] == "dispose")
         .unwrap();
-    assert!(def_fn.get("held_contract_refutations").is_none(), "{def_fn}");
+    assert!(
+        def_fn.get("held_contract_refutations").is_none(),
+        "{def_fn}"
+    );
 
     // Unit B's caller stays `Pending`.
     assert_eq!(caller_unit["status"], "Pending");

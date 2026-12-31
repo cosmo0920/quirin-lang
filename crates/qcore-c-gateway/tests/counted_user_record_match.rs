@@ -94,6 +94,7 @@ fn matching_record_type_checked_release_is_safe() {
     let source = format!(
         r#"{PRELUDE}
 void drop_task_checked(struct flb_task *task) {{
+    flb_task_users_inc(task);
     task->users--;
     flb_task_users_release_check(task);
 }}
@@ -160,9 +161,8 @@ void drop_opaque_base(void *p) {{
 }}
 "#
     );
-    let summary =
-        analyze_legacy_c_translation_unit(&source, "drop_opaque_base", &load_contracts())
-            .expect("analysis runs");
+    let summary = analyze_legacy_c_translation_unit(&source, "drop_opaque_base", &load_contracts())
+        .expect("analysis runs");
     let func = &summary.functions["drop_opaque_base"];
     assert_eq!(
         func.status,
@@ -230,12 +230,9 @@ void balanced_task_with_budget(struct flb_task *task, struct flb_tail_file_budge
 }}
 "#
     );
-    let summary = analyze_legacy_c_translation_unit(
-        &source,
-        "balanced_task_with_budget",
-        &load_contracts(),
-    )
-    .expect("analysis runs");
+    let summary =
+        analyze_legacy_c_translation_unit(&source, "balanced_task_with_budget", &load_contracts())
+            .expect("analysis runs");
     let func = &summary.functions["balanced_task_with_budget"];
     assert_eq!(
         func.status,

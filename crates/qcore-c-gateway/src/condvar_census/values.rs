@@ -118,7 +118,9 @@ impl Holds {
     pub(super) fn keep(self, value: Val) -> Option<Val> {
         match value {
             Val::Const(0) if self.pointer => Some(Val::PtrNull),
-            Val::Const(n) => (self.least..=self.most).contains(&n).then_some(Val::Const(n)),
+            Val::Const(n) => (self.least..=self.most)
+                .contains(&n)
+                .then_some(Val::Const(n)),
             // Zero or an error number: what a test reads is which.
             Val::JoinResult(..) | Val::TimedWait | Val::NonZero => self.nonzero.then_some(value),
             Val::ThreadId(_) => Some(value),
@@ -160,7 +162,7 @@ pub(super) fn strip_outer_parens<'a>(mut words: &'a [&'a str]) -> &'a [&'a str] 
 /// Whether `words` is a null pointer constant: `NULL`, `0`, or a parenthesized
 /// or pointer-cast form such as `(void *)0` or `(struct foo *)NULL` (card
 /// **W47-LIFECYCLE-PATH-FEASIBILITY**).
-pub(super) fn is_null_literal(mut words: &[&str]) -> bool {
+pub(super) fn is_null_literal<'a>(mut words: &'a [&'a str]) -> bool {
     loop {
         words = strip_outer_parens(words);
         // Leading pointer cast `(TYPE *...) ...`.

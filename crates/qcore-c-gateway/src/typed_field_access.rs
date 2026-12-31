@@ -1177,8 +1177,7 @@ impl TypedAccessModel {
                     // `*`, no array, no `volatile`/`_Atomic`). Unions,
                     // anonymous aggregates, and unresolved typedefs classify
                     // `Opaque` and stay absent.
-                    if let DeclaredType::Record(embedded) =
-                        self.classify_specifiers(&specifiers, 0)
+                    if let DeclaredType::Record(embedded) = self.classify_specifiers(&specifiers, 0)
                     {
                         record_fields.insert(name.clone(), embedded);
                     }

@@ -744,13 +744,19 @@ fn w47_predefined_value_comparisons_fail_closed_on_disagreeing_non_int_and_unkno
         ],
         &["a.c", "common.h"],
     );
-    assert_eq!(facts.decide_value("a.c", "__AGREE__"), Some(PpInt::signed(8)));
+    assert_eq!(
+        facts.decide_value("a.c", "__AGREE__"),
+        Some(PpInt::signed(8))
+    );
     assert_eq!(facts.decide_value("a.c", "__DISAGREE__"), None);
     assert_eq!(facts.decide_value("a.c", "__NO_INT__"), None);
     assert_eq!(facts.decide_value("a.c", "__ABSENT__"), None);
     // Non-reserved macro is never decided even if recorded.
     assert_eq!(facts.decide_value("a.c", "USER_MACRO"), None);
-    assert_eq!(facts.decide_value("common.h", "__AGREE__"), Some(PpInt::signed(8)));
+    assert_eq!(
+        facts.decide_value("common.h", "__AGREE__"),
+        Some(PpInt::signed(8))
+    );
     assert_eq!(facts.decide_value("common.h", "__DISAGREE__"), None);
 
     let text = r#"
