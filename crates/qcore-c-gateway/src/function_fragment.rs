@@ -642,7 +642,7 @@ impl BinaryFragmentStore {
         let manifest_files = remove_qc_files(&self.root.join("manifests"))?;
         let object_files = remove_qc_files(&self.root.join("objects"))?;
         let unit_index_files = remove_qc_files(&self.root.join("unit-index"))?;
-        let mut temp_files = 0usize;
+        let mut temp_files = remove_files_with_ext(&self.root.join("member-facts"), "qm")?;
         if self.root.exists() {
             for entry in fs::read_dir(&self.root).map_err(io_error)? {
                 let path = entry.map_err(io_error)?.path();
@@ -652,8 +652,10 @@ impl BinaryFragmentStore {
                 let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                     continue;
                 };
-                if (name.starts_with("run-contracts-") || name.starts_with("tmp-req-"))
-                    && name.ends_with(".json")
+                if ((name.starts_with("run-contracts-") || name.starts_with("tmp-req-"))
+                    && name.ends_with(".json"))
+                    || (name.starts_with("run-member-facts-")
+                        && (name.ends_with(".bin") || name.ends_with(".qm")))
                 {
                     fs::remove_file(&path).map_err(io_error)?;
                     temp_files += 1;
@@ -868,13 +870,17 @@ impl ClearCacheSummary {
 }
 
 fn remove_qc_files(directory: &Path) -> Result<usize, String> {
+    remove_files_with_ext(directory, "qc")
+}
+
+fn remove_files_with_ext(directory: &Path, ext: &str) -> Result<usize, String> {
     if !directory.exists() {
         return Ok(0);
     }
     let mut removed = 0usize;
     for entry in fs::read_dir(directory).map_err(io_error)? {
         let path = entry.map_err(io_error)?.path();
-        if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("qc") {
+        if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some(ext) {
             fs::remove_file(&path).map_err(io_error)?;
             removed += 1;
         }
@@ -907,7 +913,13 @@ pub fn extract_prepared_unit(
     // AST are live in this isolated worker process, so every extracted
     // binary `.qc` fragment carries full `Safe` parity.
     let typed_results = match prepared.preprocessed_source() {
-        Ok(_) => run_typed_unit_analysis(&prepared, &unit_label, contracts),
+        Ok(_) => {
+            let results = crate::with_audit_unit_lifetimes(|| {
+                run_typed_unit_analysis(&prepared, &unit_label, contracts)
+            });
+            crate::clang_reuse::reclaim_allocator_pages();
+            results
+        }
         Err(_) => BTreeMap::new(),
     };
     extract_prepared_unit_gated(
@@ -965,7 +977,13 @@ pub fn extract_prepared_unit_with_facts(
 ) -> Result<ExtractionReceipt, String> {
     let unit_label = unit_label.into();
     let typed_results = match prepared.preprocessed_source() {
-        Ok(_) => run_typed_unit_analysis(&prepared, &unit_label, contracts),
+        Ok(_) => {
+            let results = crate::with_audit_unit_lifetimes(|| {
+                run_typed_unit_analysis(&prepared, &unit_label, contracts)
+            });
+            crate::clang_reuse::reclaim_allocator_pages();
+            results
+        }
         Err(_) => BTreeMap::new(),
     };
     extract_prepared_unit_as(
@@ -983,7 +1001,7 @@ pub fn extract_prepared_unit_with_facts(
 #[allow(clippy::too_many_arguments)]
 fn extract_prepared_unit_as(
     store: &BinaryFragmentStore,
-    prepared: PreparedTranslationUnit,
+    mut prepared: PreparedTranslationUnit,
     unit_label: impl Into<String>,
     compile_task_sha256: impl Into<String>,
     contracts: &ResourceContracts,
@@ -991,6 +1009,10 @@ fn extract_prepared_unit_as(
     gate: Option<UnitGate>,
     facts: LinkUnitFacts,
 ) -> Result<ExtractionReceipt, String> {
+    // Line-marked preprocessing is only needed before this point (for
+    // inventory, locations, and certificate issuance); drop it before the
+    // extraction passes so large headers do not stay resident.
+    prepared.drop_line_marked_source();
     let unit_label = unit_label.into();
     let source_path = match prepared.input() {
         CSourceInput::DeclaredFile { spelled, .. } => spelled.clone(),
@@ -1018,6 +1040,7 @@ fn extract_prepared_unit_as(
             let selected: BTreeSet<&str> = defs.iter().map(String::as_str).collect();
             let unit_gate = gate.as_ref().and_then(|gate| gate.unit.clone());
             let observations = source_observations::collect(&prepared, contracts, &unit_label);
+            crate::clang_reuse::reclaim_allocator_pages();
             let symbols = read_unit(
                 &C11TranslationUnit {
                     source,
@@ -1028,6 +1051,7 @@ fn extract_prepared_unit_as(
                 },
                 Some(prepared.locations()),
             );
+            crate::clang_reuse::reclaim_allocator_pages();
             let typed_results = match &gate {
                 Some(gate) => apply_gate(typed_results, gate, defs),
                 None => typed_results,
@@ -1757,6 +1781,20 @@ fn extract_source_with_identity(
         });
     }
 
+    // Drop whole-TU tokenization, span index, observations, and raw symbol
+    // reading before launching Clang for `fragment_link_facts::standing` so
+    // the phases do not stack in memory.
+    drop(indexed);
+    drop(tokens);
+    drop(conditionals);
+    drop(observations);
+    let extracted = entries.iter().map(|entry| entry.function.clone()).collect();
+    let unit_symbols = symbols.map_or_else(
+        |reason| UnitSymbols::unread(&reason),
+        |reading| reading.into_unit_symbols(&extracted),
+    );
+    crate::clang_reuse::reclaim_allocator_pages();
+
     let function_count = entries.len();
     let unit_label = unit_identity.unit_label.clone();
     let unit_contracts_digest = for_target(
@@ -1773,11 +1811,6 @@ fn extract_source_with_identity(
         .collect::<Vec<_>>();
     let (link_exports, caller_expectations) =
         crate::fragment_link_facts::standing(&unit_label, &link.facts, &link.unit, &calls);
-    let extracted = entries.iter().map(|entry| entry.function.clone()).collect();
-    let unit_symbols = symbols.map_or_else(
-        |reason| UnitSymbols::unread(&reason),
-        |reading| reading.into_unit_symbols(&extracted),
-    );
     let manifest = UnitFragmentManifest {
         unit_identity,
         preprocessing_error: None,

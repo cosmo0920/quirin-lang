@@ -660,7 +660,10 @@ fn isolated_worker_fails_closed_when_sync_facts_missing_or_mismatched() {
             task_digest: qcore_audit::linker_parity::gate_digest(&parity),
             contracts_file: None,
             plugin_links_file: None,
+            worker_plugin_links_sha256: None,
             member_facts_file: None,
+            worker_member_facts_qm_file: None,
+            worker_member_facts_qm_sha256: None,
             sync_facts_file,
             parity: Some(parity),
         };

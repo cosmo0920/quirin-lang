@@ -71,6 +71,10 @@ pub struct UnitExtractRequest {
     /// bindings are active for this run.
     #[serde(default)]
     pub plugin_links_file: Option<PathBuf>,
+    /// Expected SHA-256 of the compact worker `plugin_links_file` bytes when
+    /// the coordinator wrote a worker-stripped payload.
+    #[serde(default)]
+    pub worker_plugin_links_sha256: Option<String>,
     /// Card LINKER-SYNC-CENSUS: serialized
     /// [`qcore_c_gateway::sync_run_facts::RunSyncFacts`] when the `10p`/`10q`
     /// sync pre-pass produced facts for this run.
@@ -85,6 +89,13 @@ pub struct UnitExtractRequest {
     /// the run and shared with isolated workers.
     #[serde(default)]
     pub member_facts_file: Option<PathBuf>,
+    /// Content-addressed `.qm` binary file holding compact worker member facts
+    /// (with `lifetime_source` stripped and `RunEvidence` precomputed).
+    #[serde(default)]
+    pub worker_member_facts_qm_file: Option<PathBuf>,
+    /// Expected SHA-256 of the `.qm` binary file bytes.
+    #[serde(default)]
+    pub worker_member_facts_qm_sha256: Option<String>,
 }
 
 /// Compact one-line JSON receipt printed by an isolated single-TU worker.
@@ -637,18 +648,58 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         }
         None => ResourceContracts::default(),
     };
-    let plugin_links = match &request.plugin_links_file {
-        Some(path) => {
+    let plugin_links = match (
+        &request.plugin_links_file,
+        &request.worker_plugin_links_sha256,
+    ) {
+        (Some(path), Some(expected_sha256)) => {
             let raw = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-            Some(std::sync::Arc::new(
-                crate::user_plugins::PluginLinks::from_json_bytes(&raw)
-                    .map_err(|e| format!("{}: {e}", path.display()))?,
-            ))
+            if qcore_schemas::sha256_hex(&raw) != *expected_sha256 {
+                return Err(format!(
+                    "{}: worker plugin_links digest mismatch",
+                    path.display()
+                ));
+            }
+            let parsed = crate::user_plugins::PluginLinks::from_json_bytes(&raw)
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            drop(raw);
+            crate::linker_parity::WorkerPluginLinksInput::Verified(std::sync::Arc::new(parsed))
         }
-        None => None,
+        (Some(path), None) => {
+            let raw = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let parsed = crate::user_plugins::PluginLinks::from_json_bytes(&raw)
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            drop(raw);
+            crate::linker_parity::WorkerPluginLinksInput::Full(Some(std::sync::Arc::new(parsed)))
+        }
+        (None, Some(_)) => {
+            return Err("worker_plugin_links_sha256 set without plugin_links_file".into());
+        }
+        (None, None) => crate::linker_parity::WorkerPluginLinksInput::Full(None),
     };
-    let member_facts = match &request.member_facts_file {
-        Some(path) => {
+    let member_facts = match (
+        &request.worker_member_facts_qm_file,
+        &request.worker_member_facts_qm_sha256,
+        &request.member_facts_file,
+    ) {
+        (Some(path), Some(expected_sha256), _) => {
+            let bundle = crate::linker_parity::read_worker_member_facts_qm(path, expected_sha256)?;
+            crate::linker_parity::WorkerMemberFactsInput::Precomputed {
+                facts: std::sync::Arc::new(bundle.facts),
+                lifetime_evidence: bundle.lifetime_evidence,
+            }
+        }
+        (Some(_), None, _) => {
+            return Err(
+                "worker_member_facts_qm_file set without worker_member_facts_qm_sha256".into(),
+            );
+        }
+        (None, Some(_), _) => {
+            return Err(
+                "worker_member_facts_qm_sha256 set without worker_member_facts_qm_file".into(),
+            );
+        }
+        (None, None, Some(path)) => {
             let raw = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let (facts, trailing): (qcore_c_gateway::member_run_facts::RunMemberFacts, &[u8]) =
                 postcard::take_from_bytes(&raw)
@@ -660,9 +711,10 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
                     trailing.len()
                 ));
             }
-            Some(std::sync::Arc::new(facts))
+            drop(raw);
+            crate::linker_parity::WorkerMemberFactsInput::Full(Some(std::sync::Arc::new(facts)))
         }
-        None => None,
+        (None, None, None) => crate::linker_parity::WorkerMemberFactsInput::Full(None),
     };
     let sync_facts = match &request.sync_facts_file {
         Some(path) => {
@@ -694,7 +746,7 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
             input: opts.input,
             function_scope: LegacyFunctionScope::MainSourceDefinitions,
         };
-        let receipt = crate::linker_parity::extract_gated(
+        let receipt = crate::linker_parity::extract_gated_with_worker_inputs(
             &store,
             &entry,
             &unit,
@@ -709,6 +761,10 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         drop(source);
         return print_receipt(&receipt);
     }
+    let compat_member_facts = match member_facts {
+        crate::linker_parity::WorkerMemberFactsInput::Full(facts) => facts,
+        crate::linker_parity::WorkerMemberFactsInput::Precomputed { facts, .. } => Some(facts),
+    };
     let facts = compatibility_link_facts(&entry);
     let opts = crate::compile_db::compiler_options_compatibility(&entry)?;
     let spelled = entry.file.to_string_lossy().into_owned();
@@ -725,7 +781,7 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         function_scope: LegacyFunctionScope::MainSourceDefinitions,
     };
     let prepared = prepare_translation_unit(&unit);
-    let receipt = qcore_c_gateway::member_run_facts::scoped(member_facts, || {
+    let receipt = qcore_c_gateway::member_run_facts::scoped(compat_member_facts, || {
         extract_prepared_unit_with_facts(
             &store,
             prepared,

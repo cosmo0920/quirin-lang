@@ -84,18 +84,22 @@ mod units_serde {
         } else {
             struct BytesVisitor;
             impl<'de> Visitor<'de> for BytesVisitor {
-                type Value = Vec<u8>;
+                type Value = Vec<MemberFacts>;
 
                 fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                     f.write_str("JSON-encoded MemberFacts byte buffer")
                 }
 
+                fn visit_borrowed_bytes<E: DeError>(self, v: &'de [u8]) -> Result<Self::Value, E> {
+                    serde_json::from_slice(v).map_err(E::custom)
+                }
+
                 fn visit_bytes<E: DeError>(self, v: &[u8]) -> Result<Self::Value, E> {
-                    Ok(v.to_vec())
+                    serde_json::from_slice(v).map_err(E::custom)
                 }
 
                 fn visit_byte_buf<E: DeError>(self, v: Vec<u8>) -> Result<Self::Value, E> {
-                    Ok(v)
+                    serde_json::from_slice(&v).map_err(E::custom)
                 }
 
                 fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
@@ -103,12 +107,11 @@ mod units_serde {
                     while let Some(byte) = seq.next_element::<u8>()? {
                         out.push(byte);
                     }
-                    Ok(out)
+                    serde_json::from_slice(&out).map_err(DeError::custom)
                 }
             }
 
-            let bytes = deserializer.deserialize_byte_buf(BytesVisitor)?;
-            serde_json::from_slice(&bytes).map_err(D::Error::custom)
+            deserializer.deserialize_bytes(BytesVisitor)
         }
     }
 }
@@ -157,6 +160,34 @@ impl RunMemberFacts {
             unread,
             scoped: BTreeMap::new(),
             checked: BTreeSet::new(),
+            prepared: OnceLock::new(),
+            named_functions: OnceLock::new(),
+            closures: Mutex::default(),
+        }
+    }
+
+    /// Clone these facts with every unit's `lifetime_source` stripped.
+    ///
+    /// Isolated Stage 1 workers receive precomputed
+    /// [`crate::loop_lifetime_summary::RunEvidence`] from the coordinator and
+    /// never read per-unit `lifetime_source` (which accounts for >95% of
+    /// serialized `RunMemberFacts` size on large corpora).
+    #[must_use]
+    pub fn without_lifetime_source(&self) -> Self {
+        let units = self
+            .units
+            .iter()
+            .map(|unit| {
+                let mut stripped = unit.clone();
+                stripped.lifetime_source = None;
+                stripped
+            })
+            .collect();
+        Self {
+            units,
+            unread: self.unread.clone(),
+            scoped: self.scoped.clone(),
+            checked: self.checked.clone(),
             prepared: OnceLock::new(),
             named_functions: OnceLock::new(),
             closures: Mutex::default(),

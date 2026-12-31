@@ -26,6 +26,64 @@ pub(crate) enum AstInput {
     Spool(Spool),
 }
 
+/// Sink that writes small payloads to memory and spills payloads larger than
+/// `MEMORY_LIMIT` to a disposable unlinked [`Spool`] file, then finishes into a
+/// seekable [`AstInput`] at position 0.
+pub(crate) struct AstOutput {
+    inner: AstOutputInner,
+}
+
+enum AstOutputInner {
+    Memory(Vec<u8>),
+    Spool(Spool),
+}
+
+impl AstOutput {
+    pub(crate) fn new() -> Self {
+        Self {
+            inner: AstOutputInner::Memory(Vec::new()),
+        }
+    }
+
+    pub(crate) fn finish(self) -> io::Result<AstInput> {
+        match self.inner {
+            AstOutputInner::Memory(bytes) => Ok(AstInput::Memory(Cursor::new(bytes))),
+            AstOutputInner::Spool(mut spool) => {
+                spool.file.as_ref().unwrap().sync_data()?;
+                spool.discard_cache(0, 0);
+                spool.file.as_mut().unwrap().seek(SeekFrom::Start(0))?;
+                Ok(AstInput::Spool(spool))
+            }
+        }
+    }
+}
+
+impl Write for AstOutput {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match &mut self.inner {
+            AstOutputInner::Memory(memory) => {
+                if memory.len() + buf.len() <= MEMORY_LIMIT {
+                    memory.extend_from_slice(buf);
+                    return Ok(buf.len());
+                }
+                let mut spool = Spool::create()?;
+                spool.file.as_mut().unwrap().write_all(memory)?;
+                spool.file.as_mut().unwrap().write_all(buf)?;
+                self.inner = AstOutputInner::Spool(spool);
+                Ok(buf.len())
+            }
+            AstOutputInner::Spool(spool) => spool.file.as_mut().unwrap().write(buf),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        match &mut self.inner {
+            AstOutputInner::Memory(_) => Ok(()),
+            AstOutputInner::Spool(spool) => spool.file.as_mut().unwrap().flush(),
+        }
+    }
+}
+
 pub(crate) struct Spool {
     file: Option<File>,
     read_position: u64,

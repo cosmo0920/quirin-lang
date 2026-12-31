@@ -416,6 +416,96 @@ impl PluginLinks {
         Ok(Self { links })
     }
 
+    /// Compact JSON bytes for isolated `--function-linker` Stage 1 workers.
+    ///
+    /// Stage 1 workers only fold plugin verdicts into the unit gate (which
+    /// reads each link's `verdict`, `taint`, and first deciding reason — never
+    /// the full `answer.reasons` diagnostic list or `package` metadata).
+    /// Stripping those fields shrinks multi-megabyte checker payloads by ~50x
+    /// while preserving exact `verdict`, `taint`, and `reasons().first()`.
+    pub(crate) fn to_worker_json_bytes(&self) -> Result<Vec<u8>, String> {
+        use qcore_schemas::reason::ReasonCategory;
+        use qcore_schemas::verdict::PendingReason;
+
+        #[derive(serde::Serialize)]
+        struct WireLink<'a> {
+            plugin: &'a str,
+            user_crate: &'a str,
+            module: &'a str,
+            answer: Answer,
+            package: Value,
+            verdict: Verdict,
+            reasons: Vec<VerdictReason>,
+            taint: &'a TaintMask,
+        }
+
+        fn minimal_reasons(verdict: Verdict, reasons: &[VerdictReason]) -> Vec<VerdictReason> {
+            if verdict == Verdict::Safe || reasons.is_empty() {
+                return Vec::new();
+            }
+            let first = reasons[0].clone();
+            let reason_verdict =
+                |reason: &VerdictReason| match reason.code.parse::<ReasonCategory>() {
+                    Ok(cat) => {
+                        if PendingReason::from_category(cat).is_some() {
+                            Verdict::Pending
+                        } else {
+                            Verdict::Unknown
+                        }
+                    }
+                    Err(_) => Verdict::Unsafe,
+                };
+            if reason_verdict(&first) == verdict {
+                return vec![first];
+            }
+            let mut out = vec![first];
+            if let Some(deciding) = reasons
+                .iter()
+                .skip(1)
+                .find(|r| reason_verdict(r) == verdict)
+            {
+                out.push(deciding.clone());
+            } else {
+                // Fallback: keep all reasons so `rebuild_verdict` never fails.
+                return reasons.to_vec();
+            }
+            out
+        }
+
+        let wire: BTreeMap<&str, Vec<WireLink<'_>>> = self
+            .links
+            .iter()
+            .map(|(callee, links)| {
+                (
+                    callee.as_str(),
+                    links
+                        .iter()
+                        .map(|link| WireLink {
+                            plugin: &link.plugin,
+                            user_crate: &link.user_crate,
+                            module: &link.module,
+                            answer: Answer {
+                                proposed: link.answer.proposed.clone(),
+                                claim: link.answer.claim.clone(),
+                                code: link.answer.code.clone(),
+                                reasons: Vec::new(),
+                                taint: link.answer.taint.clone(),
+                            },
+                            package: Value::Null,
+                            verdict: link.verdict.verdict(),
+                            reasons: minimal_reasons(
+                                link.verdict.verdict(),
+                                link.verdict.reasons(),
+                            ),
+                            taint: &link.taint,
+                        })
+                        .collect(),
+                )
+            })
+            .collect();
+        serde_json::to_vec(&wire).map_err(|error| format!("plugin links worker encode: {error}"))
+    }
+
     /// SHA-256 digest of these checker links for Stage 1 `.qc` cache keying.
     pub(crate) fn digest(&self) -> Result<String, String> {
         Ok(qcore_schemas::sha256_hex(&self.to_json_bytes()?))

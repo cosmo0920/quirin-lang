@@ -1644,21 +1644,6 @@ fn run_function_linker_route(
             .and_then(|s| s.to_str())
             .is_some_and(|stem| stem == "quirin-audit")
     });
-    // Card LINKER-RUN-MEMBER-FACTS (rule 12n): serialize the run's pre-pass
-    // `RunMemberFacts` once to disk for isolated worker processes so every
-    // worker decides member invocations over the run's closed set.
-    let shared_member_facts_file = match (&isolated_exe, &run_member_facts) {
-        (Some(_), Some(facts)) => {
-            fs::create_dir_all(fragments_dir)
-                .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
-            let path = fragments_dir.join(format!("run-member-facts-{}.bin", std::process::id()));
-            let bytes = UnitFragmentManifest::encode_member_facts(facts)?;
-            fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
-            Some(path)
-        }
-        _ => None,
-    };
-    let _member_facts_cleanup = FileCleanup(shared_member_facts_file.clone());
     // Card W45-REFUTED-CONTRACT-WITHDRAWAL, as the standard route runs it
     // (rule 110): phase one under the loaded contracts; when a body refutes
     // its declaration, every unit again under the refutation table, whose
@@ -1669,6 +1654,17 @@ fn run_function_linker_route(
         (qcore_c_gateway::function_linker::LinkAuditReport, usize),
         String,
     > {
+        // Store compact pre-pass member facts + precomputed `RunEvidence` as a
+        // content-addressed `.qm` binary file on disk so isolated workers never
+        // load raw per-unit `lifetime_source` (>95% of RunMemberFacts size).
+        let shared_member_facts_qm = match (&isolated_exe, &run_member_facts) {
+            (Some(_), Some(facts)) => Some(crate::linker_parity::write_worker_member_facts_qm(
+                fragments_dir,
+                facts,
+                contracts,
+            )?),
+            _ => None,
+        };
         let shared_contracts_file = if isolated_exe.is_some() {
             fs::create_dir_all(fragments_dir)
                 .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
@@ -1688,7 +1684,7 @@ fn run_function_linker_route(
             None
         };
         let _contracts_cleanup = FileCleanup(shared_contracts_file.clone());
-        let shared_plugin_links_file = match (&isolated_exe, &plugin_links) {
+        let shared_plugin_links = match (&isolated_exe, &plugin_links) {
             (Some(_), Some(links)) => {
                 fs::create_dir_all(fragments_dir)
                     .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
@@ -1701,13 +1697,15 @@ fn run_function_linker_route(
                         "-refuted"
                     }
                 ));
-                let bytes = links.to_json_bytes()?;
+                let bytes = links.to_worker_json_bytes()?;
+                let digest = qcore_schemas::sha256_hex(&bytes);
                 fs::write(&path, bytes).map_err(|error| format!("{}: {error}", path.display()))?;
-                Some(path)
+                Some((path, digest))
             }
             _ => None,
         };
-        let _plugin_links_cleanup = FileCleanup(shared_plugin_links_file.clone());
+        let _plugin_links_cleanup =
+            FileCleanup(shared_plugin_links.as_ref().map(|(path, _)| path.clone()));
         let shared_sync_facts_file = match (&isolated_exe, &sync_facts) {
             (Some(_), Some(facts)) => {
                 fs::create_dir_all(fragments_dir)
@@ -1917,10 +1915,21 @@ fn run_function_linker_route(
                                 command: entry.command.clone(),
                                 task_digest: task_digest.clone(),
                                 contracts_file: shared_contracts_file.clone(),
-                                plugin_links_file: shared_plugin_links_file.clone(),
+                                plugin_links_file: shared_plugin_links
+                                    .as_ref()
+                                    .map(|(path, _)| path.clone()),
+                                worker_plugin_links_sha256: shared_plugin_links
+                                    .as_ref()
+                                    .map(|(_, digest)| digest.clone()),
                                 sync_facts_file: shared_sync_facts_file.clone(),
                                 parity: Some(parity),
-                                member_facts_file: shared_member_facts_file.clone(),
+                                member_facts_file: None,
+                                worker_member_facts_qm_file: shared_member_facts_qm
+                                    .as_ref()
+                                    .map(|(path, _)| path.clone()),
+                                worker_member_facts_qm_sha256: shared_member_facts_qm
+                                    .as_ref()
+                                    .map(|(_, digest)| digest.clone()),
                             };
                             fs::write(
                                 &req_path,

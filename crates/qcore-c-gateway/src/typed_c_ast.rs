@@ -197,16 +197,129 @@ pub(crate) fn translation_unit_ast_read<T>(
     ]);
     frontend.append_operand(&mut command);
     if let Some(map) = frontend.marked_map() {
-        let mut value: Value =
-            launch_ast_read(command, frontend.stdin(), crate::deep_unit_ast::from_reader)?;
-        map.remap_ast_value(&mut value);
-        let bytes = serde_json::to_vec(&value)
-            .map_err(|error| format!("remapped Clang AST JSON failed: {error}"))?;
-        let mut remapped = crate::clang_ast_input::AstInput::Memory(std::io::Cursor::new(bytes));
+        let mut remapped = launch_ast_read(command, frontend.stdin(), |reader| {
+            stream_remap_ast(reader, map)
+        })?;
         parse(&mut remapped).map_err(|error| format!("unsupported Clang AST JSON: {error}"))
     } else {
         launch_ast_read(command, frontend.stdin(), parse)
     }
+}
+
+/// Stream-remap a Clang translation-unit JSON AST one top-level declaration at
+/// a time into a seekable [`crate::clang_ast_input::AstInput`] (spooled to disk
+/// beyond 1 MiB) so marked-frontend remapping never holds the whole TU DOM or
+/// serialized JSON buffer in RAM.
+fn stream_remap_ast(
+    reader: &mut crate::clang_ast_input::AstInput,
+    map: &crate::legacy_c::frontend_copy::MarkedSourceMap,
+) -> Result<crate::clang_ast_input::AstInput, serde_json::Error> {
+    use serde::de::{DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
+    use std::io::{BufReader, BufWriter, Write};
+
+    struct DeclSeqSeed<'a, W: Write> {
+        map: &'a crate::legacy_c::frontend_copy::MarkedSourceMap,
+        writer: &'a mut W,
+    }
+    impl<'de, W: Write> DeserializeSeed<'de> for DeclSeqSeed<'_, W> {
+        type Value = ();
+        fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+            deserializer.deserialize_seq(self)
+        }
+    }
+    impl<'de, W: Write> Visitor<'de> for DeclSeqSeed<'_, W> {
+        type Value = ();
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Clang translation-unit declaration array")
+        }
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+            self.writer
+                .write_all(b"[")
+                .map_err(serde::de::Error::custom)?;
+            let mut first = true;
+            while let Some(mut decl) = seq.next_element::<Value>()? {
+                if !first {
+                    self.writer
+                        .write_all(b",")
+                        .map_err(serde::de::Error::custom)?;
+                }
+                first = false;
+                self.map.remap_ast_value(&mut decl);
+                serde_json::to_writer(&mut *self.writer, &decl)
+                    .map_err(serde::de::Error::custom)?;
+            }
+            self.writer
+                .write_all(b"]")
+                .map_err(serde::de::Error::custom)?;
+            Ok(())
+        }
+    }
+
+    struct RootMapSeed<'a, W: Write> {
+        map: &'a crate::legacy_c::frontend_copy::MarkedSourceMap,
+        writer: &'a mut W,
+    }
+    impl<'de, W: Write> DeserializeSeed<'de> for RootMapSeed<'_, W> {
+        type Value = ();
+        fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+            deserializer.deserialize_map(self)
+        }
+    }
+    impl<'de, W: Write> Visitor<'de> for RootMapSeed<'_, W> {
+        type Value = ();
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Clang translation-unit AST object")
+        }
+        fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<(), A::Error> {
+            self.writer
+                .write_all(b"{")
+                .map_err(serde::de::Error::custom)?;
+            let mut first = true;
+            while let Some(key) = access.next_key::<String>()? {
+                if !first {
+                    self.writer
+                        .write_all(b",")
+                        .map_err(serde::de::Error::custom)?;
+                }
+                first = false;
+                serde_json::to_writer(&mut *self.writer, &key).map_err(serde::de::Error::custom)?;
+                self.writer
+                    .write_all(b":")
+                    .map_err(serde::de::Error::custom)?;
+                if key == "inner" {
+                    access.next_value_seed(DeclSeqSeed {
+                        map: self.map,
+                        writer: &mut *self.writer,
+                    })?;
+                } else {
+                    let mut val = access.next_value::<Value>()?;
+                    self.map.remap_ast_value(&mut val);
+                    serde_json::to_writer(&mut *self.writer, &val)
+                        .map_err(serde::de::Error::custom)?;
+                }
+            }
+            self.writer
+                .write_all(b"}")
+                .map_err(serde::de::Error::custom)?;
+            Ok(())
+        }
+    }
+
+    let mut out = BufWriter::new(crate::clang_ast_input::AstOutput::new());
+    let mut deserializer = serde_json::Deserializer::from_reader(BufReader::new(
+        crate::deep_unit_ast::DepthGuard::new(reader),
+    ));
+    deserializer.disable_recursion_limit();
+    RootMapSeed {
+        map,
+        writer: &mut out,
+    }
+    .deserialize(&mut deserializer)?;
+    deserializer.end()?;
+    let output = out
+        .into_inner()
+        .map_err(|e| serde_json::Error::io(e.into_error()))?;
+    output.finish().map_err(serde_json::Error::io)
 }
 
 fn launch_ast_read<T>(

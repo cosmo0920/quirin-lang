@@ -122,6 +122,13 @@ impl PreparedTranslationUnit {
         self.line_marked_source.as_deref()
     }
 
+    /// Drop the retained line-marked preprocessing buffer once callers no
+    /// longer need it (for example after typed analysis finishes and before
+    /// fragment extraction stages run).
+    pub(crate) fn drop_line_marked_source(&mut self) {
+        self.line_marked_source = None;
+    }
+
     #[must_use]
     pub fn line_marked_error(&self) -> Option<&LegacyCError> {
         self.line_marked_error.as_ref()

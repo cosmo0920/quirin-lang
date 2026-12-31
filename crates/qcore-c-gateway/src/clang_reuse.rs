@@ -54,10 +54,10 @@ use std::ffi::OsString;
 use std::rc::Rc;
 use std::sync::Arc;
 
-/// Units kept per kind per thread. Two covers the measured nesting: a scope
-/// opened while another unit's scope is still live (none on the measured
-/// routes) evicts nothing the outer scope still asks for.
-const CAPACITY: usize = 2;
+/// Units kept per kind per thread. One keeps the active unit's Clang index
+/// hot across repeated analysis scopes (review standing, certificate self-check,
+/// admission recheck) without retaining two full AST indexes in memory at once.
+const CAPACITY: usize = 1;
 
 /// The identity of one unit's Clang launch: equal keys launch Clang with the
 /// same executable, arguments and standard input.
@@ -150,9 +150,20 @@ impl<T> UnitCache<T> {
         {
             return Some(Rc::clone(value));
         }
+        // Evict the previous entry before launching Clang for a new unit so two
+        // full translation-unit AST indexes are never resident simultaneously.
+        {
+            let mut entries = self.entries.borrow_mut();
+            if entries.len() >= CAPACITY {
+                let drop_count = entries.len() - CAPACITY + 1;
+                entries.drain(..drop_count);
+                drop(entries);
+                reclaim_allocator_pages();
+            }
+        }
         let value = Rc::new(launch()?);
         let mut entries = self.entries.borrow_mut();
-        if entries.len() == CAPACITY {
+        while entries.len() >= CAPACITY {
             entries.remove(0);
         }
         entries.push((key, Rc::clone(&value)));
@@ -250,6 +261,22 @@ impl<T: Clone> LaunchCache<T> {
         }
         entries.push((key, Rc::new(value.clone())));
         Ok(value)
+    }
+}
+
+/// Ask the C allocator to return freed heap arenas to the OS.
+/// Allocation policy only; cannot affect any analysis result.
+pub(crate) fn reclaim_allocator_pages() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        unsafe extern "C" {
+            fn malloc_trim(pad: usize) -> std::ffi::c_int;
+        }
+        // SAFETY: glibc's thread-safe `malloc_trim(0)` only returns already
+        // free pages to the OS and cannot invalidate live Rust allocations.
+        unsafe {
+            malloc_trim(0);
+        }
     }
 }
 
