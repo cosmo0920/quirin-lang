@@ -70,6 +70,7 @@ pub mod member_slot_out;
 pub mod multi_parent_borrow;
 pub mod ptr_nullness_handoff;
 pub mod refcount_acquire;
+pub mod require_bundle;
 pub mod struct_field_arena;
 pub mod value_identity;
 pub mod vtable_dispatch;
