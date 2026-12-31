@@ -222,11 +222,13 @@ fn tracked_allocation_passed_to_unknown_callback_stays_unknown() {
     );
     // Passing a live local allocation to an unknown callback without freeing it:
     // refuses the callback call AND catches the local leak (never Safe).
-    let (status, descriptions) = run(
-        "void subject(void (*cb)(void *)) \
-         { void *p = q_alloc(); if (cb) { cb(p); } }",
+    let (status, descriptions) = run("void subject(void (*cb)(void *)) \
+         { void *p = q_alloc(); if (cb) { cb(p); } }");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "got {status:?}: {descriptions:?}"
     );
-    assert_ne!(status, AnalysisStatus::Safe, "got {status:?}: {descriptions:?}");
     assert!(
         descriptions
             .iter()
@@ -240,11 +242,13 @@ fn tracked_allocation_passed_to_unknown_callback_stays_unknown() {
         "unmodeled argument expression",
     );
     // A formal named like a contracted function (`q_free`) is NEVER resolved to `q_free`.
-    let (status, descriptions) = run(
-        "void subject(void (*q_free)(void *)) \
-         { void *p = q_alloc(); if (q_free) { q_free(p); } }",
+    let (status, descriptions) = run("void subject(void (*q_free)(void *)) \
+         { void *p = q_alloc(); if (q_free) { q_free(p); } }");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "got {status:?}: {descriptions:?}"
     );
-    assert_ne!(status, AnalysisStatus::Safe, "got {status:?}: {descriptions:?}");
     assert!(
         descriptions
             .iter()

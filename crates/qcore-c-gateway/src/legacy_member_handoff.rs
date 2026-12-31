@@ -685,7 +685,9 @@ impl Parser<'_> {
                 function,
                 retention: Some(_),
                 ..
-            } => function == callee || crate::retained_by::retained_callee(function) == Some(*callee),
+            } => {
+                function == callee || crate::retained_by::retained_callee(function) == Some(*callee)
+            }
             LegacyInstruction::Unknown { .. } => true,
             _ => false,
         };
