@@ -273,9 +273,11 @@ fn instruction_rebinds_aliases_or_releases(instruction: &LegacyInstruction, base
         LegacyInstruction::ElementStore {
             base: store_base,
             call,
+            source,
             ..
         } => {
             store_base == base
+                || source.as_deref() == Some(base)
                 || call
                     .as_deref()
                     .is_some_and(|inner| instruction_rebinds_aliases_or_releases(inner, base))

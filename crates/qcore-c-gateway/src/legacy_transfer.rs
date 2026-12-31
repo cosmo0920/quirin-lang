@@ -4904,15 +4904,16 @@ pub(super) fn transfer_dispatch(
             base: array,
             index,
             call,
+            source,
             fallback,
         } => {
             let Some(owner) = context.collection_owners().owner(&state, array) else {
                 return base(&with_instruction(node, fallback), state, diagnostics);
             };
             let place = crate::indexed_collection::place_spelling(array, &index.term());
-            let (mut state, slot) = match call {
-                None => (state, Some(crate::indexed_collection::Slot::Null)),
-                Some(call) => {
+            let (mut state, slot) = match (call, source) {
+                (None, None) => (state, Some(crate::indexed_collection::Slot::Null)),
+                (Some(call), None) => {
                     let call_node = with_instruction(node, call);
                     let mut state = state;
                     // The inner call is a call like any other: it may not be
@@ -4921,6 +4922,28 @@ pub(super) fn transfer_dispatch(
                     let mut state = base(&call_node, state, diagnostics);
                     let slot = take_element_result(&mut state, &place);
                     (state, slot)
+                }
+                (None, Some(source_name)) => {
+                    let mut state = state;
+                    match take_named_element(&mut state, array, owner, source_name, context) {
+                        Some(slot) => (state, Some(slot)),
+                        None => {
+                            // Card W43-COLLECTION-NAME-STORE: when the named
+                            // source does not resolve to a single live,
+                            // non-aliased, frame-acquired heap identity, keep
+                            // the fallback refusal (and withdraw any existing
+                            // collection ranges on `owner`).
+                            if state.collections.contains_key(&owner) {
+                                state
+                                    .collections
+                                    .insert(owner, crate::indexed_collection::Collection::Unknown);
+                            }
+                            return base(&with_instruction(node, fallback), state, diagnostics);
+                        }
+                    }
+                }
+                (Some(_), Some(_)) => {
+                    unreachable!("element store carries at most one of `call` and `source`")
                 }
             };
             let stored = slot.is_some_and(|slot| {
@@ -5192,6 +5215,97 @@ pub(super) fn take_element_result(
             alias.may_be_null = true;
         }
     }
+    Some(crate::indexed_collection::Slot::Live {
+        may_be_null,
+        sites: BTreeSet::from([site]),
+    })
+}
+
+/// Card **W43-COLLECTION-NAME-STORE**: take an owned heap element from a named
+/// pointer binding `source` and retire `source` into a refusal-bearing state
+/// (`Invalid::CollectionStored`).
+///
+/// Admitted only when `source` resolves to a single live, non-aliased,
+/// frame-acquired heap identity with no external custody relations. On
+/// admission, removes `site` from `state.resources`, removes `source` from
+/// `state.pointers`, and marks `source` in `state.invalidated` so every later
+/// read of `source` refuses until `source` is rebound. On refusal, leaves
+/// `state` unchanged and returns `None` so the caller keeps the fallback.
+pub(super) fn take_named_element(
+    state: &mut AbstractState,
+    array: &str,
+    owner: usize,
+    source: &str,
+    context: &TransferContext<'_>,
+) -> Option<crate::indexed_collection::Slot> {
+    if source == array || state.invalidated.contains_key(source) {
+        return None;
+    }
+    if state.borrows.contains_key(source)
+        || state
+            .borrows
+            .values()
+            .any(|records| records.iter().any(|record| record.parent == source))
+        || state.lookup_aliases.contains(source)
+        || state.arena_borrowed.contains_key(source)
+        || state.multi_parent_borrows.contains_key(source)
+    {
+        return None;
+    }
+    let binding = state.pointers.get(source)?;
+    if binding.unknown || !binding.derivation.is_identity() || binding.targets.len() != 1 {
+        return None;
+    }
+    let site = *binding.targets.first()?;
+    if site == owner
+        || !is_new_site(&context.not_new, site)
+        || !kind_of(&context.site_kinds, site).is_heap()
+        || state.resources.get(&site) != Some(&LIVE)
+        || state.unresolved_effect_sites.contains(&site)
+    {
+        return None;
+    }
+    // Non-aliased: no other live pointer binding (identity or derived) may
+    // target `site`.
+    if state
+        .pointers
+        .iter()
+        .any(|(other, pointer)| other != source && pointer.targets.contains(&site))
+    {
+        return None;
+    }
+    // No other custody structure may reference `site`.
+    if state.collections.contains_key(&site)
+        || state.contained.contains_key(&site)
+        || state.contained.values().any(|children| children.contains(&site))
+        || state.field_links.contains_key(&site)
+        || state
+            .field_links
+            .values()
+            .any(|fields| fields.values().any(|children| children.contains(&site)))
+        || state.published.contains(&site)
+        || state.published_may.contains(&site)
+        || state.references.contains_key(&site)
+        || state.conditional_replacements.contains_key(&site)
+        || state
+            .conditional_replacements
+            .values()
+            .any(|targets| targets.contains(&site))
+        || state.retained.iter().any(|(held, by)| {
+            held.site() == Some(site)
+                || matches!(by, crate::retained_by::HeldBy::Site(holder) if *holder == site)
+        })
+    {
+        return None;
+    }
+    let may_be_null = binding.may_be_null || state.nullable_sites.remove(&site);
+    state.pointers.remove(source);
+    state.resources.remove(&site);
+    released_binding_route::remove_site(state, site);
+    state.invalidated.insert(
+        source.to_owned(),
+        slot_move_route::Invalid::CollectionStored,
+    );
     Some(crate::indexed_collection::Slot::Live {
         may_be_null,
         sites: BTreeSet::from([site]),

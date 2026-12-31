@@ -1096,22 +1096,29 @@ pub enum LegacyInstruction {
         /// access, which is then exactly as before.
         readback: Option<String>,
     },
-    /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: `BASE[INDEX] = CALL(...)`
-    /// or `BASE[INDEX] = NULL`, where `BASE` is declared `T **BASE` and the
-    /// existing classifier refused the statement; see
+    /// Card **W43-INDEXED-RESOURCE-COLLECTIONS** and card
+    /// **W43-COLLECTION-NAME-STORE**: `BASE[INDEX] = CALL(...)`,
+    /// `BASE[INDEX] = NAME`, or `BASE[INDEX] = NULL`, where `BASE` is declared
+    /// `T **BASE` and the existing classifier refused the statement; see
     /// [`crate::indexed_collection`].
     ///
     /// `call` is the acquiring contract call (every parameter `Borrowed`, an
-    /// owned result) with its destination renamed to the element place, or
-    /// `None` for the null constant. When `BASE` does not resolve to exactly
-    /// one live, non-null identity this body acquired, the node is exactly
-    /// `fallback`, the refusal the classifier gave it: no effect of the call
-    /// applies. Otherwise the call's result moves into the collection at
-    /// `INDEX`, and a `name++` index is stepped afterwards.
+    /// owned result) with its destination renamed to the element place;
+    /// `source` is the plain source pointer name for `BASE[INDEX] = NAME`
+    /// (mutually exclusive with `call`); both `None` denotes the null
+    /// constant. When `BASE` does not resolve to exactly one live, non-null
+    /// identity this body acquired — or, for `source`, when `source` does not
+    /// resolve to a single live, non-aliased, frame-acquired heap identity —
+    /// the node is `fallback`, the refusal the classifier gave it: no effect
+    /// of the store applies. Otherwise the owned result moves into the
+    /// collection at `INDEX` (retiring `source` into a refusal-bearing state
+    /// when `source` is `Some`), and a `name++` index is stepped afterwards.
     ElementStore {
         base: String,
         index: crate::indexed_collection::IndexSpelling,
         call: Option<Box<LegacyInstruction>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<String>,
         fallback: Box<LegacyInstruction>,
     },
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: `CALLEE(BASE[INDEX]);` with a

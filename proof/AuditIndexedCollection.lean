@@ -63,3 +63,14 @@ import QCore.IndexedCollection
 #print axioms QCore.IndexedCollection.only_heap_elements_are_collected
 #print axioms QCore.IndexedCollection.a_descriptor_read_keeps_the_fallback
 #print axioms QCore.IndexedCollection.a_non_heap_element_keeps_the_fallback
+#print axioms QCore.IndexedCollection.named_store_admitted_iff
+#print axioms QCore.IndexedCollection.formal_source_keeps_fallback
+#print axioms QCore.IndexedCollection.derived_source_keeps_fallback
+#print axioms QCore.IndexedCollection.aliased_source_keeps_fallback
+#print axioms QCore.IndexedCollection.released_source_keeps_fallback
+#print axioms QCore.IndexedCollection.non_heap_source_keeps_fallback
+#print axioms QCore.IndexedCollection.admitted_named_store_retires_source_and_transfers_slot
+#print axioms QCore.IndexedCollection.any_use_of_retired_source_refuses
+#print axioms QCore.IndexedCollection.rebinding_retired_source_clears_retirement
+#print axioms QCore.IndexedCollection.nullable_named_store_refuses_nonnull_release
+#print axioms QCore.IndexedCollection.guarded_named_store_admits_nonnull_release

@@ -105,6 +105,10 @@ pub enum Invalid {
     /// created at `site`) whose last drop discharged it; a further drop
     /// through it is an over-drop.
     ReferenceFreed { site: usize },
+    /// Card **W43-COLLECTION-NAME-STORE**: a name whose owned heap object
+    /// moved into an indexed collection (`v[i] = p`); every later read refuses
+    /// until the name is rebound.
+    CollectionStored,
 }
 
 /// One borrowed result a name holds (rule 12y): the take that produced it
@@ -124,6 +128,7 @@ pub(super) const UNDECIDED: &str = "slot-move-undecided";
 pub(super) const ALIAS: &str = "slot-move-alias";
 pub(super) const ENDED: &str = "interior-borrow-ended";
 pub(super) const OUT_UNDECIDED: &str = "out-derived-undecided";
+pub(super) const COLLECTION_STORED: &str = "collection-stored-alias";
 
 /// The refusal of a slot clause the call site does not decide.
 #[must_use]
@@ -1085,6 +1090,7 @@ fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
             base,
             index,
             call,
+            source,
             fallback,
         } => {
             push_place_root(out, base);
@@ -1093,6 +1099,9 @@ fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
             }
             if let Some(call) = call {
                 collect_reads(call, out);
+            }
+            if let Some(source) = source {
+                push_place_root(out, source);
             }
             collect_reads(fallback, out);
         }
@@ -1481,6 +1490,9 @@ pub(super) fn before(
                     Invalid::ReferenceDropped | Invalid::ReferenceFreed { .. } => format!(
                         "use of `{name}` after a possibly-final drop of its reference ({})",
                         crate::reference_count::DROPPED
+                    ),
+                    Invalid::CollectionStored => format!(
+                        "use of `{name}` after its ownership moved into a collection ({COLLECTION_STORED})"
                     ),
                 };
                 diagnostics.insert(LegacyDiagnostic {

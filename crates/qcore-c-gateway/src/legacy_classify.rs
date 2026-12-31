@@ -731,8 +731,14 @@ impl Parser<'_> {
                 return None;
             }
             let place = crate::indexed_collection::place_spelling(&base, &index.term());
-            let call = if crate::indexed_collection::is_null_value(value) {
-                None
+            let (call, source) = if crate::indexed_collection::is_null_value(value) {
+                (None, None)
+            } else if let Some(name) = crate::indexed_collection::named_store_value(value) {
+                // Card W43-COLLECTION-NAME-STORE: admit `v[i] = p` into
+                // `ElementStore`; transfer time validates that `p` is a
+                // single live, non-aliased, frame-acquired heap identity and
+                // falls back to `fallback` otherwise.
+                (None, Some(name))
             } else {
                 let mut rewritten = vec![synthetic(ELEMENT_TEMPORARY), synthetic("=")];
                 rewritten.extend(tokens[texts.len() - value.len()..].iter().cloned());
@@ -762,12 +768,13 @@ impl Parser<'_> {
                 if let LegacyInstruction::ContractCall { destination, .. } = &mut instruction {
                     *destination = Some(place);
                 }
-                Some(Box::new(instruction))
+                (Some(Box::new(instruction)), None)
             };
             return Some(LegacyInstruction::ElementStore {
                 base,
                 index,
                 call,
+                source,
                 fallback: Box::new(fallback.clone()),
             });
         }

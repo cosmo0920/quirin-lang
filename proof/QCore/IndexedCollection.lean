@@ -591,4 +591,125 @@ theorem a_non_heap_element_keeps_the_fallback (owner : Kind) (operation : Kind)
     elementNode (elementLowered owner operation d) fallback modeled = fallback := by
   cases operation <;> simp_all [elementLowered, elementNode, Kind.isHeap]
 
+/-! ## Named-pointer element stores (card W43-COLLECTION-NAME-STORE)
+
+Admitting `v[i] = p` when `p` binds a single live, non-aliased, frame-acquired
+heap identity: ownership moves into the collection slot (preserving `mayBeNull`)
+and `p` is retired into a refusal-bearing state so every later read — borrowed
+use, release, or second store — refuses until `p` is rebound. Formals, derived
+or borrowed pointers, released pointers, non-heap pointers, and aliased pointers
+keep the fallback refusal. -/
+
+/-- Premises checked by `take_named_element` for `v[i] = p`. -/
+structure NamedSourcePremise where
+  distinctFromBase : Bool
+  notInvalidated : Bool
+  singleIdentity : Bool
+  frameAcquired : Bool
+  isHeap : Bool
+  uniquelyLive : Bool
+  unaliased : Bool
+  deriving DecidableEq, Repr
+
+/-- Whether `v[i] = p` is admitted to transfer ownership from `p` to `v[i]`. -/
+def namedStoreAdmitted (p : NamedSourcePremise) : Bool :=
+  p.distinctFromBase && p.notInvalidated && p.singleIdentity &&
+    p.frameAcquired && p.isHeap && p.uniquelyLive && p.unaliased
+
+/-- The abstract binding state of the source name `p`. -/
+inductive NameBinding where
+  | liveOwned (site : Nat) (mayBeNull : Bool)
+  | retiredCollectionStored
+  | unbound
+  deriving DecidableEq, Repr
+
+/-- Result of transferring `v[i] = p`: either the ownership moves into the
+collection (`slotMayBeNull`) and `p` becomes `retiredCollectionStored`, or the
+store keeps its fallback refusal. -/
+inductive NamedStoreOutcome where
+  | transferred (after : NameBinding) (slotMayBeNull : Bool)
+  | fallback
+  deriving DecidableEq, Repr
+
+def namedStoreTransfer (p : NamedSourcePremise) (mayBeNull : Bool) : NamedStoreOutcome :=
+  if namedStoreAdmitted p then
+    .transferred .retiredCollectionStored mayBeNull
+  else
+    .fallback
+
+/-- Every kind of later read of `p` after `v[i] = p`. -/
+inductive LaterUse where
+  | borrow
+  | release
+  | secondStore
+  deriving DecidableEq, Repr
+
+/-- Reading a retired name always emits an `unsupported` refusal, regardless of
+whether the read is a borrow, a release, or another store. -/
+def readName (b : NameBinding) (_use : LaterUse) : List Diagnostic :=
+  match b with
+  | .retiredCollectionStored => [.unsupported]
+  | _ => []
+
+/-- Rebinding `p` (e.g. `p = alloc()` on the next loop iteration) clears
+retirement. -/
+def rebindName (_b : NameBinding) (site : Nat) (mayBeNull : Bool) : NameBinding :=
+  .liveOwned site mayBeNull
+
+/-- Whether a release of a stored named element with contract flag `nullable`
+is admitted given the stored slot's `mayBeNull`. -/
+def releaseStoredElement (nullable slotMayBeNull : Bool) : Bool :=
+  nullable || !slotMayBeNull
+
+theorem named_store_admitted_iff (p : NamedSourcePremise) :
+    namedStoreAdmitted p = true ↔
+      (p.distinctFromBase = true ∧ p.notInvalidated = true ∧ p.singleIdentity = true ∧
+       p.frameAcquired = true ∧ p.isHeap = true ∧ p.uniquelyLive = true ∧ p.unaliased = true) := by
+  cases p
+  simp [namedStoreAdmitted, and_assoc]
+
+theorem formal_source_keeps_fallback (p : NamedSourcePremise) (h : p.frameAcquired = false)
+    (mayBeNull : Bool) :
+    namedStoreTransfer p mayBeNull = .fallback := by
+  simp [namedStoreTransfer, namedStoreAdmitted, h]
+
+theorem derived_source_keeps_fallback (p : NamedSourcePremise) (h : p.singleIdentity = false)
+    (mayBeNull : Bool) :
+    namedStoreTransfer p mayBeNull = .fallback := by
+  simp [namedStoreTransfer, namedStoreAdmitted, h]
+
+theorem aliased_source_keeps_fallback (p : NamedSourcePremise) (h : p.unaliased = false)
+    (mayBeNull : Bool) :
+    namedStoreTransfer p mayBeNull = .fallback := by
+  simp [namedStoreTransfer, namedStoreAdmitted, h]
+
+theorem released_source_keeps_fallback (p : NamedSourcePremise) (h : p.uniquelyLive = false)
+    (mayBeNull : Bool) :
+    namedStoreTransfer p mayBeNull = .fallback := by
+  simp [namedStoreTransfer, namedStoreAdmitted, h]
+
+theorem non_heap_source_keeps_fallback (p : NamedSourcePremise) (h : p.isHeap = false)
+    (mayBeNull : Bool) :
+    namedStoreTransfer p mayBeNull = .fallback := by
+  simp [namedStoreTransfer, namedStoreAdmitted, h]
+
+theorem admitted_named_store_retires_source_and_transfers_slot
+    (p : NamedSourcePremise) (h : namedStoreAdmitted p = true) (mayBeNull : Bool) :
+    namedStoreTransfer p mayBeNull = .transferred .retiredCollectionStored mayBeNull := by
+  simp [namedStoreTransfer, h]
+
+theorem any_use_of_retired_source_refuses (u : LaterUse) :
+    status (readName .retiredCollectionStored u) = .undecided := by
+  cases u <;> rfl
+
+theorem rebinding_retired_source_clears_retirement (site : Nat) (mayBeNull : Bool) (u : LaterUse) :
+    readName (rebindName .retiredCollectionStored site mayBeNull) u = [] := by
+  cases u <;> rfl
+
+theorem nullable_named_store_refuses_nonnull_release :
+    releaseStoredElement false true = false := rfl
+
+theorem guarded_named_store_admits_nonnull_release :
+    releaseStoredElement false false = true := rfl
+
 end QCore.IndexedCollection

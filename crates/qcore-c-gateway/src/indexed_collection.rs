@@ -771,6 +771,17 @@ pub fn is_null_value(value: &[&str]) -> bool {
     is_null_constant(value)
 }
 
+/// Card **W43-COLLECTION-NAME-STORE**: whether a store's value is a plain
+/// pointer name `p` (optionally parenthesized), distinct from null constants
+/// and keywords.
+pub fn named_store_value(value: &[&str]) -> Option<String> {
+    let tokens = strip_parentheses(value);
+    match tokens {
+        [name] if is_plain_name(name) => Some((*name).to_owned()),
+        _ => None,
+    }
+}
+
 /// A release statement `CALLEE ( BASE [ INDEX ] )`: exactly one argument, and
 /// the index is not incremented.
 pub fn release_statement(texts: &[&str]) -> Option<(String, (String, IndexSpelling))> {
@@ -1186,5 +1197,20 @@ mod tests {
             "i",
             Some("n")
         ));
+    }
+
+    #[test]
+    fn named_store_value_recognizes_plain_names_only() {
+        assert_eq!(named_store_value(&["p"]), Some("p".to_owned()));
+        assert_eq!(named_store_value(&["(", "p", ")"]), Some("p".to_owned()));
+        assert_eq!(named_store_value(&["NULL"]), None);
+        assert_eq!(named_store_value(&["nullptr"]), None);
+        assert_eq!(named_store_value(&["0"]), None);
+        assert_eq!(named_store_value(&["(", "void", "*", ")", "0"]), None);
+        assert_eq!(named_store_value(&["p", "+", "1"]), None);
+        assert_eq!(named_store_value(&["f", "(", "p", ")"]), None);
+        assert_eq!(named_store_value(&["a", ".", "p"]), None);
+        assert_eq!(named_store_value(&["a", "-", ">", "p"]), None);
+        assert_eq!(named_store_value(&[]), None);
     }
 }

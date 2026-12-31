@@ -508,22 +508,18 @@ fn an_index_expression_keeps_the_refusal_it_had() {
 }
 
 #[test]
-fn storing_a_named_pointer_keeps_the_refusal_it_had() {
-    // The store keeps its refusal, so the collection never holds `p`'s
-    // object: releasing `v[0]` releases an unfilled element and refuses. The
-    // leak of `p`'s site this card measured was the pre-card answer for a
-    // release through a refused statement. Card W44-LEAK-PIN-AUDIT withdraws
-    // it deliberately: the refused store hands `p` on as its value, so `p`
-    // carries an unresolved effect (the refused hand-on rule) and the function
-    // is `Unknown`, never `Safe`. On this one-line body the rule's line key also
-    // reads `x_free(v)`, so `v` is withdrawn too and the element release no
-    // longer reaches the `v[0]` alias refusal.
+fn storing_a_named_pointer_transfers_ownership_and_certifies() {
+    // Card W43-COLLECTION-NAME-STORE discharges the previous refusal:
+    // `p` binds a single live, non-aliased, frame-acquired heap identity, so
+    // `v[0] = p` moves its ownership into the collection and retires `p`.
+    // `p` is never used afterwards and `x_free(v[0])` accepts nullable
+    // elements, so the function certifies `Safe`.
     expect(
-        "`v[0] = p` would leave `p` an alias of a collection element",
+        "`v[0] = p` transfers ownership of `p` into the collection and retires `p`",
         "void w(const char *s) { char **v = x_alloc(16); char *p; if (!v) return; \
          p = x_dup(s); v[0] = p; x_free(v[0]); x_free(v); }",
-        "Unknown",
-        &[INDIRECT],
+        "Safe",
+        &[],
     );
 }
 
@@ -614,5 +610,193 @@ fn a_scalar_array_is_not_a_collection() {
         "void w(void) { char *buf = x_alloc(16); if (!buf) return; buf[0] = 0; x_free(buf); }",
         "Safe",
         &[],
+    );
+}
+
+// -- Named-pointer stores (card W43-COLLECTION-NAME-STORE) --------------------
+
+const COLLECTION_STORED_REASON: &str =
+    "unsupported:use of `p` after its ownership moved into a collection (collection-stored-alias)";
+
+#[test]
+fn named_pointer_loop_fill_with_null_guard_and_cleanup_certifies() {
+    // LLP64-safe: `__SIZE_TYPE__` matches `usize` on both Linux and Windows.
+    expect(
+        "loop fill via `p = x_dup(s); if (!p) ...; v[i] = p;` with full cleanup",
+        "int w(const char *s, __SIZE_TYPE__ n) { char **v; char *p; __SIZE_TYPE__ i; \
+         __SIZE_TYPE__ j; v = x_alloc(n * 8); if (!v) return 0; \
+         for (i = 0; i < n; i++) { p = x_dup(s); \
+           if (!p) { for (j = 0; j < i; j++) x_free(v[j]); x_free(v); return 0; } \
+           v[i] = p; } \
+         for (i = 0; i < n; i++) x_free(v[i]); x_free(v); return 1; }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn named_pointer_guarded_nonnull_releases_with_nonnull_callee() {
+    expect(
+        "null-checked `p` transfers as non-null so `x_close(v[0])` succeeds",
+        "void w(const char *s) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_dup(s); if (!p) { x_free(v); return; } v[0] = p; x_close(v[0]); x_free(v); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn rebinding_named_pointer_after_store_clears_retirement() {
+    expect(
+        "rebinding `p` after `v[0] = p` allows storing the fresh allocation into `v[1]`",
+        "void w(void) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_fresh(1); v[0] = p; p = x_fresh(2); v[1] = p; \
+         x_close(v[0]); x_close(v[1]); x_free(v); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn named_pointer_stored_without_element_release_is_an_element_leak() {
+    expect(
+        "freeing `v` without releasing `v[0]` catches the element leak",
+        "void w(const char *s) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_dup(s); if (!p) { x_free(v); return; } v[0] = p; x_free(v); }",
+        "Unsafe",
+        &["leak"],
+    );
+}
+
+#[test]
+fn releasing_named_pointer_after_collection_store_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_dup(s); if (!p) { x_free(v); return; } v[0] = p; x_free(p); x_free(v[0]); \
+         x_free(v); }";
+    let (status, keys) = outcome(body);
+    assert_eq!(status, "Unknown", "double-free via `p` after `v[0] = p` must not certify\n{body}");
+    assert!(
+        keys.iter().any(|k| k == COLLECTION_STORED_REASON),
+        "expected `{COLLECTION_STORED_REASON}` in {keys:?}"
+    );
+}
+
+#[test]
+fn borrowing_named_pointer_after_collection_store_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_dup(s); if (!p) { x_free(v); return; } v[0] = p; x_free(v[0]); x_note(p); \
+         x_free(v); }";
+    let (status, keys) = outcome(body);
+    assert_eq!(status, "Unknown", "borrowed use of retired `p` must refuse\n{body}");
+    assert!(
+        keys.iter().any(|k| k == COLLECTION_STORED_REASON),
+        "expected `{COLLECTION_STORED_REASON}` in {keys:?}"
+    );
+}
+
+#[test]
+fn storing_retired_named_pointer_twice_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(void) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_fresh(1); v[0] = p; v[1] = p; x_close(v[0]); x_free(v); }";
+    let (status, keys) = outcome(body);
+    assert_eq!(status, "Unknown", "second store of retired `p` must refuse\n{body}");
+    assert!(
+        keys.iter().any(|k| k == COLLECTION_STORED_REASON),
+        "expected `{COLLECTION_STORED_REASON}` in {keys:?}"
+    );
+}
+
+#[test]
+fn storing_formal_pointer_into_collection_stays_refused() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(char *p) { char **v = x_alloc(16); if (!v) return; \
+         v[0] = p; x_free(v[0]); x_free(v); }";
+    let (status, keys) = outcome(body);
+    assert_eq!(status, "Unknown", "formal `p` must stay refused\n{body}");
+    assert!(
+        keys.iter().any(|k| k == INDIRECT),
+        "expected `{INDIRECT}` in {keys:?}"
+    );
+}
+
+#[test]
+fn storing_derived_pointer_into_collection_stays_refused() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(void) { char **v = x_alloc(16); char *p; char *q; if (!v) return; \
+         p = x_fresh(8); q = p + 1; v[0] = q; x_free(v[0]); x_free(p); x_free(v); }";
+    let (status, keys) = outcome(body);
+    assert_eq!(status, "Unknown", "derived pointer `q = p + 1` must stay refused\n{body}");
+    assert!(
+        keys.iter().any(|k| k == INDIRECT),
+        "expected `{INDIRECT}` in {keys:?}"
+    );
+}
+
+#[test]
+fn storing_aliased_named_pointer_into_collection_stays_refused() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(void) { char **v = x_alloc(16); char *p; char *q; if (!v) return; \
+         p = x_fresh(1); q = p; v[0] = p; x_free(v[0]); x_free(v); }";
+    let (status, keys) = outcome(body);
+    assert_eq!(status, "Unknown", "aliased `p` (`q = p`) must stay refused\n{body}");
+    assert!(
+        keys.iter().any(|k| k == INDIRECT),
+        "expected `{INDIRECT}` in {keys:?}"
+    );
+}
+
+#[test]
+fn storing_released_named_pointer_into_collection_stays_refused() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(void) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_fresh(1); x_free(p); v[0] = p; x_free(v); }";
+    let (status, keys) = outcome(body);
+    assert_eq!(status, "Unknown", "released `p` must stay refused\n{body}");
+    assert!(
+        keys.iter().any(|k| k == INDIRECT),
+        "expected `{INDIRECT}` in {keys:?}"
+    );
+}
+
+#[test]
+fn storing_unchecked_nullable_named_pointer_refuses_nonnull_release() {
+    expect(
+        "unchecked nullable `p` stored into `v[0]` refuses `x_close(v[0])`",
+        "void w(const char *s) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_dup(s); v[0] = p; x_close(v[0]); x_free(v); }",
+        "Unknown",
+        &["unknown_alias:v[0]"],
+    );
+}
+
+#[test]
+fn storing_non_heap_named_pointer_into_collection_stays_refused() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(void) { char **v = x_alloc(16); char *p; if (!v) return; \
+         p = x_sopen(1); if (!p) { x_free(v); return; } v[0] = p; x_sclose(v[0]); x_free(v); }";
+    let (status, keys) = outcome(body);
+    assert_eq!(status, "Unknown", "stream-kind `p` must stay refused\n{body}");
+    assert!(
+        keys.iter().any(|k| k == INDIRECT),
+        "expected `{INDIRECT}` in {keys:?}"
     );
 }
