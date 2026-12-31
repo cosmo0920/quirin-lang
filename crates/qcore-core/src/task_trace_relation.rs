@@ -84,6 +84,26 @@ pub enum ObservedOutcome {
         tag: String,
         buffer: ResourceId,
     },
+    /// Card `W48-QR-TASK-RECORD-F02`: a worker's record result as its leaf
+    /// outcomes in leaf order, previously refused by [`reference_trace`] as
+    /// `UnsupportedOutcome`. Rendered `QCORE_TASK_RESULT TASK RECORD N`
+    /// followed by `N` leaf result lines for the same task, and parsed into
+    /// one `Completed` event rather than `N` separate completions. Every owned
+    /// `Buffer` leaf is named by [`ObservedEvent::buffers`], so R4 and R5
+    /// constrain every carried generation's lifetime. Conservative on traces
+    /// without it (`QCore.TaskRecordF02.record_free_traces_relate_exactly_as_before`).
+    Record(Vec<ObservedOutcome>),
+}
+
+impl ObservedOutcome {
+    /// Every resource identity this outcome mentions, in leaf order.
+    pub fn buffers(&self) -> Vec<ResourceId> {
+        match self {
+            Self::Buffer(buffer) | Self::ErrorWithBuffer { buffer, .. } => vec![*buffer],
+            Self::Record(leaves) => leaves.iter().flat_map(Self::buffers).collect(),
+            Self::Unit | Self::I32(_) | Self::Fixed { .. } | Self::Error(_) => Vec::new(),
+        }
+    }
 }
 
 /// The observable alphabet shared by the reference run and the native run.
@@ -174,7 +194,8 @@ impl ObservedEvent {
         }
     }
 
-    /// The resource identity this line mentions, if any.
+    /// The resource identity this line mentions, if any. For a record
+    /// completion carrying multiple owned `Buffer` leaves, see [`Self::buffers`].
     pub fn buffer(&self) -> Option<ResourceId> {
         match self {
             Self::Allocated { buffer, .. }
@@ -183,12 +204,39 @@ impl ObservedEvent {
             | Self::Dropped { buffer, .. }
             | Self::Loaned { buffer, .. }
             | Self::Returned { buffer, .. } => Some(*buffer),
-            Self::Completed {
-                outcome:
-                    ObservedOutcome::Buffer(buffer) | ObservedOutcome::ErrorWithBuffer { buffer, .. },
-                ..
-            } => Some(*buffer),
+            Self::Completed { outcome, .. } => outcome.buffers().into_iter().next(),
             _ => None,
+        }
+    }
+
+    /// Every resource identity this line mentions, in order. Matches
+    /// [`Self::buffer`] for every non-record event and lists every owned
+    /// `Buffer` leaf of a [`ObservedOutcome::Record`] completion in leaf order.
+    pub fn buffers(&self) -> Vec<ResourceId> {
+        match self {
+            Self::Allocated { buffer, .. }
+            | Self::Read { buffer, .. }
+            | Self::Written { buffer, .. }
+            | Self::Dropped { buffer, .. }
+            | Self::Loaned { buffer, .. }
+            | Self::Returned { buffer, .. } => vec![*buffer],
+            Self::Completed { outcome, .. } => outcome.buffers(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether this event mentions `buffer` (including as any leaf of a
+    /// [`ObservedOutcome::Record`]).
+    pub fn mentions_buffer(&self, buffer: ResourceId) -> bool {
+        match self {
+            Self::Allocated { buffer: b, .. }
+            | Self::Read { buffer: b, .. }
+            | Self::Written { buffer: b, .. }
+            | Self::Dropped { buffer: b, .. }
+            | Self::Loaned { buffer: b, .. }
+            | Self::Returned { buffer: b, .. } => *b == buffer,
+            Self::Completed { outcome, .. } => outcome.buffers().contains(&buffer),
+            _ => false,
         }
     }
 
@@ -366,18 +414,91 @@ fn fixed_outcome(kind: &str, word: Option<&str>) -> Option<ObservedOutcome> {
         .then_some(ObservedOutcome::Fixed { ty, value })
 }
 
+/// Parse one leaf outcome line of a `QCORE_TASK_RESULT TASK RECORD N` block.
+/// Only flat scalar (`I32`, fixed-width) and `BUFFER` leaves are admitted;
+/// `UNIT`, `ERROR`, `ERROR_BUFFER`, nested `RECORD`, unknown tags, and
+/// trailing words are refused fail-closed.
+fn parse_record_leaf_outcome(
+    kind: &str,
+    rest: &mut std::str::Split<'_, char>,
+) -> Option<ObservedOutcome> {
+    let outcome = match kind {
+        "I32" => signed(rest.next()).map(ObservedOutcome::I32),
+        "BUFFER" => number(rest.next()).map(ObservedOutcome::Buffer),
+        "UNIT" | "ERROR" | "ERROR_BUFFER" | "RECORD" => None,
+        other => fixed_outcome(other, rest.next()),
+    };
+    outcome.filter(|_| rest.next().is_none())
+}
+
 /// Read a rendered observation — the reference renderer's output, or the
 /// generated program's stdout — into the observable alphabet. Any line the
 /// alphabet does not cover is an error, never a skipped line.
 pub fn parse_observed_trace(text: &str) -> Result<Vec<ObservedEvent>, TraceParseError> {
     let mut events = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        let line = line.trim_end_matches('\r');
+    let mut lines = text.lines().enumerate();
+    while let Some((index, raw_line)) = lines.next() {
+        let line = raw_line.trim_end_matches('\r');
         if line.is_empty() {
             continue;
         }
         let mut words = line.split(' ');
         let tag = words.next().unwrap_or_default();
+        if tag == "QCORE_TASK_RESULT" {
+            let mut probe = words.clone();
+            if let (Some(task), Some("RECORD")) = (number(probe.next()), probe.next()) {
+                let Some(count_u64) = number(probe.next()) else {
+                    return Err(TraceParseError {
+                        line: index + 1,
+                        text: line.to_owned(),
+                    });
+                };
+                if probe.next().is_some() {
+                    return Err(TraceParseError {
+                        line: index + 1,
+                        text: line.to_owned(),
+                    });
+                }
+                let Ok(count) = usize::try_from(count_u64) else {
+                    return Err(TraceParseError {
+                        line: index + 1,
+                        text: line.to_owned(),
+                    });
+                };
+                let mut leaves = Vec::new();
+                for _ in 0..count {
+                    let Some((leaf_index, raw_leaf)) = lines.next() else {
+                        return Err(TraceParseError {
+                            line: index + 1,
+                            text: line.to_owned(),
+                        });
+                    };
+                    let leaf_line = raw_leaf.trim_end_matches('\r');
+                    let mut leaf_words = leaf_line.split(' ');
+                    let leaf_tag = leaf_words.next();
+                    let leaf_task = number(leaf_words.next());
+                    let leaf_kind = leaf_words.next();
+                    let leaf = match (leaf_tag, leaf_task, leaf_kind) {
+                        (Some("QCORE_TASK_RESULT"), Some(t), Some(k)) if t == task => {
+                            parse_record_leaf_outcome(k, &mut leaf_words)
+                        }
+                        _ => None,
+                    };
+                    let Some(leaf) = leaf else {
+                        return Err(TraceParseError {
+                            line: leaf_index + 1,
+                            text: leaf_line.to_owned(),
+                        });
+                    };
+                    leaves.push(leaf);
+                }
+                events.push(ObservedEvent::Completed {
+                    task,
+                    outcome: ObservedOutcome::Record(leaves),
+                });
+                continue;
+            }
+        }
         let mut rest = words.clone();
         let parsed = match tag {
             "QCORE_BUFFER_ALLOC" => match (
@@ -530,6 +651,27 @@ pub enum TraceDeriveError {
     Violation(TraceRelationViolation),
 }
 
+fn record_leaf_outcome(
+    value: &TaskOutcome,
+    index: usize,
+) -> Result<ObservedOutcome, ReferenceTraceError> {
+    match value {
+        TaskOutcome::I32(value) => Ok(ObservedOutcome::I32(*value)),
+        TaskOutcome::OwnedBuffer(buffer) => Ok(ObservedOutcome::Buffer(*buffer)),
+        TaskOutcome::Fixed { ty, value } => Ok(ObservedOutcome::Fixed {
+            ty: *ty,
+            value: crate::scalar_floats::canonical(*ty, *value),
+        }),
+        TaskOutcome::Unit
+        | TaskOutcome::Error(_)
+        | TaskOutcome::ErrorWithBuffer { .. }
+        | TaskOutcome::Record(_)
+        | TaskOutcome::JoinAborted { .. } => {
+            Err(ReferenceTraceError::UnsupportedOutcome { index })
+        }
+    }
+}
+
 fn outcome(value: &TaskOutcome, index: usize) -> Result<ObservedOutcome, ReferenceTraceError> {
     match value {
         TaskOutcome::Unit => Ok(ObservedOutcome::Unit),
@@ -550,11 +692,15 @@ fn outcome(value: &TaskOutcome, index: usize) -> Result<ObservedOutcome, Referen
             tag: tag.clone(),
             buffer: *buffer,
         }),
-        // Card `W48-QR-TASK-RECORD-CAPTURES`: the observable alphabet has no
-        // record outcome, so a run returning one is refused rather than encoded
-        // — never flattened into its leaves' outcomes, which would read as
-        // several completions of one task (constraint 15n's refusing side).
-        TaskOutcome::Record(_) | TaskOutcome::JoinAborted { .. } => {
+        // Card `W48-QR-TASK-RECORD-F02`: a worker's record result is encoded
+        // as one `ObservedOutcome::Record` over its leaf outcomes in leaf
+        // order, never flattened into separate completions of one task.
+        TaskOutcome::Record(leaves) => leaves
+            .iter()
+            .map(|leaf| record_leaf_outcome(leaf, index))
+            .collect::<Result<Vec<_>, _>>()
+            .map(ObservedOutcome::Record),
+        TaskOutcome::JoinAborted { .. } => {
             Err(ReferenceTraceError::UnsupportedOutcome { index })
         }
     }
@@ -772,7 +918,7 @@ fn projection(events: &[ObservedEvent], actor: TaskId) -> Vec<&ObservedEvent> {
 /// R4–R9: the order constraints a single trace must satisfy on its own.
 fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
     use TraceRelationViolation as V;
-    let buffers: BTreeSet<ResourceId> = events.iter().filter_map(ObservedEvent::buffer).collect();
+    let buffers: BTreeSet<ResourceId> = events.iter().flat_map(ObservedEvent::buffers).collect();
     let children: BTreeSet<TaskId> = events.iter().filter_map(ObservedEvent::subject).collect();
     let single = |predicate: &dyn Fn(&ObservedEvent) -> bool| -> Vec<usize> {
         events
@@ -808,7 +954,7 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
         }
     }
     for (&buffer, &(allocation, _)) in &allocated {
-        let mentions = single(&|event| event.buffer() == Some(buffer));
+        let mentions = single(&|event| event.mentions_buffer(buffer));
         if mentions.iter().any(|&index| index < allocation) {
             return Err(V::AllocationOrder { buffer });
         }
@@ -862,7 +1008,7 @@ fn check_order(events: &[ObservedEvent]) -> Result<(), TraceRelationViolation> {
         }
     }
     for (&buffer, &release) in &released {
-        let mentions = single(&|event| event.buffer() == Some(buffer));
+        let mentions = single(&|event| event.mentions_buffer(buffer));
         if mentions.iter().any(|&index| index > release) {
             return Err(V::ReleaseOrder { buffer });
         }
@@ -1065,7 +1211,7 @@ impl AdmittedCausalOrder {
             }
         }
         for (index, event) in self.events.iter().enumerate() {
-            if let Some(buffer) = event.buffer() {
+            for buffer in event.buffers() {
                 if let Some(allocation) = index_of(
                     &|other| matches!(other, ObservedEvent::Allocated { buffer: b, .. } if *b == buffer),
                 ) {

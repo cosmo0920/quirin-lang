@@ -105,7 +105,8 @@ fn encode_outcome(outcome: &ObservedOutcome) -> u64 {
         ObservedOutcome::Buffer(buffer) => 2 + 4 * buffer,
         ObservedOutcome::Error(_)
         | ObservedOutcome::ErrorWithBuffer { .. }
-        | ObservedOutcome::Fixed { .. } => {
+        | ObservedOutcome::Fixed { .. }
+        | ObservedOutcome::Record(_) => {
             panic!("unexpected outcome variant in CT15's trace: {outcome:?}")
         }
     }

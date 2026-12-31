@@ -120,6 +120,10 @@ fn encode_event(event: &ObservedEvent) -> u64 {
                 ObservedOutcome::ErrorWithBuffer { .. } => {
                     panic!("error-payload outcomes are outside CT03's trace")
                 }
+                // Card `W48-QR-TASK-RECORD-F02`: record outcomes are outside CT03's trace.
+                ObservedOutcome::Record(_) => {
+                    panic!("record outcomes are outside CT03's trace")
+                }
             };
             9 + 16 * (task + 8 * encoded)
         }

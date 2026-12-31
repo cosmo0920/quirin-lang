@@ -63,6 +63,9 @@ fn encode_outcome(outcome: &ObservedOutcome) -> u64 {
         ObservedOutcome::Fixed { .. } => {
             panic!("fixed-width outcomes are outside CT12's trace")
         }
+        ObservedOutcome::Record(_) => {
+            panic!("record outcomes are outside CT12's trace")
+        }
     }
 }
 

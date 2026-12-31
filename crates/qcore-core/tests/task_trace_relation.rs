@@ -93,6 +93,10 @@ fn encode_outcome(outcome: &ObservedOutcome) -> u64 {
         ObservedOutcome::ErrorWithBuffer { .. } => {
             panic!("error-payload outcomes are outside the declared F02 domains")
         }
+        // Card `W48-QR-TASK-RECORD-F02`: record outcomes are outside the declared F02 domains.
+        ObservedOutcome::Record(_) => {
+            panic!("record outcomes are outside the declared F02 domains")
+        }
     }
 }
 
@@ -846,4 +850,236 @@ fn join_failure_abort_is_terminal_and_refuses_reclamation_or_publication() {
         AdmittedCausalOrder::declare(after_join),
         Err(TraceRelationViolation::ActivityAfterJoin { child: 1 })
     );
+}
+
+/* --------------------- record outcomes (card W48-QR-TASK-RECORD-F02) */
+
+#[test]
+fn record_outcome_parses_as_one_completion_and_tracks_every_buffer_leaf() {
+    use qcore_core::scalar_types::ScalarType;
+
+    let text = "\
+QCORE_BUFFER_ALLOC 0 1 10\n\
+QCORE_BUFFER_ALLOC 0 2 20\n\
+QCORE_TASK_SPAWN 1 0\n\
+QCORE_TASK_RESULT 1 RECORD 4\n\
+QCORE_TASK_RESULT 1 I32 7\n\
+QCORE_TASK_RESULT 1 U8 255\n\
+QCORE_TASK_RESULT 1 BUFFER 1\n\
+QCORE_TASK_RESULT 1 BUFFER 2\n\
+QCORE_TASK_JOIN 1\n\
+QCORE_BUFFER_DROP 0 1\n\
+QCORE_BUFFER_DROP 0 2\n\
+QCORE_TASK_RESULT 0 I32 0\n";
+
+    let parsed = parse_observed_trace(text).expect("valid record trace must parse");
+    // 12 lines collapse to 8 events: the RECORD 4 header + 4 leaf lines become
+    // one Completed event, never four completions of task 1.
+    assert_eq!(parsed.len(), 8);
+    assert_eq!(
+        parsed[3],
+        ObservedEvent::Completed {
+            task: 1,
+            outcome: ObservedOutcome::Record(vec![
+                ObservedOutcome::I32(7),
+                ObservedOutcome::Fixed {
+                    ty: ScalarType::U8,
+                    value: 255,
+                },
+                ObservedOutcome::Buffer(1),
+                ObservedOutcome::Buffer(2),
+            ]),
+        }
+    );
+    assert_eq!(parsed[3].buffers(), vec![1, 2]);
+    assert!(parsed[3].mentions_buffer(1));
+    assert!(parsed[3].mentions_buffer(2));
+    assert!(!parsed[3].mentions_buffer(3));
+
+    let order = AdmittedCausalOrder::declare(parsed.clone()).unwrap();
+    assert!(relate(&order, &parsed).unwrap().is_reference_order());
+
+    // Edges must constrain BOTH carried Buffer leaves between their allocs and drops.
+    let edges = order.edges();
+    assert!(edges.contains(&(0, 3)), "alloc 1 -> record completion");
+    assert!(edges.contains(&(1, 3)), "alloc 2 -> record completion");
+    assert!(edges.contains(&(3, 5)), "record completion -> drop 1");
+    assert!(edges.contains(&(3, 6)), "record completion -> drop 2");
+
+    // Non-vacuity: changing a leaf value or swapping two leaves is refused.
+    let mut wrong_value = parsed.clone();
+    wrong_value[3] = ObservedEvent::Completed {
+        task: 1,
+        outcome: ObservedOutcome::Record(vec![
+            ObservedOutcome::I32(8),
+            ObservedOutcome::Fixed {
+                ty: ScalarType::U8,
+                value: 255,
+            },
+            ObservedOutcome::Buffer(1),
+            ObservedOutcome::Buffer(2),
+        ]),
+    };
+    assert_eq!(
+        relate(&order, &wrong_value),
+        Err(TraceRelationViolation::EventMultisetMismatch)
+    );
+
+    // R4/R5 on a second Buffer leaf: dropping buffer 2 before the record
+    // completion violates ReleaseOrder on buffer 2.
+    let release_before_record = parse_observed_trace(
+        "QCORE_BUFFER_ALLOC 0 1 10\n\
+         QCORE_BUFFER_ALLOC 0 2 20\n\
+         QCORE_BUFFER_DROP 0 2\n\
+         QCORE_TASK_SPAWN 1 0\n\
+         QCORE_TASK_RESULT 1 RECORD 2\n\
+         QCORE_TASK_RESULT 1 BUFFER 1\n\
+         QCORE_TASK_RESULT 1 BUFFER 2\n\
+         QCORE_TASK_JOIN 1\n\
+         QCORE_BUFFER_DROP 0 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(release_before_record),
+        Err(TraceRelationViolation::ReleaseOrder { buffer: 2 })
+    );
+
+    // R4 on an unallocated Buffer leaf in a record -> UnallocatedUse.
+    let unallocated_leaf = parse_observed_trace(
+        "QCORE_TASK_SPAWN 1 0\n\
+         QCORE_TASK_RESULT 1 RECORD 1\n\
+         QCORE_TASK_RESULT 1 BUFFER 99\n\
+         QCORE_TASK_JOIN 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(unallocated_leaf),
+        Err(TraceRelationViolation::UnallocatedUse { buffer: 99 })
+    );
+}
+
+#[test]
+fn malformed_record_traces_fail_closed() {
+    let cases = [
+        // Fewer than N leaf lines (0 of 2, 1 of 2, huge N).
+        ("truncated_0", "QCORE_TASK_RESULT 1 RECORD 2\n"),
+        (
+            "truncated_1",
+            "QCORE_TASK_RESULT 1 RECORD 2\nQCORE_TASK_RESULT 1 I32 1\n",
+        ),
+        ("huge_count", "QCORE_TASK_RESULT 1 RECORD 999999999999\n"),
+        // Mismatched task id on a leaf line.
+        (
+            "wrong_task_id",
+            "QCORE_TASK_RESULT 1 RECORD 2\n\
+             QCORE_TASK_RESULT 1 I32 1\n\
+             QCORE_TASK_RESULT 2 I32 2\n",
+        ),
+        // Nested RECORD inside a record leaf.
+        (
+            "nested_record",
+            "QCORE_TASK_RESULT 1 RECORD 1\n\
+             QCORE_TASK_RESULT 1 RECORD 1\n\
+             QCORE_TASK_RESULT 1 I32 1\n",
+        ),
+        // Disallowed leaf outcome kinds.
+        (
+            "unit_leaf",
+            "QCORE_TASK_RESULT 1 RECORD 1\nQCORE_TASK_RESULT 1 UNIT\n",
+        ),
+        (
+            "error_leaf",
+            "QCORE_TASK_RESULT 1 RECORD 1\nQCORE_TASK_RESULT 1 ERROR Boom\n",
+        ),
+        (
+            "error_buffer_leaf",
+            "QCORE_TASK_RESULT 1 RECORD 1\nQCORE_TASK_RESULT 1 ERROR_BUFFER Boom 1\n",
+        ),
+        // Non-result event where a leaf line is expected.
+        (
+            "wrong_tag_leaf",
+            "QCORE_TASK_RESULT 1 RECORD 1\nQCORE_TASK_JOIN 1\n",
+        ),
+        // Blank line inside the record block.
+        (
+            "blank_line_inside",
+            "QCORE_TASK_RESULT 1 RECORD 1\n\nQCORE_TASK_RESULT 1 I32 1\n",
+        ),
+        // Trailing unexpected word on header or leaf.
+        (
+            "header_trailing_word",
+            "QCORE_TASK_RESULT 1 RECORD 1 extra\nQCORE_TASK_RESULT 1 I32 1\n",
+        ),
+        (
+            "leaf_trailing_word",
+            "QCORE_TASK_RESULT 1 RECORD 1\nQCORE_TASK_RESULT 1 I32 1 extra\n",
+        ),
+        // Missing or non-numeric count.
+        ("missing_count", "QCORE_TASK_RESULT 1 RECORD\n"),
+        ("negative_count", "QCORE_TASK_RESULT 1 RECORD -1\n"),
+        // Trailing garbage line after a valid record.
+        (
+            "trailing_garbage",
+            "QCORE_TASK_RESULT 1 RECORD 1\n\
+             QCORE_TASK_RESULT 1 I32 1\n\
+             NOT_A_TRACE_LINE\n",
+        ),
+    ];
+
+    for (name, trace) in cases {
+        assert!(
+            parse_observed_trace(trace).is_err(),
+            "case `{name}` must fail closed on parse"
+        );
+    }
+
+    // Trailing extra leaf line after `RECORD 1` produces a second completion
+    // for task 1 and is refused by R7 (`CompletionOrder`).
+    let extra_leaf = parse_observed_trace(
+        "QCORE_TASK_SPAWN 1 0\n\
+         QCORE_TASK_RESULT 1 RECORD 1\n\
+         QCORE_TASK_RESULT 1 I32 1\n\
+         QCORE_TASK_RESULT 1 I32 2\n\
+         QCORE_TASK_JOIN 1\n\
+         QCORE_TASK_RESULT 0 I32 0\n",
+    )
+    .unwrap();
+    assert_eq!(
+        AdmittedCausalOrder::declare(extra_leaf),
+        Err(TraceRelationViolation::CompletionOrder { child: 1 })
+    );
+}
+
+#[test]
+fn reference_trace_refuses_malformed_record_leaves() {
+    use qcore_core::scoped_tasks::TaskOutcome;
+    use qcore_core::task_execution::{TaskEvent, TaskExecutionObservation};
+    use qcore_core::task_trace_relation::{ReferenceTraceError, reference_trace};
+
+    let bad_leaves = [
+        TaskOutcome::Unit,
+        TaskOutcome::Error("E".into()),
+        TaskOutcome::ErrorWithBuffer {
+            tag: "E".into(),
+            buffer: 1,
+        },
+        TaskOutcome::Record(vec![TaskOutcome::I32(1)]),
+        TaskOutcome::JoinAborted { child: 1 },
+    ];
+    for leaf in bad_leaves {
+        let observation = TaskExecutionObservation {
+            tasks: Vec::new(),
+            events: vec![TaskEvent::Result {
+                task: 1,
+                outcome: TaskOutcome::Record(vec![leaf]),
+            }],
+            root_outcome: TaskOutcome::Unit,
+        };
+        assert_eq!(
+            reference_trace(&observation),
+            Err(ReferenceTraceError::UnsupportedOutcome { index: 0 })
+        );
+    }
 }
