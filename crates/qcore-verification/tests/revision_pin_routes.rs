@@ -20,11 +20,23 @@
 
 use std::collections::BTreeMap;
 
+use qcore_core::scalar_types::{PointerWidth, RecordedTarget};
 use qcore_verification::driver::{
-    CompileOptions, SourceFile, compile_source_bundle_with_registry,
+    CompileOptions, SourceFile, compile_files_with_registry_for_target,
 };
-use qcore_verification::source_imports::{ImportLimits, SourceLoading};
 use qcore_verifier_host::VerifierRegistry;
+
+fn host_target() -> RecordedTarget {
+    RecordedTarget {
+        pointer_width: if cfg!(target_pointer_width = "64") {
+            PointerWidth::W64
+        } else {
+            PointerWidth::W32
+        },
+        triple: "x86_64-unknown-linux-gnu".into(),
+        compiler: "clang".into(),
+    }
+}
 
 fn compile_with_contracts(
     source_path: &str,
@@ -40,13 +52,12 @@ fn compile_with_contracts(
         contract_path.to_owned(),
         contract.to_owned(),
     )]));
-    compile_source_bundle_with_registry(
-        &[source_path.to_owned()],
+    let target = host_target();
+    compile_files_with_registry_for_target(
         &[SourceFile::new(source_path, source)],
-        SourceLoading::SnapshotsOnly,
-        &ImportLimits::default(),
         &options,
         &VerifierRegistry::default(),
+        Some(&target),
     )
 }
 
@@ -57,7 +68,7 @@ fn source_extern_call_refuses_unevaluated_pinned_contract_and_accepts_flexible()
 
 extern fn demo_scale(value: i32, factor: i32) -> i32;
 
-fn main() -> unit {
+fn main() -> unit effects { io } {
     let scaled = demo_scale(3, 4) succeeds 12;
     return;
 }

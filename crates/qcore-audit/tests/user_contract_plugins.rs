@@ -1506,7 +1506,10 @@ fn binding_execution_profile_selects_rlimit_and_confined_and_refuses_unknown_or_
             .clone();
         assert_eq!(refused["code"], "QP006", "{downgraded}: {refused}");
         assert_eq!(refused["verdict"], "Unknown", "{downgraded}: {refused}");
-        assert!(refused.get("isolation").is_none(), "{downgraded}: {refused}");
+        assert!(
+            refused.get("isolation").is_none(),
+            "{downgraded}: {refused}"
+        );
     }
     ext.checkers[0].execution_profile = Some("linux-admitted-v1".into());
     ext.checkers[0].confinement = Some(BindingConfinement {

@@ -189,7 +189,10 @@ fn analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin() 
     let unevaluated = load(PINNED_CLOSE);
     let result = analyze_unrestricted_c11(&unit, "w", &unevaluated).expect("Clang analyses");
     match result {
-        UnrestrictedLegacyResult::NotSafe { summary, .. } => {
+        UnrestrictedLegacyResult::Unknown {
+            partial: Some(summary),
+            ..
+        } => {
             let w = function(&summary, "w");
             assert_eq!(w.status, AnalysisStatus::Unknown);
             let expected = unevaluated_pin_hold_description("k_close");
@@ -198,9 +201,12 @@ fn analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin() 
                 LegacyDiagnosticKind::Unsupported { description } if *description == expected
             )));
         }
-        UnrestrictedLegacyResult::Safe { .. } => {
-            panic!("unevaluated pinned contract must NEVER produce Safe on analyze_unrestricted_c11");
+        UnrestrictedLegacyResult::Safe(_) => {
+            panic!(
+                "unevaluated pinned contract must NEVER produce Safe on analyze_unrestricted_c11"
+            );
         }
+        other => panic!("expected Unresolved with partial summary, got {other:?}"),
     }
 
     // Evaluated pinned contract -> Safe, and certificate replays cleanly.
@@ -208,7 +214,7 @@ fn analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin() 
     evaluated.mark_pin_evaluated("k_close");
     let result = analyze_unrestricted_c11(&unit, "w", &evaluated).expect("Clang analyses");
     match result {
-        UnrestrictedLegacyResult::Safe { certificate, .. } => {
+        UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(&certificate)
                 .expect("certificate with evaluated pin replays cleanly");
         }

@@ -1176,7 +1176,10 @@ impl ProcessProvider {
         let root = package_root.as_ref();
         let provider = verify_executable_package(root)?;
         policy.apply(provider).map_err(|error| PackageLoadError {
-            path: root.join("verifier-plugin.json").to_string_lossy().into_owned(),
+            path: root
+                .join("verifier-plugin.json")
+                .to_string_lossy()
+                .into_owned(),
             message: error.to_string(),
         })
     }

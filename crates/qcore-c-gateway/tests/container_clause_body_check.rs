@@ -297,7 +297,11 @@ void bad_early_return_add(struct mk_list *entry, struct mk_list *head, int skip)
     ] {
         let res = check_function_source(&src, name, &env);
         assert_eq!(res.len(), 1, "{name}: {res:?}");
-        assert_eq!(res[0].verdict, ContainerBodyVerdict::Refuted, "{name}: {res:?}");
+        assert_eq!(
+            res[0].verdict,
+            ContainerBodyVerdict::Refuted,
+            "{name}: {res:?}"
+        );
     }
 }
 
@@ -388,7 +392,11 @@ void same_unit_caller(struct t_queue *q)
 
     // Same-unit caller is held Unknown with `contract-refuted-by-body` (`stale-evidence`).
     let same_caller = &def_summary.functions["same_unit_caller"];
-    assert_eq!(same_caller.status, AnalysisStatus::Unknown, "{same_caller:?}");
+    assert_eq!(
+        same_caller.status,
+        AnalysisStatus::Unknown,
+        "{same_caller:?}"
+    );
     assert!(
         same_caller.diagnostics.iter().any(|d| matches!(
             &d.kind,

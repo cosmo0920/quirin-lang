@@ -172,6 +172,7 @@ pub struct PreparedEntry {
     outcome: PreparedOutcome,
 }
 
+#[allow(clippy::large_enum_variant)]
 enum PreparedOutcome {
     Prepared {
         prepared: qcore_c_gateway::legacy_c::PreparedTranslationUnit,

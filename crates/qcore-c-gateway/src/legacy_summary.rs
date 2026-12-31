@@ -1576,7 +1576,10 @@ fn infer_live_entry_summary(
     ) {
         return None;
     }
-    if matches!(candidate.result, ResourceReturnMode::Owned { nullable: true }) {
+    if matches!(
+        candidate.result,
+        ResourceReturnMode::Owned { nullable: true }
+    ) {
         infer_null_when_param_null(
             tokens,
             function,
@@ -1779,7 +1782,10 @@ fn infer_null_when_param_null(
     candidate: &mut ResourceFunctionContract,
 ) {
     if INFERRING_EXIT_CLASS.get()
-        || !matches!(candidate.result, ResourceReturnMode::Owned { nullable: true })
+        || !matches!(
+            candidate.result,
+            ResourceReturnMode::Owned { nullable: true }
+        )
     {
         return;
     }
@@ -1829,55 +1835,57 @@ fn infer_null_when_param_null(
         {
             continue;
         }
-        let all_exits_clean_null = observations.iter().all(|obs| {
-            obs.returned_definitely_null
-                && !obs.acquired_local_site
-                && obs.caller_containment.is_empty()
-                && obs.pending_replacements.is_empty()
-                && obs
-                    .out_slots
-                    .iter()
-                    .all(|slot| matches!(slot, None | Some(OutSlotValue::Null)))
-                && candidate
-                    .parameters
-                    .iter()
-                    .copied()
-                    .enumerate()
-                    .all(|(idx, mode)| match mode {
-                        ResourceParameterMode::Borrowed | ResourceParameterMode::Out { .. } => {
-                            obs.parameters.get(idx).copied().flatten().is_none()
-                        }
-                        ResourceParameterMode::Owned { nullable } => {
-                            matches!(
-                                obs.parameters.get(idx).copied().flatten(),
-                                Some(SiteDisposition::Live)
-                            ) || (nullable
-                                && matches!(
+        let all_exits_clean_null =
+            observations.iter().all(|obs| {
+                obs.returned_definitely_null
+                    && !obs.acquired_local_site
+                    && obs.caller_containment.is_empty()
+                    && obs.pending_replacements.is_empty()
+                    && obs
+                        .out_slots
+                        .iter()
+                        .all(|slot| matches!(slot, None | Some(OutSlotValue::Null)))
+                    && candidate.parameters.iter().copied().enumerate().all(
+                        |(idx, mode)| match mode {
+                            ResourceParameterMode::Borrowed | ResourceParameterMode::Out { .. } => {
+                                obs.parameters.get(idx).copied().flatten().is_none()
+                            }
+                            ResourceParameterMode::Owned { nullable } => {
+                                matches!(
                                     obs.parameters.get(idx).copied().flatten(),
-                                    Some(SiteDisposition::Absent)
-                                ))
-                        }
-                        ResourceParameterMode::Released { nullable } => matches!(
-                            obs.parameters.get(idx).copied().flatten(),
-                            Some(SiteDisposition::Released)
-                        ) || (nullable
-                            && matches!(
-                                obs.parameters.get(idx).copied().flatten(),
-                                Some(SiteDisposition::Absent)
-                            )),
-                        ResourceParameterMode::Consumed { nullable } => matches!(
-                            obs.parameters.get(idx).copied().flatten(),
-                            Some(SiteDisposition::Escaped)
-                        ) || (nullable
-                            && matches!(
-                                obs.parameters.get(idx).copied().flatten(),
-                                Some(SiteDisposition::Absent)
-                            )),
-                        ResourceParameterMode::Stored { .. }
-                        | ResourceParameterMode::Removed { .. }
-                        | ResourceParameterMode::ReleasedIfHeap { .. } => false,
-                    })
-        });
+                                    Some(SiteDisposition::Live)
+                                ) || (nullable
+                                    && matches!(
+                                        obs.parameters.get(idx).copied().flatten(),
+                                        Some(SiteDisposition::Absent)
+                                    ))
+                            }
+                            ResourceParameterMode::Released { nullable } => {
+                                matches!(
+                                    obs.parameters.get(idx).copied().flatten(),
+                                    Some(SiteDisposition::Released)
+                                ) || (nullable
+                                    && matches!(
+                                        obs.parameters.get(idx).copied().flatten(),
+                                        Some(SiteDisposition::Absent)
+                                    ))
+                            }
+                            ResourceParameterMode::Consumed { nullable } => {
+                                matches!(
+                                    obs.parameters.get(idx).copied().flatten(),
+                                    Some(SiteDisposition::Escaped)
+                                ) || (nullable
+                                    && matches!(
+                                        obs.parameters.get(idx).copied().flatten(),
+                                        Some(SiteDisposition::Absent)
+                                    ))
+                            }
+                            ResourceParameterMode::Stored { .. }
+                            | ResourceParameterMode::Removed { .. }
+                            | ResourceParameterMode::ReleasedIfHeap { .. } => false,
+                        },
+                    )
+            });
         if all_exits_clean_null {
             candidate.null_when_param_null.insert(param_idx);
         }

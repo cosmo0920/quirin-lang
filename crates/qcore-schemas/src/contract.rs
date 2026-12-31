@@ -4117,11 +4117,9 @@ impl ResourceContracts {
     /// mismatch).
     #[must_use]
     pub fn is_unevaluated_pin(&self, name: &str) -> bool {
-        let unevaluated = self
-            .revision
-            .get(name)
-            .is_some_and(|declared| declared.mode == crate::contract_revision::RevisionMode::Pinned)
-            && !self.evaluated_pins.contains(name)
+        let unevaluated = self.revision.get(name).is_some_and(|declared| {
+            declared.mode == crate::contract_revision::RevisionMode::Pinned
+        }) && !self.evaluated_pins.contains(name)
             && !self.pin_mismatch.contains_key(name);
         self.lookups.name(name, unevaluated);
         unevaluated
@@ -4314,12 +4312,17 @@ impl ResourceContracts {
         let mut resolved = self.clone();
         resolved.cell_frames_accepted = true;
         for variant in resolved.platform_functions.values_mut().flatten() {
-            variant.withheld = None;
+            if variant.withheld.is_some() {
+                variant.withheld = None;
+                variant.pin_evaluated = true;
+            }
         }
         for (name, pending) in std::mem::take(&mut resolved.pending_review) {
+            resolved.evaluated_pins.insert(name.clone());
             resolved.functions.insert(name, pending.contract);
         }
         for (name, withheld) in std::mem::take(&mut resolved.pin_mismatch) {
+            resolved.evaluated_pins.insert(name.clone());
             // Card CALLEE-RETENTION-CLASS1: each declaration back in its own
             // table, never a disposition or a retention read as plain.
             if let Some(relational) = withheld.relational {

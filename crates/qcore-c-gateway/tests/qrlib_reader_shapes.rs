@@ -236,7 +236,13 @@ fn build_elf64_no_sections(hash_kind: HashKind, include_pt_dynamic: bool) -> Vec
     // PT_LOAD covering the whole file at BASE_VADDR
     push_phdr(&mut out, 1, 0, BASE_VADDR, total_size);
     if include_pt_dynamic {
-        push_phdr(&mut out, 2, dyn_off, BASE_VADDR + dyn_off, dyn_bytes.len() as u64);
+        push_phdr(
+            &mut out,
+            2,
+            dyn_off,
+            BASE_VADDR + dyn_off,
+            dyn_bytes.len() as u64,
+        );
     }
 
     assert_eq!(out.len(), payload_start);
@@ -255,8 +261,12 @@ fn build_elf64_no_sections(hash_kind: HashKind, include_pt_dynamic: bool) -> Vec
 #[test]
 fn elf_shared_object_without_sections_reads_via_pt_dynamic_sysv_hash() {
     let so = build_elf64_no_sections(HashKind::SysV, true);
-    let read = read_artifact("libqr_nosect.so", &files(&[("libqr_nosect.so", &so)]), &elf())
-        .expect("PT_DYNAMIC shared object with DT_HASH must be read");
+    let read = read_artifact(
+        "libqr_nosect.so",
+        &files(&[("libqr_nosect.so", &so)]),
+        &elf(),
+    )
+    .expect("PT_DYNAMIC shared object with DT_HASH must be read");
     assert!(read.dynamic);
     assert_eq!(read.files[0].kind, FileKind::SharedObject);
     assert_eq!(read.files[0].soname.as_deref(), Some("libqr_nosect.so.1"));
@@ -286,8 +296,14 @@ fn elf_shared_object_without_sections_reads_via_pt_dynamic_gnu_hash() {
     .expect("PT_DYNAMIC shared object with DT_GNU_HASH must be read");
     assert_eq!(read.files[0].kind, FileKind::SharedObject);
     assert_eq!(read.files[0].soname.as_deref(), Some("libqr_nosect.so.1"));
-    assert_eq!(resolve(&read.table, "qr_dyn_add").unwrap().binding, Binding::Global);
-    assert_eq!(resolve(&read.table, "qr_dyn_weak").unwrap().binding, Binding::Weak);
+    assert_eq!(
+        resolve(&read.table, "qr_dyn_add").unwrap().binding,
+        Binding::Global
+    );
+    assert_eq!(
+        resolve(&read.table, "qr_dyn_weak").unwrap().binding,
+        Binding::Weak
+    );
     assert!(matches!(
         resolve(&read.table, "qr_dyn_hidden"),
         Err(SymbolRefusal::LocalOnly { .. })

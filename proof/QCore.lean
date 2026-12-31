@@ -166,6 +166,7 @@ import QCore.ConstantDoWhile
 import QCore.ConstructedStateReads
 import QCore.ConstructorCallbackRunStore
 import QCore.ConsumedReturnRefusal
+import QCore.ContainerClauseBodyCheck
 import QCore.ContainerPublication
 import QCore.ContainerRootReach
 import QCore.ContextualCustody
@@ -319,6 +320,7 @@ import QCore.FixedScalarQuery
 import QCore.FlexibleNonnullResult
 import QCore.FloatNanCanonicalByteView
 import QCore.FloatPayloads
+import QCore.FloatRenderRoundtrip
 import QCore.FloatText
 import QCore.FloatTypes
 import QCore.Flow
@@ -592,6 +594,7 @@ import QCore.PinMismatchRowReason
 import QCore.PinnedConfigurationSelection
 import QCore.PipeDesugaring
 import QCore.PlatformSymbolAlias
+import QCore.PluginExecutionProfile
 import QCore.PluginNeutralOverlap
 import QCore.PluginPremiseDecomposition
 import QCore.PluginReadingEnvironment
@@ -634,6 +637,8 @@ import QCore.PublicationNestedStoreReader
 import QCore.PublishedResult
 import QCore.QrlibHeaderDeclarations
 import QCore.QrlibLinkage
+import QCore.QrlibLongSpelling
+import QCore.QrlibReaderShapes
 import QCore.QrlibStaticReferences
 import QCore.Quant
 import QCore.QuantCondition
@@ -743,6 +748,7 @@ import QCore.ReviewHoldCrossUnitRefutation
 import QCore.ReviewHoldStanding
 import QCore.ReviewInheritOwnMarker
 import QCore.RevisionCompareIdentity
+import QCore.RevisionPinRoutes
 import QCore.RkLogCallerFrame
 import QCore.RkMockNestedReturnMemberActual
 import QCore.RouteSelection
@@ -848,6 +854,7 @@ import QCore.SubcommandCertificateRoute
 import QCore.SubcommandHostReportScope
 import QCore.SubcommandPlugins
 import QCore.SubcommandRowComposition
+import QCore.SummaryArgConditionalNull
 import QCore.SummaryValidationPremises
 import QCore.SwitchConditional
 import QCore.SymbolicClassAdmission

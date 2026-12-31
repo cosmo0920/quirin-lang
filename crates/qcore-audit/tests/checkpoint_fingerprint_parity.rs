@@ -182,8 +182,14 @@ fn fingerprint_task_matches_evaluate_entry_on_prepared_refused_and_absent_units(
     };
     let fixture = Fixture::new(&[
         ("src/valid.c", "int valid_unit(int x) { return x + 1; }\n"),
-        ("src/compile_error.c", "int broken_unit(void) { return ; }\n"),
-        ("src/unrecorded.c", "int unrecorded_unit(void) { return 0; }\n"),
+        (
+            "src/compile_error.c",
+            "int broken_unit(void) { return ; }\n",
+        ),
+        (
+            "src/unrecorded.c",
+            "int unrecorded_unit(void) { return 0; }\n",
+        ),
     ]);
     let audit = fixture.audit();
     let driver_str = driver.display().to_string();
@@ -196,7 +202,9 @@ fn fingerprint_task_matches_evaluate_entry_on_prepared_refused_and_absent_units(
         command: format!("{driver_str} -std=c11 -c src/valid.c -o valid.o"),
     };
     let valid_fp = fingerprint_entry(&audit, &valid_path, &valid_entry, None).unwrap();
-    let valid_prepared = audit.prepare_entry(&valid_path, &valid_entry, None).unwrap();
+    let valid_prepared = audit
+        .prepare_entry(&valid_path, &valid_entry, None)
+        .unwrap();
     let valid_products = audit
         .evaluate_entry("sample", &valid_path, &valid_entry, None)
         .result

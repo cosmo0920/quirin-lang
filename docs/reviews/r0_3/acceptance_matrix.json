@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 947
+  "named_followups": 939
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7127,7 +7127,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 874,
+  "lean_audits": 881,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7265,6 +7265,7 @@
    "AuditConstructedStateReads.lean",
    "AuditConstructorCallbackRunStore.lean",
    "AuditConsumedReturnRefusal.lean",
+   "AuditContainerClauseBodyCheck.lean",
    "AuditContainerPublication.lean",
    "AuditContainerRootReach.lean",
    "AuditContractBundle.lean",
@@ -7414,6 +7415,7 @@
    "AuditFlexibleNonnullResult.lean",
    "AuditFloatNanCanonicalByteView.lean",
    "AuditFloatPayloads.lean",
+   "AuditFloatRenderRoundtrip.lean",
    "AuditFloatTypes.lean",
    "AuditForgetMarkedUse.lean",
    "AuditForgetPublishedJoin.lean",
@@ -7658,6 +7660,7 @@
    "AuditPinnedConfigurationSelection.lean",
    "AuditPipeDesugaring.lean",
    "AuditPlatformSymbolAlias.lean",
+   "AuditPluginExecutionProfile.lean",
    "AuditPluginNeutralOverlap.lean",
    "AuditPluginPremiseDecomposition.lean",
    "AuditPluginReadingEnvironment.lean",
@@ -7700,6 +7703,8 @@
    "AuditPublishedResult.lean",
    "AuditQrlibHeaderDeclarations.lean",
    "AuditQrlibLinkage.lean",
+   "AuditQrlibLongSpelling.lean",
+   "AuditQrlibReaderShapes.lean",
    "AuditQrlibStaticReferences.lean",
    "AuditQuantCondition.lean",
    "AuditQuantEffect.lean",
@@ -7803,6 +7808,7 @@
    "AuditReviewHoldStanding.lean",
    "AuditReviewInheritOwnMarker.lean",
    "AuditRevisionCompareIdentity.lean",
+   "AuditRevisionPinRoutes.lean",
    "AuditRkLogCallerFrame.lean",
    "AuditRkMockNestedReturnMemberActual.lean",
    "AuditRouteSelection.lean",
@@ -7899,6 +7905,7 @@
    "AuditSubcommandHostReportScope.lean",
    "AuditSubcommandPlugins.lean",
    "AuditSubcommandRowComposition.lean",
+   "AuditSummaryArgConditionalNull.lean",
    "AuditSummaryValidationPremises.lean",
    "AuditSwitchConditional.lean",
    "AuditSymbolicClassAdmission.lean",
@@ -10232,13 +10239,6 @@
    "recorded_by": "W45-FB-RETRY-LIFETIME"
   },
   {
-   "id": "W45-REVISION-PIN-ROUTES",
-   "title": "Pins are evaluated by quirin-audit's routes and the corpus arbiter only",
-   "why": "`qcore_audit::contract_revision::apply_pins` runs in `quirin-audit current`, `quirin-audit contracts`, the configured `quirin-audit CONFIG.json` route and `quirin-audit pinned`. A caller of the gateway API, the checked extern-call route (`source.extern-call.v1`) and the other compiler examples apply the environment they are given, in which no pin was evaluated, so a pinned contract there is applied as loaded. Contract spec C06.2 states the boundary. DISCHARGE: an inventory of every verdict-publishing route, each either evaluating pins against its audited source or refusing a pinned contract it cannot evaluate, with a test per route.",
-   "source": "docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md",
-   "recorded_by": "W45-CONTRACT-REVISION-MODE"
-  },
-  {
    "id": "W45-REVISION-LOCK-NOT-PACKAGED",
    "title": "Contract locks live in the provider crates' source trees and are not packaged",
    "why": "Audits load resource contracts through the load path, where each crate's `contracts.lock` sits beside its `Cargo.toml`; `providers/contracts.py check` verifies each lock against the current contract texts (`quirin-audit pin --verify-contracts`). The five executable provider packages carry their contracts unchanged and no lock, because no audit loads resource contracts from an installed package today. DISCHARGE: when an audit route loads resource contracts from an installed package, package the crate's lock with a SHA-256 pin in its inventory, verify it in `providers/package.py verify`, and evaluate pins from it.",
@@ -10316,13 +10316,6 @@
    "recorded_by": "W45-USER-CONTRACT-PLUGINS"
   },
   {
-   "id": "W45-PLUGIN-EXECUTION-PROFILE",
-   "title": "Checker packages run under the host's default execution profile",
-   "why": "A binding names a package, and `ProcessProvider::from_package` runs it under the default profile (`unenforced-legacy`: process-group containment, deadline and output bound, no declared rlimits or confinement); the sidecar records the profile and limits. A user load path cannot yet request `linux-rlimit-v1` or `linux-confined-v1`. DISCHARGE: a binding field selecting the profile (and a confinement policy), refusing one the host cannot enforce, with the refusal tested. PROVIDER-LAUNCH-ISOLATION adds the mandatory linux-admitted-v1 host profile for admitted external releases. Checkers under that profile cannot supply filesystem grants or downgrade it. The choice of configurable profiles for separately managed inline and repository bindings remains open.",
-   "source": "docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md, docs/reports/provider-launch-isolation/README.md",
-   "recorded_by": "W45-USER-CONTRACT-PLUGINS"
-  },
-  {
    "id": "W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES",
    "title": "`quirin-audit contracts` and `quirin-audit CONFIG.json` take no `--checkpoint-dir`",
    "why": "Only the `current` route is checkpointed; the no-build contracts route (`no_build.rs`) and the configured route (`run_config_with_jobs` in `lib.rs`) fold their units whole, so their peak memory is still the whole corpus's. Both files were being edited by W45-CONTRACT-REVISION-MODE when the card ran, so the hooks were deferred. DISCHARGE: the same group-by-group sealing, resume and composition on both routes, each with a byte-identity test against its whole run.",
@@ -10340,13 +10333,6 @@
    "id": "W45-CHECKPOINT-JOBS-MEMORY",
    "title": "Checkpoints bound the retained results, not the working set: inside a group, memory scales with `--jobs`",
    "why": "A checkpointed run holds one group's results, but that group's units run `--jobs` at a time, each holding its own analysis and Clang output. On the 185-unit corpus, after the pin evaluation's source read was made to stream (it had held the checkout's 85 MiB of C twice and set a 182 MiB setup peak), the checkpointed peak RSS is 111, 331 and 872 MiB at 1, 4 and 16 jobs against the whole run's 172, 392 and 928; at every job count the peak is librdkafka's group (report, Memory). W45-MEMO-MEMORY removed the member-release memo, whose full-text key W45-GATEWAY-MEMO-KEY had made every worker thread hold: on the arbiter the peak is 153, 349 and 848 MiB at 1, 4 and 16 jobs against main's 154, 426 and 1,091, and the checkpointed run at 16 jobs is 879 against 1,108 MiB (docs/reports/archive/waves-40-47/w45-memo-memory/README.md §3). The scaling with `--jobs` remains. The only control inside a group is `--jobs`. DISCHARGE: a memory-aware admission of units in flight (a resident-set budget or a per-unit weight bound) measured on the corpus, or a recorded decision that `--jobs` is the control.",
-   "source": "docs/reports/archive/waves-40-47/w45-audit-checkpoints/README.md",
-   "recorded_by": "W45-AUDIT-CHECKPOINTS"
-  },
-  {
-   "id": "W45-CHECKPOINT-RESUME-PREPARATION-DUPLICATE",
-   "title": "The resume fingerprint repeats the preparation of `CurrentAudit::evaluate_entry` in a second function",
-   "why": "`checkpoint_run::fingerprint_task` recomputes a unit's compile configuration and preparation facts without analysing it, by repeating the preparation steps of `current.rs`'s `evaluate_entry_into` (left untouched because W45-CONTRACT-REVISION-MODE was editing it). A divergence can only disable reuse, never reuse a wrong result, because the analyzer binary digest is in the identity and the fingerprints are compared whole; the fixture and corpus runs show reuse working end to end. A group recomputed under `--resume` also prepares its units twice. DISCHARGE: one shared preparation function used by both paths, the prepared unit passed on to the analysis, and a test comparing the two fingerprints on prepared, refused and absent units.",
    "source": "docs/reports/archive/waves-40-47/w45-audit-checkpoints/README.md",
    "recorded_by": "W45-AUDIT-CHECKPOINTS"
   },
@@ -10370,13 +10356,6 @@
    "why": "Measured after W45-CONTAINER-ROOT-REACH: (1) an element of a container a callee returned, Monkey's thread-local lists (`mk_server_listen_free`, `mk_vhost_fdt_worker_exit`: 2 corpus leaves); (2) an element name also written another way (`mk_vhost_destroy`'s `halias = NULL`: 1 corpus leaf); (3) an element name bound over a local list as well as a formal's (`schedule_request_promote`: 3 slice leaves, one on the local list itself); (4) an embedded array element (`header_lookup`'s `&p->headers[i]`: 1 corpus leaf); (5) a static head, which rule 5l does not read (0 census sites); (6) after an admitted foreign unlink the element is a tracked identity whose pointer members this body never linked, so a member release or null test of it (`mk_mem_free(file->path)`, `if (ep->file)`, `queued_task->retry`) refuses and poisons the element before its own release: in 8 corpus functions (10 elements) and 2 slice functions the element's release or read keeps an unresolved identity (a third slice function, `sb_destroy_backlogs`, hands its element to the uncontracted `sb_destroy_backlog` first). DISCHARGE: per part, a root premise for a callee's container (a declared static-duration return), an element-binding reader over initialised names, a container-of reader for embedded elements, rule 5l's static heads, and a member-custody premise for an element's unlinked members (the P-B08-SHALLOW analogue), each with Lean parity and the arbiter.",
    "source": "docs/reports/w45-container-root-reach/README.md",
    "recorded_by": "W45-CONTAINER-ROOT-REACH"
-  },
-  {
-   "id": "W45-CONTAINER-CLAUSE-BODY-CHECK",
-   "title": "Declared container clauses are never checked against a body, so they can be unchecked but never refuted",
-   "why": "C06.4 withdraws a declaration its own body refutes, and the two refutation arms are a refuted counted-user clause and a contradicted custody duty. `resource_published`/`resource_unpublished` (C04.8) are applied at calls only: no pass checks a declared container clause against the body it names, and W4's conflict check compares the custody projection only. Size: 2 declarations (`mk_list_add`, `mk_list_del` in `providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qcore`), whose `static inline` bodies every including unit defines. DISCHARGE: a per-path check of a defined body against its declared publication and unlink (the object linked into the named container on every exit, or unlinked), feeding a third refutation arm, with Lean parity and a measured corpus and slice. Wording updated (FT-2 triage): the Monkey intrusive-list module was renamed from providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qcore to providers/qcore-provider-libevent/contracts/monkey/intrusive_list.qv (and providers/quirin-provider-cfl/contracts/cfl/intrusive_list.qv also carries declared container clauses); the per-path body check for declared container clauses remains open.",
-   "source": "docs/reports/archive/waves-40-47/w45-refuted-contract-withdrawal/README.md, docs/reports/ft-2-followup-triage/README.md",
-   "recorded_by": "W45-REFUTED-CONTRACT-WITHDRAWAL"
   },
   {
    "id": "W45-UNCHECKED-DECLARATIONS-TRUSTED",
@@ -10769,13 +10748,6 @@
    "id": "W47-ARENA-INTERIOR-READING",
    "title": "cfl_arena_calloc's result is declared interior to its arena, reading the interior extent as the storage the arena owns rather than the bytes of struct cfl_arena",
    "why": "Card W47-CALLEE-CLOSURE-R2 declared cfl_arena_calloc (quirin-provider-cfl, cfl/sds_lifetime.qv) with resource_return_interior(arena, nullable). Contract spec C04.3 describes the interior extent as a pointer into the object p points to (strchr, memchr); an arena allocation points into a chunk the arena owns and frees on cfl_arena_destroy, not into struct cfl_arena itself. The six consumer rules of C04.3.1 all hold for it (non-owning; releasing it is an invalid free, not a release of the arena; releasing the arena invalidates it; nullness its own), and the only other v1 mode, resource_return_none(), was measured admitting a use of the result after its base is released as Safe (docs/reports/archive/waves-40-47/w47-callee-closure-r2/artifacts/probe/). 2 functions moved to Safe rest on the declaration (initialize_attribute_list, initialize_summary_value_at_quantile_list). cfl_arena_reset, which invalidates the result without releasing the arena, is undeclared, so a caller of it is refused. DISCHARGE: the user confirms the reading (a sentence in C04.3.1 naming storage a borrowed argument owns and releases), or a pool/arena result mode with gateway and Lean parity replaces it, then an arbiter. USER DECISION (2026-09-28): the user accepted the interior reading as reasonable for now, and stated that the arena should in future be treated as a memory allocation pool; how to contract that is open. The entry stays open as the interim declaration and is discharged by W47-ARENA-POOL-RESULT-MODE.",
-   "source": "docs/reports/archive/waves-40-47/w47-callee-closure-r2/README.md",
-   "recorded_by": "W47-CALLEE-CLOSURE-R2"
-  },
-  {
-   "id": "W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL",
-   "title": "An owned-nullable summary loses a result that is NULL whenever an argument is NULL, and one artifact leak follows",
-   "why": "MEASURED by card W47-CALLEE-CLOSURE-R2: rd_kafka_oidc_assertion_read_from_file (lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c:651-656) returns NULL when file_path is NULL and otherwise rd_file_read's owned nullable buffer. Its validated summary is owned/nullable, so ut_sasl_oauthbearer_oidc_assertion_parse_from_file's `result = rd_kafka_oidc_assertion_read_from_file(NULL); RD_UT_ASSERT(result == NULL, ...)` (:1599-1600) carries a leak on the assertion's failure arm, which C cannot reach: 1 leak leaf, an artifact by reading. The function is provisional Unsafe independently through the real test-path leak at :1605. DISCHARGE: an argument-conditional nullness in inferred summaries (result NULL when parameter k is NULL), with gateway and Lean parity, or a measured decision that such leaves stay; then an arbiter. AMENDED (CG23-RELATIONAL-POSTCONDITIONS, gateway rule 11r): re-measured on main b6a3dc42, rd_kafka_oidc_assertion_read_from_file is Safe and ut_sasl_oauthbearer_oidc_assertion_parse_from_file provisional Unsafe with 2 leak leaves, as recorded. The NULL is conditioned on an argument, and the exit-specific route admits integer-literal returns only, so return-code dispositions do not state it; the entry stays open on its own discharge condition.",
    "source": "docs/reports/archive/waves-40-47/w47-callee-closure-r2/README.md",
    "recorded_by": "W47-CALLEE-CLOSURE-R2"
   },
@@ -11321,13 +11293,6 @@
    "recorded_by": "W48-QR-FLOATING-POINT"
   },
   {
-   "id": "W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF",
-   "title": "The `dec` renderer's shortest round-trip property is observed, not proved",
-   "why": "Found by W48-QR-FLOAT-IEEE-LEAN-MODEL (item 5 of its brief, the stretch, not reached). The IEEE model (`QCore.Ieee754*`) states the values `f32`/`f64` patterns denote and the rounding of an exact rational to them, but not the Dragon4 shortest-digit search that `scalar_floats::shortest_digits` (Rust's formatting) and the emitted C renderer perform: neither that the `dec` digits read back to the same value (decimal parsing = `round` of the decimal's exact rational, which the model now has) nor that no shorter decimal does is proved, and the emitted renderer's agreement with Rust stays observed on the boundary table and seeded sample (specification §L14.7, limitation 13). Size M. DISCHARGE: a Lean digit search (or a checked characterisation of the shortest digits) proved to read back through `QCore.Ieee754.round` and to be shortest, bound to Rust vectors over the boundary table and powers of two. ADDED by card SCALAR-CALLS-TYPE-SOUNDNESS, fourth slice: this text is also the one form of source.scalar-calls.v1 outside the type soundness theorem. QCore.ScalarCallsTyping.check leaves out a `dec` line of a float (the decision names it `outside`; Rust accepts it), and checkWith true states the checker with those lines let in. DISCHARGE also needs: QCore.ScalarCallsFloats.render gives a float its `dec` text, check becomes checkWith true, checked_program_is_sound is proved again, and the `outside` rows of scalar_calls_floats.vectors.json are decided, with a caught mutation.",
-   "source": "docs/reports/archive/wave-48/w48-qr-float-ieee-lean/README.md, docs/reports/scalar-calls-type-soundness-4/README.md",
-   "recorded_by": "W48-QR-FLOAT-IEEE-LEAN-MODEL"
-  },
-  {
    "id": "W48-QRLIB-WINDOWS-RUN",
    "title": "The Windows linkage rows are wired into `msvc-core` and not yet read",
    "why": "Found by W48-QRLIB-LINKAGE. `cargo test -p qcore-c-gateway --lib linkage::` and `cargo test -p qcore-compiler --test qrlib_linkage` run in the `windows-2022` `msvc-core` job: the COFF/PE readers from bytes, an MSVC static `.lib` built by `cl.exe`/`lib.exe` and one `ntdll.dll` function (the first of `RtlNtStatusToDosError`, `RtlNtStatusToDosErrorNoTeb` that `ntdll.lib` imports by name and `System32\\ntdll.dll` exports by name, not as a forwarder), each generated into a `.qrlib`, checked, emitted and linked with `cl.exe` through `run_msvc_with_libraries`. The card ran on Linux only; the emitted FFI C has never been compiled by `cl.exe` (`/W4 /WX`). Size S. DISCHARGE: the job green on a push at or after the card, the chosen ntdll function named from its log, or each failure fixed.",
@@ -11342,23 +11307,9 @@
    "recorded_by": "W48-QRLIB-LINKAGE"
   },
   {
-   "id": "W48-QRLIB-READER-SHAPES",
-   "title": "Artifact shapes the symbol readers refuse unread",
-   "why": "Found by W48-QRLIB-LINKAGE (specification §L14.8, limitation 9). Refused by name rather than read: ELF shared objects without section headers (read through `PT_DYNAMIC` instead), universal (fat) Mach-O files and archives, COFF `/bigobj` and link-time-code-generation (anonymous) objects, thin archives, LLVM bitcode archive members, and `ld` scripts nested more than one level. Each refuses generation, so no manifest states less than it read. Size M. DISCHARGE: each shape read with a fixture and a unit test, or kept refused with its reason recorded per shape.",
-   "source": "docs/reports/archive/wave-48/w48-qrlib-linkage/README.md",
-   "recorded_by": "W48-QRLIB-LINKAGE"
-  },
-  {
    "id": "W48-QRLIB-API-SETS",
    "title": "Windows API-set DLLs are not resolved",
    "why": "Found by W48-QRLIB-LINKAGE (specification §L14.8, limitation 8). An import naming an API-set DLL (`api-ms-win-*`) is checked against the file of that name as read, and the loader's redirection to a host DLL is part of the runtime premise. The card's Windows row imports from `ntdll.dll`, which is not an API set. Size S. DISCHARGE: the generator resolving an API-set name through the image's API-set schema (or refusing it by name) with a test on the CI image.",
-   "source": "docs/reports/archive/wave-48/w48-qrlib-linkage/README.md",
-   "recorded_by": "W48-QRLIB-LINKAGE"
-  },
-  {
-   "id": "W48-QRLIB-LONG-SPELLING",
-   "title": "C `long` has no manifest or §G02t spelling, so `lrint`-like functions are not callable",
-   "why": "Found by W48-QRLIB-LINKAGE. `long` is 64 bits on LP64 and 32 on LLP64, and `int64_t` is `long` on Linux but `long long` on macOS, so declaring libm's `lrint`/`lround` as `int64_t` is an incompatible redeclaration there; the card's libm rows use `ilogb`, `sqrt`, `fabs`, `fmax`, `nextafter` and `floor` instead. Size S. DISCHARGE: a data-model-aware `long`/`unsigned long` spelling in the contract and manifest vocabularies, projected per recorded target, and `lrint` linked on Linux and macOS.",
    "source": "docs/reports/archive/wave-48/w48-qrlib-linkage/README.md",
    "recorded_by": "W48-QRLIB-LINKAGE"
   },

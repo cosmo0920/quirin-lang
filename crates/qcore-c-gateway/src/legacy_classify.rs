@@ -2387,7 +2387,8 @@ impl Parser<'_> {
                 // positions so transfer can bind the destination as definitely
                 // `NULL` without creating a fresh owned allocation.
                 for &param_index in &contract.null_when_param_null {
-                    if contract.parameters.get(param_index) == Some(&ResourceParameterMode::Borrowed)
+                    if contract.parameters.get(param_index)
+                        == Some(&ResourceParameterMode::Borrowed)
                         && let Some(raw_arg) = raw_arguments
                             .as_ref()
                             .and_then(|args| args.get(param_index))

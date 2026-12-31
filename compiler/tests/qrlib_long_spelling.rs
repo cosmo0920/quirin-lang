@@ -28,7 +28,7 @@
 //!   Linux under `-O0` UBSan, `-O2` UBSan, and `-O2` with
 //!   `-Wall -Wextra -Werror -pedantic -ffp-contract=off`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 #[cfg(unix)]
 use std::path::{Path, PathBuf};
 #[cfg(unix)]
@@ -50,7 +50,6 @@ use qcore_core::native_library::LinkageKind;
 use qcore_core::native_library::{
     EntryType, load_native_library_manifest, parse_c_declaration_type,
 };
-use qcore_core::typed_errors::EffectRow;
 
 #[cfg(unix)]
 #[path = "../../tests/support/qrlib.rs"]
@@ -133,7 +132,10 @@ fn c_long_and_c_ulong_project_64_bits_on_lp64_and_32_bits_on_llp64_and_ilp32() {
         );
         let assertions = st::c_long_assertions(lp64).unwrap();
         assert!(assertions.contains("LONG_MAX == INT64_MAX"), "{assertions}");
-        assert!(assertions.contains("ULONG_MAX == UINT64_MAX"), "{assertions}");
+        assert!(
+            assertions.contains("ULONG_MAX == UINT64_MAX"),
+            "{assertions}"
+        );
     }
 
     for narrow in [&win64, &lin32] {
@@ -160,7 +162,10 @@ fn c_long_and_c_ulong_project_64_bits_on_lp64_and_32_bits_on_llp64_and_ilp32() {
         );
         let assertions = st::c_long_assertions(narrow).unwrap();
         assert!(assertions.contains("LONG_MAX == INT32_MAX"), "{assertions}");
-        assert!(assertions.contains("ULONG_MAX == UINT32_MAX"), "{assertions}");
+        assert!(
+            assertions.contains("ULONG_MAX == UINT32_MAX"),
+            "{assertions}"
+        );
     }
 }
 
@@ -215,8 +220,9 @@ fn c_long_and_c_ulong_fail_closed_without_recorded_target_or_known_data_model() 
     callees.insert("lrint".into(), callee);
     let program = ExternProgram {
         entry: "main".into(),
-        declared_effects: EffectRow::default(),
         callees,
+        errors: BTreeSet::new(),
+        libraries: Vec::new(),
         events: vec![
             ExternEvent::Call(ExternCall {
                 callee: "lrint".into(),
@@ -629,14 +635,9 @@ fn main() -> unit effects { io } {
 
     let plan = generated.link_plan();
     for (label, flags) in BUILDS {
-        let (stdout, stderr, status) = build_and_run(
-            scratch.path(),
-            c_source,
-            &[],
-            &[&plan.input],
-            flags,
-        )
-        .unwrap_or_else(|error| panic!("{label}: {error}"));
+        let (stdout, stderr, status) =
+            build_and_run(scratch.path(), c_source, &[], &[&plan.input], flags)
+                .unwrap_or_else(|error| panic!("{label}: {error}"));
         assert_eq!(status, Some(0), "{label}: {stderr}");
         assert_eq!(stdout, expected_stdout, "{label}");
         assert_eq!(stderr, expected_stderr, "{label}");

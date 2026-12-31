@@ -1113,6 +1113,8 @@ fn fixed_spelling(ty: FixedType) -> &'static str {
         FixedType::Usize => "`usize`",
         FixedType::F32 => "`f32`",
         FixedType::F64 => "`f64`",
+        FixedType::CLong => "`c_long`",
+        FixedType::CULong => "`c_ulong`",
     }
 }
 

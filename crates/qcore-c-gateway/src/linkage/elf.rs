@@ -704,19 +704,13 @@ fn shared_object_from_dynamic(
             format!("{origin} has no PT_LOAD program headers to map dynamic tables"),
         ));
     }
-    let dyn_ph = phs
-        .iter()
-        .find(|ph| ph.kind == PT_DYNAMIC)
-        .ok_or_else(|| {
-            ReadError::new(
-                "ELF PT_DYNAMIC",
-                format!("{origin} has no section headers and no PT_DYNAMIC program header"),
-            )
-        })?;
-    let dyn_raw = Bytes::new(
-        bytes.slice(dyn_ph.offset, dyn_ph.filesz)?,
-        "ELF PT_DYNAMIC",
-    );
+    let dyn_ph = phs.iter().find(|ph| ph.kind == PT_DYNAMIC).ok_or_else(|| {
+        ReadError::new(
+            "ELF PT_DYNAMIC",
+            format!("{origin} has no section headers and no PT_DYNAMIC program header"),
+        )
+    })?;
+    let dyn_raw = Bytes::new(bytes.slice(dyn_ph.offset, dyn_ph.filesz)?, "ELF PT_DYNAMIC");
     let e = header.endian;
     let dyn_step = if header.wide { 16 } else { 8 };
     let mut dt_symtab: Option<u64> = None;
@@ -793,9 +787,7 @@ fn shared_object_from_dynamic(
     } else {
         return Err(ReadError::new(
             "ELF PT_DYNAMIC",
-            format!(
-                "{origin} has neither DT_HASH nor DT_GNU_HASH, so DT_SYMTAB length is unknown"
-            ),
+            format!("{origin} has neither DT_HASH nor DT_GNU_HASH, so DT_SYMTAB length is unknown"),
         ));
     };
     let strings = vaddr_slice(bytes, &loads, strtab_vaddr, strsz, "ELF DT_STRTAB")?;
@@ -804,10 +796,7 @@ fn shared_object_from_dynamic(
     let raw = decode_symbols(&symtab_raw, &strings, header, step, sym_count)?;
     let versions = if let Some(verdef_vaddr) = dt_verdef {
         let count = dt_verdefnum.ok_or_else(|| {
-            ReadError::new(
-                "ELF DT_VERDEF",
-                "DT_VERDEF is present without DT_VERDEFNUM",
-            )
+            ReadError::new("ELF DT_VERDEF", "DT_VERDEF is present without DT_VERDEFNUM")
         })?;
         let verdef_raw = vaddr_tail(bytes, &loads, verdef_vaddr, "ELF DT_VERDEF")?;
         let mut out = Vec::with_capacity(count as usize);

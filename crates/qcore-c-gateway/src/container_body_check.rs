@@ -155,7 +155,7 @@ pub fn check_function_source(
 /// no `resource_published`/`resource_unpublished` clause, or has no body in
 /// `tokens`.
 #[must_use]
-pub fn check_function_tokens(
+pub(crate) fn check_function_tokens(
     tokens: &[Token],
     function: &str,
     contracts: &ResourceContracts,
@@ -184,9 +184,7 @@ pub fn check_function_tokens(
             .collect();
     };
     let body_tokens = fuse_tokens(&tokens[open_brace + 1..close_brace]);
-    let close_line = tokens
-        .get(close_brace)
-        .map_or(fn_line, |token| token.line);
+    let close_line = tokens.get(close_brace).map_or(fn_line, |token| token.line);
     let params = function_parameters(tokens, function);
 
     clauses
@@ -493,9 +491,7 @@ fn check_single_clause(
     let (line, reason) = match verdict {
         ContainerBodyVerdict::Verified => (
             fn_line,
-            format!(
-                "every normal exit path of `{function}` satisfies declared `{spelling}`"
-            ),
+            format!("every normal exit path of `{function}` satisfies declared `{spelling}`"),
         ),
         ContainerBodyVerdict::Refuted => {
             let refuting_line = exits
@@ -544,8 +540,7 @@ fn walk_block(
 ) -> Vec<PathState> {
     let mut cursor = 0usize;
     while cursor < tokens.len() && !states.is_empty() {
-        let (next_cursor, next_states) =
-            step_statement(ctx, tokens, cursor, states, exits, depth);
+        let (next_cursor, next_states) = step_statement(ctx, tokens, cursor, states, exits, depth);
         cursor = next_cursor;
         states = next_states;
     }
@@ -668,7 +663,13 @@ fn step_if(
         return (after_if, states);
     }
 
-    let then_states = walk_block(ctx, &tokens[then_start..then_end], states.clone(), exits, depth);
+    let then_states = walk_block(
+        ctx,
+        &tokens[then_start..then_end],
+        states.clone(),
+        exits,
+        depth,
+    );
     let else_states = if let Some(else_tokens) = else_slice {
         walk_block(ctx, else_tokens, states, exits, depth)
     } else {
@@ -778,12 +779,7 @@ fn eval_assignment(
     state.opaque = true;
 }
 
-fn apply_field_store(
-    state: &mut PathState,
-    base: &ExprAtom,
-    field: &str,
-    rhs: &ExprAtom,
-) {
+fn apply_field_store(state: &mut PathState, base: &ExprAtom, field: &str, rhs: &ExprAtom) {
     match (base, field, rhs) {
         // Linking `entry->prev` to container or its predecessor
         (
@@ -1051,7 +1047,7 @@ fn is_null_literal(expr: &[FusedToken]) -> bool {
     false
 }
 
-fn split_arrow_target<'a>(expr: &'a [FusedToken]) -> Option<(&'a [FusedToken], &'a str)> {
+fn split_arrow_target(expr: &[FusedToken]) -> Option<(&[FusedToken], &str)> {
     let expr = strip_outer_parens(expr);
     if expr.len() < 3 {
         return None;
@@ -1088,7 +1084,7 @@ fn find_top_level_assign(stmt: &[FusedToken]) -> Option<usize> {
     None
 }
 
-fn parse_direct_call<'a>(stmt: &'a [FusedToken]) -> Option<(&'a str, Vec<&'a [FusedToken]>)> {
+fn parse_direct_call(stmt: &[FusedToken]) -> Option<(&str, Vec<&[FusedToken]>)> {
     if stmt.len() < 3 || !is_identifier(&stmt[0].text) || stmt[1].text != "(" {
         return None;
     }
@@ -1133,8 +1129,7 @@ fn extract_assigned_var_name(lhs: &[FusedToken]) -> Option<&str> {
     // Declaration `struct mk_list *prev`, `int x`, `const struct cfl_list *next`
     let prefix = &lhs[..lhs.len() - 1];
     let valid_decl = prefix.iter().all(|t| {
-        matches!(t.text.as_str(), "*" | "const" | "struct" | "volatile")
-            || is_identifier(&t.text)
+        matches!(t.text.as_str(), "*" | "const" | "struct" | "volatile") || is_identifier(&t.text)
     });
     if valid_decl { Some(last) } else { None }
 }
@@ -1148,8 +1143,10 @@ fn is_pure_local_decl_without_init(stmt: &[FusedToken]) -> bool {
         return false;
     }
     stmt[..stmt.len() - 1].iter().all(|t| {
-        matches!(t.text.as_str(), "*" | "const" | "struct" | "unsigned" | "signed" | "long" | "short")
-            || is_identifier(&t.text)
+        matches!(
+            t.text.as_str(),
+            "*" | "const" | "struct" | "unsigned" | "signed" | "long" | "short"
+        ) || is_identifier(&t.text)
     })
 }
 
@@ -1162,7 +1159,21 @@ fn is_pure_scalar_expr(expr: &[FusedToken], state: &PathState) -> bool {
                 !state.aliases.contains_key(s)
             } else {
                 s.chars().all(|c| c.is_ascii_digit())
-                    || matches!(s, "+" | "-" | "*" | "/" | "%" | "(" | ")" | "==" | "!=" | "<" | ">" | "<=" | ">=")
+                    || matches!(
+                        s,
+                        "+" | "-"
+                            | "*"
+                            | "/"
+                            | "%"
+                            | "("
+                            | ")"
+                            | "=="
+                            | "!="
+                            | "<"
+                            | ">"
+                            | "<="
+                            | ">="
+                    )
             }
         })
 }
@@ -1188,7 +1199,18 @@ fn expr_has_call_or_assign(expr: &[FusedToken]) -> bool {
         let s = tok.text.as_str();
         if matches!(
             s,
-            "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" | "++" | "--"
+            "=" | "+="
+                | "-="
+                | "*="
+                | "/="
+                | "%="
+                | "&="
+                | "|="
+                | "^="
+                | "<<="
+                | ">>="
+                | "++"
+                | "--"
         ) {
             return true;
         }

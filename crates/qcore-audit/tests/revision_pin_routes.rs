@@ -28,16 +28,18 @@ use qcore_contract::contract_loader::load_resource_contract_manifest;
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
-const SOURCE_ORIG: &str = "\
+const SOURCE_CALLER: &str = "\
 void *k_open(void);
-void k_close(void *h, int n) { (void)h; (void)n; }
+void k_close(void *h, int n);
 void w(void) { void *h; h = k_open(); if (!h) { return; } k_close(h, 0); }
 ";
 
+const SOURCE_ORIG: &str = "\
+void k_close(void *h, int n) { (void)h; (void)n; }
+";
+
 const SOURCE_CHANGED: &str = "\
-void *k_open(void);
 void k_close(void *h, int n) { (void)h; (void)n; int extra = 1; (void)extra; }
-void w(void) { void *h; h = k_open(); if (!h) { return; } k_close(h, 0); }
 ";
 
 const CONTRACT_PINNED: &str = "\
@@ -110,32 +112,34 @@ fn apply_pins_marks_matched_pinned_contract_evaluated_and_withholds_mismatch() {
     // 1. Before apply_pins: loaded contract is unevaluated -> Unknown on gateway.
     let mut contracts = load_resource_contract_manifest(&manifest_path).unwrap();
     assert!(contracts.is_unevaluated_pin("k_close"));
-    let before = analyze_legacy_c_translation_unit(SOURCE_ORIG, "w", &contracts).unwrap();
+    let before = analyze_legacy_c_translation_unit(SOURCE_CALLER, "w", &contracts).unwrap();
     assert_eq!(before.functions["w"].status, AnalysisStatus::Unknown);
 
     // 2. After apply_pins against matching source -> marked evaluated -> Safe.
     let owners = ModuleOwners::for_manifest(&manifest_path, &manifest_text).unwrap();
-    let eval = apply_pins(&mut contracts, &owners, &tree.0.join("src")).unwrap();
+    let _eval = apply_pins(&mut contracts, &owners, &tree.0.join("src")).unwrap();
     assert!(
-        eval.outcomes.iter().all(|o| o.reason.is_none()),
+        contracts.pin_mismatch().is_empty(),
         "expected all pins to match, got {:?}",
-        eval.outcomes
+        contracts.pin_mismatch()
     );
     assert!(!contracts.is_unevaluated_pin("k_close"));
     assert!(contracts.evaluated_pins().contains("k_close"));
-    let matched = analyze_legacy_c_translation_unit(SOURCE_ORIG, "w", &contracts).unwrap();
+    let matched = analyze_legacy_c_translation_unit(SOURCE_CALLER, "w", &contracts).unwrap();
     assert_eq!(matched.functions["w"].status, AnalysisStatus::Safe);
 
     // 3. After source changes: apply_pins withholds mismatch -> Pending (never Safe).
     fs::write(tree.0.join("src/unit.c"), SOURCE_CHANGED).unwrap();
     let mut mismatched = load_resource_contract_manifest(&manifest_path).unwrap();
-    let eval = apply_pins(&mut mismatched, &owners, &tree.0.join("src")).unwrap();
-    assert!(
-        eval.outcomes.iter().any(|o| o.reason.is_some()),
-        "expected pin mismatch after source change"
-    );
+    let _eval = apply_pins(&mut mismatched, &owners, &tree.0.join("src")).unwrap();
     assert!(mismatched.pin_mismatch().contains_key("k_close"));
     assert!(!mismatched.evaluated_pins().contains("k_close"));
-    let held = analyze_legacy_c_translation_unit(SOURCE_CHANGED, "w", &mismatched).unwrap();
-    assert_eq!(held.functions["w"].status, AnalysisStatus::Pending);
+    let held = analyze_legacy_c_translation_unit(SOURCE_CALLER, "w", &mismatched).unwrap();
+    assert_eq!(
+        held.functions["w"].status,
+        AnalysisStatus::Pending,
+        "diagnostics: {:?}, pin_mismatch: {:?}",
+        held.functions["w"].diagnostics,
+        mismatched.pin_mismatch()
+    );
 }

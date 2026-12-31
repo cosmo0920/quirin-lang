@@ -85,7 +85,9 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!("skipping Clang-dependent W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL test: {reason}");
+            eprintln!(
+                "skipping Clang-dependent W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL test: {reason}"
+            );
             false
         }
     }

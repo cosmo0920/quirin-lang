@@ -623,16 +623,15 @@ pub fn run_with_policy(
                 )
             }
             Ok(provider) => {
-                let configured = resolve_binding_policy(binding, admission, policy).and_then(
-                    |resolved| {
+                let configured =
+                    resolve_binding_policy(binding, admission, policy).and_then(|resolved| {
                         if let Some(pin) = admission {
                             row["publisher"] = json!(pin.publisher);
                             Ok(provider.with_admitted_isolation())
                         } else {
                             resolved.apply(provider)
                         }
-                    },
-                );
+                    });
                 match configured {
                     Err(error) => (
                         binding.package_spelling.clone(),
