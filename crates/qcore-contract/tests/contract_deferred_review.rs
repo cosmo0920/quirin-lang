@@ -591,17 +591,59 @@ fn the_extern_call_route_names_the_review_and_joins_nothing() {
     ))
     .unwrap();
     let refusal = pending_review_refusal("k_close", &contracts).unwrap();
-    assert!(
-        refusal.contains("awaits human review (awaiting-human-review)")
-            && refusal.contains("the size is unverified")
-            && refusal.contains("k.qcore"),
-        "{refusal}"
+    assert_eq!(
+        refusal,
+        "`k_close`'s declared contract in k.qcore awaits human review (awaiting-human-review), \
+         so it admits no call: contract [acceptable-as-written-after-review]: \
+         the size is unverified"
     );
     assert!(pending_review_refusal("k_open", &contracts).is_none());
     // The signatures are still read (the text is validated and visible), but
     // there is no loaded contract to join them with.
     let signatures = qcore_contract::extern_bridge::declared_signatures(&contracts).unwrap();
     assert!(signatures.contains_key("k_close"));
+    assert!(contracts.contract("k_close").is_none());
+}
+
+#[test]
+fn the_extern_call_route_names_contract_level_rewrite_category() {
+    let contracts = load(&contract_deferred(
+        "requires resource_review_pending(\"retained, not borrowed\", rewrite_before_acceptance);",
+    ))
+    .unwrap();
+    let refusal = pending_review_refusal("k_close", &contracts).unwrap();
+    assert_eq!(
+        refusal,
+        "`k_close`'s declared contract in k.qcore awaits human review (awaiting-human-review), \
+         so it admits no call: contract [must-be-rewritten-before-acceptance]: \
+         retained, not borrowed"
+    );
+    assert!(contracts.contract("k_close").is_none());
+}
+
+#[test]
+fn the_extern_call_route_names_every_clause_reason_and_category() {
+    let text = BARE
+        .replace(
+            "ensures normal resource_released(h, nonnull);",
+            "ensures normal resource_review_pending(resource_released(h, nonnull), \"frees h?\", \"cosmo\");",
+        )
+        .replace(
+            "ensures normal resource_borrowed(n);",
+            "ensures normal resource_review_pending(resource_borrowed(n), \"retained, not borrowed\", rewrite_before_acceptance);",
+        );
+    let contracts = load(&text).unwrap();
+    let refusal = pending_review_refusal("k_close", &contracts).unwrap();
+    assert_eq!(
+        refusal,
+        "`k_close`'s declared contract in k.qcore awaits human review (awaiting-human-review), \
+         so it admits no call: \
+         ensures normal resource_released(h, nonnull) [acceptable-as-written-after-review]: frees h?; \
+         ensures normal resource_borrowed(n) [must-be-rewritten-before-acceptance]: retained, not borrowed"
+    );
+    // Unmarked neighbour stays admitted, held declaration stays withheld.
+    assert!(pending_review_refusal("k_open", &contracts).is_none());
+    assert!(contracts.contract("k_open").is_some());
     assert!(contracts.contract("k_close").is_none());
 }
 

@@ -35,6 +35,7 @@ use qcore_core::extern_call::{
 use qcore_frontend::frontend::{DeclarationKind, SourceModuleMode, parse_source_program};
 use qcore_schemas::contract::{
     ResourceContracts, ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode,
+    ReviewDeferral, ReviewScope,
 };
 
 /// One declaration exactly as the selected contract module writes it.
@@ -110,26 +111,42 @@ pub fn declared_signatures(
     Ok(signatures)
 }
 
-/// Card W45-CONTRACT-DEFERRED-REVIEW: the refusal for a callee whose declared
-/// contract awaits human review, or `None` if it does not.
+fn format_review_deferral(deferral: &ReviewDeferral) -> String {
+    let target = match &deferral.scope {
+        ReviewScope::Contract => "contract",
+        ReviewScope::Clause { clause } => clause.as_str(),
+    };
+    format!(
+        "{target} [{}]: {}",
+        deferral.disposition.as_str(),
+        deferral.reason
+    )
+}
+
+/// Card W45-CONTRACT-DEFERRED-REVIEW / W47-EXTERN-ROUTE-REVIEW-CATEGORY: the
+/// refusal for a callee whose declared contract awaits human review, or `None`
+/// if it does not.
 ///
 /// The loader withholds such a declaration from the function map, so
 /// `contracts.contract(name)` is already `None` and the route already refuses
-/// the callee as uncontracted; this only names the reason. A pending contract
-/// is never joined into a [`DeclaredContract`], so it can neither admit a call
-/// nor contribute a custody effect.
+/// the callee as uncontracted; this names the module and, for each review
+/// marker in clause order, its target (`contract` or the deferred clause),
+/// structural category (`acceptable-as-written-after-review` or
+/// `must-be-rewritten-before-acceptance`, contract spec §C06.1), and verbatim
+/// reason. A pending contract is never joined into a [`DeclaredContract`], so
+/// it can neither admit a call nor contribute a custody effect.
 #[must_use]
 pub fn pending_review_refusal(name: &str, contracts: &ResourceContracts) -> Option<String> {
     let pending = contracts.pending_review().get(name)?;
-    let reasons = pending
+    let markers = pending
         .deferrals
         .iter()
-        .map(|deferral| deferral.reason.as_str())
+        .map(format_review_deferral)
         .collect::<Vec<_>>()
         .join("; ");
     Some(format!(
         "`{name}`'s declared contract in {} awaits human review (awaiting-human-review), so it \
-         admits no call: {reasons}",
+         admits no call: {markers}",
         pending.module
     ))
 }
@@ -298,8 +315,41 @@ const fn return_mode(mode: ResourceReturnMode) -> Option<ContractReturnMode> {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{declared_contract, declared_signatures};
+    use super::{declared_contract, declared_signatures, pending_review_refusal};
     use crate::contract_loader::load_resource_contract_sources;
+
+    /// Card W47-EXTERN-ROUTE-REVIEW-CATEGORY: the Q023 pending-review refusal
+    /// names each review marker's target (clause or `contract`), structural
+    /// category, and verbatim reason, while keeping the callee withheld.
+    #[test]
+    fn pending_review_refusal_lists_clause_category_and_reason() {
+        let contracts = load_resource_contract_sources(&BTreeMap::from([(
+            "k.qv".to_owned(),
+            "module contract;\n\
+             extern fn k_ok(p: ptr<const, u8>) -> usize\n\
+             contract {\n    requires resource_contract_v1;\n    \
+             ensures normal resource_borrowed(p);\n    \
+             ensures normal resource_return_none();\n};\n\
+             extern fn k_hold(h: ptr<mut, u8>, d: ptr<mut, u8>) -> unit\n\
+             contract {\n    requires resource_contract_v1;\n    \
+             ensures normal resource_review_pending(resource_released(h, nonnull), \"frees h?\");\n    \
+             ensures normal resource_review_pending(resource_borrowed(d), \"retained by h\", rewrite_before_acceptance);\n    \
+             ensures normal resource_return_none();\n};\n"
+                .to_owned(),
+        )]))
+        .expect("the module loads");
+        assert!(pending_review_refusal("k_ok", &contracts).is_none());
+        assert!(contracts.contract("k_hold").is_none());
+        let refusal = pending_review_refusal("k_hold", &contracts)
+            .expect("withheld declaration must produce a Q023 refusal");
+        assert_eq!(
+            refusal,
+            "`k_hold`'s declared contract in k.qv awaits human review (awaiting-human-review), \
+             so it admits no call: \
+             ensures normal resource_released(h, nonnull) [acceptable-as-written-after-review]: frees h?; \
+             ensures normal resource_borrowed(d) [must-be-rewritten-before-acceptance]: retained by h"
+        );
+    }
 
     /// Card W43-LIBC-RESULT-ALIAS: the checked extern-call model has no
     /// derived-result constructor, so a derived declaration is refused by
