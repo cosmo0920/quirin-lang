@@ -18,6 +18,9 @@
 //! non-`ContractCall` contracted routes (`ElementStore`, `ElementRelease`,
 //! `SubObjectStore`) — while excluding uncontracted and transfer-refused calls.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::legacy_c::{
@@ -103,11 +106,20 @@ fn analyze(body: &str, entry: &str) -> LegacyFunctionSummary {
             panic!("expected partial summary for `{entry}`, got Unknown({reason})")
         }
     };
-    summary
+    let row = summary
         .functions
         .get(entry)
         .unwrap_or_else(|| panic!("missing function `{entry}`"))
-        .clone()
+        .clone();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect::<Vec<_>>(),
+    );
+    row
 }
 
 fn set(names: &[&str]) -> BTreeSet<String> {
@@ -323,4 +335,43 @@ fn uncontracted_and_refused_calls_are_not_recorded() {
         "refused CTWIN-PUBLISH call must not appear in applied_contracts: {:?}",
         refused_publish.applied_contracts
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/plugin_applied_contracts.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "plugin_applied_contracts",
+        "per-case",
+        "plugin_applied_contracts",
+        &verdict_lock::canonical_contracts_sha256(&[("plugin_applied_contracts.qcore", CONTRACTS)]),
+        &[
+            (
+                "six_contract_call_shapes_record_applied_contracts",
+                six_contract_call_shapes_record_applied_contracts as fn(),
+            ),
+            (
+                "admitted_nested_call_records_both_inner_and_outer_contracts",
+                admitted_nested_call_records_both_inner_and_outer_contracts as fn(),
+            ),
+            (
+                "element_store_and_element_release_record_applied_contracts",
+                element_store_and_element_release_record_applied_contracts as fn(),
+            ),
+            (
+                "sub_object_store_call_value_records_applied_contract",
+                sub_object_store_call_value_records_applied_contract as fn(),
+            ),
+            (
+                "uncontracted_and_refused_calls_are_not_recorded",
+                uncontracted_and_refused_calls_are_not_recorded as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/plugin_applied_contracts.verdicts.lock"));
 }

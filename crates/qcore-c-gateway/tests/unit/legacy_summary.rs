@@ -872,6 +872,12 @@ fn a_nullable_returning_wrapper_forces_a_null_check() {
     let names = legacy_c_source_functions(source);
     let derivation =
         derive_custody_summaries(&tokens, &names, &fixture_contracts(&[Q_BASE, Q_NULLABLE]));
+    // Card W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL: `maybe_make(0)` returns null.
+    let mut expected = ResourceFunctionContract::new(
+        [ResourceParameterMode::Borrowed],
+        ResourceReturnMode::Owned { nullable: true },
+    );
+    expected.null_when_param_null.insert(0);
     assert_eq!(
         derivation
             .records()
@@ -879,10 +885,7 @@ fn a_nullable_returning_wrapper_forces_a_null_check() {
             .find(|record| record.function == "maybe_make")
             .expect("validated summary for `maybe_make`")
             .contract,
-        ResourceFunctionContract::new(
-            [ResourceParameterMode::Borrowed],
-            ResourceReturnMode::Owned { nullable: true }
-        )
+        expected
     );
 
     // Releasing without the null check leaves the unit unresolved.

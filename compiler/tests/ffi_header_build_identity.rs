@@ -277,7 +277,7 @@ fn unmodified_header_passes_verification_and_builds_cleanly() {
             qcore_core::ffi::reference_stream(cert, qcore_core::std_io::Stream::Out);
         assert_eq!(expected_stdout, "42\n");
         let plan = ws.generated.link_plan();
-        let stdout = build_with_header_guard(&module, &[ws.dir.clone()], &plan.input)
+        let stdout = build_with_header_guard(&module, std::slice::from_ref(&ws.dir), &plan.input)
             .expect("unmodified header must build and run");
         assert_eq!(stdout, expected_stdout);
     }
@@ -315,8 +315,9 @@ fn layout_preserving_comment_edit_after_check_is_refused_fail_closed() {
     #[cfg(unix)]
     {
         let plan = ws.generated.link_plan();
-        let build_err = build_with_header_guard(&module, &[ws.dir.clone()], &plan.input)
-            .expect_err("build guard must refuse layout-preserving header edit");
+        let build_err =
+            build_with_header_guard(&module, std::slice::from_ref(&ws.dir), &plan.input)
+                .expect_err("build guard must refuse layout-preserving header edit");
         assert!(matches!(build_err, LinkRefusal::HeaderDigestChanged { .. }));
     }
 }
@@ -337,7 +338,7 @@ fn layout_preserving_macro_edit_after_check_is_refused_fail_closed() {
     assert_ne!(edited, HEADER_H);
     std::fs::write(&ws.header, &edited).unwrap();
 
-    let refusal = verify_ffi_headers_with_includes(cert, &[ws.dir.clone()])
+    let refusal = verify_ffi_headers_with_includes(cert, std::slice::from_ref(&ws.dir))
         .expect_err("layout-preserving macro edit must be refused at build time");
     assert!(
         matches!(
@@ -371,7 +372,7 @@ fn removed_header_after_check_is_refused_fail_closed() {
         "expected HeaderUnreadable, got {refusal:?}"
     );
 
-    let refusal_inc = verify_ffi_headers_with_includes(cert, &[ws.dir.clone()])
+    let refusal_inc = verify_ffi_headers_with_includes(cert, std::slice::from_ref(&ws.dir))
         .expect_err("missing header via include dirs must be refused at build time");
     assert!(
         matches!(
@@ -410,5 +411,5 @@ fn shadowed_header_in_earlier_include_dir_is_refused_fail_closed() {
     );
 
     // Meanwhile, verifying with the original unmodified directory alone succeeds.
-    assert!(verify_ffi_headers_with_includes(cert, &[ws.dir.clone()]).is_ok());
+    assert!(verify_ffi_headers_with_includes(cert, std::slice::from_ref(&ws.dir)).is_ok());
 }

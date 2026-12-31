@@ -1776,11 +1776,12 @@ fn every_abi_scalar_is_a_borrowed_only_projection() {
     // Bit's `double flb_time_now()`. The loop below still runs over the WHOLE
     // table, so the two new entries are checked to reject every custody mode
     // exactly as the integer entries do; nothing about the refusals moved.
+    // Card W48-QRLIB-LONG-SPELLING added C's two `long` types on those terms.
     assert_eq!(
         SCALAR_ABI_TYPES,
         [
             "bool", "i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "u64", "usize", "f32",
-            "f64"
+            "f64", "c_long", "c_ulong"
         ]
     );
     // Card W43-ABI-ENUM-AND-CONST-PP (gateway rule 12v) added the pointer to

@@ -579,7 +579,7 @@
     "blocker": "B03"
    },
    "class": "assumed",
-   "basis": "mk_list_add is now declared (W45-FB-RETRY-LIFETIME, 4c6495be1) with a container publication; the declaration is applied at calls but never checked against the static inline body.",
+   "basis": "mk_list_add is now declared (W45-FB-RETRY-LIFETIME, 4c6495be1) with a container publication; the declaration is applied at calls; W45-CONTAINER-CLAUSE-BODY-CHECK (48ea065ac) checks it against a body the analysed unit holds, on every normal exit, and a unit without the body still assumes it.",
    "evidence": [
     {
      "kind": "declaration",
@@ -605,9 +605,7 @@
      "diagnostics": []
     }
    ],
-   "trackers": [
-    "W45-CONTAINER-CLAUSE-BODY-CHECK"
-   ],
+   "trackers": [],
    "blocker": "B03"
   },
   {
@@ -1630,7 +1628,7 @@
    "closed_by": [
     "W45-FB-RETRY-LIFETIME (4c6495be1)"
    ],
-   "evidence": "mk_list_add declared with resource_published; the body check of the declaration is open (W45-CONTAINER-CLAUSE-BODY-CHECK) and the caller's publication of `ic` is refused by rule 12d (O00-CALLER-SUCCESS-EXIT-RESIDUALS)",
+   "evidence": "mk_list_add declared with resource_published; the declaration is checked against an analysed body (W45-CONTAINER-CLAUSE-BODY-CHECK, 48ea065ac) and the caller's publication of `ic` is refused by rule 12d (O00-CALLER-SUCCESS-EXIT-RESIDUALS)",
    "rows": [
     "R13",
     "R31"

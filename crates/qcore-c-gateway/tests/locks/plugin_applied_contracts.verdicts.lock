@@ -1,0 +1,109 @@
+{
+  "cases": {
+    "admitted_nested_call_records_both_inner_and_outer_contracts#01": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a5158505bdecaf892cd3b284a92941fc414eff32be809ac5d974f0b7e630258d",
+      "verdict": "Safe"
+    },
+    "element_store_and_element_release_record_applied_contracts#01": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "236164c933375e2ed4856ce8f39426d9a87364fa2d809ca8c431c2af6b8d317a",
+      "verdict": "Safe"
+    },
+    "six_contract_call_shapes_record_applied_contracts#01": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "367898e7e1771e1ea9d257aa4ce2e4751347b73453ed37e49af146e2647ba0bf",
+      "verdict": "Safe"
+    },
+    "six_contract_call_shapes_record_applied_contracts#02": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "90b0bec5dc6f6d80167e26a3fbd8ca4de65aa5a57c3c6051a903b63962cac2c0",
+      "verdict": "Safe"
+    },
+    "six_contract_call_shapes_record_applied_contracts#03": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "24da62987a34ba09e9b44f21d1f013675c31328aef856d4658cc61f6cb20a567",
+      "verdict": "Safe"
+    },
+    "six_contract_call_shapes_record_applied_contracts#04": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "733b327dd2b82d0d6063c06683da804d7546aacca894ce0e8e8990980a17d4fa",
+      "verdict": "Safe"
+    },
+    "six_contract_call_shapes_record_applied_contracts#05": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "060a4eef250b21fa1dc04b87025ffd300f675c925a1adfa952daaf1a6f7bd18f",
+      "verdict": "Safe"
+    },
+    "six_contract_call_shapes_record_applied_contracts#06": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c53ca943992db7b6b079473ba9dffffd99dce4cfb1776c85f6376ba6ac513067",
+      "verdict": "Safe"
+    },
+    "sub_object_store_call_value_records_applied_contract#01": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ef94f13bbb255282555491897bc417a21cfb7a8b3aabf56e9a4de9b1f4ddf035",
+      "verdict": "Safe"
+    },
+    "uncontracted_and_refused_calls_are_not_recorded#01": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `unknown_callee`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2d3927c137bc2572ef3a3a9d485153937b71b0644ba13cbeb7536df708b5fb06",
+      "verdict": "Unknown"
+    },
+    "uncontracted_and_refused_calls_are_not_recorded#02": {
+      "contracts": "plugin_applied_contracts",
+      "contracts_sha256": "b464ec6b2605e693930d9d775d3f8174ed819335718b6397073f40535c478f89",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_pub` is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cfe63c175804193233d03a1fd73c6e8984c710156c7a8a5c9b96c1a0fa59f789",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "plugin_applied_contracts"
+}

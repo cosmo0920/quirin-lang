@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 931
+  "named_followups": 932
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -9648,6 +9648,13 @@
    "title": "The scalar-fact join reads every declared scalar as custody-free when its binding has no target; it must consult the custody-carrying value predicate when that lands",
    "why": "Card W43-INDEX-TRAVERSAL joins a declared scalar's target-free binding with a path that has none to no binding at all, copies a declared scalar with no fact to no fact, and returns such a scalar as returning no custody. A scalar binding that carries a target (a descriptor a contracted call produced) keeps the generic arms, so the rule does not discharge a tracked descriptor today. But an `int` holding a caller-held or untracked descriptor is exactly what the concurrent card W43-DESCRIPTOR-RESOURCE-TRACKING will make a custody-carrying value, and from then on a declared scalar is not a plain index. DISCHARGE: once that card's custody-carrying value predicate lands, exclude its names from TraversalNames::scalars (or record why its names always carry a target), with a test that a descriptor copied and joined across a loop keeps its obligation, and a measured re-pin.",
    "source": "docs/reports/w43-index-traversal/README.md",
+   "recorded_by": "W43-INDEX-TRAVERSAL"
+  },
+  {
+   "id": "W43-INDEX-TRAVERSAL-FORMAL-COPY",
+   "title": "A copy of an unbound formal pointer keeps its unresolved alias, so a walk over a caller's string certifies only through a W4 summary",
+   "why": "Card W43-INDEX-TRAVERSAL makes a copy of an unbound *local* pointer (an automatic array, a never-bound pointer) unbound, but keeps the unresolved-alias answer for a copy of an unbound *formal*: W4 summary derivation binds exactly the formals an analysis reports as unresolved aliases (legacy_summary::bind_unresolved_formals), and removing that signal stopped it binding them (the measured regression was may_alias_boundary::a_guard_still_discharges_two_locals_that_are_not_a_definite_alias). So `p = s; while (*p) p++;` certifies through the summary W4 derives, which seeds `s` as a live `Owned` resource: stricter than the `Borrowed` the walk needs, so callers that pass an untracked string meet an `Owned` requirement. DISCHARGE: give W4 its own binding signal (the formals a copy names), then admit a formal's copy as unbound, with a measured re-pin of both the walk and the summaries it changes. AG2-UNRESOLVED-ALIAS (rule 62) admits a formal's copy as unbound only where every copy use is a read-through, which is exactly where W4 needs no binding signal: any return, store of the copy's value, `&`, write or step (the walk `p = s; while (*p) p++;` is a step) or custody-taking actual withholds the reading for the formal and its copies, so the old report, W4's signal, stands there (Lean withheld_keeps_the_report). Open here: a stepped walk over a caller's string, and a copy handed back or stored, which need W4 its own binding signal before the copy can be unbound.",
+   "source": "docs/reports/w43-index-traversal/README.md, docs/reports/archive/gateway-and-clang/ag2-unresolved-alias/README.md",
    "recorded_by": "W43-INDEX-TRAVERSAL"
   },
   {

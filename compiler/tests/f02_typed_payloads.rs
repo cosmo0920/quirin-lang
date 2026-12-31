@@ -128,6 +128,8 @@ struct TypedCase {
     next_expr: &'static str,
     expected_init: i128,
     expected_next: i128,
+    /// Read by the native run only, which needs a Unix host.
+    #[cfg_attr(not(unix), allow(dead_code))]
     is_float: bool,
 }
 

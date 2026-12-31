@@ -327,6 +327,16 @@
 "read": [],
 "seconds": 4.4
 },
+"qcore-audit::test::checkpoint_fingerprint_parity": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 3,
+"read": [],
+"seconds": 1.4
+},
 "qcore-audit::test::clang_cl_options": {
 "dirs": [],
 "exit": 0,
@@ -4152,6 +4162,16 @@
 "read": [],
 "seconds": 0.9
 },
+"qcore-audit::test::pending_review_config_route": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.7
+},
 "qcore-audit::test::pending_review_report": {
 "dirs": [],
 "exit": 0,
@@ -4171,6 +4191,16 @@
 "probed_count": 0,
 "read": [],
 "seconds": 0.4
+},
+"qcore-audit::test::pin_mismatch_row_reason": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 2.1
 },
 "qcore-audit::test::pin_regenerate_stamps": {
 "dirs": [],
@@ -4416,6 +4446,29 @@
 "providers/quirin-provider-shared/contracts/library/source_projection.qv"
 ],
 "seconds": 156.6
+},
+"qcore-audit::test::revision_compare_identity": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 2,
+"read": [
+"crates/qcore-audit/tests/fixtures/revision_mode/queue.c",
+"crates/qcore-audit/tests/fixtures/revision_mode/queue.qv"
+],
+"seconds": 2.5
+},
+"qcore-audit::test::revision_pin_routes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.4
 },
 "qcore-audit::test::root_source_set": {
 "dirs": [],
@@ -26730,6 +26783,16 @@
 "read": [],
 "seconds": 0.0
 },
+"qcore-verification::test::revision_pin_routes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.1
+},
 "qcore-verification::test::runtime_source_imports": {
 "dirs": [],
 "exit": 0,
@@ -27091,6 +27154,32 @@
 "examples/ffi/qr_header.h"
 ],
 "seconds": 0.3
+},
+"qcorec::test::cli_contracts": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 3,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json",
+"examples/extern/contracts/buffer_api.qv",
+"examples/extern/scalar_results.qr"
+],
+"seconds": 0.8
 },
 "qcorec::test::conformance_probe_matrices": {
 "dirs": [
@@ -27471,6 +27560,34 @@
 "docs/reports/remaining-v07/probes/d02_boundary_record.qr"
 ],
 "seconds": 0.2
+},
+"qcorec::test::ffi_cli_contracts": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 20,
+"ok": true,
+"probed_count": 2,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json",
+"examples/ffi/contracts/qr_header.qv",
+"examples/ffi/header_sum.qr",
+"examples/ffi/qr_header.c",
+"examples/ffi/qr_header.h"
+],
+"seconds": 1.9
 },
 "qcorec::test::plugin_packages": {
 "dirs": [

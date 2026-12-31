@@ -53,7 +53,7 @@ Result: **15 assumed, 8 checked, 3 modeled, 12 not modeled.** O00 recorded
 | R10 | not modeled | assumed | - | - |
 | R11 | checked (bounded) | checked | - | - |
 | R12 | assumed | assumed | - | - |
-| R13 | not modeled | assumed | B03 | W45-CONTAINER-CLAUSE-BODY-CHECK |
+| R13 | not modeled | assumed | B03 | - (closed by W45-CONTAINER-CLAUSE-BODY-CHECK) |
 | R14 | assumed | modeled | - | - |
 | R15 | not modeled | not modeled | - | O00-CHUNK-BACKEND-CONSTRUCTORS (new) |
 | R16 | not modeled | not modeled | B04 | O00-CHUNK-BACKEND-CONSTRUCTORS (new) |
@@ -107,7 +107,7 @@ move need a word:
 |---|---|---|
 | B01 constructor call rejected before its contract | **closed** | C02-P (`12103a8e4`). Probe O-A Safe; the call is admitted at the caller's line 206; production's first leaf comes after it. |
 | B02 constructor publication into `st->chunks` | open | FB-RETURN-LINKED-ELEMENT |
-| B03 `mk_list_add` undeclared | **closed** | W45-FB-RETRY-LIFETIME (`4c6495be1`). The body check is still open (W45-CONTAINER-CLAUSE-BODY-CHECK), and so is the caller's publication of `ic` (O00-CALLER-SUCCESS-EXIT-RESIDUALS). |
+| B03 `mk_list_add` undeclared | **closed** | W45-FB-RETRY-LIFETIME (`4c6495be1`). W45-CONTAINER-CLAUSE-BODY-CHECK (`48ea065ac`) checks an analysed body; still open is the caller's publication of `ic` (O00-CALLER-SUCCESS-EXIT-RESIDUALS). |
 | B04 `ch->backend` published before `cio_file_open`'s failure arms | open | O00-CHUNK-BACKEND-CONSTRUCTORS (new) |
 | B05 open without descriptor or mapping | open | W45-FB-BACKLOG-CIO-RESIDENCY-STATE |
 | B06 caller tests only `ret == -1` | open | W45-FB-BACKLOG-CIO-RESIDENCY-STATE |

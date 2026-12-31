@@ -113,8 +113,24 @@ fn scoped_premises_keep_whole_declaration_name_uniqueness() {
     }
 }
 
+const GUARDED: &str = "module contract; extern fn f(ins: ptr<mut, u8>) -> i32 contract { requires resource_contract_v1; ensures normal resource_borrowed(ins); ensures normal resource_return_none(); quant #threaded = (#ins.is_threaded != 0); quant #threaded in { requires resource_premise(worker, #concurrent |-> #inert); }: [[local]]; };";
+
+fn guarded_environment_from(source: &str) -> qcore_schemas::contract::ResourceContracts {
+    qcore_contract::contract_loader::load_resource_contract_sources(
+        &[("local.qv".into(), source.into())].into(),
+    )
+    .unwrap()
+}
+
 fn guarded_environment() -> qcore_schemas::contract::ResourceContracts {
-    qcore_contract::contract_loader::load_resource_contract_sources(&[("local.qv".into(), "module contract; extern fn f(ins: ptr<mut, u8>) -> i32 contract { requires resource_contract_v1; ensures normal resource_borrowed(ins); ensures normal resource_return_none(); quant #threaded = (#ins.is_threaded != 0); quant #threaded in { requires resource_premise(worker, #concurrent |-> #inert); }: [[local]]; };".into())].into()).unwrap()
+    guarded_environment_from(GUARDED)
+}
+
+fn pinned_guarded_environment() -> qcore_schemas::contract::ResourceContracts {
+    guarded_environment_from(&GUARDED.replace(
+        "requires resource_contract_v1;",
+        "requires resource_contract_v1; requires resource_revision(pinned);",
+    ))
 }
 
 #[test]
@@ -164,7 +180,9 @@ fn guarded_table_is_exclusive_and_cannot_be_erased_by_an_overlay_or_forged_parti
 fn guarded_declarations_follow_withdrawal_carry_and_pin_hold_restoration() {
     use qcore_contract::contract_loader::check_source_assumptions;
     use qcore_schemas::{contract::ResourceContracts, contract_revision::PinMismatchReason};
-    let env = guarded_environment();
+    // Only a pinned declaration can be withheld for a pin and evaluated again
+    // (card W45-REVISION-PIN-ROUTES checks the mark against the declaration).
+    let env = pinned_guarded_environment();
     let mut copy = ResourceContracts::default();
     copy.carry_side_declarations(&env, |_| false);
     assert!(copy.retaining().is_empty());
