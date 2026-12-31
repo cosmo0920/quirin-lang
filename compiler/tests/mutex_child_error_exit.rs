@@ -360,10 +360,8 @@ fn child_error_exit_with_open_invariant_is_refused_fail_closed() {
     let diagnostics = check_mutex_invariant_program(&program)
         .expect_err("error exit with open invariant must be refused");
     assert!(
-        diagnostics.contains(&MutexInvariantDiagnostic::InvariantOpenAtErrorExit {
-            event: 5,
-            guard: 1,
-        }),
+        diagnostics
+            .contains(&MutexInvariantDiagnostic::InvariantOpenAtErrorExit { event: 5, guard: 1 }),
         "expected InvariantOpenAtErrorExit, got {diagnostics:?}"
     );
     assert!(

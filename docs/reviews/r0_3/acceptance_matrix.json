@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 924
+  "named_followups": 916
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7127,7 +7127,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 891,
+  "lean_audits": 893,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7274,6 +7274,7 @@
    "AuditContractInherit.lean",
    "AuditContractInheritPermutedParams.lean",
    "AuditContractLifecycle.lean",
+   "AuditContractRequireBundle.lean",
    "AuditContractRevisionMode.lean",
    "AuditContractSupersession.lean",
    "AuditContractTipMode.lean",
@@ -7556,6 +7557,7 @@
    "AuditMonkeyWaitSourcePolicy.lean",
    "AuditMsvcAbiReader.lean",
    "AuditMultiParentBorrow.lean",
+   "AuditMutexChildErrorExit.lean",
    "AuditMutexCondvarWait.lean",
    "AuditMutexInvariant.lean",
    "AuditMutexShareCross.lean",
@@ -8704,13 +8706,6 @@
    "id": "MUTEX-SHARE-CROSS-EMISSION-LOGGED-SEQUENCE",
    "title": "The native comparison compares the logged event sequence, not the C operations beneath it; three mutations escaped before the repair",
    "why": "Measured by card MUTEX-SHARE-CROSS-EMISSION (wave 36) and published rather than smoothed over, because it is the STABILITY-REEVAL shape found inside the card's own new evidence. CT46's sanitized native run compares the emitted program's stdout byte for byte with interpret_mutex_program's observation, and that stdout is produced by the typed diagnostic sink -- so it is evidence about the LOGGED sequence. Three mutations of the emitted C therefore ran byte-identical, exit 0, clean under ASan/UBSan/LSan: (a) deleting the real mtx_lock while keeping its log line; (b) moving the real mtx_unlock away from its log line; (c) calling the child function directly instead of thrd_create. Two repairs landed in the same card rather than a caveat: run_mutex_crossing now asserts on the EMITTED TEXT that every logged mutex event is immediately preceded by its own mtx_lock/mtx_unlock call -- the adjacency one renderer writes, proved as QCore.MutexShareCrossEmission.a_logged_acquisition_is_preceded_by_a_real_one -- and the thread boundary is pinned by emitted_c_contains plus a main_excludes check. With those, (a), (b) and (c) go red. WHAT REMAINS: the adjacency check covers the mutex operations only. A dropped payload WRITE is caught for a different reason -- the following read's sum is computed by C and would move -- but that is an accident of this fixture's shape, not a rule, and no equivalent structural check exists for touch/log pairs. DISCHARGE: extend the adjacency assertion to every (operation, log) pair the emitter writes, and drive each with its own emitter mutation; or state the non-mutex pairs as a measured boundary with the reason each is caught by something else.",
-   "source": "docs/reports/mutex-share-cross-emission/README.md",
-   "recorded_by": "MUTEX-SHARE-CROSS-EMISSION"
-  },
-  {
-   "id": "MUTEX-SHARE-CROSS-EMISSION-CHILD-ERROR-EXIT",
-   "title": "A typed-error exit inside a child refuses, because the model gives a child's exit status no meaning at the join",
-   "why": "Card MUTEX-SHARE-CROSS-EMISSION (wave 36) admits a non-nested fork/join mutex trace and refuses one whose child segment carries a MutexInvariantEvent::ErrorExit, classified Outside at the segment's own Spawn. The ground is that CheckedMutexInvariantV1 gives a child's typed-error exit no meaning AT THE JOIN: the emitted child function would have to return a status, and the creator would have to do something with it, and neither is anything the model decides. Rendering one would therefore invent semantics, so the arm fails closed instead. The refusal is driven by a hand-built trace in crates/qcore-core/tests/unit/mutex_c_emit.rs and shown non-vacuous by mutation, and it is proved in QCore.MutexShareCrossEmission (a_child_error_exit_is_refused). Whether it is reachable from SOURCE was not measured: lower_child_task refuses a typed-error exit at a child's top level, so reaching it needs one inside a `with lock` in the child's body. DISCHARGE: give the model a meaning for a child's error exit at the join and render it, or measure the source-level reachability and record the arm as a justified backstop, as MUTEX-SHARE-CROSS-ARMS did for its arms C and D.",
    "source": "docs/reports/mutex-share-cross-emission/README.md",
    "recorded_by": "MUTEX-SHARE-CROSS-EMISSION"
   },
@@ -10032,13 +10027,6 @@
    "recorded_by": "W45-RETURN-EXPRESSION-FAMILIES"
   },
   {
-   "id": "W45-RETURN-BOUND-BASE-POSITIONS",
-   "title": "Scalar-result return reads refused for a bound name's position",
-   "why": "Card W45-RETURN-EXPRESSION-FAMILIES admits a name the body may bind (not `UntrackedBases::never_bound`) in a scalar-result return only as the root of exactly one dereference C always evaluates, so the base check accuses only a dereference C performs. After it, 15 scalar-result leaves over 14 Unknown functions (1 sole-blocked) fail only that premise: 8 dereference a bound name after a `?`, `&&` or `||` (`is_incremental`'s `*str == '+' || *str == '-'`, where `str` is a protected formal because the body dereferences it), 7 read through a second dereference of a bound name (`rkb->rkb_rsal->rsal_cnt`). A further 14 leaves over 13 functions (none sole) are refused for a record-object member of a bound name (`state.err`), an aggregate result (`rd_kafka_Uuid_t`, `rd_kafka_fetch_pos_t`) or a result typedef the reader does not resolve (docs/reports/archive/waves-40-47/w45-return-expression-families/census/residual-sizing.txt). Discharge: a card that desugars the skipped positions through the condition route (constraint 5h) so each dereference is checked on the edge C takes it, gives chained reads through a bound base W44-INDIRECT-CHAIN-ACCESS's link obligations, and admits a record object's member read (no dereference) under a scalar result, measured.",
-   "source": "docs/reports/archive/waves-40-47/w45-return-expression-families/README.md",
-   "recorded_by": "W45-RETURN-EXPRESSION-FAMILIES"
-  },
-  {
    "id": "W45-MEMBER-RELEASE-PREMISES",
    "title": "110 recognised member releases in 58 functions stay refused by rule 5k's last-use premises (bodies that clear members without releasing the base, releases in loops, copies of the base)",
    "why": "Card W45-CALLEE-SUMMARY-CASCADE admits `B->F` at a Released { nullable } position only under the lexical premises P1-P4 of gateway constraint 5k (the base is a formal never copied; one release of the place and before it only null tests; no loop around it and no goto; the base released afterwards on every path), after its integration review measured that the unrestricted rule certified a double release Safe. Measured against the W44 call-argument census sink at base b160d765 (docs/reports/archive/waves-40-47/w45-callee-summary-cascade/census/residual-releases.json, scripts/residual_releases.py): of 137 statements in reported rows that the lexical gate refused and whose actual is a recognised pointer read at a Released position, 27 are admitted and 110, in 58 functions, stay refused (free 51, rd_free 32, mk_mem_free 14, flb_free 8, cfl_sds_destroy 2, rd_kafkap_str_destroy 2, the non-null ctr_destroy 1). The largest are rd_kafka_group_list_destroy (11, a loop over an array of members), mk_config_free_all (10) and flb_input_chunk_map (8). Clear-style bodies (rd_kafka_metadata_partition_clear, rd_kafka_snappy_free_env) release members without releasing the base, and no summary mode can state what they release. Discharge condition: either a place-level released fact keyed by base identity and member, sound under the fixed point and under aliasing, or a summary form stating the members a body releases through a formal with a caller-side record of it, each with Lean parity and a measured arbiter. AMENDED (MEMBER-ACCESS-PROJECTION, 046accf6 current run): 25 sole-blocker functions release a member or element of a formal parent and keep it (11 members, 12 elements, 2 both); the summary form this entry's discharge names is option 1 of MEMBER-CUSTODY-THROUGH-FORMAL-PARENT, put to the user. AMENDED (MEMBER-EFFECT-SUMMARY): the clear-style bodies are admitted by gateway rule 38j: a body that releases members of a formal it keeps, under rule 5k's P1-P3, states a member effect withheld from the W4 table and read only by the direct-call route, whose caller check is the same premises (Lean QCore.MemberEffectSummary body_sound, cascade_sound). Predicted on the corpus: metric_release_storage, cmt_metric_exp_hist_snapshot_destroy, cmt_opts_exit, free_chunk_header Unknown -> Safe. Still open here: releases inside loops, element releases (`A[i]`), non-null member releases, copies of the base, and typedef-spelled bases (W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS).",
@@ -10249,13 +10237,6 @@
    "recorded_by": "W45-FB-RETRY-LIFETIME"
   },
   {
-   "id": "W45-REVISION-LOCK-NOT-PACKAGED",
-   "title": "Contract locks live in the provider crates' source trees and are not packaged",
-   "why": "Audits load resource contracts through the load path, where each crate's `contracts.lock` sits beside its `Cargo.toml`; `providers/contracts.py check` verifies each lock against the current contract texts (`quirin-audit pin --verify-contracts`). The five executable provider packages carry their contracts unchanged and no lock, because no audit loads resource contracts from an installed package today. DISCHARGE: when an audit route loads resource contracts from an installed package, package the crate's lock with a SHA-256 pin in its inventory, verify it in `providers/package.py verify`, and evaluate pins from it.",
-   "source": "docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md",
-   "recorded_by": "W45-CONTRACT-REVISION-MODE"
-  },
-  {
    "id": "W45-REVISION-SCANNER-LEXICAL",
    "title": "The pinned-source identity is lexical and whole-tree",
    "why": "`crates/qcore-audit/src/c_identity.rs` reads every `.c` and `.h` blob of the audited HEAD and records every top-level declaration and definition of a pinned name, without preprocessing. Any textual change to any such site, including a renamed local, a moved prototype or a new declaration in an unrelated file, puts the contract out of force (the fail-closed direction), and a conditional group that closes an outer brace makes every body in its file run to the end of the file. A site the scanner does not recognise as top-level (a definition produced by a macro, say) is not part of the identity. DISCHARGE: an identity bound to the preprocessed definitions the audit's own units see, with a measured comparison on the Fluent Bit corpus of false mismatches and of missed sites against this scanner.",
@@ -10317,13 +10298,6 @@
    "why": "The core-derived task for a binding has one obligation per bound function with property `parameter_mode_respected`, the closest existing `ObligationProperty`; what a user's checker actually checks is not in the closed vocabulary, so the claim's scope is the contract as a whole rather than a named property. DISCHARGE: a dedicated obligation property (a schema change) naming the checked claim, carried into the task digest, with the firewall and the report unchanged otherwise. PROVIDER-LAUNCH derives the dedicated user_contract_body_modes property for the independently checked v2 profile. Generic v1 binding claims still use parameter_mode_respected and cannot certify a caller.",
    "source": "docs/reports/archive/waves-40-47/w45-user-contract-plugins/README.md, docs/reports/provider-launch/README.md",
    "recorded_by": "W45-USER-CONTRACT-PLUGINS"
-  },
-  {
-   "id": "W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES",
-   "title": "`quirin-audit contracts` and `quirin-audit CONFIG.json` take no `--checkpoint-dir`",
-   "why": "Only the `current` route is checkpointed; the no-build contracts route (`no_build.rs`) and the configured route (`run_config_with_jobs` in `lib.rs`) fold their units whole, so their peak memory is still the whole corpus's. Both files were being edited by W45-CONTRACT-REVISION-MODE when the card ran, so the hooks were deferred. DISCHARGE: the same group-by-group sealing, resume and composition on both routes, each with a byte-identity test against its whole run.",
-   "source": "docs/reports/archive/waves-40-47/w45-audit-checkpoints/README.md",
-   "recorded_by": "W45-AUDIT-CHECKPOINTS"
   },
   {
    "id": "W45-CHECKPOINT-CERTIFICATE-BODIES",
@@ -11222,13 +11196,6 @@
    "id": "W48-QRLIB-WINDOWS-RUN",
    "title": "The Windows linkage rows are wired into `msvc-core` and not yet read",
    "why": "Found by W48-QRLIB-LINKAGE. `cargo test -p qcore-c-gateway --lib linkage::` and `cargo test -p qcore-compiler --test qrlib_linkage` run in the `windows-2022` `msvc-core` job: the COFF/PE readers from bytes, an MSVC static `.lib` built by `cl.exe`/`lib.exe` and one `ntdll.dll` function (the first of `RtlNtStatusToDosError`, `RtlNtStatusToDosErrorNoTeb` that `ntdll.lib` imports by name and `System32\\ntdll.dll` exports by name, not as a forwarder), each generated into a `.qrlib`, checked, emitted and linked with `cl.exe` through `run_msvc_with_libraries`. The card ran on Linux only; the emitted FFI C has never been compiled by `cl.exe` (`/W4 /WX`). Size S. DISCHARGE: the job green on a push at or after the card, the chosen ntdll function named from its log, or each failure fixed.",
-   "source": "docs/reports/archive/wave-48/w48-qrlib-linkage/README.md",
-   "recorded_by": "W48-QRLIB-LINKAGE"
-  },
-  {
-   "id": "W48-QRLIB-V1-RETIREMENT",
-   "title": "The extern routes still accept a hand-written v1 `.qrlib`",
-   "why": "Found by W48-QRLIB-LINKAGE. User decision 1 makes the `.qrlib` generated on every build and never hand-written; the card applied it to the FFI route (a v1 manifest refuses there, `Q065`) and kept the v1 grammar loading for the §G02d.1/§G02d.2/§G02d.3 extern routes, whose tests and fixtures (`native_library*.rs`, `unsafe_linkage.rs`, `examples/unsafe-linkage`) state manifests over artifacts the tests never build, so every existing program keeps its bytes. Retiring v1 there means building each artifact, generating its manifest, and refusing v1 on every route. Size M. DISCHARGE: the extern routes admitting only generated manifests, their fixtures rebuilt through `quirin qrlib generate`, and the fixture freeze attributing every move.",
    "source": "docs/reports/archive/wave-48/w48-qrlib-linkage/README.md",
    "recorded_by": "W48-QRLIB-LINKAGE"
   },
@@ -12597,13 +12564,6 @@
    "source": "docs/reports/archive/contracts-and-premises/contract-supersession/README.md"
   },
   {
-   "id": "CONTRACT-REQUIRE-BUNDLE-SHORTHAND",
-   "title": "Add pinned shorthand bundles for repeated provider contract requirements",
-   "why": "CMetrics and CFL contracts repeat long require lists. Add explicitly declared, provider-owned requirement bundles such as `contract_cmetrics_resource_v1` and `contract_cfl_resource_v1` whose expansion is pinned by exact clause identity, order and provenance. Missing, unknown, cyclic, duplicate or signature-mismatched bundles must refuse. A bundle is syntax-level requirement expansion only: it is not an alias for executable `resource_contract_v1`, supplies no call permission and cannot weaken Unknown. DISCHARGE: matching parser/formatter and Rust semantic support, placeholder-free Lean definitions/theorems, canonical `.qv` declarations, provider inventory/count/load-path pins, mutation controls for every refusal and fresh native attribution if any verdict-bearing semantics move.",
-   "source": "docs/reports/archive/contracts-and-premises/cmt-getter-ownership-closure/README.md",
-   "recorded_by": "CMT-GETTER-OWNERSHIP-CLOSURE"
-  },
-  {
    "id": "PIN-TRACK-TIP-WRITE-ATOMICITY",
    "title": "pin --track-tip writes each lock before the run can refuse",
    "why": "`quirin-audit pin --track-tip` (contract_pin.rs run) writes each selected target's lock inside its loop, and refuses only afterwards when a named function is declared by no selected crate (or when `track` refuses a later target), so a refused run can leave earlier locks rewritten. Card PIN-REGENERATE-STAMP-MONOTONICITY made the update/regenerate loop compute every lock before writing any; --stamp-only and --drop-revision already did. Found by code reading; no run has shown it. DISCHARGE: the track-tip branch computes every lock and checks every named function before any write, with a test that a refused multi-target run leaves every lock byte-identical.",
@@ -13057,13 +13017,6 @@
    "why": "Measured by CURRENT-RUN-WORKER-SPIN (receipt max_rss_kib, largest single descendant): map-free current at Fluent Bit 046accf6, 7.5 GiB (BODY-SUMMARY-REUSE); a 36-configuration selection, 6.8 GB, almost all in the member-facts pre-pass over 1448 units; a one-home reproducer selection, 8.8 GB; the 165-home map run, 9.38 GB. The slot admits 7168 MiB. DISCHARGE: measure where the pre-pass and the cross-unit route hold memory. Each CrossUnitHomeEvidence carries a full clone of the contract environment and the home's three source texts; the pre-pass keeps every unit's facts. Then reduce it, or give the route a measured admission as the pinned corpus has (ROUTE_ADMISSION_MIB), with the receipt recorded.",
    "source": "docs/reports/archive/language-and-tooling/current-run-worker-spin/README.md",
    "recorded_by": "CURRENT-RUN-WORKER-SPIN"
-  },
-  {
-   "id": "GATE-SLOT-QUEUE-OLD-CLIENT-RETIREMENT",
-   "title": "Arrival order holds only among queue-aware gate_slot.py clients",
-   "why": "Registered by GATE-SLOT-FIFO-ORDER. A gate_slot.py from before the queue ignores tickets, takes the same flocks and so can be admitted ahead of a ticketed job; its waiters show in status as 'not queued'. The pre-card script is kept byte for byte as scripts/tests/fixtures/gate_slot_before_queue.py.txt to test that interaction. DISCHARGE: no live worktree or launcher runs a pre-queue gate_slot.py (every worktree rebased), then delete the fixture, its tests and the 'not queued' wording. AMENDED (GATE-SLOT-SHORT-JOB-LANE): the queue-only script as it was before the lane is kept byte for byte as scripts/tests/fixtures/gate_slot_fifo_only.py.txt (sha256 1ea95433...), beside the pre-queue fixture, to test the lane against it; delete it with the other fixture when no worktree runs a script without the lane. AMENDED (GATE-SLOT-BUILDS-UNSLOTTED): the script as it was before the build class (main 0f6e17118) is kept byte for byte as scripts/tests/fixtures/gate_slot_lane_only.py.txt (sha256 ef00cd2a...) to test the build class against it; until no worktree runs a script without the class, a build may run beside an older suite's EXCLUSIVE phase; delete it with the other fixtures.",
-   "source": "docs/reports/archive/language-and-tooling/gate-slot-fifo-order/README.md, docs/reports/archive/language-and-tooling/gate-slot-short-job-lane/README.md, docs/reports/archive/language-and-tooling/gate-slot-builds-unslotted/README.md",
-   "recorded_by": "GATE-SLOT-FIFO-ORDER"
   },
   {
    "id": "GATE-SLOT-QUEUE-DEFAULTS-REVIEW",
@@ -14182,13 +14135,6 @@
    "title": "Windows API calls on the standard modules' Windows arms have no provider",
    "why": "Registered by STD-MODULES-LIBC-CONTRACTS. The compat headers' Windows arms call WSAStartup, WSAPoll, WSAGetLastError, closesocket, _beginthreadex, WaitForSingleObject, CloseHandle, SwitchToThread, InitializeSRWLock, AcquireSRWLockExclusive, ReleaseSRWLockExclusive, GetProcessHeap, HeapAlloc, HeapFree, GetLastError, GetTempPathW, GetTempFileNameW, DeleteFileW, WideCharToMultiByte and _stricmp; no Windows provider exists, so every such call is uncontracted. Discharge: a Windows API provider crate, or a recorded decision that the Windows arms stay outside the audit.",
    "source": "docs/reports/std-modules-libc-contracts/README.md"
-  },
-  {
-   "id": "AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS",
-   "title": "run_ordered's dispatch window runs the two heaviest librdkafka units one after the other",
-   "why": "Measured by AUDIT-WALL-TIME-MEASURE (base 95fca963b, Fluent Bit 1a9b0d53, opt-in current without the two sync-declaring modules, a timing device, 16 jobs, 2,359.5 s): parallel::run_ordered starts a task only within the next jobs unconsumed positions in task order (62f10abda), so while librdkafka/rdkafka_admin.c (856.4 s, from 267 s) held the frontier the other workers idled (86 of 187 units done at 696 s, none started until 1,124 s) and rdkafka_mock_handlers.c (862.6 s) started 0.3 s after it ended: the pair is 1,719 s of the 2,135 s unit phase, and the phase averaged 2.83 of 16 busy workers. Greedy longest-first dispatch of the same 187 measured durations without a window ends the phase in 863 s at 8 to 32 jobs, about 1,270 s (54 % of that run) less. DISCHARGE: start the heaviest units regardless of the window (their source weights are known before dispatch) or size the window by memory headroom, consumption order unchanged and every report byte-identical, with the retained products' memory measured. AMENDED by AUDIT-DISPATCH-WINDOW-SERIALISES-HEAVY-UNITS (base f1ddac93f): the change is in (crates/qcore-audit/src/parallel/dispatch_window.rs): a task inside the window may always start, a task beyond it only while fewer than 2 * jobs tasks are started but unconsumed, taken in dispatch order; at most 3 * jobs products are started but unconsumed. Base timing device (opt-in current without the two sync-declaring modules, 16 jobs, Fluent Bit 1a9b0d53): unit phase 2,273.8 s, rdkafka_admin.c 937.5 s then rdkafka_mock_handlers.c 899.2 s back to back, peak RSS 11.1 GiB; 185 parked spools total 133 MiB (largest 16 MiB). A replay of those durations (reproducing the base phase to 1 s) models the tip at 1,020.5 s (16 jobs) and 1,189.3 s (8 jobs). NOT MEASURED (stopped for integration): the tip device run, its peak RSS, and report/console byte identity base vs tip at 8 and 16 jobs. DISCHARGE: run the device base vs tip at 16 and 8 jobs (scripts in the report), compare every report artifact and the console byte for byte against artifacts/base-j16-digests.txt, record the tip unit phase and peak RSS, then retire. AMENDED by FQ-07 (base 56f0bf31b, timing device, the window rule rebuilt in a side tree of the same archive): unit phase 16 jobs window 7,142.2 s vs tip 3,082.5 s (mean busy 3.02 vs 6.73), tip 8 jobs 3,358.3 s; rdkafka_admin.c (2,832 s tip, 3,969 s window) now bounds the phase; peak RSS 8,240 MiB window vs 12,013 MiB tip at 16 jobs, 9,225 MiB tip at 8; parked spools under 130 MiB. Tip 8 vs 16 jobs: every report artifact and the console byte-identical after run-directory/side-tree replacement except the invocation sidecar's job count, admitted workers and /proc/meminfo readings and the console's Clang timing line (host observations). Window vs tip at 16 ran over separate side trees whose separately built checker packages hash differently; with those digests removed (digest_blind.py) the main, components and contracts reports are equal. The f1ddac93f digests (artifacts/base-j16-digests.txt) are of another base and run directory; only the three trivial artifacts match. What remains: run the window binary over side-tip at 16 jobs (window-j16t) and at 8 jobs (window-j8) with the report's scripts, compare each byte for byte with tip-j16 and tip-j8 under compare.py, record the base rule's 8-job phase, then retire.",
-   "source": "docs/reports/audit-wall-time-measure/README.md, docs/reports/audit-dispatch-window-serialises-heavy-units/README.md, docs/reports/fq-07-audit-dispatch-window-serialises-heavy-u/README.md",
-   "recorded_by": "AUDIT-WALL-TIME-MEASURE"
   },
   {
    "id": "AUDIT-MEMORY-PERFORMANCE-FOLLOW-ONS",

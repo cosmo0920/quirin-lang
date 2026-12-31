@@ -342,7 +342,7 @@ impl ConfiguredFixture {
                     }
                 },
                 "resource_contract_manifest": "../../contracts.json",
-                "provider_manifests": {},
+                "provider_manifests": [],
                 "libraries": {
                     "alpha": make_library("alpha"),
                     "beta": make_library("beta"),

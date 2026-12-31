@@ -176,6 +176,7 @@ import QCore.ContractDependencies
 import QCore.ContractInherit
 import QCore.ContractInheritPermutedParams
 import QCore.ContractLifecycle
+import QCore.ContractRequireBundle
 import QCore.ContractRevisionMode
 import QCore.ContractSupersession
 import QCore.ContractTipMode
@@ -484,6 +485,7 @@ import QCore.MonkeyWaitProjection
 import QCore.MonkeyWaitSourcePolicy
 import QCore.MsvcAbiReader
 import QCore.MultiParentBorrow
+import QCore.MutexChildErrorExit
 import QCore.MutexCondvarWait
 import QCore.MutexInvariant
 import QCore.MutexShareCross

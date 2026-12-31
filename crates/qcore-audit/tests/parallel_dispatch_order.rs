@@ -195,11 +195,7 @@ fn bounded_concurrency_and_retained_products_strictly_respected() {
         .map(|idx| {
             // Put heavy weights at the tail and at index 0 to stress both
             // beyond-window admission and frontier holding.
-            let weight = if idx == 0 {
-                50_000
-            } else {
-                (idx as u64) * 100
-            };
+            let weight = if idx == 0 { 50_000 } else { (idx as u64) * 100 };
             (idx, weight)
         })
         .collect();

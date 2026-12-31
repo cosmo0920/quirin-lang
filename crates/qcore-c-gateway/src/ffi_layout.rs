@@ -852,7 +852,9 @@ fn prepare_header_probe_context(
                 let _ = std::fs::create_dir_all(parent);
             }
             std::fs::write(&target, inc_bytes).map_err(|error| {
-                unreadable(format!("failed to write header include probe file: {error}"))
+                unreadable(format!(
+                    "failed to write header include probe file: {error}"
+                ))
             })?;
         }
     }

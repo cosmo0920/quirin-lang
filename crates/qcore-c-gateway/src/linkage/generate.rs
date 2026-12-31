@@ -709,19 +709,17 @@ pub fn generate_with_extras(
                     parameters: entry.parameters.iter().map(EntryType::c_spelling).collect(),
                     result: entry.result.c_spelling(),
                 })
-                .chain(
-                    unchecked
-                        .values()
-                        .map(|entry| crate::ffi_layout::ExpectedCFunction {
-                            symbol: &entry.symbol,
-                            parameters: entry
-                                .parameters
-                                .iter()
-                                .map(|ty| ty.c_spelling().to_owned())
-                                .collect(),
-                            result: entry.result.c_spelling().to_owned(),
-                        }),
-                )
+                .chain(unchecked.values().map(|entry| {
+                    crate::ffi_layout::ExpectedCFunction {
+                        symbol: &entry.symbol,
+                        parameters: entry
+                            .parameters
+                            .iter()
+                            .map(|ty| ty.c_spelling().to_owned())
+                            .collect(),
+                        result: entry.result.c_spelling().to_owned(),
+                    }
+                }))
                 .collect();
             crate::ffi_layout::verify_header_declarations_with_includes(
                 &reference,
@@ -800,7 +798,13 @@ pub fn check_stale(
     loader: &Loader<'_>,
     runtime: Option<&Loader<'_>>,
 ) -> Result<GeneratedManifest, GenerationRefusal> {
-    check_stale_with_extras(stored, inputs, &GenerationExtras::default(), loader, runtime)
+    check_stale_with_extras(
+        stored,
+        inputs,
+        &GenerationExtras::default(),
+        loader,
+        runtime,
+    )
 }
 
 /// Regenerate with extras and compare with a stored manifest, byte for byte.

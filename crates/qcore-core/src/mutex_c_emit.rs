@@ -237,8 +237,7 @@ pub fn classify_trace(program: &MutexInvariantProgram) -> TraceShape {
                             child: joined_child,
                         } if joined_parent == parent && joined_child == child => break cursor,
                         // A nested spawn or a mismatched join inside the child.
-                        MutexInvariantEvent::Spawn { .. }
-                        | MutexInvariantEvent::Join { .. } => {
+                        MutexInvariantEvent::Spawn { .. } | MutexInvariantEvent::Join { .. } => {
                             return TraceShape::Outside { event: index };
                         }
                         other => {
@@ -387,8 +386,11 @@ fn admitted_child_error_exit(
     let mut exit_status: Option<u32> = None;
     for index in (segment.spawn + 1)..segment.join {
         if let MutexInvariantEvent::ErrorExit { guard, exit, .. } = &program.events[index] {
-            holding_mutex(program, index, *guard)
-                .map_err(|_| MutexEmissionRefusal::UnsupportedEvent { event: segment.spawn })?;
+            holding_mutex(program, index, *guard).map_err(|_| {
+                MutexEmissionRefusal::UnsupportedEvent {
+                    event: segment.spawn,
+                }
+            })?;
             exit_status = Some(*exit);
         }
     }

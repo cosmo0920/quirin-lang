@@ -1164,9 +1164,7 @@ fn every_way_out_of_the_fork_join_shape_is_refused_at_its_own_event() {
 
 #[test]
 fn an_unadmitted_child_error_exit_is_refused_by_emission_and_reference() {
-    use crate::mutex_c_emit::{
-        MutexEmissionRefusal, emit_mutex_c11, interpret_mutex_program,
-    };
+    use crate::mutex_c_emit::{MutexEmissionRefusal, emit_mutex_c11, interpret_mutex_program};
 
     let base = fork_join_trace();
     let base_cert = check_mutex_invariant_program(&base).unwrap();
