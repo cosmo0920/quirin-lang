@@ -87,10 +87,11 @@ impl Parser<'_> {
         let decisions = crate::consultation_decisions::Decisions::new();
         let (callee, call_texts, plan) = {
             let index = self.typed_positions_index()?;
+            let never_bound = |name: &str| self.position_never_bound(name);
             let reading = index.call_in_subscript_index_return(
                 &texts,
                 first_line,
-                &|name| self.position_never_bound(name),
+                &never_bound,
                 Some(&decisions),
             );
             decisions.record_places(
@@ -170,9 +171,7 @@ impl Parser<'_> {
             self.call_argument_access(call_tokens, &instruction)
                 .filter(|sequence| {
                     sequence.last().is_some_and(accepted)
-                        && sequence[..sequence.len() - 1]
-                            .iter()
-                            .all(is_identity_read)
+                        && sequence[..sequence.len() - 1].iter().all(is_identity_read)
                 })
         } else {
             None

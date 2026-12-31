@@ -135,9 +135,9 @@ theorem record_value_member_deref_always_refuses (c : UntrackedChain)
     cases rnb <;> simp_all [chainTipAdmits]
 
 theorem record_value_direct_member_keeps_admission (c : UntrackedChain)
-    (hd : c.dereferencedRoot = false) (hl : c.hasLinks = false) (hn : c.rootNeverBound = true) :
+    (_hd : c.dereferencedRoot = false) (hl : c.hasLinks = false) (hn : c.rootNeverBound = true) :
     chainTipAdmits c = true := by
-  simp [chainTipAdmits, hd, hl, hn]
+  simp [chainTipAdmits, hl, hn]
 
 theorem null_intermediate_link_always_refuses (c : UntrackedChain)
     (hl : c.hasLinks = true) (hnull : c.linkMayBeNull = true) :

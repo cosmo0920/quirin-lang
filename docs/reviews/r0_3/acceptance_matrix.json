@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1018
+  "named_followups": 1011
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -8165,13 +8165,6 @@
    "source": "docs/reports/archive/language-and-tooling/docs-compact-3/README.md"
   },
   {
-   "id": "D02-DIMENSIONS-FOLLOWUP-COUNT",
-   "title": "A hand edit to a carried matrix section can leave the derived count beside it stale",
-   "why": "Measured by card CT-WIRE-LANE-4 (wave 32) while taking constraint 25's clobber question seriously rather than assuming it. The committed matrix's dimensions.named_followups read 39 against 40 rows actually present in the carried named_followups section: commit 1c7d8e45 added the TRACE-ALPHABET-LEASE-REFUSAL-UNEXERCISED row by hand and did not move the derived count beside it, so the file was INTERNALLY INCONSISTENT between regenerations and nothing checked the pair. Tracing that produced a second consequence of the same edit: the file was also reserialized to the pre-HYGIENE-16 indent=2 format, having matched the generator's own indent=1 output at d31a8dc3, b5838915 and the wave-31 close -- so commit 1c7d8e45 wrote this file OUTSIDE ITS GENERATOR, and the next regenerating lane inherits an unreviewably large whole-file diff, as CT-WIRE-LANE-4 did. This lane's regeneration repairs both. The general shape stands as the residual: `dimensions` is DERIVED (`counted from the emitted rows`) while `named_followups`, `requirements` and the other hand-maintained sections are CARRIED, so any hand edit to a carried section can silently desynchronise a derived count and drift the file's format, with nothing checking either in between. Discharge: a check that compares each derived dimension against the carried section it counts -- the same shape as HYGIENE-14's repair of the bucket tally -- plus a format assertion, or a stated decision that hand edits are expected here and the counts advisory between regenerations. PARTIALLY DISCHARGED by card STABILITY-REEVAL-1 (wave 34), and narrowed rather than closed. scripts/tests/test_build_matrix_sections.py gains class CommittedMatrixIsSelfConsistent with two tests against the COMMITTED matrix - which is the gap, since the two pre-existing tests compare generator output against generator output, both self-consistent by construction, so neither could ever see drift in the committed file. That is why this residual fired twice and was caught both times by a person. test_each_derived_dimension_matches_the_section_it_counts covers the two dimensions whose name IS a section name (requirements, named_followups); test_the_committed_matrix_keeps_the_generators_byte_format covers the second half, a hand edit in another serialisation - the exact condition of commit 1c7d8e45, which buried a single real line in a 12,673-line reserialisation diff. Both were shown non-vacuous by mutation: setting dimensions.named_followups to 45 (the exact historical drift) turns the first red, and re-serialising at indent=2 turns the second red; the matrix was restored and verified byte-identical by sha256 afterwards. STILL OPEN: the derived cell and product counts (requirement_evidence_cells, ct_cells, ct_rows, unverified_spec_items), which this card deliberately left alone because each needs its own derivation rule and a wrong one would pin a wrong number.",
-   "source": "docs/reports/ct-wire-lane-4/README.md",
-   "recorded_by": "CT-WIRE-LANE-4"
-  },
-  {
    "id": "RETURN-POSITION-SUBSHAPE-B",
    "title": "`return CALL(args)` with a non-neutral contract or summary is withdrawn, with its measurement published",
    "why": "Card C-GATEWAY-RETURN-POSITION (wave 33) offered two sub-shapes and landed one. Sub-shape B - apply a callee's declared contract or validated W4 summary at a return position - is WITHDRAWN, and the grounds are measured over the real population rather than sampled. Of the 335 `return CALL(...)` leaves among the 511 functions the baseline blocks on the return position alone, only 12 (3.6%) name a callee with a declared contract; 94 name a callee the corpus already reports as uncontracted elsewhere and 227 name one declared nowhere, so for 323 of 335 clearing the return refusal would merely EXCHANGE it for a `call to uncontracted function` leaf and decide nothing. A cross-cut by whether W4 could derive a summary at all puts 236 of 335 (70.5%) in the unit's own .c and 99 outside it. Note also that a call whose contract is all-Borrowed with result None is ALREADY admitted today through admitted_neutral_call, so B's real content is narrower than it sounds. The soundness cost is decisive: applying a callee's Consumed/Released parameter mode at a return position would DISCHARGE a live obligation of the caller at that exit - invariant 1's forbidden direction - on a route whose observe_exit has no arm for a call result at all, constructing ReturnedValue only from EscapeIfOwned/Escape. Discharge: a card that lands a return-position effectful instruction together with its ReturnedValue construction, the matching summary validation and the certificate recheck, and that states up front how many functions it DECIDES rather than how many refusals it converts. Its decisive population today is 12.",
@@ -14169,13 +14162,6 @@
    "recorded_by": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS"
   },
   {
-   "id": "CG10-UNCAST-VIEW-CONST-TYPEDEF-BASE",
-   "title": "Rule 71a declines a non-const view of a member read through a `const` pointer to a record typedef (print_string)",
-   "why": "`return f((unsigned char *)item->valuestring, p)` with `item` a `const cJSON *` (a `const` pointer to a record typedef) keeps the access refusal even for a contracted callee, while a tagged `const struct S *`, a non-const typedef'd base and a `const` view are each read (tests/small_bundle.rs pins all four). print_string on the opt-in route stays on the gate's text, so rule 74 has no uncast call to ask. DISCHARGE: the cause diagnosed (the view classification or the uncast token match) and read with Lean parity, or recorded. FL-05 (5377bc6a8): rule 10k's typed actual reader now peels the byte view in `return un_peek((unsigned char *)item->valuestring, p)`, so that row's residual is the uncontracted callee (small_bundle.rs re-pinned); the contracted whole-call return `return rg_peek((unsigned char *)item->valuestring)` is still refused on rule 71a's return route.",
-   "source": "docs/reports/archive/gateway-and-clang/cg10-small-bundle/README.md, docs/reports/fl-05-w44-call-argument-untyped-actual/README.md",
-   "recorded_by": "CG10-SMALL-BUNDLE"
-  },
-  {
    "id": "CG10-RESULT-HOLDER-DESTRUCTOR-MEMBER-EFFECT",
    "title": "A derived result-holder retention needs a premise on each destructor's member effect",
    "why": "Rule 74a refuses `resource_retained_by(q, result)` derived from a body because rule 13e ends the record at the result's release, and a derived summary's destructor may release the member that keeps q (QCore.ResultHolderRefusal). A reading needs, at each caller, the release of the result by a function whose member effect is known not to release that member (a plain heap release, or a summarised destructor with an empty member effect), a per-identity retention record in the body that a release of the result ends and a returning exit states, and the field link kept from reading q as owned. DISCHARGE: that reading with Lean parity and a measurement, or the refusal kept with a census of the rows' destructors. AMENDED (CB-3, gateway rule 74aa): rule 74a's refusal did not hold on the O04-B08 route. A formal (or any pointer the body never binds) stored into a pointer member of an aggregate the body tracks lowered to an identity-free `AggregateStore`, and W4 published `Borrowed` for it, so a caller releasing the actual while the returned holder keeps it was `Safe`. Rule 74aa withholds every derived summary from such a body; the retention reading this entry asks for, and the custody adoption (CUSTODY-BREAKAGE-HELPER-ADOPTION), both start from that refusal.",
@@ -14368,20 +14354,6 @@
    "recorded_by": "K7-RESIDUAL-CAUSES"
   },
   {
-   "id": "K7-CALL-IN-SUBSCRIPT-INDEX",
-   "title": "A call in a subscript index in a return (`return hdr->counts[f(hdr, b, s)];`) stays refused: 1 sole-blocker row",
-   "why": "Registered by K7-RESIDUAL-CAUSES. rd_hdr_getCountAtIndex (user's 2026-11-24 current run) returns `hdr->counts[rd_hdr_countsIndex(hdr, bucketIdx, subBucketIdx)]`; the callee is Safe in the same unit with a scalar result. Rules 14a and 67 read a scalar call only where the caller lowers it; the scalar-result return family refuses every call. DISCHARGE: the call lowered once before the read (an identity summary, rule 63's ordering argument), the read then the subscript's own, with fixtures and Lean parity.",
-   "source": "docs/reports/archive/wave-48/k7-residual-causes/README.md",
-   "recorded_by": "K7-RESIDUAL-CAUSES"
-  },
-  {
-   "id": "K7-OFFSET-RESIDUAL-FORMS",
-   "title": "Pointer offsets rule 78 does not read: under `->`, nested, and in a compound assignment",
-   "why": "Registered by K7-RESIDUAL-CAUSES (gateway rule 78). Rule 78 reads `*(P + I)`, `*(I + P)`, `*(P - I)` and `(P + I)[K]` in Reader::path. Refused and fixtured on base 3ca85c7a6: `(b + 1)->n` (an offset under `->`, exactly `b[1].n`), `*((s + i) + j)` (one offset per step), and `s += *(a + i)` (the compound-assignment route does not ask Reader::path; `s += a[i]` is Safe). 0 sole-blocker rows on the user's 2026-11-24 current run by the census tags. DISCHARGE: each read as its subscript spelling with fixtures and Lean parity when a measured row needs it.",
-   "source": "docs/reports/archive/wave-48/k7-residual-causes/README.md",
-   "recorded_by": "K7-RESIDUAL-CAUSES"
-  },
-  {
    "id": "MEMBER-EFFECT-STORES-CALLER-HALF",
    "title": "The caller half of the member-effect store: a summary stating a hand-off into a formal's member, read at the call",
    "why": "Rule 38k (MEMBER-EFFECT-STORES body half) admits a body that hands an owned value into a member of its formal's object under the stated premise `mes_caller_slot` and withholds its summary, so every call of it stays refused (uncontracted). DISCHARGE: a summary form stating the hand-off (the member path and the custody it takes), read only by the direct-call route: a tracked parent gains a field link in CG11's owned-field model, an untracked member's old value is established custody-free at the call site (fail closed otherwise), so the premise is discharged rather than stated; a formal parent cascades. Lean parity; measured.",
@@ -14464,13 +14436,6 @@
    "why": "K6 re-census of the 2026-11-24 current run: clear_unit_test_data (14 leaves, three of them an array-member element `G.v[0] = 0`) and unit_test_telemetry_decoded_int64 (rdkafka_telemetry_decode.c) are freed alone by stores into `static struct ... unit_test_data`. A read of such a member and a condition on it are decided at the base (rule 11h (3)); the store is refused because rule 12j says not to read a file-scope root. Rule 11h (4) refuses a tracked identity stored into static storage, so a scalar store of `#value` with `#carries_identity(#value) == FALSE` changes no binding. DISCHARGE: a user decision whether rule 12j's storage boundary is lifted for scalar stores under rule 11h (3)-(4), then fixtures (a descriptor value, a pointer member, an element), Lean parity and a measured re-pin.",
    "source": "docs/reports/archive/wave-48/k6-direct-position-access/README.md",
    "recorded_by": "K6-DIRECT-POSITION-ACCESS"
-  },
-  {
-   "id": "CONNECT-CHAIN-SHARED-TIP-COMPARISONS",
-   "title": "A record comparing prev->tip and common->tip (a shared tip) chains only through its side directories",
-   "why": "QUIRIN-AUDIT-CONNECT: the Priority 0 remeasurement compares prev->tip and common->tip in one record; `measure chain --step` takes one comparison per step in its own direction, so prev -> common -> tip is chained with `--runs sides/prev sides/common --runs sides/common sides/tip` (compared here, no re-measurement). DISCHARGE (optional): a reversed step (`--step RECORD#common->tip~`) whose rows are the comparison's with sides swapped, with its own fixture and Lean parity of the reversal.",
-   "source": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md",
-   "recorded_by": "QUIRIN-AUDIT-CONNECT"
   },
   {
    "id": "CONNECT-PUBLICATION-CONSUMES-CHAINS",
@@ -14814,19 +14779,6 @@
    "why": "X509_check_private_key's EVP_PKEY_eq (crypto/evp/p_lib.c:256-408 at 3.5.5) runs the keys' ASN.1 method pub_cmp/param_cmp (an application can register one with EVP_PKEY_asn1_add0 and EVP_PKEY_asn1_set_public, or an engine supplies one), or a key management's match and export functions (a loaded provider's). quirin-provider-openssl states teardown slots and named callback slots, but no non-teardown method function. SSL_CTX_use_certificate and its file and chain variants, and now SSL_CTX_check_private_key (FL-03), run these functions unstated. This is the crate's existing reading, and FL-03 recorded it without changing it. DISCHARGE: state these method functions (a premise like openssl_builtin_teardown_functions or openssl_loaded_module_functions for comparison methods) on every declaration that compares or exports keys, with controls, or record a user decision that they are out of scope.",
    "source": "docs/reports/fl-03-w44-callee-no-corpus-body/README.md",
    "recorded_by": "FL-03"
-  },
-  {
-   "id": "G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION",
-   "title": "The atomic source route refuses an atomic member reached through a typedef-named struct base as if it were a union arm",
-   "why": "FQ-02's classify_object_shape reads only the MemberExpr node: a member whose base type Clang spells without `struct` (e.g. `typedef struct { _Atomic int a; } S; S *s; &s->a`, where Clang gives qualType `S *` and no desugaredQualType) cannot be told from a union arm and is refused as MixedSizeOrOverlapping (Unknown, fail-closed). Sound but imprecise. DISCHARGE: resolve the base's record kind through the translation unit's typedef declarations (or the member's FieldDecl parent), admit a resolved struct member with Lean parity and a positive control, keep unions and unresolved bases refused.",
-   "source": "docs/reports/fq-02-g1-wm-mixed-size-route-control/README.md"
-  },
-  {
-   "id": "RECORD-VALUE-NULL-MEMBER-DEREF",
-   "title": "A dereference through a null pointer member of a record value is `Safe`, as a borrowed call actual and in family S",
-   "why": "FQ-05 (rule 74va) measured at b9310b97c, using a temporary probe and descriptor_generic's `__PTRDIFF_TYPE__ k_read(int, void *, __SIZE_TYPE__)` (all Borrowed), that `struct s r = {0}; return k_read(r.q->n, 0, 0);`, its statement form `k_read(r.q->n, 0, 0); return 0;` and family S's `return r.q->n + 1;` are all `Safe`, although `r.q` is null. Rule 74va's root obligation covers a never-bound pointer root (`ROOT -> ...`). C02-P's `RECORD . PTR -> FIELD` actual is classified `Value` and keeps the base's obligation-free exemption. Family S carries no obligation for a member pointer either. The direction is admitting. DISCHARGE: give the dereferenced member of a record value (and the intermediate link of a `p->q->n` chain) a nullness obligation, decided from the record's initialiser and its member stores, or refuse it. Pin the three spellings end to end with Lean parity. Expect Safe -> Unknown on possibly-null members.",
-   "source": "docs/reports/fq-05-return-call-actual-null-untracked-root/README.md",
-   "recorded_by": "FQ-05"
   },
   {
    "id": "LIBEVENT-CORE-MEASURED-ROUTE-DECISION",

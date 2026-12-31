@@ -451,7 +451,7 @@ fn near_misses_keep_their_refusal() {
         ),
         (
             "int w(int *a, int i) { int s = 0; s += *(a + i++); return s; }",
-            ACCESS,
+            "unsupported:unmodeled increment or decrement expression",
         ),
         // Nesting beyond MAX_OFFSET_DEPTH (9 nested offsets)
         (
@@ -470,7 +470,7 @@ fn near_misses_keep_their_refusal() {
         // Pointer-valued compound assignment destination (non-scalar custody write)
         (
             "int w(char **a, int i) { *(a + i) += 1; return 0; }",
-            ACCESS,
+            "unsupported:unrecognized assignment destination",
         ),
         // Tracked deeper place through `(b + 1)->next->n` (same refusal as `b[1].next->n`)
         (

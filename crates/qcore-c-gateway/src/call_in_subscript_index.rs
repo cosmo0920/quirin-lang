@@ -202,9 +202,7 @@ mod tests {
     fn decision_vectors_match_lean_table() {
         let lean = include_str!("../../../proof/QCore/CallInSubscriptIndex.lean");
         for &((sr, sc, st, ra, rn, ab, cn), expected) in DECISION_VECTORS {
-            let needle = format!(
-                "({sr},  {sc},  {st},  {ra},  {rn},  {ab},  {cn},  .{expected})"
-            );
+            let needle = format!("({sr},  {sc},  {st},  {ra},  {rn},  {ab},  {cn},  .{expected})");
             // Normalize spacing when comparing with Lean's aligned table.
             let lean_compact: String = lean.chars().filter(|c| !c.is_whitespace()).collect();
             let needle_compact: String = needle.chars().filter(|c| !c.is_whitespace()).collect();

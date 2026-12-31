@@ -1166,11 +1166,17 @@ fn shared_tip_record_chains_with_reversed_step_and_fails_closed_on_unattributed_
     // joins cleanly on the shared `tip` side, but every new Safe (including `h`
     // and `nh` produced by reversing `common->tip`) is flagged fail-closed.
     let (completed, unattributed) = run(&directory, base_args.clone());
-    assert!(!completed, "unattributed new Safe in reversed step must fail");
+    assert!(
+        !completed,
+        "unattributed new Safe in reversed step must fail"
+    );
     assert_eq!(unattributed["status"], "complete");
     assert_eq!(unattributed["links"][0]["joined"], true);
     assert_eq!(unattributed["steps"][1]["comparison"], "tip->common");
-    assert_eq!(unattributed["steps"][1]["source"]["comparison"], "common->tip");
+    assert_eq!(
+        unattributed["steps"][1]["source"]["comparison"],
+        "common->tip"
+    );
     assert_eq!(unattributed["steps"][1]["source"]["reversed"], true);
     assert_eq!(
         unattributed["steps"][1]["declared"],

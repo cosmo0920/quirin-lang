@@ -66,7 +66,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(ctx);
            ensures normal resource_return_none(); };\n\
 extern fn x_get_hdr(hdr: ptr<const, u8>) -> ptr<const, u8>\n\
 contract { requires resource_contract_v1; ensures normal resource_borrowed(hdr);\n\
-           ensures normal resource_return_derived(hdr); };";
+           ensures normal resource_return_borrowed_from(hdr, nonnull); };";
 
 const DECLARATIONS: &str = "\
 struct rd_hdr_histogram_s {\n\
@@ -254,7 +254,8 @@ fn soundness_controls_uaf_null_and_leak_are_preserved() {
         "expected use_after_release, got {diags:?}"
     );
 
-    // UAF on call argument distinct from live base: proves call runs before read.
+    // Released heap pointer passed to Borrowed call arg distinct from live base:
+    // proves call runs before read and refuses fail-closed (`unknown_alias:other`).
     let (status, diags) = outcome(
         "w",
         "long long w(const rd_hdr_histogram_t *hdr, int b, int s) {\n\
@@ -263,10 +264,13 @@ fn soundness_controls_uaf_null_and_leak_are_preserved() {
              return hdr->counts[x_ext_index(other, b, s)];\n\
          }",
     );
-    assert_eq!(status, "Unsafe", "UAF on call arg must be Unsafe");
+    assert_eq!(
+        status, "Unknown",
+        "released heap call arg must refuse fail-closed: {diags:?}"
+    );
     assert!(
-        diags.iter().any(|d| d == "use_after_release"),
-        "expected use_after_release on call arg, got {diags:?}"
+        diags.iter().any(|d| d == "unknown_alias:other"),
+        "expected unknown_alias:other on released call arg, got {diags:?}"
     );
 
     // Unchecked nullable allocation as base: must not be Safe.

@@ -114,10 +114,7 @@ pub struct ChainOptions {
     pub attribute: Vec<(usize, String)>,
 }
 
-fn parse_record_selector(
-    flag: &str,
-    text: &str,
-) -> Result<(String, Option<String>, bool), String> {
+fn parse_record_selector(flag: &str, text: &str) -> Result<(String, Option<String>, bool), String> {
     match text.split_once('#') {
         Some((path, label)) => {
             if path.is_empty() {
@@ -2149,7 +2146,10 @@ mod tests {
         assert_eq!(rev["totals"]["after"], entry["totals"]["before"]);
         assert_eq!(rev["status_deltas"], json!({"Safe": -1, "Unknown": 1}));
         assert_eq!(rev["moves"][0]["status"], json!(["Safe", "Unknown"]));
-        assert_eq!(rev["moves"][0]["leaves_removed"], json!([{"category": "b"}]));
+        assert_eq!(
+            rev["moves"][0]["leaves_removed"],
+            json!([{"category": "b"}])
+        );
         assert_eq!(rev["moves"][0]["leaves_added"], json!([{"category": "a"}]));
         assert_eq!(
             rev["moves"][0]["contract_dependencies"]["before"],
@@ -2174,8 +2174,14 @@ mod tests {
         assert_eq!(prop["status_deltas"], json!({"Safe": 1, "Unknown": -1}));
         assert_eq!(prop["moves"][0]["status"], json!(["Unknown", "Safe"]));
         assert_eq!(prop["moves"][0]["combined"], json!(["Unknown", "Safe"]));
-        assert_eq!(prop["moves"][0]["checks_removed"], json!([{"outcome": "candidate"}]));
-        assert_eq!(prop["moves"][0]["checks_added"], json!([{"outcome": "proved"}]));
+        assert_eq!(
+            prop["moves"][0]["checks_removed"],
+            json!([{"outcome": "candidate"}])
+        );
+        assert_eq!(
+            prop["moves"][0]["checks_added"],
+            json!([{"outcome": "proved"}])
+        );
         assert_eq!(
             prop["moves"][0]["check_outcome_changes"][0]["before"],
             "candidate"

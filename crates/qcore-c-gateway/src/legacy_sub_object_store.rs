@@ -504,6 +504,24 @@ pub(super) fn transfer(
     }
     // The member's old fact no longer describes it.
     state.pointers.remove(&destination.place);
+    // Card RECORD-VALUE-NULL-MEMBER-DEREF: record when a pointer member
+    // (e.g. `p->q = 0`) may be NULL on a reaching path so subsequent
+    // intermediate-link dereferences (`p->q->n`) refuse fail-closed, and clear
+    // the place on a non-null overwrite.
+    state.null_member_places.remove(&destination.place);
+    if destination.member == MemberKind::Pointer {
+        let may_be_null = match value {
+            StoredValue::Untracked | StoredValue::Call(_) => true,
+            StoredValue::Name(name) => state
+                .pointers
+                .get(name)
+                .is_none_or(|pointer| pointer.may_be_null),
+            StoredValue::Scalar { .. } => false,
+        };
+        if may_be_null {
+            state.null_member_places.insert(destination.place.clone());
+        }
+    }
     state
 }
 

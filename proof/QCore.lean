@@ -72,6 +72,7 @@ import QCore.CachedMemoryInvalidation
 import QCore.CallArgumentAccess
 import QCore.CallExits
 import QCore.CallFreeConditionReads
+import QCore.CallInSubscriptIndex
 import QCore.CallInstantiation
 import QCore.CallNotDeclarator
 import QCore.CallResultUnionPath
@@ -418,6 +419,7 @@ import QCore.LoopSwitchCallEvaluation
 import QCore.LoopWindows
 import QCore.Lowering
 import QCore.MayAlias
+import QCore.MeasureChainReverse
 import QCore.MeasureConnect
 import QCore.MemBufLimitBound
 import QCore.MemberAddress
@@ -634,6 +636,7 @@ import QCore.ReasonCarrier
 import QCore.ReasonCategory
 import QCore.Reclamation
 import QCore.RecordObjectPlace
+import QCore.RecordValueNullMemberDeref
 import QCore.ReferenceBodyValidation
 import QCore.ReferenceCount
 import QCore.ReferenceResult

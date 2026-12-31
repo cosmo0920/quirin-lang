@@ -120,6 +120,30 @@ impl Parser<'_> {
         {
             return false;
         }
+        // Card RECORD-VALUE-NULL-MEMBER-DEREF: a dereferenced pointer member
+        // (`r.q->n`, `p->q->n`, `(r.q)->n`) evaluates an intermediate pointer
+        // link that must be checked by the typed chain route, never erased
+        // into a neutral `NoOp`.
+        if texts.iter().enumerate().any(|(i, text)| {
+            let member = if *text == "." {
+                Some(i + 1)
+            } else if *text == "-" && texts.get(i + 1) == Some(&">") {
+                Some(i + 2)
+            } else {
+                None
+            };
+            member.is_some_and(|m| {
+                texts.get(m).is_some_and(|t| is_identifier(t)) && {
+                    let mut after = m + 1;
+                    while texts.get(after) == Some(&")") {
+                        after += 1;
+                    }
+                    texts.get(after) == Some(&"-") && texts.get(after + 1) == Some(&">")
+                }
+            })
+        }) {
+            return false;
+        }
         if supported_neutral_expression(tokens) {
             return true;
         }
