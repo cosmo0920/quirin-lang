@@ -451,3 +451,119 @@ fn compose_checks_intermediate_head_pointer_fields() {
         None
     );
 }
+
+/// Card W45-FB-LIST-EXTERNAL-CALLEE-FRAMES: cross-unit composition resolves
+/// unique external summaries bottom-up, terminates on cycles, propagates link
+/// / head / opaque / indirect-call effects, and refuses unread, ambiguous, or
+/// interposable external callees fail-closed.
+#[test]
+fn compose_with_external_frames_handles_chains_cycles_and_refusals() {
+    let library = ReadOnlyLibrary::declared();
+    let local = FrameSummary {
+        callees: BTreeSet::from(["ext_b".to_owned()]),
+        ..FrameSummary::default()
+    };
+
+    // Without external summaries -> refused undefined.
+    let missing = compose_with_external_frames(
+        &local,
+        &BTreeMap::new(),
+        library,
+        false,
+        &[],
+        &ExternalFrameSummaries::new(),
+    );
+    assert!(missing.undefined.is_some());
+
+    // Transitive chain A -> ext_b -> ext_c (clean) -> admitted.
+    let mut unit_b = ExternalFrameSummaries::new();
+    unit_b.insert_unique(
+        "ext_b".to_owned(),
+        FrameSummary {
+            callees: BTreeSet::from(["ext_c".to_owned()]),
+            ..FrameSummary::default()
+        },
+    );
+    let mut unit_c = ExternalFrameSummaries::new();
+    unit_c.insert_unique("ext_c".to_owned(), FrameSummary::default());
+    let mut merged = unit_b.clone();
+    merged.merge(&unit_c);
+    let clean =
+        compose_with_external_frames(&local, &BTreeMap::new(), library, false, &[], &merged);
+    assert_eq!(clean.undefined, None);
+    assert_eq!(clean.link_write, None);
+    assert_eq!(clean.functions, ["ext_b", "ext_c"]);
+
+    // Duplicate definition across units -> merged as Ambiguous -> refused.
+    let mut unit_b2 = ExternalFrameSummaries::new();
+    unit_b2.insert_unique("ext_b".to_owned(), FrameSummary::default());
+    let mut dup = unit_b.clone();
+    dup.merge(&unit_b2);
+    assert!(matches!(
+        dup.get("ext_b"),
+        Some(ExternalFrameEntry::Ambiguous(_))
+    ));
+    let refused_dup =
+        compose_with_external_frames(&local, &BTreeMap::new(), library, false, &[], &dup);
+    assert!(refused_dup.undefined.is_some());
+
+    // Interposable external definition -> refused.
+    let mut weak = ExternalFrameSummaries::new();
+    weak.insert_interposable("ext_b".to_owned(), "`ext_b` is weak".to_owned());
+    let refused_weak =
+        compose_with_external_frames(&local, &BTreeMap::new(), library, false, &[], &weak);
+    assert!(
+        refused_weak
+            .undefined
+            .as_deref()
+            .is_some_and(|d| d.contains("weak"))
+    );
+
+    // Clean cross-unit cycle ext_b <-> ext_c terminates and admits.
+    let mut clean_cycle = ExternalFrameSummaries::new();
+    clean_cycle.insert_unique(
+        "ext_b".to_owned(),
+        FrameSummary {
+            callees: BTreeSet::from(["ext_c".to_owned()]),
+            ..FrameSummary::default()
+        },
+    );
+    clean_cycle.insert_unique(
+        "ext_c".to_owned(),
+        FrameSummary {
+            callees: BTreeSet::from(["ext_b".to_owned()]),
+            ..FrameSummary::default()
+        },
+    );
+    let cyc =
+        compose_with_external_frames(&local, &BTreeMap::new(), library, false, &[], &clean_cycle);
+    assert_eq!(cyc.undefined, None);
+    assert_eq!(cyc.link_write, None);
+    assert_eq!(cyc.functions, ["ext_b", "ext_c"]);
+
+    // Dirty cross-unit cycle where ext_c writes links -> terminates and refuses.
+    let mut dirty_cycle = ExternalFrameSummaries::new();
+    dirty_cycle.insert_unique(
+        "ext_b".to_owned(),
+        FrameSummary {
+            callees: BTreeSet::from(["ext_c".to_owned()]),
+            ..FrameSummary::default()
+        },
+    );
+    dirty_cycle.insert_unique(
+        "ext_c".to_owned(),
+        FrameSummary {
+            link_write: Some("a write to a list pointer `next` (`struct mk_list *`)".to_owned()),
+            callees: BTreeSet::from(["ext_b".to_owned()]),
+            ..FrameSummary::default()
+        },
+    );
+    let dirty =
+        compose_with_external_frames(&local, &BTreeMap::new(), library, false, &[], &dirty_cycle);
+    assert!(
+        dirty
+            .link_write
+            .as_deref()
+            .is_some_and(|w| w.contains("`ext_c`"))
+    );
+}

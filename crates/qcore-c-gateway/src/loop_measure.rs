@@ -73,7 +73,8 @@ use serde_json::Value;
 use crate::c_numeric::{CType, IntKind, TargetIntegerModel};
 use crate::legacy_c::C11TranslationUnit;
 use crate::list_length_bound::{
-    self, FrameSummary, ListBoundFact, ListShape, PendingList, ReadOnlyLibrary,
+    self, ExternalFrameSummaries, FrameSummary, ListBoundFact, ListShape, PendingList,
+    ReadOnlyLibrary,
 };
 use qcore_contract::list_finiteness::ListFinitenessPremises;
 
@@ -847,6 +848,7 @@ pub fn analyze_loop_measures_preprocessed_with_library(
         list,
         library,
         &empty,
+        &EMPTY_EXTERNAL_FRAMES,
     )
 }
 
@@ -867,6 +869,28 @@ pub fn analyze_loop_measures_preprocessed_with_non_retaining(
         list,
         ReadOnlyLibrary::declared(),
         declared_non_retaining,
+        &EMPTY_EXTERNAL_FRAMES,
+    )
+}
+
+/// [`analyze_loop_measures_preprocessed_with`] with exported cross-unit callee
+/// frame summaries (card W45-FB-LIST-EXTERNAL-CALLEE-FRAMES).
+pub fn analyze_loop_measures_preprocessed_with_external_frames(
+    preprocessed: &str,
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    list: Option<&ListSelection>,
+    external_frames: &ExternalFrameSummaries,
+) -> Result<LoopMeasureReport, String> {
+    let empty = NonRetainingOutParams::new();
+    analyze_loop_measures_preprocessed_with_premises(
+        preprocessed,
+        unit,
+        functions,
+        list,
+        ReadOnlyLibrary::declared(),
+        &empty,
+        external_frames,
     )
 }
 
@@ -877,6 +901,7 @@ fn analyze_loop_measures_preprocessed_with_premises(
     list: Option<&ListSelection>,
     library: &ReadOnlyLibrary,
     declared_non_retaining: &NonRetainingOutParams,
+    external_frames: &ExternalFrameSummaries,
 ) -> Result<LoopMeasureReport, String> {
     let model = crate::c_numeric_obligations::target_model(
         unit,
@@ -893,6 +918,7 @@ fn analyze_loop_measures_preprocessed_with_premises(
                 let mut reader = UnitReader::new(&model, &wanted);
                 reader.list = list;
                 reader.library = library;
+                reader.external_frames = external_frames;
                 reader.declared_non_retaining = declared_non_retaining;
                 reader.preprocessed = Some(preprocessed);
                 crate::typed_c_ast::translation_unit_ast_read(
@@ -998,6 +1024,25 @@ pub fn analyze_loop_measures_c11_with_non_retaining(
     )
 }
 
+/// [`analyze_loop_measures_c11_with`], with exported cross-unit callee frame
+/// summaries (card W45-FB-LIST-EXTERNAL-CALLEE-FRAMES).
+pub fn analyze_loop_measures_c11_with_external_frames(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    list: Option<&ListSelection>,
+    external_frames: &ExternalFrameSummaries,
+) -> Result<LoopMeasureReport, String> {
+    let preprocessed =
+        crate::legacy_c::validate_unrestricted_c11(unit).map_err(|e| format!("{e:?}"))?;
+    analyze_loop_measures_preprocessed_with_external_frames(
+        &preprocessed,
+        unit,
+        functions,
+        list,
+        external_frames,
+    )
+}
+
 /// Record the facts of every function of an AST already read (a whole
 /// translation unit), for `model`'s target.
 pub fn measures_of_ast(model: &TargetIntegerModel, ast: &Value) -> Vec<FunctionMeasures> {
@@ -1013,6 +1058,9 @@ const STACK: usize = 256 << 20;
 
 static EMPTY_NON_RETAINING: std::sync::LazyLock<NonRetainingOutParams> =
     std::sync::LazyLock::new(NonRetainingOutParams::new);
+
+static EMPTY_EXTERNAL_FRAMES: std::sync::LazyLock<ExternalFrameSummaries> =
+    std::sync::LazyLock::new(ExternalFrameSummaries::new);
 
 struct PendingEscapedCandidate {
     local_name: String,
@@ -1041,6 +1089,9 @@ struct UnitReader<'a> {
     /// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: the frame's declared C
     /// library functions.
     library: &'a ReadOnlyLibrary,
+    /// Card W45-FB-LIST-EXTERNAL-CALLEE-FRAMES: exported cross-unit callee
+    /// frame summaries.
+    external_frames: &'a ExternalFrameSummaries,
     /// Preprocessed source text, when available, for reading `__builtin_offsetof`
     /// designators in `container_of` / `mk_list_entry` bindings.
     preprocessed: Option<&'a str>,
@@ -1065,6 +1116,7 @@ impl<'a> UnitReader<'a> {
             functions: Vec::new(),
             list: None,
             library: ReadOnlyLibrary::declared(),
+            external_frames: &EMPTY_EXTERNAL_FRAMES,
             preprocessed: None,
             summaries: BTreeMap::new(),
             pending: Vec::new(),
@@ -1080,6 +1132,7 @@ impl<'a> UnitReader<'a> {
         let Self {
             list,
             library,
+            external_frames,
             summaries,
             pending,
             non_retaining,
@@ -1155,7 +1208,14 @@ impl<'a> UnitReader<'a> {
         for (function, pending) in functions.iter_mut().zip(pending) {
             for (fact, pending) in function.loops.iter_mut().zip(pending) {
                 fact.list_bound = pending.map(|pending| {
-                    list_length_bound::resolve(pending, &summaries, premises, rejected, library)
+                    list_length_bound::resolve_with_external_frames(
+                        pending,
+                        &summaries,
+                        premises,
+                        rejected,
+                        library,
+                        external_frames,
+                    )
                 });
             }
         }

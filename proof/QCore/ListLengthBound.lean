@@ -891,4 +891,379 @@ theorem rewritten_chain_never_exits :
     rw [hhead, h0]
     rcases hcur (k + 1) with hc | hc <;> rw [hc] <;> decide
 
+/-! ## Card W45-FB-LIST-EXTERNAL-CALLEE-FRAMES: cross-unit callee frame composition -/
+
+/-- Exported frame summary of a uniquely defined external callee. -/
+structure ExtSummary (φ : Type) where
+  writesLinks : Bool
+  opaqueControl : Bool
+  indirectCall : Bool
+  writtenFields : List φ
+  callees : List String
+  deriving DecidableEq, Repr
+
+/-- Cross-unit lookup status for an external callee name. -/
+inductive ExtEntry (φ : Type) where
+  | unique (s : ExtSummary φ)
+  | interposable
+  | ambiguous
+  deriving DecidableEq, Repr
+
+/-- A cross-unit external frame summary table keyed by callee name. -/
+abbrev ExtTable (φ : Type) := String → Option (ExtEntry φ)
+
+/-- Merge two entries for the same external symbol: any duplicate definition
+across units becomes `ambiguous` fail-closed. -/
+def mergeExtEntry {φ : Type} : Option (ExtEntry φ) → Option (ExtEntry φ) → Option (ExtEntry φ)
+  | none, b => b
+  | a, none => a
+  | some _, some _ => some .ambiguous
+
+/-- Merge two cross-unit summary tables. -/
+def mergeExtTable {φ : Type} (t1 t2 : ExtTable φ) : ExtTable φ :=
+  fun name => mergeExtEntry (t1 name) (t2 name)
+
+theorem merge_duplicate_is_ambiguous {φ : Type} (t1 t2 : ExtTable φ)
+    (name : String) (e1 e2 : ExtEntry φ)
+    (h1 : t1 name = some e1) (h2 : t2 name = some e2) :
+    mergeExtTable t1 t2 name = some .ambiguous := by
+  simp [mergeExtTable, mergeExtEntry, h1, h2]
+
+/-- A single summary is clean for `hops` when it writes no list links, has no
+opaque control or indirect calls, and writes no intermediate pointer field in
+`hops`. -/
+def summaryClean {φ : Type} [DecidableEq φ] (hops : List φ) (s : ExtSummary φ) : Bool :=
+  !s.writesLinks && !s.opaqueControl && !s.indirectCall &&
+    !(hops.any fun f => s.writtenFields.contains f)
+
+/-- Fuel-bounded bottom-up worklist composition over `table` with cycle
+detection via `visited`. Fails closed (`false`) on any unread, ambiguous, or
+interposable callee, on any dirty summary, or if fuel is exhausted. -/
+def composeWorklist {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) :
+    Nat → List String → List String → Bool
+  | _, _, [] => true
+  | 0, _, _ :: _ => false
+  | fuel + 1, visited, callee :: rest =>
+    if visited.contains callee then
+      composeWorklist table hops fuel visited rest
+    else
+      match table callee with
+      | some (.unique s) =>
+        if summaryClean hops s then
+          composeWorklist table hops fuel (callee :: visited) (s.callees ++ rest)
+        else
+          false
+      | some .interposable => false
+      | some .ambiguous => false
+      | none => false
+
+theorem compose_refuses_unread {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (visited rest : List String)
+    (callee : String) (hvis : visited.contains callee = false) (hunread : table callee = none) :
+    composeWorklist table hops (fuel + 1) visited (callee :: rest) = false := by
+  simp only [composeWorklist, hvis, Bool.false_eq_true, ↓reduceIte, hunread]
+
+theorem compose_refuses_interposable {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (visited rest : List String)
+    (callee : String) (hvis : visited.contains callee = false)
+    (hint : table callee = some .interposable) :
+    composeWorklist table hops (fuel + 1) visited (callee :: rest) = false := by
+  simp only [composeWorklist, hvis, Bool.false_eq_true, ↓reduceIte, hint]
+
+theorem compose_refuses_ambiguous {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (visited rest : List String)
+    (callee : String) (hvis : visited.contains callee = false)
+    (hamb : table callee = some .ambiguous) :
+    composeWorklist table hops (fuel + 1) visited (callee :: rest) = false := by
+  simp only [composeWorklist, hvis, Bool.false_eq_true, ↓reduceIte, hamb]
+
+theorem compose_refuses_duplicate_merge {φ : Type} [DecidableEq φ]
+    (t1 t2 : ExtTable φ) (hops : List φ) (fuel : Nat) (visited rest : List String)
+    (callee : String) (e1 e2 : ExtEntry φ)
+    (hvis : visited.contains callee = false)
+    (h1 : t1 callee = some e1) (h2 : t2 callee = some e2) :
+    composeWorklist (mergeExtTable t1 t2) hops (fuel + 1) visited (callee :: rest) = false := by
+  exact compose_refuses_ambiguous (mergeExtTable t1 t2) hops fuel visited rest callee hvis
+    (merge_duplicate_is_ambiguous t1 t2 callee e1 e2 h1 h2)
+
+theorem compose_refuses_link_write {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (visited rest : List String)
+    (callee : String) (s : ExtSummary φ)
+    (hvis : visited.contains callee = false)
+    (huniq : table callee = some (.unique s)) (hw : s.writesLinks = true) :
+    composeWorklist table hops (fuel + 1) visited (callee :: rest) = false := by
+  simp only [composeWorklist, hvis, Bool.false_eq_true, ↓reduceIte, huniq, summaryClean, hw,
+    Bool.not_true, Bool.false_and]
+
+theorem compose_refuses_opaque {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (visited rest : List String)
+    (callee : String) (s : ExtSummary φ)
+    (hvis : visited.contains callee = false)
+    (huniq : table callee = some (.unique s)) (hop : s.opaqueControl = true) :
+    composeWorklist table hops (fuel + 1) visited (callee :: rest) = false := by
+  simp only [composeWorklist, hvis, Bool.false_eq_true, ↓reduceIte, huniq, summaryClean, hop,
+    Bool.not_true, Bool.and_false, Bool.false_and]
+
+theorem compose_refuses_head_write {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (visited rest : List String)
+    (callee : String) (s : ExtSummary φ) (f : φ)
+    (hvis : visited.contains callee = false)
+    (huniq : table callee = some (.unique s))
+    (hf : f ∈ hops) (hw : s.writtenFields.contains f = true) :
+    composeWorklist table hops (fuel + 1) visited (callee :: rest) = false := by
+  have hany : (hops.any fun g => s.writtenFields.contains g) = true := by
+    rw [List.any_eq_true]
+    exact ⟨f, hf, hw⟩
+  simp only [composeWorklist, hvis, Bool.false_eq_true, ↓reduceIte, huniq, summaryClean, hany,
+    Bool.not_true, Bool.and_false]
+
+/-- Every callee in `names` is uniquely defined and clean in `table`. -/
+def AllClean {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (names : List String) : Prop :=
+  ∀ c, c ∈ names → ∃ s, table c = some (.unique s) ∧ summaryClean hops s = true
+
+/-- Soundness of worklist composition: whenever `composeWorklist` returns `true`
+and every already-visited callee is unique and clean, every callee in the
+worklist is uniquely defined, non-interposable, and clean. -/
+theorem compose_worklist_sound {φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) :
+    ∀ fuel visited worklist,
+      composeWorklist table hops fuel visited worklist = true →
+      AllClean table hops visited →
+      AllClean table hops worklist := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro visited worklist hcomp _
+    cases worklist with
+    | nil => intro c hc; cases hc
+    | cons callee rest => simp [composeWorklist] at hcomp
+  | succ fuel ih =>
+    intro visited worklist hcomp Hvis
+    cases worklist with
+    | nil => intro c hc; cases hc
+    | cons callee rest =>
+      simp only [composeWorklist] at hcomp
+      cases hcon : visited.contains callee
+      · rw [hcon] at hcomp
+        simp only [Bool.false_eq_true, ↓reduceIte] at hcomp
+        cases htab : table callee with
+        | none => rw [htab] at hcomp; simp at hcomp
+        | some entry =>
+          rw [htab] at hcomp
+          cases entry with
+          | interposable => simp at hcomp
+          | ambiguous => simp at hcomp
+          | unique s =>
+            simp only at hcomp
+            cases hcl : summaryClean hops s
+            · rw [hcl] at hcomp; simp at hcomp
+            · rw [hcl] at hcomp
+              simp only [↓reduceIte] at hcomp
+              have Hvis' : AllClean table hops (callee :: visited) := by
+                intro c hc
+                rcases List.mem_cons.mp hc with rfl | hmem
+                · exact ⟨s, htab, hcl⟩
+                · exact Hvis c hmem
+              have Hrest := ih (callee :: visited) (s.callees ++ rest) hcomp Hvis'
+              intro c hc
+              rcases List.mem_cons.mp hc with rfl | hmem
+              · exact ⟨s, htab, hcl⟩
+              · exact Hrest c (List.mem_append_right s.callees hmem)
+      · rw [hcon] at hcomp
+        simp only [↓reduceIte] at hcomp
+        have Hrest := ih visited rest hcomp Hvis
+        intro c hc
+        rcases List.mem_cons.mp hc with rfl | hmem
+        · exact Hvis c (List.contains_iff_mem.mp hcon)
+        · exact Hrest c hmem
+
+/-- Semantic soundness of an external summary table with respect to each
+callee's effect on list links (`stepLinks`) and intermediate head pointer
+fields (`stepDeref`). -/
+def CalleeSound {α φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ)
+    (stepLinks : String → (α → α) → (α → α))
+    (stepDeref : String → (α → φ → α) → (α → φ → α)) : Prop :=
+  ∀ c s, table c = some (.unique s) →
+    (s.writesLinks = false → ∀ l, stepLinks c l = l) ∧
+    (∀ f, f ∈ hops → s.writtenFields.contains f = false → ∀ d p, stepDeref c d p f = d p f)
+
+/-- Apply a sequence of callee link transformers in one iteration. -/
+def foldLinks {α : Type} (stepLinks : String → (α → α) → (α → α))
+    (calls : List String) (l : α → α) : α → α :=
+  calls.foldl (fun acc c => stepLinks c acc) l
+
+/-- Apply a sequence of callee field-dereference transformers in one iteration. -/
+def foldDeref {α φ : Type} (stepDeref : String → (α → φ → α) → (α → φ → α))
+    (calls : List String) (d : α → φ → α) : α → φ → α :=
+  calls.foldl (fun acc c => stepDeref c acc) d
+
+theorem summary_clean_no_links {φ : Type} [DecidableEq φ]
+    (hops : List φ) (s : ExtSummary φ) (h : summaryClean hops s = true) :
+    s.writesLinks = false := by
+  unfold summaryClean at h
+  cases hw : s.writesLinks <;> simp_all
+
+theorem summary_clean_no_hop_write {φ : Type} [DecidableEq φ]
+    (hops : List φ) (s : ExtSummary φ) (h : summaryClean hops s = true)
+    (f : φ) (hf : f ∈ hops) :
+    s.writtenFields.contains f = false := by
+  unfold summaryClean at h
+  have hany : (hops.any fun g => s.writtenFields.contains g) = false := by
+    cases ha : (hops.any fun g => s.writtenFields.contains g)
+    · rfl
+    · rw [ha] at h; simp at h
+  cases hc : s.writtenFields.contains f with
+  | false => rfl
+  | true =>
+    have : (hops.any fun g => s.writtenFields.contains g) = true := by
+      rw [List.any_eq_true]
+      exact ⟨f, hf, hc⟩
+    rw [this] at hany
+    contradiction
+
+theorem fold_links_invariant {α φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ)
+    (stepLinks : String → (α → α) → (α → α))
+    (stepDeref : String → (α → φ → α) → (α → φ → α))
+    (hsound : CalleeSound table hops stepLinks stepDeref) :
+    ∀ calls l, AllClean table hops calls → foldLinks stepLinks calls l = l := by
+  intro calls
+  induction calls with
+  | nil => intro l _; rfl
+  | cons c rest ih =>
+    intro l hall
+    obtain ⟨s, htab, hcl⟩ := hall c (List.mem_cons_self ..)
+    have hwl : s.writesLinks = false := summary_clean_no_links hops s hcl
+    have hstep : stepLinks c l = l := (hsound c s htab).1 hwl l
+    simp only [foldLinks, List.foldl]
+    rw [hstep]
+    exact ih l (fun x hx => hall x (List.mem_cons_of_mem c hx))
+
+theorem fold_deref_invariant {α φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ)
+    (stepLinks : String → (α → α) → (α → α))
+    (stepDeref : String → (α → φ → α) → (α → φ → α))
+    (hsound : CalleeSound table hops stepLinks stepDeref) :
+    ∀ calls d, AllClean table hops calls →
+      ∀ f, f ∈ hops → ∀ p, foldDeref stepDeref calls d p f = d p f := by
+  intro calls
+  induction calls with
+  | nil => intro d _ _ _ _; rfl
+  | cons c rest ih =>
+    intro d hall f hf p
+    obtain ⟨s, htab, hcl⟩ := hall c (List.mem_cons_self ..)
+    have hwf : s.writtenFields.contains f = false :=
+      summary_clean_no_hop_write hops s hcl f hf
+    have hstep : stepDeref c d p f = d p f := (hsound c s htab).2 f hf hwf d p
+    simp only [foldDeref, List.foldl]
+    change foldDeref stepDeref rest (stepDeref c d) p f = d p f
+    have hrest := ih (stepDeref c d) (fun x hx => hall x (List.mem_cons_of_mem c hx)) f hf p
+    rw [hrest, hstep]
+
+/-- Bottom-up composition over a unique, non-interposable cross-unit summary
+table preserves `FrameKeepsLinks`. -/
+theorem external_frame_keeps_links {α φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (bodyCalls : List String)
+    (links : Nat → α → α)
+    (stepLinks : String → (α → α) → (α → α))
+    (stepDeref : String → (α → φ → α) → (α → φ → α))
+    (hcomp : composeWorklist table hops fuel [] bodyCalls = true)
+    (hsound : CalleeSound table hops stepLinks stepDeref)
+    (hiter : ∀ j, links (j + 1) = foldLinks stepLinks bodyCalls (links j)) :
+    FrameKeepsLinks links := by
+  have hall : AllClean table hops bodyCalls :=
+    compose_worklist_sound table hops fuel [] bodyCalls hcomp (fun _ hc => by cases hc)
+  intro j
+  rw [hiter j]
+  exact fold_links_invariant table hops stepLinks stepDeref hsound bodyCalls (links j) hall
+
+/-- Bottom-up composition over a unique, non-interposable cross-unit summary
+table preserves `FrameKeepsChainFields`. -/
+theorem external_frame_keeps_chain_fields {α φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (bodyCalls : List String)
+    (deref : Nat → α → φ → α)
+    (stepLinks : String → (α → α) → (α → α))
+    (stepDeref : String → (α → φ → α) → (α → φ → α))
+    (hcomp : composeWorklist table hops fuel [] bodyCalls = true)
+    (hsound : CalleeSound table hops stepLinks stepDeref)
+    (hiter : ∀ j, deref (j + 1) = foldDeref stepDeref bodyCalls (deref j)) :
+    FrameKeepsChainFields deref hops := by
+  have hall : AllClean table hops bodyCalls :=
+    compose_worklist_sound table hops fuel [] bodyCalls hcomp (fun _ hc => by cases hc)
+  intro j f hf p
+  rw [hiter j]
+  exact fold_deref_invariant table hops stepLinks stepDeref hsound bodyCalls (deref j) hall f hf p
+
+/-- End-to-end boundedness: when cross-unit frame composition succeeds on a
+unique, non-interposable summary table, the traversal remains bounded by the
+entry list length `n`. -/
+theorem external_frame_chain_head_run_bounded {α φ : Type} [DecidableEq φ]
+    (table : ExtTable φ) (hops : List φ) (fuel : Nat) (bodyCalls : List String)
+    (links : Nat → α → α) (root : Nat → α) (deref : Nat → α → φ → α)
+    (memberOffset : α → α) (n m : Nat)
+    (stepLinks : String → (α → α) → (α → α))
+    (stepDeref : String → (α → φ → α) → (α → φ → α))
+    (hw : WellFormed (links 0) (chainHead root deref hops memberOffset 0) n)
+    (hroot : RootStable root)
+    (hcomp : composeWorklist table hops fuel [] bodyCalls = true)
+    (hsound : CalleeSound table hops stepLinks stepDeref)
+    (hiterLinks : ∀ j, links (j + 1) = foldLinks stepLinks bodyCalls (links j))
+    (hiterDeref : ∀ j, deref (j + 1) = foldDeref stepDeref bodyCalls (deref j))
+    (hrun : RunWithHead (cursor links (chainHead root deref hops memberOffset 0))
+              (chainHead root deref hops memberOffset) m) : m ≤ n :=
+  chain_head_run_bounded links root deref hops memberOffset n m hw
+    (external_frame_keeps_links table hops fuel bodyCalls links stepLinks stepDeref
+      hcomp hsound hiterLinks)
+    hroot
+    (external_frame_keeps_chain_fields table hops fuel bodyCalls deref stepLinks stepDeref
+      hcomp hsound hiterDeref)
+    hrun
+
+/-! ## Cross-unit callee cycle termination and fail-closedness -/
+
+/-- A clean 2-unit mutual-recursion cycle: `unitB_f ↔ unitC_g`. -/
+def cleanCycleTable : ExtTable Nat
+  | "unitB_f" => some (.unique ⟨false, false, false, [], ["unitC_g"]⟩)
+  | "unitC_g" => some (.unique ⟨false, false, false, [], ["unitB_f"]⟩)
+  | _ => none
+
+/-- A 2-unit cycle where `unitC_g` writes list links. -/
+def dirtyLinkCycleTable : ExtTable Nat
+  | "unitB_f" => some (.unique ⟨false, false, false, [], ["unitC_g"]⟩)
+  | "unitC_g" => some (.unique ⟨true, false, false, [], ["unitB_f"]⟩)
+  | _ => none
+
+/-- A 2-unit cycle where `unitC_g` contains opaque control. -/
+def dirtyOpaqueCycleTable : ExtTable Nat
+  | "unitB_f" => some (.unique ⟨false, false, false, [], ["unitC_g"]⟩)
+  | "unitC_g" => some (.unique ⟨false, true, false, [], ["unitB_f"]⟩)
+  | _ => none
+
+theorem clean_cross_unit_cycle_terminates_and_admits :
+    composeWorklist cleanCycleTable [] 4 [] ["unitB_f"] = true := by
+  decide
+
+theorem dirty_link_cross_unit_cycle_refused :
+    ∀ fuel, composeWorklist dirtyLinkCycleTable [] fuel [] ["unitB_f"] = false := by
+  intro fuel
+  cases fuel with
+  | zero => rfl
+  | succ f1 =>
+    cases f1 with
+    | zero => rfl
+    | succ f2 => rfl
+
+theorem dirty_opaque_cross_unit_cycle_refused :
+    ∀ fuel, composeWorklist dirtyOpaqueCycleTable [] fuel [] ["unitB_f"] = false := by
+  intro fuel
+  cases fuel with
+  | zero => rfl
+  | succ f1 =>
+    cases f1 with
+    | zero => rfl
+    | succ f2 => rfl
+
 end QCore.ListLengthBound

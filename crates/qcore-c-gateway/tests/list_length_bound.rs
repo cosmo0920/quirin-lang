@@ -882,3 +882,169 @@ fn multi_hop_member_chain_head_refuses_when_intermediate_may_change() {
     );
     assert_eq!(code, "head-not-member");
 }
+
+/// Card W45-FB-LIST-EXTERNAL-CALLEE-FRAMES: cross-unit callee frame summaries
+/// admit clean external helpers (direct and transitive), propagate link/head
+/// writes across units, and refuse duplicate/ambiguous, weak/interposable, and
+/// `static` (non-exported) external definitions fail-closed.
+#[test]
+fn cross_unit_external_callee_frames_compose_and_fail_closed() {
+    use qcore_c_gateway::list_length_bound::{
+        ExternalFrameEntry, ExternalFrameSummaries, extract_frame_summaries_c11,
+    };
+    use qcore_c_gateway::loop_measure::analyze_loop_measures_c11_with_external_frames;
+    if !clang_available() {
+        return;
+    }
+
+    let run_unit_a = |source: &str, external: &ExternalFrameSummaries| {
+        let text = format!("{PRELUDE}{source}");
+        let unit = C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        };
+        let report = analyze_loop_measures_c11_with_external_frames(
+            &unit,
+            &["subject".to_owned()],
+            Some(&declared()),
+            external,
+        )
+        .unwrap_or_else(|e| panic!("{source}: {e}"));
+        let mut loops = report.function("subject").unwrap().loops.clone();
+        assert_eq!(loops.len(), 1);
+        loops.remove(0).list_bound.expect("list_bound")
+    };
+
+    let extract_unit = |source: &str| {
+        let text = format!("{PRELUDE}{source}");
+        let unit = C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        };
+        extract_frame_summaries_c11(&unit).unwrap_or_else(|e| panic!("{source}: {e}"))
+    };
+
+    // 1. Unit B defines read-only helper `check_item(struct instance *e)`.
+    //    Unit A traverses list calling `check_item`: refused without external
+    //    summaries, admitted with `extract_frame_summaries_c11` from Unit B.
+    let unit_a_src = "int check_item(struct instance *e);\n\
+         int subject(struct config *config) {\n\
+           int total = 0; struct mk_list *head;\n\
+           mk_list_foreach(head, &config->outputs) {\n\
+             total += check_item(mk_list_entry(head, struct instance, _head));\n\
+           }\n\
+           return total;\n\
+         }\n";
+    let (code, _) = refusal(unit_a_src);
+    assert_eq!(code, "frame-callee-undefined");
+
+    let ext_b = extract_unit("int check_item(struct instance *e) { return e->id; }\n");
+    assert!(matches!(
+        ext_b.get("check_item"),
+        Some(ExternalFrameEntry::Unique(_))
+    ));
+    let admitted = run_unit_a(unit_a_src, &ext_b);
+    let b = admitted.bound.expect("admitted with Unit B summary");
+    assert_eq!(b.list, "config.outputs");
+    assert_eq!(b.frame_functions, ["check_item"]);
+
+    // 2a. Unit B defines helper writing `->next` -> refused `frame-writes-links`.
+    let ext_b_links = extract_unit(
+        "int check_item(struct instance *e) { e->_head.next = 0; return e->id; }\n",
+    );
+    let refused_links = run_unit_a(unit_a_src, &ext_b_links);
+    assert_eq!(refused_links.refusal, Some("frame-writes-links"));
+    assert!(
+        refused_links
+            .detail
+            .as_deref()
+            .is_some_and(|d| d.contains("`check_item`")),
+        "{refused_links:?}"
+    );
+
+    // 2b. Unit B defines helper writing an intermediate head pointer field
+    //     -> refused `frame-writes-head` when composed into Unit A.
+    let chain_types = "struct input { struct config *config; };\n\
+                       struct chunk { struct input *in; };\n";
+    let unit_a_chain = format!(
+        "{chain_types}\
+         void rebind_cfg(struct input *in, struct config *other);\n\
+         void subject(struct chunk *ic, struct config *other) {{\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) {{ rebind_cfg(ic->in, other); }}\n\
+         }}\n"
+    );
+    let ext_b_head = extract_unit(&format!(
+        "{chain_types}\
+         void rebind_cfg(struct input *in, struct config *other) {{ in->config = other; }}\n"
+    ));
+    let refused_head = run_unit_a(&unit_a_chain, &ext_b_head);
+    assert_eq!(refused_head.refusal, Some("frame-writes-head"));
+    assert!(
+        refused_head
+            .detail
+            .as_deref()
+            .is_some_and(|d| d.contains("`config`") && d.contains("`rebind_cfg`")),
+        "{refused_head:?}"
+    );
+
+    // 3. Transitive cross-unit chain (Unit A -> Unit B -> Unit C):
+    //    admitted when all clean, refused if Unit C writes links.
+    let ext_b_chain = extract_unit(
+        "int leaf_score(struct instance *e);\n\
+         int check_item(struct instance *e) { return leaf_score(e) + 1; }\n",
+    );
+    let ext_c_clean = extract_unit("int leaf_score(struct instance *e) { return e->id; }\n");
+    let mut merged_clean = ext_b_chain.clone();
+    merged_clean.merge(&ext_c_clean);
+    let chain_ok = run_unit_a(unit_a_src, &merged_clean);
+    let b_chain = chain_ok.bound.expect("transitive clean chain admitted");
+    assert_eq!(b_chain.frame_functions, ["check_item", "leaf_score"]);
+
+    let ext_c_dirty = extract_unit(
+        "int leaf_score(struct instance *e) { e->_head.prev = 0; return e->id; }\n",
+    );
+    let mut merged_dirty = ext_b_chain.clone();
+    merged_dirty.merge(&ext_c_dirty);
+    let chain_dirty = run_unit_a(unit_a_src, &merged_dirty);
+    assert_eq!(chain_dirty.refusal, Some("frame-writes-links"));
+    assert!(
+        chain_dirty
+            .detail
+            .as_deref()
+            .is_some_and(|d| d.contains("`leaf_score`")),
+        "{chain_dirty:?}"
+    );
+
+    // 4. Duplicate/ambiguous definition across Unit B and Unit B2 -> refused
+    //    fail-closed (`frame-callee-undefined`).
+    let ext_b2 = extract_unit("int check_item(struct instance *e) { return e->id + 2; }\n");
+    let mut merged_dup = ext_b.clone();
+    merged_dup.merge(&ext_b2);
+    assert!(matches!(
+        merged_dup.get("check_item"),
+        Some(ExternalFrameEntry::Ambiguous(_))
+    ));
+    let dup_refused = run_unit_a(unit_a_src, &merged_dup);
+    assert_eq!(dup_refused.refusal, Some("frame-callee-undefined"));
+
+    // 5. `static` helper in Unit B is NOT exported to Unit A -> refused fail-closed.
+    let ext_b_static = extract_unit(
+        "static int check_item(struct instance *e) { return e->id; }\n\
+         int unrelated_export(void) { return 0; }\n",
+    );
+    assert_eq!(ext_b_static.get("check_item"), None);
+    let static_refused = run_unit_a(unit_a_src, &ext_b_static);
+    assert_eq!(static_refused.refusal, Some("frame-callee-undefined"));
+
+    // 6. Weak (interposable) external definition in Unit B -> refused fail-closed.
+    let ext_b_weak = extract_unit(
+        "__attribute__((weak)) int check_item(struct instance *e) { return e->id; }\n",
+    );
+    assert!(matches!(
+        ext_b_weak.get("check_item"),
+        Some(ExternalFrameEntry::Interposable(_))
+    ));
+    let weak_refused = run_unit_a(unit_a_src, &ext_b_weak);
+    assert_eq!(weak_refused.refusal, Some("frame-callee-undefined"));
+}

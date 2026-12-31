@@ -71,6 +71,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::legacy_c::C11TranslationUnit;
 use qcore_contract::list_finiteness::ListFinitenessPremises;
 
 /// The fact model's version.
@@ -1783,12 +1784,320 @@ fn is_checked_unlink_primitive(callee: &str, summaries: &BTreeMap<String, FrameS
     }
 }
 
+/// Card **W45-FB-LIST-EXTERNAL-CALLEE-FRAMES**: the cross-unit export status
+/// of an external callee's frame summary.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExternalFrameEntry {
+    /// Uniquely defined with strong external linkage in one defining unit.
+    Unique(FrameSummary),
+    /// Refused fail-closed because the definition is interposable (`weak`,
+    /// `alias`, `ifunc`, `weakref`, `gnu_inline`, inline-only, etc.).
+    Interposable(String),
+    /// Refused fail-closed because multiple units define the same external
+    /// symbol.
+    Ambiguous(String),
+}
+
+/// Cross-unit frame summaries exported from callee defining units (card
+/// **W45-FB-LIST-EXTERNAL-CALLEE-FRAMES**), keyed by external callee name.
+///
+/// Internal (`static`) functions are never exported. Weak, alias, ifunc,
+/// inline-only, or duplicate conflicting definitions across units are marked
+/// as refused (`Interposable` / `Ambiguous`) so composition fails closed with
+/// `frame-callee-undefined`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExternalFrameSummaries {
+    entries: BTreeMap<String, ExternalFrameEntry>,
+}
+
+#[derive(Default)]
+struct ExportDeclState {
+    internal: bool,
+    inline: bool,
+    exported_inline: bool,
+    interposable: Option<String>,
+    summary: Option<FrameSummary>,
+    duplicate_in_unit: bool,
+}
+
+fn interposable_attr_reason(attr_kind: &str) -> Option<&'static str> {
+    match attr_kind {
+        "WeakAttr" => Some("weak"),
+        "GNUInlineAttr" => Some("gnu_inline"),
+        "AliasAttr" => Some("alias"),
+        "IFuncAttr" => Some("ifunc"),
+        "WeakRefAttr" => Some("weakref"),
+        "CommonAttr" => Some("common"),
+        "AsmLabelAttr" => Some("asm-label"),
+        "CPUDispatchAttr" | "CPUSpecificAttr" | "TargetClonesAttr" => Some("multiversion"),
+        _ => None,
+    }
+}
+
+fn fold_internal_callees(
+    summary: &mut FrameSummary,
+    internal_summaries: &BTreeMap<String, FrameSummary>,
+) {
+    let mut visited = BTreeSet::new();
+    let mut queue = VecDeque::new();
+    let mut remaining_callees = BTreeSet::new();
+    for callee in std::mem::take(&mut summary.callees) {
+        if internal_summaries.contains_key(&callee) {
+            queue.push_back(callee);
+        } else {
+            remaining_callees.insert(callee);
+        }
+    }
+    while let Some(callee) = queue.pop_front() {
+        if !visited.insert(callee.clone()) {
+            continue;
+        }
+        let Some(helper) = internal_summaries.get(&callee) else {
+            continue;
+        };
+        if summary.link_write.is_none() {
+            summary.link_write = helper
+                .link_write
+                .as_ref()
+                .map(|w| format!("{w} in `{callee}`"));
+        }
+        if summary.indirect_call.is_none() {
+            summary.indirect_call = helper
+                .indirect_call
+                .as_ref()
+                .map(|w| format!("{w} in `{callee}`"));
+        }
+        if summary.opaque.is_none() {
+            summary.opaque = helper
+                .opaque
+                .as_ref()
+                .map(|w| format!("{w} in `{callee}`"));
+        }
+        for (field, why) in &helper.written_ptr_fields {
+            summary
+                .written_ptr_fields
+                .entry(field.clone())
+                .or_insert_with(|| format!("{why} in `{callee}`"));
+        }
+        for (field, why) in &helper.addressed_ptr_fields {
+            summary
+                .addressed_ptr_fields
+                .entry(field.clone())
+                .or_insert_with(|| format!("{why} in `{callee}`"));
+        }
+        for (ty, why) in &helper.written_ptr_types {
+            summary
+                .written_ptr_types
+                .entry(ty.clone())
+                .or_insert_with(|| format!("{why} in `{callee}`"));
+        }
+        for next in &helper.callees {
+            if internal_summaries.contains_key(next) {
+                queue.push_back(next.clone());
+            } else {
+                remaining_callees.insert(next.clone());
+            }
+        }
+    }
+    summary.callees = remaining_callees;
+}
+
+impl ExternalFrameSummaries {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn entries(&self) -> &BTreeMap<String, ExternalFrameEntry> {
+        &self.entries
+    }
+
+    pub fn get(&self, callee: &str) -> Option<&ExternalFrameEntry> {
+        self.entries.get(callee)
+    }
+
+    /// Record a uniquely defined external callee summary; if `name` is already
+    /// present, mark it `Ambiguous` fail-closed.
+    pub fn insert_unique(&mut self, name: String, summary: FrameSummary) {
+        match self.entries.get_mut(&name) {
+            None => {
+                self.entries
+                    .insert(name, ExternalFrameEntry::Unique(summary));
+            }
+            Some(existing) => {
+                *existing = ExternalFrameEntry::Ambiguous(format!(
+                    "`{name}` is defined in multiple external units"
+                ));
+            }
+        }
+    }
+
+    /// Record an interposable external callee definition; if `name` is already
+    /// present, mark it `Ambiguous` fail-closed.
+    pub fn insert_interposable(&mut self, name: String, reason: String) {
+        match self.entries.get_mut(&name) {
+            None => {
+                self.entries
+                    .insert(name, ExternalFrameEntry::Interposable(reason));
+            }
+            Some(existing) => {
+                *existing = ExternalFrameEntry::Ambiguous(format!(
+                    "`{name}` is defined in multiple external units"
+                ));
+            }
+        }
+    }
+
+    /// Merge another unit's exported summaries into `self`, marking any symbol
+    /// defined in both as `Ambiguous` fail-closed.
+    pub fn merge(&mut self, other: &Self) {
+        for (name, entry) in &other.entries {
+            match self.entries.get_mut(name) {
+                None => {
+                    self.entries.insert(name.clone(), entry.clone());
+                }
+                Some(existing) => {
+                    *existing = ExternalFrameEntry::Ambiguous(format!(
+                        "`{name}` is defined in multiple external units"
+                    ));
+                }
+            }
+        }
+    }
+
+    /// Extract exportable external frame summaries from a Clang JSON AST of
+    /// one translation unit.
+    pub fn from_ast(ast: &Value) -> Self {
+        let mut decls: BTreeMap<String, ExportDeclState> = BTreeMap::new();
+        for declaration in children(ast) {
+            if kind(declaration) != "FunctionDecl" {
+                continue;
+            }
+            let Some(name) = declaration["name"].as_str() else {
+                continue;
+            };
+            if name.is_empty() {
+                continue;
+            }
+            let storage = declaration["storageClass"].as_str().unwrap_or_default();
+            let is_inline = declaration["inline"] == true;
+            let state = decls.entry(name.to_owned()).or_default();
+            state.internal |= storage == "static";
+            state.inline |= is_inline;
+            state.exported_inline |= !is_inline || storage == "extern";
+            for child in children(declaration) {
+                if let Some(reason) = interposable_attr_reason(kind(child)) {
+                    state
+                        .interposable
+                        .get_or_insert_with(|| reason.to_owned());
+                }
+            }
+            if let Some(body) = children(declaration)
+                .iter()
+                .find(|node| kind(node) == "CompoundStmt")
+            {
+                if state.summary.is_some() {
+                    state.duplicate_in_unit = true;
+                } else {
+                    state.summary = Some(FrameSummary::of_function(declaration, body));
+                }
+            }
+        }
+
+        let mut internal_summaries = BTreeMap::new();
+        for (name, state) in &decls {
+            if state.internal
+                && !state.duplicate_in_unit
+                && state.interposable.is_none()
+                && let Some(summary) = &state.summary
+            {
+                internal_summaries.insert(name.clone(), summary.clone());
+            }
+        }
+
+        let mut exported = Self::new();
+        for (name, state) in decls {
+            let Some(mut summary) = state.summary else {
+                continue;
+            };
+            if state.internal {
+                continue;
+            }
+            if state.duplicate_in_unit {
+                exported.entries.insert(
+                    name.clone(),
+                    ExternalFrameEntry::Ambiguous(format!(
+                        "`{name}` has multiple definitions in its defining unit"
+                    )),
+                );
+            } else if let Some(reason) = state.interposable {
+                exported.entries.insert(
+                    name.clone(),
+                    ExternalFrameEntry::Interposable(format!(
+                        "`{name}` has an interposable external definition ({reason})"
+                    )),
+                );
+            } else if state.inline && !state.exported_inline {
+                exported.entries.insert(
+                    name.clone(),
+                    ExternalFrameEntry::Interposable(format!(
+                        "`{name}` is an inline-only definition without external emission"
+                    )),
+                );
+            } else {
+                fold_internal_callees(&mut summary, &internal_summaries);
+                exported
+                    .entries
+                    .insert(name, ExternalFrameEntry::Unique(summary));
+            }
+        }
+        exported
+    }
+}
+
+/// Extract exportable external frame summaries from a preprocessed C11
+/// translation unit (card **W45-FB-LIST-EXTERNAL-CALLEE-FRAMES**).
+pub fn extract_frame_summaries_preprocessed(
+    preprocessed: &str,
+    unit: &C11TranslationUnit<'_>,
+) -> Result<ExternalFrameSummaries, String> {
+    let ast = crate::typed_c_ast::translation_unit_ast(preprocessed, unit)?;
+    Ok(ExternalFrameSummaries::from_ast(&ast))
+}
+
+/// Extract exportable external frame summaries from a C11 translation unit
+/// source (card **W45-FB-LIST-EXTERNAL-CALLEE-FRAMES**).
+pub fn extract_frame_summaries_c11(
+    unit: &C11TranslationUnit<'_>,
+) -> Result<ExternalFrameSummaries, String> {
+    let preprocessed =
+        crate::legacy_c::validate_unrestricted_c11(unit).map_err(|e| format!("{e:?}"))?;
+    extract_frame_summaries_preprocessed(&preprocessed, unit)
+}
+
 fn compose(
     local: &FrameSummary,
     summaries: &BTreeMap<String, FrameSummary>,
     library: &ReadOnlyLibrary,
     safe_traversal: bool,
     intermediates: &[IntermediatePointer],
+) -> Frame {
+    compose_with_external_frames(
+        local,
+        summaries,
+        library,
+        safe_traversal,
+        intermediates,
+        &ExternalFrameSummaries::default(),
+    )
+}
+
+fn compose_with_external_frames(
+    local: &FrameSummary,
+    summaries: &BTreeMap<String, FrameSummary>,
+    library: &ReadOnlyLibrary,
+    safe_traversal: bool,
+    intermediates: &[IntermediatePointer],
+    external_summaries: &ExternalFrameSummaries,
 ) -> Frame {
     let mut frame = Frame {
         functions: Vec::new(),
@@ -1852,16 +2161,56 @@ fn compose(
             queue.extend(summary.callees.iter().cloned());
         } else if library.admits(&callee) {
             frame.library.push(callee);
-        } else if frame.undefined.is_none() {
-            frame.undefined = Some(match library.refusal() {
-                None => {
-                    format!("`{callee}` is called in the frame and the unit does not define it")
+        } else {
+            match external_summaries.get(&callee) {
+                Some(ExternalFrameEntry::Unique(summary)) => {
+                    frame.functions.push(callee.clone());
+                    if frame.link_write.is_none() {
+                        frame.link_write = summary
+                            .link_write
+                            .as_ref()
+                            .map(|w| format!("{w} in `{callee}`"));
+                    }
+                    if frame.head_write.is_none() {
+                        frame.head_write =
+                            head_chain_write(summary, &format!("in `{callee}`"), intermediates);
+                    }
+                    if frame.indirect_call.is_none() {
+                        frame.indirect_call = summary
+                            .indirect_call
+                            .as_ref()
+                            .map(|w| format!("{w} in `{callee}`"));
+                    }
+                    if frame.opaque.is_none() {
+                        frame.opaque = summary
+                            .opaque
+                            .as_ref()
+                            .map(|w| format!("{w} in `{callee}`"));
+                    }
+                    queue.extend(summary.callees.iter().cloned());
                 }
-                Some(error) => format!(
-                    "`{callee}` is called in the frame and the unit does not define it \
-                     (the declared frame effects were refused: {error})"
-                ),
-            });
+                Some(ExternalFrameEntry::Interposable(reason))
+                | Some(ExternalFrameEntry::Ambiguous(reason)) => {
+                    if frame.undefined.is_none() {
+                        frame.undefined = Some(reason.clone());
+                    }
+                }
+                None => {
+                    if frame.undefined.is_none() {
+                        frame.undefined = Some(match library.refusal() {
+                            None => {
+                                format!(
+                                    "`{callee}` is called in the frame and the unit does not define it"
+                                )
+                            }
+                            Some(error) => format!(
+                                "`{callee}` is called in the frame and the unit does not define it \
+                                 (the declared frame effects were refused: {error})"
+                            ),
+                        });
+                    }
+                }
+            }
         }
     }
     for callee in checked_unlinks {
@@ -1887,6 +2236,27 @@ pub fn resolve(
     rejected: Option<&str>,
     library: &ReadOnlyLibrary,
 ) -> ListBoundFact {
+    resolve_with_external_frames(
+        pending,
+        summaries,
+        premises,
+        rejected,
+        library,
+        &ExternalFrameSummaries::default(),
+    )
+}
+
+/// Decide a pending loop once the unit's summaries are complete, also
+/// resolving non-local callees bottom-up against `external_summaries`
+/// (card **W45-FB-LIST-EXTERNAL-CALLEE-FRAMES**).
+pub fn resolve_with_external_frames(
+    pending: PendingList,
+    summaries: &BTreeMap<String, FrameSummary>,
+    premises: &ListFinitenessPremises,
+    rejected: Option<&str>,
+    library: &ReadOnlyLibrary,
+    external_summaries: &ExternalFrameSummaries,
+) -> ListBoundFact {
     let PendingList {
         mut shape,
         header,
@@ -1909,7 +2279,14 @@ pub fn resolve(
         .clone()
         .expect("a head-member shape carries its head");
     shape.premise_declared = rejected.is_none() && premises.declares(&head.tag, &head.member);
-    let frame = compose(&local, summaries, library, header.safe, &head.intermediates);
+    let frame = compose_with_external_frames(
+        &local,
+        summaries,
+        library,
+        header.safe,
+        &head.intermediates,
+        external_summaries,
+    );
     shape.opaque_control |= frame.opaque.is_some();
     shape.frame_writes_links = frame.link_write.is_some();
     shape.frame_writes_head = frame.head_write.is_some();
