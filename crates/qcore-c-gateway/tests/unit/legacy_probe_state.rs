@@ -168,6 +168,7 @@ pub(in crate::legacy_c) fn bare<'a>(
         fixed_formals: Default::default(),
         own_out_formals: BTreeSet::new(),
         formal_parameters: BTreeSet::new(),
+        called_fp_formals: Default::default(),
         protected_formals: BTreeSet::new(),
         typed_model: Default::default(),
         file_scope_scalars: Default::default(),

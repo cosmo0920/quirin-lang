@@ -274,6 +274,7 @@ impl Parser<'_> {
             list_facts: _,
             list_frames,
             caller_formals: _,
+            called_fp_formals: _,
             cell_protocols: _,
             element_origins,
             // Card CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT (rule 72): an

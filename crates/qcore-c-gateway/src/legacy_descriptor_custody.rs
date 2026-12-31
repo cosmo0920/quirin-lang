@@ -479,6 +479,7 @@ pub(crate) fn admits_descriptor_read(
         // A `return` read as the `NoOp` it was, or refused: either way it
         // states nothing about a descriptor on its line.
         | LegacyInstruction::OffsetReturn { .. }
+        | LegacyInstruction::CallbackFormalCall { .. }
         | LegacyInstruction::NoOp => false,
     }
 }

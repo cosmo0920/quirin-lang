@@ -1220,6 +1220,16 @@ fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
                 push_place_root(out, base);
             }
         }
+        LegacyInstruction::CallbackFormalCall {
+            formal,
+            argument_names,
+            ..
+        } => {
+            push_place_root(out, formal);
+            for arg in argument_names {
+                push_place_root(out, arg);
+            }
+        }
         LegacyInstruction::NoOp
         | LegacyInstruction::Unknown {
             description: _,

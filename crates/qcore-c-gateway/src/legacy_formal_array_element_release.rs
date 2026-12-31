@@ -256,6 +256,17 @@ fn instruction_rebinds_aliases_or_releases(instruction: &LegacyInstruction, base
 
         LegacyInstruction::OffsetReturn { bases, .. } => bases.iter().any(|name| name == base),
 
+        LegacyInstruction::CallbackFormalCall {
+            formal,
+            destination,
+            argument_names,
+            ..
+        } => {
+            formal == base
+                || destination.as_deref() == Some(base)
+                || argument_names.iter().any(|name| name == base)
+        }
+
         LegacyInstruction::ContractCall {
             destination,
             arguments,

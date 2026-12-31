@@ -1458,7 +1458,9 @@ pub(super) fn alias_facts(cfg: &LegacyCfg) -> Vec<NodeAliasFacts> {
         // Card MAY-ALIAS-RELEASED-HERE: invalidate freshness on any escape or
         // unmodeled instruction before processing rebindings/acquisitions.
         match &node.instruction {
-            LegacyInstruction::Unknown { .. } | LegacyInstruction::OffsetReturn { .. } => {
+            LegacyInstruction::Unknown { .. }
+            | LegacyInstruction::OffsetReturn { .. }
+            | LegacyInstruction::CallbackFormalCall { .. } => {
                 out.fresh_tainted.clear();
             }
             LegacyInstruction::Escape { source } | LegacyInstruction::EscapeIfOwned { source } => {
@@ -4249,13 +4251,39 @@ pub(super) fn decide_offset_return(
     node: &LegacyCfgNode,
     state: &AbstractState,
 ) -> Option<LegacyCfgNode> {
-    let LegacyInstruction::OffsetReturn { bases, writes } = &node.instruction else {
-        return None;
-    };
-    Some(LegacyCfgNode {
-        instruction: offset_return_instruction(state, bases, writes),
-        ..node.clone()
-    })
+    match &node.instruction {
+        LegacyInstruction::OffsetReturn { bases, writes } => Some(LegacyCfgNode {
+            instruction: offset_return_instruction(state, bases, writes),
+            ..node.clone()
+        }),
+        LegacyInstruction::CallbackFormalCall {
+            formal,
+            destination,
+            argument_names,
+            writes,
+            ..
+        } => {
+            let instruction = match super::called_function_pointer_formal::decide_at_transfer(
+                formal,
+                destination.as_deref(),
+                argument_names,
+                &state.guarded_nonnull,
+                &state.pointers,
+            ) {
+                Ok(Some(dest)) => LegacyInstruction::ForgetScalar { destination: dest },
+                Ok(None) => LegacyInstruction::NoOp,
+                Err(description) => LegacyInstruction::Unknown {
+                    description,
+                    writes: writes.clone(),
+                },
+            };
+            Some(LegacyCfgNode {
+                instruction,
+                ..node.clone()
+            })
+        }
+        _ => None,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -6483,8 +6511,8 @@ pub(super) fn transfer_base(
     };
     match &node.instruction {
         // Decided at entry ([`decide_offset_return`]).
-        LegacyInstruction::OffsetReturn { .. } => {
-            unreachable!("an offset return is decided at the transfer entry")
+        LegacyInstruction::OffsetReturn { .. } | LegacyInstruction::CallbackFormalCall { .. } => {
+            unreachable!("an offset return or callback-formal call is decided at the transfer entry")
         }
         LegacyInstruction::Acquire { destination, site } => {
             widened_out_slot::record_co_live(&mut state, *site);

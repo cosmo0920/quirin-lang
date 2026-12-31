@@ -1606,6 +1606,37 @@ impl Parser<'_> {
                 writes: self.refused_writes(&texts),
             };
         }
+        // Card CG10-CALLED-FUNCTION-POINTER-FORMALS: intercept direct calls
+        // through a function-pointer formal (`f(...)` or `(*f)(...)`) before
+        // the lexical access gate (so `(*f)(...)` is not misattributed as an
+        // indirect memory access) and before contract lookup (so a formal
+        // named like a contracted function is never read as that function).
+        if let Some(parsed) = super::called_function_pointer_formal::parse_statement(
+            &texts,
+            &self.called_fp_formals,
+        ) {
+            let writes = self.refused_writes(&texts);
+            return match parsed {
+                super::called_function_pointer_formal::ParsedCallbackCall::Admitted {
+                    formal,
+                    dereferenced,
+                    destination,
+                    argument_names,
+                } => LegacyInstruction::CallbackFormalCall {
+                    formal,
+                    dereferenced,
+                    destination,
+                    argument_names,
+                    writes,
+                },
+                super::called_function_pointer_formal::ParsedCallbackCall::Refused {
+                    description,
+                } => LegacyInstruction::Unknown {
+                    description,
+                    writes,
+                },
+            };
+        }
         if unsupported_access {
             #[cfg(feature = "indirect-census")]
             {
@@ -1677,6 +1708,17 @@ impl Parser<'_> {
             // evaluate no operand and appear inside admitted arguments such as
             // `flb_calloc(n, sizeof(T))` — and an *outer* call this analyzer
             // does not model already refuses on its own.
+            // Card CG10-CALLED-FUNCTION-POINTER-FORMALS: defense-in-depth —
+            // a function-pointer formal of this body must never resolve to a
+            // contracted function of the same spelling in any call position.
+            if self.called_fp_formals.contains(function) {
+                return LegacyInstruction::Unknown {
+                    description: format!(
+                        "call through function-pointer formal `{function}` in unmodeled expression"
+                    ),
+                    writes: self.refused_writes(&texts),
+                };
+            }
             if let Some(contract) = self.contracts.contract(function).cloned() {
                 // Card O04-TRACE, the two halves of card O04-B09B10's measured
                 // residual, decided together because the subject needs both:

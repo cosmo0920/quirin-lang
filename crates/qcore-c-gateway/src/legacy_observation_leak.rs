@@ -359,7 +359,8 @@ impl Pair<'_> {
             | LegacyInstruction::SelfInitCall { .. }
             | LegacyInstruction::TrackedSelfInit { .. }
             | LegacyInstruction::Unknown { .. }
-            | LegacyInstruction::OffsetReturn { .. } => NodeEffect::Unproven,
+            | LegacyInstruction::OffsetReturn { .. }
+            | LegacyInstruction::CallbackFormalCall { .. } => NodeEffect::Unproven,
         }
     }
 

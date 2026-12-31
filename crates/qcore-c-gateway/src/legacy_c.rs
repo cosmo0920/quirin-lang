@@ -1290,6 +1290,21 @@ pub enum LegacyInstruction {
         bases: Vec<String>,
         writes: RefusedWrites,
     },
+    /// Card **CG10-CALLED-FUNCTION-POINTER-FORMALS**: direct call through an
+    /// unrebound, non-volatile `R (*f)(A)` formal (`f(...)` or `(*f)(...)`),
+    /// lowered as a callback invocation of `formal`. Decided at transfer entry
+    /// against this path's `guarded_nonnull` and `pointers`: admitted only
+    /// when `formal` is proven non-null on every reaching path and no argument
+    /// or destination names a tracked binding; refused fail-closed as
+    /// [`Self::Unknown`] otherwise. Appended to preserve every existing
+    /// serialized instruction discriminant.
+    CallbackFormalCall {
+        formal: String,
+        dereferenced: bool,
+        destination: Option<String>,
+        argument_names: Vec<String>,
+        writes: RefusedWrites,
+    },
 }
 
 /// The refusal text of a `return` expression the projection does not model.
@@ -5087,6 +5102,7 @@ fn build_function_cfg_unscoped(
     crate::contract_dependencies::body(function, tokens, body_start);
     let parameters = function_parameters(tokens, function).unwrap_or_default();
     let formal_parameters = parameters.iter().flatten().cloned().collect();
+    let called_fp_formals = called_function_pointer_formal::extract(tokens, function);
     // W48 bottom-up batch 2: an entry custody/out-slot identity is immobile.
     let fixed_formals = own_contract.map_or_else(BTreeSet::new, |contract| {
         parameters
@@ -5313,6 +5329,7 @@ fn build_function_cfg_unscoped(
         contracts,
         next_site: 0,
         formal_parameters,
+        called_fp_formals,
         fixed_formals,
         own_out_formals,
         protected_formals,
@@ -6933,6 +6950,10 @@ struct Parser<'a> {
     /// only roots a publication's container may be reached from
     /// ([`container_publication::CallerFormals`]).
     caller_formals: container_publication::CallerFormals,
+    /// Card **CG10-CALLED-FUNCTION-POINTER-FORMALS**: called function-pointer
+    /// formals (`R (*f)(A)`) of this function, split into eligible (unrebound,
+    /// non-volatile, unshadowed) and refused sets.
+    called_fp_formals: called_function_pointer_formal::CalledFpFormals,
     /// Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c): every record's declared
     /// cell protocol; empty in every environment declaring none.
     cell_protocols: BTreeMap<String, Vec<descriptor_cells_route::ProtocolSpec>>,
@@ -8286,6 +8307,49 @@ impl Parser<'_> {
         if let Some(derived) = self.derived_member_return_route(&expression, line) {
             return derived;
         }
+        // Card CG10-CALLED-FUNCTION-POINTER-FORMALS: direct return of a call
+        // through a function-pointer formal (`return f(args);` or
+        // `return (*f)(args);`).
+        {
+            let ret_texts = expression
+                .iter()
+                .map(|token| token.text.as_str())
+                .collect::<Vec<_>>();
+            if let Some(parsed) =
+                called_function_pointer_formal::parse_return(&ret_texts, &self.called_fp_formals)
+            {
+                let writes = self.expression_writes(&expression);
+                let instruction = match parsed {
+                    called_function_pointer_formal::ParsedCallbackCall::Admitted {
+                        formal,
+                        dereferenced,
+                        destination,
+                        argument_names,
+                    } => LegacyInstruction::CallbackFormalCall {
+                        formal,
+                        dereferenced,
+                        destination,
+                        argument_names,
+                        writes: writes.clone(),
+                    },
+                    called_function_pointer_formal::ParsedCallbackCall::Refused { description } => {
+                        LegacyInstruction::Unknown {
+                            description,
+                            writes: writes.clone(),
+                        }
+                    }
+                };
+                return Statement::Return {
+                    line,
+                    writes,
+                    expression_supported: true,
+                    returned_place: None,
+                    returned_evaluation: Some(Box::new(instruction)),
+                    returned_evaluation_escapes: false,
+                    returns_null_constant: false,
+                };
+            }
+        }
         {
             {
                 let texts = expression
@@ -8857,6 +8921,10 @@ pub use self::tokens::*;
 // lexical parameter reader.
 #[path = "function_pointer_formal.rs"]
 mod function_pointer_formal;
+// Card CG10-CALLED-FUNCTION-POINTER-FORMALS: fail-closed lowering of calls
+// through a function-pointer formal `R (*f)(A)` (`f(...)` / `(*f)(...)`).
+#[path = "called_function_pointer_formal.rs"]
+mod called_function_pointer_formal;
 
 #[path = "legacy_conditional_embedded_storage.rs"]
 mod legacy_conditional_embedded_storage;

@@ -375,6 +375,7 @@ pub(crate) fn check_instruction_depth(cfg: &LegacyCfg) -> Result<(), String> {
                 | ExactFormalReturn { .. }
                 | DerivedMemberReturn { .. }
                 | OffsetReturn { .. }
+                | CallbackFormalCall { .. }
                 | ContractCall { .. }
                 | BranchOnNull { .. }
                 | BranchOnValidity { .. }
