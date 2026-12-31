@@ -123,4 +123,81 @@ theorem the_decision_is_the_models (fact : AliasFact) (stars : Nat) :
       · cases spec <;> simp [classifyAlias, classify, hs]
       · simp [classifyAlias, hs]
 
+/-! ## Card AG1-POINTER-TYPEDEF-MEMBER: pointer to a defining-typedef `enum` -/
+
+/-- What a typedef alias's agreeing declarations say about its target when a
+member is declared `A * NAME`. -/
+inductive DefiningAlias where
+  /-- An agreeing `typedef enum [tag] { ... } A;` (or agreeing alias chain to one). -/
+  | definingEnum
+  /-- A defining `struct` or `union` typedef (rule 68b only, not rule 68). -/
+  | otherAggregate
+  /-- A pointer typedef (adding `*` would be a pointer to a pointer). -/
+  | pointerTypedef
+  /-- A function-pointer or array typedef. -/
+  | functionOrArray
+  /-- Undeclared, disagreeing, `volatile`/`_Atomic`, or cyclic typedef. -/
+  | unresolved
+  deriving DecidableEq, Repr
+
+/-- Card AG1-POINTER-TYPEDEF-MEMBER: a member `E * NAME` through an agreeing
+defining-typedef `enum` alias (with exactly one `*`, no array, no rejecting
+qualifier) is classified as `enum * NAME` (a single pointer to a scalar). -/
+def classifyDefiningEnumPointer (alias : DefiningAlias) (stars : Nat)
+    (plainUnqualified : Bool) : MemberClass :=
+  if alias == .definingEnum && stars == 1 && plainUnqualified then
+    classify ⟨.scalar, 1⟩
+  else
+    .none
+
+/-- The Rust decision (`defining_enum_pointer_member`). -/
+def definingEnumPointerMember (definingEnumAlias oneStar plainUnqualified : Bool) : Bool :=
+  definingEnumAlias && oneStar && plainUnqualified
+
+/-- The Rust's `DEFINING_ENUM_DECISION_VECTORS`. -/
+def definingEnumDecisionVectors : List (Bool × Bool × Bool × Bool) :=
+  [(true, true, true, true), (false, true, true, false),
+   (true, false, true, false), (true, true, false, false),
+   (false, false, false, false), (true, false, false, false),
+   (false, true, false, false), (false, false, true, false)]
+
+/-- An agreeing defining-typedef `enum` pointer member `E * NAME` classifies as
+a single pointer to a scalar, matching `enum TAG * NAME`. -/
+theorem a_defining_enum_pointer_is_a_scalar_pointer :
+    classifyDefiningEnumPointer .definingEnum 1 true = classify ⟨.scalar, 1⟩ := by
+  decide
+
+/-- Any non-enum alias (defining struct/union, pointer typedef, function/array
+typedef, or unresolved/cyclic/disagreeing alias) reads nothing here. -/
+theorem a_non_enum_alias_is_never_a_defining_enum_pointer (alias : DefiningAlias)
+    (stars : Nat) (plain : Bool) (h : alias ≠ .definingEnum) :
+    classifyDefiningEnumPointer alias stars plain = .none := by
+  cases alias <;> simp_all [classifyDefiningEnumPointer]
+
+/-- `E NAME` (0 stars) and `E ** NAME` (2+ stars) are never single pointers. -/
+theorem a_defining_enum_non_single_star_is_refused (alias : DefiningAlias)
+    (stars : Nat) (plain : Bool) (h : stars ≠ 1) :
+    classifyDefiningEnumPointer alias stars plain = .none := by
+  cases alias <;> cases plain <;> simp [classifyDefiningEnumPointer, h]
+
+/-- A `volatile`/`_Atomic` or array member over a defining-typedef `enum` is
+refused fail-closed. -/
+theorem a_qualified_or_array_defining_enum_pointer_is_refused (alias : DefiningAlias)
+    (stars : Nat) :
+    classifyDefiningEnumPointer alias stars false = .none := by
+  cases alias <;> simp [classifyDefiningEnumPointer]
+
+theorem defining_enum_decision_vectors_hold :
+    definingEnumDecisionVectors.all
+      (fun (e, s, p, x) => definingEnumPointerMember e s p == x) = true := by
+  decide
+
+/-- The Rust decision matches the model exactly. -/
+theorem the_defining_enum_decision_is_the_models (alias : DefiningAlias)
+    (stars : Nat) (plain : Bool) :
+    (classifyDefiningEnumPointer alias stars plain = .singlePointer) ↔
+      definingEnumPointerMember (alias == .definingEnum) (stars == 1) plain = true := by
+  cases alias <;> cases plain <;> by_cases hs : stars = 1 <;>
+    simp [classifyDefiningEnumPointer, definingEnumPointerMember, classify, hs]
+
 end QCore.PointerTypedefMember

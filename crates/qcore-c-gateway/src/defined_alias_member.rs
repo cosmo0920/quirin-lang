@@ -66,13 +66,19 @@ mod tests {
             "typedef struct l { int n ; } l_t ; struct r { l_t * f ; } ;",
             "typedef struct { int n ; } l_t ; struct r { l_t * f ; } ;",
             "typedef union l { int n ; void * p ; } l_t ; struct r { l_t * f ; } ;",
-            "typedef enum l { A , B } l_t ; struct r { l_t * f ; } ;",
             "typedef struct l { int n ; } l_t ; struct r { const l_t * f ; } ;",
             "typedef struct l { int n ; } l_t ; typedef l_t m_t ; struct r { m_t * f ; } ;",
             "typedef struct l l_t ; typedef struct l { int n ; } l_t ; struct r { l_t * f ; } ;",
         ] {
             assert_eq!(read(unit), (true, false), "{unit}");
         }
+        // Card AG1-POINTER-TYPEDEF-MEMBER: a pointer to a defining-typedef
+        // `enum` now also joins the shared single-pointer class (matching
+        // `enum l * f`), while remaining in `defined_alias_pointer_fields`.
+        assert_eq!(
+            read("typedef enum l { A , B } l_t ; struct r { l_t * f ; } ;"),
+            (true, true)
+        );
     }
 
     #[test]

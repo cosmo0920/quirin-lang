@@ -1178,13 +1178,20 @@ impl TypedAccessModel {
                         record_pointer_fields.insert(name.clone(), pointee);
                     }
                     // Exactly one star over a specifier list this reader
-                    // resolves. `void *` and every typedef it will not resolve
-                    // classify `Opaque` and are excluded here.
+                    // resolves, or over an agreeing defining-typedef `enum`
+                    // alias (card AG1-POINTER-TYPEDEF-MEMBER: C11 6.2.5p16
+                    // + 6.7.8p3 make `E *` a single pointer to a scalar).
+                    // `void *`, defining `struct`/`union` aliases, and every
+                    // typedef it will not resolve are excluded here.
                     if declarator.stars == 1
-                        && matches!(
+                        && (matches!(
                             self.classify_specifiers(&specifiers, 0),
                             DeclaredType::Record(_) | DeclaredType::Scalar
-                        )
+                        ) || crate::pointer_typedef_member::defining_enum_pointer_member(
+                            self.is_defining_enum_alias(&specifiers, 0),
+                            true,
+                            !qualified,
+                        ))
                     {
                         single_pointer_fields.insert(name.clone());
                     }
@@ -1680,15 +1687,75 @@ impl TypedAccessModel {
         }
     }
 
-    // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) hook: begin ---
-    /// Rule 68: the pointee class of a member's specifier list that is exactly
-    /// one name every typedef declaration of which is `typedef SPEC * A;`
-    /// with one `SPEC`; `None` when the list is anything else (the member is
-    /// then classified exactly as before).
+    // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) / AG1-POINTER-TYPEDEF-MEMBER hooks: begin ---
+    /// Card AG1-POINTER-TYPEDEF-MEMBER: whether `specifiers` is one typedef
+    /// name (ignoring `const`/`restrict`) whose agreeing declarations define
+    /// an `enum` (`typedef enum [tag] { ... } E;`), directly or through an
+    /// agreeing non-pointer typedef chain up to `TYPEDEF_DEPTH_LIMIT`.
+    ///
+    /// Refuses `volatile`/`_Atomic` anywhere in the chain, disagreeing
+    /// declarations, defining `struct`/`union` aliases, pointer/function/array
+    /// typedefs, and cycles.
+    fn is_defining_enum_alias(&self, specifiers: &[&str], depth: usize) -> bool {
+        if depth >= TYPEDEF_DEPTH_LIMIT {
+            return false;
+        }
+        if specifiers
+            .iter()
+            .any(|text| REJECTING_QUALIFIERS.contains(text))
+        {
+            return false;
+        }
+        let core = specifiers
+            .iter()
+            .copied()
+            .filter(|text| !IGNORED_SPECIFIERS.contains(text))
+            .collect::<Vec<_>>();
+        let [alias] = core.as_slice() else {
+            return false;
+        };
+        if !is_name(alias) {
+            return false;
+        }
+        match self.typedefs.get(*alias) {
+            Some(Some(TypedefTarget::Aggregate(head))) => {
+                head == "enum" || head.starts_with("enum ")
+            }
+            Some(Some(TypedefTarget::Specifiers(target))) => {
+                let target = target.iter().map(String::as_str).collect::<Vec<_>>();
+                self.is_defining_enum_alias(&target, depth + 1)
+            }
+            _ => false,
+        }
+    }
+
+    /// Rule 68 / AG1-POINTER-TYPEDEF-MEMBER: the pointee class of a member's
+    /// specifier list that is exactly one name every typedef declaration of
+    /// which is `typedef SPEC * A;` with one `SPEC` (directly or through an
+    /// agreeing non-pointer typedef chain up to `TYPEDEF_DEPTH_LIMIT`); `None`
+    /// when the list is anything else (the member is then classified exactly
+    /// as before).
     fn pointer_typedef_member_pointee(
         &self,
         specifiers: &[&str],
     ) -> Option<crate::pointer_typedef_member::Pointee> {
+        self.pointer_typedef_member_pointee_depth(specifiers, 0)
+    }
+
+    fn pointer_typedef_member_pointee_depth(
+        &self,
+        specifiers: &[&str],
+        depth: usize,
+    ) -> Option<crate::pointer_typedef_member::Pointee> {
+        if depth >= TYPEDEF_DEPTH_LIMIT {
+            return None;
+        }
+        if specifiers
+            .iter()
+            .any(|text| REJECTING_QUALIFIERS.contains(text))
+        {
+            return None;
+        }
         let core = specifiers
             .iter()
             .copied()
@@ -1697,16 +1764,27 @@ impl TypedAccessModel {
         let [alias] = core.as_slice() else {
             return None;
         };
-        let target = self.pointer_typedefs.get(*alias)?.as_ref()?;
-        let target = target.iter().map(String::as_str).collect::<Vec<_>>();
-        Some(match self.classify_specifiers(&target, 1) {
-            DeclaredType::Record(_) | DeclaredType::Scalar => {
-                crate::pointer_typedef_member::Pointee::Resolved
-            }
-            _ => crate::pointer_typedef_member::Pointee::Other,
-        })
+        if let Some(Some(target)) = self.pointer_typedefs.get(*alias) {
+            let target = target.iter().map(String::as_str).collect::<Vec<_>>();
+            return Some(
+                if matches!(
+                    self.classify_specifiers(&target, 1),
+                    DeclaredType::Record(_) | DeclaredType::Scalar
+                ) || self.is_defining_enum_alias(&target, 1)
+                {
+                    crate::pointer_typedef_member::Pointee::Resolved
+                } else {
+                    crate::pointer_typedef_member::Pointee::Other
+                },
+            );
+        }
+        if let Some(Some(TypedefTarget::Specifiers(next))) = self.typedefs.get(*alias) {
+            let next = next.iter().map(String::as_str).collect::<Vec<_>>();
+            return self.pointer_typedef_member_pointee_depth(&next, depth + 1);
+        }
+        None
     }
-    // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) hook: end ---
+    // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) / AG1-POINTER-TYPEDEF-MEMBER hooks: end ---
 
     // --- FQ-22 / K4-TYPEDEF-POINTER-LOCAL-ELEMENT (rule 68a) hook: begin ---
     /// Rule 68a: the scalar element of a formal or block-scope local declared
@@ -4535,6 +4613,86 @@ mod tests {
             assert!(!model.scalar_field("r", field), "{field}");
         }
         assert!(!model.borrowable_field("r", "h"));
+    }
+
+    #[test]
+    fn ag1_pointer_typedef_member_reads_chained_pointer_typedef_and_defining_enum_pointers() {
+        let model = model(
+            "typedef char * cfl_sds_t ; \
+             typedef cfl_sds_t alias_sds_t ; \
+             typedef cfl_sds_t * ptr_to_sds_t ; \
+             typedef volatile cfl_sds_t vol_sds_t ; \
+             typedef enum { ACK_ACCEPT , ACK_RELEASE } ack_t ; \
+             typedef enum named_e { N_A , N_B } named_ack_t ; \
+             typedef ack_t alias_ack_t ; \
+             typedef ack_t * ack_ptr_t ; \
+             typedef volatile ack_t vol_ack_t ; \
+             typedef enum { D_A } disagree_e ; typedef int disagree_e ; \
+             typedef cyc_b cyc_a ; typedef cyc_a cyc_b ; \
+             typedef int ( * fn_t ) ( int ) ; \
+             typedef struct { int x ; } anon_s_t ; \
+             struct r { \
+                 cfl_sds_t name ; \
+                 alias_sds_t alias_name ; \
+                 ack_t * types ; \
+                 const ack_t * ctypes ; \
+                 named_ack_t * ntypes ; \
+                 alias_ack_t * atypes ; \
+                 ack_ptr_t ptypes ; \
+                 ack_t * * p_types ; \
+                 ack_t val_ack ; \
+                 volatile ack_t * v_types ; \
+                 ack_t * volatile cv_types ; \
+                 vol_ack_t * va_types ; \
+                 ack_t * arr_types [ 4 ] ; \
+                 ptr_to_sds_t pp_sds ; \
+                 vol_sds_t v_sds ; \
+                 disagree_e * d_types ; \
+                 cyc_a * c_types ; \
+                 cyc_a c_val ; \
+                 fn_t cb ; \
+                 fn_t * p_cb ; \
+                 anon_s_t * s_ptr ; \
+             } ;",
+        );
+        // Admitted single-pointer members: direct & chained pointer typedefs,
+        // pointer typedef to defining-typedef enum, and pointers to untagged,
+        // tagged, const, and chained defining-typedef enums.
+        for field in [
+            "name",
+            "alias_name",
+            "types",
+            "ctypes",
+            "ntypes",
+            "atypes",
+            "ptypes",
+        ] {
+            assert!(model.single_pointer_field("r", field), "{field}");
+            assert!(model.borrowable_field("r", field), "{field}");
+            assert!(!model.scalar_field("r", field), "{field}");
+        }
+        // Refused fail-closed: pointer-to-pointer, non-pointer enum value,
+        // volatile (on member or in typedef chain), array, pointer-to-pointer
+        // typedef, disagreeing typedef, cyclic typedef, function-pointer
+        // typedef, and defining-typedef struct (stays in rule 68b only).
+        for field in [
+            "p_types",
+            "val_ack",
+            "v_types",
+            "cv_types",
+            "va_types",
+            "arr_types",
+            "pp_sds",
+            "v_sds",
+            "d_types",
+            "c_types",
+            "c_val",
+            "cb",
+            "p_cb",
+            "s_ptr",
+        ] {
+            assert!(!model.single_pointer_field("r", field), "{field}");
+        }
     }
 
     #[test]

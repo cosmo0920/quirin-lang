@@ -110,6 +110,23 @@ pub(crate) fn single_pointer_member(agreeing: bool, plain_member: bool, pointee:
     agreeing && plain_member && pointee == Pointee::Resolved
 }
 
+/// Card AG1-POINTER-TYPEDEF-MEMBER: decision for a member declared `E * NAME`
+/// where `E` is an agreeing defining-typedef `enum` alias (or an agreeing
+/// alias chain resolving to one).
+///
+/// C11 6.2.5p16 makes every `enum` an integer (scalar) type and C11 6.7.8p3
+/// makes a typedef name a synonym for its type, so `E * NAME` is a single
+/// pointer to a scalar, matching `enum TAG * NAME`. Refused fail-closed for
+/// non-enum aliases, `E ** NAME` / `E NAME`, arrays, `volatile`/`_Atomic`,
+/// disagreeing declarations, and cyclic/unresolved typedefs.
+pub(crate) fn defining_enum_pointer_member(
+    defining_enum_alias: bool,
+    one_star: bool,
+    plain_unqualified: bool,
+) -> bool {
+    defining_enum_alias && one_star && plain_unqualified
+}
+
 /// The table the Lean model mirrors: (agreeing, plain member, pointee
 /// resolved, admitted).
 #[cfg(test)]
@@ -119,6 +136,20 @@ pub(crate) const DECISION_VECTORS: &[(bool, bool, bool, bool)] = &[
     (true, false, true, false),
     (true, true, false, false),
     (false, false, false, false),
+];
+
+/// The table the Lean model mirrors for `defining_enum_pointer_member`:
+/// (defining_enum_alias, one_star, plain_unqualified, admitted).
+#[cfg(test)]
+pub(crate) const DEFINING_ENUM_DECISION_VECTORS: &[(bool, bool, bool, bool)] = &[
+    (true, true, true, true),
+    (false, true, true, false),
+    (true, false, true, false),
+    (true, true, false, false),
+    (false, false, false, false),
+    (true, false, false, false),
+    (false, true, false, false),
+    (false, false, true, false),
 ];
 
 #[cfg(test)]
@@ -134,6 +165,18 @@ mod tests {
                 Pointee::Other
             };
             assert_eq!(single_pointer_member(*agreeing, *plain, pointee), *admitted);
+        }
+    }
+
+    #[test]
+    fn the_defining_enum_decision_vectors_are_the_rust_decisions() {
+        for (defining_enum_alias, one_star, plain_unqualified, admitted) in
+            DEFINING_ENUM_DECISION_VECTORS
+        {
+            assert_eq!(
+                defining_enum_pointer_member(*defining_enum_alias, *one_star, *plain_unqualified),
+                *admitted
+            );
         }
     }
 
