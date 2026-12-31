@@ -381,10 +381,10 @@ inductive BlockTyped (S : Scope) (result : Ty) : List Ty → Nat → TBlock → 
   | bound {locals errors body after i} (hb : StmtsTyped S locals body after)
       (h : S.throws = true) (hi : i < errors) :
       BlockTyped S result locals errors (.raise body (.bound i))
-  | handle {locals errors body after f args ok err sig s} (hb : StmtsTyped S locals body after)
-      (hf : S.sigs[f]? = some sig) (hc : sig.throws = true) (hs : sig.result = .scalar s)
+  | handle {locals errors body after f args ok err sig} (hb : StmtsTyped S locals body after)
+      (hf : S.sigs[f]? = some sig) (hc : sig.throws = true) (hs : sig.result ≠ .unit)
       (ha : HasTys S after args sig.params)
-      (hok : BlockTyped S result (after ++ [.scalar s]) errors ok)
+      (hok : BlockTyped S result (after ++ [sig.result]) errors ok)
       (herr : BlockTyped S result after (errors + 1) err) :
       BlockTyped S result locals errors (.handle body f args ok err)
 
@@ -667,22 +667,16 @@ def elabBlock (S : Scope) (dec : Bool) (result : Ty) : Block → List Ty → Nat
       match S.sigs[f]? with
       | none => none
       | some sig =>
-        match sig.result with
-        | .scalar s =>
-          if sig.throws = true then
-            (elabArgs S b.2 args sig.params).bind fun xs =>
-              (elabBlock S dec result ok (b.2 ++ [.scalar s]) errors).bind fun x =>
-                (elabBlock S dec result err b.2 (errors + 1)).map fun y => .handle b.1 f xs x y
-          else none
-        | _ => none
+        if sig.throws = true ∧ sig.result ≠ .unit then
+          (elabArgs S b.2 args sig.params).bind fun xs =>
+            (elabBlock S dec result ok (b.2 ++ [sig.result]) errors).bind fun x =>
+              (elabBlock S dec result err b.2 (errors + 1)).map fun y => .handle b.1 f xs x y
+        else none
 
-/-- A parameter is not `unit`, and a function that may raise returns no record
-(`W48-QR-RECORD-THROWS-RESULT`). -/
+/-- A parameter is not `unit`, and every type is one the module knows. A function
+that may raise returns a value of any of them (`W48-QR-RECORD-THROWS-RESULT`). -/
 def signatureOk (w : World) (sig : Sig) : Bool :=
-  sig.params.all (fun ty => decide (ty ≠ .unit) && known w ty) && known w sig.result &&
-    match sig.result with
-    | .record _ => !sig.throws
-    | _ => true
+  sig.params.all (fun ty => decide (ty ≠ .unit) && known w ty) && known w sig.result
 
 def elabFunction (dec : Bool) (w : World) (sigs : List Sig) (f : Function) : Option TFunction :=
   if signatureOk w f.sig = true then
@@ -1241,8 +1235,8 @@ def runBlock (H : Host) : TBlock → List Value → List ArithError → Fuel →
     andThen (runStmts H frame body fuel) fun frame fuel =>
       andThen (evalArgs H frame args fuel) fun vs fuel =>
         match H.call f vs fuel with
-        | .ok (.scalar s n, fuel) => runBlock H ok (frame ++ [.scalar s n]) errors fuel
-        | .ok (_, _) => .error .stuck
+        | .ok (.unit, _) => .error .stuck
+        | .ok (v, fuel) => runBlock H ok (frame ++ [v]) errors fuel
         | .error (.raised e fuel) => runBlock H err frame (errors ++ [e]) fuel
         | .error stop => .error stop
 
@@ -2010,7 +2004,7 @@ theorem runBlock_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop}
     have hlt : i < bound.length := by omega
     simp only [List.getElem?_eq_getElem hlt]
     exact ⟨ht, hbound _ (List.getElem_mem hlt), id⟩
-  | @handle _ _ _ _ f _ _ _ sig _ hb hsig hc hs ha _ _ ihok iherr =>
+  | @handle _ _ _ _ f _ _ _ sig hb hsig hc hs ha _ _ ihok iherr =>
     intro frame bound fuel hf hl hbound ho hx hw
     simp only [TBlock.calls, TBlock.errors, List.mem_append, List.mem_cons, or_imp, forall_and,
       forall_eq] at ho hx
@@ -2022,9 +2016,14 @@ theorem runBlock_sound {E : ArithError → Prop} {S : Scope} {ok : Nat → Prop}
     match H.call f vs fuel with
     | .ok (v, rest) =>
       rintro ⟨hv, hrest⟩
-      rw [hs] at hv
-      obtain ⟨n, rfl, hn⟩ := scalar_is hv
-      exact (ihok (frame ++ [_]) bound rest (frame_push hv hf) hl hbound ho.2.2.1 hx.2.2.1
+      have hv' : v ≠ .unit := by
+        rintro rfl
+        revert hv hs
+        cases sig.result <;> simp [Value.is]
+      cases v with
+      | unit => exact absurd rfl hv'
+      | _ =>
+        exact (ihok (frame ++ [_]) bound rest (frame_push hv hf) hl hbound ho.2.2.1 hx.2.2.1
         hw.2.2.1).after hrest
     | .error (.raised e rest) =>
       rintro ⟨_, he, hrest⟩
@@ -2296,17 +2295,17 @@ theorem runStmts_adds {P : Event → Prop} {H : Host} (hc : CallAdds P H) (hi : 
 
 /-- What follows a call. -/
 theorem adds_handle {P : Event → Prop} {fuel : Fuel} {r : Run Value}
-    {onOk : Scalar → Int → Fuel → Run Value} {onErr : ArithError → Fuel → Run Value}
-    (hr : Adds P fuel r) (hok : ∀ s n rest, Adds P rest (onOk s n rest))
+    {onOk : Value → Fuel → Run Value} {onErr : ArithError → Fuel → Run Value}
+    (hr : Adds P fuel r) (hok : ∀ v rest, Adds P rest (onOk v rest))
     (herr : ∀ e rest, Adds P rest (onErr e rest)) :
     Adds P fuel (match (motive := Run Value → Run Value) r with
-      | .ok (.scalar s n, fuel) => onOk s n fuel
-      | .ok (_, _) => .error .stuck
+      | .ok (.unit, _) => .error .stuck
+      | .ok (v, fuel) => onOk v fuel
       | .error (.raised e fuel) => onErr e fuel
       | .error stop => .error stop) := by
   split
-  · exact (hok _ _ _).after hr
   · trivial
+  · exact (hok _ _).after hr
   · exact (herr _ _).after hr
   · rename_i stop hne
     cases stop <;> first | trivial | exact absurd rfl (hne _ _)
@@ -2327,7 +2326,7 @@ theorem runBlock_adds {P : Event → Prop} {H : Host} (hc : CallAdds P H) (hi : 
   | .handle body f args ok err, frame, errors, fuel =>
     (runStmts_adds hc hi body frame fuel).andThen fun _ fuel =>
       (evalArgs_adds hc args fuel).andThen fun vs fuel =>
-        adds_handle (hc f vs fuel) (fun _ _ _ => runBlock_adds hc hi ok _ _ _)
+        adds_handle (hc f vs fuel) (fun _ _ => runBlock_adds hc hi ok _ _ _)
           (fun _ _ => runBlock_adds hc hi err _ _ _)
 
 /-- An invocation adds only lines that `P` admits, and none where a caller forbids it. -/
@@ -2602,18 +2601,18 @@ theorem runStmts_noDepth {H : Host} {ok : Nat → List Value → Prop} (hc : Cal
       runStmts_noDepth hc rest frame fuel h.2
 
 /-- The branch a `match` takes keeps clear of the bound when both arms do. -/
-theorem noDepth_handle {r : Run Value} {onOk : Scalar → Int → Fuel → Run Value}
+theorem noDepth_handle {r : Run Value} {onOk : Value → Fuel → Run Value}
     {onErr : ArithError → Fuel → Run Value} (hr : NoDepth r)
-    (hok : ∀ s n fuel, r = .ok (.scalar s n, fuel) → NoDepth (onOk s n fuel))
+    (hok : ∀ v fuel, r = .ok (v, fuel) → NoDepth (onOk v fuel))
     (herr : ∀ e fuel, r = .error (.raised e fuel) → NoDepth (onErr e fuel)) :
     NoDepth (match (motive := Run Value → Run Value) r with
-      | .ok (.scalar s n, fuel) => onOk s n fuel
-      | .ok (_, _) => .error .stuck
+      | .ok (.unit, _) => .error .stuck
+      | .ok (v, fuel) => onOk v fuel
       | .error (.raised e fuel) => onErr e fuel
       | .error stop => .error stop) := by
   split
-  · exact hok _ _ _ rfl
   · simp [NoDepth]
+  · exact hok _ _ rfl
   · exact herr _ _ rfl
   · intro he; cases he; exact hr rfl
 
@@ -2637,7 +2636,7 @@ theorem runBlock_noDepth {H : Host} {ok : Nat → List Value → Prop} (hc : Cal
     refine (evalArgs_noDepth hc args fuel (safe_args_of_calls args h.2.1.2)).andThen
       fun vs fuel _ => ?_
     exact noDepth_handle (hc f vs fuel (h.2.1.1 vs))
-      (fun _ _ _ _ => runBlock_noDepth hc ok' _ _ _ h.2.2.1)
+      (fun _ _ _ => runBlock_noDepth hc ok' _ _ _ h.2.2.1)
       (fun _ _ _ => runBlock_noDepth hc err _ _ _ h.2.2.2)
 
 /-- A function whose call chains are short enough never reaches the bound. -/
@@ -3010,14 +3009,11 @@ theorem elabBlock_sound {S : Scope} {result : Ty} : ∀ (b : Block) (locals : Li
     · contradiction
     · rename_i sig hsig
       split at h
-      · rename_i s hs
-        split at h
-        · rename_i hc
-          simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-          obtain ⟨xs, hxs, y, hy, z, hz, rfl⟩ := h
-          exact .handle hb hsig hc hs (elabArgs_sound args _ xs hxs)
-            (elabBlock_sound ok _ _ y hy) (elabBlock_sound err _ _ z hz)
-        · contradiction
+      · rename_i hc
+        simp only [Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+        obtain ⟨xs, hxs, y, hy, z, hz, rfl⟩ := h
+        exact .handle hb hsig hc.1 hc.2 (elabArgs_sound args _ xs hxs)
+          (elabBlock_sound ok _ _ y hy) (elabBlock_sound err _ _ z hz)
       · contradiction
 
 theorem elabFunction_sound {w : World} {sigs : List Sig} {f : Function} {x : TFunction}
@@ -3403,6 +3399,26 @@ def recordProgram : List Function :=
 theorem records_are_values :
     decideIn ⟨none, pairs⟩ recordProgram 0 [5] = .record [5, 7, 1] ∧
       decideIn ⟨none, pairs⟩ recordProgram 2 [5] = .value (-4) := by decide
+
+/-- `make` divides into a field of the record it returns, `pass` propagates it
+with `?`, and `main` matches it: the arm reads a field, or the raised error. -/
+def throwingRecordProgram : List Function :=
+  [⟨throwing, [i32], .record 0, .ret [] (some (.construct 0
+     (.cons 0 (.binary .div (.int 84) (.slot 0)) (.cons 1 (.int 7) .nil))))⟩,
+   ⟨throwing, [i32], .record 0, .ret [] (some (.propagate 0 (.cons (.slot 0) .nil)))⟩,
+   ⟨.absent, [i32], i32, .handle [] 1 (.cons (.slot 0) .nil) true
+      (.ret [] (some (.field (.slot 1) [0]))) (.ret [] (some (.neg (.int 1))))⟩]
+
+/-- **A throwing function returns a record** (`W48-QR-RECORD-THROWS-RESULT`), and a
+`match` still refuses a `unit` callee, which has no value to bind. -/
+theorem throwing_records_travel :
+    decideIn ⟨none, pairs⟩ throwingRecordProgram 1 [2] = .record [42, 7] ∧
+      decideIn ⟨none, pairs⟩ throwingRecordProgram 1 [0] = .raised .divisionByZero ∧
+      decideIn ⟨none, pairs⟩ throwingRecordProgram 2 [2] = .value 42 ∧
+      decideIn ⟨none, pairs⟩ throwingRecordProgram 2 [0] = .value (-1) ∧
+      decideIn ⟨none, pairs⟩ [⟨throwing, [], .unit, .ret [] none⟩,
+        ⟨.absent, [], i32, .handle [] 0 .nil true (.ret [] (some (.int 1)))
+          (.ret [] (some (.int 2)))⟩] 1 [] = .refused := by decide
 
 /-- The evaluator does get stuck on terms the checker does not produce: a `bool`
 operand of an `i32` addition, an unbound slot, an unknown callee, a wrong

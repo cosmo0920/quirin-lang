@@ -124,6 +124,7 @@ import QCore.Vectors.ScalarCallsTypingVectors
 #print axioms QCore.ScalarCallsTyping.inc_is_accepted_and_returns_42
 #print axioms QCore.ScalarCallsTyping.inc_of_the_maximum_faults
 #print axioms QCore.ScalarCallsTyping.raised_errors_travel
+#print axioms QCore.ScalarCallsTyping.throwing_records_travel
 #print axioms QCore.ScalarCallsTyping.records_are_values
 #print axioms QCore.ScalarCallsTyping.untyped_terms_get_stuck
 #print axioms QCore.ScalarCallsTyping.a_forbidden_write_gets_stuck

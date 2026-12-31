@@ -2983,10 +2983,10 @@ fn main() -> i32 effects { alloc, mut } {
    - **`source.scalar-calls.v1` (`W48-QR-USABLE-RECORDS`):** modules declaring
      copyable scalar/float records with no buffer and `> 1` function pass and
      return records **by value** (`struct qcore_record_NAME`); owning `bytes`
-     fields (`W48-QR-OWNED-RECORD-ACROSS-CALL`), whole-record field writes
-     (`W48-QR-RECORD-FIELD-WHOLE-WRITE`), and record results on
-     `throws<ArithmeticError>` functions (`W48-QR-RECORD-THROWS-RESULT`) refuse
-     at `Q020`. A scalar field write of a record local is admitted
+     fields (`W48-QR-OWNED-RECORD-ACROSS-CALL`) and whole-record field writes
+     (`W48-QR-RECORD-FIELD-WHOLE-WRITE`) refuse at `Q020`. A
+     `throws<ArithmeticError>` function may return a record
+     (`W48-QR-RECORD-THROWS-RESULT`). A scalar field write of a record local is admitted
      (`CONF-18`): it derives `mut`, inferred when the row is omitted and
      listed by an explicit row, and writes the frame's own by-value copy.
    - **Scoped tasks (`W48-QR-TASK-RECORD-CAPTURES`, `§L16`):** records of

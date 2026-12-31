@@ -13395,6 +13395,30 @@
 ],
 "seconds": 0.1
 },
+"qcore-compiler::test::closure_field_footprint": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.2
+},
 "qcore-compiler::test::closures": {
 "dirs": [
 "contract/profiles"
@@ -16576,6 +16600,30 @@
 ],
 "seconds": 0.2
 },
+"qcore-compiler::test::error_variant_inspection": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 9,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 1.1
+},
 "qcore-compiler::test::examples_suite": {
 "dirs": [
 "contract/profiles"
@@ -16698,6 +16746,30 @@
 ],
 "seconds": 0.2
 },
+"qcore-compiler::test::extern_value_branches": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.3
+},
 "qcore-compiler::test::f02_trace_relation": {
 "dirs": [
 "contract/profiles"
@@ -16722,6 +16794,30 @@
 ],
 "seconds": 0.3
 },
+"qcore-compiler::test::f02_typed_payloads": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 9,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 2.2
+},
 "qcore-compiler::test::f02_windows_pin_agreement": {
 "dirs": [],
 "exit": 0,
@@ -16731,6 +16827,102 @@
 "probed_count": 0,
 "read": [],
 "seconds": 0.0
+},
+"qcore-compiler::test::ffi_header_build_identity": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 4,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.5
+},
+"qcore-compiler::test::ffi_layout_attributes": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.5
+},
+"qcore-compiler::test::ffi_mut_pointer": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.4
+},
+"qcore-compiler::test::ffi_nested_and_array_fields": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 4,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.4
 },
 "qcore-compiler::test::ffi_struct_import": {
 "dirs": [
@@ -17235,6 +17427,30 @@
 ],
 "seconds": 0.3
 },
+"qcore-compiler::test::mutex_child_error_exit": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.2
+},
 "qcore-compiler::test::mutex_condvar_wait_vectors": {
 "dirs": [],
 "exit": 0,
@@ -17394,6 +17610,30 @@
 "contract/profiles/libevent/providers/qcore.libevent.json"
 ],
 "seconds": 0.1
+},
+"qcore-compiler::test::nested_owned_subrecord_move": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.2
 },
 "qcore-compiler::test::nested_task_workers": {
 "dirs": [
@@ -20147,6 +20387,16 @@
 ],
 "seconds": 0.1
 },
+"qcore-compiler::test::qrlib_header_declarations": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.6
+},
 "qcore-compiler::test::qrlib_linkage": {
 "dirs": [
 "contract/profiles"
@@ -20170,6 +20420,64 @@
 "contract/profiles/libevent/providers/qcore.libevent.json"
 ],
 "seconds": 1.4
+},
+"qcore-compiler::test::qrlib_long_spelling": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 10,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.7
+},
+"qcore-compiler::test::qrlib_reader_shapes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.1
+},
+"qcore-compiler::test::qrlib_static_references": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.3
 },
 "qcore-compiler::test::quant_check_connectives": {
 "dirs": [
@@ -20303,6 +20611,78 @@
 "contract/profiles/libevent/providers/qcore.libevent.json"
 ],
 "seconds": 0.0
+},
+"qcore-compiler::test::record_field_whole_write": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.6
+},
+"qcore-compiler::test::record_throws_result": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.4
+},
+"qcore-compiler::test::record_whole_move": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.6
 },
 "qcore-compiler::test::region_credit_joins": {
 "dirs": [
@@ -22393,6 +22773,54 @@
 "read": [],
 "seconds": 0.0
 },
+"qcore-compiler::test::task_record_arm_merge": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.3
+},
+"qcore-compiler::test::task_record_byte_access": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 5,
+"ok": true,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.2
+},
 "qcore-compiler::test::task_record_captures": {
 "dirs": [
 "contract/profiles"
@@ -22417,6 +22845,54 @@
 "examples/threads/README.md"
 ],
 "seconds": 1.9
+},
+"qcore-compiler::test::task_record_epoch": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.1
+},
+"qcore-compiler::test::task_record_f02": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.1
 },
 "qcore-compiler::test::task_route_tsan": {
 "dirs": [
@@ -22521,6 +22997,30 @@
 "probed_count": 30012,
 "read": [],
 "seconds": 0.4
+},
+"qcore-compiler::test::typed_error_payloads": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 101,
+"ls_files": [],
+"missing_count": 9,
+"ok": false,
+"probed_count": 1,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.3
 },
 "qcore-compiler::test::unread_annotations": {
 "dirs": [
@@ -22739,6 +23239,30 @@
 "contract/profiles/libevent/providers/qcore.libevent.json"
 ],
 "seconds": 1.1
+},
+"qcore-compiler::test::value_statement_expressions": {
+"dirs": [
+"contract/profiles"
+],
+"exit": 0,
+"ls_files": [],
+"missing_count": 5,
+"ok": true,
+"probed_count": 0,
+"read": [
+"contract/profiles/chunkio-core/profile.json",
+"contract/profiles/cmetrics-counter/profile.json",
+"contract/profiles/cycle18-task-handoff/profile.json",
+"contract/profiles/fluent-bit/profile.json",
+"contract/profiles/fluent-bit/providers/qcore.chunkio.json",
+"contract/profiles/fluent-bit/providers/qcore.cmetrics.json",
+"contract/profiles/fluent-bit/providers/qcore.ctraces.json",
+"contract/profiles/fluent-bit/providers/qcore.librdkafka.json",
+"contract/profiles/libevent-core/profile.json",
+"contract/profiles/libevent/profile.json",
+"contract/profiles/libevent/providers/qcore.libevent.json"
+],
+"seconds": 0.3
 },
 "qcore-compiler::test::w3_evidence_v2": {
 "dirs": [
@@ -24712,6 +25236,16 @@
 "seconds": 0.0
 },
 "qcore-contract::test::reference_clause": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-contract::test::require_bundles": {
 "dirs": [],
 "exit": 0,
 "ls_files": [],

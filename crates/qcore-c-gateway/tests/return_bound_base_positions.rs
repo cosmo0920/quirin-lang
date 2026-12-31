@@ -28,6 +28,9 @@
 //! All synthetic C declarations use LLP64-safe types (`__SIZE_TYPE__`, `int`)
 //! per `docs/development/windows-types.md`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -50,8 +53,8 @@ struct k_state { int err; struct k_sub sub; struct k_inner *ptr; int *ip; }; \
 typedef union k_u { int err; void *p; } k_u_t; \
 struct k_bits { unsigned int err : 4; };";
 
-fn contracts() -> ResourceContracts {
-    let source = format!(
+fn contract_text() -> String {
+    format!(
         "{}\n\
          extern fn k_touch(p: ptr<const, u8>) -> i32\n\
          contract {{\n\
@@ -60,10 +63,13 @@ fn contracts() -> ResourceContracts {
              ensures normal resource_return_none();\n\
          }};\n",
         include_str!("fixtures/contracts/descriptor_generic.qv"),
-    );
+    )
+}
+
+fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
         "return_bound_base_positions.qv".to_owned(),
-        source,
+        contract_text(),
     )]))
     .expect("the synthetic contracts load")
 }
@@ -138,6 +144,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -420,4 +427,52 @@ fn part_c_chained_member_reads_negative_controls() {
             "Part C negative control `{name}` must NOT be Safe (got keys={keys:?})"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_bound_base_positions.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_bound_base_positions",
+        "w",
+        "return_bound_base_positions",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "return_bound_base_positions.qv",
+            &contract_text(),
+        )]),
+        &[
+            (
+                "part_a_record_object_member_reads_positive",
+                part_a_record_object_member_reads_positive as fn(),
+            ),
+            (
+                "part_a_record_object_negative_controls",
+                part_a_record_object_negative_controls as fn(),
+            ),
+            (
+                "part_b_short_circuit_positive",
+                part_b_short_circuit_positive as fn(),
+            ),
+            (
+                "part_b_short_circuit_negative_controls",
+                part_b_short_circuit_negative_controls as fn(),
+            ),
+            (
+                "part_c_chained_member_reads_positive",
+                part_c_chained_member_reads_positive as fn(),
+            ),
+            (
+                "part_c_chained_member_reads_negative_controls",
+                part_c_chained_member_reads_negative_controls as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/return_bound_base_positions.verdicts.lock"
+    ));
 }

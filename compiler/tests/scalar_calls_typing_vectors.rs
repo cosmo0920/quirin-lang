@@ -907,8 +907,8 @@ fn constructs_match_the_lean_decision() {
             ("Overflow", 14),
             ("arguments", 1),
             ("raised", 148),
-            ("refused", 367),
-            ("returned", 170)
+            ("refused", 366),
+            ("returned", 171)
         ])
     );
 }
@@ -941,8 +941,8 @@ fn floats_match_the_lean_decision() {
             ("Overflow", 1),
             ("arguments", 2),
             ("raised", 40),
-            ("refused", 193),
-            ("returned", 768),
+            ("refused", 192),
+            ("returned", 769),
         ])
     );
 }

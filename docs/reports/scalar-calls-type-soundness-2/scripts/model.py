@@ -135,7 +135,7 @@ class Checker:
     def function(self, f):
         row, params, result, block = f
         self.throws = row is not None and row[0]
-        if UNIT in params or self.throws and is_record(result):
+        if UNIT in params:
             raise Refused
         for ty in params + [result]:
             if ty != UNIT and not is_record(ty) and limits(self.target, ty) is None:
@@ -178,7 +178,7 @@ class Checker:
         if f >= len(self.program):
             raise Refused
         row, _, value, _ = self.program[f]
-        if row is None or not row[0] or value == UNIT or is_record(value):
+        if row is None or not row[0] or value == UNIT:
             raise Refused
         args = self.arguments(env, f, args)
         return ("handle", body, f, args, self.block(ok, result, env + [value], errors),

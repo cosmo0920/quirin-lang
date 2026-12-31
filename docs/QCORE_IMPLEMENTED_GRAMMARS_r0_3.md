@@ -808,7 +808,8 @@ OPERAND    = [ "-" ], NAT | NAME ;
   - Records of scalars (and nested records of scalars) pass and return **by value** (`copy` semantics; emitted as `struct qcore_record_NAME` in topological dependency order). Custody wrappers (`own<R>`, `borrow<R>`, `ptr<const, R>`, `move p`) refuse (`Q020`).
   - Construction supplies every declared field once in any order; `.f1.f2` reads nested fields; arithmetic/comparison/casts/rendering on a whole record refuse (`Q020`).
   - **Field writes (`CONF-18`):** `NAME.F1.….Fn = EXPR;` replaces one scalar field of a record local (a parameter's copy included) with `EXPR` checked at the field's type; later reads in the same frame observe it, and a caller's record is unchanged by a callee's write (by-value copy). Emitted as `vSLOT.f_F1.….f_Fn = VALUE;`. Lean `QCore.ScalarCallsFieldWrite`.
-  - Records containing an owned `bytes` field (`W48-QR-OWNED-RECORD-ACROSS-CALL`), a write of a whole record field (`W48-QR-RECORD-FIELD-WHOLE-WRITE`), and record return types on functions declaring `throws<ArithmeticError>` (`W48-QR-RECORD-THROWS-RESULT`) refuse at `Q020`.
+  - Records containing an owned `bytes` field (`W48-QR-OWNED-RECORD-ACROSS-CALL`) and a write of a whole record field (`W48-QR-RECORD-FIELD-WHOLE-WRITE`) refuse at `Q020`.
+  - A function declaring `throws<ArithmeticError>` may return a record (`W48-QR-RECORD-THROWS-RESULT`): `?` yields it, and `Result::Ok { value: NAME }` binds it. Lean `QCore.ScalarCallsTyping.throwing_records_travel`.
 
 | Compiler / Evaluator Bound | Maximum |
 |---|---|

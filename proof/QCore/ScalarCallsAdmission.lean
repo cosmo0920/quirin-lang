@@ -751,7 +751,7 @@ theorem runBlock_measured {H : Host} {tp : List TFunction} {f slot : Nat} {s : S
         simp only [hg, ↓reduceIte, List.mem_singleton, forall_eq] at this
         exact .inl ⟨hg, argOf_admits hn hadm this hargs⟩
       · exact .inr ⟨hg, hA.2.1.1 hg⟩
-    refine noDepth_handle (hh.call g vs last hcall) (fun _ _ _ hr => ?_) (fun _ _ _ => ?_)
+    refine noDepth_handle (hh.call g vs last hcall) (fun _ _ hr => ?_) (fun _ _ _ => ?_)
     · refine runBlock_measured hh hadm ok _ _ _ ?_ hA.2.2.1
         (guarded_calls (fun gd hgd => guardCall_completes hh hn hgd hargs hr)
           fun m hm => hc m (.left hm))
