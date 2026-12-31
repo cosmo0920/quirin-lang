@@ -363,3 +363,161 @@ contract {\n\
         "{descriptions:?}"
     );
 }
+
+#[test]
+fn cross_unit_refuted_held_declaration_withdraws_caller_from_pending_to_unknown() {
+    if !clang_available() {
+        return;
+    }
+    let fixture = Fixture::new(PENDING);
+    // Unit A defines `dispose` whose body does NOT release `p`, refuting the
+    // review-held `resource_released(p, nonnull)` contract when checked in force.
+    fs::write(
+        fixture.0.join("tree/def.c"),
+        "void dispose(unsigned char *p) { (void)p; }\n",
+    )
+    .unwrap();
+    // Unit B (`held.c`) calls `dispose(p)` with no other standing reason.
+    let output = Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+        .current_dir(&fixture.0)
+        .args([
+            "contracts",
+            "--source-root",
+            "tree",
+            "def.c",
+            "held.c",
+            "--load-path",
+            "providers/contract-load-path.json",
+            "--report",
+            "out/report.json",
+        ])
+        .output()
+        .unwrap();
+    let _console = stdout(&output);
+    let report = fixture.read("out/report.json");
+    let units = report["units"].as_array().unwrap();
+    let def_unit = units.iter().find(|u| u["file"] == "def.c").unwrap();
+    let caller_unit = units.iter().find(|u| u["file"] == "held.c").unwrap();
+
+    // Unit A records the held-declaration refutation without accusing `Unsafe`.
+    let def_fn = def_unit["functions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["function"] == "dispose")
+        .unwrap();
+    assert_ne!(def_fn["status"], "Unsafe");
+    assert!(
+        def_fn["held_contract_refutations"]
+            .as_array()
+            .is_some_and(|list| !list.is_empty()),
+        "{def_fn}"
+    );
+
+    // Unit B's caller is withdrawn from `Pending` to `Unknown` (never `Safe`,
+    // never left `Pending`).
+    assert_eq!(caller_unit["status"], "Unknown");
+    let caller_fn = caller_unit["functions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["function"] == "held")
+        .unwrap();
+    assert_eq!(caller_fn["status"], "Unknown", "{caller_fn}");
+    let descriptions: Vec<&str> = caller_fn["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|d| d["description"].as_str())
+        .collect();
+    assert!(
+        descriptions
+            .iter()
+            .any(|d| d.contains("contract-refuted-by-body")),
+        "{descriptions:?}"
+    );
+
+    // Sidecar records the non-empty cross-unit refutation table and its digest.
+    let sidecar = fixture.read("out/report.contracts.json");
+    let refuted = &sidecar["refuted_contracts"];
+    assert_eq!(refuted["phases"], 2);
+    assert_eq!(refuted["refuted_declarations"], 1);
+    assert_eq!(refuted["held_refuted_declarations"], 1);
+    assert_eq!(
+        refuted["held_refutations_sha256"].as_str().map(str::len),
+        Some(64)
+    );
+    assert_eq!(refuted["table_sha256"].as_str().map(str::len), Some(64));
+}
+
+#[test]
+fn cross_unit_conforming_held_declaration_keeps_caller_pending() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = format!(
+        "{PENDING}\
+         extern fn real_free(p: ptr<mut, u8>) -> unit\n\
+         contract {{\n\
+             requires resource_contract_v1;\n\
+             requires resource_revision(flexible);\n\
+             ensures normal resource_released(p, nonnull);\n\
+             ensures normal resource_return_none();\n\
+         }};\n"
+    );
+    let fixture = Fixture::new(&contracts);
+    // Unit A defines `dispose` whose body conforms to `resource_released(p, nonnull)`.
+    fs::write(
+        fixture.0.join("tree/def.c"),
+        "void real_free(unsigned char *p);\n\
+         void dispose(unsigned char *p) { real_free(p); }\n",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_quirin-audit"))
+        .current_dir(&fixture.0)
+        .args([
+            "contracts",
+            "--source-root",
+            "tree",
+            "def.c",
+            "held.c",
+            "--load-path",
+            "providers/contract-load-path.json",
+            "--report",
+            "out/report.json",
+        ])
+        .output()
+        .unwrap();
+    let _console = stdout(&output);
+    let report = fixture.read("out/report.json");
+    let units = report["units"].as_array().unwrap();
+    let def_unit = units.iter().find(|u| u["file"] == "def.c").unwrap();
+    let caller_unit = units.iter().find(|u| u["file"] == "held.c").unwrap();
+
+    // Unit A has no held-declaration refutation.
+    let def_fn = def_unit["functions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["function"] == "dispose")
+        .unwrap();
+    assert!(def_fn.get("held_contract_refutations").is_none(), "{def_fn}");
+
+    // Unit B's caller stays `Pending`.
+    assert_eq!(caller_unit["status"], "Pending");
+    let caller_fn = caller_unit["functions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["function"] == "held")
+        .unwrap();
+    assert_eq!(caller_fn["status"], "Pending", "{caller_fn}");
+
+    // Empty refutation table leaves the sidecar unchanged (1 phase, no additive held fields).
+    let sidecar = fixture.read("out/report.contracts.json");
+    let refuted = &sidecar["refuted_contracts"];
+    assert_eq!(refuted["phases"], 1);
+    assert_eq!(refuted["refuted_declarations"], 0);
+    assert!(refuted.get("held_refuted_declarations").is_none());
+    assert!(refuted.get("held_refutations_sha256").is_none());
+}

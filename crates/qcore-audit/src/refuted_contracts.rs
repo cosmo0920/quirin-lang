@@ -93,32 +93,36 @@ pub fn table_from_rows<'a>(units: impl IntoIterator<Item = &'a Value>) -> Refuta
     table
 }
 
-/// Add one unit row's `contract_refutations` to `table`.
+/// Add one function row's refutation list (`contract_refutations` or
+/// `held_contract_refutations`) to `table`.
+fn absorb_refutation_list(table: &mut RefutationTable, file: &str, name: &str, list: &Value) {
+    for refutation in list.as_array().into_iter().flatten() {
+        let kind = match refutation["kind"].as_str() {
+            Some("custody_duty") => RefutationKind::CustodyDuty,
+            _ => RefutationKind::CountedUserClause,
+        };
+        insert_refutation(
+            table,
+            name,
+            ContractRefutation {
+                unit: file.to_owned(),
+                kind,
+                clause: refutation["clause"].as_str().unwrap_or_default().to_owned(),
+                origin: refutation["origin"].as_str().map(ToOwned::to_owned),
+                reason: refutation["reason"].as_str().unwrap_or_default().to_owned(),
+            },
+        );
+    }
+}
+
+/// Add one unit row's `contract_refutations` and `held_contract_refutations`
+/// to `table` (card W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION).
 fn absorb_refutations(table: &mut RefutationTable, unit: &Value) {
     let file = unit["file"].as_str().unwrap_or_default();
     for function in unit["functions"].as_array().into_iter().flatten() {
         let name = function["function"].as_str().unwrap_or_default();
-        for refutation in function["contract_refutations"]
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
-            let kind = match refutation["kind"].as_str() {
-                Some("custody_duty") => RefutationKind::CustodyDuty,
-                _ => RefutationKind::CountedUserClause,
-            };
-            insert_refutation(
-                table,
-                name,
-                ContractRefutation {
-                    unit: file.to_owned(),
-                    kind,
-                    clause: refutation["clause"].as_str().unwrap_or_default().to_owned(),
-                    origin: refutation["origin"].as_str().map(ToOwned::to_owned),
-                    reason: refutation["reason"].as_str().unwrap_or_default().to_owned(),
-                },
-            );
-        }
+        absorb_refutation_list(table, file, name, &function["contract_refutations"]);
+        absorb_refutation_list(table, file, name, &function["held_contract_refutations"]);
     }
 }
 
@@ -289,11 +293,14 @@ pub fn run_two_phases_with_bounds<R, E>(
     })
 }
 
-/// `contracts` with `table` recorded, for phase two.
+/// `contracts` with `table` recorded, for phase two (both in-force
+/// declarations via `set_refuted_by_body` and held declarations via
+/// `set_held_refuted_by_body`, card W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION).
 #[must_use]
 pub fn with_table(contracts: &ResourceContracts, table: &RefutationTable) -> ResourceContracts {
     let mut contracts = contracts.clone();
     contracts.set_refuted_by_body(table);
+    contracts.set_held_refuted_by_body(table);
     contracts
 }
 
@@ -306,6 +313,7 @@ pub struct RowTally {
     call_sites: BTreeMap<String, usize>,
     functions: BTreeMap<String, BTreeSet<(String, String, String)>>,
     published: RefutationTable,
+    held_published: RefutationTable,
 }
 
 impl RowTally {
@@ -325,6 +333,12 @@ impl RowTally {
                     .or_default()
                     .insert((library.to_owned(), file.to_owned(), name.to_owned()));
             }
+            absorb_refutation_list(
+                &mut self.held_published,
+                file,
+                name,
+                &function["held_contract_refutations"],
+            );
         }
         absorb_refutations(&mut self.published, unit);
     }
@@ -364,7 +378,7 @@ impl RowTally {
             .flatten()
             .collect::<BTreeSet<_>>()
             .len();
-        json!({
+        let mut value = json!({
             "meaning": MEANING,
             "reason_code": CONTRACT_REFUTED_BY_BODY,
             "phases": if applied.is_empty() { 1 } else { 2 },
@@ -374,7 +388,15 @@ impl RowTally {
             "held_functions": held_functions,
             "held_call_sites": self.call_sites.values().sum::<usize>(),
             "entries": entries,
-        })
+        });
+        // Card W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION: additive digest when
+        // defining units refuted one or more held declarations under the
+        // in-force check; omitted when empty so existing runs are unchanged.
+        if !self.held_published.is_empty() {
+            value["held_refuted_declarations"] = json!(self.held_published.len());
+            value["held_refutations_sha256"] = json!(table_digest(&self.held_published));
+        }
+        value
     }
 }
 
@@ -746,5 +768,48 @@ mod tests {
         assert_eq!(bounds_outside_the_table(&applied, &extra), vec!["g"]);
         assert!(bounds_settled(&applied, &extra).is_err());
         assert!(bounds_settled(&empty, &applied).is_err());
+    }
+
+    #[test]
+    fn held_contract_refutations_fold_into_table_and_record_digest_additively() {
+        let held_unit = json!({
+            "library": "l",
+            "file": "def.c",
+            "functions": [{
+                "function": "f",
+                "status": "Safe",
+                "diagnostics": [],
+                "held_contract_refutations": [{
+                    "kind": "custody_duty",
+                    "clause": "mode-parameter-contradiction",
+                    "line": 2,
+                    "origin": "def.c:2",
+                    "reason": "body does not release parameter",
+                }],
+            }],
+        });
+        let found = table(&[held_unit.clone()]);
+        assert!(found.contains_key("f"));
+        assert_eq!(found["f"].len(), 1);
+
+        let mut tally = RowTally::default();
+        tally.absorb(&held_unit);
+        let section = tally.section(&found);
+        assert_eq!(section["phases"], 2);
+        assert_eq!(section["refuted_declarations"], 1);
+        assert_eq!(section["held_refuted_declarations"], 1);
+        assert_eq!(
+            section["held_refutations_sha256"].as_str().map(str::len),
+            Some(64)
+        );
+        assert_eq!(section["table_sha256"], table_digest(&found));
+
+        // Empty refutation table omits the additive held-refutation fields.
+        let empty = RefutationTable::new();
+        let empty_section = RowTally::default().section(&empty);
+        assert_eq!(empty_section["phases"], 1);
+        assert_eq!(empty_section["refuted_declarations"], 0);
+        assert!(empty_section.get("held_refuted_declarations").is_none());
+        assert!(empty_section.get("held_refutations_sha256").is_none());
     }
 }

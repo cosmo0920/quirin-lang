@@ -1823,6 +1823,14 @@ pub struct ResourceContracts {
     /// serializes byte for byte as it did before the card.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     refuted_by_body: crate::contract_refutation::RefutationTable,
+    /// Card W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION: declarations withheld for a
+    /// human act (`pending_review` or `pin_mismatch`) whose defining unit's
+    /// body refutes them when checked in force. Applied when
+    /// [`Self::with_human_holds_in_force`] lifts the holds so cross-unit
+    /// callers withdraw from `Pending` to `Unknown`. Omitted when empty, so
+    /// every environment without one serializes byte for byte as before.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    held_refuted_by_body: crate::contract_refutation::RefutationTable,
     /// Card CG23-RELATIONAL-POSTCONDITIONS: return-code dispositions, keyed
     /// by function name and disjoint from `functions`, so a consumer that
     /// knows nothing of them sees an uncontracted callee. Omitted when empty,
@@ -1958,6 +1966,7 @@ pub struct RestrictedEnvironment {
     library_version: BTreeMap<String, crate::library_version::LibraryVersionBound>,
     contract_dependency: BTreeMap<String, Vec<crate::connect::DeclaredDependency>>,
     refuted_by_body: crate::contract_refutation::RefutationTable,
+    held_refuted_by_body: crate::contract_refutation::RefutationTable,
     relational: BTreeMap<String, crate::relational_post::RelationalContract>,
     quant_variants: BTreeMap<String, crate::quant_variant_contract::QuantVariantContract>,
     retaining: BTreeMap<String, crate::retained_by::RetainingContract>,
@@ -2016,6 +2025,7 @@ impl RestrictedEnvironment {
             library_version,
             contract_dependency,
             refuted_by_body,
+            held_refuted_by_body,
             relational,
             quant_variants,
             retaining,
@@ -2106,6 +2116,7 @@ impl RestrictedEnvironment {
                 && self.library_version.get(name) == library_version.get(name)
                 && self.contract_dependency.get(name) == contract_dependency.get(name)
                 && self.refuted_by_body.get(name) == refuted_by_body.get(name)
+                && self.held_refuted_by_body.get(name) == held_refuted_by_body.get(name)
                 && self.relational.get(name) == relational.get(name)
                 && self.quant_variants.get(name) == quant_variants.get(name)
                 && self.retaining.get(name) == retaining.get(name)
@@ -2435,6 +2446,7 @@ impl std::fmt::Debug for ResourceContracts {
             .field("library_version", &self.library_version)
             .field("contract_dependency", &self.contract_dependency)
             .field("refuted_by_body", &self.refuted_by_body)
+            .field("held_refuted_by_body", &self.held_refuted_by_body)
             .field("relational", &self.relational)
             .field("quant_variants", &self.quant_variants)
             .field("retaining", &self.retaining)
@@ -2710,6 +2722,7 @@ impl ResourceContracts {
             library_version,
             contract_dependency,
             refuted_by_body,
+            held_refuted_by_body,
             relational,
             quant_variants,
             retaining,
@@ -2744,6 +2757,7 @@ impl ResourceContracts {
             && *library_version == other.library_version
             && *contract_dependency == other.contract_dependency
             && *refuted_by_body == other.refuted_by_body
+            && *held_refuted_by_body == other.held_refuted_by_body
             && *relational == other.relational
             && *quant_variants == other.quant_variants
             && *retaining == other.retaining
@@ -2936,6 +2950,7 @@ impl ResourceContracts {
             library_version,
             contract_dependency,
             refuted_by_body,
+            held_refuted_by_body,
             relational,
             quant_variants,
             retaining,
@@ -2982,6 +2997,7 @@ impl ResourceContracts {
             library_version: pick(library_version, &names),
             contract_dependency: pick(contract_dependency, &names),
             refuted_by_body: pick(refuted_by_body, &names),
+            held_refuted_by_body: pick(held_refuted_by_body, &names),
             relational: pick(relational, &names),
             quant_variants: pick(quant_variants, &names),
             retaining: pick(retaining, &names),
@@ -3053,6 +3069,7 @@ impl ResourceContracts {
             library_version,
             contract_dependency,
             refuted_by_body,
+            held_refuted_by_body,
             relational,
             quant_variants,
             retaining,
@@ -3113,6 +3130,10 @@ impl ResourceContracts {
             if let Some(variant) = quant_variants.get(name) {
                 tables["quant_variants"] =
                     serde_json::to_value(variant).map_err(|error| error.to_string())?;
+            }
+            if let Some(held_refutations) = held_refuted_by_body.get(name) {
+                tables["held_refuted_by_body"] =
+                    serde_json::to_value(held_refutations).map_err(|error| error.to_string())?;
             }
             // Card R130-CFL-ARENA-EXT: likewise an owned-unless declaration.
             if let Some(declaration) = owned_unless.get(name) {
@@ -3199,6 +3220,7 @@ impl ResourceContracts {
             library_version,
             contract_dependency,
             refuted_by_body,
+            held_refuted_by_body,
             relational,
             quant_variants,
             retaining,
@@ -3230,6 +3252,7 @@ impl ResourceContracts {
             || library_version.contains_key(name)
             || contract_dependency.contains_key(name)
             || refuted_by_body.contains_key(name)
+            || held_refuted_by_body.contains_key(name)
             || relational.contains_key(name)
             || quant_variants.contains_key(name)
             || retaining.contains_key(name)
@@ -3270,6 +3293,7 @@ impl ResourceContracts {
             library_version: BTreeMap::new(),
             contract_dependency: BTreeMap::new(),
             refuted_by_body: BTreeMap::new(),
+            held_refuted_by_body: BTreeMap::new(),
             relational: BTreeMap::new(),
             quant_variants: BTreeMap::new(),
             retaining: BTreeMap::new(),
@@ -4085,6 +4109,41 @@ impl ResourceContracts {
             .collect();
     }
 
+    /// Card W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION: declarations withheld for a
+    /// human act (`pending_review` or `pin_mismatch`) whose defining unit's
+    /// body refutes them when checked in force.
+    #[must_use]
+    pub fn held_refuted_by_body(&self) -> &crate::contract_refutation::RefutationTable {
+        self.lookups.whole("held_refuted_by_body");
+        &self.held_refuted_by_body
+    }
+
+    /// Card W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION: record cross-unit
+    /// refutations of declarations currently withheld for a human act
+    /// (`pending_review`, `pin_mismatch`, or a withheld platform variant).
+    /// Only names withheld here are kept.
+    pub fn set_held_refuted_by_body(
+        &mut self,
+        table: &crate::contract_refutation::RefutationTable,
+    ) {
+        let is_held = |name: &str| {
+            self.pending_review.contains_key(name)
+                || self.pin_mismatch.contains_key(name)
+                || self
+                    .platform_functions
+                    .get(name)
+                    .is_some_and(|variants| variants.iter().any(|v| v.withheld.is_some()))
+        };
+        for name in table.keys() {
+            self.lookups.name(name, is_held(name));
+        }
+        self.held_refuted_by_body = table
+            .iter()
+            .filter(|(name, _)| is_held(name))
+            .map(|(name, refutations)| (name.clone(), refutations.clone()))
+            .collect();
+    }
+
     /// Card W45-REVIEW-HOLD-PREEMPTS-STATEMENT-REFUSAL: this environment with
     /// every declaration withheld for a human act — awaiting review
     /// ([`Self::pending_review`]) or for a pin mismatch
@@ -4122,6 +4181,19 @@ impl ResourceContracts {
                 resolved.insert_retaining(name, retaining);
             } else {
                 resolved.functions.insert(name, withheld.contract);
+            }
+        }
+        // Card W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION: a held declaration whose
+        // defining unit's body refutes it once in force enters `refuted_by_body`
+        // when the holds are lifted, so every cross-unit caller's second pass
+        // withdraws it to `Unknown` rather than keeping it `Pending`.
+        for (name, refutations) in std::mem::take(&mut resolved.held_refuted_by_body) {
+            for refutation in refutations {
+                crate::contract_refutation::insert_refutation(
+                    &mut resolved.refuted_by_body,
+                    &name,
+                    refutation,
+                );
             }
         }
         Some(resolved)

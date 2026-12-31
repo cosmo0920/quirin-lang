@@ -1001,6 +1001,58 @@ impl AuditReport {
         }
     }
 
+    /// Card **W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION**: attach body refutations
+    /// of held declarations discovered by checking this unit's defined bodies
+    /// with human holds in force. Additive only: never alters any function's
+    /// status or diagnostics, and omits the field when empty.
+    pub fn record_held_contract_refutations(
+        &mut self,
+        file: &str,
+        locations: Option<&SourceLineMap>,
+        refutations_by_function: &BTreeMap<
+            String,
+            Vec<qcore_c_gateway::legacy_c::refuted_contract::BodyRefutation>,
+        >,
+    ) {
+        if refutations_by_function.is_empty() {
+            return;
+        }
+        let Some(unit) = self.units.last_mut() else {
+            return;
+        };
+        let Some(functions) = unit["functions"].as_array_mut() else {
+            return;
+        };
+        for row in functions {
+            let Some(name) = row["function"].as_str() else {
+                continue;
+            };
+            let Some(refutations) = refutations_by_function.get(name) else {
+                continue;
+            };
+            if refutations.is_empty() {
+                continue;
+            }
+            row["held_contract_refutations"] = refutations
+                .iter()
+                .map(|refutation| {
+                    json!({
+                        "kind": refutation.kind.as_str(),
+                        "clause": refutation.clause,
+                        "line": refutation.line,
+                        "origin": if refutation.line == 0 {
+                            Value::Null
+                        } else {
+                            Self::origin(locations, file, refutation.line)
+                        },
+                        "reason": refutation.reason,
+                    })
+                })
+                .collect::<Vec<_>>()
+                .into();
+        }
+    }
+
     pub fn record_data_only(&mut self, library: &str, file: &str, error: Option<&LegacyCError>) {
         let reason = error.map(ToString::to_string);
         self.units.push(json!({

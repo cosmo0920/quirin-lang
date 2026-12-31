@@ -1309,7 +1309,72 @@ pub(crate) fn project_prepared_unit_observed(
     )?;
     record_withheld(scoped.as_ref(), report, out);
     record_link_refusals(&link_refusals, report, out);
+    record_held_contract_refutations(file, prepared, source_functions, contracts, homes, report);
     Ok(())
+}
+
+/// Card **W45-REVIEW-HOLD-CROSS-UNIT-REFUTATION**: when this unit defines the
+/// body of one or more declarations withheld for a human act (`pending_review`
+/// or `pin_mismatch`), check those bodies under
+/// [`ResourceContracts::with_human_holds_in_force`] and record any resulting
+/// refutations on the defining function rows (`held_contract_refutations`).
+///
+/// The defining unit's own verdicts and diagnostics are untouched; the
+/// refutations fold into the cross-unit refutation table so phase two
+/// withdraws every cross-unit caller from `Pending` to `Unknown`.
+fn record_held_contract_refutations(
+    file: &str,
+    prepared: &PreparedTranslationUnit,
+    source_functions: &[String],
+    contracts: &ResourceContracts,
+    homes: &[qcore_c_gateway::legacy_c::CrossUnitHomeEvidence],
+    report: &mut AuditReport,
+) {
+    if contracts.pending_review().is_empty() && contracts.pin_mismatch().is_empty() {
+        return;
+    }
+    let defined_held: std::collections::BTreeSet<&str> = source_functions
+        .iter()
+        .map(String::as_str)
+        .filter(|name| {
+            contracts.pending_review().contains_key(*name)
+                || contracts.pin_mismatch().contains_key(*name)
+        })
+        .collect();
+    if defined_held.is_empty() {
+        return;
+    }
+    let Some(resolved) = contracts.with_human_holds_in_force() else {
+        return;
+    };
+    let resolved_result = if homes.is_empty() {
+        analyze_prepared_translation_unit(prepared, &source_functions[0], &resolved)
+    } else {
+        analyze_prepared_translation_unit_with_cross_unit(
+            prepared,
+            &source_functions[0],
+            &resolved,
+            homes,
+        )
+    };
+    let Some(summary) = summary_of(&resolved_result) else {
+        return;
+    };
+    let mut refutations_by_function = BTreeMap::new();
+    for name in defined_held {
+        if let Some(function) = summary.functions.get(name)
+            && !function.refutations.is_empty()
+        {
+            refutations_by_function.insert(name.to_owned(), function.refutations.clone());
+        }
+    }
+    if !refutations_by_function.is_empty() {
+        report.record_held_contract_refutations(
+            file,
+            Some(prepared.locations()),
+            &refutations_by_function,
+        );
+    }
 }
 
 /// Card **LINK-STANDING** (rule 40): the homes rule 40 refused for this
