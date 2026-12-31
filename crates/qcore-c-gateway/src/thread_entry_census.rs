@@ -596,6 +596,20 @@ impl MacroView<'_> {
             truth
         }
     }
+
+    fn predefined_value(&self, name: &str) -> Option<predefined_macros::PpInt> {
+        if self.written.contains(name) || self.undefined_somewhere.contains(name) {
+            return None;
+        }
+        self.predefined
+            .and_then(|p| p.decide_value(self.path, name))
+    }
+
+    fn record_predefined_value(&self, name: &str, value: predefined_macros::PpInt) {
+        self.decisions
+            .borrow_mut()
+            .insert(format!("{name}={}", value.value));
+    }
 }
 
 /// The macros every one of `commands` defines, and those some one of them
@@ -616,8 +630,10 @@ fn every_and_some<'a>(
 }
 
 /// The value of one conditional directive's condition, `#else` being true.
-/// Only `defined`, `!`, `&&`, `||` and parentheses are read; anything else
-/// is undecided.
+/// Reads `defined`, `!`, `&&`, `||`, parentheses, and integer comparisons
+/// (`==`, `!=`, `<`, `<=`, `>`, `>=`) of recorded predefined macro values and
+/// C preprocessor integer literals (card W47-PREDEFINED-VALUE-COMPARISONS);
+/// anything else is undecided.
 fn directive_truth(text: &str, view: &MacroView<'_>) -> Truth {
     let mut line = text.replace("\\\r\n", " ").replace("\\\n", " ");
     while let Some(start) = line.find("/*") {
@@ -667,13 +683,26 @@ fn expression_truth(text: &str, view: &MacroView<'_>) -> Truth {
                 index += 1;
             }
             tokens.push(&text[start..index]);
-        } else if text[index..].starts_with("&&") || text[index..].starts_with("||") {
+        } else if byte.is_ascii_digit() {
+            let start = index;
+            while index < bytes.len()
+                && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
+            {
+                index += 1;
+            }
+            tokens.push(&text[start..index]);
+        } else if text[index..].starts_with("&&")
+            || text[index..].starts_with("||")
+            || text[index..].starts_with("==")
+            || text[index..].starts_with("!=")
+            || text[index..].starts_with("<=")
+            || text[index..].starts_with(">=")
+        {
             tokens.push(&text[index..index + 2]);
             index += 2;
-        } else if (byte == b'!' && bytes.get(index + 1) != Some(&b'='))
-            || byte == b'('
-            || byte == b')'
-        {
+        } else if text[index..].starts_with("++") || text[index..].starts_with("--") {
+            return Truth::Unknown;
+        } else if matches!(byte, b'!' | b'(' | b')' | b'<' | b'>' | b'+' | b'-') {
             tokens.push(&text[index..=index]);
             index += 1;
         } else {
@@ -707,7 +736,118 @@ fn conjunction(tokens: &[&str], position: &mut usize, view: &MacroView<'_>) -> O
     Some(value)
 }
 
+fn comparison_op(token: &str) -> Option<predefined_macros::CmpOp> {
+    match token {
+        "==" => Some(predefined_macros::CmpOp::Eq),
+        "!=" => Some(predefined_macros::CmpOp::Ne),
+        "<" => Some(predefined_macros::CmpOp::Lt),
+        "<=" => Some(predefined_macros::CmpOp::Le),
+        ">" => Some(predefined_macros::CmpOp::Gt),
+        ">=" => Some(predefined_macros::CmpOp::Ge),
+        _ => None,
+    }
+}
+
+struct IntOperand<'a> {
+    value: Option<predefined_macros::PpInt>,
+    macro_used: Option<(&'a str, predefined_macros::PpInt)>,
+}
+
+/// Parse one integer operand of a `#if`/`#elif` comparison: unary `+`/`-`,
+/// parenthesised operand, C integer literal, or macro identifier.
+/// Returns `None` if the token stream does not start with an integer operand.
+fn int_operand<'a>(
+    tokens: &[&'a str],
+    position: &mut usize,
+    view: &MacroView<'_>,
+) -> Option<IntOperand<'a>> {
+    let token = *tokens.get(*position)?;
+    match token {
+        "+" => {
+            *position += 1;
+            int_operand(tokens, position, view)
+        }
+        "-" => {
+            *position += 1;
+            let inner = int_operand(tokens, position, view)?;
+            let value = inner.value.and_then(|v| {
+                if v.unsigned {
+                    None
+                } else {
+                    Some(predefined_macros::PpInt::signed(-v.value))
+                }
+            });
+            Some(IntOperand {
+                value,
+                macro_used: inner.macro_used,
+            })
+        }
+        "(" => {
+            *position += 1;
+            let inner = int_operand(tokens, position, view)?;
+            if tokens.get(*position) != Some(&")") {
+                return None;
+            }
+            *position += 1;
+            Some(inner)
+        }
+        "defined" => None,
+        _ if token.as_bytes().first().is_some_and(u8::is_ascii_digit) => {
+            *position += 1;
+            Some(IntOperand {
+                value: predefined_macros::parse_pp_int_literal(token),
+                macro_used: None,
+            })
+        }
+        _ if is_identifier(token) => {
+            *position += 1;
+            let value = view.predefined_value(token);
+            Some(IntOperand {
+                value,
+                macro_used: value.map(|v| (token, v)),
+            })
+        }
+        _ => None,
+    }
+}
+
+fn comparison(tokens: &[&str], position: &mut usize, view: &MacroView<'_>) -> Option<Truth> {
+    let saved = *position;
+    let Some(lhs) = int_operand(tokens, position, view) else {
+        *position = saved;
+        return None;
+    };
+    let Some(op) = tokens.get(*position).copied().and_then(comparison_op) else {
+        *position = saved;
+        return None;
+    };
+    *position += 1;
+    let Some(rhs) = int_operand(tokens, position, view) else {
+        *position = saved;
+        return None;
+    };
+    let truth = match (lhs.value, rhs.value) {
+        (Some(l), Some(r)) => match predefined_macros::compare_pp_int(l, op, r) {
+            Some(result) => {
+                if let Some((name, val)) = lhs.macro_used {
+                    view.record_predefined_value(name, val);
+                }
+                if let Some((name, val)) = rhs.macro_used {
+                    view.record_predefined_value(name, val);
+                }
+                if result { Truth::True } else { Truth::False }
+            }
+            None => Truth::Unknown,
+        },
+        _ => Truth::Unknown,
+    };
+    Some(truth)
+}
+
 fn unary(tokens: &[&str], position: &mut usize, view: &MacroView<'_>) -> Option<Truth> {
+    if let Some(truth) = comparison(tokens, position, view) {
+        return Some(truth);
+    }
     match *tokens.get(*position)? {
         "!" => {
             *position += 1;
@@ -740,7 +880,7 @@ fn unary(tokens: &[&str], position: &mut usize, view: &MacroView<'_>) -> Option<
             }
             Some(view.defined(name))
         }
-        // A macro's value, a number or any other operand is not read.
+        // A bare macro value, number, or any other operand is not read.
         _ => None,
     }
 }

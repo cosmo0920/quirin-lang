@@ -47,9 +47,10 @@
 //!
 //! Only names reserved to the implementation (C11 7.1.3: `__X`, or `_` and
 //! an uppercase letter) are decided here: other macros keep the configured
-//! reading's rules. An arithmetic comparison of a predefined value is never
-//! evaluated (the directive reader leaves it undecided), and a read file's
-//! own `#define`/`#undef` still wins (the census's `written` and
+//! reading's rules. Integer comparisons of predefined values are decided only
+//! from the integer literals `-dM` records for every command of the file
+//! (card **W47-PREDEFINED-VALUE-COMPARISONS**), and a read file's own
+//! `#define`/`#undef` still wins (the census's `written` and
 //! `undefined_somewhere` sets).
 //!
 //! Premises stated, not proved (trust boundary 28): the recorded commands
@@ -85,6 +86,174 @@ pub struct CompilerIdentity {
     pub failure: Option<String>,
 }
 
+/// A C preprocessor integer literal's value and signedness (card
+/// W47-PREDEFINED-VALUE-COMPARISONS).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PpInt {
+    pub value: i128,
+    pub unsigned: bool,
+}
+
+impl PpInt {
+    /// A signed preprocessor integer.
+    #[must_use]
+    pub const fn signed(value: i128) -> Self {
+        Self {
+            value,
+            unsigned: false,
+        }
+    }
+
+    /// An unsigned preprocessor integer.
+    #[must_use]
+    pub fn unsigned(value: u64) -> Self {
+        Self {
+            value: i128::from(value),
+            unsigned: true,
+        }
+    }
+}
+
+/// Comparison operators supported in `#if`/`#elif` integer comparisons
+/// (card W47-PREDEFINED-VALUE-COMPARISONS).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CmpOp {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+/// Compare two C preprocessor integers under C11 6.10.1p4, failing closed
+/// (`None`) when a negative signed value is compared with an unsigned value.
+#[must_use]
+pub fn compare_pp_int(lhs: PpInt, op: CmpOp, rhs: PpInt) -> Option<bool> {
+    if (lhs.unsigned || rhs.unsigned) && (lhs.value < 0 || rhs.value < 0) {
+        return None;
+    }
+    Some(match op {
+        CmpOp::Eq => lhs.value == rhs.value,
+        CmpOp::Ne => lhs.value != rhs.value,
+        CmpOp::Lt => lhs.value < rhs.value,
+        CmpOp::Le => lhs.value <= rhs.value,
+        CmpOp::Gt => lhs.value > rhs.value,
+        CmpOp::Ge => lhs.value >= rhs.value,
+    })
+}
+
+/// Parse a single unsigned C11 preprocessor integer literal token (decimal,
+/// `0x`/`0X` hex, or `0`-prefixed octal, with optional C11 `U`/`L`/`UL`/`LL`/
+/// `ULL` suffix). Returns `None` for invalid digits, invalid suffixes, or
+/// overflow beyond 64-bit `intmax_t`/`uintmax_t`.
+#[must_use]
+pub fn parse_pp_int_literal(token: &str) -> Option<PpInt> {
+    let bytes = token.as_bytes();
+    if bytes.is_empty() || !bytes[0].is_ascii_digit() {
+        return None;
+    }
+    let (radix, digit_start) = if token.starts_with("0x") || token.starts_with("0X") {
+        (16u32, 2usize)
+    } else if bytes[0] == b'0' {
+        (8u32, 0usize)
+    } else {
+        (10u32, 0usize)
+    };
+    let rest = &token[digit_start..];
+    let digit_end = rest
+        .find(|c: char| match radix {
+            16 => !c.is_ascii_hexdigit(),
+            // Stop at the first non-digit so invalid octal digits (`8`/`9`)
+            // are caught below rather than misparsed as suffixes.
+            _ => !c.is_ascii_digit(),
+        })
+        .unwrap_or(rest.len());
+    let digits = &rest[..digit_end];
+    let suffix = &rest[digit_end..];
+    if digits.is_empty() {
+        return None;
+    }
+    if radix == 8 && digits.bytes().any(|b| b == b'8' || b == b'9') {
+        return None;
+    }
+    let suffix_unsigned = match suffix {
+        "" | "l" | "L" | "ll" | "LL" => false,
+        "u" | "U" | "ul" | "uL" | "Ul" | "UL" | "lu" | "lU" | "Lu" | "LU" | "ull" | "uLL"
+        | "Ull" | "ULL" | "llu" | "llU" | "LLu" | "LLU" => true,
+        _ => return None,
+    };
+    let mut mag: u64 = 0;
+    for ch in digits.chars() {
+        let d = u64::from(ch.to_digit(radix)?);
+        mag = mag.checked_mul(u64::from(radix))?.checked_add(d)?;
+    }
+    if suffix_unsigned {
+        Some(PpInt::unsigned(mag))
+    } else if let Ok(signed) = i64::try_from(mag) {
+        Some(PpInt::signed(i128::from(signed)))
+    } else if radix != 10 {
+        // C11 6.4.4.1p5: hex/octal constant exceeding `intmax_t` is unsigned.
+        Some(PpInt::unsigned(mag))
+    } else {
+        None
+    }
+}
+
+/// Strip balanced outer parentheses only when the leading `(` matches the
+/// trailing `)`.
+fn strip_balanced_parens(mut text: &str) -> &str {
+    loop {
+        let trimmed = text.trim();
+        let Some(inner) = trimmed.strip_prefix('(').and_then(|s| s.strip_suffix(')')) else {
+            return trimmed;
+        };
+        let mut depth = 0i32;
+        let mut wraps_all = true;
+        for ch in inner.chars() {
+            match ch {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth < 0 {
+                        wraps_all = false;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if wraps_all && depth == 0 {
+            text = inner;
+        } else {
+            return trimmed;
+        }
+    }
+}
+
+/// Parse a `-dM` object-like macro replacement list as a single C preprocessor
+/// integer literal (allowing optional balanced outer parentheses and unary
+/// `+`/`-`). Fails closed (`None`) on any non-integer body or unary `-` on an
+/// unsigned literal.
+#[must_use]
+pub fn parse_pp_int(text: &str) -> Option<PpInt> {
+    let trimmed = strip_balanced_parens(text);
+    if trimmed.starts_with("++") || trimmed.starts_with("--") {
+        return None;
+    }
+    if let Some(rest) = trimmed.strip_prefix('+') {
+        return parse_pp_int(rest);
+    }
+    if let Some(rest) = trimmed.strip_prefix('-') {
+        let inner = parse_pp_int(rest)?;
+        if inner.unsigned {
+            return None;
+        }
+        return Some(PpInt::signed(-inner.value));
+    }
+    parse_pp_int_literal(trimmed)
+}
+
 /// What one compile command's compiler says.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommandFacts {
@@ -97,6 +266,10 @@ pub struct CommandFacts {
     pub language: String,
     /// `-dM -E -x LANG` over an empty unit under the command's flags.
     pub predefined: BTreeSet<String>,
+    /// Integer values of object-like predefined macros from `-dM -E -x LANG`
+    /// (card W47-PREDEFINED-VALUE-COMPARISONS).
+    #[serde(default)]
+    pub predefined_values: BTreeMap<String, PpInt>,
     /// The candidates a probe `#ifdef` finds defined at a unit's start.
     pub probe_defined: BTreeSet<String>,
     /// The candidates a `#define` in some file of the preprocessed unit
@@ -200,6 +373,60 @@ pub fn listed_macros(output: &str) -> BTreeSet<String> {
         .lines()
         .filter_map(|line| directive_name(line, "define"))
         .collect()
+}
+
+/// The integer values of object-like macros a `-dM` listing defines (card
+/// W47-PREDEFINED-VALUE-COMPARISONS). Function-like macros (`#define M(...)`),
+/// empty or non-integer replacement lists, and duplicate conflicting definitions
+/// are excluded (fail-closed).
+#[must_use]
+pub fn listed_macro_values(output: &str) -> BTreeMap<String, PpInt> {
+    let mut values: BTreeMap<String, PpInt> = BTreeMap::new();
+    let mut rejected: BTreeSet<String> = BTreeSet::new();
+    for line in output.lines() {
+        let Some(rest) = line.strip_prefix('#').map(str::trim_start) else {
+            continue;
+        };
+        let Some(rest) = rest.strip_prefix("define") else {
+            continue;
+        };
+        if !rest.starts_with([' ', '\t']) {
+            continue;
+        }
+        let rest = rest.trim_start();
+        let end = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(rest.len());
+        if end == 0 {
+            continue;
+        }
+        let name = &rest[..end];
+        let after_name = &rest[end..];
+        // Function-like macro (`#define NAME(...)`) or empty body: reject.
+        if !after_name.starts_with([' ', '\t']) {
+            values.remove(name);
+            rejected.insert(name.to_owned());
+            continue;
+        }
+        let body = after_name.trim();
+        match parse_pp_int(body) {
+            Some(val) if !rejected.contains(name) => {
+                if let Some(&existing) = values.get(name) {
+                    if existing != val {
+                        values.remove(name);
+                        rejected.insert(name.to_owned());
+                    }
+                } else {
+                    values.insert(name.to_owned(), val);
+                }
+            }
+            _ => {
+                values.remove(name);
+                rejected.insert(name.to_owned());
+            }
+        }
+    }
+    values
 }
 
 /// `#WORD NAME…` → `NAME`.
@@ -549,6 +776,13 @@ struct Probe<'a> {
     candidates: &'a BTreeSet<String>,
 }
 
+struct DerivedCommand {
+    predefined: BTreeSet<String>,
+    predefined_values: BTreeMap<String, PpInt>,
+    probe_defined: BTreeSet<String>,
+    preprocessed: Preprocessed,
+}
+
 /// Run the three derivations of one command (its flags, its language and
 /// the file it preprocesses).
 fn derive_command(
@@ -558,7 +792,7 @@ fn derive_command(
     language: &str,
     file: &Path,
     inputs: &Probe<'_>,
-) -> Result<(BTreeSet<String>, BTreeSet<String>, Preprocessed), String> {
+) -> Result<DerivedCommand, String> {
     let Probe {
         probe,
         empty,
@@ -571,18 +805,19 @@ fn derive_command(
         .arg(empty))
     .map_err(|e| format!("`-dM`: {e}"))?;
     let predefined = listed_macros(&listing);
+    let predefined_values = listed_macro_values(&listing);
     let probed = run(Command::new(compiler)
         .current_dir(directory)
         .args(flags)
         .args(["-E", "-P", "-x", language])
         .arg(probe))
     .map_err(|e| format!("probe: {e}"))?;
-    let defined = probe_defined(&probed, candidates);
+    let probe_defined = probe_defined(&probed, candidates);
     // Every listed candidate must probe as defined: the two runs read the
     // same start of a unit.
     if let Some(name) = predefined
         .iter()
-        .find(|name| candidates.contains(*name) && !defined.contains(*name))
+        .find(|name| candidates.contains(*name) && !probe_defined.contains(*name))
     {
         return Err(format!(
             "`{name}` is listed by `-dM` but its probe is not taken"
@@ -594,7 +829,12 @@ fn derive_command(
         .args(["-E", "-dD", "-x", language])
         .arg(file))
     .map_err(|e| format!("`-E -dD`: {e}"))?;
-    Ok((predefined, defined, read_preprocessed(&preprocessed)))
+    Ok(DerivedCommand {
+        predefined,
+        predefined_values,
+        probe_defined,
+        preprocessed: read_preprocessed(&preprocessed),
+    })
 }
 
 /// Derive the predefined-macro facts of one build's compile database.
@@ -669,11 +909,12 @@ pub fn derive_facts(request: &FactsRequest) -> Result<PredefinedFacts, String> {
                     let outcome = match (flags, identity) {
                         (None, _) => Err("not a C, C++ or assembler unit".to_owned()),
                         // Never preprocessed: no macro state, no header read.
-                        (Some((_, NOT_PREPROCESSED)), _) => Ok((
-                            BTreeSet::new(),
-                            BTreeSet::new(),
-                            Preprocessed::default(),
-                        )),
+                        (Some((_, NOT_PREPROCESSED)), _) => Ok(DerivedCommand {
+                            predefined: BTreeSet::new(),
+                            predefined_values: BTreeMap::new(),
+                            probe_defined: BTreeSet::new(),
+                            preprocessed: Preprocessed::default(),
+                        }),
                         (_, None) => Err("no database command to borrow".to_owned()),
                         (_, Some(identity)) if identity.failure.is_some() => Err(format!(
                             "compiler `{compiler}`: {}",
@@ -700,12 +941,21 @@ pub fn derive_facts(request: &FactsRequest) -> Result<PredefinedFacts, String> {
                         ),
                     };
                     let facts = match outcome {
-                        Ok((predefined, probe_defined, preprocessed)) => (
+                        Ok(DerivedCommand {
+                            predefined,
+                            predefined_values,
+                            probe_defined,
+                            preprocessed,
+                        }) => (
                             CommandFacts {
                                 key: key.clone(),
                                 compiler: compiler.clone(),
                                 language: language.to_owned(),
                                 predefined,
+                                predefined_values: predefined_values
+                                    .into_iter()
+                                    .filter(|(name, _)| request.candidates.contains(name))
+                                    .collect(),
                                 probe_defined,
                                 file_defined: preprocessed
                                     .file_defined
@@ -785,6 +1035,8 @@ struct UnitsView {
     all: BTreeSet<String>,
     /// Defined at the start of some unit.
     any: BTreeSet<String>,
+    /// Integer values agreed upon by every unit's `-dM` listing.
+    values: BTreeMap<String, PpInt>,
     /// `#define`d / `#undef`d by some file of some unit.
     file_defined: BTreeSet<String>,
     file_undefined: BTreeSet<String>,
@@ -795,12 +1047,15 @@ impl UnitsView {
     fn add(&mut self, command: &CommandFacts) {
         if self.units == 0 {
             self.all.clone_from(&command.probe_defined);
+            self.values.clone_from(&command.predefined_values);
         } else {
             self.all = self
                 .all
                 .intersection(&command.probe_defined)
                 .cloned()
                 .collect();
+            self.values
+                .retain(|name, value| command.predefined_values.get(name) == Some(value));
         }
         self.any.extend(command.probe_defined.iter().cloned());
         self.file_defined
@@ -822,6 +1077,19 @@ impl UnitsView {
             Some(false)
         } else {
             None
+        }
+    }
+
+    /// Agreed integer value when every unit records the same `-dM` integer
+    /// literal and no file of any unit `#define`s or `#undef`s the name.
+    fn decide_value(&self, name: &str) -> Option<PpInt> {
+        if self.units == 0
+            || self.file_defined.contains(name)
+            || self.file_undefined.contains(name)
+        {
+            None
+        } else {
+            self.values.get(name).copied()
         }
     }
 }
@@ -956,6 +1224,21 @@ impl PredefinedMacros {
         }
     }
 
+    /// The agreed `-dM` integer value of `name` in the read file `path`
+    /// (card W47-PREDEFINED-VALUE-COMPARISONS), or `None` when undecided.
+    /// The census's own `written`/`undefined_somewhere` sets still apply.
+    #[must_use]
+    pub fn decide_value(&self, path: &str, name: &str) -> Option<PpInt> {
+        if !is_reserved(name) || !self.candidates.contains(name) {
+            return None;
+        }
+        match self.units.get(path) {
+            Some(unit) => unit.as_ref()?.decide_value(name),
+            None if self.covered.contains(path) => self.every.as_ref()?.decide_value(name),
+            None => None,
+        }
+    }
+
     /// The read files with a derived command, and those with a failed one.
     #[must_use]
     pub fn unit_counts(&self) -> (usize, usize) {
@@ -986,13 +1269,35 @@ pub fn fixture_command(
     file_defined: &[&str],
     file_undefined: &[&str],
 ) -> CommandFacts {
-    let set = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect();
+    fixture_command_with_values(key, defined, &[], file_defined, file_undefined)
+}
+
+/// Like [`fixture_command`], with recorded `-dM` integer values (card
+/// W47-PREDEFINED-VALUE-COMPARISONS). Every macro in `values` is also
+/// recorded as defined at the unit's start.
+#[must_use]
+pub fn fixture_command_with_values(
+    key: &str,
+    defined: &[&str],
+    values: &[(&str, PpInt)],
+    file_defined: &[&str],
+    file_undefined: &[&str],
+) -> CommandFacts {
+    let set = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<BTreeSet<_>>();
+    let mut predefined = set(defined);
+    let mut predefined_values = BTreeMap::new();
+    for &(name, val) in values {
+        predefined.insert(name.to_owned());
+        predefined_values.insert(name.to_owned(), val);
+    }
+    let probe_defined = predefined.clone();
     CommandFacts {
         key: key.to_owned(),
         compiler: "cc".to_owned(),
         language: "c".to_owned(),
-        predefined: set(defined),
-        probe_defined: set(defined),
+        predefined,
+        predefined_values,
+        probe_defined,
         file_defined: set(file_defined),
         file_undefined: set(file_undefined),
         failure: None,

@@ -25,8 +25,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use qcore_c_gateway::thread_entry_census::predefined_macros::{
-    ExtraUnit, FactsRequest, PredefinedMacros, condition_names, derive_facts, fixture_command,
-    fixture_database, fixture_facts, identify, is_reserved, read_preprocessed,
+    CmpOp, ExtraUnit, FactsRequest, PpInt, PredefinedMacros, compare_pp_int, condition_names,
+    derive_facts, fixture_command, fixture_command_with_values, fixture_database, fixture_facts,
+    identify, is_reserved, listed_macro_values, parse_pp_int, parse_pp_int_literal,
+    read_preprocessed,
 };
 use qcore_c_gateway::thread_entry_census::{
     BuildConfiguration, CensusFile, FLUENT_BIT_HOPS, read_program_configured,
@@ -468,4 +470,375 @@ fn nc_an_unavailable_compiler_decides_nothing() {
     assert!(facts.compilers.values().all(|c| c.failure.is_some()));
     let error = PredefinedMacros::derive(&facts, &database, &scratch.0).unwrap_err();
     assert!(error.contains("unavailable"), "{error}");
+}
+
+// Card W47-PREDEFINED-VALUE-COMPARISONS: integer comparisons of recorded
+// `-dM` predefined macro values.
+
+#[test]
+fn w47_predefined_value_comparisons_all_six_operators() {
+    let text = r#"
+#if __GNUC__ == 12
+int eq_t(void) { return 0; }
+#else
+int eq_f(void) { return 1; }
+#endif
+#if __GNUC__ != 12
+int ne_t(void) { return 0; }
+#else
+int ne_f(void) { return 1; }
+#endif
+#if __GNUC__ < 12
+int lt_t(void) { return 0; }
+#else
+int lt_f(void) { return 1; }
+#endif
+#if __GNUC__ <= 12
+int le_t(void) { return 0; }
+#else
+int le_f(void) { return 1; }
+#endif
+#if __GNUC__ > 11
+int gt_t(void) { return 0; }
+#else
+int gt_f(void) { return 1; }
+#endif
+#if __GNUC__ >= 4
+int ge_t(void) { return 0; }
+#else
+int ge_f(void) { return 1; }
+#endif
+"#;
+    let facts = view(
+        vec![fixture_command_with_values(
+            "a.c",
+            &[],
+            &[("__GNUC__", PpInt::signed(12))],
+            &[],
+            &[],
+        )],
+        &["__GNUC__"],
+        &["a.c"],
+    );
+    let read = functions(&[("a.c", text)], Some(facts));
+    assert_eq!(
+        read,
+        ["eq_t", "ne_f", "lt_f", "le_t", "gt_t", "ge_t"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>()
+    );
+}
+
+#[test]
+fn w47_predefined_value_comparisons_integer_literals_and_suffixes() {
+    assert_eq!(parse_pp_int_literal("4"), Some(PpInt::signed(4)));
+    assert_eq!(parse_pp_int_literal("201112L"), Some(PpInt::signed(201112)));
+    assert_eq!(parse_pp_int_literal("201710l"), Some(PpInt::signed(201710)));
+    assert_eq!(parse_pp_int_literal("8U"), Some(PpInt::unsigned(8)));
+    assert_eq!(parse_pp_int_literal("16UL"), Some(PpInt::unsigned(16)));
+    assert_eq!(parse_pp_int_literal("16LU"), Some(PpInt::unsigned(16)));
+    assert_eq!(parse_pp_int_literal("42LL"), Some(PpInt::signed(42)));
+    assert_eq!(parse_pp_int_literal("42ll"), Some(PpInt::signed(42)));
+    assert_eq!(
+        parse_pp_int_literal("18446744073709551615ULL"),
+        Some(PpInt::unsigned(u64::MAX))
+    );
+    assert_eq!(parse_pp_int_literal("0x10"), Some(PpInt::signed(16)));
+    assert_eq!(parse_pp_int_literal("0XFFUL"), Some(PpInt::unsigned(255)));
+    assert_eq!(parse_pp_int_literal("0755"), Some(PpInt::signed(0o755)));
+    assert_eq!(parse_pp_int_literal("0"), Some(PpInt::signed(0)));
+    // Invalid literals fail closed.
+    assert_eq!(parse_pp_int_literal("08"), None);
+    assert_eq!(parse_pp_int_literal("09"), None);
+    assert_eq!(parse_pp_int_literal("0x"), None);
+    assert_eq!(parse_pp_int_literal("1lL"), None);
+    assert_eq!(parse_pp_int_literal("1.5"), None);
+    assert_eq!(parse_pp_int_literal("1f"), None);
+    // Unary signs and parenthesized `-dM` literals.
+    assert_eq!(parse_pp_int("-1"), Some(PpInt::signed(-1)));
+    assert_eq!(parse_pp_int("+42LL"), Some(PpInt::signed(42)));
+    assert_eq!(parse_pp_int("(-7)"), Some(PpInt::signed(-7)));
+    assert_eq!(parse_pp_int("-1U"), None);
+    assert_eq!(parse_pp_int("--1"), None);
+    assert_eq!(parse_pp_int("1 + 2"), None);
+    // Mixed negative signed vs unsigned comparison fails closed.
+    assert_eq!(
+        compare_pp_int(PpInt::signed(-1), CmpOp::Lt, PpInt::unsigned(1)),
+        None
+    );
+    assert_eq!(
+        compare_pp_int(PpInt::signed(8), CmpOp::Eq, PpInt::unsigned(8)),
+        Some(true)
+    );
+
+    let text = r#"
+#if __STDC_VERSION__ >= 201112L
+int c11_yes(void) { return 0; }
+#else
+int c11_no(void) { return 1; }
+#endif
+#if __SIZEOF_POINTER__ == 8U
+int ptr8(void) { return 0; }
+#else
+int ptr_other(void) { return 1; }
+#endif
+#if __HEX_MACRO__ == 0x10UL && __OCT_MACRO__ == 0755LL && __NEG_MACRO__ == -1
+int base_match(void) { return 0; }
+#else
+int base_miss(void) { return 1; }
+#endif
+#if __BIG_U__ == 18446744073709551615ULL
+int u64_match(void) { return 0; }
+#else
+int u64_miss(void) { return 1; }
+#endif
+"#;
+    let facts = view(
+        vec![fixture_command_with_values(
+            "a.c",
+            &[],
+            &[
+                ("__STDC_VERSION__", PpInt::signed(201710)),
+                ("__SIZEOF_POINTER__", PpInt::signed(8)),
+                ("__HEX_MACRO__", PpInt::signed(16)),
+                ("__OCT_MACRO__", PpInt::signed(0o755)),
+                ("__NEG_MACRO__", PpInt::signed(-1)),
+                ("__BIG_U__", PpInt::unsigned(u64::MAX)),
+            ],
+            &[],
+            &[],
+        )],
+        &[
+            "__STDC_VERSION__",
+            "__SIZEOF_POINTER__",
+            "__HEX_MACRO__",
+            "__OCT_MACRO__",
+            "__NEG_MACRO__",
+            "__BIG_U__",
+        ],
+        &["a.c"],
+    );
+    let read = functions(&[("a.c", text)], Some(facts));
+    assert_eq!(
+        read,
+        ["c11_yes", "ptr8", "base_match", "u64_match"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>()
+    );
+}
+
+#[test]
+fn w47_predefined_value_comparisons_compound_and_kleene_short_circuit() {
+    let text = r#"
+#if defined(__GNUC__) && __GNUC__ >= 4 && !(__GNUC__ < 10)
+int compound_t(void) { return 0; }
+#else
+int compound_f(void) { return 1; }
+#endif
+#if defined(_WIN32) && _MSC_VER >= 1900
+int kleene_false_and_unknown_t(void) { return 0; }
+#else
+int kleene_false_and_unknown_f(void) { return 1; }
+#endif
+#if (__GNUC__ >= 4) || (__UNKNOWN_MACRO__ == 99)
+int kleene_true_or_unknown_t(void) { return 0; }
+#else
+int kleene_true_or_unknown_f(void) { return 1; }
+#endif
+#if defined(__GNUC__) && (__UNKNOWN_MACRO__ == 99)
+int kleene_true_and_unknown_t(void) { return 0; }
+#else
+int kleene_true_and_unknown_f(void) { return 1; }
+#endif
+#if (__GNUC__) >= +4
+int paren_operand_t(void) { return 0; }
+#else
+int paren_operand_f(void) { return 1; }
+#endif
+"#;
+    let facts = view(
+        vec![fixture_command_with_values(
+            "a.c",
+            &[],
+            &[("__GNUC__", PpInt::signed(12))],
+            &[],
+            &[],
+        )],
+        &["__GNUC__", "_WIN32", "_MSC_VER", "__UNKNOWN_MACRO__"],
+        &["a.c"],
+    );
+    let read = functions(&[("a.c", text)], Some(facts));
+    assert_eq!(
+        read,
+        [
+            "compound_t",
+            "kleene_false_and_unknown_f",
+            "kleene_true_or_unknown_t",
+            "kleene_true_and_unknown_t",
+            "kleene_true_and_unknown_f",
+            "paren_operand_t",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>()
+    );
+}
+
+#[test]
+fn w47_predefined_value_comparisons_fail_closed_on_disagreeing_non_int_and_unknown() {
+    // `-dM` parsing excludes function-like, empty, string, expression, and
+    // conflicting macro definitions.
+    let listing = "\
+#define __GNUC__ 12
+#define __STDC_VERSION__ 201710L
+#define __FN__(x) 1
+#define __EMPTY__
+#define __STR__ \"4\"
+#define __EXPR__ 1 + 2
+#define __CONFLICT__ 1
+#define __CONFLICT__ 2
+";
+    let parsed = listed_macro_values(listing);
+    assert_eq!(parsed.get("__GNUC__"), Some(&PpInt::signed(12)));
+    assert_eq!(parsed.get("__STDC_VERSION__"), Some(&PpInt::signed(201710)));
+    assert!(!parsed.contains_key("__FN__"));
+    assert!(!parsed.contains_key("__EMPTY__"));
+    assert!(!parsed.contains_key("__STR__"));
+    assert!(!parsed.contains_key("__EXPR__"));
+    assert!(!parsed.contains_key("__CONFLICT__"));
+
+    // Disagreeing values across two commands of the same file (and header).
+    let facts = view(
+        vec![
+            fixture_command_with_values(
+                "a.c",
+                &["__NO_INT__"],
+                &[
+                    ("__AGREE__", PpInt::signed(8)),
+                    ("__DISAGREE__", PpInt::signed(11)),
+                    ("USER_MACRO", PpInt::signed(4)),
+                ],
+                &[],
+                &[],
+            ),
+            fixture_command_with_values(
+                "a.c",
+                &["__NO_INT__"],
+                &[
+                    ("__AGREE__", PpInt::signed(8)),
+                    ("__DISAGREE__", PpInt::signed(12)),
+                    ("USER_MACRO", PpInt::signed(4)),
+                ],
+                &[],
+                &[],
+            ),
+        ],
+        &[
+            "__AGREE__",
+            "__DISAGREE__",
+            "__NO_INT__",
+            "__ABSENT__",
+            "USER_MACRO",
+        ],
+        &["a.c", "common.h"],
+    );
+    assert_eq!(facts.decide_value("a.c", "__AGREE__"), Some(PpInt::signed(8)));
+    assert_eq!(facts.decide_value("a.c", "__DISAGREE__"), None);
+    assert_eq!(facts.decide_value("a.c", "__NO_INT__"), None);
+    assert_eq!(facts.decide_value("a.c", "__ABSENT__"), None);
+    // Non-reserved macro is never decided even if recorded.
+    assert_eq!(facts.decide_value("a.c", "USER_MACRO"), None);
+    assert_eq!(facts.decide_value("common.h", "__AGREE__"), Some(PpInt::signed(8)));
+    assert_eq!(facts.decide_value("common.h", "__DISAGREE__"), None);
+
+    let text = r#"
+#if __DISAGREE__ >= 10
+int dis_t(void) { return 0; }
+#else
+int dis_f(void) { return 1; }
+#endif
+#if __NO_INT__ == 1
+int nonint_t(void) { return 0; }
+#else
+int nonint_f(void) { return 1; }
+#endif
+#if __ABSENT__ >= 1
+int absent_t(void) { return 0; }
+#else
+int absent_f(void) { return 1; }
+#endif
+#if USER_MACRO == 4
+int user_t(void) { return 0; }
+#else
+int user_f(void) { return 1; }
+#endif
+#if __AGREE__ + 1 >= 9
+int unsup_t(void) { return 0; }
+#else
+int unsup_f(void) { return 1; }
+#endif
+"#;
+    let read = functions(&[("a.c", text)], Some(facts));
+    for name in [
+        "dis_t", "dis_f", "nonint_t", "nonint_f", "absent_t", "absent_f", "user_t", "user_f",
+        "unsup_t", "unsup_f",
+    ] {
+        assert!(read.contains(name), "{name}: {read:?}");
+    }
+}
+
+#[test]
+fn w47_predefined_value_comparisons_real_clang_dm_values() {
+    let compiler = clang();
+    let root = std::env::temp_dir().join(format!("qcore-predefined-vals-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("scratch")).expect("fixture directory");
+    let src = "\
+#if __SIZEOF_POINTER__ >= 4
+int ptr_ok(void) { return 0; }
+#else
+int ptr_small(void) { return 1; }
+#endif
+#if __QCORE_VAL__ == 0x2aUL
+int val_ok(void) { return 0; }
+#else
+int val_bad(void) { return 1; }
+#endif
+";
+    fs::write(root.join("a.c"), src).expect("fixture file");
+    let database = serde_json::to_string(&vec![serde_json::json!({
+        "directory": root.display().to_string(),
+        "file": root.join("a.c").display().to_string(),
+        "arguments": [
+            compiler.as_str(),
+            "--driver-mode=gcc",
+            "-D__QCORE_VAL__=42",
+            "-c",
+            root.join("a.c").display().to_string(),
+            "-o",
+            "a.c.o",
+        ],
+    })])
+    .expect("database JSON");
+    let scratch = Scratch(root);
+    let recorded = identify(&compiler).version;
+    let candidates = condition_names(src);
+    let facts =
+        derive_facts(&request(&scratch.0, &database, candidates, &recorded)).expect("facts");
+    assert_eq!(facts.commands[0].failure, None, "{:?}", facts.commands[0]);
+    let derived = PredefinedMacros::derive(&facts, &database, &scratch.0).expect("facts match");
+    assert_eq!(
+        derived.decide_value("a.c", "__QCORE_VAL__"),
+        Some(PpInt::signed(42))
+    );
+    let read = functions(&[("a.c", src)], Some(derived));
+    assert_eq!(
+        read,
+        ["ptr_ok", "val_ok"]
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>()
+    );
 }
