@@ -2772,29 +2772,36 @@ mod tests {
         assert!(read.pointer_valued);
         let read = recognised("int n", "w_t * w = 0 ;", "( w -> w_rkb )").expect("alias local");
         assert_eq!(read.record_bases, vec!["w"]);
-        // The same actual without the reading, or through a refused spelling.
+        // Card W44-CHAIN-TYPEDEF-ROOT: `const w_t * w` now resolves to
+        // `RecordPointer("w_s")` in the shared classifier, matching
+        // `const struct w_s * w`. Conflicting redeclaration and union typedef
+        // stay refused.
+        let read = recognised("const w_t * w", "", "w -> w_rkb").expect("const alias base");
+        assert_eq!(read.record_bases, vec!["w"]);
         assert_eq!(
-            recognised("w_t * w", "{ w_t * w ; }", "w -> w_rkb"),
-            Err(Refusal::UntypedBase)
-        );
-        assert_eq!(
-            recognised("const w_t * w", "", "w -> w_rkb"),
+            recognised("w_t * w", "{ b_t * w ; }", "w -> w_rkb"),
             Err(Refusal::UntypedBase)
         );
         assert_eq!(
             recognised("u_t * u", "", "u -> p"),
             Err(Refusal::UntypedBase)
         );
-        // A scalar member, a missing member and a chain stay refused.
-        // (The shared scalar walker does not read the alias spelling.)
-        assert!(recognised("w_t * w", "", "w -> w_level").is_err());
+        // Card W44-CHAIN-TYPEDEF-ROOT: `w_t * w` resolves in the shared
+        // classifier, so scalar member reads (`w -> w_level`) are recognised
+        // as non-pointer reads matching `struct w_s * w`. A missing member, an
+        // incomplete chain, and `&B->F` stay refused.
+        let scalar_read = recognised("w_t * w", "", "w -> w_level").expect("scalar member read");
+        assert!(!scalar_read.pointer_valued);
         assert_eq!(
             recognised("w_t * w", "", "w -> missing"),
-            Err(Refusal::UntypedBase)
+            Err(Refusal::UntypedMember)
         );
         assert!(recognised("w_t * w", "", "w -> w_rkb -> x").is_err());
-        // The member address `&B->F` is not this rule's.
-        assert!(recognised("w_t * w", "", "& w -> w_level").is_err());
+        // Card W44-CHAIN-TYPEDEF-ROOT: `& w -> w_level` now resolves through
+        // the shared classifier matching `struct w_s * w`; a union member
+        // address stays refused.
+        assert!(recognised("w_t * w", "", "& w -> w_level").is_ok());
+        assert!(recognised("u_t * u", "", "& u -> v").is_err());
     }
 
     /// Card MK-EVENT-CELL-ARRAY-SLOTS (rule 38a): the element actual's shapes.

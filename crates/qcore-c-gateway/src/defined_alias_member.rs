@@ -62,15 +62,26 @@ mod tests {
 
     #[test]
     fn a_member_through_a_defining_alias_is_one_pointer() {
+        // Anonymous struct and union defining aliases stay Opaque in the
+        // shared classifier and join `defined_alias_pointer_fields` only.
         for unit in [
-            "typedef struct l { int n ; } l_t ; struct r { l_t * f ; } ;",
             "typedef struct { int n ; } l_t ; struct r { l_t * f ; } ;",
             "typedef union l { int n ; void * p ; } l_t ; struct r { l_t * f ; } ;",
+        ] {
+            assert_eq!(read(unit), (true, false), "{unit}");
+        }
+        // Card W44-CHAIN-TYPEDEF-ROOT: a tagged defining-typedef `struct`
+        // (including `const`, chained aliases, and forward+defining pairs)
+        // resolves directly in the shared classifier to `Record(l)`, so
+        // `l_t * f` joins the shared `single_pointer_fields` class (matching
+        // `struct l * f`).
+        for unit in [
+            "typedef struct l { int n ; } l_t ; struct r { l_t * f ; } ;",
             "typedef struct l { int n ; } l_t ; struct r { const l_t * f ; } ;",
             "typedef struct l { int n ; } l_t ; typedef l_t m_t ; struct r { m_t * f ; } ;",
             "typedef struct l l_t ; typedef struct l { int n ; } l_t ; struct r { l_t * f ; } ;",
         ] {
-            assert_eq!(read(unit), (true, false), "{unit}");
+            assert_eq!(read(unit), (false, true), "{unit}");
         }
         // Card AG1-POINTER-TYPEDEF-MEMBER: a pointer to a defining-typedef
         // `enum` now also joins the shared single-pointer class (matching

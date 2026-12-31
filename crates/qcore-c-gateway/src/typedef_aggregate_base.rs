@@ -150,7 +150,11 @@ pub(crate) fn alias_record_locals(
             exact_spelling: true,
             unique: unique.contains(name),
             local: !formal_parameters.contains(name),
-            shared_opaque: types.declared_type(name) == Some(&DeclaredType::Opaque),
+            shared_opaque: match (types.declared_type(name), tag) {
+                (Some(DeclaredType::Opaque), _) => true,
+                (Some(DeclaredType::RecordPointer(declared_tag)), Some(t)) => declared_tag == t,
+                _ => false,
+            },
             owned_binding: owned_binding(bindings.get(name), contracts),
         };
         if let Some(tag) = tag

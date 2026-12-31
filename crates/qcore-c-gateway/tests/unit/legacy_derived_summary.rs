@@ -246,15 +246,24 @@ fn checked_indexed_child_lookup_keeps_borrowed_result_summary() {
 }
 
 #[test]
-fn lookup_without_retained_source_context_keeps_the_lexical_refusal() {
+fn lookup_without_retained_source_context_resolves_defining_struct_typedef() {
+    // Card W44-CHAIN-TYPEDEF-ROOT: `typedef struct cJSON { ... } cJSON;` now
+    // resolves to `Record("cJSON")` in the shared lexical classifier, so
+    // `const cJSON *array` resolves without requiring Clang source context.
     let source = include_str!("../fixtures/detach-lookup-membership/cjson_lookup_frame.h");
     assert_eq!(
         infer_derived_result_summary(
             &tokenize(source),
             "get_array_item",
             &ResourceContracts::default()
-        ),
-        Err(DerivedRefusal::NoDerivedExit)
+        )
+        .map(|contract| contract.result),
+        Ok(ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Borrowed,
+            nullable: true,
+            const_dropped: true,
+        })
     );
 }
 

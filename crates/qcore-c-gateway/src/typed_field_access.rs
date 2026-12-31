@@ -971,8 +971,20 @@ impl TypedAccessModel {
             );
             match self.typedefs.get(*last) {
                 Some(existing) if *existing == resolved => {}
-                Some(_) => {
-                    self.typedefs.insert((*last).to_owned(), None);
+                Some(existing) => {
+                    // Card W44-CHAIN-TYPEDEF-ROOT: a forward `typedef struct TAG A;`
+                    // and a defining `typedef struct TAG { … } A;` for the same
+                    // struct tag agree on `struct TAG`. Any other combination
+                    // (different tags, union vs struct, pointer/array typedef,
+                    // anonymous aggregate, or already-disagreeing `None`) stays
+                    // refused (`None`).
+                    let merged = match (struct_head(existing.as_ref()), struct_head(resolved.as_ref())) {
+                        (Some(left), Some(right)) if left == right => {
+                            Some(TypedefTarget::Aggregate(format!("struct {left}")))
+                        }
+                        _ => None,
+                    };
+                    self.typedefs.insert((*last).to_owned(), merged);
                 }
                 None => {
                     self.typedefs.insert((*last).to_owned(), resolved);
@@ -1925,25 +1937,23 @@ impl TypedAccessModel {
                         let target = target.iter().map(String::as_str).collect::<Vec<_>>();
                         self.classify_specifiers_noting(&target, depth + 1, note)
                     }
-                    // Card ABI-TYPEDEF-ADDRESS-OF-MEMBER records an aggregate a
-                    // typedef defines, and this classifier deliberately answers
-                    // for it exactly what it answered when the reading was
-                    // absent: `Opaque`. Every premise that reads this function
-                    // — the scalar no-op rule, the borrowable/single-pointer/
-                    // `void *` member sets, the chain walker, the declared
-                    // types of locals — therefore decides byte-identically to
-                    // the tree before that card. `is_non_pointer_object`
-                    // reads its object classification; the separate bounded
-                    // `defining_struct_alias` frame view reads its named tag
-                    // without changing this shared opaque answer.
+                    // Card W44-CHAIN-TYPEDEF-ROOT: a defining typedef of a
+                    // tagged `struct` (`typedef struct TAG { … } A;`) resolves
+                    // to `Record(TAG)`, matching `typedef struct TAG A;` and
+                    // direct `struct TAG`. Unions, anonymous aggregates, and
+                    // defining enums stay `Opaque` here (fail-closed).
                     Some(Some(TypedefTarget::Aggregate(head))) => {
-                        note_opaque!(
-                            note,
-                            crate::indirect_census::OpaqueCause::TypedefDefinesAggregate(
-                                head.clone()
-                            )
-                        );
-                        DeclaredType::Opaque
+                        if let Some(tag) = crate::typedef_aggregate_base::struct_tag_of_head(head) {
+                            DeclaredType::Record(tag.to_owned())
+                        } else {
+                            note_opaque!(
+                                note,
+                                crate::indirect_census::OpaqueCause::TypedefDefinesAggregate(
+                                    head.clone()
+                                )
+                            );
+                            DeclaredType::Opaque
+                        }
                     }
                     Some(None) => {
                         note_opaque!(
@@ -4975,5 +4985,199 @@ mod tests {
     fn an_arrow_on_a_record_value_and_a_dot_on_a_pointer_are_refused() {
         assert!(!admits(R, "int n", "struct r v ;", "v -> a = n"));
         assert!(!admits(R, "struct r * s , int n", "", "s . a = n"));
+    }
+
+    #[test]
+    fn w44_chain_typedef_root_classifies_record_typedefs_and_fails_closed() {
+        let m = model(
+            "struct sub { int n ; } ; \
+             typedef struct item item_t ; \
+             struct item { struct sub * sub ; int k ; } ; \
+             typedef struct def_item { struct sub * sub ; } def_item_t ; \
+             typedef struct both_item both_t ; \
+             typedef struct both_item { struct sub * sub ; } both_t ; \
+             typedef def_item_t alias_t ; \
+             typedef const def_item_t const_alias_t ; \
+             typedef volatile def_item_t vol_alias_t ; \
+             typedef union u_rec u_fwd_t ; \
+             typedef union u_def { int x ; } u_def_t ; \
+             typedef struct { int x ; } anon_t ; \
+             typedef struct inc inc_t ; \
+             typedef struct amb { int x ; } amb_t ; \
+             struct amb { int y ; } ; \
+             typedef struct a_s disagree_t ; \
+             typedef struct b_s { int x ; } disagree_t ; \
+             typedef cyc_b cyc_a ; \
+             typedef cyc_a cyc_b ; \
+             typedef struct item * ptr_t ;",
+        );
+
+        // Positive: forward, defining, forward+defining, chained, and `const`
+        // typedefs of a tagged struct classify to `RecordPointer(tag)`.
+        assert_eq!(
+            m.declared_type(&["item_t"], 1, false),
+            DeclaredType::RecordPointer("item".into())
+        );
+        assert_eq!(
+            m.declared_type(&["const", "item_t"], 1, false),
+            DeclaredType::RecordPointer("item".into())
+        );
+        assert_eq!(
+            m.declared_type(&["def_item_t"], 1, false),
+            DeclaredType::RecordPointer("def_item".into())
+        );
+        assert_eq!(
+            m.declared_type(&["const", "def_item_t"], 1, false),
+            DeclaredType::RecordPointer("def_item".into())
+        );
+        assert_eq!(
+            m.declared_type(&["both_t"], 1, false),
+            DeclaredType::RecordPointer("both_item".into())
+        );
+        assert_eq!(
+            m.declared_type(&["alias_t"], 1, false),
+            DeclaredType::RecordPointer("def_item".into())
+        );
+        assert_eq!(
+            m.declared_type(&["const_alias_t"], 1, false),
+            DeclaredType::RecordPointer("def_item".into())
+        );
+
+        // Fail-closed: union, anonymous struct, volatile, disagreeing, cyclic,
+        // unknown, and pointer typedefs stay `Opaque`.
+        for refused in [
+            "u_fwd_t",
+            "u_def_t",
+            "anon_t",
+            "vol_alias_t",
+            "disagree_t",
+            "cyc_a",
+            "unknown_t",
+            "ptr_t",
+        ] {
+            assert_eq!(
+                m.declared_type(&[refused], 1, false),
+                DeclaredType::Opaque,
+                "expected Opaque for `{refused} *`"
+            );
+        }
+        assert_eq!(
+            m.declared_type(&["volatile", "def_item_t"], 1, false),
+            DeclaredType::Opaque
+        );
+        // Incomplete and ambiguous struct tags never have a complete definition.
+        assert!(!m.record_definition_is_complete("inc"));
+        assert!(!m.record_definition_is_complete("amb"));
+
+        // Verify `indirect_chain_access::parse_chain` directly on typedef roots.
+        let chain_tokens = texts("p - > sub - > n");
+        for (params, expected_ok) in [
+            ("item_t * p", true),
+            ("const item_t * p", true),
+            ("def_item_t * p", true),
+            ("const def_item_t * p", true),
+            ("both_t * p", true),
+            ("alias_t * p", true),
+            ("const_alias_t * p", true),
+            ("u_fwd_t * p", false),
+            ("u_def_t * p", false),
+            ("anon_t * p", false),
+            ("inc_t * p", false),
+            ("amb_t * p", false),
+            ("vol_alias_t * p", false),
+            ("volatile def_item_t * p", false),
+            ("disagree_t * p", false),
+            ("cyc_a * p", false),
+            ("unknown_t * p", false),
+        ] {
+            let fn_types = types(&m, params, "");
+            let parsed =
+                crate::indirect_chain_access::parse_chain(&chain_tokens, 0, &m, &fn_types);
+            assert_eq!(
+                parsed.is_ok(),
+                expected_ok,
+                "unexpected parse_chain result for `{params}`: {parsed:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn w44_chain_typedef_root_end_to_end_verdicts() {
+        if crate::clang_command().is_err() {
+            return;
+        }
+        let contracts = qcore_schemas::contract::ResourceContracts::default();
+        let analyze_status = |source: &str| -> &'static str {
+            let result = crate::legacy_c::analyze_unrestricted_c11(
+                &crate::legacy_c::C11TranslationUnit {
+                    source,
+                    ..Default::default()
+                },
+                "f",
+                &contracts,
+            )
+            .unwrap_or_else(|err| panic!("fixture rejected by Clang: {err:?}\n{source}"));
+            match result {
+                crate::legacy_c::UnrestrictedLegacyResult::Safe(cert) => {
+                    crate::legacy_c::check_legacy_safety_certificate(&cert)
+                        .expect("Safe certificate must recheck");
+                    "Safe"
+                }
+                crate::legacy_c::UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
+                crate::legacy_c::UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
+            }
+        };
+
+        // 1. Forward `typedef struct item item_t;` -> Safe (matches `struct item *p`).
+        let forward_src = "\
+            struct sub { int n; };\n\
+            typedef struct item item_t;\n\
+            struct item { struct sub *sub; };\n\
+            int f(item_t *p) { return p->sub->n; }\n";
+        assert_eq!(analyze_status(forward_src), "Safe");
+
+        // 2. Defining `typedef struct item { ... } item_t;` -> Safe.
+        let defining_src = "\
+            struct sub { int n; };\n\
+            typedef struct item { struct sub *sub; } item_t;\n\
+            int f(item_t *p) { return p->sub->n; }\n";
+        assert_eq!(analyze_status(defining_src), "Safe");
+
+        // 3. Forward + defining `typedef struct item item_t; typedef struct item { ... } item_t;` -> Safe.
+        let forward_and_defining_src = "\
+            struct sub { int n; };\n\
+            typedef struct item item_t;\n\
+            typedef struct item { struct sub *sub; } item_t;\n\
+            int f(item_t *p) { return p->sub->n; }\n";
+        assert_eq!(analyze_status(forward_and_defining_src), "Safe");
+
+        // 4. `const item_t *p` -> Safe.
+        let const_src = "\
+            struct sub { int n; };\n\
+            typedef struct item { struct sub *sub; } item_t;\n\
+            int f(const item_t *p) { return p->sub->n; }\n";
+        assert_eq!(analyze_status(const_src), "Safe");
+
+        // 5. Chained typedef `typedef item_t alias_t;` -> Safe.
+        let chained_src = "\
+            struct sub { int n; };\n\
+            typedef struct item { struct sub *sub; } item_t;\n\
+            typedef item_t alias_t;\n\
+            int f(alias_t *p) { return p->sub->n; }\n";
+        assert_eq!(analyze_status(chained_src), "Safe");
+
+        // 6. Negative control: volatile typedef -> Unknown (fail-closed).
+        let volatile_src = "\
+            struct sub { int n; };\n\
+            typedef struct item { struct sub *sub; } item_t;\n\
+            void f(volatile item_t *p) { p->sub->n = 1; }\n";
+        assert_eq!(analyze_status(volatile_src), "Unknown");
+
+        // 7. Negative control: pointer-valued store through union typedef -> Unknown (fail-closed).
+        let union_store_src = "\
+            struct sub { int n; };\n\
+            typedef union u_item { struct sub *sub; int tag; } u_item_t;\n\
+            void f(u_item_t *p, struct sub *s) { p->sub = s; }\n";
+        assert_eq!(analyze_status(union_store_src), "Unknown");
     }
 }

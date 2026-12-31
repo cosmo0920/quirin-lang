@@ -238,7 +238,11 @@ impl AliasBases {
                 record_complete: tag.is_some(),
                 exact_spelling: true,
                 unique: unique.contains(name),
-                shared_opaque: types.declared_type(name) == Some(&DeclaredType::Opaque),
+                shared_opaque: match (types.declared_type(name), tag) {
+                    (Some(DeclaredType::Opaque), _) => true,
+                    (Some(DeclaredType::RecordPointer(declared_tag)), Some(t)) => declared_tag == t,
+                    _ => false,
+                },
                 // Decided per actual in [`Self::tag_for_member`].
                 pointer_member: true,
             };
