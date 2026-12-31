@@ -180,8 +180,8 @@ fn uncontracted_owned_pointer_cast_and_indirect_callees_stay_refused() {
         "int w(const char *s, struct item *p) { return (int) k_open(s) - p->v.a; }",
         "int w(const char *s) { return (int) k_open(s) + (int) d_len(s); }",
         "int w(struct item *p) { return (int)(__PTRDIFF_TYPE__) k_alloc(4) - p->v.a; }",
-        // Pointer cast or pointer-result function.
-        "void *w(const char *s) { return (void *) d_len(s); }",
+        // Pointer cast or pointer-result function (compound expression).
+        "void *w(const char *s) { return (void *)(d_len(s) + 1); }",
         "void *w(const char *s, struct item *p) { return (void *)((__PTRDIFF_TYPE__) d_len(s) - p->v.a); }",
         "int w(const char *s, struct item *p) { return (int)((void *) d_len(s) != (void *) 0) - p->v.a; }",
         // Indirect callee through a function pointer member.

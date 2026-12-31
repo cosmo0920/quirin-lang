@@ -446,7 +446,8 @@ impl StatementIndex {
             let callee = direct_callee(call)?.to_owned();
             // Every call whose result is consumed by an outer call or scalar
             // expression must have a scalar C return type.
-            if !(bare_call && std::ptr::eq(call, node)) && (is_pointer(call) || !reader.scalar(call))
+            if !(bare_call && std::ptr::eq(call, node))
+                && (is_pointer(call) || !reader.scalar(call))
             {
                 return None;
             }

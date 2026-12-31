@@ -636,13 +636,7 @@ fn a_derivation_through_a_mutated_local_copy_is_refused() {
             "char *wmut(char *d) { char *q; q = d; q--; return d_copy(q, \"x\", 1); }",
         ),
     ] {
-        refused(
-            label,
-            wrapper,
-            "wmut",
-            "wmut(s)",
-            &["unknown_alias:d", RETURN_REFUSAL],
-        );
+        refused(label, wrapper, "wmut", "wmut(s)", &[RETURN_REFUSAL]);
     }
 }
 

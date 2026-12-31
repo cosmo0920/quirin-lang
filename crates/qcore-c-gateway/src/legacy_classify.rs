@@ -839,6 +839,7 @@ impl Parser<'_> {
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS** & **W43-COLLECTION-LOOP-SHAPES**:
     /// validate the bound premises for a counted `for` or `while` loop (`index`
     /// and `bound`), returning `(bound_name, member_bound)` for body checking.
+    #[allow(clippy::type_complexity)]
     fn counted_bound_premises<'a>(
         &self,
         index: &str,

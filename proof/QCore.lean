@@ -573,6 +573,7 @@ import QCore.ParenthesisedCallee
 import QCore.ParenthesisedMemberOperand
 import QCore.ParenthesisedWriteReaders
 import QCore.PassCorrelatedLoop
+import QCore.PinMismatchRowReason
 import QCore.PinnedConfigurationSelection
 import QCore.PipeDesugaring
 import QCore.PlatformSymbolAlias
@@ -693,6 +694,7 @@ import QCore.ReturnCallActuals
 import QCore.ReturnCallCustody
 import QCore.ReturnCastView
 import QCore.ReturnCodeHandOff
+import QCore.ReturnCompoundCall
 import QCore.ReturnCorrectness
 import QCore.ReturnCorrelatedWrite
 import QCore.ReturnCorrelatedWriteBodyCheck
@@ -759,6 +761,7 @@ import QCore.SchedulerLifetime
 import QCore.ScopedTasks
 import QCore.SettledLeakJoined
 import QCore.SettledLeakLeafless
+import QCore.ShiftMeasure
 import QCore.ShortCircuit
 import QCore.SiblingBorrowedCalls
 import QCore.SimdVectorValue
@@ -857,6 +860,7 @@ import QCore.ThreadSyncRoleBinding
 import QCore.TimeoutTeardown
 import QCore.TokenRouteIfChain
 import QCore.TokenStepAdjacency
+import QCore.TopLevelAssignmentScan
 import QCore.TrackedSelfInit
 import QCore.TrackedSelfInitDisjointFrame
 import QCore.Transferability

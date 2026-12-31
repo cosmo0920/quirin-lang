@@ -5748,8 +5748,7 @@ fn formal_copy_returned_locals(
                         .push(source.as_str());
                 }
             }
-            LegacyInstruction::EscapeIfOwned { source }
-            | LegacyInstruction::Escape { source } => {
+            LegacyInstruction::EscapeIfOwned { source } | LegacyInstruction::Escape { source } => {
                 worklist.push(source.as_str());
             }
             _ => {}
@@ -7912,27 +7911,33 @@ impl Parser<'_> {
     #[inline(never)]
     fn finish_while(&self, head: WhileHead, mut body: Vec<Statement>) -> Statement {
         let body_end = self.cursor;
-        let counted = (self.element_lowerings > head.lowered_before
+        let eligible = self.element_lowerings > head.lowered_before
             && head.condition_call.is_none()
-            && head.null_condition.is_none()
-            && head.condition_plan.is_none())
-        .then(|| {
-            let body_tokens = &self.tokens[head.body_start..body_end];
-            if (head.condition_supported || head.condition_access.is_some())
-                && let Some((index, bound)) = self.counted_while_loop(
-                    &head.condition,
-                    head.condition_supported,
-                    head.condition_access.is_some(),
-                    body_tokens,
-                    &mut body,
-                )
-            {
-                return Some(WhileLoopKind::Counted { index, bound });
-            }
-            self.decrement_while_loop(&head.condition, body_tokens)
-                .map(|index| WhileLoopKind::Decrement { index })
-        })
-        .flatten();
+            && head.null_condition.is_none();
+        let counted = eligible
+            .then(|| {
+                let body_tokens = &self.tokens[head.body_start..body_end];
+                if head.condition_plan.is_none()
+                    && (head.condition_supported || head.condition_access.is_some())
+                    && let Some((index, bound)) = self.counted_while_loop(
+                        &head.condition,
+                        head.condition_supported,
+                        head.condition_access.is_some(),
+                        body_tokens,
+                        &mut body,
+                    )
+                {
+                    return Some(WhileLoopKind::Counted { index, bound });
+                }
+                self.decrement_while_loop(&head.condition, body_tokens)
+                    .map(|index| WhileLoopKind::Decrement { index })
+            })
+            .flatten();
+        let condition_plan = if matches!(counted, Some(WhileLoopKind::Decrement { .. })) {
+            None
+        } else {
+            head.condition_plan
+        };
         Statement::While {
             line: head.line,
             counted,
@@ -7941,7 +7946,7 @@ impl Parser<'_> {
             condition_call: head.condition_call,
             condition_access: head.condition_access,
             null_condition: head.null_condition,
-            condition_plan: head.condition_plan,
+            condition_plan,
             body,
         }
     }

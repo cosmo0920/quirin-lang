@@ -583,6 +583,34 @@ impl Ranges {
         self.normalize(facts);
     }
 
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: at entry to a decrementing sweep
+    /// `while (i-- > 0)` where `i == upper`, insert the empty released segment
+    /// `[i, upper)` at `i` (if not already present) so the entry state matches
+    /// the back-edge fixpoint `[0, i) Live, [i, upper) Released`.
+    pub fn insert_empty_released_at_var(&mut self, name: &str, upper: &Term) {
+        let target = Term::var(name);
+        let Some(pos) = self.points.iter().position(|point| point == &target) else {
+            return;
+        };
+        if self.points.get(pos + 1) == Some(upper) {
+            return;
+        }
+        if pos + 1 == self.points.len() {
+            self.slots.push(Slot::Released {
+                sites: BTreeSet::new(),
+            });
+            self.points.push(upper.clone());
+        } else {
+            self.slots.insert(
+                pos,
+                Slot::Released {
+                    sites: BTreeSet::new(),
+                },
+            );
+            self.points.insert(pos + 1, upper.clone());
+        }
+    }
+
     /// Card **W43-COLLECTION-LOOP-SHAPES**: on the first iteration of a
     /// decrementing sweep `while (i-- > 0)` where `i_old == upper` held at
     /// entry (so `i_new + 1 == upper` now), insert the empty released segment
@@ -595,6 +623,9 @@ impl Ranges {
         let Some(pos) = self.points.iter().position(|point| point == &target) else {
             return;
         };
+        if self.points.get(pos + 1) == Some(upper) {
+            return;
+        }
         if pos + 1 == self.points.len() {
             self.slots.push(Slot::Released {
                 sites: BTreeSet::new(),
@@ -990,7 +1021,10 @@ pub fn counted_while_condition(condition: &[&str]) -> Option<(String, BoundSpell
 /// Card **W43-COLLECTION-LOOP-SHAPES**: strip the outer `{ ... }` and trailing
 /// `index++;` or `++index;` from a counted `while` loop's raw body tokens,
 /// returning the body prefix before the increment.
-pub fn strip_trailing_while_increment<'a>(body: &'a [&'a str], index: &str) -> Option<&'a [&'a str]> {
+pub fn strip_trailing_while_increment<'a>(
+    body: &'a [&'a str],
+    index: &str,
+) -> Option<&'a [&'a str]> {
     let inner = match body {
         ["{", middle @ .., "}"] => middle,
         _ => return None,
@@ -1036,7 +1070,10 @@ pub enum BoundSpelling {
     Literal(u64),
     /// Card **W43-COLLECTION-LOOP-SHAPES**: an immutable record-pointer member
     /// bound `base->field`.
-    Member { base: String, field: String },
+    Member {
+        base: String,
+        field: String,
+    },
 }
 
 impl BoundSpelling {
@@ -1203,8 +1240,10 @@ pub fn body_keeps_exit_equation_with_options(
                 }
                 // Passing `base` to a call (not dereferencing a field of it)
                 // could mutate `base->field` through the callee.
-                let dereferenced =
-                    matches!((body.get(at + 1), body.get(at + 2)), (Some(&"-"), Some(&">")));
+                let dereferenced = matches!(
+                    (body.get(at + 1), body.get(at + 2)),
+                    (Some(&"-"), Some(&">"))
+                );
                 if !dereferenced {
                     let prev = at.checked_sub(1).map(|p| body[p]);
                     let next = body.get(at + 1).copied();
@@ -1653,7 +1692,9 @@ mod tests {
         assert_eq!(decrement_while_condition(&["i", ">", "0"]), None);
         assert_eq!(
             strip_trailing_while_increment(
-                &["{", "x_free", "(", "v", "[", "i", "]", ")", ";", "i", "+", "+", ";", "}"],
+                &[
+                    "{", "x_free", "(", "v", "[", "i", "]", ")", ";", "i", "+", "+", ";", "}"
+                ],
                 "i"
             ),
             Some(&["x_free", "(", "v", "[", "i", "]", ")", ";"][..])

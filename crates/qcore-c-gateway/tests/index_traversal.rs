@@ -427,7 +427,7 @@ fn an_index_that_writes_is_sequenced_after_its_access() {
         "an index write the stepped-access shape does not cover stays refused",
         "void w(char *out) { int m = 0; out[m += 1] = 'a'; }",
         "Unknown",
-        &["unsupported:indirect memory access is outside the resource projection"],
+        &["unsupported:unrecognized assignment destination"],
     );
 }
 

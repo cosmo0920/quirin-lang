@@ -291,51 +291,75 @@ pub type ShiftDecideVector = ([bool; 11], &'static str);
 /// `QCore.ShiftMeasure.shiftDecideVectors`.
 pub const SHIFT_DECIDE_VECTORS: &[ShiftDecideVector] = &[
     (
-        [true, true, true, true, false, false, false, false, false, true, true],
+        [
+            true, true, true, true, false, false, false, false, false, true, true,
+        ],
         "admitted",
     ),
     (
-        [false, true, true, true, false, false, false, false, false, true, true],
+        [
+            false, true, true, true, false, false, false, false, false, true, true,
+        ],
         "not-shift-loop",
     ),
     (
-        [true, false, true, true, false, false, false, false, false, true, true],
+        [
+            true, false, true, true, false, false, false, false, false, true, true,
+        ],
         "not-shift-loop",
     ),
     (
-        [true, true, false, true, false, false, false, false, false, true, true],
+        [
+            true, true, false, true, false, false, false, false, false, true, true,
+        ],
         "not-shift-loop",
     ),
     (
-        [true, true, true, false, false, false, false, false, false, true, true],
+        [
+            true, true, true, false, false, false, false, false, false, true, true,
+        ],
         "counter-not-local-integer",
     ),
     (
-        [true, true, true, true, true, false, false, false, false, true, true],
+        [
+            true, true, true, true, true, false, false, false, false, true, true,
+        ],
         "counter-address-taken",
     ),
     (
-        [true, true, true, true, false, true, false, false, false, true, true],
+        [
+            true, true, true, true, false, true, false, false, false, true, true,
+        ],
         "opaque-control",
     ),
     (
-        [true, true, true, true, false, false, true, false, false, true, true],
+        [
+            true, true, true, true, false, false, true, false, false, true, true,
+        ],
         "label-in-loop",
     ),
     (
-        [true, true, true, true, false, false, false, true, false, true, true],
+        [
+            true, true, true, true, false, false, false, true, false, true, true,
+        ],
         "counter-written-in-loop",
     ),
     (
-        [true, true, true, true, false, false, false, false, true, true, true],
+        [
+            true, true, true, true, false, false, false, false, true, true, true,
+        ],
         "continue-before-shift",
     ),
     (
-        [true, true, true, true, false, false, false, false, false, false, true],
+        [
+            true, true, true, true, false, false, false, false, false, false, true,
+        ],
         "shift-amount-out-of-range",
     ),
     (
-        [true, true, true, true, false, false, false, false, false, true, false],
+        [
+            true, true, true, true, false, false, false, false, false, true, false,
+        ],
         "missing-non-negative-precondition",
     ),
 ];
@@ -1556,10 +1580,11 @@ impl Context<'_> {
             .shift_condition_vars(condition)
             .into_iter()
             .find_map(|var_id| {
-                self.find_unconditional_shift(body, &var_id)
-                    .map(|(shift_node, shift_amount, continue_before_shift)| {
+                self.find_unconditional_shift(body, &var_id).map(
+                    |(shift_node, shift_amount, continue_before_shift)| {
                         (var_id, shift_node, shift_amount, continue_before_shift)
-                    })
+                    },
+                )
             });
         let Some((var_id, shift_node, shift_amount, continue_before_shift)) = candidate else {
             return Err((Refusal::NoCounter, "a `while` loop has no counter".into()));
@@ -1613,7 +1638,9 @@ impl Context<'_> {
                     format!("the right-shift amount on `{name}` is not a constant in 1..width")
                 }
                 ShiftRefusal::MissingNonNegativePrecondition => {
-                    format!("signed shift counter `{name}` has no checked `{name} >= 0` precondition")
+                    format!(
+                        "signed shift counter `{name}` has no checked `{name} >= 0` precondition"
+                    )
                 }
             };
             return Err((refusal.to_loop_refusal(), detail));
@@ -2141,7 +2168,9 @@ fn always_returns(node: &Value) -> bool {
             let stmts = children(node);
             stmts.iter().all(|s| !may_jump_out(s)) && stmts.last().is_some_and(always_returns)
         }
-        "IfStmt" if node["hasElse"] == true && node["hasVar"] != true && node["hasInit"] != true => {
+        "IfStmt"
+            if node["hasElse"] == true && node["hasVar"] != true && node["hasInit"] != true =>
+        {
             let parts = children(node);
             parts.len() == 3 && always_returns(&parts[1]) && always_returns(&parts[2])
         }

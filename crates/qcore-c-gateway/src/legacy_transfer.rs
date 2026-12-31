@@ -3967,6 +3967,14 @@ pub(super) fn refine_collection_edge(
                     state.pointers.remove(index);
                 }
             } else {
+                // On the exit edge `index <= 0`: if `index == bound` still
+                // holds (zero iterations ran), then `bound` is zero when
+                // clamped, matching `CountedLoopHeader`'s exit-edge rule.
+                if let Some(bound) = state.index_eq.get(index)
+                    && let Some(name) = bound.name()
+                {
+                    state.clamped_zero.insert(name.to_owned());
+                }
                 let owners = state.collections.keys().copied().collect::<Vec<_>>();
                 for owner in owners {
                     if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
@@ -3990,7 +3998,9 @@ pub(super) fn refine_collection_edge(
                 state.index_zero.remove(index);
                 state.counted_entry_zero.remove(index);
                 state.index_eq.remove(index);
-                state.index_eq.retain(|_, v| v.name() != Some(index.as_str()));
+                state
+                    .index_eq
+                    .retain(|_, v| v.name() != Some(index.as_str()));
                 for bounds in state.index_bounds.values_mut() {
                     bounds.retain(|bound| bound.name() != Some(index.as_str()));
                 }
@@ -5205,7 +5215,7 @@ pub(super) fn transfer_dispatch(
                     }
                 }
                 Some(snapshot) => {
-                    if let Some(target) = state.index_eq.get(index).cloned() {
+                    let upper = if let Some(target) = state.index_eq.get(index).cloned() {
                         if let crate::indexed_collection::Term::Var {
                             name: target_name,
                             offset: 0,
@@ -5228,11 +5238,24 @@ pub(super) fn transfer_dispatch(
                                 }
                             }
                         }
+                        target
                     } else {
-                        state.index_eq.insert(
-                            index.clone(),
-                            crate::indexed_collection::Term::var(snapshot),
-                        );
+                        let snap = crate::indexed_collection::Term::var(snapshot);
+                        state.index_eq.insert(index.clone(), snap.clone());
+                        snap
+                    };
+                    let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                    for owner in owners {
+                        if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
+                            state.collections.get(&owner).cloned()
+                            && ranges.mentions(index)
+                        {
+                            ranges.insert_empty_released_at_var(index, &upper);
+                            state.collections.insert(
+                                owner,
+                                crate::indexed_collection::Collection::Known(ranges),
+                            );
+                        }
                     }
                 }
             }
@@ -5683,9 +5706,7 @@ pub(super) fn forget_written_bounds(instruction: &LegacyInstruction, state: &mut
         .retain(|name| !writes_scalar(instruction, name));
     state.index_eq.retain(|name, bound| {
         !writes_scalar(instruction, name)
-            && bound
-                .name()
-                .is_none_or(|b| !writes_scalar(instruction, b))
+            && bound.name().is_none_or(|b| !writes_scalar(instruction, b))
     });
     for bounds in state.index_bounds.values_mut() {
         bounds.retain(|bound| {
