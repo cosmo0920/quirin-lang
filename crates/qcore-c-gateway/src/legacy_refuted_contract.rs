@@ -183,6 +183,29 @@ pub(crate) fn refutations_against(
     found
 }
 
+/// Like [`refutations_against`], also checking the third §C06.4 refutation arm
+/// (card **W45-CONTAINER-CLAUSE-BODY-CHECK**): declared container clauses
+/// (`resource_published` / `resource_unpublished`, §C04.8) refuted by `tokens`.
+pub(crate) fn refutations_in_unit(
+    summary: &LegacyFunctionSummary,
+    contracts: &ResourceContracts,
+    compared: Option<&ResourceFunctionContract>,
+    tokens: &[Token],
+) -> Vec<BodyRefutation> {
+    if contracts.contract(&summary.function).is_none() {
+        return Vec::new();
+    }
+    let mut found = refutations_against(summary, contracts, compared);
+    found.extend(crate::container_body_check::refuted_own_clauses(
+        tokens,
+        &summary.function,
+        contracts,
+    ));
+    found.sort();
+    found.dedup();
+    found
+}
+
 /// The token range of `function`'s own body, if the unit defines one.
 fn own_body_range(tokens: &[Token], function: &str) -> Option<(usize, usize)> {
     let (open, _) = find_function_body(tokens, function)?;
@@ -224,9 +247,10 @@ pub(crate) fn hold_call_sites(tokens: &[Token], held: &BTreeSet<String>) -> Opti
 }
 
 /// The declared functions of `scope` whose own bodies refute a counted-user
-/// clause over the settled stream and environment: the unit's own half of
-/// the table. Only declarations present in `declared` qualify; same-TU W4
-/// inferred summaries in `environment` are not declarations (§C06.4).
+/// clause or a container clause (card **W45-CONTAINER-CLAUSE-BODY-CHECK**)
+/// over the settled stream and environment: the unit's own half of the table.
+/// Only declarations present in `declared` qualify; same-TU W4 inferred
+/// summaries in `environment` are not declarations (§C06.4).
 fn local_refutations(
     tokens: &[Token],
     scope: &[String],
@@ -238,7 +262,11 @@ fn local_refutations(
         .filter(|name| {
             declared.functions().contains_key(*name) && environment.contract(name).is_some()
         })
-        .filter(|name| !counted_users::refuted_own_clauses(tokens, name, environment).is_empty())
+        .filter(|name| {
+            !counted_users::refuted_own_clauses(tokens, name, environment).is_empty()
+                || !crate::container_body_check::refuted_own_clauses(tokens, name, environment)
+                    .is_empty()
+        })
         .cloned()
         .collect()
 }

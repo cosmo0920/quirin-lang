@@ -47,6 +47,10 @@ pub enum RefutationKind {
     /// `mode-result-contradiction`, or `mode-refinement-contradiction`). A
     /// nullability-only refinement is not a refutation.
     CustodyDuty,
+    /// A declared container clause (`resource_published` or
+    /// `resource_unpublished`, §C04.8) is refuted on a reachable normal exit
+    /// path of its defining body (card W45-CONTAINER-CLAUSE-BODY-CHECK).
+    ContainerClause,
 }
 
 impl RefutationKind {
@@ -56,6 +60,7 @@ impl RefutationKind {
         match self {
             Self::CountedUserClause => "counted_user_clause",
             Self::CustodyDuty => "custody_duty",
+            Self::ContainerClause => "container_clause",
         }
     }
 }

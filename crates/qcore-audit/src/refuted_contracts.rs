@@ -75,7 +75,7 @@ use serde_json::{Value, json};
 use crate::report::AuditReport;
 
 /// What the section means, carried in the section itself.
-pub const MEANING: &str = "declared contracts of functions whose bodies this run analysed, checked against those bodies (contract spec C06.4): a declaration is refuted when a counted-user clause of the function's own row is refuted, or the validated summary of the body is withdrawn by the mode gate for a custody duty contradiction or non-nullability mode refinement (a nullability-only refinement is not a refutation); a refuted declaration stays in force for its own body, whose row keeps the refutation, and every other call site is held with reason code `contract-refuted-by-body`, which is Unknown, never Pending or Safe; the table is the union of every unit's refutations from a first pass under the loaded contracts, and a second pass applies it to every unit when it is not empty; `held_functions` counts analysed functions with at least one recorded held call, `held_call_sites` the held-call refusals recorded, a lower bound on textual call sites";
+pub const MEANING: &str = "declared contracts of functions whose bodies this run analysed, checked against those bodies (contract spec C06.4): a declaration is refuted when a counted-user clause of the function's own row is refuted, the validated summary of the body is withdrawn by the mode gate for a custody duty contradiction or non-nullability mode refinement (a nullability-only refinement is not a refutation), or a declared container clause (`resource_published`/`resource_unpublished`, C04.8) is refuted on a reachable normal exit path of its defining body; a refuted declaration stays in force for its own body, whose row keeps the refutation, and every other call site is held with reason code `contract-refuted-by-body`, which is Unknown, never Pending or Safe; the table is the union of every unit's refutations from a first pass under the loaded contracts, and a second pass applies it to every unit when it is not empty; `held_functions` counts analysed functions with at least one recorded held call, `held_call_sites` the held-call refusals recorded, a lower bound on textual call sites";
 
 /// The refutation table of a finished report: the union of every function
 /// row's `contract_refutations`, keyed by the function and named by its unit.
@@ -99,6 +99,7 @@ fn absorb_refutation_list(table: &mut RefutationTable, file: &str, name: &str, l
     for refutation in list.as_array().into_iter().flatten() {
         let kind = match refutation["kind"].as_str() {
             Some("custody_duty") => RefutationKind::CustodyDuty,
+            Some("container_clause") => RefutationKind::ContainerClause,
             _ => RefutationKind::CountedUserClause,
         };
         insert_refutation(
@@ -811,5 +812,51 @@ mod tests {
         assert_eq!(empty_section["refuted_declarations"], 0);
         assert!(empty_section.get("held_refuted_declarations").is_none());
         assert!(empty_section.get("held_refutations_sha256").is_none());
+    }
+
+    #[test]
+    fn container_clause_refutation_folds_into_table_and_withdraws_in_phase_two() {
+        let def_unit = json!({
+            "library": "l",
+            "file": "list_def.c",
+            "functions": [{
+                "function": "bad_list_add",
+                "status": "Safe",
+                "diagnostics": [],
+                "contract_refutations": [{
+                    "kind": "container_clause",
+                    "clause": "resource_published(#0, #1)",
+                    "line": 4,
+                    "origin": "list_def.c:4",
+                    "reason": "reachable normal exit path of `bad_list_add` does not link the entry into the declared container",
+                }],
+            }],
+        });
+        let found = table(&[def_unit.clone()]);
+        assert!(found.contains_key("bad_list_add"));
+        assert_eq!(found["bad_list_add"].len(), 1);
+        assert_eq!(
+            found["bad_list_add"][0].kind,
+            RefutationKind::ContainerClause
+        );
+
+        let mut seen = Vec::new();
+        let outcome = run_two_phases(
+            |applied: &RefutationTable| {
+                seen.push(applied.len());
+                (vec![def_unit.clone()], None::<String>)
+            },
+            table,
+        )
+        .expect("settled");
+        assert_eq!(seen, vec![0, 1]);
+        assert!(outcome.applied.contains_key("bad_list_add"));
+
+        let mut tally = RowTally::default();
+        tally.absorb(&def_unit);
+        let section = tally.section(&outcome.applied);
+        assert_eq!(section["phases"], 2);
+        assert_eq!(section["refuted_declarations"], 1);
+        assert_eq!(section["reason_code"], CONTRACT_REFUTED_BY_BODY);
     }
 }

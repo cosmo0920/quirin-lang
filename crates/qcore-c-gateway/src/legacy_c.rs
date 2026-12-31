@@ -4561,10 +4561,11 @@ fn analyze_translation_unit_under_holds_scoped(
                 // summaries inserted into `derivation.environment()` are not
                 // declarations (contract spec §C06.4).
                 summary.refutations = if input.functions().contains_key(&name) {
-                    refuted_contract::refutations_against(
+                    refuted_contract::refutations_in_unit(
                         &summary,
                         derivation.environment(),
                         agreement.refined(&name),
+                        &tokens,
                     )
                 } else {
                     Vec::new()

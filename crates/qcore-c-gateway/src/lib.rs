@@ -80,6 +80,9 @@ pub mod c_numeric;
 pub mod c_numeric_obligations;
 mod clang;
 mod clang_ast_input;
+// Card W45-CONTAINER-CLAUSE-BODY-CHECK: per-path body check for declared
+// container clauses (`resource_published` / `resource_unpublished`, §C04.8).
+pub mod container_body_check;
 // Card VERDICT-CONTRACT-DEPENDENCIES (rules 13f-13h): the declarations each
 // row's derivation consulted, and the unit's body evidence; evidence only.
 pub mod contract_dependencies;
