@@ -61,7 +61,6 @@ fn a_read_over_untracked_and_scalar_names_is_admitted() {
         "p - > type & 0xFF",
         "( p - > type & 0xFF ) = = ( 1 < < 5 )",
         "p - > a . b",
-        "p - > l1 - > l2 - > len > 0",
         "p ? p - > code : 0",
         "p & & p - > fatal ? 1 : 0",
         "* p = = __qcore_literal__ | | * p = = __qcore_literal__",
@@ -80,10 +79,10 @@ fn a_read_over_untracked_and_scalar_names_is_admitted() {
 #[test]
 fn a_directly_dereferenced_untracked_root_is_a_base() {
     let bases = |expression: &str| read(expression).map(|read| read.bases);
-    assert_eq!(
-        bases("p - > l1 - > l2 - > len > 0"),
-        Some(vec!["p".to_owned()])
-    );
+    assert_eq!(bases("p - > len > 0"), Some(vec!["p".to_owned()]));
+    // Card RECORD-VALUE-NULL-MEMBER-DEREF: family S has no obligation for the
+    // intermediate links, so it declines and the typed chain route decides.
+    assert_eq!(bases("p - > l1 - > l2 - > len > 0"), None);
     assert_eq!(bases("p ? p - > code : 0"), Some(vec!["p".to_owned()]));
     assert_eq!(bases("* p = = 1"), Some(vec!["p".to_owned()]));
     assert_eq!(bases("zeros [ n ]"), Some(vec!["zeros".to_owned()]));

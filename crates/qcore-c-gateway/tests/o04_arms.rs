@@ -578,22 +578,69 @@ fn chain_probe() -> String {
     )
 }
 
+/// The types and callees the upstream declarations name without defining, so
+/// that Clang accepts them verbatim. No record a chain crosses is defined here.
+const UPSTREAM_SUPPORT: &str = "\
+typedef __SIZE_TYPE__ size_t; typedef __INT64_TYPE__ time_t; \
+typedef unsigned short uint16_t; typedef unsigned char uint8_t; \
+typedef int flb_pipefd_t; typedef char *flb_sds_t; \
+typedef int pthread_t; typedef int pthread_mutex_t; typedef int pthread_cond_t; \
+struct mk_list { struct mk_list *prev; struct mk_list *next; }; \
+struct cfl_list { struct cfl_list *prev; struct cfl_list *next; }; \
+struct mk_event { int fd; }; struct flb_net_host { int port; }; \
+struct flb_net_setup { int timeout; }; struct flb_test_in_formatter { int unused; }; \
+struct cio_ctx; struct cio_stream; struct cio_chunk; struct flb_router; \
+struct cio_chunk *cio_chunk_open(struct cio_ctx *ctx, struct cio_stream *st, const char *name, int flags, size_t size, int *err); \
+void cio_chunk_close(struct cio_chunk *ch, int delete); \
+void cio_log_error(void *ctx, const char *message); \
+size_t flb_routes_mask_get_size(struct flb_router *router);";
+
+/// `probe` read through Clang. Card RECORD-VALUE-NULL-MEMBER-DEREF made the
+/// token reader decline every chain with an intermediate link, so the typed
+/// chain route, which checks each link, is the one that admits these.
+fn clang_probe(source: &str, contracts: &str) -> LegacyFunctionSummary {
+    let source = format!("{UPSTREAM_SUPPORT}\n{source}");
+    let result = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
+        "probe",
+        &load("o04_arms_path.qcore", contracts),
+    )
+    .unwrap_or_else(|error| panic!("the upstream declarations are rejected: {error:?}"));
+    match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => {
+            check_legacy_safety_certificate(certificate).expect("certificate rechecks");
+            function(&certificate.summary, "probe").clone()
+        }
+        other => function(program(other), "probe").clone(),
+    }
+}
+
 /// The premise the reduced prelude rests on for the *chains*, checked against
 /// the FULL upstream declarations of every link rather than the reduced ones.
 #[test]
 fn the_upstream_link_declarations_admit_both_chains() {
+    // Without Clang's types the chain is refused, never admitted.
     let summary = analyze_legacy_c_translation_unit(
         &chain_probe(),
         "probe",
         &load("o04_arms_path.qcore", &arms_contracts()),
     )
     .expect("the upstream declarations tokenize");
-    let probe = function(&summary, "probe");
+    let lexical = function(&summary, "probe");
+    assert!(unsupported(lexical).contains(&INDIRECT));
+    assert_eq!(lexical.status, AnalysisStatus::Unknown);
+    if !clang_available() {
+        return;
+    }
+    let probe = clang_probe(&chain_probe(), &arms_contracts());
     assert!(
-        !unsupported(probe).contains(&INDIRECT),
+        !unsupported(&probe).contains(&INDIRECT),
         "the upstream declarations must admit `storage->stream->name` and \
          `in->config->router`; diagnostics were {:?}",
-        unsupported(probe)
+        unsupported(&probe)
     );
     assert_eq!(
         probe.status,
@@ -637,6 +684,9 @@ fn the_upstream_link_declarations_admit_both_chains() {
 ///    declaration C contradicts buys nothing, T5 or no T5.
 #[test]
 fn the_declaration_decides_the_same_chain_in_a_variadic_tail() {
+    if !clang_available() {
+        return;
+    }
     // The callee's own C declaration is present, so direction (3) can measure
     // the ABI comparison rather than fall into `LOADER-ABI-UNDECLARED`: a name
     // the unit never declares is not compared, and its contract applies
@@ -651,15 +701,7 @@ fn the_declaration_decides_the_same_chain_in_a_variadic_tail() {
             "void flb_error(const char *format, ...);\n\
              struct cio_chunk *probe(struct flb_input_instance *in, int flags)",
         );
-    let measure = |contracts: &str| {
-        let summary = analyze_legacy_c_translation_unit(
-            &probe,
-            "probe",
-            &load("o04_arms_path.qcore", contracts),
-        )
-        .expect("the upstream declarations tokenize");
-        function(&summary, "probe").clone()
-    };
+    let measure = |contracts: &str| clang_probe(&probe, contracts);
 
     // (1) The faithful declaration: one parameter plus a declared data tail.
     let admitted = measure(&arms_contracts());
@@ -932,17 +974,15 @@ fn the_routes_mask_arm_records_its_named_residual() {
 /// asserted `Safe` first, so nothing here can pass by vacuity.
 #[test]
 fn substituting_a_chain_link_withdraws_the_chain_admission() {
+    if !clang_available() {
+        return;
+    }
     let baseline = chain_probe();
-    let contracts = load("o04_arms_path.qcore", &arms_contracts());
+    let contracts = arms_contracts();
     // Non-vacuity: the unmutated probe is admitted, so each substitution below
     // measures a withdrawal rather than an already-refused shape.
     assert_eq!(
-        function(
-            &analyze_legacy_c_translation_unit(&baseline, "probe", &contracts)
-                .expect("the probe tokenizes"),
-            "probe"
-        )
-        .status,
+        clang_probe(&baseline, &contracts).status,
         AnalysisStatus::Safe,
         "the baseline probe must be admitted"
     );
@@ -953,9 +993,9 @@ fn substituting_a_chain_link_withdraws_the_chain_admission() {
     // certificate substitutions above.
     let cases: [(&str, &str, &str); 4] = [
         (
-            "the intermediate link's record gains an unreadable member",
-            "struct cio_stream {",
-            "struct cio_stream {\n    void (*hook[1])(int);",
+            "the intermediate link's pointee becomes volatile",
+            "    struct cio_stream *stream;",
+            "    volatile struct cio_stream *stream;",
         ),
         (
             "the intermediate member becomes _Atomic",
@@ -979,16 +1019,27 @@ fn substituting_a_chain_link_withdraws_the_chain_admission() {
             "{label}: anchor `{from}` not found"
         );
         let mutated = baseline.replacen(from, to, 1);
-        let summary = analyze_legacy_c_translation_unit(&mutated, "probe", &contracts)
-            .expect("the mutated probe tokenizes");
-        let probe = function(&summary, "probe");
+        let probe = clang_probe(&mutated, &contracts);
         assert!(
-            unsupported(probe).contains(&INDIRECT),
+            unsupported(&probe).contains(&INDIRECT),
             "{label}: the chain admission must be withdrawn, diagnostics were {:?}",
-            unsupported(probe)
+            unsupported(&probe)
         );
         assert_eq!(probe.status, AnalysisStatus::Unknown, "{label}");
     }
+    // An unrelated function-pointer array member stopped only the token
+    // reader; Clang lays the record out, so the chain's own links are the same
+    // and the admission stands.
+    let hooked = baseline.replacen(
+        "struct cio_stream {",
+        "struct cio_stream {\n    void (*hook[1])(int);",
+        1,
+    );
+    assert_ne!(hooked, baseline);
+    assert_eq!(
+        clang_probe(&hooked, &contracts).status,
+        AnalysisStatus::Safe
+    );
 }
 
 /// Weakening the declared premise at the chain's own position withdraws the
@@ -1006,6 +1057,9 @@ fn substituting_a_chain_link_withdraws_the_chain_admission() {
 /// `Safe` so the withdrawal cannot pass by vacuity.
 #[test]
 fn weakening_the_premise_at_the_chain_position_withdraws_the_admission() {
+    if !clang_available() {
+        return;
+    }
     let probe = chain_probe();
     let baseline = arms_contracts();
     let weakened = baseline.replace(
@@ -1020,27 +1074,15 @@ fn weakening_the_premise_at_the_chain_position_withdraws_the_admission() {
     );
     assert_ne!(weakened, baseline, "the logging clause moved");
     assert_eq!(
-        function(
-            &analyze_legacy_c_translation_unit(
-                &probe,
-                "probe",
-                &load("o04_arms_path.qcore", &baseline)
-            )
-            .expect("the probe tokenizes"),
-            "probe"
-        )
-        .status,
+        clang_probe(&probe, &baseline).status,
         AnalysisStatus::Safe,
         "the unweakened baseline must be admitted"
     );
-    let summary =
-        analyze_legacy_c_translation_unit(&probe, "probe", &load("o04_arms_path.qcore", &weakened))
-            .expect("the probe tokenizes");
-    let probe = function(&summary, "probe");
+    let probe = clang_probe(&probe, &weakened);
     assert!(
-        unsupported(probe).contains(&INDIRECT),
+        unsupported(&probe).contains(&INDIRECT),
         "the chain admission must be withdrawn: {:?}",
-        unsupported(probe)
+        unsupported(&probe)
     );
 }
 

@@ -924,8 +924,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -937,8 +936,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -950,8 +948,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -963,8 +960,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in loop condition"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -988,8 +984,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in switch expression"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -2035,8 +2030,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -2048,8 +2042,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -2061,8 +2054,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -2074,8 +2066,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in loop condition"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -2099,8 +2090,7 @@
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
         "unknown_alias:h->m/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in switch expression"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -3294,6 +3284,7 @@
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
+        "unknown_alias:h.m",
         "unknown_alias:h.m/q",
         "unknown_alias:q"
       ],
@@ -3307,6 +3298,7 @@
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
+        "unknown_alias:g.m",
         "unknown_alias:g.m/q",
         "unknown_alias:q"
       ],
@@ -3476,6 +3468,7 @@
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
+        "unknown_alias:h.m",
         "unknown_alias:h.m/q",
         "unknown_alias:q"
       ],
@@ -3489,6 +3482,7 @@
       "contracts": "loaded_pointer_alias",
       "contracts_sha256": "3634c97c495aa09649d3719f170226a9750ee2f8385de83e9753da6e4b810812",
       "diagnostics": [
+        "unknown_alias:g.m",
         "unknown_alias:g.m/q",
         "unknown_alias:q"
       ],

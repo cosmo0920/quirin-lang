@@ -197,10 +197,22 @@ fn rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests() {
     assert_not_safe(
         "void subject(struct S *a) { a->a = is_count(a->name) + is_unknown(a->next->name); }",
     );
-    // A nested call (one call's value is another's actual) is not read here.
-    assert_not_safe(
+    // A nested call (one call's value is another's actual) is not read by rule
+    // 67. Card AG1-TWO-BORROWED-CALLS (rule 14a) reads it when both calls only
+    // borrow; the null obligation of each root is kept, and a releasing, owned
+    // or uncontracted inner call keeps the refusal.
+    assert_safe(
         "__INT64_TYPE__ subject(struct S *a) { __INT64_TYPE__ v = rr_load(&a->arr[is_count(a->name)]); return v; }",
     );
+    for body in [
+        "__INT64_TYPE__ subject(void) { struct S *a = 0; __INT64_TYPE__ v = rr_load(&a->arr[is_count(a->name)]); return v; }",
+        "__INT64_TYPE__ subject(struct S *a) { struct S *b = 0; __INT64_TYPE__ v = rr_load(&a->arr[is_count(b->name)]); return v; }",
+        "__INT64_TYPE__ subject(struct S *a) { __INT64_TYPE__ v = rr_load(&a->arr[rr_release_count(a->name)]); return v; }",
+        "__INT64_TYPE__ subject(struct S *a) { __INT64_TYPE__ v = rr_load(&a->arr[is_dup(a->name) != 0]); return v; }",
+        "__INT64_TYPE__ subject(struct S *a) { __INT64_TYPE__ v = rr_load(&a->arr[is_unknown(a->name)]); return v; }",
+    ] {
+        assert_not_safe(body);
+    }
 }
 
 #[test]

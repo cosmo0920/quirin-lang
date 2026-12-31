@@ -260,7 +260,8 @@ fn the_base_readings_are_kept() {
         "Safe",
         &[],
     );
-    // A tracked `p` is a may-bind root, which this card leaves as it was.
+    // A tracked `p` is a may-bind root, which family S leaves to rule 78. The
+    // body never releases `p`, so the read is admitted and the leak reported.
     for expression in ["(p + 1)->n", "(p + 1)[0].n", "(1 + p)->n + 1"] {
         expect(
             "tracked non-null root",
@@ -283,5 +284,6 @@ const REFUSED: (&str, &[&str]) = (
 /// route's reading, the same at the base.
 const VALUE: (&str, &[&str]) = ("Safe", &[]);
 /// A tracked root through arithmetic is a may-bind root that family S
-/// refuses, as at the base, and the return refusal stands.
-const TRACKED: (&str, &[&str]) = REFUSED;
+/// refuses. Card K7-OFFSET-RESIDUAL-FORMS (rule 78 under `->`) types the
+/// offset read, which leaves the fixture's own leak.
+const TRACKED: (&str, &[&str]) = ("Unsafe", &["leak"]);

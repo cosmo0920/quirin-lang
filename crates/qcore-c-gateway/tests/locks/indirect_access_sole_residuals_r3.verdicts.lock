@@ -135,12 +135,65 @@
     "rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests#04": {
       "contracts": "q_base+indirect_sole+residual_r2",
       "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": "14a",
+      "source_sha256": "90609cd21339da94cf5bc150cb1b56b2e96415bedc3bf1f160c61892dfd9d24b",
+      "verdict": "Safe"
+    },
+    "rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests#05": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ab1df60ef2c4305affc12d345d453d66eec1666460dee1d2f9ae4fa4fa61ed46",
+      "verdict": "Unknown"
+    },
+    "rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests#06": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "06891b50c1c6bdf41c39365d46f345b0134c3edf715b1ed358fdefe669b91b28",
+      "verdict": "Unknown"
+    },
+    "rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests#07": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
       "diagnostics": [
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "90609cd21339da94cf5bc150cb1b56b2e96415bedc3bf1f160c61892dfd9d24b",
+      "source_sha256": "740d260a74ec5bf9136b9abdeed332e346604a394b6859475158cce814ef7322",
+      "verdict": "Unknown"
+    },
+    "rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests#08": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f8e9d0675d1594129bf60dc9191d2cf326e6605534606c7dac35921c5b79da2f",
+      "verdict": "Unknown"
+    },
+    "rule_67_keeps_the_refusal_when_any_call_takes_custody_or_nests#09": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [
+        "indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "74c28d5d59532e842de9a8f6210848c5db56975319bf1b670ac1a700a5c21991",
       "verdict": "Unknown"
     },
     "rule_67_reads_several_sibling_borrowed_calls#01": {

@@ -462,8 +462,7 @@
       "contracts_sha256": "02c0da1be18981b60bcdc5d6fdb0da67444e44dcabb0567eb4b141581bd7e28b",
       "diagnostics": [
         "unknown_alias:p/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -475,8 +474,7 @@
       "contracts_sha256": "02c0da1be18981b60bcdc5d6fdb0da67444e44dcabb0567eb4b141581bd7e28b",
       "diagnostics": [
         "unknown_alias:p/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -777,8 +775,7 @@
       "contracts_sha256": "02c0da1be18981b60bcdc5d6fdb0da67444e44dcabb0567eb4b141581bd7e28b",
       "diagnostics": [
         "unknown_alias:p/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -790,8 +787,7 @@
       "contracts_sha256": "02c0da1be18981b60bcdc5d6fdb0da67444e44dcabb0567eb4b141581bd7e28b",
       "diagnostics": [
         "unknown_alias:p/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,

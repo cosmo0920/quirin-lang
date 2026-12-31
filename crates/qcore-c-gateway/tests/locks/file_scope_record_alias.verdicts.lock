@@ -353,8 +353,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -366,8 +365,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -379,8 +377,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -392,8 +389,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in loop condition"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -417,8 +413,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in switch expression"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -862,8 +857,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -875,8 +869,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -888,8 +881,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -901,8 +893,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in loop condition"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -926,8 +917,7 @@
       "contracts_sha256": "7fcacc1935c07db82cf98be0ecd442371ffdbaadfed497aebfe077d52faec8e9",
       "diagnostics": [
         "unknown_alias:g/q",
-        "unknown_alias:q",
-        "unsupported:unmodeled call, aggregate or indirect access in switch expression"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,

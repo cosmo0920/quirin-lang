@@ -213,6 +213,8 @@ fn verdict_lock_matches() {
             "chain_in_while_condition",
             "int w(struct c_box *b, int *p) { int n = 0; while (*p && b->item->leaf->weight) { n = 1; *p = 0; } return n; }",
         ),
+        // Card RECORD-VALUE-NULL-MEMBER-DEREF: `s.item` has no nullness proof,
+        // so the dereference is refused; the key keeps its locked name.
         (
             "record_object_root_certifies",
             "void w(struct c_box s) { s.item->count = 1; }",

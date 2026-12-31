@@ -185,11 +185,23 @@ fn a_volatile_read_keeps_the_refusal() {
 #[test]
 fn a_path_read_in_an_arm_keeps_its_obligation_and_the_refusal() {
     // `(b + 1)->n` is read only when the type query holds; admitting it as no
-    // event would drop its dereference obligation.
-    refused(
+    // event would drop its dereference obligation. Since card
+    // K7-OFFSET-RESIDUAL-FORMS (rule 78 under `->`) the offset read is typed,
+    // so an unbound formal is admitted and the obligation is what refuses: a
+    // possibly-null `b` stays Unknown and a released one is a use after
+    // release.
+    safe(
         "long w(struct box *b) { if ((sizeof(long) == 8) && ((b + 1)->n != 2)) return 1; return 0; }",
-        BRANCH,
     );
+    refused(
+        "long w(void) { struct box *b = k_alloc(2 * sizeof *b); long v = 0; if ((sizeof(long) == 8) && ((b + 1)->n != 2)) v = 1; k_free(b); return v; }",
+        "unknown_alias:b",
+    );
+    let (status, keys) = outcome(
+        "long w(void) { struct box *b = k_alloc(2 * sizeof *b); if (!b) return 0; k_free(b); if ((sizeof(long) == 8) && ((b + 1)->n != 2)) return 1; return 0; }",
+    );
+    assert_eq!(status, "Unsafe", "{keys:?}");
+    assert!(keys.iter().any(|k| k == "UseAfterRelease"), "{keys:?}");
 }
 
 #[test]
