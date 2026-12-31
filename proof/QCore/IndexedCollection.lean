@@ -993,6 +993,20 @@ theorem automatic_array_with_live_elements_always_leaks (escaped : Bool) :
 theorem automatic_array_with_no_live_elements_discharges (escaped : Bool) :
     ownerExitClaim .automatic true escaped false = .discharged := rfl
 
+/-- The exit claim after a refused use of an element's old name
+(`a[0] = b; free(b);`): that use may have released the element, so the ranges
+are forgotten before the exit reads them. -/
+def exitAfterStaleUse (known staleUse escaped someLive : Bool) : ExitClaim :=
+  ownerExitClaim .automatic (known && !staleUse) escaped someLive
+
+theorem a_stale_use_never_accuses_a_leak (known escaped live : Bool) :
+    exitAfterStaleUse known true escaped live = .undecided := by
+  cases known <;> rfl
+
+theorem without_a_stale_use_the_claim_is_unchanged (known escaped live : Bool) :
+    exitAfterStaleUse known false escaped live = ownerExitClaim .automatic known escaped live := by
+  cases known <;> rfl
+
 theorem automatic_array_unknown_ranges_undecided (escaped live : Bool) :
     ownerExitClaim .automatic false escaped live = .undecided := rfl
 

@@ -21,6 +21,9 @@
 //! is `QCore.CustodyFreeCopy`; its decision vectors are bound to the Rust
 //! table below.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -152,6 +155,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -170,7 +174,6 @@ fn expect(label: &str, body: &str, status: &str, vector: &[&str]) {
     );
 }
 
-const INDIRECT: &str = "unsupported:indirect memory access is outside the resource projection";
 const ASSIGNMENT: &str = "unsupported:unsupported assignment expression";
 
 // -- S3: a string literal copied into a local ---------------------------------
@@ -540,12 +543,14 @@ fn a_custody_use_of_a_copy_withholds_the_reading() {
             "unknown_alias:s",
         ],
     );
+    // Card CG10-MEMBER-STORE-RETAINED-BY: `r` is the unrebound copy of `ctx`,
+    // so the store is that formal's retention, owed by the caller (rule 70).
     expect(
         "the copy stored into a member",
         "void w(void *ctx, struct x_rec *o) { struct x_rec *r = ctx; if (r == 0) return; \
          o->next = r; } void (*x_p)(void *, struct x_rec *) = w;",
-        "Unknown",
-        &["unknown_alias:ctx", "unknown_alias:r", INDIRECT],
+        "Safe",
+        &[],
     );
     expect(
         "the copy handed back: rule 36's question, not this rule's",
@@ -669,4 +674,95 @@ fn the_lean_decision_vectors_match_the_shared_table() {
         .collect();
     assert_eq!(rows.len(), 20);
     assert_eq!(rows, expected);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ag2_unresolved_alias.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ag2_unresolved_alias",
+        "w",
+        "ag2_unresolved_alias",
+        &verdict_lock::canonical_contracts_sha256(&[("ag2_unresolved_alias.qcore", CONTRACTS)]),
+        &[
+            (
+                "a_literal_copied_into_a_local_carries_no_identity",
+                a_literal_copied_into_a_local_carries_no_identity as fn(),
+            ),
+            (
+                "a_release_of_a_literal_copy_still_refuses",
+                a_release_of_a_literal_copy_still_refuses as fn(),
+            ),
+            (
+                "a_literal_over_a_live_binding_keeps_the_leak",
+                a_literal_over_a_live_binding_keeps_the_leak as fn(),
+            ),
+            (
+                "a_shadowed_destination_is_not_read",
+                a_shadowed_destination_is_not_read as fn(),
+            ),
+            (
+                "a_literal_into_a_formal_is_not_read",
+                a_literal_into_a_formal_is_not_read as fn(),
+            ),
+            (
+                "a_readonly_literal_fallback_formal_is_admitted_under_rule_120",
+                a_readonly_literal_fallback_formal_is_admitted_under_rule_120 as fn(),
+            ),
+            (
+                "an_enumerator_of_an_anonymous_enum_carries_no_identity",
+                an_enumerator_of_an_anonymous_enum_carries_no_identity as fn(),
+            ),
+            (
+                "a_literal_or_enumerator_into_a_by_value_scalar_formal_is_admitted",
+                a_literal_or_enumerator_into_a_by_value_scalar_formal_is_admitted as fn(),
+            ),
+            (
+                "a_custody_bearing_or_address_taken_or_non_constant_formal_store_refuses",
+                a_custody_bearing_or_address_taken_or_non_constant_formal_store_refuses as fn(),
+            ),
+            (
+                "a_descriptor_kinded_own_contract_formal_refuses_constant_store",
+                a_descriptor_kinded_own_contract_formal_refuses_constant_store as fn(),
+            ),
+            (
+                "a_shadowed_enumerator_is_the_local_it_names",
+                a_shadowed_enumerator_is_the_local_it_names as fn(),
+            ),
+            (
+                "a_file_scope_object_is_not_read",
+                a_file_scope_object_is_not_read as fn(),
+            ),
+            (
+                "a_callback_context_copy_reads_as_the_formal",
+                a_callback_context_copy_reads_as_the_formal as fn(),
+            ),
+            (
+                "a_released_peer_still_blocks_a_read_through_the_copy",
+                a_released_peer_still_blocks_a_read_through_the_copy as fn(),
+            ),
+            (
+                "a_custody_use_of_a_copy_withholds_the_reading",
+                a_custody_use_of_a_copy_withholds_the_reading as fn(),
+            ),
+            (
+                "a_released_copy_keeps_the_w4_signal",
+                a_released_copy_keeps_the_w4_signal as fn(),
+            ),
+            (
+                "a_rebound_formal_and_a_loop_cursor_keep_their_answers",
+                a_rebound_formal_and_a_loop_cursor_keep_their_answers as fn(),
+            ),
+            (
+                "the_lean_decision_vectors_match_the_shared_table",
+                the_lean_decision_vectors_match_the_shared_table as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ag2_unresolved_alias.verdicts.lock"));
 }

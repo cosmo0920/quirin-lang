@@ -1,0 +1,494 @@
+{
+  "cases": {
+    "c04_switch_values_do_not_prune_cases#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e13fffa31a37364de4930a5d5319c788acd52dd518052cb736f62f8a12a64ca7",
+      "verdict": "Unsafe"
+    },
+    "c05_branch_correlation_is_not_tracked#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 14 }",
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "58adcc6196624dae0ab3fd3760ffa67e3963d55fc755977cbc14fb9ccf5506cf",
+      "verdict": "Unsafe"
+    },
+    "c06_collection_loops_have_no_invariant#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a2072ad783a065eb2a2691bf931275619804507c0ab7c9841c9764e2db58256d",
+      "verdict": "Safe"
+    },
+    "c06_collection_loops_have_no_invariant#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6b02a5a10613247a6089a532039ce8bf6acbe2489d202ab9fa8fe0005e059c38",
+      "verdict": "Unsafe"
+    },
+    "c06_collection_loops_have_no_invariant#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a[i]\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9c68d2c3a67b87ad0464e37598f22bd2be31c119f6b9bd9afc561dcdb1ec856e",
+      "verdict": "Unknown"
+    },
+    "c06_collection_loops_have_no_invariant#04": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "42d8acb75a06f7cbb054fb4ae4b9532a15f6be0629942d68e78ff93b990b1fdb",
+      "verdict": "Safe"
+    },
+    "c07_recursion_passing_a_resource_has_no_summary#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `subject`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0e93d0300f81f5be4d3e5e71908bc6efd7d8bc0e6446a684e0c5c345913e5141",
+      "verdict": "Unknown"
+    },
+    "c07_recursion_passing_a_resource_has_no_summary#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "212e036dbaf80764a75075d441a0bb9462fcf61d9b8b796fbba875e583193ea5",
+      "verdict": "Safe"
+    },
+    "c07_recursion_passing_a_resource_has_no_summary#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "36715f3176dcd563c794060e7a99c53f4a59c0990fb5df62f8bfd6eebc5ac86c",
+      "verdict": "Safe"
+    },
+    "c08_budgets_are_reported_never_safe#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"alias set exceeded 8 targets and was widened\" }",
+        "Unsupported { description: \"nullable resource `p0` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p1` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p2` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p3` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p4` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p5` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p6` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p7` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8e420d8d2bf63d18c31b9154d665c5a6fe09f9b6e58aba515456fb659ebbd6c1",
+      "verdict": "Unknown"
+    },
+    "c09_computed_goto_is_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"a computed `goto *` has no modelled target set\" }",
+        "Unsupported { description: \"a label's address (`&&label`) is the operand of a computed goto, which is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "45e32fa7b5a77e090f83fc5bfa24403225c1c5c199f389ddf3490defc84b84ca",
+      "verdict": "Unknown"
+    },
+    "c10_setjmp_has_no_return_twice_edge#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 32 }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e75556b990e5cd2e85a3198f15de5e1dae5e297f166054a5051086bc5fadc11b",
+      "verdict": "Unsafe"
+    },
+    "c11_cleanup_attributes_are_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e90536916853970a347cb0c2c59589c0559057a498548879bb01e96bf64b4b2b",
+      "verdict": "Unknown"
+    },
+    "c11_cleanup_attributes_are_refused#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "89cabb182519cdf16f7022331434316a3e7b49c05fcb1ec1e86caf68269e11cc",
+      "verdict": "Unknown"
+    },
+    "c12_inline_asm_is_refused_as_a_call#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cf9358aa2000774ded945061cd8999920a7428e0cf65a1ba8124f1cdc16872ff",
+      "verdict": "Unknown"
+    },
+    "c12_inline_asm_is_refused_as_a_call#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a45e3e2c4b24c898d1b5989f33cf9927d9f5c9857cff1878400bc2af9c9f0186",
+      "verdict": "Unknown"
+    },
+    "c12_inline_asm_is_refused_as_a_call#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"`asm goto` is an opaque boundary: its clobbers, memory effects and label edges are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "732e42cc47e7beae1e21ae6192c2ddaf297ff12a46e9533d9da958a7ccf96342",
+      "verdict": "Unknown"
+    },
+    "c13_noreturn_is_read_only_as_a_terminal_statement#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `die`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9cf40664a1f9843d16f12837b4ef6815001b28d949e4bead47f635633f8a54d8",
+      "verdict": "Unknown"
+    },
+    "e20_builtins_are_ordinary_uncontracted_calls#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"`__builtin_choose_expr` is the Clang extension node ChooseExpr, which no resource contract or route models\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a91cedeba968d7f66d6a31a2d15bb200147a1aa4407ee80c368eea0c2741c18c",
+      "verdict": "Unknown"
+    },
+    "e20_builtins_are_ordinary_uncontracted_calls#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"`__builtin_bit_cast` is the Clang extension node BuiltinBitCastExpr, which no resource contract or route models\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0b99eb01eb7ce1200982b07fe76a5e3adf8f09990b35f89a96cbdcae562e56a1",
+      "verdict": "Unknown"
+    },
+    "e20_builtins_are_ordinary_uncontracted_calls#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__builtin_expect`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "214a9c78cc83d36dbb686cfb94f2ff716e94a718c00e357dadce73e3e30f9582",
+      "verdict": "Unknown"
+    },
+    "i05_typeof_is_admitted_by_t_and_refused_by_g#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ee8213771554b02a9161d989e038070f8c52854de26c3fa351ac8302478a29e6",
+      "verdict": "Unknown"
+    },
+    "i06_extension_pragmas_are_inert_in_the_audited_build#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "54033c9d54ba187f7611c89444364044dae4a2b80be644fdb0a014600239c70b",
+      "verdict": "Safe"
+    },
+    "k01_indirect_callees_are_not_resolved#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call through unguarded nullable function-pointer formal `fp`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "488daf96a163caf90759cbdf3864265814b295379d7e55aac7ef81339dfbbedc",
+      "verdict": "Unknown"
+    },
+    "k01_indirect_callees_are_not_resolved#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c0af99a8abbce477b7f0ca167187b5c9efe28606e1339c4b7b8e22fbceab059e",
+      "verdict": "Unknown"
+    },
+    "k02_callback_registration_has_no_capture_relation#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `reg`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ed52cf92785c27b277a78c8d77dd9a92b05b1d3758fcc4f571421768d034b7a8",
+      "verdict": "Unknown"
+    },
+    "k08_variadic_tails_are_data_only#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7457eb06d40b26301757de8a19c93adf6440a4dda3d98f31e65b0c5844d249a8",
+      "verdict": "Safe"
+    },
+    "k08_variadic_tails_are_data_only#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `cg_log` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b42b00579ae7a4277b37c645c076ce160dcbd2b2c05d808e24356d5a7735b707",
+      "verdict": "Unknown"
+    },
+    "k09_va_list_operations_are_not_modelled#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"va_list operation refused: the `va_arg` pointer stored into `p` is not into an automatic pointer local\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0ae8891c6c03554c60bbb3fa3d0dc45963bd7d7b0528da0399430ee819fdb453",
+      "verdict": "Unknown"
+    },
+    "k10_format_agreement_is_not_checked#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "abd39c9cba5b41c52752bc318a81d6c3b5ccdaca3c20f45bc1882e42fbcdebc0",
+      "verdict": "Safe"
+    },
+    "k11_an_exit_specific_disposition_has_no_summary#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3a085ccf82affc2c671e2261b733eda8e636afa047087ad9c8bae137d6161ce0",
+      "verdict": "Safe"
+    },
+    "k11_an_exit_specific_disposition_has_no_summary#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rel`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e4d40ff4d215ae75f818ad0bc9ac74f99cea02f9e03d6a6be569050ef61efe8f",
+      "verdict": "Unknown"
+    },
+    "k11_an_exit_specific_disposition_has_no_summary#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "844c1d873db6b97f8513f9016e9050fa6e35eeb5217b0e90c8aa99efc942e820",
+      "verdict": "Safe"
+    },
+    "n04_n05_n06_n07_g_proves_no_arithmetic_property#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3e0748717d4b07bc5b1dc02409529d6e48c5e30bce87b76165dde323782d3643",
+      "verdict": "Safe"
+    },
+    "n04_n05_n06_n07_g_proves_no_arithmetic_property#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b1036388b1e9a569177385085b5b2abfaa9d75f9d8bf4cb07146772e67a0c707",
+      "verdict": "Safe"
+    },
+    "n04_n05_n06_n07_g_proves_no_arithmetic_property#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "26f6d881f3d1c7bbee7efa1412369bf66b58145890e75a28f133cb898d4ff422",
+      "verdict": "Safe"
+    },
+    "n04_n05_n06_n07_g_proves_no_arithmetic_property#04": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "62306e1336c6fd7df2b32d50e865b59beeb19d8c12df3c87a0aa032a9ff6a1c2",
+      "verdict": "Safe"
+    },
+    "n04_n05_n06_n07_g_proves_no_arithmetic_property#05": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a9a398b4cf91cc559585e78d5481b0470b4fb1cfa16608024a013d6f02dc2463",
+      "verdict": "Safe"
+    },
+    "n08_floating_transfer_is_not_modelled#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7295beb12cf445a448b356faa77d40eed5680f8b019b9f37b08c259cf217e90f",
+      "verdict": "Safe"
+    },
+    "n08_floating_transfer_is_not_modelled#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "791324f68c78338f08e3d52a12902a98a8eb2a06a3d295bc516ae6ba20d7a8e4",
+      "verdict": "Safe"
+    },
+    "n12_complex_values_are_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `_Complex double` (complex) is not adopted (CG30)\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "365fe26589a11dd250a8bd7ca725c96742637782f93f89895808d74569f81837",
+      "verdict": "Unknown"
+    },
+    "n13_vector_values_are_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `__attribute__((__vector_size__(4 * sizeof(int)))) int` (vector) is not adopted (CG30)\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b6b1bff3979e499340db14e9ae0fc20bb471d93064ee5f374de669fe7394aec3",
+      "verdict": "Unknown"
+    },
+    "n14_bit_precise_integers_are_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `_BitInt(7)` (bit-precise integer) is not adopted (CG30)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "61ca23abf196f4b3493fda2e3acb20a559edaa79485fe6fc967b3556fcb305df",
+      "verdict": "Unknown"
+    },
+    "w02_w03_w04_atomic_rmw_cas_and_fences_are_uncontracted_calls#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df61d5883d19a74002d32020c0a3df976efa66f83fac050cfcac97939addb6e1",
+      "verdict": "Safe"
+    },
+    "w02_w03_w04_atomic_rmw_cas_and_fences_are_uncontracted_calls#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "34e867eba3a5f66a9917abd63bf76ac68dd81695f6b70aaec23b65aab0845e42",
+      "verdict": "Safe"
+    },
+    "w02_w03_w04_atomic_rmw_cas_and_fences_are_uncontracted_calls#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eb3a065d8b78e01a2b73bb9cc7d3e69be88d192662c71568d05c370eaacd88e8",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "clang_gap_phase4"
+}

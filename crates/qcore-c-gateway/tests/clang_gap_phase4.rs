@@ -29,6 +29,8 @@ use qcore_schemas::contract::{
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
 
@@ -38,6 +40,21 @@ mod static_constant_formal;
 
 const S: &str = "struct S { int a; int b; unsigned bf : 3; void *p; void *v; \
 struct I { void *p; int x; } in; int arr[4]; void *slots[4]; void (*cb)(void); };\n";
+
+/// [`clang_gap::g_function`], its verdict recorded for the lock.
+fn g_function(source: &str, function: &str) -> G {
+    let run = clang_gap::g_function(source, function);
+    verdict_lock::record_running_case(
+        source,
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
+
+fn g(source: &str) -> G {
+    g_function(source, "subject")
+}
 
 fn gs(source: &str) -> G {
     g(&format!("{S}{source}"))
@@ -524,11 +541,17 @@ fn c06_collection_loops_have_no_invariant() {
         "void subject(int n) { void *a[4]; int i; for (i = 0; i < 4; i++) a[i] = q_alloc(); \
                   for (i = 0; i < 4; i++) q_free(a[i]); }",
     );
-    assert!(
-        run.refused("discarded owned result of resource API `q_alloc`"),
-        "{run:?}"
-    );
-    assert!(run.refused(IND));
+    // Card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS gives the array its
+    // element ranges: filled and released in full it is `Safe`. The verdict is
+    // about custody; an index past the array is the bounds analysis's question.
+    assert!(run.safe(), "{run:?}");
+    for (fill, free) in [(4, 3), (3, 4)] {
+        let run = gs(&format!(
+            "void subject(int n) {{ void *a[4]; int i; for (i = 0; i < {fill}; i++) a[i] = q_alloc(); \
+                  for (i = 0; i < {free}; i++) q_free(a[i]); }}"
+        ));
+        assert!(!run.safe(), "{fill}/{free}: {run:?}");
+    }
     // Control: loops over one scalar-indexed body are read.
     assert!(gs("void subject(int n) { int i; for (i = 0; i < n; i++) { void *p = q_alloc(); q_free(p); } }").safe());
 }
@@ -711,4 +734,162 @@ fn n14_bit_precise_integers_are_refused() {
     assert!(
         run.refused("C extension type `_BitInt(7)` (bit-precise integer) is not adopted (CG30)")
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/clang_gap_phase4.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "clang_gap_phase4",
+        "subject",
+        "clang_gap",
+        &{
+            let sources = contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "n01_n02_n03_t_keeps_conversions_as_named_casts_only",
+                n01_n02_n03_t_keeps_conversions_as_named_casts_only as fn(),
+            ),
+            (
+                "n04_n05_n06_n07_g_proves_no_arithmetic_property",
+                n04_n05_n06_n07_g_proves_no_arithmetic_property as fn(),
+            ),
+            (
+                "n08_floating_transfer_is_not_modelled",
+                n08_floating_transfer_is_not_modelled as fn(),
+            ),
+            (
+                "c04_switch_values_do_not_prune_cases",
+                c04_switch_values_do_not_prune_cases as fn(),
+            ),
+            (
+                "c05_branch_correlation_is_not_tracked",
+                c05_branch_correlation_is_not_tracked as fn(),
+            ),
+            (
+                "c09_computed_goto_is_refused",
+                c09_computed_goto_is_refused as fn(),
+            ),
+            (
+                "c10_setjmp_has_no_return_twice_edge",
+                c10_setjmp_has_no_return_twice_edge as fn(),
+            ),
+            (
+                "c11_cleanup_attributes_are_refused",
+                c11_cleanup_attributes_are_refused as fn(),
+            ),
+            (
+                "c12_inline_asm_is_refused_as_a_call",
+                c12_inline_asm_is_refused_as_a_call as fn(),
+            ),
+            (
+                "c13_noreturn_is_read_only_as_a_terminal_statement",
+                c13_noreturn_is_read_only_as_a_terminal_statement as fn(),
+            ),
+            (
+                "e20_builtins_are_ordinary_uncontracted_calls",
+                e20_builtins_are_ordinary_uncontracted_calls as fn(),
+            ),
+            (
+                "i06_extension_pragmas_are_inert_in_the_audited_build",
+                i06_extension_pragmas_are_inert_in_the_audited_build as fn(),
+            ),
+            (
+                "k01_indirect_callees_are_not_resolved",
+                k01_indirect_callees_are_not_resolved as fn(),
+            ),
+            (
+                "k02_callback_registration_has_no_capture_relation",
+                k02_callback_registration_has_no_capture_relation as fn(),
+            ),
+            (
+                "k_vocabulary_control_loads",
+                k_vocabulary_control_loads as fn(),
+            ),
+            (
+                "k04_no_read_write_frame_clause_exists",
+                k04_no_read_write_frame_clause_exists as fn(),
+            ),
+            (
+                "k05_no_relational_postcondition_exists",
+                k05_no_relational_postcondition_exists as fn(),
+            ),
+            (
+                "k06_derived_results_have_no_offset_or_length",
+                k06_derived_results_have_no_offset_or_length as fn(),
+            ),
+            (
+                "k07_resource_kinds_are_exactly_eleven",
+                k07_resource_kinds_are_exactly_eleven as fn(),
+            ),
+            (
+                "k11_an_exit_specific_disposition_has_no_summary",
+                k11_an_exit_specific_disposition_has_no_summary as fn(),
+            ),
+            (
+                "k08_variadic_tails_are_data_only",
+                k08_variadic_tails_are_data_only as fn(),
+            ),
+            (
+                "k09_va_list_operations_are_not_modelled",
+                k09_va_list_operations_are_not_modelled as fn(),
+            ),
+            (
+                "k10_format_agreement_is_not_checked",
+                k10_format_agreement_is_not_checked as fn(),
+            ),
+            (
+                "c06_collection_loops_have_no_invariant",
+                c06_collection_loops_have_no_invariant as fn(),
+            ),
+            (
+                "c07_recursion_passing_a_resource_has_no_summary",
+                c07_recursion_passing_a_resource_has_no_summary as fn(),
+            ),
+            (
+                "c08_budgets_are_reported_never_safe",
+                c08_budgets_are_reported_never_safe as fn(),
+            ),
+            (
+                "i01_the_dialect_set_is_seven_explicit_identities",
+                i01_the_dialect_set_is_seven_explicit_identities as fn(),
+            ),
+            (
+                "i03_type_profiles_do_not_canonicalise_typedefs",
+                i03_type_profiles_do_not_canonicalise_typedefs as fn(),
+            ),
+            (
+                "i05_typeof_is_admitted_by_t_and_refused_by_g",
+                i05_typeof_is_admitted_by_t_and_refused_by_g as fn(),
+            ),
+            (
+                "n12_complex_values_are_refused",
+                n12_complex_values_are_refused as fn(),
+            ),
+            (
+                "n13_vector_values_are_refused",
+                n13_vector_values_are_refused as fn(),
+            ),
+            (
+                "w02_w03_w04_atomic_rmw_cas_and_fences_are_uncontracted_calls",
+                w02_w03_w04_atomic_rmw_cas_and_fences_are_uncontracted_calls as fn(),
+            ),
+            (
+                "n14_bit_precise_integers_are_refused",
+                n14_bit_precise_integers_are_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/clang_gap_phase4.verdicts.lock"));
 }

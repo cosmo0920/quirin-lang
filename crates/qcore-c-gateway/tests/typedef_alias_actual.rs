@@ -187,11 +187,7 @@ const ACCEPTED: &[(&str, &str)] = &[
            err = rd_kafka_snappy_compress_slice(f->rkb, slice, &ciov->iov_base, &ciov->iov_len); \
            return (err ? -1 : 0); }",
     ),
-];
-
-/// Every shape the rule leaves refused: each keeps the gate's refusal (or
-/// another non-`Safe` answer), exactly as before the rule.
-const REFUSED: &[(&str, &str)] = &[
+    // Card W44-CHAIN-TYPEDEF-ROOT resolves the defining alias, qualified or not.
     (
         "a qualified declaration",
         "int subject(const rd_kafka_msgset_writer_t *msetw, rd_slice_t *slice, struct iovec *ciov) { \
@@ -199,6 +195,11 @@ const REFUSED: &[(&str, &str)] = &[
            err = rd_kafka_snappy_compress_slice(msetw->msetw_rkb, slice, &ciov->iov_base, &ciov->iov_len); \
            return (err ? -1 : 0); }",
     ),
+];
+
+/// Every shape the rule leaves refused: each keeps the gate's refusal (or
+/// another non-`Safe` answer), exactly as before the rule.
+const REFUSED: &[(&str, &str)] = &[
     (
         "a union alias",
         "int subject(uw_t *msetw, rd_slice_t *slice, struct iovec *ciov) { \
@@ -257,8 +258,9 @@ fn the_rejected_spellings_keep_the_gates_text() {
     if !clang_available() {
         return;
     }
-    // The four declaration-side refusals keep exactly the gate's text.
-    for (label, source) in &REFUSED[..4] {
+    // The union and pointer aliases keep exactly the gate's text; the
+    // redeclared base (W44-CHAIN-TYPEDEF-ROOT) is refused for its shadowing.
+    for (label, source) in &REFUSED[..2] {
         let run = run(source);
         assert!(
             run.descriptions.iter().any(|text| text == GATE),

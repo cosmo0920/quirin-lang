@@ -4,13 +4,12 @@
       "contracts": "one_arm_field_link",
       "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
       "diagnostics": [
-        "Leak { acquisition_line: 16 }",
-        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+        "Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
       ],
       "entry": "each fixture entry",
       "rule_citation": null,
       "source_sha256": "c4f09f1ce5423ba865d61aa611fa6899e68e2638564864d150b80281cb0f844e",
-      "verdict": "Unsafe"
+      "verdict": "Unknown"
     },
     "conditional_overwrite_after_join_stays_refused#01": {
       "contracts": "one_arm_field_link",
@@ -142,13 +141,12 @@
       "contracts": "one_arm_field_link",
       "contracts_sha256": "4b0529ca4108dbc6aaa7b6575349a00d86b5409bcfcc7464e6209fa091c0b918",
       "diagnostics": [
-        "Leak { acquisition_line: 18 }",
-        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+        "Unsupported { description: \"field-link escape: a linked child may still be live on a path the escape does not carry it\" }"
       ],
       "entry": "each fixture entry",
       "rule_citation": null,
       "source_sha256": "e27928b781c18e02d8d5340d48d3acea0ce38b8c522b1ceeb65a0291c2cf5e0f",
-      "verdict": "Unsafe"
+      "verdict": "Unknown"
     },
     "unrelated_branch_after_one_arm_link_stays_safe#01": {
       "contracts": "one_arm_field_link",

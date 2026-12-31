@@ -658,6 +658,8 @@ const STATE: &[(&str, &str, Class)] = &[
     // transport for the same key is refused (`frontend_copy::record`).
     ("legacy_frontend_copy.rs", "ADMISSIONS", Class::Memo),
     ("legacy_literal_premise.rs", "PREMISES_CACHE", Class::Memo),
+    // An empty table no code writes.
+    ("loop_measure.rs", "EMPTY_NON_RETAINING", Class::Process),
     ("typed_access_path.rs", "UNIT_ASTS", Class::Memo),
     ("typed_access_path.rs", "UNIT_LAYOUTS", Class::Memo),
     ("typed_c_ast.rs", "FILTERED_DECLARATIONS", Class::Memo),

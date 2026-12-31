@@ -85,6 +85,25 @@ fn an_alias_of_the_old_object_is_refused_after_the_call_on_every_path() {
     }
 }
 
+/// An allocation stored into an automatic array and released under its old name
+/// is not leaked; an array never released still is.
+#[test]
+fn a_release_under_the_old_name_is_no_leak_of_the_array() {
+    if !clang_available() {
+        return;
+    }
+    let row = one(
+        "void f(void) { char *a[1]; char *b = sm_alloc(8); a[0] = b; sm_free(b); }",
+        "f",
+    );
+    assert!(row.refused(), "{row:?}");
+    let row = one(
+        "void f(void) { char *a[1]; char *b = sm_alloc(8); a[0] = b; }",
+        "f",
+    );
+    assert_eq!(row.status, AnalysisStatus::Unsafe, "{row:?}");
+}
+
 #[test]
 fn an_alias_a_structure_holds_is_never_moved() {
     if !clang_available() {

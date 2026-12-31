@@ -480,7 +480,9 @@ int caller_metrics(struct hs_buf *b) {
     assert_eq!(report.stats.relinked_functions, 0);
     assert_eq!(
         report.functions["hs.c::hs_buf_acquire"].verdict,
-        Verdict::Unsafe,
+        // Card W47-COUNTED-USER-MEMBER-NAME-MATCH: no declaration in this unit
+        // says which record's `users` is counted, so the write is undecided.
+        Verdict::Unknown,
         "diagnostics: {:?}",
         report.functions["hs.c::hs_buf_acquire"].diagnostics
     );

@@ -1,0 +1,206 @@
+{
+  "cases": {
+    "a_partial_path_store_stays_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"owned result of resource API `q_alloc` stored through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "be419be0421cd06f2dbafdc31ec847939eb01a30eaf7b25c9462f4f7cd0b0add",
+      "verdict": "Unknown"
+    },
+    "a_partial_path_store_stays_refused#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7ee626fdbb09b52b426e6f6c6e657b5f7da34bfb6ac7325977a3769e495e2ce2",
+      "verdict": "Unknown"
+    },
+    "a_possibly_null_result_stays_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"owned result of resource API `q_maybe_alloc` stored through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "87d4c88321fb048ec8f16c01e1fbccff3ca18134b744de999ee2231a15e76f2c",
+      "verdict": "Unknown"
+    },
+    "a_real_discard_keeps_its_text#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"discarded owned result of resource API `q_alloc`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "25a88877f51e5b273fa99b755318e63df684fb24436eb75794c661fbf12dc292",
+      "verdict": "Unknown"
+    },
+    "a_slot_the_caller_cannot_see_stays_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"slot\" }",
+        "Unsupported { description: \"owned result of resource API `q_alloc` stored through `*p` without an out-parameter contract\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c602ec36b6128792bc242553ee1a4223ab1a263881fc9de66018ecbff7e14855",
+      "verdict": "Unknown"
+    },
+    "a_store_followed_by_a_release_or_a_second_store_stays_refused#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"owned result of resource API `q_alloc` stored through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "68d210a7c48bc14b747156bd3390080d550fac7c6c2172be629c7228e4e634a3",
+      "verdict": "Unknown"
+    },
+    "a_store_followed_by_a_release_or_a_second_store_stays_refused#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0345659ce28a2c24c8af70218e59e8e13745f4cfb02a213d4afab51b772f0bba",
+      "verdict": "Unknown"
+    },
+    "a_store_followed_by_a_release_or_a_second_store_stays_refused#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"owned result of resource API `q_alloc` stored through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7a7c204a97b302df19da60d69e999f5a4e13fc71f90c4d779317cb427f36bdb9",
+      "verdict": "Unknown"
+    },
+    "a_store_followed_by_a_release_or_a_second_store_stays_refused#04": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0fa8f4e76216523d541ef06ca87bbe632062e366b3e38d8ab728213cfcc2e669",
+      "verdict": "Unknown"
+    },
+    "a_store_followed_by_a_release_or_a_second_store_stays_refused#05": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2d9aacade6cca486739233a3bcbcdc9520ad445064b712ecdcd4046b1930a891",
+      "verdict": "Unknown"
+    },
+    "an_element_store_is_the_collection_rules_question#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9098252d40be51fcca997a8d65e683a90f7ea17911ab40631bb751b33cb71173",
+      "verdict": "Safe"
+    },
+    "an_element_store_is_the_collection_rules_question#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "45ae7771cab6fcbd172b3d52be14da203dfb156a5c2181463e61ad0148f3e4e1",
+      "verdict": "Unsafe"
+    },
+    "an_every_exit_delivery_is_the_callers_custody#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a77448ee3b5b9758d6726ccede39189377e5aab7598a2da709efc26b4bef239b",
+      "verdict": "Safe"
+    },
+    "an_every_exit_delivery_is_the_callers_custody#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a356de63df8aea3e64a8b925b3676264cee00a71f4f519188c783caa1862c05",
+      "verdict": "Safe"
+    },
+    "an_every_exit_delivery_is_the_callers_custody#03": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0b5569c17f4aec6784309a81e9edaab33507d30a1bd5c876eece3e13a41811ab",
+      "verdict": "Unsafe"
+    },
+    "the_assignment_and_subscription_shape_is_refused_by_name#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"partitions\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"owned result of resource API `q_alloc` stored through `*partitions` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5b568a9a20f8fc7f418b603d9a2f87d81b253ce814f92926f9a78068da2799c9",
+      "verdict": "Unknown"
+    },
+    "the_assignment_and_subscription_shape_is_refused_by_name#02": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"topics\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"owned result of resource API `q_alloc` stored through `*topics` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d45fd43367827f44689692aef3fd10b00bd10f1fba5a8fc4b5b5f7fef6613c94",
+      "verdict": "Unknown"
+    },
+    "the_offset_fetch_in_out_slot_is_refused_by_name#01": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"owned result of resource API `q_alloc` stored through `*offsets` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "867c143b456e1b926968c87bfaedf82a7fa06b6de352af66339630773d8d239b",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "owned_out_formal_delivery"
+}

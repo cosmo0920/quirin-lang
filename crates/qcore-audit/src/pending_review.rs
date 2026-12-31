@@ -326,10 +326,11 @@ contract {
             qcore_schemas::sha256_hex(CONTRACTS.as_bytes())
         );
         assert_eq!(entry["held_call_sites"], 2);
-        // The unit row carries the dedicated reason code where unit reasons
-        // are recorded.
+        // Card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST: the unit carries the
+        // review code only when nothing else is open.
         let rows = report.unit_rows();
-        assert_eq!(rows[0]["reason_code"], "awaiting-human-review");
+        assert_eq!(rows[0]["status"], "Unknown");
+        assert_eq!(rows[0]["reason_code"], "unsupported-syntax");
         assert!(
             rows[0]["functions"][1]["diagnostics"]
                 .as_array()

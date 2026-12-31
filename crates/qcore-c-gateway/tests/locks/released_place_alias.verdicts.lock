@@ -2058,8 +2058,8 @@
       "diagnostics": [
         "unknown_alias:q",
         "unknown_alias:q/h->m",
-        "unsupported:indirect memory access is outside the resource projection",
-        "unsupported:release of `h->m`, a member of the formal `h` (member-release-through-formal)"
+        "unsupported:release of `h->m`, a member of the formal `h` (member-release-through-formal)",
+        "unsupported:store of a custody-carrying value into `h->m`, a member of the formal `h` (member-store-through-formal)"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -2072,7 +2072,7 @@
       "diagnostics": [
         "unknown_alias:q",
         "unknown_alias:q/g->m",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unsupported:store of a custody-carrying value into `h->m`, a member of the formal `h` (member-store-through-formal)"
       ],
       "entry": "w",
       "rule_citation": null,

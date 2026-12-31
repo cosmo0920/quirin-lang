@@ -24,8 +24,25 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// [`clang_gap::g_function`], its verdict recorded for the lock.
+fn g_function(source: &str, function: &str) -> G {
+    let run = clang_gap::g_function(source, function);
+    verdict_lock::record_running_case(
+        source,
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
+
+fn g(source: &str) -> G {
+    g_function(source, "subject")
+}
 
 fn slot_refusal(callee: &str, slot: &str) -> String {
     format!(
@@ -104,17 +121,22 @@ fn the_offset_fetch_in_out_slot_is_refused_by_name() {
 
 /// `ut_create_topic_partition_lists` (rdkafka_sticky_assignor.c:2235) stores
 /// into an element (`lists[i] = …`), not through a `*NAME` slot: out of this
-/// rule, its refusal is unchanged (CG27's c06 shape).
+/// rule. Card W43-COLLECTION-AUTOMATIC-AND-DESCRIPTOR-ARRAYS decides an
+/// automatic array's elements instead: released once each it is `Safe`, and a
+/// release loop that stops short is not.
 #[test]
-fn an_element_store_keeps_its_refusal() {
+fn an_element_store_is_the_collection_rules_question() {
     if !clang_available() {
         return;
     }
     let run = g("void subject(void) { void *a[4]; int i; \
                  for (i = 0; i < 4; i++) a[i] = q_alloc(); \
                  for (i = 0; i < 4; i++) q_free(a[i]); }");
-    assert!(run.unknown(), "{run:?}");
-    assert!(run.refused(&discard("q_alloc")), "{run:?}");
+    assert!(run.safe(), "{run:?}");
+    let short = g("void subject(void) { void *a[4]; int i; \
+                   for (i = 0; i < 4; i++) a[i] = q_alloc(); \
+                   for (i = 0; i < 3; i++) q_free(a[i]); }");
+    assert!(!short.safe(), "{short:?}");
 }
 
 /// CHANGE PIN (text); the verdict is kept. A partial-path store publishes no
@@ -206,4 +228,68 @@ fn a_real_discard_keeps_its_text() {
     let run = g("void subject(void) { q_alloc(); }");
     assert!(run.unknown(), "{run:?}");
     assert!(run.refused(&discard("q_alloc")), "{run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/owned_out_formal_delivery.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "owned_out_formal_delivery",
+        "subject",
+        "clang_gap",
+        &{
+            let sources = contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "an_every_exit_delivery_is_the_callers_custody",
+                an_every_exit_delivery_is_the_callers_custody as fn(),
+            ),
+            (
+                "the_assignment_and_subscription_shape_is_refused_by_name",
+                the_assignment_and_subscription_shape_is_refused_by_name as fn(),
+            ),
+            (
+                "the_offset_fetch_in_out_slot_is_refused_by_name",
+                the_offset_fetch_in_out_slot_is_refused_by_name as fn(),
+            ),
+            (
+                "an_element_store_is_the_collection_rules_question",
+                an_element_store_is_the_collection_rules_question as fn(),
+            ),
+            (
+                "a_partial_path_store_stays_refused",
+                a_partial_path_store_stays_refused as fn(),
+            ),
+            (
+                "a_store_followed_by_a_release_or_a_second_store_stays_refused",
+                a_store_followed_by_a_release_or_a_second_store_stays_refused as fn(),
+            ),
+            (
+                "a_possibly_null_result_stays_refused",
+                a_possibly_null_result_stays_refused as fn(),
+            ),
+            (
+                "a_slot_the_caller_cannot_see_stays_refused",
+                a_slot_the_caller_cannot_see_stays_refused as fn(),
+            ),
+            (
+                "a_real_discard_keeps_its_text",
+                a_real_discard_keeps_its_text as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/owned_out_formal_delivery.verdicts.lock"
+    ));
 }

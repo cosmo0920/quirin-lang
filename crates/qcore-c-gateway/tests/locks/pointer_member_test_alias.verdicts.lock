@@ -650,7 +650,8 @@
       "contracts_sha256": "0a2e188d5f896c192495b530e1f7bf4b150ff438fbc8ab08a0316ef5f5c7bd0e",
       "diagnostics": [
         "unknown_alias:p/q",
-        "unknown_alias:q"
+        "unknown_alias:q",
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -2655,7 +2656,8 @@
       "contracts_sha256": "0a2e188d5f896c192495b530e1f7bf4b150ff438fbc8ab08a0316ef5f5c7bd0e",
       "diagnostics": [
         "unknown_alias:p/q",
-        "unknown_alias:q"
+        "unknown_alias:q",
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
       ],
       "entry": "w",
       "rule_citation": null,

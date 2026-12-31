@@ -106,3 +106,5 @@ import QCore.IndexedCollection
 #print axioms QCore.IndexedCollection.cross_kind_release_accuses_mismatch
 #print axioms QCore.IndexedCollection.cross_kind_release_preserves_live_obligation
 #print axioms QCore.IndexedCollection.kind_release_discharges_iff
+#print axioms QCore.IndexedCollection.a_stale_use_never_accuses_a_leak
+#print axioms QCore.IndexedCollection.without_a_stale_use_the_claim_is_unchanged

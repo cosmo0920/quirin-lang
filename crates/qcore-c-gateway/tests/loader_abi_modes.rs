@@ -2199,14 +2199,15 @@ void caller(struct ctrace_id *cid)
         include_str!("../../../providers/quirin-provider-yyjson/contracts/yyjson/inlines.qv");
     // Card PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION &
     // DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT: grouped spellings contradict
-    // via PlainPlaces (RefinementContradiction), and `(*doc).root` (whose body
-    // yields no summary) is withdrawn via UnreadBaseNoSummary.
+    // via PlainPlaces (RefinementContradiction). Card W44-CHAIN-TYPEDEF-ROOT
+    // reads the `yyjson_doc` alias, so `(*doc).root` yields a summary too and is
+    // withdrawn for the same contradiction.
     for (read, expected) in [
         ("doc->root", ModeRefusal::RefinementContradiction),
         ("(doc)->root", ModeRefusal::RefinementContradiction),
         ("((doc)->root)", ModeRefusal::RefinementContradiction),
         ("((doc))->root", ModeRefusal::RefinementContradiction),
-        ("(*doc).root", ModeRefusal::UnreadBaseNoSummary),
+        ("(*doc).root", ModeRefusal::RefinementContradiction),
     ] {
         let source = format!(
             "typedef struct yyjson_val {{ int tag; }} yyjson_val;

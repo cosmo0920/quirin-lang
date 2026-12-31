@@ -1518,6 +1518,15 @@ pub(super) fn before(
                     kind: LegacyDiagnosticKind::Unsupported { description },
                 });
                 state.unmodeled = true;
+                // The refused use may have released the element under its old
+                // name (`a[0] = b; x_free(b);`), so no range still shows it
+                // live: an exit must not report it leaked.
+                // Lean: `QCore.IndexedCollection.exitAfterStaleUse`.
+                if matches!(reason, Invalid::CollectionStored) {
+                    for collection in state.collections.values_mut() {
+                        *collection = crate::indexed_collection::Collection::Unknown;
+                    }
+                }
             }
         }
     }
