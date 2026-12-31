@@ -25,7 +25,9 @@ use qcore_core::composed_tasks::TaskIoSite;
 
 // Card `W48-QR-TASK-RECORD-CAPTURES`: records on this route.
 mod records;
-use records::{PathTarget, RecordState, RecordValue, Records};
+use records::{LeafSlot, PathTarget, RecordState, RecordValue, Records};
+
+type TaskEnvironment = Vec<BTreeMap<String, (SymbolId, ValueType)>>;
 
 /// Detect source task forms in every definition, including empty/nested scopes
 /// and uncalled bodies. This selects a checker, never grants execution support.
@@ -3717,12 +3719,25 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// After a `match`, a record visible outside it takes the state every
-    /// continuing arm left it in, and is unsettled where they disagree (card
-    /// `W48-QR-TASK-RECORD-CAPTURES`, `W48-QR-TASK-RECORD-ARM-MERGE`).
-    fn settle_records(&mut self, continued: &[Vec<BTreeMap<String, (SymbolId, ValueType)>>]) {
+    /// After a `match`, join every record visible outside it across the
+    /// continuing arms (card `W48-QR-TASK-RECORD-CAPTURES`,
+    /// `W48-QR-TASK-RECORD-ARM-MERGE`).
+    ///
+    /// - If every continuing arm agrees on the binding, keep it unchanged.
+    /// - If every continuing arm leaves the record `Live` and agrees on every
+    ///   owned leaf's slot (their per-path custody stays decided by the task
+    ///   ledger checker), allocate a fresh join slot for each disagreeing
+    ///   scalar leaf and bind it on each arm immediately before its `Goto`.
+    /// - Otherwise — moved whole on only one arm, unsettled on an arm, or an
+    ///   owned leaf rebound to different slots across arms — mark the record
+    ///   `Unsettled` (fail-closed).
+    fn settle_records(
+        &mut self,
+        span: Span,
+        continued: &[(usize, TaskEnvironment)],
+    ) -> Result<(), SourceDiagnostic> {
         if continued.is_empty() {
-            return;
+            return Ok(());
         }
         for depth in 0..self.environment.len() {
             let names: Vec<String> = self.environment[depth]
@@ -3731,29 +3746,142 @@ impl<'a> Builder<'a> {
                 .map(|(name, _)| name.clone())
                 .collect();
             for name in names {
-                let states: Vec<Option<&(SymbolId, ValueType)>> = continued
+                let states: Vec<Option<(SymbolId, ValueType)>> = continued
                     .iter()
-                    .map(|environment| environment.get(depth).and_then(|scope| scope.get(&name)))
+                    .map(|(_, environment)| {
+                        environment
+                            .get(depth)
+                            .and_then(|scope| scope.get(&name))
+                            .cloned()
+                    })
                     .collect();
-                let first = states[0].cloned();
-                let settled = if states.iter().all(|state| state.cloned() == first) {
-                    first
-                } else {
-                    None
+                let first = states[0].clone();
+                if states.iter().all(|state| state == &first) {
+                    if let Some(value) = first {
+                        *self.environment[depth]
+                            .get_mut(&name)
+                            .expect("the name was listed from this scope") = value;
+                    }
+                    continue;
+                }
+                let arm_records: Option<Vec<(SymbolId, RecordValue)>> = states
+                    .iter()
+                    .map(|state| match state {
+                        Some((id, ValueType::Record(record))) => Some((*id, record.clone())),
+                        _ => None,
+                    })
+                    .collect();
+                let Some(arm_records) = arm_records else {
+                    if let ValueType::Record(record) = &mut self.environment[depth]
+                        .get_mut(&name)
+                        .expect("the name was listed from this scope")
+                        .1
+                    {
+                        record.state = RecordState::Unsettled;
+                    }
+                    continue;
                 };
-                let entry = self.environment[depth]
-                    .get_mut(&name)
-                    .expect("the name was listed from this scope");
-                match settled {
-                    Some(value) => *entry = value,
-                    None => {
-                        if let ValueType::Record(record) = &mut entry.1 {
-                            record.state = RecordState::Unsettled;
+                let first_id = arm_records[0].0;
+                let first_rec = &arm_records[0].1;
+                let same_shape = arm_records.iter().all(|(id, rec)| {
+                    *id == first_id
+                        && rec.ty == first_rec.ty
+                        && rec.leaves.len() == first_rec.leaves.len()
+                        && rec
+                            .leaves
+                            .iter()
+                            .zip(&first_rec.leaves)
+                            .all(|(a, b)| a.path == b.path && a.kind == b.kind)
+                });
+                if !same_shape {
+                    if let ValueType::Record(record) = &mut self.environment[depth]
+                        .get_mut(&name)
+                        .expect("the name was listed from this scope")
+                        .1
+                    {
+                        record.state = RecordState::Unsettled;
+                    }
+                    continue;
+                }
+                if arm_records
+                    .iter()
+                    .all(|(_, rec)| rec.state == RecordState::Moved)
+                {
+                    if let ValueType::Record(record) = &mut self.environment[depth]
+                        .get_mut(&name)
+                        .expect("the name was listed from this scope")
+                        .1
+                    {
+                        record.state = RecordState::Moved;
+                    }
+                    continue;
+                }
+                let all_live = arm_records
+                    .iter()
+                    .all(|(_, rec)| rec.state == RecordState::Live);
+                let owned_slots_agree = first_rec
+                    .leaves
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, leaf)| matches!(leaf.kind, Scalar::OwnedBuffer(_)))
+                    .all(|(leaf_idx, first_leaf)| {
+                        arm_records
+                            .iter()
+                            .all(|(_, rec)| rec.leaves[leaf_idx].slot == first_leaf.slot)
+                    });
+                if !all_live || !owned_slots_agree {
+                    if let ValueType::Record(record) = &mut self.environment[depth]
+                        .get_mut(&name)
+                        .expect("the name was listed from this scope")
+                        .1
+                    {
+                        record.state = RecordState::Unsettled;
+                    }
+                    continue;
+                }
+                let mut merged_leaves = Vec::with_capacity(first_rec.leaves.len());
+                for (leaf_idx, first_leaf) in first_rec.leaves.iter().enumerate() {
+                    let all_same_slot = arm_records
+                        .iter()
+                        .all(|(_, rec)| rec.leaves[leaf_idx].slot == first_leaf.slot);
+                    if all_same_slot {
+                        merged_leaves.push(first_leaf.clone());
+                    } else {
+                        let join_slot = self.temporary(span)?;
+                        for ((arm_block, _), (_, rec)) in continued.iter().zip(&arm_records) {
+                            let arm_slot = rec.leaves[leaf_idx].slot;
+                            self.blocks
+                                .get_mut(arm_block)
+                                .expect("continuing arm block was finished before settling")
+                                .instructions
+                                .push(TaskInstruction {
+                                    span: core_span(span),
+                                    kind: TaskInstructionKind::BindScalar {
+                                        slot: join_slot,
+                                        value: ScalarOperand::Slot(arm_slot),
+                                    },
+                                });
                         }
+                        merged_leaves.push(LeafSlot {
+                            path: first_leaf.path.clone(),
+                            slot: join_slot,
+                            kind: first_leaf.kind,
+                        });
                     }
                 }
+                *self.environment[depth]
+                    .get_mut(&name)
+                    .expect("the name was listed from this scope") = (
+                    first_id,
+                    ValueType::Record(RecordValue {
+                        ty: first_rec.ty.clone(),
+                        leaves: merged_leaves,
+                        state: RecordState::Live,
+                    }),
+                );
             }
         }
+        Ok(())
     }
 
     fn result_match(
@@ -4009,7 +4137,8 @@ impl<'a> Builder<'a> {
             let terminated = self.block(&arm.syntax.body, arm_statements)?;
             self.environment.pop();
             if !terminated {
-                continued.push(self.environment.clone());
+                let arm_block = self.current;
+                continued.push((arm_block, self.environment.clone()));
                 let join = match continuation {
                     Some(id) => id,
                     None => {
@@ -4023,7 +4152,7 @@ impl<'a> Builder<'a> {
         }
         self.environment = outer_environment;
         self.scopes = outer_scopes;
-        self.settle_records(&continued);
+        self.settle_records(span, &continued)?;
         if let Some(block) = continuation {
             self.current = block;
         }

@@ -1350,13 +1350,14 @@ fn check_function(
         return Err(fail(function.span, "missing entry block".into()));
     }
     let mut definitions = BTreeSet::new();
+    let mut copy_bind_blocks: BTreeMap<SlotId, BTreeSet<BlockId>> = BTreeMap::new();
     for &(slot, _) in &function.parameters {
         if !definitions.insert(slot) {
             return Err(fail(function.span, "duplicate parameter slot".into()));
         }
     }
     let mut effects = TaskEffects::default();
-    for block in function.blocks.values() {
+    for (&block_id, block) in &function.blocks {
         if !span_valid(block.terminator.span) {
             return Err(fail(
                 block.terminator.span,
@@ -1375,6 +1376,25 @@ fn check_function(
                     instruction.span,
                     "instruction source span is outside its function".into(),
                 ));
+            }
+            if let TaskInstructionKind::BindScalar { slot, value } = &instruction.kind
+                && matches!(
+                    value,
+                    ScalarOperand::Unit
+                        | ScalarOperand::I32(_)
+                        | ScalarOperand::Fixed { .. }
+                        | ScalarOperand::Slot(_)
+                )
+            {
+                if definitions.contains(slot)
+                    || !copy_bind_blocks.entry(*slot).or_default().insert(block_id)
+                {
+                    return Err(fail(
+                        instruction.span,
+                        "slot identity has multiple definitions".into(),
+                    ));
+                }
+                continue;
             }
             let defined = match &instruction.kind {
                 TaskInstructionKind::BindScalar { slot, .. } => vec![*slot],
@@ -1395,7 +1415,10 @@ fn check_function(
                 }
                 _ => vec![],
             };
-            if defined.into_iter().any(|slot| !definitions.insert(slot)) {
+            if defined
+                .into_iter()
+                .any(|slot| copy_bind_blocks.contains_key(&slot) || !definitions.insert(slot))
+            {
                 return Err(fail(
                     instruction.span,
                     "slot identity has multiple definitions".into(),
@@ -1422,12 +1445,31 @@ fn check_function(
             _ => vec![],
         };
         for slot in defined {
-            if !definitions.insert(slot) {
+            if copy_bind_blocks.contains_key(&slot) || !definitions.insert(slot) {
                 return Err(fail(
                     block.terminator.span,
                     "slot identity has multiple definitions".into(),
                 ));
             }
+        }
+    }
+    // Card `W48-QR-TASK-RECORD-ARM-MERGE`: a copy-scalar slot defined in more
+    // than one block is a continuation join slot, bound on each continuing arm
+    // before its `Goto`. Every defining block must end in `Goto`, and each
+    // execution path still enforces single-assignment via `State::bind`.
+    let mut join_slots = BTreeSet::new();
+    for (slot, blocks) in copy_bind_blocks {
+        if blocks.len() > 1 {
+            for block_id in &blocks {
+                let block = &function.blocks[block_id];
+                if !matches!(block.terminator.kind, TaskTerminatorKind::Goto { .. }) {
+                    return Err(fail(
+                        block.terminator.span,
+                        "slot identity has multiple definitions".into(),
+                    ));
+                }
+            }
+            join_slots.insert(slot);
         }
     }
     if (effects.alloc && !function.declared_effects.alloc)
@@ -1741,8 +1783,14 @@ fn check_function(
                         slot,
                         value: operand,
                     } => {
-                        let known = state.known_number(operand);
+                        let is_join = join_slots.contains(slot);
+                        let known = (!is_join)
+                            .then(|| state.known_number(operand))
+                            .flatten();
                         let value = state.take(operand)?;
+                        if is_join && !matches!(value, AbstractValue::Scalar(_)) {
+                            return Err(format!("join slot {slot} requires a copy scalar"));
+                        }
                         state.bind(*slot, AbstractSlot::Value(value))?;
                         if let Some(known) = known {
                             state.known.insert(*slot, known);
