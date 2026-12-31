@@ -31,6 +31,8 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 mod clang_gap;
 #[path = "support/text.rs"]
 mod text;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::clang_available;
 use text::normalize_newlines;
@@ -75,7 +77,7 @@ contract {
 };
 ";
 
-fn contracts() -> ResourceContracts {
+fn contract_texts() -> std::collections::BTreeMap<String, String> {
     let mut sources = clang_gap::contract_sources();
     sources.insert("libc/stdio.qv".to_owned(), normalize_newlines(STDIO));
     sources.insert(
@@ -83,7 +85,11 @@ fn contracts() -> ResourceContracts {
         normalize_newlines(MONKEY_LOGGING),
     );
     sources.insert("mk_mem.qcore".to_owned(), MK_MEM_CONTRACTS.to_owned());
-    load_resource_contract_sources(&sources).expect("contracts load")
+    sources
+}
+
+fn contracts() -> ResourceContracts {
+    load_resource_contract_sources(&contract_texts()).expect("contracts load")
 }
 
 fn analyze(source: &str, function: &str) -> LegacyFunctionSummary {
@@ -100,7 +106,7 @@ fn analyze(source: &str, function: &str) -> LegacyFunctionSummary {
     if let UnrestrictedLegacyResult::Safe(certificate) = &result {
         check_legacy_safety_certificate(certificate).expect("a Safe certificate rechecks");
     }
-    match &result {
+    let summary = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
             certificate.summary.functions[function].clone()
         }
@@ -110,7 +116,17 @@ fn analyze(source: &str, function: &str) -> LegacyFunctionSummary {
             ..
         } => summary.functions[function].clone(),
         other => panic!("no summary for `{function}`: {other:?}"),
-    }
+    };
+    verdict_lock::record_running_case(
+        &full,
+        &format!("{:?}", summary.status),
+        summary
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect::<Vec<_>>(),
+    );
+    summary
 }
 
 /// Reproduces Monkey's `cb_debug_chunk_complete` shape: a live `mk_mem_alloc`
@@ -294,4 +310,46 @@ fn uncontracted_and_data_only_tail_callees_refuse_fail_closed() {
         "data-only variadic tail must refuse tracked pointer fail-closed: {:?}",
         data_only.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/w44_tail_name_actuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "w44_tail_name_actuals",
+        "per-case",
+        "w44_tail_name_actuals",
+        &{
+            let sources = contract_texts();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "live_tracked_allocation_in_declared_tail_discharges_when_freed",
+                live_tracked_allocation_in_declared_tail_discharges_when_freed as fn(),
+            ),
+            (
+                "live_tracked_allocation_in_declared_tail_without_free_reports_leak",
+                live_tracked_allocation_in_declared_tail_without_free_reports_leak as fn(),
+            ),
+            (
+                "released_tracked_resource_in_declared_tail_is_rejected",
+                released_tracked_resource_in_declared_tail_is_rejected as fn(),
+            ),
+            (
+                "uncontracted_and_data_only_tail_callees_refuse_fail_closed",
+                uncontracted_and_data_only_tail_callees_refuse_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/w44_tail_name_actuals.verdicts.lock"));
 }

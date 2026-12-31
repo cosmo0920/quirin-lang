@@ -880,6 +880,14 @@
    "why": "census: its units open files under it and its source spells no filter covering them: the whole directory"
   },
   {
+   "source": "crates/qcorec/tests/cli_contracts.rs",
+   "literal": "examples/extern",
+   "reads": [
+    "examples/extern/**"
+   ],
+   "why": "its units open the example sources and their contracts under it: the whole directory"
+  },
+  {
    "source": "crates/qcorec/tests/examples_cli.rs",
    "literal": "examples",
    "reads": [

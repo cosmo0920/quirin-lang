@@ -1,0 +1,101 @@
+{
+  "cases": {
+    "cjson_get_string_value_guarded_return_is_safe#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0f08d457218f12f5bd572c8ba6ab932b209db7b870848d18f2719505f72e21a5",
+      "verdict": "Safe"
+    },
+    "cjson_get_string_value_single_return_is_safe#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "284ade19c5bdad884c78226bdf2a4bb96fe574029907d03151ac2b465351e129",
+      "verdict": "Safe"
+    },
+    "negative_control_bodyless_borrowed_extern_callee_stays_unknown#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b7bf808cba0d935eba9823cb3a5c44a2f5aea0fb68eabd632a1db9d5eab8b4ba",
+      "verdict": "Unknown"
+    },
+    "negative_control_callee_calling_uncontracted_helper_stays_unknown#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `calls_helper` in branch condition\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "31f3ca8553eee739d7cfe61a704b9cd92d1b7794d1faaaa68a306d83f162fec4",
+      "verdict": "Unknown"
+    },
+    "negative_control_callee_taking_field_address_stays_unknown#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `takes_addr` in branch condition\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e29d01f317f903193494adc574308df9d7079156769d90ec85546a93c956b0ce",
+      "verdict": "Unknown"
+    },
+    "negative_control_callee_that_frees_param_stays_unknown#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9e33e1308faaf4342783be1f3ab977bb4c877b41e544236b76e72900b4e76e1d",
+      "verdict": "Unknown"
+    },
+    "negative_control_callee_that_writes_field_stays_unknown#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "83f1c058e2b92ec8a38a65ede7eae63dd5df7021252526a800147145081fc173",
+      "verdict": "Unknown"
+    },
+    "rd_kafka_config_resource_configs_with_attribute_unused_and_typedefs_is_safe#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a50656eb008f891195ad1d5e41d567b2dd2d71287a93246d1186844e92d266aa",
+      "verdict": "Safe"
+    },
+    "ternary_read_only_callee_before_pointer_return_is_safe#01": {
+      "contracts": "pointer_return_readonly_callee",
+      "contracts_sha256": "920e7f45493ee6919e602f6dea612580e2d1c4a889ea2424e0c4888703c3f8b9",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6891909e9618fbb0e13e009cdab9eb42b3d16ff7e790d6be69a1a684f02594cc",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "pointer_return_readonly_callee"
+}

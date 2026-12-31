@@ -5628,7 +5628,7 @@ fn build_function_cfg_unscoped(
                 &tokens[body_start + 1..body_end],
                 &parser.frame_protected,
                 &scalars,
-                &all_pointers,
+                &pointers,
                 &is_volatile,
             );
         }
