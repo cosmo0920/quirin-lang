@@ -150,13 +150,14 @@ mod statement {
 
     type Ask<'q, 'p> = StatementAsk<'q, 'p>;
 
-    // W43-INDEX-TRAVERSAL: a stepped access of a refused statement.
+    // W43-INDEX-TRAVERSAL & W43-INDEX-TRAVERSAL-COMPUTED-POINTER-ACCESS:
+    // a stepped or computed-pointer scalar access of a refused statement.
     pub(super) fn stepped_access(
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
         parser
-            .stepped_access(query.tokens, query.decision)
+            .stepped_access_statement(query.tokens, query.decision)
             .map(|sequence| block(query.line, sequence))
     }
 

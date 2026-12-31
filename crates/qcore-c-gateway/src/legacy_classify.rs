@@ -876,6 +876,287 @@ impl Parser<'_> {
         }
     }
 
+    /// Card **W43-INDEX-TRAVERSAL-COMPUTED-POINTER-ACCESS**: statement-fallback
+    /// entry point for [`Self::stepped_access`] plus stores of a custody-free
+    /// contracted scalar call (`*(p++) = f(x)`, `*p++ = f(x)`, `B[i++] = f(x)`,
+    /// `*(p + i) = f(x)`, `*(p - 1) = f(x)`).
+    ///
+    /// A call RHS is admitted only when:
+    /// 1. The RHS (under optional enclosing parentheses) is a single direct
+    ///    call `callee(args...)` carrying no step (`++`/`--`) or nested `=`;
+    /// 2. The LHS is a stepped or typed scalar access (never a plain variable,
+    ///    never a pointer-valued store, never `volatile`/`_Atomic` or `union`),
+    ///    with no formal mutated under `FORMAL_MUTATION_REFUSAL` and no stepped
+    ///    name mentioned in the RHS (C11 6.5p2 sequencing);
+    /// 3. `callee` classifies as a `ContractCall` with strictly
+    ///    `StaticNone` contract (`ResourceReturnMode::None`, all parameters
+    ///    `Borrowed`, no custody-transferring side clauses), keeping every
+    ///    argument's liveness and non-null obligations.
+    pub(super) fn stepped_access_statement(
+        &mut self,
+        tokens: &[Token],
+        instruction: &LegacyInstruction,
+    ) -> Option<Vec<LegacyInstruction>> {
+        if !contains_call(tokens) {
+            return self.stepped_access(tokens, instruction);
+        }
+        let LegacyInstruction::Unknown { description, .. } = instruction else {
+            return None;
+        };
+        let gated = description == FORMAL_MUTATION_REFUSAL;
+        if !(gated || TYPED_SCALAR_CONSULTED.contains(&description.as_str()))
+            || contains_braces(tokens)
+        {
+            return None;
+        }
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        if !self.descriptor_names.is_empty()
+            && descriptor_custody::statement_reads_descriptor(&texts, &self.descriptor_names)
+                .is_some()
+        {
+            return None;
+        }
+        // Locate top-level simple `=` (not `==`, `!=`, `<=`, `>=`, or compound).
+        let mut depth = 0usize;
+        let mut equal_pos = None;
+        for (index, &text) in texts.iter().enumerate() {
+            match text {
+                "(" | "[" => depth += 1,
+                ")" | "]" => depth = depth.checked_sub(1)?,
+                "=" if depth == 0 => {
+                    let prev = index.checked_sub(1).map(|i| texts[i]);
+                    let next = texts.get(index + 1).copied();
+                    if next == Some("=")
+                        || matches!(
+                            prev,
+                            Some(
+                                "=" | "!"
+                                    | "<"
+                                    | ">"
+                                    | "+"
+                                    | "-"
+                                    | "*"
+                                    | "/"
+                                    | "%"
+                                    | "&"
+                                    | "|"
+                                    | "^"
+                            )
+                        )
+                    {
+                        return None;
+                    }
+                    equal_pos = Some(index);
+                    break;
+                }
+                _ => {}
+            }
+        }
+        let equal = equal_pos?;
+        let left_tokens = &tokens[..equal];
+        let mut right_tokens = &tokens[equal + 1..];
+        if left_tokens.is_empty() || right_tokens.is_empty() || contains_call(left_tokens) {
+            return None;
+        }
+        // Strip enclosing parentheses and leading scalar casts `(char)` around the RHS call.
+        loop {
+            if right_tokens.len() >= 2 && right_tokens[0].text == "(" {
+                let mut d = 0usize;
+                let mut close_idx = None;
+                for (i, tok) in right_tokens.iter().enumerate() {
+                    match tok.text.as_str() {
+                        "(" => d += 1,
+                        ")" => {
+                            d = d.checked_sub(1)?;
+                            if d == 0 {
+                                close_idx = Some(i);
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                let close = close_idx?;
+                if close + 1 == right_tokens.len() {
+                    right_tokens = &right_tokens[1..right_tokens.len() - 1];
+                    continue;
+                }
+                let cast_inner = right_tokens[1..close]
+                    .iter()
+                    .map(|t| t.text.as_str())
+                    .collect::<Vec<_>>();
+                if !cast_inner.is_empty() && self.typed_model.scalar_type_name(&cast_inner) {
+                    right_tokens = &right_tokens[close + 1..];
+                    continue;
+                }
+            }
+            break;
+        }
+        // Verify RHS is a single direct call `callee(args...)` with no steps.
+        if right_tokens.len() < 3
+            || !is_identifier(&right_tokens[0].text)
+            || right_tokens[1].text != "("
+            || right_tokens.last().map(|t| t.text.as_str()) != Some(")")
+            || Token::contains_step(right_tokens)
+        {
+            return None;
+        }
+        {
+            let mut d = 0usize;
+            for (i, tok) in right_tokens[1..].iter().enumerate() {
+                match tok.text.as_str() {
+                    "(" => d += 1,
+                    ")" => {
+                        d = d.checked_sub(1)?;
+                        if d == 0 && i + 2 != right_tokens.len() {
+                            return None;
+                        }
+                    }
+                    "=" => return None,
+                    _ => {}
+                }
+            }
+            if d != 0 {
+                return None;
+            }
+        }
+        // Validate the LHS as a stepped or typed scalar access by substituting
+        // a neutral scalar literal `0` for the call RHS.
+        let line = tokens.first().map_or(0, |token| token.line);
+        let mut synthetic = Vec::with_capacity(left_tokens.len() + 2);
+        synthetic.extend_from_slice(left_tokens);
+        synthetic.push(Token {
+            text: "=".to_owned(),
+            line,
+            separated_sign: false,
+            offset: None,
+        });
+        synthetic.push(Token {
+            text: "0".to_owned(),
+            line,
+            separated_sign: false,
+            offset: None,
+        });
+        let (plan, effects) = if let Some((plan, effects)) =
+            crate::index_traversal::stepped_access_tokens(
+                &synthetic,
+                &self.typed_model,
+                &self.typed_types,
+            ) {
+            (plan, effects)
+        } else if !gated {
+            let plan = crate::typed_field_access::typed_scalar_statement_tokens(
+                &synthetic,
+                &self.typed_model,
+                &self.typed_types,
+            )?;
+            (plan, Vec::new())
+        } else {
+            return None;
+        };
+        // Only indirect scalar stores (never plain scalar variable destinations).
+        if plan.destination.is_some() || plan.bases.is_empty() {
+            return None;
+        }
+        // Enforce formal-mutation gate and C11 6.5p2 sequencing on stepped names.
+        for effect in &effects {
+            let stepped_name = match effect {
+                crate::index_traversal::TraversalEffect::Step(step) => step.destination.as_str(),
+                crate::index_traversal::TraversalEffect::Forget(name) => name.as_str(),
+            };
+            if gated && self.formal_parameters.contains(stepped_name) {
+                return None;
+            }
+            if right_tokens.iter().any(|t| t.text == stepped_name) {
+                return None;
+            }
+        }
+        // Classify the RHS call through the ordinary classifier and require a
+        // strictly custody-free `StaticNone` contract.
+        let mut rewritten_call = Vec::with_capacity(right_tokens.len() + 2);
+        rewritten_call.push(Token {
+            text: sub_object_store::STORE_TEMPORARY.to_owned(),
+            line,
+            separated_sign: false,
+            offset: None,
+        });
+        rewritten_call.push(Token {
+            text: "=".to_owned(),
+            line,
+            separated_sign: false,
+            offset: None,
+        });
+        rewritten_call.extend_from_slice(right_tokens);
+        let saved = self.probe_state();
+        let mut call = self.classify_simple_base(&rewritten_call);
+        let admitted = matches!(
+            &call,
+            LegacyInstruction::ContractCall {
+                function,
+                destination: Some(temporary),
+                contract,
+                nested,
+                aggregate_reads,
+                aggregate_addresses,
+                ..
+            } if temporary == sub_object_store::STORE_TEMPORARY
+                && nested.is_empty()
+                && aggregate_reads.is_empty()
+                && aggregate_addresses.is_empty()
+                && crate::pointer_store_static_call::contract_is_static_none(
+                    contract,
+                    function,
+                    self.contracts,
+                )
+        );
+        if !admitted {
+            self.restore_probe_state(&saved);
+            return None;
+        }
+        if let LegacyInstruction::ContractCall { destination, .. } = &mut call {
+            *destination = None;
+        }
+        let member_write =
+            !plan.writes_through_pointer && plan.destination.is_none() && !plan.bases.is_empty();
+        let mut sequence = vec![
+            call,
+            LegacyInstruction::IndirectScalarAccess {
+                typed_alternative: None,
+                alias_reads: plan
+                    .record_bases
+                    .iter()
+                    .filter_map(|base| self.read_alias(Some(base)))
+                    .collect(),
+                bases: plan.bases,
+                destination: plan.destination,
+                frame: if plan.writes_through_pointer {
+                    Some(RefusedWrites::Sparing(self.frame_protected.clone()))
+                } else if member_write {
+                    Some(RefusedWrites::MemberWrite)
+                } else {
+                    None
+                },
+                chains: Vec::new(),
+                borrowed_destination: false,
+                readback: None,
+            },
+        ];
+        sequence.extend(effects.into_iter().map(|effect| match effect {
+            crate::index_traversal::TraversalEffect::Step(step) => LegacyInstruction::PointerStep {
+                destination: step.destination,
+                source: step.source,
+                offset: step.offset,
+            },
+            crate::index_traversal::TraversalEffect::Forget(name) => {
+                LegacyInstruction::ForgetScalar { destination: name }
+            }
+        }));
+        Some(sequence)
+    }
+
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: the syntactic premises of
     /// every element operation. The base is declared `T **BASE` at every
     /// declaration and is a slot no other lvalue designates (so no callee can

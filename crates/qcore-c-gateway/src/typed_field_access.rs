@@ -3592,6 +3592,13 @@ impl TypedScalarPlan {
             self.record_bases.push(base.to_owned());
         }
     }
+
+    fn merge_bases(&mut self, other: &Self) {
+        for base in &other.bases {
+            let record = other.record_bases.iter().any(|known| known == base);
+            self.add_base(base, record);
+        }
+    }
 }
 
 /// One access in operand position: the index just past it, the name it
@@ -3620,20 +3627,175 @@ fn continues_access(texts: &[&str], at: usize) -> bool {
     }
 }
 
+/// Maximum nesting depth of computed pointer offsets `P ± E` unwound in a
+/// single `*(...)` access (matching `pointer_offset_place::MAX_OFFSET_DEPTH`).
+const MAX_COMPUTED_POINTER_DEPTH: usize = 8;
+
+/// Card **W43-INDEX-TRAVERSAL-COMPUTED-POINTER-ACCESS**: unwind a parenthesised
+/// computed pointer expression (`P + E`, `P - E`, `E + P`, and bounded nested
+/// forms such as `P + i + 1` or `(P + i) - 1`) inside `*(...)`.
+///
+/// Returns the declared scalar-element pointer/array base name `P` and merges
+/// any scalar read obligations discovered inside the offset expression(s) `E`
+/// into `plan`. Strictly refuses pointer-to-pointer, `volatile`/`_Atomic`,
+/// `union`, `struct`, `void *`, `E - P`, `P - Q`, `P + Q`, calls, steps,
+/// assignments, and nesting deeper than [`MAX_COMPUTED_POINTER_DEPTH`].
+fn computed_pointer_base<'a>(
+    mut texts: &[&'a str],
+    mut tokens: Option<&[crate::legacy_c::Token]>,
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    plan: &mut TypedScalarPlan,
+    extension: &AccessExtension<'_>,
+    depth: usize,
+) -> Option<&'a str> {
+    while texts.len() >= 2
+        && texts[0] == "("
+        && matching_close(texts, 0, "(", ")") == Some(texts.len() - 1)
+    {
+        texts = &texts[1..texts.len() - 1];
+        tokens = tokens.map(|tokens| &tokens[1..tokens.len() - 1]);
+    }
+    if let [name] = texts {
+        return (is_name(name) && types.scalar_element(name).is_some()).then_some(*name);
+    }
+    if depth >= MAX_COMPUTED_POINTER_DEPTH || texts.len() < 3 {
+        return None;
+    }
+    // Collect top-level (depth 0) binary `+` / `-` positions, skipping `->`
+    // and `++`/`--` step pairs.
+    let mut split_positions = Vec::new();
+    let mut paren_depth = 0usize;
+    for (pos, &text) in texts.iter().enumerate() {
+        match text {
+            "(" | "[" => paren_depth += 1,
+            ")" | "]" => paren_depth = paren_depth.checked_sub(1)?,
+            "+" | "-" if paren_depth == 0 && pos > 0 && pos + 1 < texts.len() => {
+                if text == "-" && texts.get(pos + 1) == Some(&">") {
+                    continue;
+                }
+                if is_step_at(texts, tokens, pos) || is_step_at(texts, tokens, pos - 1) {
+                    continue;
+                }
+                split_positions.push(pos);
+            }
+            _ => {}
+        }
+    }
+    if paren_depth != 0 {
+        return None;
+    }
+    // Scan right-to-left to match C's left-associativity for `+` and `-`.
+    for pos in split_positions.into_iter().rev() {
+        let op = texts[pos];
+        let left = &texts[..pos];
+        let left_tokens = tokens.map(|tokens| &tokens[..pos]);
+        let right = &texts[pos + 1..];
+        let right_tokens = tokens.map(|tokens| &tokens[pos + 1..]);
+
+        // Case 1: `P + E` or `P - E`.
+        let mut left_plan = TypedScalarPlan::default();
+        let mut right_plan = TypedScalarPlan::default();
+        if let Some(base) = computed_pointer_base(
+            left,
+            left_tokens,
+            model,
+            types,
+            &mut left_plan,
+            extension,
+            depth + 1,
+        ) && typed_operand_expression(
+            right,
+            right_tokens,
+            model,
+            types,
+            &mut right_plan,
+            false,
+            extension,
+        )
+        .is_some()
+        {
+            plan.merge_bases(&left_plan);
+            plan.merge_bases(&right_plan);
+            return Some(base);
+        }
+
+        // Case 2: `E + P` (commutative `+` only; `E - P` is never valid C).
+        if op == "+" {
+            let mut left_plan = TypedScalarPlan::default();
+            let mut right_plan = TypedScalarPlan::default();
+            if typed_operand_expression(
+                left,
+                left_tokens,
+                model,
+                types,
+                &mut left_plan,
+                false,
+                extension,
+            )
+            .is_some()
+                && let Some(base) = computed_pointer_base(
+                    right,
+                    right_tokens,
+                    model,
+                    types,
+                    &mut right_plan,
+                    extension,
+                    depth + 1,
+                )
+            {
+                plan.merge_bases(&left_plan);
+                plan.merge_bases(&right_plan);
+                return Some(base);
+            }
+        }
+    }
+    None
+}
+
 /// Parse one typed scalar access at `index` (card
-/// **W43-INDIRECT-ACCESS-GENERAL**). Every premise is a declaration fact this
-/// function's reader committed to; nothing is inferred from spelling alone.
+/// **W43-INDIRECT-ACCESS-GENERAL**, extended by
+/// **W43-INDEX-TRAVERSAL-COMPUTED-POINTER-ACCESS** for `*(P ± E)`). Every
+/// premise is a declaration fact this function's reader committed to; nothing
+/// is inferred from spelling alone.
 fn typed_access<'a>(
     texts: &[&'a str],
     tokens: Option<&[crate::legacy_c::Token]>,
     index: usize,
     model: &TypedAccessModel,
     types: &FunctionTypes,
+    plan: &mut TypedScalarPlan,
+    extension: &AccessExtension<'_>,
 ) -> Option<TypedAccess<'a>> {
     let text = *texts.get(index)?;
     if text == "*" {
-        let name = *texts.get(index + 1)?;
-        if !is_name(name) || types.scalar_element(name) != Some(ScalarElement::Pointer) {
+        let next = *texts.get(index + 1)?;
+        if next == "(" {
+            let close = matching_close(texts, index + 1, "(", ")")?;
+            let end = close + 1;
+            if continues_access(texts, end) || is_step_at(texts, tokens, end) {
+                return None;
+            }
+            let inner = &texts[index + 2..close];
+            let inner_tokens = tokens.map(|tokens| &tokens[index + 2..close]);
+            let mut offset_plan = TypedScalarPlan::default();
+            let base = computed_pointer_base(
+                inner,
+                inner_tokens,
+                model,
+                types,
+                &mut offset_plan,
+                extension,
+                0,
+            )?;
+            plan.merge_bases(&offset_plan);
+            return Some(TypedAccess {
+                end,
+                base: Some(base),
+                record: false,
+            });
+        }
+        if !is_name(next) || types.scalar_element(next) != Some(ScalarElement::Pointer) {
             return None;
         }
         let end = index + 2;
@@ -3643,7 +3805,7 @@ fn typed_access<'a>(
         }
         return Some(TypedAccess {
             end,
-            base: Some(name),
+            base: Some(next),
             record: false,
         });
     }
@@ -3802,7 +3964,8 @@ fn typed_operand_expression(
                 index += 1;
                 continue;
             }
-            if let Some(access) = typed_access(texts, tokens, index, model, types) {
+            if let Some(access) = typed_access(texts, tokens, index, model, types, plan, extension)
+            {
                 accesses += 1;
                 if let Some(base) = access.base {
                     plan.add_base(base, access.record);
@@ -3880,7 +4043,7 @@ fn single_typed_access(
         texts = &texts[1..texts.len() - 1];
         tokens = tokens.map(|tokens| &tokens[1..tokens.len() - 1]);
     }
-    let Some(access) = typed_access(texts, tokens, 0, model, types) else {
+    let Some(access) = typed_access(texts, tokens, 0, model, types, plan, extension) else {
         // Card W44-INDIRECT-CHAIN-ACCESS: a whole-run access the opt-in
         // extension admits. It selects a scalar member, so it writes one
         // scalar and never through `*B`/`B[I]`.
