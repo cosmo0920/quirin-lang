@@ -320,7 +320,7 @@ fn infer_for_base(
         let entry =
             EntryCustody::build(cfg, parameters, &probe).ok_or(DerivedRefusal::BodyNotModeled)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
-        if bind_unresolved_formals(&mut bound, parameters, &summary) {
+        if bind_unresolved_formals(&mut bound, parameters, cfg, &summary) {
             continue;
         }
         // (2) A custody effect reached the base's name-only site without a

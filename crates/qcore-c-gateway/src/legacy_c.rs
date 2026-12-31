@@ -1349,6 +1349,14 @@ pub enum StepOffset {
 pub struct TraversalNames {
     pub scalars: BTreeSet<String>,
     pub pointers: BTreeSet<String>,
+    /// Card **W43-INDEX-TRAVERSAL-FORMAL-COPY**: declared single-level formal
+    /// pointer parameters whose unbound copy into a local pointer (`pointers`)
+    /// leaves the local unbound (excluding any formal whose copy reaches a
+    /// return escape). W4 summary derivation uses its own explicit copy-origin
+    /// signal (`legacy_summary::bind_unresolved_formals`) rather than relying
+    /// on copy-site unresolved-alias diagnostics.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub formal_pointers: BTreeSet<String>,
     // AG2-UNRESOLVED-ALIAS hook (rule 62): begin
     #[serde(
         default,
@@ -5509,7 +5517,7 @@ fn build_function_cfg_unscoped(
             &parser.caller_formals,
         );
     }
-    let (scalars, mut pointers) = parser.typed_types.traversal_names();
+    let (scalars, all_pointers) = parser.typed_types.traversal_names();
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
         let facts = storage_duration_route::mentions_volatile(tokens, body_start)
             .then(|| parser.storage_facts().map(|(_, facts)| facts));
@@ -5536,12 +5544,26 @@ fn build_function_cfg_unscoped(
             );
         }
     }
-    // A copy of an unbound *formal* pointer keeps its unresolved-alias answer:
-    // W4 summary derivation reads exactly that answer as the signal to bind
-    // the formal (`legacy_summary::bind_unresolved_formals`), and a formal it
-    // binds is then seeded, copied and walked as a tracked identity. Only a
-    // local's copy (an automatic array, a never-bound pointer) is unbound.
-    pointers.retain(|name| !parser.formal_parameters.contains(name));
+    // Card W43-INDEX-TRAVERSAL-FORMAL-COPY: partition declared single-level
+    // pointer names into local pointers (`pointers`) and formal pointer
+    // parameters (`formal_pointers`). Copying an unbound formal pointer into
+    // a local pointer leaves the local unbound rather than emitting a
+    // copy-site unresolved-alias report, unless a copy/step of the formal
+    // reaches a return escape (`EscapeIfOwned` / `Escape`). W4 summary
+    // derivation uses its own explicit copy-origin signal
+    // (`legacy_summary::bind_unresolved_formals`) to bind formals when a copy
+    // meets a custody position.
+    let mut pointers = BTreeSet::new();
+    let mut formal_pointers = BTreeSet::new();
+    for name in all_pointers {
+        if parser.formal_parameters.contains(&name) {
+            formal_pointers.insert(name);
+        } else {
+            pointers.insert(name);
+        }
+    }
+    let returned_formal_copies = formal_copy_returned_locals(&cfg, &formal_pointers);
+    formal_pointers.retain(|formal| !returned_formal_copies.contains(formal));
     // AG2-UNRESOLVED-ALIAS hook (rule 62): begin
     let custody_free =
         parser.custody_free_copies(&cfg, &scalars, &pointers, own_contract, &parameters);
@@ -5555,6 +5577,7 @@ fn build_function_cfg_unscoped(
     cfg.traversal = TraversalNames {
         scalars,
         pointers,
+        formal_pointers,
         custody_free,
         borrowed_path,
         null_tested,
@@ -5669,6 +5692,66 @@ fn build_function_cfg_unscoped(
         in_place_custody::verify_mentions(&mut cfg, &mentions);
     }
     Ok(cfg)
+}
+
+/// Card **W43-INDEX-TRAVERSAL-FORMAL-COPY**: formals whose value may flow
+/// through `Alias` or `PointerStep` chains into a returned place
+/// (`EscapeIfOwned` or `Escape`). Excluding these formals from
+/// `TraversalNames::formal_pointers` ensures returning a copy of a formal
+/// never silently certifies as `ReturnedValue::None` (rule 36 and derived
+/// summaries govern returned formals).
+fn formal_copy_returned_locals(
+    cfg: &LegacyCfg,
+    formal_pointers: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    if formal_pointers.is_empty() {
+        return BTreeSet::new();
+    }
+    let mut reverse_edges: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut worklist: Vec<&str> = Vec::new();
+    for node in &cfg.nodes {
+        match &node.instruction {
+            LegacyInstruction::Alias {
+                destination,
+                source,
+            }
+            | LegacyInstruction::PointerStep {
+                destination,
+                source,
+                ..
+            } => {
+                if destination != source {
+                    reverse_edges
+                        .entry(destination.as_str())
+                        .or_default()
+                        .push(source.as_str());
+                }
+            }
+            LegacyInstruction::EscapeIfOwned { source }
+            | LegacyInstruction::Escape { source } => {
+                worklist.push(source.as_str());
+            }
+            _ => {}
+        }
+    }
+    let mut visited = BTreeSet::new();
+    let mut returned = BTreeSet::new();
+    while let Some(name) = worklist.pop() {
+        if !visited.insert(name) {
+            continue;
+        }
+        if formal_pointers.contains(name) {
+            returned.insert(name.to_owned());
+        }
+        if let Some(sources) = reverse_edges.get(name) {
+            for &src in sources {
+                if !visited.contains(src) {
+                    worklist.push(src);
+                }
+            }
+        }
+    }
+    returned
 }
 
 /// Parse a non-zero integer or boolean constant token slice (after stripping

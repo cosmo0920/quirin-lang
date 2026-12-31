@@ -144,7 +144,7 @@ fn propose(
         let mut entry = EntryCustody::build(&cfg, parameters, &probe)?;
         seed_null(&mut entry, slot)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
-        if bind_unresolved_formals(&mut bound, parameters, &summary) {
+        if bind_unresolved_formals(&mut bound, parameters, &cfg, &summary) {
             continue;
         }
         if !fully_safe(&summary, &observations) {

@@ -397,14 +397,10 @@ fn a_condition_with_a_call_or_a_write_keeps_its_refusal() {
         "int u(const char *s); void w(const char *s) { const char *p; p = s; \
          while (u(p) && *p) p++; }",
         "Unknown",
-        // The copy of the formal keeps its unresolved alias (the signal W4
-        // binds a formal on), and the refused condition keeps W4 from
-        // producing a summary that would seed it.
-        // Re-pinned deliberately by AG3-CONDITION-RETURN-CALLS (gateway rule 63) (2): the refusal is named.
-        &[
-            "unknown_alias:s",
-            "unsupported:call to uncontracted function `u` in loop condition",
-        ],
+        // FLIPPED by W43-INDEX-TRAVERSAL-FORMAL-COPY: `p = s` is admitted as
+        // an unbound formal copy (W4 now uses its own copy-origin binding
+        // signal), so only the uncontracted condition call refuses (`Unknown`).
+        &["unsupported:call to uncontracted function `u` in loop condition"],
     );
     expect(
         "`while (*p++)` writes in the condition",
@@ -516,4 +512,93 @@ fn an_own_custody_or_out_slot_declaration_keeps_the_formal_gate() {
         assert!(row.diagnostics.iter().any(|diagnostic| matches!(&diagnostic.kind,
             LegacyDiagnosticKind::Unsupported { description } if description == "unmodeled expression may mutate a formal resource identity")), "{mode}: {row:?}");
     }
+}
+
+// -- Card W43-INDEX-TRAVERSAL-FORMAL-COPY ----------------------------------------
+
+#[test]
+fn stepped_walk_over_mutable_formal_string_certifies_with_borrowed_summary() {
+    expect(
+        "`p = s; while (*p) p++;` on mutable `char *s` derives `Borrowed`, so a stack buffer caller certifies",
+        "static void walk(char *s) { char *p; p = s; while (*p) p++; } \
+         void w(void) { char buf[8]; buf[0] = 0; walk(buf); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn stepped_walk_over_formal_string_with_write_certifies_as_borrowed() {
+    expect(
+        "copy loop over mutable `out` and `const char *s` derives `Borrowed` on both formals",
+        "static void copy_walk(char *out, const char *s) { \
+         char *o = out; const char *i = s; while (*i) *o++ = *i++; *o = 0; } \
+         void w(const char *src) { char dst[16]; copy_walk(dst, src); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn formal_copy_released_through_copy_still_derives_w4_released_summary() {
+    expect(
+        "direct copy release: W4 copy-origin signal binds `s` from `unknown_alias:p`",
+        "static void drop_copy(char *s) { char *p; p = s; x_free(p); } \
+         void w(void) { char *a = x_fresh(4); drop_copy(a); }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "transitive copy chain release: W4 copy-origin signal traces `q -> p -> s`",
+        "static void drop_chain(char *s) { char *p = s; char *q = p; x_free(q); } \
+         void w(void) { char *a = x_fresh(4); drop_chain(a); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn formal_copy_stepped_then_released_refuses_fail_closed() {
+    expect(
+        "stepping a formal copy then releasing it fails closed (W4 rejects invalid_release)",
+        "void w(char *s) { char *p = s; p++; x_free(p); }",
+        "Unknown",
+        &["unknown_alias:p"],
+    );
+}
+
+#[test]
+fn formal_copy_used_after_formal_released_refuses_fail_closed() {
+    expect(
+        "writing through a formal copy after releasing the formal fails closed",
+        "void w(char *s) { char *p = s; x_free(s); *p = 0; }",
+        "Unknown",
+        &["unknown_alias:p/s", "unknown_alias:s"],
+    );
+}
+
+#[test]
+fn formal_copy_returned_refuses_fail_closed() {
+    expect(
+        "returning a copy of a formal never silently certifies as return_none",
+        "char *w(char *s) { char *p = s; return p; }",
+        "Unknown",
+        &["unknown_alias:p", "unknown_alias:s"],
+    );
+    expect(
+        "returning a stepped copy of a formal never silently certifies as return_none",
+        "char *w(char *s) { char *p = s; p++; return p; }",
+        "Unknown",
+        &["unknown_alias:p", "unknown_alias:s"],
+    );
+}
+
+#[test]
+fn formal_copy_passed_to_uncontracted_callee_refuses_fail_closed() {
+    expect(
+        "passing a formal copy to an uncontracted callee stays Unknown",
+        "void u(char *p); void w(char *s) { char *p = s; u(p); }",
+        "Unknown",
+        &["unsupported:call to uncontracted function `u`"],
+    );
 }

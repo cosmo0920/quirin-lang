@@ -136,7 +136,7 @@ fn infer_cfg(
         let probe = probe_contract(parameters, &bound, &out);
         let entry = EntryCustody::build(&cfg, parameters, &probe)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
-        if bind_unresolved_formals(&mut bound, parameters, &summary) {
+        if bind_unresolved_formals(&mut bound, parameters, &cfg, &summary) {
             continue;
         }
         if summary.status != AnalysisStatus::Safe

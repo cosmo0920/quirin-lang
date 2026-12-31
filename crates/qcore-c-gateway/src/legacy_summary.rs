@@ -1630,7 +1630,7 @@ fn infer_cfg_summary(
         crate::legacy_c::container_publication::carried_link::offer(&mut probe, &carried);
         let entry = EntryCustody::build(&cfg, parameters, &probe)?;
         let (summary, observations) = analyze_cfg_with_entry(cfg.clone(), &entry);
-        if bind_unresolved_formals(&mut bound, parameters, &summary) {
+        if bind_unresolved_formals(&mut bound, parameters, &cfg, &summary) {
             continue;
         }
         if summary.status != AnalysisStatus::Safe
@@ -2254,16 +2254,42 @@ fn propose_result(
     })
 }
 
-/// Bind every not-yet-bound formal the analysis reported as an unresolved
-/// resource identity. Returns whether anything changed; the binding set only
-/// grows, so the surrounding loop terminates after at most one round per
-/// formal.
-fn bind_unresolved_formals(
-    bound: &mut [bool],
-    parameters: &[Option<String>],
-    summary: &LegacyFunctionSummary,
-) -> bool {
-    let unresolved = summary
+/// Card **W43-INDEX-TRAVERSAL-FORMAL-COPY**: collect every base identifier
+/// named in an `UnknownAlias` diagnostic of `summary`, closed backward through
+/// `Alias` and `PointerStep` edges in `cfg`.
+///
+/// Decouples W4 formal binding from copy-site `UnknownAlias` diagnostics: when
+/// a copy of an unbound formal pointer is admitted as unbound, a later custody
+/// use of that copy (or of a transitive copy / stepped cursor derived from it)
+/// reports `UnknownAlias` on the local copy's name, and this reverse closure
+/// recovers the formal(s) the copy names (`QCore.IndexTraversal`).
+pub(crate) fn unresolved_with_copy_origins<'a>(
+    cfg: &'a LegacyCfg,
+    summary: &'a LegacyFunctionSummary,
+) -> BTreeSet<&'a str> {
+    let mut reverse_edges: BTreeMap<&'a str, Vec<&'a str>> = BTreeMap::new();
+    for node in &cfg.nodes {
+        match &node.instruction {
+            LegacyInstruction::Alias {
+                destination,
+                source,
+            }
+            | LegacyInstruction::PointerStep {
+                destination,
+                source,
+                ..
+            } => {
+                let dst = base_identifier(destination);
+                let src = base_identifier(source);
+                if dst != src {
+                    reverse_edges.entry(dst).or_default().push(src);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut visited = BTreeSet::new();
+    let mut worklist: Vec<&'a str> = summary
         .diagnostics
         .iter()
         .filter_map(|diagnostic| match &diagnostic.kind {
@@ -2273,7 +2299,34 @@ fn bind_unresolved_formals(
         // Aggregate diagnostics name an `owner/item` pair.
         .flat_map(|variable| variable.split('/'))
         .map(base_identifier)
-        .collect::<BTreeSet<_>>();
+        .collect();
+    while let Some(name) = worklist.pop() {
+        if !visited.insert(name) {
+            continue;
+        }
+        if let Some(sources) = reverse_edges.get(name) {
+            for &src in sources {
+                if !visited.contains(src) {
+                    worklist.push(src);
+                }
+            }
+        }
+    }
+    visited
+}
+
+/// Bind every not-yet-bound formal the analysis reported as an unresolved
+/// resource identity, either directly or via an `Alias`/`PointerStep` copy
+/// chain in `cfg`. Returns whether anything changed; the binding set only
+/// grows, so the surrounding loop terminates after at most one round per
+/// formal.
+fn bind_unresolved_formals(
+    bound: &mut [bool],
+    parameters: &[Option<String>],
+    cfg: &LegacyCfg,
+    summary: &LegacyFunctionSummary,
+) -> bool {
+    let unresolved = unresolved_with_copy_origins(cfg, summary);
     let mut changed = false;
     for (index, name) in parameters.iter().enumerate() {
         let Some(name) = name else { continue };

@@ -571,6 +571,12 @@ pub(crate) fn combine(mut zero: LegacyCfg, mut nonzero: LegacyCfg) -> LegacyCfg 
         .intersection(&nonzero.traversal.pointers)
         .cloned()
         .collect();
+    zero.traversal.formal_pointers = zero
+        .traversal
+        .formal_pointers
+        .intersection(&nonzero.traversal.formal_pointers)
+        .cloned()
+        .collect();
     zero.nodes.extend(nonzero.nodes);
     zero.entry = zero.nodes.len();
     zero.nodes.push(LegacyCfgNode {
