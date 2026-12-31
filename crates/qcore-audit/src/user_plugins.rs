@@ -42,23 +42,22 @@
 //!   its functions' folded statuses. Without a checker binding nothing here
 //!   runs, and every report is byte-identical to one written before the card.
 //!
-//! Which contracts a function applies is read from its control-flow graph: a
-//! contracted call is lowered to `LegacyInstruction::ContractCall` (with its
-//! admitted nested calls), and a call the analysis refused applies no contract
-//! and already leaves the function `Unknown`. A contracted call the analysis
-//! admits without such a node (a scalar `return f(…);`, whose call is checked
-//! and lowered with the return) applies its contract all the same: card
-//! **OPENSSL-PROVIDER-REMAINING-CALLEES** found such a row published `Safe`
-//! over an uncertified binding, so after the row's contract dependencies are
-//! recorded every bound declaration it rests on is folded too
-//! ([`fold_dependencies`]).
+//! Which contracts a function applies is recorded directly by the C gateway's
+//! CFG transfer in `LegacyFunctionSummary::applied_contracts` across every
+//! contracted lowering route (`ContractCall`, admitted nested calls,
+//! `ElementStore`'s inner call, `ElementRelease`, `SubObjectStore`'s inner
+//! call, `SelfInitCall`, `TrackedSelfInit`, and `CellProtocolStep` protocol
+//! hosts); a call the analysis refused applies no contract, is absent from
+//! `applied_contracts`, and already leaves the function `Unknown` (card
+//! **W45-PLUGIN-LINK-CFG-PREMISE**). Any bound declaration a row rests on
+//! outside transfer (such as a scalar `return f(…);` lowered without a call
+//! node, card **OPENSSL-PROVIDER-REMAINING-CALLEES**) is folded after
+//! `contract_dependencies` are recorded ([`fold_dependencies`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use qcore_c_gateway::legacy_c::{
-    LegacyCError, LegacyFunctionSummary, LegacyInstruction, UnrestrictedLegacyResult,
-};
+use qcore_c_gateway::legacy_c::{LegacyCError, LegacyFunctionSummary, UnrestrictedLegacyResult};
 use qcore_contract::load_path_manifest::{
     BindingConfinement, CheckerBinding, CheckerIdentity, LoadPathExtension, LoadPathManifest,
     ProviderAdmission,
@@ -830,21 +829,11 @@ pub fn tally(section: &Value) -> String {
     )
 }
 
-/// The contracted callees a function applies: every `ContractCall` of its
-/// control-flow graph and every nested call it admits.
+/// The contracted callees a function actually applied during CFG transfer
+/// (card **W45-PLUGIN-LINK-CFG-PREMISE**).
 #[must_use]
 pub fn applied_contracts(function: &LegacyFunctionSummary) -> BTreeSet<String> {
-    let mut callees = BTreeSet::new();
-    for node in &function.cfg.nodes {
-        if let LegacyInstruction::ContractCall {
-            function, nested, ..
-        } = &node.instruction
-        {
-            callees.insert(function.clone());
-            callees.extend(nested.iter().map(|call| call.function.clone()));
-        }
-    }
-    callees
+    function.applied_contracts.clone()
 }
 
 /// One `plugin_links` entry of a function row.

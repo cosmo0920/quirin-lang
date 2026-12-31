@@ -3095,6 +3095,15 @@ pub(super) struct TransferContext<'a> {
     /// element release and guarding null-branch node IDs.
     pub(super) formal_array_element_releases:
         crate::formal_array_element_release::FormalArrayElementReleases,
+    /// Card **W45-PLUGIN-LINK-CFG-PREMISE**: contract names actually applied
+    /// during CFG transfer of this function.
+    pub(super) applied_contracts: std::cell::RefCell<BTreeSet<String>>,
+}
+
+impl TransferContext<'_> {
+    pub(super) fn record_applied_contract(&self, name: &str) {
+        self.applied_contracts.borrow_mut().insert(name.to_owned());
+    }
 }
 
 /// The kind of `site` under `kinds`: heap unless recorded otherwise.
@@ -3342,6 +3351,7 @@ fn analyze_cfg_with_entry_collected(
         bound_untracked_roots: cfg.bound_untracked_roots.clone(),
         correlated_prunes: BTreeMap::new(),
         formal_array_element_releases: cfg.formal_array_element_releases.clone(),
+        applied_contracts: std::cell::RefCell::new(BTreeSet::new()),
     };
     // Card CB-2 (rule 11qc): G6 on the finished CFG, the caller's sites
     // excluded.
@@ -3938,6 +3948,7 @@ fn analyze_cfg_with_entry_collected(
             null_premises: Vec::new(),
             lifetime_effects,
             rule_obligations,
+            applied_contracts: context.applied_contracts.into_inner(),
         },
         observations,
     )
@@ -5099,11 +5110,12 @@ pub(super) fn transfer_dispatch(
         },
         // Card W45-SUB-OBJECT-STORES.
         LegacyInstruction::SelfInitCall {
+            function: callee,
             base: actual,
             fallback,
-            ..
         } => {
             if self_link_init::admits(&state, actual, context.allow_self_init_frame) {
+                context.record_applied_contract(callee);
                 let mut state = state;
                 state.forget_guard_facts();
                 state
@@ -5119,6 +5131,7 @@ pub(super) fn transfer_dispatch(
             }
         }
         LegacyInstruction::TrackedSelfInit {
+            function: callee,
             base: root,
             path,
             writes,
@@ -5126,7 +5139,6 @@ pub(super) fn transfer_dispatch(
             compatible_roots,
             access,
             fallback,
-            ..
         } => {
             if let Some(output) = tracked_self_init::apply(&state, root).or_else(|| {
                 tracked_self_init::apply_frame(
@@ -5140,6 +5152,7 @@ pub(super) fn transfer_dispatch(
                 let mut checked = BTreeSet::new();
                 let read_state = base(&with_instruction(node, access), state.clone(), &mut checked);
                 if checked.is_empty() && read_state == state {
+                    context.record_applied_contract(callee);
                     // Card LERI-HELD-AND-LINK-MEMBER-PREMISES (gateway rule
                     // 46): the body's own initialisation of a link record.
                     let mut output = output;
@@ -5261,10 +5274,10 @@ pub(super) fn transfer_dispatch(
         LegacyInstruction::ElementRelease {
             base: array,
             index,
+            callee,
             nullable,
             kind,
             fallback,
-            ..
         } => {
             let Some(owner) = context.collection_owners().owner(&state, array) else {
                 // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: fail-closed
@@ -5276,6 +5289,7 @@ pub(super) fn transfer_dispatch(
                         .admits_release(node_id),
                     !state.pointers.contains_key(array),
                 ) {
+                    context.record_applied_contract(callee);
                     return state;
                 }
                 return base(&with_instruction(node, fallback), state, diagnostics);
@@ -5297,6 +5311,9 @@ pub(super) fn transfer_dispatch(
                     crate::indexed_collection::ReleaseOutcome::Refused => false,
                 }
             });
+            if released || accused {
+                context.record_applied_contract(callee);
+            }
             if accused {
                 // A `double_release` or `kind_mismatched_release` candidate,
                 // reported from the settled states by `report_collection_violations`.
@@ -7309,6 +7326,7 @@ pub(super) fn transfer_base(
             // order, before the enclosing call's. It produces nothing, so its
             // produced-site vector is empty by construction.
             for nested in nested {
+                context.record_applied_contract(&nested.function);
                 apply_contract_call(
                     function,
                     node.line,
@@ -7365,6 +7383,7 @@ pub(super) fn transfer_base(
                 // the call's parameter effects still apply and the unmodeled
                 // destination is simply ignored — the pre-out-slot behavior.
                 Some(_) if matches!(contract.result, ResourceReturnMode::None) => {
+                    context.record_applied_contract(called);
                     apply_contract_call(
                         function,
                         node.line,
@@ -7410,6 +7429,7 @@ pub(super) fn transfer_base(
                             .and_then(|actual| state.pointers.get(actual))
                             .cloned()
                     });
+                    context.record_applied_contract(called);
                     apply_contract_call(
                         function,
                         node.line,
@@ -7637,13 +7657,17 @@ pub(super) fn transfer_base(
         | LegacyInstruction::BranchOnDistinct { .. } => {}
         // Card MK-EVENT-CELL-CROSS-FUNCTION (rule 38c).
         LegacyInstruction::CellProtocolStep { step } => {
-            super::descriptor_cells_route::apply_step(
+            if super::descriptor_cells_route::apply_step(
                 function,
                 node.line,
                 step,
                 &mut state,
                 diagnostics,
-            );
+            ) {
+                for host in step.hosts() {
+                    context.record_applied_contract(host);
+                }
+            }
         }
         LegacyInstruction::Unknown {
             description,

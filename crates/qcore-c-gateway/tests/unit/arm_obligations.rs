@@ -203,6 +203,7 @@ fn row(status: AnalysisStatus, diagnostics: Vec<LegacyDiagnostic>) -> LegacyFunc
         null_premises: Vec::new(),
         lifetime_effects: BTreeSet::new(),
         rule_obligations: Carried::default(),
+        applied_contracts: BTreeSet::new(),
     }
 }
 

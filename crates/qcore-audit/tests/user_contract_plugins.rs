@@ -882,6 +882,96 @@ fn a_bound_contract_applied_in_a_return_expression_joins_its_binding() {
     assert_rollup(&report);
 }
 
+/// Card W45-PLUGIN-LINK-CFG-PREMISE: a bound contract applied through a
+/// non-`ContractCall` lowering route (`ElementRelease` in a counted loop,
+/// `acme_elem_free(arr[i])`) is recorded in `LegacyFunctionSummary::applied_contracts`
+/// and linked by `user_plugins::fold_unit`, raising the function from `Safe`
+/// to `Pending` over an uncertified claim.
+#[test]
+fn a_bound_contract_applied_via_element_release_joins_its_binding() {
+    if !clang_available() {
+        return;
+    }
+    let tree = Tree::new(true);
+    let module = tree
+        .0
+        .join("user/quirin-provider-acme/contracts/acme/pool.qv");
+    let mut text = fs::read_to_string(&module).unwrap();
+    text.push_str(
+        "\nextern fn acme_elem_alloc(n: usize) -> ptr<mut, u8>\ncontract {\n    \
+         requires resource_contract_v1;\n    requires resource_revision(flexible);\n    \
+         ensures normal resource_borrowed(n);\n    \
+         ensures normal resource_return_owned(nonnull);\n};\n\
+         extern fn acme_elem_free(item: ptr<mut, u8>) -> unit\ncontract {\n    \
+         requires resource_contract_v1;\n    requires resource_revision(flexible);\n    \
+         ensures normal resource_released(item, nullable);\n    \
+         ensures normal resource_return_none();\n};\n",
+    );
+    fs::write(&module, text).unwrap();
+    // __SIZE_TYPE__ keeps size_t identical across LP64 (Linux) and LLP64 (Windows).
+    fs::write(
+        tree.0.join("src/elem_user.c"),
+        "typedef __SIZE_TYPE__ size_t;\n\
+         void *acme_pool_get(void);\n\
+         void acme_pool_put(void *item);\n\
+         void *acme_elem_alloc(size_t n);\n\
+         void acme_elem_free(void *item);\n\
+         void drain_elements(size_t n) {\n\
+             void **arr = acme_pool_get();\n\
+             if (!arr) return;\n\
+             size_t i;\n\
+             for (i = 0; i < n; i++) {\n\
+                 arr[i] = acme_elem_alloc(n);\n\
+             }\n\
+             for (i = 0; i < n; i++) {\n\
+                 acme_elem_free(arr[i]);\n\
+             }\n\
+             acme_pool_put(arr);\n\
+         }\n",
+    )
+    .unwrap();
+    succeeded(&tree.write_load_path_binding(
+        true,
+        &[],
+        &[
+            "acme_pool_get",
+            "acme_pool_put",
+            "acme_elem_alloc",
+            "acme_elem_free",
+        ],
+    ));
+    tree.install(&Checker::Answer(ProposedVerdict::Safe, false));
+    succeeded(&tree.audit("r.json"));
+    let report = tree.read("r.json");
+    let unit = Tree::unit(&report, "elem_user.c");
+    let row = unit["functions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["function"] == "drain_elements")
+        .unwrap();
+    assert_eq!(row["status"], "Pending", "{row}");
+    assert_eq!(row["host_status"], "Safe", "{row}");
+    let linked: Vec<&str> = row["plugin_links"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entry| entry["callee"].as_str())
+        .collect();
+    assert!(
+        linked.contains(&"acme_elem_free"),
+        "expected ElementRelease callee `acme_elem_free` in plugin_links: {row}"
+    );
+    assert!(
+        linked.contains(&"acme_elem_alloc"),
+        "expected ElementStore inner callee `acme_elem_alloc` in plugin_links: {row}"
+    );
+    assert_eq!(unit["status"], "Pending");
+    assert_eq!(unit["reason_code"], "plugin-claim-uncertified");
+    assert_eq!(unit["host_verdict"]["status"], "Safe");
+    assert_rollup(&report);
+}
+
 const SETTINGS: &str = "quirin-provider-acme/quirin-provider-settings.json";
 
 // Fixed, public test seeds only. The catalog gets the independent public

@@ -2105,6 +2105,13 @@ pub struct LegacyFunctionSummary {
     /// which also left an `Unsupported` diagnostic. Empty for every row whose
     /// unit used no admission with an obligation.
     pub rule_obligations: crate::arm_obligations::Carried,
+    /// Card **W45-PLUGIN-LINK-CFG-PREMISE**: every contract name actually
+    /// applied during CFG transfer of this function (across `ContractCall`,
+    /// admitted nested calls, `ElementStore`'s inner call, `ElementRelease`,
+    /// `SubObjectStore`'s inner call, `SelfInitCall`, `TrackedSelfInit`, and
+    /// `CellProtocolStep` protocol hosts). Refused, uncontracted, and fallback
+    /// calls that apply no contract are absent.
+    pub applied_contracts: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

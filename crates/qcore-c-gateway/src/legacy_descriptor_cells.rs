@@ -1342,6 +1342,16 @@ pub enum ProtocolStep {
 }
 
 impl ProtocolStep {
+    /// The contract declarations stating the protocol this step consults.
+    #[must_use]
+    pub fn hosts(&self) -> &[String] {
+        match self {
+            Self::Test { spec, .. } | Self::Store { spec, .. } | Self::Close { spec, .. } => {
+                &spec.hosts
+            }
+        }
+    }
+
     /// The same test read on a branch whose first edge is the false one.
     #[must_use]
     pub fn flipped(&self) -> Self {
@@ -1539,24 +1549,26 @@ fn refuse_step(
 }
 
 /// Hook (rule 38c): a store to, or a close of, a protocol member, after the
-/// statement's own lowering.
+/// statement's own lowering. Returns `true` when the protocol was actually
+/// consulted/applied (rather than bypassed by a disabled rule or refused at
+/// the gate before reading the protocol).
 pub(super) fn apply_step(
     function: &str,
     line: usize,
     step: &ProtocolStep,
     state: &mut AbstractState,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
-) {
+) -> bool {
     if !crate::gateway_rules::enabled(rule_38_descriptor_cells::ID) {
         // Rule 38d admits nothing with rule 38 off; an admitted close is
         // never read as a silent release.
         if let ProtocolStep::Close { admitted: true, .. } = step {
             refuse_at_gate(function, line, state, diagnostics);
         }
-        return;
+        return false;
     }
     match step {
-        ProtocolStep::Test { .. } => {}
+        ProtocolStep::Test { .. } => true,
         ProtocolStep::Store {
             root,
             formal,
@@ -1577,7 +1589,7 @@ pub(super) fn apply_step(
                 {
                     refuse_step(function, line, &what, refusal, state, diagnostics);
                 }
-                return;
+                return true;
             };
             let object = (object, spec.guard.clone());
             let mut hosted = state.cell_protocols.remove(&object).unwrap_or_else(|| {
@@ -1591,6 +1603,7 @@ pub(super) fn apply_step(
             if let Err(refusal) = outcome {
                 refuse_step(function, line, &what, refusal, state, diagnostics);
             }
+            true
         }
         ProtocolStep::Close {
             root,
@@ -1620,7 +1633,7 @@ pub(super) fn apply_step(
                 if *admitted {
                     refuse_at_gate(function, line, state, diagnostics);
                 }
-                return;
+                return false;
             };
             let cell = CellKey::Object(
                 HeldObject::Name(name),
@@ -1644,11 +1657,16 @@ pub(super) fn apply_step(
                             refuse_step(function, line, &what, refusal, state, diagnostics);
                         }
                     }
+                    true
                 }
                 Reading::Refused(refusal) => {
                     refuse_step(function, line, &what, refusal, state, diagnostics);
+                    true
                 }
-                Reading::Gate => refuse_at_gate(function, line, state, diagnostics),
+                Reading::Gate => {
+                    refuse_at_gate(function, line, state, diagnostics);
+                    false
+                }
             }
         }
     }

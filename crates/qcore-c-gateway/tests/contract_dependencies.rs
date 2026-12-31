@@ -173,6 +173,7 @@ fn row(function: &str, applied: &[&str]) -> LegacyFunctionSummary {
         null_premises: Vec::new(),
         lifetime_effects: BTreeSet::new(),
         rule_obligations: Default::default(),
+        applied_contracts: applied.iter().map(|callee| (*callee).to_owned()).collect(),
     }
 }
 
