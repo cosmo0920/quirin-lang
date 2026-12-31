@@ -791,14 +791,14 @@ pub fn compose_with_current_digests(
     if let Some(check) = &digest_check {
         for stale in &check.stale_lock_entries {
             stale_by_key.insert((stale.bundle.clone(), stale.function.clone()), stale);
-            let entry = composed
-                .entry(stale.function.clone())
-                .or_insert_with(|| connect::ComposedDeclaration {
+            let entry = composed.entry(stale.function.clone()).or_insert_with(|| {
+                connect::ComposedDeclaration {
                     function: stale.function.clone(),
                     in_force: None,
                     superseded: Vec::new(),
                     refused: Vec::new(),
-                });
+                }
+            });
             entry.refused.push((
                 BundleDeclaration {
                     bundle: stale.bundle.clone(),
@@ -858,7 +858,8 @@ pub fn compose_with_current_digests(
             declarations: BTreeMap::new(),
         };
         for declaration in &bundle.declarations {
-            if let Some(stale) = stale_by_key.get(&(bundle.name.clone(), declaration.function.clone()))
+            if let Some(stale) =
+                stale_by_key.get(&(bundle.name.clone(), declaration.function.clone()))
             {
                 facts.declarations.insert(
                     declaration.function.clone(),
@@ -1313,7 +1314,10 @@ mod tests {
     #[test]
     fn reconcile_current_digests_classifies_matched_stale_and_unpinned() {
         let bundles = vec![
-            synthetic_bundle("quirin-provider-a", &[("f", &hex64('1')), ("g", &hex64('2'))]),
+            synthetic_bundle(
+                "quirin-provider-a",
+                &[("f", &hex64('1')), ("g", &hex64('2'))],
+            ),
             synthetic_bundle("quirin-provider-b", &[("h", &hex64('3'))]),
         ];
         let mut current = CurrentDigests::default();

@@ -520,7 +520,11 @@ impl super::Parser<'_> {
         instruction: LegacyInstruction,
         saved: &super::probe_state::ParserProbeState,
     ) -> LegacyInstruction {
-        if matches!(instruction, LegacyInstruction::Unknown { .. }) || !self.opaque_callee(tokens) {
+        if matches!(
+            instruction,
+            LegacyInstruction::Unknown { .. } | LegacyInstruction::CallbackFormalCall { .. }
+        ) || !self.opaque_callee(tokens)
+        {
             return instruction;
         }
         self.restore_probe_state(saved);

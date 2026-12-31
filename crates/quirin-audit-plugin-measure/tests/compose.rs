@@ -487,12 +487,14 @@ fn stale_lock_entry_and_unpinned_current_declaration_are_named_and_held_fail_clo
     let report = root.join("report.json");
     std::fs::write(
         &report,
-        serde_json::to_string(&json!({"units": [{"library": "fb", "file": "a.c", "functions": [
-            {"function": "uses_stale", "status": "Safe", "host_status": "Safe",
-             "contract_dependencies": {"declarations": ["stale_fn"]}},
-            {"function": "uses_unpinned", "status": "Safe", "host_status": "Safe",
-             "contract_dependencies": {"declarations": ["unpinned_fn"]}}
-        ]}]}))
+        serde_json::to_string(
+            &json!({"units": [{"library": "fb", "file": "a.c", "functions": [
+                {"function": "uses_stale", "status": "Safe", "host_status": "Safe",
+                 "contract_dependencies": {"declarations": ["stale_fn"]}},
+                {"function": "uses_unpinned", "status": "Safe", "host_status": "Safe",
+                 "contract_dependencies": {"declarations": ["unpinned_fn"]}}
+            ]}]}),
+        )
         .unwrap(),
     )
     .unwrap();
@@ -524,7 +526,10 @@ fn stale_lock_entry_and_unpinned_current_declaration_are_named_and_held_fail_clo
     assert_eq!(unpinned["function"], "unpinned_fn");
     assert_eq!(unpinned["current_sha256"], sha('8'));
     assert_eq!(unpinned["verdict"], "Unknown");
-    assert_eq!(unpinned["formula"], "cx_refuse_unpinned_current_declaration");
+    assert_eq!(
+        unpinned["formula"],
+        "cx_refuse_unpinned_current_declaration"
+    );
 
     // Neither stale_fn nor unpinned_fn is in_force; both have Unknown standing.
     let shared = &record["declarations"]["shared_or_refused"];
@@ -538,7 +543,7 @@ fn stale_lock_entry_and_unpinned_current_declaration_are_named_and_held_fail_clo
     assert!(
         held.iter()
             .any(|h| h["function"] == "consumer" && h["verdict"] == "Unknown"),
-        "{held:#}"
+        "{held:#?}"
     );
 
     // Report rows resting on stale_fn or unpinned_fn are raised from Safe to Unknown.

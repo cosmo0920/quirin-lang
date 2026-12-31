@@ -156,9 +156,8 @@ fn extracts_eligible_and_refused_called_fp_formals() {
     assert_eq!(formals.refused.get("cb"), Some(&"rebound"));
 
     // Volatile formal is refused, never admitted.
-    let tokens = tokenize(
-        "void apply ( int x , void ( * volatile cb ) ( int ) ) { if ( cb ) cb ( x ) ; }",
-    );
+    let tokens =
+        tokenize("void apply ( int x , void ( * volatile cb ) ( int ) ) { if ( cb ) cb ( x ) ; }");
     let formals = extract(&tokens, "apply");
     assert!(!formals.admitted.contains("cb"));
     assert_eq!(formals.refused.get("cb"), Some(&"volatile"));

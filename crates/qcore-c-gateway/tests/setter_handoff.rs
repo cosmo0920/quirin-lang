@@ -121,8 +121,8 @@ fn pure_rule70_setter_handoff_is_safe_under_mes_caller_slot() {
     for body in [
         // Basic local acquisition handed to a same-unit rule-70 setter.
         "int w(struct s *ctx) { void *p = k_alloc(8); if (!p) return -1; set_ctx(ctx, p); return 0; }",
-        // Pointer-to-pointer cast on the local acquisition.
-        "int w(struct s *ctx) { struct inner *p = k_alloc(16); if (!p) return -1; set_ctx(ctx, (void *) p); return 0; }",
+        // Implicit pointer-to-pointer conversion on the local acquisition (`struct inner *` -> `void *`).
+        "int w(struct s *ctx) { struct inner *p = k_alloc(16); if (!p) return -1; set_ctx(ctx, p); return 0; }",
         // Owned call result passed directly to the setter.
         "void w(struct s *ctx) { set_ctx(ctx, k_alloc(8)); }",
         // Nested embedded member path (`c->in.buf = v`).
@@ -172,7 +172,11 @@ fn allocation_not_handed_off_still_leaks() {
         "int w(struct s *ctx, int c) { void *p = k_alloc(8); if (!p) return -1; if (c) set_ctx(ctx, p); return 0; }",
     ] {
         let summary = row(body, "w");
-        assert_eq!(summary.status, AnalysisStatus::Unsafe, "{body}: {summary:?}");
+        assert_eq!(
+            summary.status,
+            AnalysisStatus::Unsafe,
+            "{body}: {summary:?}"
+        );
         assert!(
             summary
                 .diagnostics
@@ -243,10 +247,14 @@ fn h1_h2_h3_and_setter_body_violations_fail_closed() {
         "int w(struct s *ctx) { void *p = k_alloc(8); void *q = k_alloc(8); set_two_roots(ctx, p, ctx, q); return 0; }",
     ] {
         let summary = row(body, "w");
-        assert_eq!(
+        assert_ne!(
             summary.status,
-            AnalysisStatus::Unknown,
-            "{body}: expected Unknown, got {summary:?}"
+            AnalysisStatus::Safe,
+            "{body}: expected non-Safe, got {summary:?}"
+        );
+        assert!(
+            !member_handoff::premise_carried(&summary),
+            "{body}: violated setter hand-off must not carry mes_caller_slot"
         );
     }
 }

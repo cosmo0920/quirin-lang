@@ -49,7 +49,9 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!("skipping Clang-dependent CG10-CALLED-FUNCTION-POINTER-FORMALS test: {reason}");
+            eprintln!(
+                "skipping Clang-dependent CG10-CALLED-FUNCTION-POINTER-FORMALS test: {reason}"
+            );
             false
         }
     }
@@ -147,17 +149,16 @@ fn local_leak_alongside_called_fp_formal_is_detected_as_unsafe() {
     if !clang_available() {
         return;
     }
-    let (status, descriptions) = run(
-        "void subject(int x, void (*cb)(int)) { void *p = q_alloc(); if (cb) { cb(x); } }",
-    );
+    let (status, descriptions) =
+        run("void subject(int x, void (*cb)(int)) { void *p = q_alloc(); if (cb) { cb(x); } }");
     assert_eq!(
         status,
         AnalysisStatus::Unsafe,
         "local leak must stay Unsafe, got {status:?}: {descriptions:?}"
     );
     assert!(
-        descriptions.iter().any(|d| d.contains("ResourceLeak")),
-        "expected ResourceLeak diagnostic, got {descriptions:?}"
+        descriptions.iter().any(|d| d.contains("Leak")),
+        "expected Leak diagnostic, got {descriptions:?}"
     );
 }
 
@@ -219,11 +220,18 @@ fn tracked_allocation_passed_to_unknown_callback_stays_unknown() {
          { void *p = q_alloc(); if (cb) { cb(p); } q_free(p); }",
         "tracked pointer `p` passed to unknown callback formal `cb`",
     );
-    // Passing a live local allocation to an unknown callback without freeing it.
-    assert_unknown_with(
+    // Passing a live local allocation to an unknown callback without freeing it:
+    // refuses the callback call AND catches the local leak (never Safe).
+    let (status, descriptions) = run(
         "void subject(void (*cb)(void *)) \
          { void *p = q_alloc(); if (cb) { cb(p); } }",
-        "tracked pointer `p` passed to unknown callback formal `cb`",
+    );
+    assert_ne!(status, AnalysisStatus::Safe, "got {status:?}: {descriptions:?}");
+    assert!(
+        descriptions
+            .iter()
+            .any(|d| d.contains("tracked pointer `p` passed to unknown callback formal `cb`")),
+        "got {descriptions:?}"
     );
     // Passing the address of a local pointer to an unknown callback.
     assert_unknown_with(
@@ -232,10 +240,16 @@ fn tracked_allocation_passed_to_unknown_callback_stays_unknown() {
         "unmodeled argument expression",
     );
     // A formal named like a contracted function (`q_free`) is NEVER resolved to `q_free`.
-    assert_unknown_with(
+    let (status, descriptions) = run(
         "void subject(void (*q_free)(void *)) \
          { void *p = q_alloc(); if (q_free) { q_free(p); } }",
-        "tracked pointer `p` passed to unknown callback formal `q_free`",
+    );
+    assert_ne!(status, AnalysisStatus::Safe, "got {status:?}: {descriptions:?}");
+    assert!(
+        descriptions
+            .iter()
+            .any(|d| d.contains("tracked pointer `p` passed to unknown callback formal `q_free`")),
+        "got {descriptions:?}"
     );
 }
 

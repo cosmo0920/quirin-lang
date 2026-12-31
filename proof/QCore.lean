@@ -94,6 +94,7 @@ import QCore.CallbackSource
 import QCore.CallbackSuppliedNull
 import QCore.CallbackTableMemberPathStates
 import QCore.CallbackTaskHandoff
+import QCore.CalledFunctionPointerFormal
 import QCore.CalleeSummaryScope
 import QCore.CallerFrameHoldSwitch
 import QCore.CandidateComposition
@@ -420,7 +421,9 @@ import QCore.LoopSwitchCallEvaluation
 import QCore.LoopWindows
 import QCore.Lowering
 import QCore.MayAlias
+import QCore.MeasureChainCheckpoints
 import QCore.MeasureChainReverse
+import QCore.MeasureComposeCurrentDigests
 import QCore.MeasureConnect
 import QCore.MemBufLimitBound
 import QCore.MemberAddress

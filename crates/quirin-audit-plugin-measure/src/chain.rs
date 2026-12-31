@@ -1472,13 +1472,18 @@ fn normalized_function_totals(entry: &Value, side: &str) -> Option<BTreeMap<Stri
 /// `totals.{before,after}.function_status`, and match at least one endpoint's
 /// figure totals (`before`, `after`, or `both`). Checkpoints never bridge a
 /// broken `--step` link.
+type CheckpointMatch = (
+    CheckpointAnchor,
+    BTreeMap<String, i64>,
+    BTreeMap<String, i64>,
+);
+
 fn match_checkpoint_route(
     step: &Step,
     checkpoint: &Step,
     route: &str,
-) -> Result<(CheckpointAnchor, BTreeMap<String, i64>, BTreeMap<String, i64>), &'static str> {
-    let (Some(step_entry), Some(cp_entry)) =
-        (step.routes.get(route), checkpoint.routes.get(route))
+) -> Result<CheckpointMatch, &'static str> {
+    let (Some(step_entry), Some(cp_entry)) = (step.routes.get(route), checkpoint.routes.get(route))
     else {
         return Err("route-not-compared");
     };
@@ -1560,9 +1565,9 @@ fn evaluate_checkpoints(steps: &[Step], checkpoints: &[Step]) -> (Vec<Value>, Ve
                             let (Some(cb), Some(ca)) = (&cp_event.before, &cp_event.after) else {
                                 continue;
                             };
-                            let step_ends = step_events.get(&(kind, key.clone())).and_then(|e| {
-                                Some((e.before.clone()?, e.after.clone()?))
-                            });
+                            let step_ends = step_events
+                                .get(&(kind, key.clone()))
+                                .and_then(|e| Some((e.before.clone()?, e.after.clone()?)));
                             let mut divergent = BTreeSet::new();
                             let mut inferred_end: Option<&str> = None;
                             let cancelled;
@@ -2823,7 +2828,10 @@ mod tests {
         assert_eq!(f_cancel["cancelled"], true);
         assert_eq!(f_cancel["complete_cancellation_pair"], true);
         assert_eq!(
-            f_cancel["observed_in_checkpoints"].as_array().unwrap().len(),
+            f_cancel["observed_in_checkpoints"]
+                .as_array()
+                .unwrap()
+                .len(),
             2
         );
     }

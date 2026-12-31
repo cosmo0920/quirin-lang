@@ -5318,7 +5318,10 @@ pub(super) fn take_named_element(
     // No other custody structure may reference `site`.
     if state.collections.contains_key(&site)
         || state.contained.contains_key(&site)
-        || state.contained.values().any(|children| children.contains(&site))
+        || state
+            .contained
+            .values()
+            .any(|children| children.contains(&site))
         || state.field_links.contains_key(&site)
         || state
             .field_links
@@ -6199,8 +6202,7 @@ pub(super) fn transfer_base(
                         && null_premise_route::base_resolves(function, node.line, read_state, &slot)
                 } else {
                     null_premise_route::base_resolves(function, node.line, read_state, base)
-                        || (frame.is_none()
-                            && context.traversal.custody_free.is_const_cursor(base))
+                        || (frame.is_none() && context.traversal.custody_free.is_const_cursor(base))
                 };
             if !resolves {
                 read_failed = true;
@@ -6512,7 +6514,9 @@ pub(super) fn transfer_base(
     match &node.instruction {
         // Decided at entry ([`decide_offset_return`]).
         LegacyInstruction::OffsetReturn { .. } | LegacyInstruction::CallbackFormalCall { .. } => {
-            unreachable!("an offset return or callback-formal call is decided at the transfer entry")
+            unreachable!(
+                "an offset return or callback-formal call is decided at the transfer entry"
+            )
         }
         LegacyInstruction::Acquire { destination, site } => {
             widened_out_slot::record_co_live(&mut state, *site);

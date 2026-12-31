@@ -1433,6 +1433,11 @@ pub enum RefusedWrites {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         uncontracted_owners: Vec<String>,
     },
+    /// Card **W43-RESULT-ALIAS-CONST-WRITE**: a typed scalar member write
+    /// (`p->flag = 1`) writes only its scalar member (poisoning no pointer
+    /// binding), while still marking the instruction as a write through its
+    /// base so a `const_dropped` derived base refuses fail-closed.
+    MemberWrite,
 }
 
 impl RefusedWrites {
@@ -1444,6 +1449,7 @@ impl RefusedWrites {
         match self {
             Self::Unbounded => true,
             Self::Sparing(spared) | Self::Removing { spared, .. } => !spared.contains(place),
+            Self::MemberWrite => false,
         }
     }
 }
@@ -7157,6 +7163,9 @@ impl Parser<'_> {
                 _ => None,
             },
         };
+        let member_write = !plan.scalar.writes_through_pointer
+            && plan.scalar.destination.is_none()
+            && !plan.scalar.bases.is_empty();
         let access = LegacyInstruction::IndirectScalarAccess {
             alias_reads: plan
                 .scalar
@@ -7166,10 +7175,13 @@ impl Parser<'_> {
                 .collect(),
             bases: plan.scalar.bases,
             destination: plan.scalar.destination,
-            frame: plan
-                .scalar
-                .writes_through_pointer
-                .then(|| RefusedWrites::Sparing(self.frame_protected.clone())),
+            frame: if plan.scalar.writes_through_pointer {
+                Some(RefusedWrites::Sparing(self.frame_protected.clone()))
+            } else if member_write {
+                Some(RefusedWrites::MemberWrite)
+            } else {
+                None
+            },
             chains: plan.chains,
             borrowed_destination: plan.borrowed_destination,
             readback,

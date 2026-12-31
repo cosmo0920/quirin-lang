@@ -3501,8 +3501,8 @@ fn const_dropped_write_refusal_unit() {
     // SubObjectStore refuses a const_dropped destination base, admits a
     // non-const-dropped destination base, and still admits reading from a
     // const_dropped value base.
-    let make_sub_object_store = |dest_base: &str, value_bases: Vec<String>| {
-        LegacyInstruction::SubObjectStore {
+    let make_sub_object_store =
+        |dest_base: &str, value_bases: Vec<String>| LegacyInstruction::SubObjectStore {
             destination: sub_object_store::Destination {
                 base: Some(dest_base.to_owned()),
                 place: format!("{dest_base}->flag"),
@@ -3514,8 +3514,7 @@ fn const_dropped_write_refusal_unit() {
             value_bases,
             alias_read: None,
             fallback: Box::new(LegacyInstruction::NoOp),
-        }
-    };
+        };
     assert!(!sub_object_store::call_runs(
         &make_sub_object_store("const_interior", Vec::new()),
         &state

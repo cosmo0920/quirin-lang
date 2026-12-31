@@ -1415,7 +1415,10 @@ fn figure_checkpoints_surface_intra_step_cancellations_without_bridging() {
     // - cp1 (`before` matches step 1 before): moves `purge` and `destroy_all` Unknown -> Safe.
     // - cp2 (`after` matches step 1 after): moves `purge` and `destroy_all` Safe -> Unknown.
     let mut cp1_entry = entry(
-        &[("purge", "Unknown", "Safe"), ("destroy_all", "Unknown", "Safe")],
+        &[
+            ("purge", "Unknown", "Safe"),
+            ("destroy_all", "Unknown", "Safe"),
+        ],
         &[],
     );
     cp1_entry["totals"] = json!({
@@ -1434,7 +1437,10 @@ fn figure_checkpoints_surface_intra_step_cancellations_without_bridging() {
     );
 
     let mut cp2_entry = entry(
-        &[("purge", "Safe", "Unknown"), ("destroy_all", "Safe", "Unknown")],
+        &[
+            ("purge", "Safe", "Unknown"),
+            ("destroy_all", "Safe", "Unknown"),
+        ],
         &[],
     );
     cp2_entry["totals"] = json!({
@@ -1515,9 +1521,7 @@ fn figure_checkpoints_surface_intra_step_cancellations_without_bridging() {
         );
     }
     assert!(
-        !cancels
-            .iter()
-            .any(|c| c["row"] == json!(row("spurious"))),
+        !cancels.iter().any(|c| c["row"] == json!(row("spurious"))),
         "unplaced checkpoint must never surface cancellations"
     );
 }
@@ -1614,7 +1618,10 @@ fn malformed_or_unreadable_checkpoint_refuses_fail_closed() {
         ("missing", missing.display().to_string()),
         ("bad-json", bad_json.display().to_string()),
         ("wrong-schema", wrong_schema.display().to_string()),
-        ("malformed-selector", format!("{}#badlabel", wrong_schema.display())),
+        (
+            "malformed-selector",
+            format!("{}#badlabel", wrong_schema.display()),
+        ),
     ] {
         let output = directory.join(format!("out-{label}"));
         std::fs::create_dir_all(&output).unwrap();

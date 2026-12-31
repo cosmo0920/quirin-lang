@@ -487,12 +487,14 @@ fn an_unguarded_array_keeps_the_refusal_it_had() {
 
 #[test]
 fn a_callers_array_keeps_the_refusal_it_had() {
+    // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED discharges the canonical
+    // top-level counted-loop release over an unrebound formal pointer array.
     expect(
-        "a formal's elements are the caller's: the release keeps its refusal",
+        "a formal's elements in a canonical counted loop are admitted by AG1-FORMAL-ARRAY-ELEMENTS-RELEASED",
         "void w(char **v, unsigned long n) { unsigned long i; \
          for (i = 0; i < n; i++) x_free(v[i]); }",
-        "Unknown",
-        &["unknown_alias:v[i]/v[i]", INDIRECT],
+        "Safe",
+        &[],
     );
 }
 
@@ -677,7 +679,10 @@ fn releasing_named_pointer_after_collection_store_is_refused() {
          p = x_dup(s); if (!p) { x_free(v); return; } v[0] = p; x_free(p); x_free(v[0]); \
          x_free(v); }";
     let (status, keys) = outcome(body);
-    assert_eq!(status, "Unknown", "double-free via `p` after `v[0] = p` must not certify\n{body}");
+    assert_eq!(
+        status, "Unknown",
+        "double-free via `p` after `v[0] = p` must not certify\n{body}"
+    );
     assert!(
         keys.iter().any(|k| k == COLLECTION_STORED_REASON),
         "expected `{COLLECTION_STORED_REASON}` in {keys:?}"
@@ -693,7 +698,10 @@ fn borrowing_named_pointer_after_collection_store_is_refused() {
          p = x_dup(s); if (!p) { x_free(v); return; } v[0] = p; x_free(v[0]); x_note(p); \
          x_free(v); }";
     let (status, keys) = outcome(body);
-    assert_eq!(status, "Unknown", "borrowed use of retired `p` must refuse\n{body}");
+    assert_eq!(
+        status, "Unknown",
+        "borrowed use of retired `p` must refuse\n{body}"
+    );
     assert!(
         keys.iter().any(|k| k == COLLECTION_STORED_REASON),
         "expected `{COLLECTION_STORED_REASON}` in {keys:?}"
@@ -708,7 +716,10 @@ fn storing_retired_named_pointer_twice_is_refused() {
     let body = "void w(void) { char **v = x_alloc(16); char *p; if (!v) return; \
          p = x_fresh(1); v[0] = p; v[1] = p; x_close(v[0]); x_free(v); }";
     let (status, keys) = outcome(body);
-    assert_eq!(status, "Unknown", "second store of retired `p` must refuse\n{body}");
+    assert_eq!(
+        status, "Unknown",
+        "second store of retired `p` must refuse\n{body}"
+    );
     assert!(
         keys.iter().any(|k| k == COLLECTION_STORED_REASON),
         "expected `{COLLECTION_STORED_REASON}` in {keys:?}"
@@ -738,7 +749,10 @@ fn storing_derived_pointer_into_collection_stays_refused() {
     let body = "void w(void) { char **v = x_alloc(16); char *p; char *q; if (!v) return; \
          p = x_fresh(8); q = p + 1; v[0] = q; x_free(v[0]); x_free(p); x_free(v); }";
     let (status, keys) = outcome(body);
-    assert_eq!(status, "Unknown", "derived pointer `q = p + 1` must stay refused\n{body}");
+    assert_eq!(
+        status, "Unknown",
+        "derived pointer `q = p + 1` must stay refused\n{body}"
+    );
     assert!(
         keys.iter().any(|k| k == INDIRECT),
         "expected `{INDIRECT}` in {keys:?}"
@@ -753,7 +767,10 @@ fn storing_aliased_named_pointer_into_collection_stays_refused() {
     let body = "void w(void) { char **v = x_alloc(16); char *p; char *q; if (!v) return; \
          p = x_fresh(1); q = p; v[0] = p; x_free(v[0]); x_free(v); }";
     let (status, keys) = outcome(body);
-    assert_eq!(status, "Unknown", "aliased `p` (`q = p`) must stay refused\n{body}");
+    assert_eq!(
+        status, "Unknown",
+        "aliased `p` (`q = p`) must stay refused\n{body}"
+    );
     assert!(
         keys.iter().any(|k| k == INDIRECT),
         "expected `{INDIRECT}` in {keys:?}"
@@ -794,7 +811,10 @@ fn storing_non_heap_named_pointer_into_collection_stays_refused() {
     let body = "void w(void) { char **v = x_alloc(16); char *p; if (!v) return; \
          p = x_sopen(1); if (!p) { x_free(v); return; } v[0] = p; x_sclose(v[0]); x_free(v); }";
     let (status, keys) = outcome(body);
-    assert_eq!(status, "Unknown", "stream-kind `p` must stay refused\n{body}");
+    assert_eq!(
+        status, "Unknown",
+        "stream-kind `p` must stay refused\n{body}"
+    );
     assert!(
         keys.iter().any(|k| k == INDIRECT),
         "expected `{INDIRECT}` in {keys:?}"

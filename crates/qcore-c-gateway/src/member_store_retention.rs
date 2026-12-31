@@ -264,7 +264,7 @@ pub(crate) fn resolved_retained_formal(
 /// `NoOp`, `BitCast`) from `node`, requiring every peeled cast's result type
 /// to be an object pointer (`is_pointer_type`) and at least one `LValueToRValue`
 /// load, returning the underlying `DeclRefExpr`.
-fn peel_object_pointer_ref<'a>(mut node: &'a Value) -> Option<&'a Value> {
+fn peel_object_pointer_ref(mut node: &Value) -> Option<&Value> {
     let mut saw_lvalue_to_rvalue = false;
     loop {
         match kind(node) {

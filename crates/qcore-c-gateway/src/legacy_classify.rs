@@ -389,6 +389,8 @@ impl Parser<'_> {
                 new.as_ref(),
             );
         }
+        let member_write =
+            !plan.writes_through_pointer && plan.destination.is_none() && !plan.bases.is_empty();
         LegacyInstruction::IndirectScalarAccess {
             typed_alternative: None,
             alias_reads: plan
@@ -405,9 +407,13 @@ impl Parser<'_> {
             // poisoned exactly as the refusal's frame would have poisoned it.
             // (`may_write_names` would read `* p =` as a write of `p`, which is
             // right for an unparsed refusal and wrong for this parsed store.)
-            frame: plan
-                .writes_through_pointer
-                .then(|| RefusedWrites::Sparing(self.frame_protected.clone())),
+            frame: if plan.writes_through_pointer {
+                Some(RefusedWrites::Sparing(self.frame_protected.clone()))
+            } else if member_write {
+                Some(RefusedWrites::MemberWrite)
+            } else {
+                None
+            },
             chains: Vec::new(),
             borrowed_destination: false,
             readback: None,
@@ -621,6 +627,8 @@ impl Parser<'_> {
         {
             return None;
         }
+        let member_write =
+            !plan.writes_through_pointer && plan.destination.is_none() && !plan.bases.is_empty();
         let mut sequence = vec![LegacyInstruction::IndirectScalarAccess {
             typed_alternative: None,
             alias_reads: plan
@@ -632,9 +640,13 @@ impl Parser<'_> {
             destination: plan.destination,
             // Exactly the typed route's frame: the access writes only its
             // typed destination, and the steps below write only their names.
-            frame: plan
-                .writes_through_pointer
-                .then(|| RefusedWrites::Sparing(self.frame_protected.clone())),
+            frame: if plan.writes_through_pointer {
+                Some(RefusedWrites::Sparing(self.frame_protected.clone()))
+            } else if member_write {
+                Some(RefusedWrites::MemberWrite)
+            } else {
+                None
+            },
             chains: Vec::new(),
             borrowed_destination: false,
             readback: None,
@@ -1611,10 +1623,9 @@ impl Parser<'_> {
         // the lexical access gate (so `(*f)(...)` is not misattributed as an
         // indirect memory access) and before contract lookup (so a formal
         // named like a contracted function is never read as that function).
-        if let Some(parsed) = super::called_function_pointer_formal::parse_statement(
-            &texts,
-            &self.called_fp_formals,
-        ) {
+        if let Some(parsed) =
+            super::called_function_pointer_formal::parse_statement(&texts, &self.called_fp_formals)
+        {
             let writes = self.refused_writes(&texts);
             return match parsed {
                 super::called_function_pointer_formal::ParsedCallbackCall::Admitted {

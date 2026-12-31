@@ -685,7 +685,7 @@ impl Parser<'_> {
                 function,
                 retention: Some(_),
                 ..
-            } => crate::retained_by::retained_callee(function) == Some(*callee),
+            } => function == callee || crate::retained_by::retained_callee(function) == Some(*callee),
             LegacyInstruction::Unknown { .. } => true,
             _ => false,
         };
@@ -750,16 +750,21 @@ impl Parser<'_> {
                 .iter()
                 .any(|&(open, close)| open <= call_start && call_start <= close)
         });
-        let calls_borrowed = rule::calls_after(&body, store_end).iter().all(|after_callee| {
-            !held(after_callee)
-                && self.contracts.contract(after_callee).is_some_and(|contract| {
-                    contract
-                        .parameters
-                        .iter()
-                        .all(|mode| matches!(mode, ResourceParameterMode::Borrowed))
-                        && contract.container_effects.is_empty()
-                })
-        });
+        let calls_borrowed = rule::calls_after(&body, store_end)
+            .iter()
+            .all(|after_callee| {
+                !held(after_callee)
+                    && self
+                        .contracts
+                        .contract(after_callee)
+                        .is_some_and(|contract| {
+                            contract
+                                .parameters
+                                .iter()
+                                .all(|mode| matches!(mode, ResourceParameterMode::Borrowed))
+                                && contract.container_effects.is_empty()
+                        })
+            });
         // Clang AST reading of the CallExpr.
         let index = self.typed_positions_index()?;
         self.typed_place_origin.set(Some((origin, tokens.len())));
@@ -889,7 +894,8 @@ impl Parser<'_> {
             let pointer_casts = pointer_casts && qual(val_arg).is_some_and(is_pointer_type);
             let callee_tokens = if is_call {
                 let start = val_start + val_offset;
-                let close = rule::matching(texts.get(start + 1..).unwrap_or_default(), 0, "(", ")")?;
+                let close =
+                    rule::matching(texts.get(start + 1..).unwrap_or_default(), 0, "(", ")")?;
                 Some((start, start + 2 + close))
             } else {
                 None
@@ -909,7 +915,7 @@ impl Parser<'_> {
                 pointer_casts,
                 formal_root,
                 place_shape: true,
-                formal_kept: self.caller_formals.contains(*base),
+                formal_kept: self.caller_formals.contains(base),
                 not_in_loop,
                 place_only_at_store: place_answer != Err(Reason::PlaceUsed),
                 local_kept,
@@ -969,7 +975,7 @@ impl Parser<'_> {
             let chain = AccessChain {
                 root: plan.base.clone(),
                 dereferenced_root: true,
-                root_never_bound: self.joined_never_bound(&plan.base),
+                root_never_bound: self.caller_formals.contains(&plan.base),
                 root_bound_untracked: false,
                 root_untracked_only: false,
                 links: Vec::new(),

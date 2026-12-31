@@ -389,8 +389,7 @@ pub(crate) fn extract(tokens: &[Token], function: &str) -> CalledFpFormals {
             .iter()
             .map(|t| t.text.as_str())
             .collect();
-        if !param_texts.contains(&"(")
-            || param_texts.iter().any(|text| matches!(*text, "{" | "}"))
+        if !param_texts.contains(&"(") || param_texts.iter().any(|text| matches!(*text, "{" | "}"))
         {
             return out;
         }
@@ -668,10 +667,13 @@ pub(crate) fn decide_at_transfer(
     pointers: &BTreeMap<String, AbstractPointer>,
 ) -> Result<Option<String>, String> {
     let is_guarded = guarded_nonnull.contains(formal);
-    let tracked_arg = argument_names
-        .iter()
-        .find(|arg| pointers.contains_key(arg.as_str()));
-    let tracked_dest = destination.filter(|dest| pointers.contains_key(*dest));
+    let is_tracked = |name: &str| {
+        pointers
+            .get(name)
+            .is_some_and(|p| !p.targets.is_empty() || p.unknown)
+    };
+    let tracked_arg = argument_names.iter().find(|arg| is_tracked(arg.as_str()));
+    let tracked_dest = destination.filter(|dest| is_tracked(dest));
     match decide(
         false,
         false,
