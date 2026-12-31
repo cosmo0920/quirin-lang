@@ -552,6 +552,7 @@ fn cyclic_struct_nesting_refuses_q063() {
         header_sha256: "0".repeat(64),
         compiler: "clang".to_owned(),
         triple: "x86_64-pc-linux-gnu".to_owned(),
+        packed: false,
     };
 
     // Mutual cycle: A -> B -> A.

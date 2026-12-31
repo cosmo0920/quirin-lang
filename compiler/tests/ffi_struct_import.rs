@@ -668,14 +668,12 @@ fn shapes_the_reader_does_not_state_refuse() {
             "struct qr_header { uint32_t len; uint8_t data[]; };",
             "flexible array",
         ),
+        // `PackedAttr`, `AlignedAttr`, and `#pragma pack` (`MaxFieldAlignmentAttr`)
+        // are admitted by card `W48-QR-FFI-LAYOUT-ATTRIBUTES` (tested in
+        // `compiler/tests/ffi_layout_attributes.rs`); other attributes stay refused.
         (
-            "packed",
-            "struct __attribute__((packed)) qr_header { uint8_t flags; uint32_t len; };",
-            "attribute",
-        ),
-        (
-            "aligned",
-            "struct qr_header { _Alignas(16) uint32_t len; };",
+            "unsupported_attr",
+            "struct __attribute__((deprecated)) qr_header { uint32_t len; };",
             "attribute",
         ),
         (

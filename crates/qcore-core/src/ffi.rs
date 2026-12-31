@@ -187,6 +187,12 @@ pub struct CStructFacts {
     /// `-dumpmachine` target, each equal to the recorded target's.
     pub compiler: String,
     pub triple: String,
+    /// Whether the struct or any member carries a packing attribute
+    /// (`PackedAttr` or `#pragma pack`'s `MaxFieldAlignmentAttr`), so emitted
+    /// C must access members via byte-level `memcpy` at `offsetof` rather than
+    /// direct member access or taking a member's address (card
+    /// `W48-QR-FFI-LAYOUT-ATTRIBUTES`).
+    pub packed: bool,
 }
 
 /// The checked type of one listed field (card `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`).

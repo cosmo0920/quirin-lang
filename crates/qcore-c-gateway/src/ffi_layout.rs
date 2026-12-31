@@ -36,10 +36,12 @@
 //! Every shape this reader does not state is refused rather than
 //! approximated: no complete definition of `struct TAG` (an unknown tag), a
 //! union, a bit-field, a flexible array member, an anonymous member, and any
-//! attribute on the record or a member (`packed`, `aligned`, `#pragma pack`'s
-//! `MaxFieldAlignmentAttr`, …). A member of a type with no §G02t equivalent
-//! is **read**, with an empty equivalence list: the `.qr` side may leave it
-//! unlisted, as opaque bytes, and the core refuses it only if listed.
+//! attribute on the record or a member other than the admitted layout
+//! attributes (`PackedAttr`, `AlignedAttr`, `#pragma pack`'s
+//! `MaxFieldAlignmentAttr`, card `W48-QR-FFI-LAYOUT-ATTRIBUTES`). A member of
+//! a type with no §G02t equivalent is **read**, with an empty equivalence list:
+//! the `.qr` side may leave it unlisted, as opaque bytes, and the core refuses
+//! it only if listed.
 //!
 //! Premises stated, not proved (trust boundary 28): P-RECORDED-COMPILER (the
 //! compiler at the discovered path with the recorded version reports the
@@ -53,6 +55,15 @@ use std::process::Stdio;
 use qcore_core::ffi::{CFieldFact, CFieldShape, CStructFacts, parse_c_struct_spelling};
 use qcore_core::scalar_types::{self as st, ScalarType};
 use serde_json::Value;
+
+/// Record- and member-level layout attributes whose resulting byte offsets,
+/// size, and alignment are stated by Clang's record-layout dump (card
+/// `W48-QR-FFI-LAYOUT-ATTRIBUTES`).
+const ADMITTED_LAYOUT_ATTRS: &[&str] = &["PackedAttr", "AlignedAttr", "MaxFieldAlignmentAttr"];
+
+fn is_packing_attr(attr_kind: &str) -> bool {
+    matches!(attr_kind, "PackedAttr" | "MaxFieldAlignmentAttr")
+}
 
 /// One struct to read.
 #[derive(Clone, Debug)]
@@ -385,6 +396,7 @@ pub fn read_struct_layout(
         )));
     }
     let mut members = Vec::new();
+    let mut packed = false;
     for node in inner(record) {
         match kind(node) {
             "FieldDecl" => {
@@ -398,13 +410,19 @@ pub fn read_struct_layout(
                         "`struct {tag}` has a bit-field `{name}`, whose storage this reader does not state"
                     )));
                 }
-                if let Some(attribute) =
-                    inner(node).iter().find(|node| kind(node).ends_with("Attr"))
-                {
-                    return Err(refuse(format!(
-                        "member `{name}` of `struct {tag}` carries `{}`, an attribute this reader does not state",
-                        kind(attribute)
-                    )));
+                for child in inner(node) {
+                    let attr = kind(child);
+                    if attr.ends_with("Attr") {
+                        if ADMITTED_LAYOUT_ATTRS.contains(&attr) {
+                            if is_packing_attr(attr) {
+                                packed = true;
+                            }
+                        } else {
+                            return Err(refuse(format!(
+                                "member `{name}` of `struct {tag}` carries `{attr}`, an attribute this reader does not state"
+                            )));
+                        }
+                    }
                 }
                 let (written, canonical_type) = canonical(node).ok_or_else(|| {
                     refuse(format!("member `{name}` of `struct {tag}` has no type"))
@@ -429,9 +447,15 @@ pub fn read_struct_layout(
                 )));
             }
             other if other.ends_with("Attr") => {
-                return Err(refuse(format!(
-                    "`struct {tag}` carries `{other}`, an attribute this reader does not state"
-                )));
+                if ADMITTED_LAYOUT_ATTRS.contains(&other) {
+                    if is_packing_attr(other) {
+                        packed = true;
+                    }
+                } else {
+                    return Err(refuse(format!(
+                        "`struct {tag}` carries `{other}`, an attribute this reader does not state"
+                    )));
+                }
             }
             other => {
                 return Err(refuse(format!(
@@ -567,6 +591,7 @@ pub fn read_struct_layout(
         header_sha256: qcore_schemas::digest::sha256_hex(&bytes),
         compiler: running.to_owned(),
         triple: identity.target().to_owned(),
+        packed,
     })
 }
 
