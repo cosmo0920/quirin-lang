@@ -1029,7 +1029,10 @@ impl Parser<'_> {
         before: &super::probe_state::ParserProbeState,
         lowered: Option<Statement>,
     ) -> Option<Statement> {
-        let statement = lowered?;
+        let Some(statement) = lowered else {
+            self.restore_probe_state(before);
+            return None;
+        };
         let admitted = !refuses(&statement);
         if later_route_keeps(
             false,

@@ -343,6 +343,7 @@ impl Parser<'_> {
         {
             return (Err(Refusal::LiteralPosition), Value::Null);
         }
+        let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
         let callee = texts[call_index].to_owned();
         let Some(contract) = self.contracts.contract(&callee).cloned() else {
             return (
@@ -430,15 +431,18 @@ impl Parser<'_> {
             ResultUse::Discarded
         };
         match self.instantiate_call(&callee, &rewritten, destination, use_) {
-            Ok(sequence) => (
-                Ok(Statement::Block(
-                    sequence
-                        .into_iter()
-                        .map(|instruction| Statement::Instruction(instruction, line))
-                        .collect(),
-                )),
-                detail,
-            ),
+            Ok(sequence) => {
+                consultations.commit();
+                (
+                    Ok(Statement::Block(
+                        sequence
+                            .into_iter()
+                            .map(|instruction| Statement::Instruction(instruction, line))
+                            .collect(),
+                    )),
+                    detail,
+                )
+            }
             Err(refusal) => {
                 self.restore_probe_state(&saved);
                 (Err(Refusal::Instantiation(format!("{refusal:?}"))), detail)

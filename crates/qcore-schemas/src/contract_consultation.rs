@@ -234,10 +234,108 @@ pub fn restore(saved: &ConsultedSnapshot) {
     });
 }
 
+/// RAII guard for a scoped contract consultation probe (card
+/// **GAPO-DECLINED-PROBE-CONSULTATIONS**, gateway rules 13f and 15x).
+///
+/// Captures a copy-on-write snapshot of the thread's active consultation log
+/// on entry ([`Self::enter`]). Calling [`Self::commit`] keeps every
+/// consultation noted inside the scope (merging them into the enclosing
+/// log); dropping the guard without committing (or calling
+/// [`Self::rollback`]) restores the pre-scope snapshot, discarding the
+/// declined probe's lookups while preserving rule 14e `state_reads`.
+/// Scopes nest cleanly: committing an inner scope keeps its lookups in the
+/// enclosing scope, while rolling back an inner scope discards only the
+/// inner scope's lookups.
+#[must_use = "commit a ConsultationScope on admission or drop/rollback on decline"]
+pub struct ConsultationScope {
+    saved: Option<ConsultedSnapshot>,
+}
+
+impl ConsultationScope {
+    /// Open a consultation scope, snapshotting the thread's current log.
+    pub fn enter() -> Self {
+        Self {
+            saved: Some(snapshot()),
+        }
+    }
+
+    /// Commit this scope: keep every consultation noted since [`Self::enter`]
+    /// in the enclosing log.
+    pub fn commit(mut self) {
+        self.saved = None;
+    }
+
+    /// Explicitly roll back this scope: discard consultations noted since
+    /// [`Self::enter`] (preserving rule 14e `state_reads`). Equivalent to
+    /// dropping the guard without committing.
+    pub fn rollback(self) {
+        drop(self);
+    }
+}
+
+impl Drop for ConsultationScope {
+    fn drop(&mut self) {
+        if let Some(saved) = self.saved.take() {
+            restore(&saved);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::contract::{ResourceApiKind, ResourceContracts};
+
+    #[test]
+    fn consultation_scope_nests_commit_and_rollback() {
+        let contracts = ResourceContracts::new([
+            ("outer_kept", ResourceApiKind::Release),
+            ("inner_kept", ResourceApiKind::Neutral),
+            ("inner_dropped", ResourceApiKind::Neutral),
+            ("outer_dropped", ResourceApiKind::Neutral),
+        ]);
+        // No-op when no log is open.
+        {
+            let scope = ConsultationScope::enter();
+            assert!(contracts.contract("outer_dropped").is_some());
+            scope.rollback();
+        }
+        assert!(!is_open());
+
+        let enclosing = open();
+        {
+            let outer = ConsultationScope::enter();
+            assert!(contracts.contract("outer_kept").is_some());
+            {
+                let inner_commit = ConsultationScope::enter();
+                assert!(contracts.contract("inner_kept").is_some());
+                inner_commit.commit();
+            }
+            {
+                let _inner_drop = ConsultationScope::enter();
+                assert!(contracts.contract("inner_dropped").is_some());
+                assert!(contracts.contract("missed_inner").is_none());
+                // Dropped without commit: rolls back inner only.
+            }
+            outer.commit();
+        }
+        {
+            let outer_drop = ConsultationScope::enter();
+            assert!(contracts.contract("outer_dropped").is_some());
+            {
+                let inner_commit = ConsultationScope::enter();
+                assert!(contracts.contract("inner_dropped").is_some());
+                inner_commit.commit();
+            }
+            outer_drop.rollback();
+        }
+        let logged = close(enclosing);
+        assert_eq!(
+            logged.found,
+            BTreeSet::from(["outer_kept".to_owned(), "inner_kept".to_owned()])
+        );
+        assert!(logged.missed.is_empty());
+    }
 
     #[test]
     fn a_lookup_is_noted_only_while_a_log_is_open_and_logs_nest() {

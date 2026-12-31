@@ -105,6 +105,7 @@ impl Parser<'_> {
             let call_texts = index.node_tokens(reading.call_node)?;
             (reading.callee, call_texts, reading.plan)
         };
+        let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
         let contract = self.contracts.contract(&callee)?;
         let return_none = contract.result == ResourceReturnMode::None;
         let all_borrowed = contract
@@ -208,6 +209,7 @@ impl Parser<'_> {
             returned_evaluation_escapes: false,
             returns_null_constant: false,
         });
+        consultations.commit();
         Some(Statement::Block(statements))
     }
 }

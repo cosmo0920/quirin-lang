@@ -133,6 +133,7 @@ impl Parser<'_> {
         if close + 1 != texts.len() || texts[close] != ")" {
             return None;
         }
+        let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
         let (_, slot, slot_kind) = minted_slot(self.contracts, callee)?;
         let minted = minted_name(callee);
         let minted_contract = self.contracts.contract(&minted)?.clone();
@@ -296,6 +297,7 @@ impl Parser<'_> {
                 writes,
             }),
         });
+        consultations.commit();
         Some(lowered)
     }
 

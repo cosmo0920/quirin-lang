@@ -205,7 +205,8 @@ impl Parser<'_> {
         old: &str,
     ) -> Option<Statement> {
         let index = self.typed_positions_index()?.clone();
-        let saved = (self.next_site, self.element_lowerings, self.cursor);
+        let saved = self.probe_state();
+        let saved_cursor = self.cursor;
         let mut placements = Vec::new();
         let outcome = self.statement_expression_lowering(
             &index,
@@ -230,11 +231,11 @@ impl Parser<'_> {
         }));
         match outcome {
             Ok(statement) => {
-                self.cursor = saved.2;
+                self.cursor = saved_cursor;
                 Some(statement)
             }
             Err(_) => {
-                (self.next_site, self.element_lowerings, self.cursor) = saved;
+                self.restore_probe_state(&saved);
                 None
             }
         }

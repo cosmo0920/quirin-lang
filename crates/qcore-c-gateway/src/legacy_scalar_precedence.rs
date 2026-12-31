@@ -36,26 +36,26 @@ impl Parser<'_> {
             alias_read,
         } = &old
         {
-            let saved = qcore_schemas::contract_consultation::snapshot();
+            let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
             let candidate = self.typed_path_statement(tokens, &old);
             if let Some(candidate) =
                 crate::scalar_read_identity::retain(destination, alias_read.as_ref(), candidate)
             {
+                consultations.commit();
                 return candidate;
             }
-            qcore_schemas::contract_consultation::restore(&saved);
             return old;
         }
         if !eligible(&old) {
             return old;
         }
-        let saved = qcore_schemas::contract_consultation::snapshot();
+        let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
         let candidate = self.typed_path_statement(tokens, &old);
         // Only a retained plan may contribute dependencies. Lazy AST facts
         // and parity records are value-determined and need no rollback.
         let (old, kept) = attach(old, candidate);
-        if !kept {
-            qcore_schemas::contract_consultation::restore(&saved);
+        if kept {
+            consultations.commit();
         }
         old
     }
@@ -79,7 +79,7 @@ impl Parser<'_> {
         if descriptor_custody::value_carries_descriptor(&texts, &self.descriptor_names).is_some() {
             return old;
         }
-        let saved = qcore_schemas::contract_consultation::snapshot();
+        let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
         let candidate = tokens
             .first()
             .and_then(|first| {
@@ -114,8 +114,8 @@ impl Parser<'_> {
                 })
             });
         let (old, kept) = attach(old, candidate);
-        if !kept {
-            qcore_schemas::contract_consultation::restore(&saved);
+        if kept {
+            consultations.commit();
         }
         old
     }
