@@ -943,7 +943,12 @@ impl Parser<'_> {
                 writes: self.refused_writes(&texts),
             };
         }
-        let assignment = texts.iter().position(|text| *text == "=");
+        // Card W44-FIRST-EQUAL-IS-A-COMPARISON: locate only the first top-level
+        // simple assignment `=`, skipping comparisons (`==`, `!=`, `<=`, `>=`),
+        // compound assignments (`+=`, `-=`, ..., `<<=`, `>>=`), and tokens
+        // inside `(...)`, `[...]`, `{...}` (mirroring
+        // `publication::simple_assignment`).
+        let assignment = top_level_simple_assignment(&texts);
         let mentions_formal = texts
             .iter()
             .any(|name| self.protected_formals.contains(*name));
@@ -952,16 +957,16 @@ impl Parser<'_> {
         // signs (`a - -2000`); synthetic tokens keep the pair a step.
         let has_increment = tokens.windows(2).any(Token::is_step_pair);
         let mut expression_depth = 0usize;
-        let nested_assignment = texts.iter().any(|text| match *text {
-            "(" | "[" => {
+        let nested_assignment = texts.iter().enumerate().any(|(index, text)| match *text {
+            "(" | "[" | "{" => {
                 expression_depth += 1;
                 false
             }
-            ")" | "]" => {
+            ")" | "]" | "}" => {
                 expression_depth = expression_depth.saturating_sub(1);
                 false
             }
-            "=" => expression_depth > 0,
+            "=" => expression_depth > 0 && is_assignment_equal(&texts, index),
             _ => false,
         });
         if mentions_formal && (has_increment || nested_assignment) {
@@ -1772,6 +1777,13 @@ impl Parser<'_> {
                         description: format!(
                             "nested call `{other}` inside a modeled call is outside the resource projection"
                         ),
+                        writes: self.refused_writes(&texts),
+                    };
+                }
+                if nested_assignment {
+                    return LegacyInstruction::Unknown {
+                        description: "nested assignment inside a modeled call is outside the resource projection"
+                            .into(),
                         writes: self.refused_writes(&texts),
                     };
                 }
@@ -2592,6 +2604,21 @@ impl Parser<'_> {
                 writes: self.refused_writes(&texts),
             };
         }
+        // Fail-closed on any remaining non-simple assignment (compound
+        // assignments `+=`, `-=`, `<<=`, `>>=`, nested assignments `(p = q)`,
+        // or malformed leading `=`) that `top_level_simple_assignment` did not
+        // bind as a simple `=`: scalar-only forms still forget their scalar
+        // destination, and every other form stays refused rather than falling
+        // through to `NoOp`.
+        if (0..texts.len()).any(|index| is_assignment_equal(&texts, index)) {
+            if scalar_only {
+                return self.scalar_effect(tokens);
+            }
+            return LegacyInstruction::Unknown {
+                description: "unrecognized assignment destination".to_owned(),
+                writes: self.refused_writes(&texts),
+            };
+        }
 
         LegacyInstruction::NoOp
     }
@@ -2817,5 +2844,152 @@ impl Parser<'_> {
             }
         }
         incremented
+    }
+}
+
+/// Heads that make a following `=` a comparison or a compound assignment.
+const ASSIGNMENT_COMPOUND_HEADS: &[&str] =
+    &["=", "!", "<", ">", "+", "-", "*", "/", "%", "&", "|", "^"];
+
+/// Whether the token at `index` is a `=` belonging to a comparison operator
+/// (`==`, `!=`, `<=`, `>=`, excluding shift-assigns `<<=` and `>>=`).
+pub(crate) fn is_comparison_equal(texts: &[&str], index: usize) -> bool {
+    if texts.get(index) != Some(&"=") {
+        return false;
+    }
+    if texts.get(index + 1) == Some(&"=") {
+        return true;
+    }
+    let previous = index.checked_sub(1).and_then(|at| texts.get(at)).copied();
+    match previous {
+        Some("=" | "!") => true,
+        Some("<" | ">") => {
+            let before = index.checked_sub(2).and_then(|at| texts.get(at)).copied();
+            before != previous
+        }
+        _ => false,
+    }
+}
+
+/// Whether the token at `index` is a `=` belonging to an assignment operator
+/// (simple `=` or compound `+=`, `-=`, ..., `<<=`, `>>=`), as opposed to a
+/// comparison (`==`, `!=`, `<=`, `>=`).
+pub(crate) fn is_assignment_equal(texts: &[&str], index: usize) -> bool {
+    texts.get(index) == Some(&"=") && !is_comparison_equal(texts, index)
+}
+
+/// The index of a statement's first top-level **simple** assignment `=`.
+///
+/// Mirrors [`crate::publication::simple_assignment`]: every punctuator is one
+/// token, so `==`, `!=`, `<=`, `>=` and every compound assignment (`+=`, `-=`,
+/// `<<=`, `>>=`, …) are excluded by checking the adjacent tokens, and tokens
+/// nested inside `(...)`, `[...]`, or `{...}` are skipped.
+pub(crate) fn top_level_simple_assignment(texts: &[&str]) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, text) in texts.iter().enumerate() {
+        match *text {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "=" if depth == 0
+                && texts.get(index + 1) != Some(&"=")
+                && index > 0
+                && !ASSIGNMENT_COMPOUND_HEADS.contains(&texts[index - 1]) =>
+            {
+                return Some(index);
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod top_level_assignment_scan_tests {
+    use super::{is_assignment_equal, is_comparison_equal, top_level_simple_assignment};
+
+    #[test]
+    fn comparisons_are_never_top_level_simple_assignments() {
+        for tokens in [
+            &["f", "(", "a", ",", "i", "=", "=", "0", ")"][..],
+            &["f", "(", "a", ",", "i", "!", "=", "0", ")"][..],
+            &["f", "(", "a", ",", "i", "<", "=", "0", ")"][..],
+            &["f", "(", "a", ",", "i", ">", "=", "0", ")"][..],
+            &["(", "void", ")", "sizeof", "(", "x", "=", "=", "y", ")"][..],
+            &["a", "=", "=", "b"][..],
+            &["a", "!", "=", "b"][..],
+            &["a", "<", "=", "b"][..],
+            &["a", ">", "=", "b"][..],
+        ] {
+            assert_eq!(
+                top_level_simple_assignment(tokens),
+                None,
+                "unexpected assignment in {tokens:?}"
+            );
+            for (index, text) in tokens.iter().enumerate() {
+                if *text == "=" {
+                    assert!(
+                        is_comparison_equal(tokens, index),
+                        "expected comparison `=` at {index} in {tokens:?}"
+                    );
+                    assert!(
+                        !is_assignment_equal(tokens, index),
+                        "comparison `=` must not be an assignment at {index} in {tokens:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nested_assignments_are_skipped_by_top_level_scan_but_marked_as_assignments() {
+        for (tokens, eq_idx) in [
+            (&["f", "(", "a", ",", "i", "=", "0", ")"][..], 5usize),
+            (&["(", "x", "=", "1", ")"][..], 2),
+            (&["a", "[", "i", "=", "0", "]"][..], 3),
+            (&["{", "x", "=", "1", "}"][..], 2),
+        ] {
+            assert_eq!(top_level_simple_assignment(tokens), None);
+            assert!(!is_comparison_equal(tokens, eq_idx));
+            assert!(is_assignment_equal(tokens, eq_idx));
+        }
+    }
+
+    #[test]
+    fn compound_and_shift_assignments_are_marked_as_assignments_not_simple() {
+        for (tokens, eq_idx) in [
+            (&["x", "+", "=", "1"][..], 2usize),
+            (&["x", "-", "=", "1"][..], 2),
+            (&["x", "*", "=", "2"][..], 2),
+            (&["x", "<", "<", "=", "1"][..], 3),
+            (&["x", ">", ">", "=", "1"][..], 3),
+        ] {
+            assert_eq!(top_level_simple_assignment(tokens), None);
+            assert!(!is_comparison_equal(tokens, eq_idx));
+            assert!(is_assignment_equal(tokens, eq_idx));
+        }
+    }
+
+    #[test]
+    fn genuine_top_level_simple_assignments_are_found_at_exact_index() {
+        assert_eq!(
+            top_level_simple_assignment(&["x", "=", "(", "a", "=", "=", "b", ")"]),
+            Some(1)
+        );
+        assert_eq!(
+            top_level_simple_assignment(&["x", "=", "y", "=", "=", "0"]),
+            Some(1)
+        );
+        assert_eq!(
+            top_level_simple_assignment(&[
+                "p", "-", ">", "a", "=", "f", "(", "b", "=", "=", "c", ")"
+            ]),
+            Some(4)
+        );
+        assert_eq!(
+            top_level_simple_assignment(&["a", "[", "i", "=", "=", "0", "]", "=", "v"]),
+            Some(7)
+        );
+        assert_eq!(top_level_simple_assignment(&["=", "x"]), None);
+        assert!(is_assignment_equal(&["=", "x"], 0));
     }
 }
