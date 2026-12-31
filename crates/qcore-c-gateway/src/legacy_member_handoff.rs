@@ -510,7 +510,40 @@ impl Parser<'_> {
                 .iter()
                 .any(|&(open, close)| open <= store_base && store_base <= close)
         });
-        let place_answer = rule::place_and_formal(&body, base, place, store_base, store_end);
+        let borrowed_call = |callee: &str| {
+            if held(callee) {
+                return None;
+            }
+            let contract = self.contracts.contract(callee)?;
+            if !contract
+                .parameters
+                .iter()
+                .all(|mode| matches!(mode, ResourceParameterMode::Borrowed))
+                || !contract.container_effects.is_empty()
+            {
+                return None;
+            }
+            let arity = contract.parameters.len();
+            match contract.result {
+                ResourceReturnMode::None => Some(rule::BorrowedCallKind::NoAliasReturn { arity }),
+                ResourceReturnMode::Derived { .. } => {
+                    Some(rule::BorrowedCallKind::AliasReturnDiscardedOnly { arity })
+                }
+                _ => None,
+            }
+        };
+        let place_answer = rule::place_and_formal_with_post_store_borrows(
+            &body,
+            base,
+            place,
+            store_base,
+            store_end,
+            borrowed_call,
+        );
+        let allowed_field_arrows = match &place_answer {
+            Ok(arrows) => arrows.as_slice(),
+            Err(_) => &[],
+        };
         let local_kept = match value {
             ValueKind::LocalAcquisition => {
                 let value_raw = relative + value_at;
@@ -530,8 +563,8 @@ impl Parser<'_> {
                 })
         });
         let nothing_released_after = calls_borrowed
-            && !rule::indirect_after(&body, base, store_end)
-            && place_answer != Err(Reason::BorrowedUseAfter);
+            && !rule::indirect_after_excluding(&body, base, store_end, allowed_field_arrows)
+            && place_answer.as_ref().err() != Some(&Reason::BorrowedUseAfter);
         // The Clang reading of the store.
         let index = self.typed_positions_index().ok_or(Reason::PlaceShape)?;
         self.typed_place_origin.set(Some((origin, tokens.len())));
@@ -622,7 +655,7 @@ impl Parser<'_> {
             place_shape,
             formal_kept: self.caller_formals.contains(base),
             not_in_loop,
-            place_only_at_store: place_answer != Err(Reason::PlaceUsed),
+            place_only_at_store: place_answer.as_ref().err() != Some(&Reason::PlaceUsed),
             local_kept,
             nothing_released_after,
             // Decided on the flow.
@@ -919,7 +952,7 @@ impl Parser<'_> {
                 place_shape: true,
                 formal_kept: self.caller_formals.contains(base),
                 not_in_loop,
-                place_only_at_store: place_answer != Err(Reason::PlaceUsed),
+                place_only_at_store: place_answer.as_ref().err() != Some(&Reason::PlaceUsed),
                 local_kept,
                 nothing_released_after,
                 untracked_owner: true,

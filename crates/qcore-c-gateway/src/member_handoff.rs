@@ -735,6 +735,187 @@ fn grouped_member_path(body: &[&str], index: usize) -> Option<Vec<String>> {
     (!path.is_empty()).then_some(path)
 }
 
+/// How a direct callee's contract permits a post-store borrowed actual
+/// (`MEMBER-EFFECT-STORES-BORROWED-USE-AFTER`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BorrowedCallKind {
+    /// All parameters are `Borrowed`, `container_effects` is empty, and the
+    /// return mode is `None` (returns no pointer/alias): usable in any
+    /// expression position.
+    NoAliasReturn { arity: usize },
+    /// All parameters are `Borrowed`, `container_effects` is empty, and the
+    /// return mode is `Alias { .. }` (e.g. `memcpy`, `memset`, `memmove`):
+    /// usable only as a standalone statement whose return value is discarded
+    /// so no alias of the handed-off member can escape.
+    AliasReturnDiscardedOnly { arity: usize },
+}
+
+/// The index of the token opening the `close_tok` at `close`.
+#[must_use]
+pub fn matching_open(
+    texts: &[&str],
+    close: usize,
+    open: &str,
+    close_tok: &str,
+) -> Option<usize> {
+    let mut depth = 0usize;
+    for index in (0..=close).rev() {
+        let text = texts[index];
+        if text == close_tok {
+            depth += 1;
+        } else if text == open {
+            depth = depth.checked_sub(1)?;
+            if depth == 0 {
+                return Some(index);
+            }
+        }
+    }
+    None
+}
+
+/// Whether the direct call `body[callee_idx..=close_paren]` is a standalone
+/// statement whose return value is discarded (never assigned, returned, or
+/// passed as an argument).
+fn is_discarded_call_statement(body: &[&str], callee_idx: usize, close_paren: usize) -> bool {
+    if body.get(close_paren + 1) != Some(&";") {
+        return false;
+    }
+    let Some(prev_idx) = callee_idx.checked_sub(1) else {
+        return true;
+    };
+    match body[prev_idx] {
+        ";" | "{" | "}" | ":" | "else" => true,
+        ")" => {
+            let Some(open) = matching_open(body, prev_idx, "(", ")") else {
+                return false;
+            };
+            // `if (c) memcpy(...);`, `while (c) memcpy(...);`, `for (...) memcpy(...);`.
+            if open > 0 && matches!(body[open - 1], "if" | "while" | "for") {
+                return true;
+            }
+            // `(void) memcpy(...);` at statement start.
+            body[open + 1..prev_idx] == ["void"]
+                && (open == 0 || matches!(body[open - 1], ";" | "{" | "}" | ":" | "else"))
+        }
+        _ => false,
+    }
+}
+
+/// Whether `tokens` inside a C-style cast `( ... )` spell a pointer type
+/// (e.g. `void *`, `const void *`, `char *`, `struct S *`).
+fn is_pointer_cast_tokens(tokens: &[&str]) -> bool {
+    tokens.last() == Some(&"*")
+        && tokens.iter().all(|t| {
+            *t == "*" || t.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
+        })
+}
+
+/// Whether the post-store place occurrence `body[start..end]` (`base->place`)
+/// is a whole argument (with optional enclosing parens or pointer casts) of a
+/// direct call to a contracted all-`Borrowed` callee whose return value cannot
+/// escape an alias.
+fn borrowed_call_argument_use<F>(
+    body: &[&str],
+    start: usize,
+    end: usize,
+    borrowed_call: &mut F,
+) -> bool
+where
+    F: FnMut(&str) -> Option<BorrowedCallKind>,
+{
+    if start > 0 && body[start - 1] == "&" {
+        return false;
+    }
+    let mut left = start;
+    let mut right = end;
+    loop {
+        if left > 0 && body[left - 1] == "(" && body.get(right) == Some(&")") {
+            left -= 1;
+            right += 1;
+            continue;
+        }
+        if left >= 3
+            && body[left - 1] == ")"
+            && let Some(cast_open) = matching_open(body, left - 1, "(", ")")
+            && is_pointer_cast_tokens(&body[cast_open + 1..left - 1])
+            && (cast_open == 0 || matches!(body[cast_open - 1], "(" | ","))
+        {
+            left = cast_open;
+            continue;
+        }
+        break;
+    }
+    if left == 0
+        || !matches!(body[left - 1], "(" | ",")
+        || !matches!(body.get(right).copied(), Some("," | ")"))
+    {
+        return false;
+    }
+    let mut pos = left - 1;
+    let mut depth = 0usize;
+    let mut arg_index = 0usize;
+    let call_open = loop {
+        match body[pos] {
+            "," if depth == 0 => arg_index += 1,
+            "(" if depth == 0 => break pos,
+            ")" | "]" => depth += 1,
+            "(" | "[" => {
+                let Some(next) = depth.checked_sub(1) else {
+                    return false;
+                };
+                depth = next;
+            }
+            ";" | "{" | "}" => return false,
+            _ => {}
+        }
+        if pos == 0 {
+            return false;
+        }
+        pos -= 1;
+    };
+    let Some(callee_idx) = call_open.checked_sub(1) else {
+        return false;
+    };
+    let callee = body[callee_idx];
+    if !crate::typed_field_access::is_name(callee)
+        || KEYWORDS.contains(&callee)
+        || matches!(
+            callee_idx.checked_sub(1).map(|at| body[at]),
+            Some("->" | ".")
+        )
+    {
+        return false;
+    }
+    let Some(call_close) = matching(body, call_open, "(", ")") else {
+        return false;
+    };
+    if right > call_close {
+        return false;
+    }
+    match borrowed_call(callee) {
+        Some(BorrowedCallKind::NoAliasReturn { arity }) => arg_index < arity,
+        Some(BorrowedCallKind::AliasReturnDiscardedOnly { arity }) => {
+            arg_index < arity && is_discarded_call_statement(body, callee_idx, call_close)
+        }
+        None => false,
+    }
+}
+
+/// Whether the post-store place occurrence `body[start..end]` (`base->place`)
+/// is a direct field access through the handed-off pointer (`base->place->f`
+/// or `base->place->f.g`), with no address-of, further pointer hop, subscript,
+/// or function-pointer call. Returns the token index of the `->` at `end`.
+fn borrowed_field_access_use(body: &[&str], start: usize, end: usize) -> Option<usize> {
+    if start > 0 && body[start - 1] == "&" {
+        return None;
+    }
+    let (_, field_end) = member_path(body, end)?;
+    if matches!(body.get(field_end).copied(), Some("->" | "[" | "(")) {
+        return None;
+    }
+    Some(end)
+}
+
 /// H1 and the formal's later mentions, over the fused body `body` with the
 /// store's left-hand base at `store_base` and its statement ending at
 /// `store_end` (the `;`). `base` is the formal, `place` its member path.
@@ -749,7 +930,64 @@ pub fn place_and_formal(
     store_base: usize,
     store_end: usize,
 ) -> Result<(), Reason> {
+    place_and_formal_inner(
+        body,
+        base,
+        place,
+        store_base,
+        store_end,
+        None::<&mut fn(&str) -> Option<BorrowedCallKind>>,
+    )
+    .map(|_| ())
+}
+
+/// Card **MEMBER-EFFECT-STORES-BORROWED-USE-AFTER**: H1 and the formal's later
+/// mentions, additionally admitting strictly borrowed post-store uses of the
+/// handed-off member place (whole arguments to direct contracted all-`Borrowed`
+/// calls whose return value cannot escape an alias, and single-hop direct field
+/// accesses `base->place->field`).
+///
+/// Returns the token indices of `->` tokens immediately following `base->place`
+/// in admitted post-store borrowed field accesses so
+/// [`indirect_after_excluding`] can whitelist those exact hops.
+///
+/// # Errors
+///
+/// [`Reason::PlaceUsed`] or [`Reason::BorrowedUseAfter`].
+pub fn place_and_formal_with_post_store_borrows<F>(
+    body: &[&str],
+    base: &str,
+    place: &[String],
+    store_base: usize,
+    store_end: usize,
+    mut borrowed_call: F,
+) -> Result<Vec<usize>, Reason>
+where
+    F: FnMut(&str) -> Option<BorrowedCallKind>,
+{
+    place_and_formal_inner(
+        body,
+        base,
+        place,
+        store_base,
+        store_end,
+        Some(&mut borrowed_call),
+    )
+}
+
+fn place_and_formal_inner<F>(
+    body: &[&str],
+    base: &str,
+    place: &[String],
+    store_base: usize,
+    store_end: usize,
+    mut borrowed_call: Option<&mut F>,
+) -> Result<Vec<usize>, Reason>
+where
+    F: FnMut(&str) -> Option<BorrowedCallKind>,
+{
     let quiet = unevaluated(body);
+    let mut allowed_field_arrows = Vec::new();
     for (index, token) in body.iter().enumerate() {
         if *token != base
             || index == store_base
@@ -780,6 +1018,18 @@ pub fn place_and_formal(
                 {
                     continue;
                 }
+                if after
+                    && path.len() == place.len()
+                    && let Some(ref mut call_check) = borrowed_call
+                {
+                    if borrowed_call_argument_use(body, index, end, *call_check) {
+                        continue;
+                    }
+                    if let Some(arrow_at) = borrowed_field_access_use(body, index, end) {
+                        allowed_field_arrows.push(arrow_at);
+                        continue;
+                    }
+                }
                 // The place itself used, a prefix of it used whole, or the
                 // place read through.
                 return Err(Reason::PlaceUsed);
@@ -799,7 +1049,7 @@ pub fn place_and_formal(
             }
         }
     }
-    Ok(())
+    Ok(allowed_field_arrows)
 }
 
 /// `#mes_indirect` at a site after `store_end`: a `->` whose base is not the
@@ -808,6 +1058,20 @@ pub fn place_and_formal(
 /// formal's object.
 #[must_use]
 pub fn indirect_after(body: &[&str], base: &str, store_end: usize) -> bool {
+    indirect_after_excluding(body, base, store_end, &[])
+}
+
+/// Like [`indirect_after`], while whitelisting the exact `->` token indices in
+/// `allowed_arrows` (single-hop field accesses directly through the handed-off
+/// member place) and rejecting any member-pointer call `base->cb(...)` after
+/// `store_end`.
+#[must_use]
+pub fn indirect_after_excluding(
+    body: &[&str],
+    base: &str,
+    store_end: usize,
+    allowed_arrows: &[usize],
+) -> bool {
     let quiet = unevaluated(body);
     (store_end + 1..body.len()).any(|index| {
         if quiet[index] {
@@ -816,8 +1080,18 @@ pub fn indirect_after(body: &[&str], base: &str, store_end: usize) -> bool {
         let previous = index.checked_sub(1).map(|at| body[at]);
         match body[index] {
             "->" => {
-                previous != Some(base)
+                if allowed_arrows.contains(&index) {
+                    return false;
+                }
+                if previous != Some(base)
                     || matches!(index.checked_sub(2).map(|at| body[at]), Some("->" | "."))
+                {
+                    return true;
+                }
+                // Reject indirect calls through a member of `base` after the store
+                // (`base->cb(...)`), since `calls_after` skips `->`-prefixed names.
+                member_path(body, index)
+                    .is_some_and(|(_, end)| body.get(end) == Some(&"("))
             }
             "[" => true,
             "*" => matches!(
