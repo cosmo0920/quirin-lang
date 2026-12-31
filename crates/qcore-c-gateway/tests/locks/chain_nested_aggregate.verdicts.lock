@@ -1,0 +1,114 @@
+{
+  "cases": {
+    "nested_aggregate_chain_shapes_certify#01": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f17715333c3e5bd356f0a1cbc89d9da60635b517e43a2bd2b64840453e408a88",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_chain_shapes_certify#02": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7356ef23c62e8b6a3c39068a8ebd1a40832551d5216b06e3082546add4eb4d5a",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_chain_shapes_certify#03": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5e6cb96f7c91a9ce1623934b28c8f23e6c9bfc66004e9ae668321d1aba193f26",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_chain_shapes_certify#04": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "41d80abaf3549408a9e9d8c58fcb98c5a315ab2d6410c812ac0df18f128b77f8",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_chain_shapes_certify#05": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3ec3a285cbe2dd2e5bfa2e57ee098700babb76f6f6a1da25a580ef6321421778",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_chain_shapes_certify#06": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1e332196c569d6be25026229c7ce73857d0831ad49a372ccb9e1467e6c9af1e4",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_chain_shapes_certify#07": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "38be815159bc72fe9c8c0652dbe7b1e4b82cb3074dcf7882301918e0bffc0928",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_released_root_accuses_uaf_and_fail_closed_controls#01": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [
+        "unknown_alias:a",
+        "use_after_release"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "92842107e5f1ac78840f54b0dc470c98b5f84efeb362e3b013185dd9211991dd",
+      "verdict": "Unsafe"
+    },
+    "nested_aggregate_released_root_accuses_uaf_and_fail_closed_controls#02": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [
+        "unknown_alias:a->mid.leaf_ptr"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "621d5bc86160aa93f3197e43ce61cdbea28117acbbf7d93ceb9da3978bc89c76",
+      "verdict": "Unknown"
+    },
+    "nested_aggregate_released_root_accuses_uaf_and_fail_closed_controls#03": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3bc959daee8b08cdab26e67335d1b5746265b508950afd24a5bee4aa8c2c3e05",
+      "verdict": "Unknown"
+    },
+    "nested_aggregate_released_root_accuses_uaf_and_fail_closed_controls#04": {
+      "contracts": "chain_nested_aggregate",
+      "contracts_sha256": "1cdb87701332726525bf8c7fde139141cc691f930c7be036d14cf7424b1f8bb8",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f8a708bedc87370475bead31e521d72bb5c31b3823f1ec7c52d8888d63fb7e6d",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "chain_nested_aggregate"
+}

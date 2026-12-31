@@ -19,10 +19,14 @@
 //! `struct` declarations (no `long`, `unsigned long`, or system headers) so
 //! they read identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, LegacyDiagnosticKind, ResourceContracts, analyze_legacy_c_translation_unit,
+    AnalysisStatus, LegacyCError, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
+    analyze_legacy_c_translation_unit,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -66,6 +70,25 @@ fn load_contracts() -> ResourceContracts {
     load_resource_contract_sources(&sources).expect("valid counted-user contracts")
 }
 
+/// The analysis of `source`, its verdict on `function` recorded for the lock.
+fn analyze(
+    source: &str,
+    function: &str,
+    contracts: &ResourceContracts,
+) -> Result<LegacyProgramSummary, LegacyCError> {
+    let summary = analyze_legacy_c_translation_unit(source, function, contracts)?;
+    let row = &summary.functions[function];
+    verdict_lock::record_running_case(
+        source,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+    Ok(summary)
+}
+
 #[test]
 fn matching_record_type_unchecked_drop_is_unsafe() {
     let source = format!(
@@ -76,8 +99,7 @@ void drop_task_unchecked(struct flb_task *task) {{
 "#
     );
     let summary =
-        analyze_legacy_c_translation_unit(&source, "drop_task_unchecked", &load_contracts())
-            .expect("analysis runs");
+        analyze(&source, "drop_task_unchecked", &load_contracts()).expect("analysis runs");
     let func = &summary.functions["drop_task_unchecked"];
     assert_eq!(func.status, AnalysisStatus::Unsafe);
     assert!(
@@ -100,9 +122,7 @@ void drop_task_checked(struct flb_task *task) {{
 }}
 "#
     );
-    let summary =
-        analyze_legacy_c_translation_unit(&source, "drop_task_checked", &load_contracts())
-            .expect("analysis runs");
+    let summary = analyze(&source, "drop_task_checked", &load_contracts()).expect("analysis runs");
     let func = &summary.functions["drop_task_checked"];
     assert_eq!(func.status, AnalysisStatus::Safe);
     assert!(
@@ -124,12 +144,8 @@ void flb_tail_file_budget_destroy(struct flb_tail_file_budget *budget) {{
 }}
 "#
     );
-    let summary = analyze_legacy_c_translation_unit(
-        &source,
-        "flb_tail_file_budget_destroy",
-        &load_contracts(),
-    )
-    .expect("analysis runs");
+    let summary =
+        analyze(&source, "flb_tail_file_budget_destroy", &load_contracts()).expect("analysis runs");
     let func = &summary.functions["flb_tail_file_budget_destroy"];
     assert_ne!(
         func.status,
@@ -161,8 +177,7 @@ void drop_opaque_base(void *p) {{
 }}
 "#
     );
-    let summary = analyze_legacy_c_translation_unit(&source, "drop_opaque_base", &load_contracts())
-        .expect("analysis runs");
+    let summary = analyze(&source, "drop_opaque_base", &load_contracts()).expect("analysis runs");
     let func = &summary.functions["drop_opaque_base"];
     assert_eq!(
         func.status,
@@ -192,12 +207,8 @@ void flb_tail_file_budget_destroy(struct flb_tail_file_budget *budget) {
     budget->users--;
 }
 "#;
-    let summary = analyze_legacy_c_translation_unit(
-        source,
-        "flb_tail_file_budget_destroy",
-        &load_contracts(),
-    )
-    .expect("analysis runs");
+    let summary =
+        analyze(source, "flb_tail_file_budget_destroy", &load_contracts()).expect("analysis runs");
     let func = &summary.functions["flb_tail_file_budget_destroy"];
     assert_eq!(
         func.status,
@@ -231,8 +242,7 @@ void balanced_task_with_budget(struct flb_task *task, struct flb_tail_file_budge
 "#
     );
     let summary =
-        analyze_legacy_c_translation_unit(&source, "balanced_task_with_budget", &load_contracts())
-            .expect("analysis runs");
+        analyze(&source, "balanced_task_with_budget", &load_contracts()).expect("analysis runs");
     let func = &summary.functions["balanced_task_with_budget"];
     assert_eq!(
         func.status,
@@ -252,9 +262,7 @@ void drop_task_typedef(flb_task_t *task) {{
 }}
 "#
     );
-    let summary =
-        analyze_legacy_c_translation_unit(&source, "drop_task_typedef", &load_contracts())
-            .expect("analysis runs");
+    let summary = analyze(&source, "drop_task_typedef", &load_contracts()).expect("analysis runs");
     let func = &summary.functions["drop_task_typedef"];
     assert_eq!(func.status, AnalysisStatus::Unsafe);
     assert!(
@@ -264,4 +272,54 @@ void drop_task_typedef(flb_task_t *task) {{
         "typedef alias to declared record type must still accuse unchecked drop: {:?}",
         func.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/counted_user_record_match.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "counted_user_record_match",
+        "declared per case",
+        "counted_user_record_match",
+        &verdict_lock::canonical_contracts_sha256(&[("task_users_test.qv", CONTRACTS)]),
+        &[
+            (
+                "matching_record_type_unchecked_drop_is_unsafe",
+                matching_record_type_unchecked_drop_is_unsafe as fn(),
+            ),
+            (
+                "matching_record_type_checked_release_is_safe",
+                matching_record_type_checked_release_is_safe as fn(),
+            ),
+            (
+                "distinct_record_type_budget_users_decrement_is_not_unsafe",
+                distinct_record_type_budget_users_decrement_is_not_unsafe as fn(),
+            ),
+            (
+                "unresolved_void_pointer_base_fails_closed_unknown_not_unsafe",
+                unresolved_void_pointer_base_fails_closed_unknown_not_unsafe as fn(),
+            ),
+            (
+                "unresolved_counter_declaration_record_type_fails_closed_unknown_not_unsafe",
+                unresolved_counter_declaration_record_type_fails_closed_unknown_not_unsafe
+                    as fn(),
+            ),
+            (
+                "distinct_record_type_helper_stays_neutral_for_task_caller",
+                distinct_record_type_helper_stays_neutral_for_task_caller as fn(),
+            ),
+            (
+                "typedef_alias_to_matching_record_type_is_matched",
+                typedef_alias_to_matching_record_type_is_matched as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/counted_user_record_match.verdicts.lock"
+    ));
 }
