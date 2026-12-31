@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1004
+  "named_followups": 997
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -9416,13 +9416,6 @@
    "recorded_by": "W43-LIBC-RESULT-ALIAS"
   },
   {
-   "id": "W43-RESULT-ALIAS-CONST-WRITE",
-   "title": "A derived result that dropped `const` records it, but no check refuses a write through it at a borrowed position",
-   "why": "Card W43-LIBC-RESULT-ALIAS's loader sets `const_dropped` on a derived result whose base is `ptr<const, u8>` under a `ptr<mut, u8>` result (`strchr`, `strrchr`, `strstr`, `strcasestr`, `memchr`, `memrchr`), and the gateway carries it on the derived binding through copies, joins and re-derivation (QCore.DerivedResult.const_dropped_survives_derivation). A direct write through such a pointer (`*p = 0`) is already refused by the indirect-store gate, but a contracted callee that writes through a `resource_borrowed` parameter (`memcpy(p, ...)`, `strcpy(p, ...)`) is not distinguished from one that reads, because the v1 vocabulary has no per-parameter read/write fact and the transfer function does not see declared ABI types. Writing through a pointer derived from an object defined `const` is undefined (C11 6.7.3p6), but that is a const-correctness property outside the custody projection. Discharge condition: either a read/write distinction on borrowed parameters (or the declared `ptr<mut, …>` type threaded to the transfer function) with a refusal at a const-dropped actual, measured on the corpus, or a recorded decision that const-correctness stays outside the published verdict's property.",
-   "source": "docs/reports/w43-libc-result-alias/README.md",
-   "recorded_by": "W43-LIBC-RESULT-ALIAS"
-  },
-  {
    "id": "W43-RESULT-ALIAS-CONDITIONAL-AND-RETAINED",
    "title": "`realpath` (argument 2 or fresh allocation) and `pthread_getspecific` (retained storage) stay undeclared",
    "why": "Of W43-LIBC-RESULT-ALIAS-NAMES's list, card W43-LIBC-RESULT-ALIAS declared the exact aliases (`memcpy`, `memmove`, `memset`, `strcpy`, `strncpy`, `gmtime_r`, `localtime_r`) and the interior pointers (`strchr`, `strrchr`, `strstr`, `strcasestr`, `memchr`, `memrchr`) and refused two by name. `realpath(path, resolved)` returns `resolved` when it is non-null and otherwise a fresh `malloc` allocation the caller must free: its result mode depends on an argument's value, which v1 cannot state (C04.4, no value-dependent modes; `resource_literal_argument(resolved, 0)` could restrict a declaration to the fresh arm, but function names are unique across a selection, so the derived arm would stay undeclared). `pthread_getspecific(key)` returns a pointer an earlier `pthread_setspecific` retained, which aliases no argument of this call. Measured at the baseline: 1 leaf / 1 function for `realpath`, 16 leaves / 15 functions for `pthread_getspecific`; `realpath` sole-blocks no function and `pthread_getspecific` one. Discharge condition: a value-conditional result reading of `realpath` (owned when `resolved` is NULL, derived otherwise) with Lean parity, measured on the corpus, or its literal-premise fresh arm alone; and a retained-storage mode (or recorded refusal) for `pthread_getspecific` together with W43-LIBC-CALLBACK-RETAIN's `pthread_setspecific`. AMENDED (W46-CONTRACT-GAP-EXPANSION): flb_output_thread_instance_get is another retained-storage result, tracked by W46-FLUENT-TLS-RETAINED-RESULT (six call leaves in the configured system baseline). The new flb_output_flush_id_get declaration returns only a scalar and does not publish the TLS pointer. The retained-result vocabulary gap is not discharged by that wrapper declaration. AMENDED (CG23-RELATIONAL-POSTCONDITIONS, gateway rule 11r): re-measured on main b6a3dc42, realpath 1 leaf / 1 function / 0 sole-blocked, pthread_getspecific 24 leaves / 16 functions / 1 sole-blocked (the recorded 16 / 15 is a correction), flb_output_thread_instance_get absent from the corpus and 8 leaves in 4 functions on the system route (recorded as six call leaves). realpath's result mode depends on an argument and pthread_getspecific's result is retained storage; a return-code disposition (C04.13) states neither, so the entry stays open on its own discharge condition. AMENDED (LIBC-GAP-DECLARATIONS): pthread_getspecific is declared in libc/threads.qv with resource_return_none(): the caller owns nothing through the call. The retained-result relation is still not stated, so every custody use of the result is refused as an unresolved identity (libc_gap_declarations.rs pins free(pthread_getspecific(k)) as Unknown); the retained-storage half stays open on its discharge condition. 046accf6 current run: pthread_getspecific 15 pairs, realpath 1 pair (mk_rconf_path_set, which passes a stack buffer: the derived arm, so a literal-premise fresh arm would decide nothing there). CURRENT-CONTEXT-NEW-TRIAGE measured a consumer: Monkey's context_new (lib/monkey/tls/tls_openssl.c at 046accf6, analysed only with --monkey-linked) links a node into thctx->contexts with thctx = pthread_getspecific(local_context); with the result custody-free the store is refused and, since rule 5l (6), the node is withdrawn (Unknown). Safe would need this retained-result relation plus a checked-owner reading of the per-thread list (released by mk_tls_exit via contexts_free); offered to the user as a decision (report section 7). AG2-UNRESOLVED-ALIAS: Monkey's `mk_mem_free(MK_TLS_GET(x))` (mk_cache_worker_exit, mk_sched_worker_free, mk_server_worker_loop; 8 `__qcore_nested_value_N` leaves) releases a `pthread_getspecific` (`return_none`) value, a correct unresolved-identity refusal until the thread-local slot's set/get/teardown relation is modelled.",
@@ -9510,13 +9503,6 @@
    "id": "W43-INDIRECT-ACCUSING-UNEXERCISED-IN-CORPUS",
    "title": "The typed scalar access's use_after_release arm reaches no function of the pinned corpus",
    "why": "Card W43-INDIRECT-ACCESS-GENERAL reports a `use_after_release` candidate when a typed scalar access dereferences a base settled on one identity whose status carries the released bit (`report_indirect_scalar_violations`, from the settled states). It is unit-tested (crates/qcore-c-gateway/tests/indirect_scalar_access.rs: store, read, member and derived cases) and modelled (QCore.IndirectScalarAccess.an_accusation_names_a_released_settled_identity), but the arbiter over the 185 pinned units added zero use_after_release and zero invalid_release leaves: no admitted access in the corpus follows a release of its base. The unchanged provisional-Unsafe count records that absence, not the arm's verification (the RETURN-POSITION-ACCUSING-UNEXERCISED-IN-CORPUS shape). DISCHARGE: a pinned or held-out real-code fixture reaches the arm, with the leaf attributed and never presented as an upstream defect.",
-   "source": "docs/reports/archive/waves-40-47/w43-indirect-access-general/README.md",
-   "recorded_by": "W43-INDIRECT-ACCESS-GENERAL"
-  },
-  {
-   "id": "W43-INDIRECT-CONST-DROPPED-WRITE",
-   "title": "A direct write through a const-dropped derived pointer is now admitted, so W43-LIBC-RESULT-ALIAS's 'already refused' sentence no longer holds",
-   "why": "W43-LIBC-RESULT-ALIAS section 1.3 wrote that a direct write through a `const_dropped` derived pointer (a `strchr` result over a `const char *` parameter) is already refused by the indirect-store gate, and registered only the borrowed-position case as W43-RESULT-ALIAS-CONST-WRITE. Card W43-INDIRECT-ACCESS-GENERAL admits `*p = '\\0'` through such a pointer when its base resolves, because the flag is set from the contract's parameter type and says nothing about whether the object is const, and constness is outside the custody property (as bounds are; spec L18 and the report's scope field). The forecast mirror counts 1 store and 5 reads through a name the body assigns a derived result in the pinned corpus. DISCHARGE: carry the argument's declared constness (not the parameter's) into the derived binding and refuse a write through a genuinely const object, with a measured re-pin; or fold this into W43-RESULT-ALIAS-CONST-WRITE with a recorded decision that constness stays outside the property.",
    "source": "docs/reports/archive/waves-40-47/w43-indirect-access-general/README.md",
    "recorded_by": "W43-INDIRECT-ACCESS-GENERAL"
   },
@@ -9638,13 +9624,6 @@
    "why": "Card W43-DESCRIPTOR-RESOURCE-TRACKING added `LegacyDiagnosticKind::KindMismatchedRelease` (published as invalid_release) and `UseAfterClose` (published as use_after_release), both read from settled states by `report_kind_violations`. They are unit-tested (crates/qcore-c-gateway/tests/descriptor_custody.rs: free(fopen), fclose(malloc), read after close, fflush after fclose) and modelled in QCore.KindedCustody, but the arbiter added zero leaves of either category: no audited function hands a handle of one kind to another kind's release or uses a released descriptor or stream at a declared position. The one candidate the declarations exposed is a leak (`ctr_random_get`'s `if (fd > 0)`). Discharge condition: a pinned or held-out real-code fixture reaching either arm, with the leaf attributed and never presented as an upstream defect.",
    "source": "docs/reports/w43-descriptor-resource-tracking/README.md",
    "recorded_by": "W43-DESCRIPTOR-RESOURCE-TRACKING"
-  },
-  {
-   "id": "W43-COLLECTION-NAME-STORE",
-   "title": "An element store from a named pointer (`v[i] = p`) stays refused",
-   "why": "Card W43-INDEXED-RESOURCE-COLLECTIONS admits an element store only when its value is an acquiring contract call (every parameter borrowed, an owned result) or the null constant. After `v[i] = p` the name `p` would remain an alias of an element whose custody the collection now holds: a later release through `p` would be a second release the ranges do not see, and a later borrow of `p` after the element's release a use after release the projection could not report, because an unknown binding is admitted at a borrowed position. The card therefore keeps the refusal byte for byte (test `storing_a_named_pointer_keeps_the_refusal_it_had`). The base census counts 57 `NAME[...] = NAME` stores in 42 functions (36 Unknown), 4 of them from a name an acquiring call bound; it reads source tokens and does not separate pointer-to-pointer bases from scalar arrays. DISCHARGE: a rule that retires the stored name's binding into a refusal-bearing state (every later use refuses) or proves it dead, with Lean parity and a measured re-pin. AMENDED by CG11-POINTER-VALUED-STORES: unchanged; `v[i] = p` is decided by the older element route (W43-INDEXED-RESOURCE-COLLECTIONS) before rule 10v is asked (hard invariant 3), and rule 10v would refuse a named pointer value anyway.",
-   "source": "docs/reports/archive/waves-40-47/w43-indexed-resource-collections/README.md",
-   "recorded_by": "W43-INDEXED-RESOURCE-COLLECTIONS"
   },
   {
    "id": "W43-COLLECTION-LOOP-SHAPES",
@@ -14148,13 +14127,6 @@
    "recorded_by": "CG10-SMALL-BUNDLE"
   },
   {
-   "id": "CG10-CALLED-FUNCTION-POINTER-FORMALS",
-   "title": "A function whose body calls through its `R (*f)(A)` formal stays unsummarised (30 census functions)",
-   "why": "Rule 74b keeps the W4 parameter reader's refusal where the body spells `f(...)` or `(*f)(...)`: the call is an invocation of a caller-chosen function (the callback shape, contract spec C04.19), and consumers resolve a call by its spelling. 30 functions on the opt-in route (comparator drivers, queue servers) stay unsummarised. DISCHARGE: such calls lowered as a callback invocation of the formal (no contract inferred for the caller-chosen function) with Lean parity, or recorded per row.",
-   "source": "docs/reports/archive/gateway-and-clang/cg10-small-bundle/README.md",
-   "recorded_by": "CG10-SMALL-BUNDLE"
-  },
-  {
    "id": "CG10-OOM-DECLARATIONS-UNVALIDATED",
    "title": "The five out-slot dispositions of CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT are trusted assumptions: their bodies yield no summary",
    "why": "cmt_mpack_consume_string_tag (cmt_mpack_utils.c:115-175), ctr_mpack_consume_string_or_nil_tag (ctr_mpack_utils.c:25-42), rd_kafka_gzip_compress (rdkafka_msgset_writer.c:955-1034), rd_kafka_snappy_compress_slice (:1056-1100) and rd_kafka_lz4_compress (rdkafka_lz4.c:336-450) are declared resource_on_return(eq, 0, resource_out(slot, ...)) / resource_on_return(ne, 0, resource_borrowed(slot)), pinned at 66910c10 and 046accf6. On the tip each callee row is Unknown (uncontracted mpack, zlib, snappy and LZ4F calls; stores through the slot), so no exit-specific summary decides them (C04.13: a declared assumption). The nonzero class may write NULL into the slot, which C04.13 states as untracked. DISCHARGE: the bodies' summaries decide the dispositions (their callees declared), or a census shows no caller depends on the unwritten class.",
@@ -14403,13 +14375,6 @@
    "recorded_by": "K6-DIRECT-POSITION-ACCESS"
   },
   {
-   "id": "CONNECT-COMPOSE-CURRENT-DIGESTS",
-   "title": "`measure compose` composes the bundles' reviewed (locked) declarations, not their current texts",
-   "why": "QUIRIN-AUDIT-CONNECT: the measurement plugin links no contract parser, so a bundle's declarations are its contracts.lock entries with their reviewed digests; a declaration unpinned or changed since review is outside the composition (the loader holds it, C06.2). DISCHARGE: a host-written bundle record (`quirin-audit plugin views` or the report's contract_revision inventory) carrying every declaration's current normalised digest, read by `measure compose`, so a stale lock entry is named in the composition too.",
-   "source": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md",
-   "recorded_by": "QUIRIN-AUDIT-CONNECT"
-  },
-  {
    "id": "P0-NULL-SUMMARY-DECLARED-ASSUMPTION",
    "title": "A NULL Safe resting on an unvalidated declaration through a callee summary does not publish that declaration",
    "why": "PRIORITY0-ATTRIBUTION, held row: librdkafka rdkafka_mock_cgrp.c rd_kafka_mock_cgrp_consumer_member_needs_assignment goes NULL Unknown -> Safe between 2c07390b6 and 9aed1913a on corpus and twelve-home; its new proof at :1218 is result:summary:rd_kafka_mock_cgrp_consumer_member_target_assignment_assignable, whose returns_non_null comes from rd_kafka_topic_partition_list_new (:1075), declared non-null by RK-TOPIC-PARTITION-LIST-CONSTRUCTORS and not validated (RK-TOPIC-PARTITION-CONSTRUCTORS-UNVALIDATED). A direct use publishes `declared:rd_kafka_topic_partition_list_new: a non-null result (resource contract)` (unittest_list_to_map); neither the callee's nor this caller's NULL record lists it (assumptions only `inferred ... #member`, no dependency on _list_new). DISCHARGE: carry a summary's declared-result assumptions into every row that uses the summary (and into the summary's own record), with a fixture and Lean parity, then re-measure; or show the assumption is published elsewhere in the row's verdict tuple. Until then the row's NULL Safe is held and not counted as accepted. AMENDED (USER DECISION 2026-11-26, verbatim: \"Accept it\"): the row is accepted as Safe resting on the known rd_kafka_topic_partition_list_new non-null declaration while the assumption stays unpublished; it is no longer held for the Priority 0 reconciliation. This follow-up stays open: publish a declaration's assumption on every row that rests on it through a callee summary.",
@@ -14420,13 +14385,6 @@
    "id": "P0-EVIDENCE-ONLY-UNATTRIBUTED",
    "title": "Evidence-only row changes since 556460e31 that no record, introduced text, declaration or card note attributes",
    "why": "PRIORITY0-ATTRIBUTION classified every evidence-only change of its chain over the priority0 sides (scripts/evidence_classes.py, artifacts/evidence-classes.json.gz): 495 row-steps (corpus 197, twelve-home 197, system 60, slice 41; 432 of them in common->tip) are tied to no committed pinned landing record, no declaration, atom or leaf text introduced in the step, no summary cascade and no card note. They are mostly removals of generic leaves (unresolved resource identity, indirect memory access) and NULL-premise id changes; no verdict moves with them. Their causes lie in the landings after 2c07390b6 that did not measure the pinned routes (r41-r73 except the SP cards). DISCHARGE: a pinned-route measurement of each such landing (or of each gap between committed records), committed with its rows, which attributes each listed row-step or names it as a cross-card interaction.",
-   "source": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md",
-   "recorded_by": "PRIORITY0-ATTRIBUTION"
-  },
-  {
-   "id": "CONNECT-CHAIN-FIGURE-CHECKPOINTS",
-   "title": "Records that do not join a chain are unused, so cancellations inside a step stay invisible",
-   "why": "Found by PRIORITY0-ATTRIBUTION: landing records measured at other bases and binaries never join (refused revision, analyzer, build commit), so a chain over the sides sees no move that cancels inside a step. Two did (mk_sched_threads_purge and mk_sched_threads_destroy_all: Unknown -> Safe in LIST-ENTRY-RELEASE-IDENTITY, back in RULE50-CONSUMER-COMPOSITION's landing); they were found by placing the 23 records with equal inputs on main's first-parent line and reading their side figures (docs/reports/archive/language-and-tooling/priority0-remeasurement/scripts/landing_records.py). DISCHARGE: accept non-joining records with equal inputs as figure and row checkpoints inside a step, listing every row a checkpoint shows at a verdict the step's ends do not.",
    "source": "docs/reports/archive/language-and-tooling/priority0-remeasurement/README.md",
    "recorded_by": "PRIORITY0-ATTRIBUTION"
   },
@@ -14772,13 +14730,6 @@
    "why": "Measured by FQ-16 on opt-in current at Fluent Bit 046accf6: at base 68 leaves `unresolved resource identity rko` (and 57 more for rko_result, rko_partial, rko_fanout, response_rko, rko_orig, msg_rko) sit on `rd_kafka_op_destroy(...)` calls. Declaring rd_kafka_op_err_destroy moved its own body (rdkafka_op.c) Safe to Unknown with this leaf at `rd_kafka_op_destroy(rko);` under `if (rko)`; at base, undeclared, its body carried no obligation. DISCHARGE: bind the released identity of a formal (or a loaded op) at a type-switched release (rule 12o route) so a wrapper that hands its released formal to rd_kafka_op_destroy discharges, with Lean parity and controls; or a measured statement of why it cannot.",
    "source": "docs/reports/fq-16-rk-op-err-destroy-contract/README.md",
    "recorded_by": "FQ-16"
-  },
-  {
-   "id": "CUSTODY-BREAKAGE-SETTER-HANDOFF",
-   "title": "Read a rule-70 setter call handed the caller's own allocation as rule 38k's hand-off",
-   "why": "Since CB-4, a call set(ctx, p) to a same-unit setter whose derived summary is rule 70's path retention, handed a tracked identity p at a path holder below the caller's unrebound formal, is refused at the exit (retention-undecided) with the leak withheld: Unknown. The direct store ctx->m = p is rule 38k's hand-off (Safe under the stated premise mes_caller_slot) when H1-H3 hold. Fluent Bit processor_sampling's cb_init (sampling_probabilistic.c, sampling_tail.c) would still be Unknown under that reading, because settings is a call actual before the store (H2). DISCHARGE: read such a setter call as the store it performs under rule 38k's conditions and premise (the setter's body exactly the retained stores, every formal Borrowed), with Lean parity and controls; separately decide whether H2 admits a Borrowed call actual before the store.",
-   "source": "docs/reports/cb-4-vtable-exit-release/README.md",
-   "recorded_by": "CB-4"
   },
   {
    "id": "OPENSSL-VERIFY-PATHS-WRITTEN-BUILTIN-LOOKUP-TABLES",
