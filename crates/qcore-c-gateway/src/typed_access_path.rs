@@ -1907,6 +1907,34 @@ impl<'a> Reader<'a> {
 
     pub(crate) fn store(&mut self, node: &Value) -> Option<()> {
         let node = strip(node)?;
+        // Card SCALAR-FORMS-ADDRESS-DEREF-PLACE: C11 6.5.3.2p3 `*(&X)` is the
+        // named object `X` with `X`'s own class, never a pointer dereference.
+        if let Some(named) = crate::address_deref_place::unwrap_named_object(node) {
+            if kind(named) != "DeclRefExpr"
+                || !matches!(
+                    named["referencedDecl"]["kind"].as_str(),
+                    Some("VarDecl" | "ParmVarDecl")
+                )
+                || !self.scalar(named)
+            {
+                return None;
+            }
+            let name = named["referencedDecl"]["name"].as_str()?;
+            if let Some(function) = self.function {
+                let id = named["referencedDecl"]["id"].as_str()?;
+                if crate::scalar_statement_forms::object_class(
+                    function,
+                    id,
+                    name,
+                    &|node| self.scalar(node),
+                ) != crate::scalar_statement_forms::Destination::ScalarObject
+                {
+                    return None;
+                }
+            }
+            self.plan.scalar.destination = Some(name.to_owned());
+            return Some(());
+        }
         if kind(node) == "DeclRefExpr" && self.scalar(node) {
             self.plan.scalar.destination =
                 Some(node["referencedDecl"]["name"].as_str()?.to_owned());
@@ -2026,6 +2054,9 @@ impl<'a> Reader<'a> {
             // End K7-CTYPE-TABLE-READS hook.
             "MemberExpr" | "ArraySubscriptExpr" => self.path(node, false, false),
             "UnaryOperator" if node["opcode"].as_str() == Some("*") => {
+                if let Some(named) = crate::address_deref_place::unwrap_named_object(node) {
+                    return self.expression(named);
+                }
                 self.path(node, false, false)
             }
             // Rules 14a and 67: exactly a call the caller lowers itself,

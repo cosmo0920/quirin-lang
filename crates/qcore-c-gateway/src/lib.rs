@@ -284,6 +284,9 @@ pub mod scalar_form_census;
 // Card SCALAR-STATEMENT-FORMS (rule 41): Clang-typed scalar statement forms;
 // the G hooks are in `legacy_scalar_statement_forms.rs`.
 mod scalar_statement_forms;
+// Card SCALAR-FORMS-ADDRESS-DEREF-PLACE: read `*(&X)` (with optional
+// parentheses and qualifier-only pointer conversions) as the named object `X`.
+mod address_deref_place;
 // Card W43-INDIRECT-PROTECTED-FORMAL-INCREMENT (rule 41 amended): a `for`
 // clause that steps only a protected name's pointee.
 mod protected_pointee_step;

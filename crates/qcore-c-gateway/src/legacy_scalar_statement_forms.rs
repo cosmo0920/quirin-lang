@@ -473,6 +473,9 @@ impl Parser<'_> {
         let mut reader = index.reader(&never_bound);
         reader.unevaluated_queries = true;
         let bare = strip(place).ok_or(Refusal::UnreadDestination)?;
+        // Card SCALAR-FORMS-ADDRESS-DEREF-PLACE: C11 6.5.3.2p3 `*(&X)` is the
+        // named object `X` with `X`'s own class, never a pointer dereference.
+        let bare = crate::address_deref_place::unwrap_named_object(bare).unwrap_or(bare);
         let named = (kind(bare) == "DeclRefExpr")
             .then(|| {
                 Some((
