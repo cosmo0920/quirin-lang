@@ -33,11 +33,22 @@
       "contracts": "access_path_positions",
       "contracts_sha256": "c53ef03ca24434d2acf54b75285f8f776e5290513b816f9e26bd133999e79d88",
       "diagnostics": [
-        "unknown_alias:b->items"
+        "unknown_alias:b"
       ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "64e8c2d3f7d8421faa0920ef3e640446fac9232f79af6639efa664e3f23b6521",
+      "verdict": "Unknown"
+    },
+    "a_condition_keeps_every_path_refusal#05": {
+      "contracts": "access_path_positions",
+      "contracts_sha256": "c53ef03ca24434d2acf54b75285f8f776e5290513b816f9e26bd133999e79d88",
+      "diagnostics": [
+        "unknown_alias:b->items"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "162c4e72c1f984bebfd1c714463b86e6673a4873facd8a95f40e8eabe7f98fcb",
       "verdict": "Unknown"
     },
     "a_conditional_operator_scopes_each_arm#01": {
@@ -174,10 +185,33 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "109e3df064d75a9a52d2965daad5f942009e80c2be334e003902ebd0e0711518",
+      "source_sha256": "a5790d2f961bad1ebf4c52a682056688cb55e7d63475d2e98ac41730d1fb2cf0",
       "verdict": "Safe"
     },
     "a_short_circuit_scopes_each_operand_obligation#02": {
+      "contracts": "access_path_positions",
+      "contracts_sha256": "c53ef03ca24434d2acf54b75285f8f776e5290513b816f9e26bd133999e79d88",
+      "diagnostics": [
+        "unknown_alias:b"
+      ],
+      "entry": "w",
+      "input_rewritten_under": "QCore.ChainSubscript",
+      "rule_citation": null,
+      "source_sha256": "af162b4a9cfc9554e8f57246dd28d0cc911581717474b63a9fe0eb15e25ab397",
+      "verdict": "Unknown"
+    },
+    "a_short_circuit_scopes_each_operand_obligation#03": {
+      "contracts": "access_path_positions",
+      "contracts_sha256": "c53ef03ca24434d2acf54b75285f8f776e5290513b816f9e26bd133999e79d88",
+      "diagnostics": [
+        "unknown_alias:b"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "109e3df064d75a9a52d2965daad5f942009e80c2be334e003902ebd0e0711518",
+      "verdict": "Unknown"
+    },
+    "a_short_circuit_scopes_each_operand_obligation#04": {
       "contracts": "access_path_positions",
       "contracts_sha256": "c53ef03ca24434d2acf54b75285f8f776e5290513b816f9e26bd133999e79d88",
       "diagnostics": [

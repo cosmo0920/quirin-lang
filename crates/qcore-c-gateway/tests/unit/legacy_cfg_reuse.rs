@@ -659,6 +659,7 @@ const STATE: &[(&str, &str, Class)] = &[
     ("legacy_frontend_copy.rs", "ADMISSIONS", Class::Memo),
     ("legacy_literal_premise.rs", "PREMISES_CACHE", Class::Memo),
     // An empty table no code writes.
+    ("loop_measure.rs", "EMPTY_EXTERNAL_FRAMES", Class::Process),
     ("loop_measure.rs", "EMPTY_NON_RETAINING", Class::Process),
     ("typed_access_path.rs", "UNIT_ASTS", Class::Memo),
     ("typed_access_path.rs", "UNIT_LAYOUTS", Class::Memo),

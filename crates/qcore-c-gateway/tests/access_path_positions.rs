@@ -208,9 +208,21 @@ fn a_short_circuit_scopes_each_operand_obligation() {
     if !clang_available() {
         return;
     }
-    let guarded = "int w(int n, struct c_box *x, int i) { struct c_box *b = c_make(n); int r = 0; \
-        if (b && b->flag && x->items[i].count) r = 1; if (b) c_drop(b); return r; }";
+    // The member index keeps the condition out of the whole-condition read,
+    // so the desugared plan decides.
+    let guarded = "int w(int n, struct c_box *x) { struct c_box *b = c_make(n); int r = 0; \
+        if (b && b->flag && x->items[x->flag].count) r = 1; if (b) c_drop(b); return r; }";
     assert_eq!(outcome(guarded), safe());
+    let member_index = "int w(int n, struct c_box *x) { struct c_box *b = c_make(n); int r = 0; \
+        if (b || b->flag || x->items[x->flag].count) r = 1; if (b) c_drop(b); return r; }";
+    assert_eq!(outcome(member_index), unknown(&["unknown_alias:b"]));
+    // Re-pinned after W44-CHAIN-SUBSCRIPT (Safe -> Unknown): a scalar index is
+    // now a lexical chain step, so the whole condition is one typed read,
+    // which keeps every base's obligation at the header, as it always did for
+    // `b && b->flag` alone. A precision loss, fail-closed.
+    let whole = "int w(int n, struct c_box *x, int i) { struct c_box *b = c_make(n); int r = 0; \
+        if (b && b->flag && x->items[i].count) r = 1; if (b) c_drop(b); return r; }";
+    assert_eq!(outcome(whole), unknown(&["unknown_alias:b"]));
     let unguarded = "int w(int n, struct c_box *x, int i) { struct c_box *b = c_make(n); int r = 0; \
         if (b || b->flag || x->items[i].count) r = 1; if (b) c_drop(b); return r; }";
     assert_eq!(outcome(unguarded), unknown(&["unknown_alias:b"]));
@@ -267,7 +279,12 @@ fn a_condition_keeps_every_path_refusal() {
         if (b && b->items[0].count) r = 1; if (b) c_drop(b); return r; }";
     let (status, keys) = outcome(tracked);
     assert_eq!(status, "Unknown");
-    assert_eq!(keys, ["unknown_alias:b->items"], "{keys:?}");
+    // Re-pinned after W44-CHAIN-SUBSCRIPT: the whole-condition read refuses at
+    // the root it does not see guarded, before the link.
+    assert_eq!(keys, ["unknown_alias:b"], "{keys:?}");
+    let member_index = "int w(int n) { struct c_box *b = c_make(n); int r = 0; \
+        if (b && b->items[b->flag].count) r = 1; if (b) c_drop(b); return r; }";
+    assert_eq!(outcome(member_index), unknown(&["unknown_alias:b->items"]));
 }
 
 /// One `NAME = PATH` operand is P2's borrowed read, then the null branch on

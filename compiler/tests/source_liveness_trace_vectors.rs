@@ -229,12 +229,22 @@ fn render(row: &VectorRow) -> String {
     for (index, one) in elements(row.ctor("workers"), id).into_iter().enumerate() {
         text += &worker(index, one, id);
     }
+    let body = block(row.ctor("body"), id);
+    // A body without a task takes the sequential route, whose effect rows admit
+    // no task effect (card W48-SEQUENTIAL-UNREAD-EFFECT-NAMES).
+    let tasks = if ["thread scope", "spawn", "join"]
+        .iter()
+        .any(|word| body.contains(word))
+    {
+        ", spawn, join, may_block"
+    } else {
+        ""
+    };
     writeln!(
         text,
         "fn main() -> {} effects {{ alloc, throws<AllocError>, throws<SpawnError>, \
-         throws<Fault>, spawn, join, may_block }} {{\n{}}}",
-        ty(row.ctor("result"), id),
-        block(row.ctor("body"), id)
+         throws<Fault>{tasks} }} {{\n{body}}}",
+        ty(row.ctor("result"), id)
     )
     .unwrap();
     text
