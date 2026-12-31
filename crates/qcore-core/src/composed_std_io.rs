@@ -382,7 +382,7 @@ fn positions(program: &ComposedProgram) -> (BTreeMap<ValueId, usize>, Vec<usize>
                     // at its own step.
                     bound_at.insert(statement.value, position);
                 }
-                Some(ExternEvent::Return) | None => {}
+                Some(ExternEvent::Branch(_) | ExternEvent::Return) | None => {}
             },
             ComposedStep::Io(index) => {
                 if let Some(slot) = io_positions.get_mut(*index) {

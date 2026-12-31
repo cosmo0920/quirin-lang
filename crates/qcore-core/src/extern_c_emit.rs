@@ -288,15 +288,33 @@ pub fn interpret_extern_program(
 /// `STD-IO-COMPOSE`), which interleaves these lines with its own per-stream
 /// records. A raised error still ends the trace: the events after it produce
 /// nothing, exactly as they do in the flat observation and in the emitted C.
-pub fn trace_extern_events(
+fn known_condition_value(certificate: &ExternCallCertificate, value: ValueId) -> Option<bool> {
+    if let Some((_, outcome)) = certificate
+        .declared_outcomes
+        .iter()
+        .find(|(id, _)| *id == value)
+    {
+        return Some(*outcome != 0);
+    }
+    if let Some(computation) = certificate
+        .computations
+        .iter()
+        .find(|computation| computation.value == value)
+    {
+        return computation.known.map(|v| v != 0);
+    }
+    None
+}
+
+fn trace_events(
     program: &ExternProgram,
     certificate: &ExternCallCertificate,
-) -> Result<Vec<(usize, Vec<String>)>, ExternEmissionRefusal> {
-    if certificate.entry != program.entry {
-        return Err(ExternEmissionRefusal::UncheckedProgram);
-    }
-    let mut parts: Vec<(usize, Vec<String>)> = Vec::new();
-    for (index, event) in program.events.iter().enumerate() {
+    events: &[ExternEvent],
+    parent_event: Option<usize>,
+    parts: &mut Vec<(usize, Vec<String>)>,
+) -> Result<bool, ExternEmissionRefusal> {
+    for (local_index, event) in events.iter().enumerate() {
+        let index = parent_event.unwrap_or(local_index);
         let mut trace = Vec::<String>::new();
         match event {
             ExternEvent::Call(call) => {
@@ -315,10 +333,6 @@ pub fn trace_extern_events(
                             adapter.succeeds,
                         ));
                         if !adapter.succeeds {
-                            // The error arm's dispositions are real calls and
-                            // are observed exactly as plain calls are, in the
-                            // order the checked handler names them, before the
-                            // raise ends the trace.
                             for release in &adapter.releases {
                                 let released =
                                     program.callees.get(&release.callee).ok_or_else(|| {
@@ -331,7 +345,7 @@ pub fn trace_extern_events(
                             }
                             trace.push(format!("raise {}", adapter.error));
                             parts.push((index, trace));
-                            return Ok(parts);
+                            return Ok(true);
                         }
                     }
                     (None, false) => match call.binding {
@@ -348,19 +362,45 @@ pub fn trace_extern_events(
                     _ => return Err(ExternEmissionRefusal::UnsupportedResult { event: index }),
                 }
             }
-            // Card `EXTERN-SCALAR-LITERAL`: a literal binding calls nothing and
-            // is observed as nothing. The number is in the source and on the
-            // certificate; printing it would add an observation no call made.
-            // Card `W48-QR-SCALAR-TYPES-R3`: a value statement likewise calls
-            // nothing and is observed as nothing. A run whose value statement
-            // raises at run time exits `80 + tag` there and writes no later
-            // line, so this trace is the observation of a run that does not
-            // raise — the partial-correctness reading every route here has.
             ExternEvent::Bind(_) | ExternEvent::BindFloat(_) | ExternEvent::Compute(_) => {}
+            // Card `W48-QR-EXTERN-VALUE-BRANCHES`: if the condition is statically
+            // known, trace the taken arm; if dynamic, record the symbolic branch.
+            ExternEvent::Branch(branch) => {
+                if let Some(taken) = known_condition_value(certificate, branch.condition) {
+                    let arm = if taken {
+                        &branch.then_events
+                    } else {
+                        &branch.else_events
+                    };
+                    let mut arm_parts = Vec::new();
+                    let raised = trace_events(program, certificate, arm, Some(index), &mut arm_parts)?;
+                    for (_, lines) in arm_parts {
+                        trace.extend(lines);
+                    }
+                    if raised {
+                        parts.push((index, trace));
+                        return Ok(true);
+                    }
+                } else {
+                    trace.push(format!("branch {}", value_name(branch.condition)));
+                }
+            }
             ExternEvent::Return => trace.push("return".to_owned()),
         }
         parts.push((index, trace));
     }
+    Ok(false)
+}
+
+pub fn trace_extern_events(
+    program: &ExternProgram,
+    certificate: &ExternCallCertificate,
+) -> Result<Vec<(usize, Vec<String>)>, ExternEmissionRefusal> {
+    if certificate.entry != program.entry {
+        return Err(ExternEmissionRefusal::UncheckedProgram);
+    }
+    let mut parts: Vec<(usize, Vec<String>)> = Vec::new();
+    let _ = trace_events(program, certificate, &program.events, None, &mut parts)?;
     Ok(parts)
 }
 
@@ -541,6 +581,53 @@ fn computation_for<'a>(
         })
 }
 
+fn collect_compute_helpers(
+    events: &[ExternEvent],
+    certificate: &ExternCallCertificate,
+    target: Option<&st::RecordedTarget>,
+    parent_event: Option<usize>,
+    computes: &mut bool,
+    helpers: &mut std::collections::BTreeSet<Helper>,
+) -> Result<(), ExternEmissionRefusal> {
+    for (local_index, event) in events.iter().enumerate() {
+        let index = parent_event.unwrap_or(local_index);
+        match event {
+            ExternEvent::Compute(statement) => {
+                *computes = true;
+                let computation = computation_for(certificate, statement, index)?;
+                for step in &computation.steps {
+                    if let Some(helper) = step_helper(step, target) {
+                        helpers.insert(helper);
+                    }
+                }
+            }
+            ExternEvent::Branch(branch) => {
+                collect_compute_helpers(
+                    &branch.then_events,
+                    certificate,
+                    target,
+                    Some(index),
+                    computes,
+                    helpers,
+                )?;
+                collect_compute_helpers(
+                    &branch.else_events,
+                    certificate,
+                    target,
+                    Some(index),
+                    computes,
+                    helpers,
+                )?;
+            }
+            ExternEvent::Call(_)
+            | ExternEvent::Bind(_)
+            | ExternEvent::BindFloat(_)
+            | ExternEvent::Return => {}
+        }
+    }
+    Ok(())
+}
+
 /// The file-scope fragments a program with value statements needs (card
 /// `W48-QR-SCALAR-TYPES-R3`), empty for every program before the card: the
 /// headers, the recorded target's width assertions — also binding the ABI's
@@ -553,17 +640,14 @@ pub fn scalar_fragments(
     let target = certificate.target_assumption.as_ref();
     let mut helpers = std::collections::BTreeSet::new();
     let mut computes = false;
-    for (index, event) in program.events.iter().enumerate() {
-        if let ExternEvent::Compute(statement) = event {
-            computes = true;
-            let computation = computation_for(certificate, statement, index)?;
-            for step in &computation.steps {
-                if let Some(helper) = step_helper(step, target) {
-                    helpers.insert(helper);
-                }
-            }
-        }
-    }
+    collect_compute_helpers(
+        &program.events,
+        certificate,
+        target,
+        None,
+        &mut computes,
+        &mut helpers,
+    )?;
     let mut fragments = Vec::new();
     // Card `W48-QR-FLOATING-POINT`: a program holding a float value asserts
     // the IEEE environment when compiled, whether or not it computes.
@@ -642,6 +726,21 @@ pub fn uses_c_long(program: &ExternProgram) -> bool {
     })
 }
 
+fn events_use_floats(events: &[ExternEvent]) -> bool {
+    events.iter().any(|event| match event {
+        ExternEvent::BindFloat(_) => true,
+        ExternEvent::Call(call) => call
+            .arguments
+            .iter()
+            .any(|argument| matches!(argument, ExternArgument::Float { .. })),
+        ExternEvent::Compute(statement) => statement.operation.uses_floats(),
+        ExternEvent::Branch(branch) => {
+            events_use_floats(&branch.then_events) || events_use_floats(&branch.else_events)
+        }
+        ExternEvent::Bind(_) | ExternEvent::Return => false,
+    })
+}
+
 /// Whether a program holds a float value anywhere (card
 /// `W48-QR-FLOATING-POINT`): a callee's float parameter or result, a float
 /// literal argument or binding, or a value statement over or into a float.
@@ -654,15 +753,7 @@ pub fn uses_floats(program: &ExternProgram) -> bool {
                 .parameters
                 .iter()
                 .any(|parameter| matches!(parameter, CallParameter::Data(abi) if float(*abi)))
-    }) || program.events.iter().any(|event| match event {
-        ExternEvent::BindFloat(_) => true,
-        ExternEvent::Call(call) => call
-            .arguments
-            .iter()
-            .any(|argument| matches!(argument, ExternArgument::Float { .. })),
-        ExternEvent::Compute(statement) => statement.operation.uses_floats(),
-        ExternEvent::Bind(_) | ExternEvent::Return => false,
-    })
+    }) || events_use_floats(&program.events)
 }
 
 /// The C expression of one flattened step operand.
@@ -810,22 +901,34 @@ pub fn extern_prototypes(program: &ExternProgram) -> String {
 /// one way: there is no second lowering of an extern call site, so a composed
 /// module's call statements are byte-identical to the extern route's by
 /// construction rather than by comparison.
-pub fn emit_extern_statements(
+fn indent_lines(text: &str, spaces: usize) -> String {
+    if spaces == 0 || text.is_empty() {
+        return text.to_owned();
+    }
+    let pad = " ".repeat(spaces);
+    let mut out = String::with_capacity(text.len() + spaces * 4);
+    for line in text.split_inclusive('\n') {
+        if line == "\n" {
+            out.push('\n');
+        } else {
+            out.push_str(&pad);
+            out.push_str(line);
+        }
+    }
+    out
+}
+
+fn emit_events(
     program: &ExternProgram,
     certificate: &ExternCallCertificate,
-) -> Result<Vec<(usize, String)>, ExternEmissionRefusal> {
-    if certificate.entry != program.entry {
-        return Err(ExternEmissionRefusal::UncheckedProgram);
-    }
-    let mut parts: Vec<(usize, String)> = Vec::new();
-    // Every identity the emitted body may name is one an earlier adapter bound
-    // to a C variable. Anything else is refused rather than printed.
-    let mut bound = std::collections::BTreeSet::<ResourceId>::new();
-    // The same rule over the disjoint value namespace (card
-    // `PIPE-SCALAR-RESULT`): the backend declares a C variable per bound scalar
-    // and refuses to print a name it never declared.
-    let mut bound_values = std::collections::BTreeSet::<ValueId>::new();
-    for (index, event) in program.events.iter().enumerate() {
+    events: &[ExternEvent],
+    parent_event: Option<usize>,
+    bound: &mut std::collections::BTreeSet<ResourceId>,
+    bound_values: &mut std::collections::BTreeSet<ValueId>,
+    parts: &mut Vec<(usize, String)>,
+) -> Result<(), ExternEmissionRefusal> {
+    for (local_index, event) in events.iter().enumerate() {
+        let index = parent_event.unwrap_or(local_index);
         let mut source = String::new();
         match event {
             ExternEvent::Call(call) => {
@@ -864,10 +967,6 @@ pub fn emit_extern_statements(
                     (Some(adapter), true) => {
                         let binding = resource_name(adapter.resource);
                         if callee.out_parameter.is_some() {
-                            // The slot starts null, so a callee that does not
-                            // write it is observed as the null arm and caught
-                            // by the declared-outcome check below rather than
-                            // silently believed.
                             let _ = writeln!(source, "    uint8_t *{binding} = NULL;");
                             if callee.result_abi == AbiType::Unit {
                                 let _ = writeln!(source, "    {}({arguments});", callee.name);
@@ -882,8 +981,6 @@ pub fn emit_extern_statements(
                                 callee.name
                             );
                         }
-                        // The declared literal outcome control is checked
-                        // against the real result rather than assumed.
                         let _ = writeln!(
                             source,
                             "    if (({binding} != NULL) != {}) {{\n        \
@@ -903,11 +1000,6 @@ pub fn emit_extern_statements(
                             "    qcore_diagnostic_log(QCORE_LOG_DEBUG, QCORE_DIAG_EXTERN_OUTCOME, {}, UINT64_C(0), {binding} != NULL ? INT64_C(1) : INT64_C(0), {});",
                             adapter.resource, c_string(&observed)
                         );
-                        // The error arm renders this acquisition's cleanup edge:
-                        // the checked dispositions are emitted as real calls
-                        // inside the failure branch, so a leak checker sees the
-                        // releases the checker required rather than taking them
-                        // on trust.
                         let mut arm = String::new();
                         for release in &adapter.releases {
                             let released =
@@ -966,14 +1058,6 @@ pub fn emit_extern_statements(
                         bound.insert(adapter.resource);
                     }
                     (None, false) => match call.binding {
-                        // Card `PIPE-SCALAR-RESULT`. The result is declared at
-                        // its own ABI spelling and immediately discarded to
-                        // `void`, so the translation unit stays warning-clean
-                        // under `-Wall -Wextra -Werror` whether or not a later
-                        // call reads the value. The number is printed only
-                        // where a declared outcome makes it well-defined, and
-                        // only *after* the comparison below — see
-                        // `value_observation`.
                         Some(binding) => {
                             let value = binding.value;
                             let name = value_name(value);
@@ -984,28 +1068,10 @@ pub fn emit_extern_statements(
                                 callee.name
                             );
                             let _ = writeln!(source, "    (void) {name};");
-                            // Card `STD-IO-COMPOSE`. The emitted program does
-                            // not trust a declared outcome any more than it
-                            // trusts a declared `succeeds` arm: it compares the
-                            // real result and exits 70 rather than going on to
-                            // render a number the run did not produce.
-                            //
-                            // Card `EXTERN-SCALAR-OUTCOME` makes this
-                            // comparison load-bearing for the observation as
-                            // well as for the rendering, so the order of these
-                            // two writes is not incidental: the check is
-                            // emitted **before** the observation, and a
-                            // disagreeing run therefore exits without writing
-                            // the line at all.
                             let float = callee
                                 .result_abi
                                 .scalar()
                                 .filter(|ty| ty.is_float());
-                            // Card `W48-QR-FLOATING-POINT`: a float result is
-                            // compared with its declared outcome bit for bit
-                            // (so `-0.0` is not `0.0`, and no literal outcome
-                            // is a NaN), and is logged without a conversion
-                            // to an integer, which could be undefined.
                             let logged = if float.is_some() {
                                 "INT64_C(0)".to_owned()
                             } else {
@@ -1021,11 +1087,6 @@ pub fn emit_extern_statements(
                                     value, c_string(&format!("declared outcome violated: {}", callee.name))
                                 );
                             } else if let Some(outcome) = binding.outcome {
-                                // Card `W48-QR-SCALAR-TYPES-R3`: a number
-                                // outside `int32_t` — a declared outcome of a
-                                // wider type — is spelled as its type's own C
-                                // constant; every other number is written as
-                                // it always was.
                                 let spelled = if i32::try_from(outcome).is_ok() {
                                     outcome.to_string()
                                 } else {
@@ -1068,16 +1129,12 @@ pub fn emit_extern_statements(
                     _ => return Err(ExternEmissionRefusal::UnsupportedResult { event: index }),
                 }
             }
-            // Card `EXTERN-SCALAR-LITERAL`. Declared at the fixed `int32_t`
-            // spelling the value namespace's literals carry, and discarded to
-            // `void` for the same `-Werror` reason a bound call result is.
             ExternEvent::Bind(literal) => {
                 let name = value_name(literal.value);
                 let _ = writeln!(source, "    int32_t {name} = {};", st::c_i32_constant(literal.literal));
                 let _ = writeln!(source, "    (void) {name};");
                 bound_values.insert(literal.value);
             }
-            // Card `W48-QR-FLOATING-POINT`: a float literal binding, an `f64`.
             ExternEvent::BindFloat(binding) => {
                 let name = value_name(binding.value);
                 let _ = writeln!(
@@ -1088,8 +1145,6 @@ pub fn emit_extern_statements(
                 let _ = writeln!(source, "    (void) {name};");
                 bound_values.insert(binding.value);
             }
-            // Card `W48-QR-SCALAR-TYPES-R3`: a value statement, emitted from
-            // what the checker decided about it.
             ExternEvent::Compute(statement) => {
                 for operand in statement.operation.operands() {
                     if let ValueOperand::Value(value) = operand
@@ -1109,9 +1164,83 @@ pub fn emit_extern_statements(
                 ));
                 bound_values.insert(statement.value);
             }
+            // Card `W48-QR-EXTERN-VALUE-BRANCHES`: emit `if (v_cond) { ... } [else { ... }]`.
+            // Arm-local C declarations live inside their C block scope and never
+            // enter the outer `bound` / `bound_values` sets.
+            ExternEvent::Branch(branch) => {
+                if !bound_values.contains(&branch.condition) {
+                    return Err(ExternEmissionRefusal::UnboundValue {
+                        event: index,
+                        value: branch.condition,
+                    });
+                }
+                let cond_name = value_name(branch.condition);
+                let mut then_bound = bound.clone();
+                let mut then_values = bound_values.clone();
+                let mut then_parts = Vec::new();
+                emit_events(
+                    program,
+                    certificate,
+                    &branch.then_events,
+                    Some(index),
+                    &mut then_bound,
+                    &mut then_values,
+                    &mut then_parts,
+                )?;
+                let mut then_body = String::new();
+                for (_, stmt) in then_parts {
+                    then_body.push_str(&indent_lines(&stmt, 4));
+                }
+                if branch.else_events.is_empty() {
+                    let _ = writeln!(source, "    if ({cond_name}) {{\n{then_body}    }}");
+                } else {
+                    let mut else_bound = bound.clone();
+                    let mut else_values = bound_values.clone();
+                    let mut else_parts = Vec::new();
+                    emit_events(
+                        program,
+                        certificate,
+                        &branch.else_events,
+                        Some(index),
+                        &mut else_bound,
+                        &mut else_values,
+                        &mut else_parts,
+                    )?;
+                    let mut else_body = String::new();
+                    for (_, stmt) in else_parts {
+                        else_body.push_str(&indent_lines(&stmt, 4));
+                    }
+                    let _ = writeln!(
+                        source,
+                        "    if ({cond_name}) {{\n{then_body}    }} else {{\n{else_body}    }}"
+                    );
+                }
+            }
             ExternEvent::Return => source.push_str("    qcore_diagnostic_log(QCORE_LOG_DEBUG, QCORE_DIAG_RUN_OUTCOME, UINT64_C(0), UINT64_C(0), INT64_C(0), \"return\");\n"),
         }
         parts.push((index, source));
     }
+    Ok(())
+}
+
+pub fn emit_extern_statements(
+    program: &ExternProgram,
+    certificate: &ExternCallCertificate,
+) -> Result<Vec<(usize, String)>, ExternEmissionRefusal> {
+    if certificate.entry != program.entry {
+        return Err(ExternEmissionRefusal::UncheckedProgram);
+    }
+    let mut parts: Vec<(usize, String)> = Vec::new();
+    let mut bound = std::collections::BTreeSet::<ResourceId>::new();
+    let mut bound_values = std::collections::BTreeSet::<ValueId>::new();
+    emit_events(
+        program,
+        certificate,
+        &program.events,
+        None,
+        &mut bound,
+        &mut bound_values,
+        &mut parts,
+    )?;
     Ok(parts)
 }

@@ -96,9 +96,9 @@ use crate::lexer::{Span, Symbol, Token, TokenKind};
 use crate::whole_program::{CallSite, FunctionSemantics, FunctionSummary, ParameterOwnership};
 use qcore_core::cleanup_lowering::{SourceOp, SourceProgram as LoweringProgram};
 use qcore_core::extern_call::{
-    AbiType, CallParameter, ExternAdapter, ExternArgument, ExternCall, ExternCallee, ExternCustody,
-    ExternEvent, ExternProgram, FloatBinding, ScalarBinding, ScalarLiteral, ValueId, ValueOperand,
-    ValueOperation, ValueStatement, binds_scalar, derived_custody, derived_effects,
+    AbiType, CallParameter, ExternAdapter, ExternArgument, ExternBranch, ExternCall, ExternCallee,
+    ExternCustody, ExternEvent, ExternProgram, FloatBinding, ScalarBinding, ScalarLiteral, ValueId,
+    ValueOperand, ValueOperation, ValueStatement, binds_scalar, derived_custody, derived_effects,
 };
 use qcore_core::native_library::SourceLibraryBinding;
 use qcore_core::ownership::{Footprint, OwnershipOp, ResourceId};
@@ -967,404 +967,31 @@ pub fn lower_source_extern_skipping(
     };
     let mut events = Vec::new();
     let mut event_spans = Vec::new();
-    let mut calls = Vec::new();
-    let mut resources = Vec::new();
-    let mut ownership = Vec::new();
-    let mut error_operations = Vec::new();
-    let mut source_operations = Vec::new();
-    let mut extern_summaries = BTreeMap::new();
-    let mut live = 0_u64;
-    let mut peak = 0_u64;
-    let mut total = 0_u64;
+    let mut semantics_builder = SemanticsBuilder::default();
 
-    for statement in &body.statements {
-        let span = statement.span;
-        if skip.contains(&span) {
-            continue;
-        }
-        if !statement.value.nested_blocks().is_empty() {
-            lowering.diagnostics.push(refused_context(
-                span,
-                "extern calls are admitted in a flat sequential entry body only; nested blocks, task workers, `with lock` bodies and error regions keep their existing refusals",
-            ));
-            continue;
-        }
-        let tokens = match statement_tokens(parsed, span) {
-            Ok(tokens) => tokens,
-            Err(error) => {
-                lowering.diagnostics.push(error);
-                continue;
-            }
-        };
-        match &statement.value {
-            StatementKind::Return => {
-                if tokens.len() != 2 || word(tokens.first()) != Some("return") {
-                    lowering
-                        .diagnostics
-                        .push(unsupported(span, "a unit result requires a bare `return;`"));
-                    continue;
-                }
-                source_operations.push(SourceOp::Return(0));
-                events.push(ExternEvent::Return);
-                event_spans.push(span);
-            }
-            StatementKind::Let {
-                binding: Some(name),
-            } => {
-                let Some(parsed_call) = parse_adapter_statement(&tokens) else {
-                    // Card `PIPE-SCALAR-RESULT`: the same statement shape
-                    // without the adapter binds a non-acquiring call's scalar
-                    // result. It is tried second, so an adapter statement is
-                    // never reinterpreted as one, and it refuses for its own
-                    // reasons rather than falling back to the acquisition's.
-                    if let Some(plain) = parse_bound_call(&tokens) {
-                        let moved = lower_scalar_binding(
-                            &mut lowering,
-                            &plain,
-                            name,
-                            span,
-                            &declared_effects,
-                            &mut extern_summaries,
-                            &mut calls,
-                            &mut events,
-                            &mut event_spans,
-                        );
-                        // Exactly the discarding-call arm's departure delta;
-                        // see its comment for why a consumption, a store and a
-                        // release share it.
-                        for (moved_name, resource, _) in &moved {
-                            ownership.push(OwnershipOp::TransferOut(moved_name.clone()));
-                            error_operations.push(ErrorOp::Drop(*resource));
-                            source_operations.push(SourceOp::Drop(*resource));
-                            live = live.saturating_sub(1);
-                        }
-                        continue;
-                    }
-                    // Card `W48-QR-SCALAR-TYPES-R3`: a value statement — one
-                    // §G02t operation over bound values and literals. Tried
-                    // after both call shapes and before the literal binding,
-                    // which it cannot swallow: it needs an operator or `as`
-                    // after its first operand.
-                    match parse_value_statement(&tokens, &lowering.values) {
-                        Some(Ok(operation)) => {
-                            if lowering.refuse_cross_namespace_shadow(name, span, true) {
-                                continue;
-                            }
-                            let value = lowering.next_value;
-                            lowering.next_value += 1;
-                            lowering.values.insert(name.clone(), value);
-                            events.push(ExternEvent::Compute(ValueStatement { value, operation }));
-                            event_spans.push(span);
-                            continue;
-                        }
-                        Some(Err(message)) => {
-                            lowering.diagnostics.push(bridging(span, message));
-                            continue;
-                        }
-                        None => {}
-                    }
-                    // Card `W48-QR-FLOATING-POINT`: `let NAME = ["-"] FLOAT;`,
-                    // an `f64` literal binding, tried where the integer one is.
-                    if let Some(literal) = parse_float_binding(&tokens) {
-                        if lowering.refuse_cross_namespace_shadow(name, span, true) {
-                            continue;
-                        }
-                        let bits = match literal {
-                            Ok(bits) => bits,
-                            Err(message) => {
-                                lowering.diagnostics.push(bridging(span, message));
-                                continue;
-                            }
-                        };
-                        let value = lowering.next_value;
-                        lowering.next_value += 1;
-                        lowering.values.insert(name.clone(), value);
-                        lowering.value_outcomes.insert(value, bits);
-                        lowering.value_abi.insert(value, AbiType::F64);
-                        events.push(ExternEvent::BindFloat(FloatBinding { value, bits }));
-                        event_spans.push(span);
-                        continue;
-                    }
-                    // Card `EXTERN-SCALAR-LITERAL`. Tried last of the three, so
-                    // nothing naming a callee can reach it and no call shape
-                    // loses its own diagnostic to it. A literal binds a number
-                    // and calls nothing, so it emits no `SourceOp`, no
-                    // `OwnershipOp` and no `ErrorOp`: there is no obligation to
-                    // open.
-                    if let Some(literal) = parse_literal_binding(&tokens) {
-                        if lowering.refuse_cross_namespace_shadow(name, span, true) {
-                            continue;
-                        }
-                        let value = lowering.next_value;
-                        lowering.next_value += 1;
-                        lowering.values.insert(name.clone(), value);
-                        lowering.value_outcomes.insert(value, i128::from(literal));
-                        lowering.value_abi.insert(value, AbiType::I32);
-                        events.push(ExternEvent::Bind(ScalarLiteral { value, literal }));
-                        event_spans.push(span);
-                        continue;
-                    }
-                    lowering.diagnostics.push(adapter(
-                        span,
-                        "an extern `let` must read an acquisition, `let NAME = CALLEE(ARGS) succeeds BOOL else raise ERROR;`, a scalar-result binding, `let NAME = CALLEE(ARGS) [succeeds INTEGER];`, or a scalar literal, `let NAME = INTEGER;`",
-                    ));
-                    continue;
-                };
-                if lowering.refuse_cross_namespace_shadow(name, span, false) {
-                    continue;
-                }
-                let Some(callee) = lowering.callees.get(&parsed_call.callee).cloned() else {
-                    lowering.diagnostics.push(diagnostic(
-                        "Q023",
-                        SemanticPass::ExternCall,
-                        span,
-                        format!(
-                            "`{}` has no admitted declared contract in the selected extern contract environment",
-                            parsed_call.callee
-                        ),
-                    ));
-                    continue;
-                };
-                if !callee.acquires() {
-                    lowering.diagnostics.push(adapter(
-                        span,
-                        format!(
-                            "`{name}` establishes no fresh custody, so it takes no adapter and binds no resource; write `let NAME = {name}(ARGS);` to bind a scalar result, or `{name}(ARGS);` to discard it",
-                            name = callee.name
-                        ),
-                    ));
-                    continue;
-                }
-                if !lowering.errors.contains(&parsed_call.error) {
-                    lowering.diagnostics.push(adapter(
-                        span,
-                        format!(
-                            "the adapter raises undeclared error type `{}`",
-                            parsed_call.error
-                        ),
-                    ));
-                    continue;
-                }
-                // The error arm is resolved *before* the call's own arguments,
-                // against the bindings this body holds when the call is
-                // attempted: the arm is the path taken because the call failed,
-                // so it sees exactly what was live at the attempt.
-                let mut releases = Vec::new();
-                let mut arm_refused = false;
-                for (name, release_tokens) in &parsed_call.releases {
-                    let Some(released) = lowering.callees.get(name).cloned() else {
-                        lowering.diagnostics.push(diagnostic(
-                            "Q023",
-                            SemanticPass::ExternCall,
-                            span,
-                            format!(
-                                "the error-arm disposition calls `{name}`, which has no admitted declared contract in the selected extern contract environment"
-                            ),
-                        ));
-                        arm_refused = true;
-                        continue;
-                    };
-                    if lowering.globals.get(&released.name).is_none() {
-                        lowering.diagnostics.push(diagnostic(
-                            "Q027",
-                            SemanticPass::ExternCall,
-                            span,
-                            format!(
-                                "`{}` has a selected contract but no `extern fn` declaration in this module",
-                                released.name
-                            ),
-                        ));
-                        arm_refused = true;
-                        continue;
-                    }
-                    // The arm's calls are calls this module makes, so the
-                    // entry's declared row must admit them; an error path is
-                    // not an exemption from the effect discipline.
-                    if !derived_effects(&released).is_subset_of(&declared_effects) {
-                        lowering.diagnostics.push(adapter(
-                            span,
-                            format!(
-                                "the error-arm disposition calls `{}`, whose derived effect row the entry's declared row does not admit",
-                                released.name
-                            ),
-                        ));
-                        arm_refused = true;
-                        continue;
-                    }
-                    let Some((release_arguments, ..)) =
-                        lowering.arguments(release_tokens, span, &released, false)
-                    else {
-                        arm_refused = true;
-                        continue;
-                    };
-                    releases.push(qcore_core::extern_call::ExternRelease {
-                        callee: released.name.clone(),
-                        arguments: release_arguments,
-                    });
-                }
-                if arm_refused {
-                    continue;
-                }
-                let Some((arguments, argument_resources, moved)) =
-                    lowering.arguments(&parsed_call.arguments, span, &callee, true)
-                else {
-                    continue;
-                };
-                // An acquiring call may also carry departing custody. Those
-                // departures are recorded before the acquisition, in the order
-                // the ledger sees them; the core checker still refuses the
-                // adapter's error arm while anything remains live.
-                //
-                // A reallocation subject is the exception, and it is recorded
-                // *after* the acquisition on purpose. `cleanup_lowering` gives a
-                // failed acquisition the cleanup edge over everything live at
-                // that point, and contract spec §C04.3 says the subject is
-                // exactly that: preserved on the null arm, replaced on the
-                // success arm. Dropping it before the acquire would tell the
-                // sequential passes it was gone on a path where it is not.
-                for (name, resource, declared) in &moved {
-                    if matches!(declared, CallParameter::ReallocSubject) {
-                        continue;
-                    }
-                    ownership.push(OwnershipOp::TransferOut(name.clone()));
-                    error_operations.push(ErrorOp::Drop(*resource));
-                    source_operations.push(SourceOp::Drop(*resource));
-                    live = live.saturating_sub(1);
-                }
-                let resource = lowering.next_resource;
-                lowering.next_resource += 1;
-                lowering.bindings.insert(name.clone(), resource);
-                lowering.ever_bound.insert(name.clone(), resource);
-                resources.push(resource);
-                record_call(
-                    &mut extern_summaries,
-                    lowering.globals,
-                    &callee,
-                    &mut calls,
-                    span,
-                    argument_resources,
-                    Some(resource),
-                    &mut lowering.diagnostics,
-                );
-                ownership.push(OwnershipOp::Acquire {
-                    id: resource,
-                    owner: name.clone(),
-                    resource_type: "Resource".into(),
-                    footprint: Footprint::single("resources", 1),
-                });
-                error_operations.push(ErrorOp::Acquire(resource));
-                source_operations.push(SourceOp::Acquire {
-                    resource,
-                    succeeds: parsed_call.succeeds,
-                    error: parsed_call.error.clone(),
-                });
-                live += 1;
-                peak = peak.max(live);
-                total += 1;
-                // The replacement happens exactly once and only on the success
-                // path, which is precisely where a `SourceOp::Drop` placed after
-                // a `SourceOp::Acquire` sits: a failed acquisition diverts to
-                // the cleanup edge before reaching it. The declared peak is an
-                // upper bound, so counting the replaced and the established
-                // identity as briefly coexisting is conservative.
-                for (name, subject, declared) in &moved {
-                    if matches!(declared, CallParameter::ReallocSubject) {
-                        ownership.push(OwnershipOp::TransferOut(name.clone()));
-                        error_operations.push(ErrorOp::Drop(*subject));
-                        source_operations.push(SourceOp::Drop(*subject));
-                        live = live.saturating_sub(1);
-                    }
-                }
-                events.push(ExternEvent::Call(ExternCall {
-                    callee: callee.name.clone(),
-                    arguments,
-                    adapter: Some(ExternAdapter {
-                        resource,
-                        succeeds: parsed_call.succeeds,
-                        releases,
-                        error: parsed_call.error,
-                    }),
-                    binding: None,
-                }));
-                event_spans.push(span);
-            }
-            StatementKind::Expression => {
-                let Some(parsed_call) = parse_plain_call(&tokens) else {
-                    lowering.diagnostics.push(unsupported(
-                        span,
-                        "the extern-call profile admits `CALLEE(ARGS);`, an acquisition `let` and a bare `return;`",
-                    ));
-                    continue;
-                };
-                let Some(callee) = lowering.callees.get(&parsed_call.callee).cloned() else {
-                    lowering.diagnostics.push(diagnostic(
-                        "Q023",
-                        SemanticPass::ExternCall,
-                        span,
-                        format!(
-                            "`{}` has no admitted declared contract in the selected extern contract environment",
-                            parsed_call.callee
-                        ),
-                    ));
-                    continue;
-                };
-                if callee.acquires() {
-                    lowering.diagnostics.push(adapter(
-                        span,
-                        format!(
-                            "`{}` establishes fresh custody; its failure arm must be branched with `let NAME = … succeeds BOOL else raise ERROR;`",
-                            callee.name
-                        ),
-                    ));
-                    continue;
-                }
-                let Some((arguments, argument_resources, moved)) =
-                    lowering.arguments(&parsed_call.arguments, span, &callee, true)
-                else {
-                    continue;
-                };
-                // Consumption discharges the caller's obligation, which is
-                // exactly what `resource_consumed` declares. It is not a claim
-                // that the callee destroys the resource (contract spec §C04.2).
-                // A stored argument has the same caller-side delta; where its
-                // custody went is declared, recorded and premised, not checked.
-                // A `resource_released` argument has the same delta again, and
-                // is the one of the three that does claim destruction — which is
-                // why it is premised separately rather than folded in here. A
-                // reallocation subject cannot occur on this statement form: its
-                // callee acquires, so it is refused above without an adapter.
-                for (name, resource, _) in &moved {
-                    ownership.push(OwnershipOp::TransferOut(name.clone()));
-                    error_operations.push(ErrorOp::Drop(*resource));
-                    source_operations.push(SourceOp::Drop(*resource));
-                    live = live.saturating_sub(1);
-                }
-                record_call(
-                    &mut extern_summaries,
-                    lowering.globals,
-                    &callee,
-                    &mut calls,
-                    span,
-                    argument_resources,
-                    None,
-                    &mut lowering.diagnostics,
-                );
-                events.push(ExternEvent::Call(ExternCall {
-                    callee: callee.name.clone(),
-                    arguments,
-                    adapter: None,
-                    binding: None,
-                }));
-                event_spans.push(span);
-            }
-            _ => {
-                lowering.diagnostics.push(unsupported(
-                    span,
-                    "statement is not in the extern-call executable subset",
-                ));
-            }
-        }
-    }
+    lower_block(
+        parsed,
+        &body.statements,
+        skip,
+        &declared_effects,
+        &mut lowering,
+        &mut semantics_builder,
+        true,
+        false,
+        &mut events,
+        &mut event_spans,
+    );
+    let SemanticsBuilder {
+        calls,
+        resources,
+        ownership,
+        error_operations,
+        source_operations,
+        extern_summaries,
+        peak,
+        total,
+        ..
+    } = semantics_builder;
     diagnostics.extend(lowering.diagnostics);
     if !diagnostics.is_empty() {
         return Err(diagnostics);
@@ -1478,6 +1105,570 @@ pub fn lower_source_extern_skipping(
     })
 }
 
+/// Sequential pass accumulators built during [`lower_block`] (card
+/// `W48-QR-EXTERN-VALUE-BRANCHES`).
+#[derive(Default)]
+struct SemanticsBuilder {
+    calls: Vec<CallSite>,
+    resources: Vec<ResourceId>,
+    ownership: Vec<OwnershipOp>,
+    error_operations: Vec<ErrorOp>,
+    source_operations: Vec<SourceOp>,
+    extern_summaries: BTreeMap<SymbolId, FunctionSummary>,
+    live: u64,
+    peak: u64,
+    total: u64,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn lower_if_chain(
+    parsed: &SourceProgram,
+    conditions: &[Span],
+    branches: &[SourceBlock],
+    idx: usize,
+    span: Span,
+    declared_effects: &EffectRow,
+    lowering: &mut Lowering<'_>,
+    semantics: &mut SemanticsBuilder,
+    record_semantics: bool,
+) -> Option<ExternBranch> {
+    let cond_span = *conditions.get(idx)?;
+    let cond_tokens: Vec<&Token> = parsed
+        .tokens_near(cond_span)
+        .iter()
+        .filter(|token| cond_span.start <= token.span.start && token.span.end <= cond_span.end)
+        .collect();
+    let cond_name = match cond_tokens.as_slice() {
+        [token] => match word(Some(*token)) {
+            Some(name) if name != "true" && name != "false" => name,
+            _ => {
+                lowering.diagnostics.push(bridging(
+                    cond_span,
+                    "an extern `if` condition must be a bound `bool` scalar name; literal or expression conditions and other nested blocks are refused",
+                ));
+                return None;
+            }
+        },
+        _ => {
+            lowering.diagnostics.push(bridging(
+                cond_span,
+                "an extern `if` condition must be a bound `bool` scalar name; literal or expression conditions and other nested blocks are refused",
+            ));
+            return None;
+        }
+    };
+    let Some(condition) = lowering.values.get(cond_name).copied() else {
+        let message = if lowering.bindings.contains_key(cond_name) {
+            format!("`{cond_name}` is a resource binding, not a bound `bool` scalar value")
+        } else {
+            format!("`{cond_name}` is not a bound scalar value in this body")
+        };
+        lowering.diagnostics.push(bridging(cond_span, message));
+        return None;
+    };
+
+    let pre_bindings = lowering.bindings.clone();
+    let pre_values = lowering.values.clone();
+    let pre_live = semantics.live;
+    let pre_total = semantics.total;
+
+    let mut then_events = Vec::new();
+    let mut then_spans = Vec::new();
+    if let Some(then_block) = branches.get(idx) {
+        lower_block(
+            parsed,
+            &then_block.statements,
+            &[],
+            declared_effects,
+            lowering,
+            semantics,
+            record_semantics,
+            true,
+            &mut then_events,
+            &mut then_spans,
+        );
+    }
+    let then_bindings = lowering.bindings.clone();
+    let then_live = semantics.live;
+    let then_peak = semantics.peak;
+    let then_total = semantics.total;
+
+    lowering.bindings = pre_bindings;
+    lowering.values = pre_values.clone();
+    semantics.live = pre_live;
+    semantics.total = pre_total;
+
+    let mut else_events = Vec::new();
+    let mut else_spans = Vec::new();
+    if idx + 1 < conditions.len() {
+        if let Some(nested) = lower_if_chain(
+            parsed,
+            conditions,
+            branches,
+            idx + 1,
+            span,
+            declared_effects,
+            lowering,
+            semantics,
+            false,
+        ) {
+            else_events.push(ExternEvent::Branch(nested));
+        }
+    } else if let Some(else_block) = branches.get(idx + 1) {
+        lower_block(
+            parsed,
+            &else_block.statements,
+            &[],
+            declared_effects,
+            lowering,
+            semantics,
+            false,
+            true,
+            &mut else_events,
+            &mut else_spans,
+        );
+    }
+    let else_bindings = lowering.bindings.clone();
+    let else_peak = semantics.peak;
+    let else_total = semantics.total;
+
+    // Arm-scoped values do not escape past the `if`. Keep only bindings live
+    // with the same identity on both arms (equal to `then_bindings` when arms
+    // agree; any mismatch is reported by `check_extern_program` as Q025).
+    lowering.values = pre_values;
+    lowering.bindings = then_bindings
+        .into_iter()
+        .filter(|(name, id)| else_bindings.get(name) == Some(id))
+        .collect();
+    semantics.peak = then_peak.max(else_peak);
+    semantics.total = pre_total + (then_total - pre_total).max(else_total - pre_total);
+    semantics.live = then_live;
+
+    Some(ExternBranch {
+        condition,
+        then_events,
+        else_events,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn lower_block(
+    parsed: &SourceProgram,
+    statements: &[Located<StatementKind>],
+    skip: &[Span],
+    declared_effects: &EffectRow,
+    lowering: &mut Lowering<'_>,
+    semantics: &mut SemanticsBuilder,
+    record_semantics: bool,
+    in_branch: bool,
+    events: &mut Vec<ExternEvent>,
+    event_spans: &mut Vec<Span>,
+) {
+    for statement in statements {
+        let span = statement.span;
+        if skip.contains(&span) {
+            continue;
+        }
+        if let StatementKind::If {
+            conditions,
+            branches,
+        } = &statement.value
+        {
+            if let Some(branch) = lower_if_chain(
+                parsed,
+                conditions,
+                branches,
+                0,
+                span,
+                declared_effects,
+                lowering,
+                semantics,
+                record_semantics,
+            ) {
+                events.push(ExternEvent::Branch(branch));
+                event_spans.push(span);
+            }
+            continue;
+        }
+        if !statement.value.nested_blocks().is_empty() {
+            lowering.diagnostics.push(refused_context(
+                span,
+                "extern calls are admitted in a flat sequential entry body only; nested blocks, task workers, `with lock` bodies and error regions keep their existing refusals",
+            ));
+            continue;
+        }
+        let tokens = match statement_tokens(parsed, span) {
+            Ok(tokens) => tokens,
+            Err(error) => {
+                lowering.diagnostics.push(error);
+                continue;
+            }
+        };
+        match &statement.value {
+            StatementKind::Return => {
+                if in_branch {
+                    lowering.diagnostics.push(refused_context(
+                        span,
+                        "`return;` is not admitted inside an extern `if` arm; place `return;` after the branch",
+                    ));
+                    continue;
+                }
+                if tokens.len() != 2 || word(tokens.first()) != Some("return") {
+                    lowering
+                        .diagnostics
+                        .push(unsupported(span, "a unit result requires a bare `return;`"));
+                    continue;
+                }
+                if record_semantics {
+                    semantics.source_operations.push(SourceOp::Return(0));
+                }
+                events.push(ExternEvent::Return);
+                event_spans.push(span);
+            }
+            StatementKind::Let {
+                binding: Some(name),
+            } => {
+                let Some(parsed_call) = parse_adapter_statement(&tokens) else {
+                    if let Some(plain) = parse_bound_call(&tokens) {
+                        let moved = lower_scalar_binding(
+                            lowering,
+                            &plain,
+                            name,
+                            span,
+                            declared_effects,
+                            &mut semantics.extern_summaries,
+                            &mut semantics.calls,
+                            record_semantics,
+                            events,
+                            event_spans,
+                        );
+                        for (moved_name, resource, _) in &moved {
+                            if record_semantics {
+                                semantics
+                                    .ownership
+                                    .push(OwnershipOp::TransferOut(moved_name.clone()));
+                                semantics.error_operations.push(ErrorOp::Drop(*resource));
+                                semantics.source_operations.push(SourceOp::Drop(*resource));
+                            }
+                            semantics.live = semantics.live.saturating_sub(1);
+                        }
+                        continue;
+                    }
+                    match parse_value_statement(&tokens, &lowering.values) {
+                        Some(Ok(operation)) => {
+                            if lowering.refuse_cross_namespace_shadow(name, span, true) {
+                                continue;
+                            }
+                            let value = lowering.next_value;
+                            lowering.next_value += 1;
+                            lowering.values.insert(name.clone(), value);
+                            events.push(ExternEvent::Compute(ValueStatement { value, operation }));
+                            event_spans.push(span);
+                            continue;
+                        }
+                        Some(Err(message)) => {
+                            lowering.diagnostics.push(bridging(span, message));
+                            continue;
+                        }
+                        None => {}
+                    }
+                    if let Some(literal) = parse_float_binding(&tokens) {
+                        if lowering.refuse_cross_namespace_shadow(name, span, true) {
+                            continue;
+                        }
+                        let bits = match literal {
+                            Ok(bits) => bits,
+                            Err(message) => {
+                                lowering.diagnostics.push(bridging(span, message));
+                                continue;
+                            }
+                        };
+                        let value = lowering.next_value;
+                        lowering.next_value += 1;
+                        lowering.values.insert(name.clone(), value);
+                        lowering.value_outcomes.insert(value, bits);
+                        lowering.value_abi.insert(value, AbiType::F64);
+                        events.push(ExternEvent::BindFloat(FloatBinding { value, bits }));
+                        event_spans.push(span);
+                        continue;
+                    }
+                    if let Some(literal) = parse_literal_binding(&tokens) {
+                        if lowering.refuse_cross_namespace_shadow(name, span, true) {
+                            continue;
+                        }
+                        let value = lowering.next_value;
+                        lowering.next_value += 1;
+                        lowering.values.insert(name.clone(), value);
+                        lowering.value_outcomes.insert(value, i128::from(literal));
+                        lowering.value_abi.insert(value, AbiType::I32);
+                        events.push(ExternEvent::Bind(ScalarLiteral { value, literal }));
+                        event_spans.push(span);
+                        continue;
+                    }
+                    lowering.diagnostics.push(adapter(
+                        span,
+                        "an extern `let` must read an acquisition, `let NAME = CALLEE(ARGS) succeeds BOOL else raise ERROR;`, a scalar-result binding, `let NAME = CALLEE(ARGS) [succeeds INTEGER];`, or a scalar literal, `let NAME = INTEGER;`",
+                    ));
+                    continue;
+                };
+                if lowering.refuse_cross_namespace_shadow(name, span, false) {
+                    continue;
+                }
+                let Some(callee) = lowering.callees.get(&parsed_call.callee).cloned() else {
+                    lowering.diagnostics.push(diagnostic(
+                        "Q023",
+                        SemanticPass::ExternCall,
+                        span,
+                        format!(
+                            "`{}` has no admitted declared contract in the selected extern contract environment",
+                            parsed_call.callee
+                        ),
+                    ));
+                    continue;
+                };
+                if !callee.acquires() {
+                    lowering.diagnostics.push(adapter(
+                        span,
+                        format!(
+                            "`{name}` establishes no fresh custody, so it takes no adapter and binds no resource; write `let NAME = {name}(ARGS);` to bind a scalar result, or `{name}(ARGS);` to discard it",
+                            name = callee.name
+                        ),
+                    ));
+                    continue;
+                }
+                if !record_semantics && !derived_effects(&callee).is_subset_of(declared_effects) {
+                    lowering.diagnostics.push(adapter(
+                        span,
+                        format!(
+                            "`{}` derives an effect row the entry's declared row does not admit",
+                            callee.name
+                        ),
+                    ));
+                    continue;
+                }
+                if !lowering.errors.contains(&parsed_call.error) {
+                    lowering.diagnostics.push(adapter(
+                        span,
+                        format!(
+                            "the adapter raises undeclared error type `{}`",
+                            parsed_call.error
+                        ),
+                    ));
+                    continue;
+                }
+                let mut releases = Vec::new();
+                let mut arm_refused = false;
+                for (name, release_tokens) in &parsed_call.releases {
+                    let Some(released) = lowering.callees.get(name).cloned() else {
+                        lowering.diagnostics.push(diagnostic(
+                            "Q023",
+                            SemanticPass::ExternCall,
+                            span,
+                            format!(
+                                "the error-arm disposition calls `{name}`, which has no admitted declared contract in the selected extern contract environment"
+                            ),
+                        ));
+                        arm_refused = true;
+                        continue;
+                    };
+                    if lowering.globals.get(&released.name).is_none() {
+                        lowering.diagnostics.push(diagnostic(
+                            "Q027",
+                            SemanticPass::ExternCall,
+                            span,
+                            format!(
+                                "`{}` has a selected contract but no `extern fn` declaration in this module",
+                                released.name
+                            ),
+                        ));
+                        arm_refused = true;
+                        continue;
+                    }
+                    if !derived_effects(&released).is_subset_of(declared_effects) {
+                        lowering.diagnostics.push(adapter(
+                            span,
+                            format!(
+                                "the error-arm disposition calls `{}`, whose derived effect row the entry's declared row does not admit",
+                                released.name
+                            ),
+                        ));
+                        arm_refused = true;
+                        continue;
+                    }
+                    let Some((release_arguments, ..)) =
+                        lowering.arguments(release_tokens, span, &released, false)
+                    else {
+                        arm_refused = true;
+                        continue;
+                    };
+                    releases.push(qcore_core::extern_call::ExternRelease {
+                        callee: released.name.clone(),
+                        arguments: release_arguments,
+                    });
+                }
+                if arm_refused {
+                    continue;
+                }
+                let Some((arguments, argument_resources, moved)) =
+                    lowering.arguments(&parsed_call.arguments, span, &callee, true)
+                else {
+                    continue;
+                };
+                for (name, resource, declared) in &moved {
+                    if matches!(declared, CallParameter::ReallocSubject) {
+                        continue;
+                    }
+                    if record_semantics {
+                        semantics
+                            .ownership
+                            .push(OwnershipOp::TransferOut(name.clone()));
+                        semantics.error_operations.push(ErrorOp::Drop(*resource));
+                        semantics.source_operations.push(SourceOp::Drop(*resource));
+                    }
+                    semantics.live = semantics.live.saturating_sub(1);
+                }
+                let resource = lowering.next_resource;
+                lowering.next_resource += 1;
+                lowering.bindings.insert(name.clone(), resource);
+                lowering.ever_bound.insert(name.clone(), resource);
+                record_call(
+                    &mut semantics.extern_summaries,
+                    lowering.globals,
+                    &callee,
+                    &mut semantics.calls,
+                    record_semantics,
+                    span,
+                    argument_resources,
+                    Some(resource),
+                    &mut lowering.diagnostics,
+                );
+                if record_semantics {
+                    semantics.resources.push(resource);
+                    semantics.ownership.push(OwnershipOp::Acquire {
+                        id: resource,
+                        owner: name.clone(),
+                        resource_type: "Resource".into(),
+                        footprint: Footprint::single("resources", 1),
+                    });
+                    semantics.error_operations.push(ErrorOp::Acquire(resource));
+                    semantics.source_operations.push(SourceOp::Acquire {
+                        resource,
+                        succeeds: parsed_call.succeeds,
+                        error: parsed_call.error.clone(),
+                    });
+                }
+                semantics.live += 1;
+                semantics.peak = semantics.peak.max(semantics.live);
+                semantics.total += 1;
+                for (name, subject, declared) in &moved {
+                    if matches!(declared, CallParameter::ReallocSubject) {
+                        if record_semantics {
+                            semantics
+                                .ownership
+                                .push(OwnershipOp::TransferOut(name.clone()));
+                            semantics.error_operations.push(ErrorOp::Drop(*subject));
+                            semantics.source_operations.push(SourceOp::Drop(*subject));
+                        }
+                        semantics.live = semantics.live.saturating_sub(1);
+                    }
+                }
+                events.push(ExternEvent::Call(ExternCall {
+                    callee: callee.name.clone(),
+                    arguments,
+                    adapter: Some(ExternAdapter {
+                        resource,
+                        succeeds: parsed_call.succeeds,
+                        releases,
+                        error: parsed_call.error,
+                    }),
+                    binding: None,
+                }));
+                event_spans.push(span);
+            }
+            StatementKind::Expression => {
+                let Some(parsed_call) = parse_plain_call(&tokens) else {
+                    lowering.diagnostics.push(unsupported(
+                        span,
+                        "the extern-call profile admits `CALLEE(ARGS);`, an acquisition `let` and a bare `return;`",
+                    ));
+                    continue;
+                };
+                let Some(callee) = lowering.callees.get(&parsed_call.callee).cloned() else {
+                    lowering.diagnostics.push(diagnostic(
+                        "Q023",
+                        SemanticPass::ExternCall,
+                        span,
+                        format!(
+                            "`{}` has no admitted declared contract in the selected extern contract environment",
+                            parsed_call.callee
+                        ),
+                    ));
+                    continue;
+                };
+                if callee.acquires() {
+                    lowering.diagnostics.push(adapter(
+                        span,
+                        format!(
+                            "`{}` establishes fresh custody; its failure arm must be branched with `let NAME = … succeeds BOOL else raise ERROR;`",
+                            callee.name
+                        ),
+                    ));
+                    continue;
+                }
+                if !record_semantics && !derived_effects(&callee).is_subset_of(declared_effects) {
+                    lowering.diagnostics.push(adapter(
+                        span,
+                        format!(
+                            "`{}` derives an effect row the entry's declared row does not admit",
+                            callee.name
+                        ),
+                    ));
+                    continue;
+                }
+                let Some((arguments, argument_resources, moved)) =
+                    lowering.arguments(&parsed_call.arguments, span, &callee, true)
+                else {
+                    continue;
+                };
+                for (name, resource, _) in &moved {
+                    if record_semantics {
+                        semantics
+                            .ownership
+                            .push(OwnershipOp::TransferOut(name.clone()));
+                        semantics.error_operations.push(ErrorOp::Drop(*resource));
+                        semantics.source_operations.push(SourceOp::Drop(*resource));
+                    }
+                    semantics.live = semantics.live.saturating_sub(1);
+                }
+                record_call(
+                    &mut semantics.extern_summaries,
+                    lowering.globals,
+                    &callee,
+                    &mut semantics.calls,
+                    record_semantics,
+                    span,
+                    argument_resources,
+                    None,
+                    &mut lowering.diagnostics,
+                );
+                events.push(ExternEvent::Call(ExternCall {
+                    callee: callee.name.clone(),
+                    arguments,
+                    adapter: None,
+                    binding: None,
+                }));
+                event_spans.push(span);
+            }
+            _ => {
+                lowering.diagnostics.push(unsupported(
+                    span,
+                    "statement is not in the extern-call executable subset",
+                ));
+            }
+        }
+    }
+}
+
 /// Lower one `let NAME = CALLEE(ARGS);` scalar-result binding (card
 /// `PIPE-SCALAR-RESULT`).
 ///
@@ -1504,6 +1695,7 @@ fn lower_scalar_binding(
     declared_effects: &EffectRow,
     extern_summaries: &mut BTreeMap<SymbolId, FunctionSummary>,
     calls: &mut Vec<CallSite>,
+    record_semantics: bool,
     events: &mut Vec<ExternEvent>,
     event_spans: &mut Vec<Span>,
 ) -> Vec<(String, ResourceId, CallParameter)> {
@@ -1616,6 +1808,7 @@ fn lower_scalar_binding(
         lowering.globals,
         &callee,
         calls,
+        record_semantics,
         span,
         argument_resources,
         None,
@@ -1637,6 +1830,7 @@ fn record_call(
     globals: &BTreeMap<String, SymbolId>,
     callee: &ExternCallee,
     calls: &mut Vec<CallSite>,
+    record_semantics: bool,
     span: Span,
     arguments: Vec<ResourceId>,
     result: Option<ResourceId>,
@@ -1657,16 +1851,15 @@ fn record_call(
     extern_summaries
         .entry(symbol)
         .or_insert_with(|| extern_summary(callee));
-    calls.push(CallSite {
-        callee: symbol,
-        arguments,
-        result,
-        span,
-        // `source.extern-call.v1` admits a flat sequential entry body only, so
-        // no extern call sits inside a branch arm; its own nested-block refusal
-        // is what makes this constant rather than computed (card `IF-ARMS`).
-        conditional: false,
-    });
+    if record_semantics {
+        calls.push(CallSite {
+            callee: symbol,
+            arguments,
+            result,
+            span,
+            conditional: false,
+        });
+    }
 }
 
 /// The interprocedural summary of an admitted extern callee, derived from the

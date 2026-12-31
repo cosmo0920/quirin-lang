@@ -1487,6 +1487,20 @@ pub struct ValueStatement {
     pub operation: ValueOperation,
 }
 
+/// A conditional branch on a bound `bool` scalar value (card
+/// `W48-QR-EXTERN-VALUE-BRANCHES`).
+///
+/// Both arms are checked against the same pre-branch custody ledger and scalar
+/// value scope, and both MUST agree on the ending custody ledger (identical
+/// live resource identities). Bindings introduced inside either arm are
+/// arm-scoped and do not escape past the branch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExternBranch {
+    pub condition: ValueId,
+    pub then_events: Vec<ExternEvent>,
+    pub else_events: Vec<ExternEvent>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExternEvent {
     Call(ExternCall),
@@ -1498,6 +1512,9 @@ pub enum ExternEvent {
     /// A value statement — see [`ValueStatement`] (card
     /// `W48-QR-SCALAR-TYPES-R3`).
     Compute(ValueStatement),
+    /// `if (COND) { ... } [else { ... }]` — see [`ExternBranch`] (card
+    /// `W48-QR-EXTERN-VALUE-BRANCHES`).
+    Branch(ExternBranch),
     Return,
 }
 
@@ -1661,6 +1678,28 @@ pub enum ExternDiagnostic {
     /// Q024: the §G02t typing of the value namespace refuses (card
     /// `W48-QR-SCALAR-TYPES-R3`) — see [`ValueRefusal`].
     Value { event: usize, refusal: ValueRefusal },
+    /// Q024: an extern `if` condition names a scalar value that was never bound
+    /// in scope (card `W48-QR-EXTERN-VALUE-BRANCHES`).
+    BranchConditionNotBound { event: usize, value: ValueId },
+    /// Q024: an extern `if` condition is a bound scalar of a non-`bool` type
+    /// (card `W48-QR-EXTERN-VALUE-BRANCHES`).
+    BranchConditionNotBool {
+        event: usize,
+        value: ValueId,
+        actual: ScalarType,
+    },
+    /// Q025: the two arms of an extern `if` disagree on their ending custody
+    /// ledger — one arm leaks an allocation or fails to release a live resource
+    /// the other arm released (card `W48-QR-EXTERN-VALUE-BRANCHES`).
+    BranchCustodyMismatch {
+        event: usize,
+        then_live: Vec<ResourceId>,
+        else_live: Vec<ResourceId>,
+    },
+    /// Q025: a call inside a branch arm uses or departs a resource identity
+    /// that is not live at that point on that arm (card
+    /// `W48-QR-EXTERN-VALUE-BRANCHES`).
+    BranchResourceNotLive { event: usize, resource: ResourceId },
 }
 
 impl ExternDiagnostic {
@@ -1677,7 +1716,9 @@ impl ExternDiagnostic {
             | Self::ResultNotScalar { .. }
             | Self::DuplicateValueBinding { .. }
             | Self::ValueNotBound { .. }
-            | Self::Value { .. } => "Q024",
+            | Self::Value { .. }
+            | Self::BranchConditionNotBound { .. }
+            | Self::BranchConditionNotBool { .. } => "Q024",
             Self::ResultBindingOnAcquisition { .. } => "Q025",
             Self::AdapterMissing { .. }
             | Self::AdapterUnexpected { .. }
@@ -1688,7 +1729,9 @@ impl ExternDiagnostic {
             | Self::ReleaseStores { .. }
             | Self::ReleaseNotSingular { .. }
             | Self::ReleaseNotLive { .. }
-            | Self::ReleaseOrder { .. } => "Q025",
+            | Self::ReleaseOrder { .. }
+            | Self::BranchCustodyMismatch { .. }
+            | Self::BranchResourceNotLive { .. } => "Q025",
         }
     }
 
@@ -1718,7 +1761,11 @@ impl ExternDiagnostic {
             | Self::ResultBindingOnAcquisition { event, .. }
             | Self::DuplicateValueBinding { event, .. }
             | Self::ValueNotBound { event, .. }
-            | Self::Value { event, .. } => *event,
+            | Self::Value { event, .. }
+            | Self::BranchConditionNotBound { event, .. }
+            | Self::BranchConditionNotBool { event, .. }
+            | Self::BranchCustodyMismatch { event, .. }
+            | Self::BranchResourceNotLive { event, .. } => *event,
         }
     }
 }
@@ -1829,6 +1876,26 @@ impl fmt::Display for ExternDiagnostic {
                 "argument {parameter} reads scalar value {value}, which no earlier call in this trace bound"
             ),
             Self::Value { refusal, .. } => refusal.fmt(f),
+            Self::BranchConditionNotBound { value, .. } => write!(
+                f,
+                "branch condition reads scalar value {value}, which is not bound in scope"
+            ),
+            Self::BranchConditionNotBool { value, actual, .. } => write!(
+                f,
+                "branch condition reads scalar value {value} of type `{actual}`; an extern `if` requires a `bool` condition"
+            ),
+            Self::BranchCustodyMismatch {
+                then_live,
+                else_live,
+                ..
+            } => write!(
+                f,
+                "branch arms disagree on ending custody state: `then` leaves {then_live:?} live while `else` leaves {else_live:?} live; both arms must end with identical live custody"
+            ),
+            Self::BranchResourceNotLive { resource, .. } => write!(
+                f,
+                "branch arm uses resource {resource}, which is not live at that point on this arm"
+            ),
         }
     }
 }
@@ -2421,48 +2488,54 @@ fn check_error_arm(
     released
 }
 
-/// Check one lowered module's call sites. Returns a certificate or every
-/// refusal found, so a caller reports the whole cascade rather than the first.
-pub fn check_extern_program(
+/// Mutable checker state threaded through [`check_events`] (including branch
+/// arms, card `W48-QR-EXTERN-VALUE-BRANCHES`).
+struct CheckState {
+    diagnostics: Vec<ExternDiagnostic>,
+    calls: Vec<(String, Vec<ExternCustody>)>,
+    acquisitions: Vec<ResourceId>,
+    out_acquisitions: Vec<ResourceId>,
+    consumptions: Vec<ResourceId>,
+    releases: Vec<ResourceId>,
+    reallocations: Vec<(ResourceId, ResourceId)>,
+    stored: Vec<(ResourceId, ResourceId)>,
+    error_dispositions: Vec<(ResourceId, Vec<ResourceId>)>,
+    scalar_bindings: Vec<(String, ValueId)>,
+    literal_bindings: Vec<(ValueId, i32)>,
+    float_literal_bindings: Vec<(ValueId, i128)>,
+    declared_outcomes: Vec<(ValueId, i128)>,
+    /// Acquisition-ordered live resource identities on the current path.
+    live: Vec<ResourceId>,
+    /// Every resource identity introduced anywhere in the program (monotonic).
+    introduced: BTreeSet<ResourceId>,
+    /// Scalar values currently in scope on this path.
+    values: BTreeSet<ValueId>,
+    /// Every scalar value identity bound anywhere in the program (monotonic,
+    /// so duplicate IDs across sibling arms are refused).
+    all_values: BTreeSet<ValueId>,
+    /// Type of every value identity bound anywhere in the program, for the
+    /// published certificate.
+    all_value_types: BTreeMap<ValueId, ScalarType>,
+    typing: ValueTyping,
+    computations: Vec<ValueComputation>,
+    effects: BTreeSet<Effect>,
+}
+
+/// Check a slice of events, either at the top level (`parent_event == None`,
+/// populating `live_after`) or inside a branch arm (`parent_event == Some(idx)`,
+/// attributing diagnostics to the enclosing branch event and enforcing
+/// intra-arm resource liveness).
+fn check_events(
     program: &ExternProgram,
-) -> Result<ExternCallCertificate, Vec<ExternDiagnostic>> {
-    let mut diagnostics = Vec::new();
-    let mut calls = Vec::new();
-    let mut acquisitions = Vec::new();
-    let mut out_acquisitions = Vec::new();
-    let mut consumptions = Vec::new();
-    let mut releases = Vec::new();
-    let mut reallocations = Vec::new();
-    let mut stored = Vec::new();
-    let mut error_dispositions = Vec::new();
-    let mut scalar_bindings = Vec::new();
-    let mut literal_bindings = Vec::new();
-    let mut float_literal_bindings = Vec::new();
-    let mut declared_outcomes = Vec::new();
-    // Acquisition order, because the established cleanup edge releases in
-    // reverse acquisition order and the error arm is required to match it.
-    let mut live = Vec::<ResourceId>::new();
-    let mut introduced = BTreeSet::<ResourceId>::new();
-    // The scalar namespace (card `PIPE-SCALAR-RESULT`). Deliberately not a
-    // second ledger: a value is never removed, never ordered and never
-    // released, because binding one imposes no obligation. It exists only so
-    // that reading a value that was never bound is a refusal.
-    let mut values = BTreeSet::<ValueId>::new();
-    // Card `W48-QR-SCALAR-TYPES-R3`: the namespace's §G02t typing — each
-    // value's type and, where the source determined it, its number.
-    let mut typing = ValueTyping::default();
-    // Card `W48-QR-FLOATING-POINT`: the row's comparison effects, never
-    // inferred.
-    typing.decider.permitted = program.float_effects;
-    let mut computations = Vec::new();
+    events: &[ExternEvent],
+    parent_event: Option<usize>,
+    state: &mut CheckState,
+    mut live_after: Option<&mut Vec<Vec<ResourceId>>>,
+) {
     let target = program.target.as_ref();
-    let mut effects = BTreeSet::new();
-    // One ledger snapshot per event, taken after it (card `STD-FMT-BORROW`).
-    // The per-event body is a labelled block rather than the loop body itself so
-    // that *every* exit from it — the early ones included — reaches the snapshot
-    // below: a missed snapshot would silently shift a later index's liveness.
-    let mut live_after: Vec<Vec<ResourceId>> = Vec::with_capacity(program.events.len());
-    for (index, event) in program.events.iter().enumerate() {
+    let in_branch = parent_event.is_some();
+    for (local_index, event) in events.iter().enumerate() {
+        let index = parent_event.unwrap_or(local_index);
         'event: {
             let call = match event {
                 ExternEvent::Call(call) => call,
@@ -2471,15 +2544,20 @@ pub fn check_extern_program(
                 // machinery below: the only thing it can do wrong is reuse a value
                 // identity, which is the same refusal a bound call's result gets.
                 ExternEvent::Bind(literal) => {
-                    if !values.insert(literal.value) {
-                        diagnostics.push(ExternDiagnostic::DuplicateValueBinding {
-                            event: index,
-                            value: literal.value,
-                        });
+                    if !state.all_values.insert(literal.value) {
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::DuplicateValueBinding {
+                                event: index,
+                                value: literal.value,
+                            });
                     }
-                    literal_bindings.push((literal.value, literal.literal));
-                    typing.types.insert(literal.value, ScalarType::I32);
-                    typing
+                    state.values.insert(literal.value);
+                    state.literal_bindings.push((literal.value, literal.literal));
+                    state.typing.types.insert(literal.value, ScalarType::I32);
+                    state.all_value_types.insert(literal.value, ScalarType::I32);
+                    state
+                        .typing
                         .known
                         .insert(literal.value, i128::from(literal.literal));
                     break 'event;
@@ -2488,32 +2566,46 @@ pub fn check_extern_program(
                 // `f64` known at check time; like an integer one it touches
                 // no ledger.
                 ExternEvent::BindFloat(binding) => {
-                    if !values.insert(binding.value) {
-                        diagnostics.push(ExternDiagnostic::DuplicateValueBinding {
-                            event: index,
-                            value: binding.value,
-                        });
+                    if !state.all_values.insert(binding.value) {
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::DuplicateValueBinding {
+                                event: index,
+                                value: binding.value,
+                            });
                     }
-                    float_literal_bindings.push((binding.value, binding.bits));
-                    typing.types.insert(binding.value, ScalarType::F64);
-                    typing.known.insert(binding.value, binding.bits);
+                    state.values.insert(binding.value);
+                    state
+                        .float_literal_bindings
+                        .push((binding.value, binding.bits));
+                    state.typing.types.insert(binding.value, ScalarType::F64);
+                    state.all_value_types.insert(binding.value, ScalarType::F64);
+                    state.typing.known.insert(binding.value, binding.bits);
                     break 'event;
                 }
                 // Card `W48-QR-SCALAR-TYPES-R3`: a value statement. Like a
                 // literal binding it names no callee and touches no ledger;
                 // what it can do wrong is §G02t's, decided by `ValueTyping`.
                 ExternEvent::Compute(statement) => {
-                    if !values.insert(statement.value) {
-                        diagnostics.push(ExternDiagnostic::DuplicateValueBinding {
-                            event: index,
-                            value: statement.value,
-                        });
+                    if !state.all_values.insert(statement.value) {
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::DuplicateValueBinding {
+                                event: index,
+                                value: statement.value,
+                            });
                         break 'event;
                     }
-                    match typing.compute(statement, program.raises, target) {
-                        Ok(computation) => computations.push(computation),
+                    state.values.insert(statement.value);
+                    match state.typing.compute(statement, program.raises, target) {
+                        Ok(computation) => {
+                            state
+                                .all_value_types
+                                .insert(statement.value, computation.ty);
+                            state.computations.push(computation);
+                        }
                         Err(Some(refusal)) => {
-                            diagnostics.push(ExternDiagnostic::Value {
+                            state.diagnostics.push(ExternDiagnostic::Value {
                                 event: index,
                                 refusal,
                             });
@@ -2522,9 +2614,9 @@ pub fn check_extern_program(
                             let operands = statement.operation.operands();
                             for (parameter, operand) in operands.into_iter().enumerate() {
                                 if let ValueOperand::Value(value) = operand
-                                    && !typing.types.contains_key(&value)
+                                    && !state.typing.types.contains_key(&value)
                                 {
-                                    diagnostics.push(ExternDiagnostic::ValueNotBound {
+                                    state.diagnostics.push(ExternDiagnostic::ValueNotBound {
                                         event: index,
                                         parameter,
                                         value,
@@ -2535,10 +2627,72 @@ pub fn check_extern_program(
                     }
                     break 'event;
                 }
+                // Card `W48-QR-EXTERN-VALUE-BRANCHES`: branch on a bound `bool`
+                // scalar value. Both arms are checked from the same pre-branch
+                // custody and value state, arm-local bindings stay arm-scoped,
+                // and both arms MUST end with identical live custody.
+                ExternEvent::Branch(branch) => {
+                    if !state.values.contains(&branch.condition) {
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::BranchConditionNotBound {
+                                event: index,
+                                value: branch.condition,
+                            });
+                    } else if let Some(&actual) = state.typing.types.get(&branch.condition)
+                        && actual != ScalarType::Bool
+                    {
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::BranchConditionNotBool {
+                                event: index,
+                                value: branch.condition,
+                                actual,
+                            });
+                    }
+                    let pre_live = state.live.clone();
+                    let pre_values = state.values.clone();
+                    let pre_types = state.typing.types.clone();
+                    let pre_known = state.typing.known.clone();
+
+                    check_events(program, &branch.then_events, Some(index), state, None);
+                    let then_live = state.live.clone();
+
+                    state.live = pre_live;
+                    state.values = pre_values.clone();
+                    state.typing.types = pre_types.clone();
+                    state.typing.known = pre_known.clone();
+
+                    check_events(program, &branch.else_events, Some(index), state, None);
+                    let else_live = state.live.clone();
+
+                    if then_live != else_live {
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::BranchCustodyMismatch {
+                                event: index,
+                                then_live: then_live.clone(),
+                                else_live: else_live.clone(),
+                            });
+                        // Keep only identities live on both arms so subsequent
+                        // checks do not falsely assume a half-live resource.
+                        state.live = then_live
+                            .into_iter()
+                            .filter(|id| else_live.contains(id))
+                            .collect();
+                    } else {
+                        state.live = then_live;
+                    }
+                    // Arm-scoped values do not escape past the branch.
+                    state.values = pre_values;
+                    state.typing.types = pre_types;
+                    state.typing.known = pre_known;
+                    break 'event;
+                }
                 ExternEvent::Return => break 'event,
             };
             let Some(callee) = program.callees.get(&call.callee) else {
-                diagnostics.push(ExternDiagnostic::UnknownCallee {
+                state.diagnostics.push(ExternDiagnostic::UnknownCallee {
                     event: index,
                     name: call.callee.clone(),
                 });
@@ -2558,17 +2712,17 @@ pub fn check_extern_program(
                 .filter(|ty| ty.is_c_long())
             {
                 if ty.bits(target).is_err() {
-                    diagnostics.push(ExternDiagnostic::Value {
+                    state.diagnostics.push(ExternDiagnostic::Value {
                         event: index,
                         refusal: ValueRefusal::NoRecordedTarget { ty },
                     });
                 } else {
-                    typing.decider.used_target = true;
+                    state.typing.decider.used_target = true;
                 }
             }
-            effects.extend(derived_effects(callee).iter().cloned());
+            state.effects.extend(derived_effects(callee).iter().cloned());
             if call.arguments.len() != callee.parameters.len() {
-                diagnostics.push(ExternDiagnostic::ArgumentArity {
+                state.diagnostics.push(ExternDiagnostic::ArgumentArity {
                     event: index,
                     expected: callee.parameters.len(),
                     actual: call.arguments.len(),
@@ -2579,6 +2733,7 @@ pub fn check_extern_program(
             let mut released_here = Vec::new();
             let mut stored_here = Vec::new();
             let mut realloc_here = None;
+            let mut arm_departed = BTreeSet::new();
             for (parameter, (argument, declared)) in
                 call.arguments.iter().zip(&callee.parameters).enumerate()
             {
@@ -2599,32 +2754,61 @@ pub fn check_extern_program(
                     | (ExternArgument::Value(_), CallParameter::Data(_))
                 );
                 if !admitted {
-                    diagnostics.push(ExternDiagnostic::ArgumentForm {
+                    state.diagnostics.push(ExternDiagnostic::ArgumentForm {
                         event: index,
                         parameter,
                         expected: *declared,
                     });
                     continue;
                 }
+                if in_branch {
+                    match argument {
+                        ExternArgument::Borrow(resource) | ExternArgument::Owner(resource) => {
+                            if !state.live.contains(resource) {
+                                state
+                                    .diagnostics
+                                    .push(ExternDiagnostic::BranchResourceNotLive {
+                                        event: index,
+                                        resource: *resource,
+                                    });
+                            }
+                        }
+                        ExternArgument::Consume(resource)
+                        | ExternArgument::Release(resource)
+                        | ExternArgument::Store(resource)
+                        | ExternArgument::Realloc(resource) => {
+                            if !state.live.contains(resource) || !arm_departed.insert(*resource) {
+                                state
+                                    .diagnostics
+                                    .push(ExternDiagnostic::BranchResourceNotLive {
+                                        event: index,
+                                        resource: *resource,
+                                    });
+                            }
+                        }
+                        _ => {}
+                    }
+                }
                 match (argument, declared) {
                     (ExternArgument::Value(value), CallParameter::Data(abi)) => {
-                        if !values.contains(value) {
-                            diagnostics.push(ExternDiagnostic::ValueNotBound {
+                        if !state.values.contains(value) {
+                            state.diagnostics.push(ExternDiagnostic::ValueNotBound {
                                 event: index,
                                 parameter,
                                 value: *value,
                             });
                         } else if let Err(diagnostic) =
-                            typing.bound_argument(index, parameter, *value, *abi)
+                            state.typing.bound_argument(index, parameter, *value, *abi)
                         {
-                            diagnostics.push(diagnostic);
+                            state.diagnostics.push(diagnostic);
                         }
                     }
                     // Card `W48-QR-SCALAR-TYPES-R3`: a literal at a declared
                     // scalar parameter is a value of that parameter's type.
                     (ExternArgument::Data(literal), CallParameter::Data(abi)) => {
-                        if let Err(refusal) = typing.integer_argument(*literal, *abi, target) {
-                            diagnostics.push(refusal.map_or(
+                        if let Err(refusal) = state.typing.integer_argument(*literal, *abi, target)
+                        {
+                            state.diagnostics.push(refusal.map_or(
                                 ExternDiagnostic::ArgumentForm {
                                     event: index,
                                     parameter,
@@ -2643,7 +2827,7 @@ pub fn check_extern_program(
                         match abi.scalar() {
                             Some(declared) if declared == *ty && ty.contains(*bits, None) => {}
                             Some(declared) if declared.is_float() => {
-                                diagnostics.push(ExternDiagnostic::Value {
+                                state.diagnostics.push(ExternDiagnostic::Value {
                                     event: index,
                                     refusal: ValueRefusal::ArgumentType {
                                         parameter,
@@ -2652,14 +2836,14 @@ pub fn check_extern_program(
                                     },
                                 });
                             }
-                            Some(declared) => diagnostics.push(ExternDiagnostic::Value {
+                            Some(declared) => state.diagnostics.push(ExternDiagnostic::Value {
                                 event: index,
                                 refusal: ValueRefusal::LiteralKind {
                                     ty: declared,
                                     float: true,
                                 },
                             }),
-                            None => diagnostics.push(ExternDiagnostic::ArgumentForm {
+                            None => state.diagnostics.push(ExternDiagnostic::ArgumentForm {
                                 event: index,
                                 parameter,
                                 expected: *declared,
@@ -2667,8 +2851,8 @@ pub fn check_extern_program(
                         }
                     }
                     (ExternArgument::Value(value), _) => {
-                        if !values.contains(value) {
-                            diagnostics.push(ExternDiagnostic::ValueNotBound {
+                        if !state.values.contains(value) {
+                            state.diagnostics.push(ExternDiagnostic::ValueNotBound {
                                 event: index,
                                 parameter,
                                 value: *value,
@@ -2687,7 +2871,7 @@ pub fn check_extern_program(
                             continue;
                         };
                         if child == owner {
-                            diagnostics.push(ExternDiagnostic::StoredUnderItself {
+                            state.diagnostics.push(ExternDiagnostic::StoredUnderItself {
                                 event: index,
                                 resource: *child,
                             });
@@ -2701,74 +2885,62 @@ pub fn check_extern_program(
             let acquires = callee.acquires();
             match (&call.adapter, acquires) {
                 (None, true) => {
-                    diagnostics.push(ExternDiagnostic::AdapterMissing { event: index });
+                    state
+                        .diagnostics
+                        .push(ExternDiagnostic::AdapterMissing { event: index });
                 }
                 (Some(_), false) => {
-                    diagnostics.push(ExternDiagnostic::AdapterUnexpected { event: index });
+                    state
+                        .diagnostics
+                        .push(ExternDiagnostic::AdapterUnexpected { event: index });
                 }
                 (Some(adapter), true) => {
                     if !program.errors.contains(&adapter.error) {
-                        diagnostics.push(ExternDiagnostic::AdapterUnknownError {
-                            event: index,
-                            error: adapter.error.clone(),
-                        });
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::AdapterUnknownError {
+                                event: index,
+                                error: adapter.error.clone(),
+                            });
                     }
-                    // Adapter totality with a bounded error arm: the null path
-                    // takes the typed error exit, and that exit is admitted only
-                    // where every other live identity is explicitly dispositioned
-                    // first. The departures of *this* call have already left the
-                    // ledger below-order — they are recorded after the adapter — so
-                    // the arm sees exactly the identities the cleanup edge would.
-                    // A declaration says what holds on its *normal* exit only, so an
-                    // acquiring call that also carries departing custody leaves that
-                    // custody's status undecided on the failure arm: the arm can
-                    // neither release it (the callee may already have) nor leave it
-                    // (the callee may not have). That shape is refused by name
-                    // rather than resolved by assumption; it was already refused in
-                    // v1, as abandonment, and stays refused here.
-                    //
-                    // Card `EXTERN-MODES` names the one exception, and it is an
-                    // exception because the declaration stops being silent: contract
-                    // spec §C04.3 fixes both arms of a reallocation, so the subject
-                    // is *known* to survive a null result. It therefore stays on the
-                    // arm's live list and the arm must dispose of it like any other
-                    // live identity — which is the same rule, not a relaxation of
-                    // it. A released argument is not the exception: `resource_released`
-                    // constrains the normal exit only, exactly as consumption does.
                     let departing = consumed_here
                         .iter()
                         .copied()
                         .chain(released_here.iter().copied())
                         .chain(stored_here.iter().map(|(child, _)| *child))
                         .collect::<Vec<_>>();
-                    let mut arm_live = live.clone();
+                    let mut arm_live = state.live.clone();
                     for resource in &departing {
                         if let Some(position) =
                             arm_live.iter().position(|candidate| candidate == resource)
                         {
                             arm_live.remove(position);
-                            diagnostics.push(ExternDiagnostic::AdapterDepartingArgument {
-                                event: index,
-                                resource: *resource,
-                            });
+                            state
+                                .diagnostics
+                                .push(ExternDiagnostic::AdapterDepartingArgument {
+                                    event: index,
+                                    resource: *resource,
+                                });
                         }
                     }
                     let released = check_error_arm(
                         program,
                         index,
                         &arm_live,
-                        &values,
+                        &state.values,
                         &adapter.releases,
-                        &mut typing,
-                        &mut diagnostics,
-                        &mut effects,
+                        &mut state.typing,
+                        &mut state.diagnostics,
+                        &mut state.effects,
                     );
-                    error_dispositions.push((adapter.resource, released));
-                    if !introduced.insert(adapter.resource) {
-                        diagnostics.push(ExternDiagnostic::DuplicateAcquisition {
-                            event: index,
-                            resource: adapter.resource,
-                        });
+                    state.error_dispositions.push((adapter.resource, released));
+                    if !state.introduced.insert(adapter.resource) {
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::DuplicateAcquisition {
+                                event: index,
+                                resource: adapter.resource,
+                            });
                     }
                 }
                 (None, false) => {}
@@ -2780,37 +2952,32 @@ pub fn check_extern_program(
             if let Some(binding) = call.binding {
                 let value = binding.value;
                 if callee.acquires() {
-                    diagnostics.push(ExternDiagnostic::ResultBindingOnAcquisition {
-                        event: index,
-                        name: callee.name.clone(),
-                    });
-                } else if binds_scalar(callee) {
-                    if !values.insert(value) {
-                        diagnostics.push(ExternDiagnostic::DuplicateValueBinding {
+                    state
+                        .diagnostics
+                        .push(ExternDiagnostic::ResultBindingOnAcquisition {
                             event: index,
-                            value,
+                            name: callee.name.clone(),
                         });
+                } else if binds_scalar(callee) {
+                    if !state.all_values.insert(value) {
+                        state
+                            .diagnostics
+                            .push(ExternDiagnostic::DuplicateValueBinding {
+                                event: index,
+                                value,
+                            });
                     }
-                    scalar_bindings.push((callee.name.clone(), value));
-                    // Card `W48-QR-SCALAR-TYPES-R3`: the value has the declared
-                    // result's type, and a declared outcome is a value of it —
-                    // range-checked, the width of `isize`/`usize` read from the
-                    // recorded target. Card `W48-QR-EXTERN-TARGET-WIDTH-OUTCOME`:
-                    // with no target, the outcome of a target-width result is
-                    // refused for want of the width (`NoRecordedTarget`, from
-                    // `ValueTyping::range`) rather than carried unchecked, so
-                    // every declared outcome is checked against its type's range
-                    // or refused (`QCore.ScalarPositions.outcomeAdmitted`).
+                    state.values.insert(value);
+                    state.scalar_bindings.push((callee.name.clone(), value));
                     let ty = callee
                         .result_abi
                         .scalar()
                         .expect("a scalar binding has a scalar result");
-                    typing.types.insert(value, ty);
+                    state.typing.types.insert(value, ty);
+                    state.all_value_types.insert(value, ty);
                     if let Some(outcome) = binding.outcome {
-                        declared_outcomes.push((value, outcome));
+                        state.declared_outcomes.push((value, outcome));
                         let checked = if ty.is_float() {
-                            // Card `W48-QR-FLOATING-POINT`: a float outcome is
-                            // a bit pattern of the result's type.
                             if ty.contains(outcome, None) {
                                 Ok(outcome)
                             } else {
@@ -2821,7 +2988,7 @@ pub fn check_extern_program(
                                 })
                             }
                         } else {
-                            typing.range(ty, target).and_then(|(low, high)| {
+                            state.typing.range(ty, target).and_then(|(low, high)| {
                                 if low <= outcome && outcome <= high {
                                     Ok(outcome)
                                 } else {
@@ -2835,16 +3002,16 @@ pub fn check_extern_program(
                         };
                         match checked {
                             Ok(outcome) => {
-                                typing.known.insert(value, outcome);
+                                state.typing.known.insert(value, outcome);
                             }
-                            Err(refusal) => diagnostics.push(ExternDiagnostic::Value {
+                            Err(refusal) => state.diagnostics.push(ExternDiagnostic::Value {
                                 event: index,
                                 refusal,
                             }),
                         }
                     }
                 } else {
-                    diagnostics.push(ExternDiagnostic::ResultNotScalar {
+                    state.diagnostics.push(ExternDiagnostic::ResultNotScalar {
                         event: index,
                         name: callee.name.clone(),
                         result: callee.result_abi,
@@ -2852,77 +3019,88 @@ pub fn check_extern_program(
                 }
             }
             for resource in &consumed_here {
-                remove_live(&mut live, *resource);
-                consumptions.push(*resource);
+                remove_live(&mut state.live, *resource);
+                state.consumptions.push(*resource);
             }
-            // A released identity leaves the caller's ledger exactly as a consumed
-            // one does; the difference is the declaration, recorded separately.
             for resource in &released_here {
-                remove_live(&mut live, *resource);
-                releases.push(*resource);
+                remove_live(&mut state.live, *resource);
+                state.releases.push(*resource);
             }
-            // A stored identity leaves the caller's ledger exactly as a consumed
-            // one does. What distinguishes it is where it went, which is recorded
-            // and premised rather than checked.
             for (child, owner) in &stored_here {
-                remove_live(&mut live, *child);
-                stored.push((*child, *owner));
+                remove_live(&mut state.live, *child);
+                state.stored.push((*child, *owner));
             }
             if let Some(adapter) = &call.adapter
                 && acquires
             {
-                acquisitions.push(adapter.resource);
+                state.acquisitions.push(adapter.resource);
                 if callee.out_parameter.is_some() {
-                    out_acquisitions.push(adapter.resource);
+                    state.out_acquisitions.push(adapter.resource);
                 }
-                // A failed acquisition never makes the identity live; the checked
-                // trace keeps the static identity so the caller's passes still see
-                // one binding, and the reference/native runs take the error arm.
                 if adapter.succeeds {
-                    // A successful reallocation replaces the subject exactly once
-                    // (contract spec §C04.3): the old identity stops being live at
-                    // the same step the new one starts. On the failure arm neither
-                    // happens, which is why the subject was still on the arm's live
-                    // list and had to be dispositioned there.
                     if let Some(subject) = realloc_here {
-                        remove_live(&mut live, subject);
-                        reallocations.push((subject, adapter.resource));
+                        remove_live(&mut state.live, subject);
+                        state.reallocations.push((subject, adapter.resource));
                     }
-                    live.push(adapter.resource);
+                    state.live.push(adapter.resource);
                 }
             }
-            calls.push((callee.name.clone(), derived_custody(callee)));
+            state
+                .calls
+                .push((callee.name.clone(), derived_custody(callee)));
         }
-        live_after.push(live.clone());
+        if let Some(snapshots) = live_after.as_deref_mut() {
+            snapshots.push(state.live.clone());
+        }
     }
+}
+
+/// Check one lowered module's call sites. Returns a certificate or every
+/// refusal found, so a caller reports the whole cascade rather than the first.
+pub fn check_extern_program(
+    program: &ExternProgram,
+) -> Result<ExternCallCertificate, Vec<ExternDiagnostic>> {
+    let mut typing = ValueTyping::default();
+    // Card `W48-QR-FLOATING-POINT`: the row's comparison effects, never
+    // inferred.
+    typing.decider.permitted = program.float_effects;
+    let mut state = CheckState {
+        diagnostics: Vec::new(),
+        calls: Vec::new(),
+        acquisitions: Vec::new(),
+        out_acquisitions: Vec::new(),
+        consumptions: Vec::new(),
+        releases: Vec::new(),
+        reallocations: Vec::new(),
+        stored: Vec::new(),
+        error_dispositions: Vec::new(),
+        scalar_bindings: Vec::new(),
+        literal_bindings: Vec::new(),
+        float_literal_bindings: Vec::new(),
+        declared_outcomes: Vec::new(),
+        live: Vec::new(),
+        introduced: BTreeSet::new(),
+        values: BTreeSet::new(),
+        all_values: BTreeSet::new(),
+        all_value_types: BTreeMap::new(),
+        typing,
+        computations: Vec::new(),
+        effects: BTreeSet::new(),
+    };
+    let mut live_after: Vec<Vec<ResourceId>> = Vec::with_capacity(program.events.len());
+    check_events(program, &program.events, None, &mut state, Some(&mut live_after));
     debug_assert_eq!(
         live_after.len(),
         program.events.len(),
         "every event contributes exactly one ledger snapshot"
     );
-    if !diagnostics.is_empty() {
-        return Err(diagnostics);
+    if !state.diagnostics.is_empty() {
+        return Err(state.diagnostics);
     }
     let mut assumptions = Vec::new();
     for (name, callee) in &program.callees {
-        // A total match on the callee's trust ([`assumption_for_callee`]), so
-        // there is no arm that contributes no premise: a contracted callee is
-        // carried as its declared contract, an uncontracted one as unchecked
-        // linkage — sharpened to name the artifact when a library manifest
-        // declares it (card `UNSAFE-LINKAGE-ARTIFACT`). Card `UNSAFE-LINKAGE`;
-        // the Lean theorem `assumption_totality` states the same sentence over
-        // the model, and `QCore.NativeLibrary.manifest_assumption_totality`
-        // states it again with the manifest in the model.
-        // Card `NATIVE-LIBRARY-CONTRACT-SLICE` adds the second element of this
-        // inventory and removes none: a contracted callee a manifest binds
-        // carries its declared-contract premise **and** the artifact premise,
-        // stacked. `QCore.NativeLibraryContract.the_contract_premise_is_never_replaced`
-        // states that the first is still there.
         assumptions.extend(assumptions_for_callee(callee));
         if callee.trust == ExternTrust::UncheckedLinkage {
-            // An unchecked callee has no contract, so none of the
-            // contract-shaped premises below can apply to it; its admitted
-            // surface has no pointer in any position.
             continue;
         }
         if callee.out_parameter.is_some() {
@@ -2948,10 +3126,6 @@ pub fn check_extern_program(
             assumptions.push(ExternAssumption::DeclaredReallocation(name.clone()));
         }
     }
-    // Card `NATIVE-LIBRARY-SOURCE-BINDING`: one premise per resolved
-    // `extern library` declaration. It is derived from the program's own binding
-    // list and from nothing else, so a recheck reproduces it; an unbound module
-    // contributes none and its certificate is unchanged.
     for binding in &program.libraries {
         assumptions.push(ExternAssumption::SourceBoundLibrary(binding.clone()));
     }
@@ -2960,27 +3134,27 @@ pub fn check_extern_program(
     assumptions.sort();
     Ok(ExternCallCertificate {
         entry: program.entry.clone(),
-        calls,
-        acquisitions,
-        out_acquisitions,
-        consumptions,
-        releases,
-        reallocations,
-        stored,
-        error_dispositions,
-        scalar_bindings,
-        literal_bindings,
-        float_literal_bindings,
-        float_effects: typing.decider.used,
-        declared_outcomes,
-        value_types: typing.types,
-        computations,
-        target_assumption: if typing.decider.used_target {
+        calls: state.calls,
+        acquisitions: state.acquisitions,
+        out_acquisitions: state.out_acquisitions,
+        consumptions: state.consumptions,
+        releases: state.releases,
+        reallocations: state.reallocations,
+        stored: state.stored,
+        error_dispositions: state.error_dispositions,
+        scalar_bindings: state.scalar_bindings,
+        literal_bindings: state.literal_bindings,
+        float_literal_bindings: state.float_literal_bindings,
+        float_effects: state.typing.decider.used,
+        declared_outcomes: state.declared_outcomes,
+        value_types: state.all_value_types,
+        computations: state.computations,
+        target_assumption: if state.typing.decider.used_target {
             program.target.clone()
         } else {
             None
         },
-        effects: EffectRow::new(effects),
+        effects: EffectRow::new(state.effects),
         assumptions,
         live_after,
     })
