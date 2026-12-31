@@ -13,7 +13,7 @@
     },
     "scalar-reader": {
       "path": "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
-      "sha256": "f5bda1e624648926a17a5c981aae87b231b4035f866a7ec874d3a245ad5b9918",
+      "sha256": "a0d5544b6feee11c047ff1afc0d36471312c7973d99344ab22e42196fd74c04d",
       "symbol": "fn scalar_accessor_condition"
     },
     "scalar-return-reader": {
@@ -48,7 +48,7 @@
     },
     "scalar-return-model": {
       "path": "proof/QCore/ScalarAccessorReturn.lean",
-      "sha256": "2e52fa46665ec537d2c846148f06a87147671de81c03c89d402c2a9638b17ce7",
+      "sha256": "fb24a2a96f3a61b9d098385ee24ce5a8703c1aa8d6e0b8376527e81798eb4789",
       "symbol": "theorem admission_needs_every_fact"
     },
     "nested-local-model": {

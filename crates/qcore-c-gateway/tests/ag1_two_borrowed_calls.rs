@@ -20,6 +20,9 @@
 //! `unsigned long long`; no plain `long` at contract positions) so LP64 and
 //! LLP64 targets agree.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -122,7 +125,7 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    let result = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
@@ -130,7 +133,22 @@ fn analyze(body: &str) -> UnrestrictedLegacyResult {
         "w",
         &contracts(),
     )
-    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    let status = match &result {
+        UnrestrictedLegacyResult::Safe(_) => "Safe",
+        UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
+        UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
+    };
+    let diagnostics = summary(&result)
+        .functions
+        .get("w")
+        .expect("missing function `w`")
+        .diagnostics
+        .iter()
+        .map(|diagnostic| format!("{:?}", diagnostic.kind))
+        .collect();
+    verdict_lock::record_running_case(&source, status, diagnostics);
+    result
 }
 
 fn summary(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
@@ -302,6 +320,7 @@ fn uaf_and_null_base_in_second_or_nested_call_are_caught() {
         "use-after-free in second sibling call's argument",
         "__SIZE_TYPE__ w(struct x_box *a, const char *s) { \
          char *p = x_dup(s); \
+         if (!p) return 0; \
          x_free(p); \
          __SIZE_TYPE__ n = x_len(a->p) + x_len(p); \
          return n; }",
@@ -347,4 +366,58 @@ fn uaf_and_null_base_in_second_or_nested_call_are_caught() {
          unsigned long long z = x_combine(a->val + x_load(&b->val), x_load(&s->val)); \
          return z; }",
     );
+}
+
+/// The known limit of the borrow-liveness check (contract specification, the
+/// caller-side refusal of `resource_borrowed`): a possibly-null binding is
+/// never refused, so without the null check a released `p` is not reported.
+/// `BorrowLiveness.a_possibly_null_binding_is_never_refused` states it. The
+/// shape is the same with one call, so it is no property of this card.
+#[test]
+fn a_possibly_null_released_actual_is_the_recorded_limit() {
+    for call in ["x_len(p)", "x_len(a->p) + x_len(p)"] {
+        expect_safe(
+            "possibly-null released actual",
+            &format!(
+                "__SIZE_TYPE__ w(struct x_box *a, const char *s) {{ \
+                 char *p = x_dup(s); x_free(p); \
+                 __SIZE_TYPE__ n = {call}; return n; }}"
+            ),
+        );
+    }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ag1_two_borrowed_calls.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ag1_two_borrowed_calls",
+        "w",
+        "ag1_two_borrowed_calls",
+        &verdict_lock::canonical_contracts_sha256(&[("ag1_two_borrowed_calls.qv", CONTRACTS)]),
+        &[
+            (
+                "positive_multiple_and_nested_borrowed_calls_are_safe",
+                positive_multiple_and_nested_borrowed_calls_are_safe as fn(),
+            ),
+            (
+                "fail_closed_on_uncontracted_non_borrowed_or_effectful_calls",
+                fail_closed_on_uncontracted_non_borrowed_or_effectful_calls as fn(),
+            ),
+            (
+                "uaf_and_null_base_in_second_or_nested_call_are_caught",
+                uaf_and_null_base_in_second_or_nested_call_are_caught as fn(),
+            ),
+            (
+                "a_possibly_null_released_actual_is_the_recorded_limit",
+                a_possibly_null_released_actual_is_the_recorded_limit as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ag1_two_borrowed_calls.verdicts.lock"));
 }

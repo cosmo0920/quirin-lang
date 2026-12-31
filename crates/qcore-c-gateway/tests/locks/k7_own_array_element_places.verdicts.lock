@@ -1,0 +1,252 @@
+{
+  "cases": {
+    "block_scope_static_and_automatic_record_array_scalar_reads_are_safe#01": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c7ffe800e58ced68f1973e9a6b725a937bbd37a1b9755f70aee3f918d1fa4cac",
+      "verdict": "Safe"
+    },
+    "block_scope_static_and_automatic_record_array_scalar_reads_are_safe#02": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e1c835fdf1f899508718d78c3bb2e7788ccbc8e510bca3e2f9d958b6b85c56af",
+      "verdict": "Safe"
+    },
+    "block_scope_static_and_automatic_record_array_scalar_reads_are_safe#03": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3a7ea79fc5593aa9ef2bb99557626921e064881339b605c3bdf021cff071800c",
+      "verdict": "Safe"
+    },
+    "block_scope_static_and_automatic_record_array_scalar_reads_are_safe#04": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0fdef812470c62892d8acc119cdc1303971519832ddd21fdfa8c33c3f7aa788d",
+      "verdict": "Safe"
+    },
+    "block_scope_static_and_automatic_record_array_scalar_reads_are_safe#05": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "425fc63e6bb321aea2705b6674bed07c4e65d56026b3d37a66b9ef227b66a5ae",
+      "verdict": "Safe"
+    },
+    "block_scope_static_and_automatic_record_array_scalar_reads_are_safe#06": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4db361ad29a00feb3ee2baf2b124ffb62b78a707144b252105a3401d5a916057",
+      "verdict": "Safe"
+    },
+    "custody_violations_alongside_own_array_reads_remain_unsafe#01": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c67c285366cfc6eef2ab56b07066450812cc0271a9f10fc8703aa432142f3bb4",
+      "verdict": "Unsafe"
+    },
+    "custody_violations_alongside_own_array_reads_remain_unsafe#02": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3f791d6b28820351a2e6ed3f708ba4873a42e5b07339301a2d96941e804b11a8",
+      "verdict": "Unsafe"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#01": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3f9ad262e1003c8146337d23ed508e72d961d636bfc4f92815dacfe7b9440c4f",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#02": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c58657edd9d8ff82ebe97db866191588f6d4b6040c2add355537c3a752ce79f6",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#03": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "82a3cd099fe4c1cdd27b5c554f4c4fb94a103c2740bd2296f326f22a537c2ee1",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#04": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "260b4369775c2a2a53b86ef8b82972a491418558ba108b8bc023f01b56447ad6",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#05": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f9d16970a277ff578292da01a06c69632cb81fc8123eba4ebdbf7de27ef5c491",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#06": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "46c216aae96706db3df0524103d03e146edd4c9d2ec749b926032af435aa9b04",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#07": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a691eedf35d656210e6f262fc4cb592d7358acefb80d68e57caddca894600fab",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#08": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "58232cbf4ffc9da5a5f01609864825615541de6c1ae27a8d78fc56b5d6639452",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#09": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0b1a140c0134754a409af812593150d35caa4d38dfbc0423155cc58750717202",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#10": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "069373e6c37972355a7a339954e008c4130c68b4618297458ed097df714d2449",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#11": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "617f05ec794766a5679c6f0e6f74a5f38352bfb8ba25a5cff9317ae3a7452c16",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#12": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `take_ptr`",
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9fab1ea3b9df7231d4ca1875b70df08086c012421ff54aaf134715e7d12d9552",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#13": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:pointer view of plain name at call actual refused by rule 12h/10k",
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c7fda8216ae592de401f717a6348fcb5e94d8eff6f8f658840dbe838ec9679f4",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#14": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a9bc26870124f9a8c37daf9a2d784b57fe9ecabd46f7066fadbba3e15a6e5dfa",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_for_disallowed_shapes#15": {
+      "contracts": "k7_own_array_element_places",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e7992cc9a1d5bbd61cad56845daae3064a3059d47cdce39003572ca5630fe149",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "k7_own_array_element_places"
+}

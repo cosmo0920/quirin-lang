@@ -844,7 +844,7 @@ delta Unknown -1
         let deltas = BTreeMap::from([("Safe".to_owned(), 1), ("Unknown".to_owned(), -1)]);
         let matched = check_property(
             route.property(crate::rows::NULL_PROPERTY),
-            &[null_move.clone()],
+            std::slice::from_ref(&null_move),
             &deltas,
         );
         assert_eq!(matched["result"], "match");

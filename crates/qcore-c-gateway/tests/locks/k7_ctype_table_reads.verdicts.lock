@@ -1,0 +1,293 @@
+{
+  "cases": {
+    "pointer_obligations_inside_ctype_index_are_enforced#01": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "493502d45914d58e406746cf48c8b7059ed1cd418078dc3db3f45a35e0555f60",
+      "verdict": "Unsafe"
+    },
+    "pointer_obligations_inside_ctype_index_are_enforced#02": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "636e4e53bcca1ffd27a6a901822d6f0c2d871c7921fbb8ebb99b9d2668fb8009",
+      "verdict": "Unknown"
+    },
+    "read_only_ctype_table_observations_are_safe#01": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "39dfa30ec3ca7f66d22481a1c9493f1fd9b7a9400eda21485e59cd2acc982017",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#02": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cfc9956ce8253a8f2988a46fc991edef6190b2b056bd4753320ce75570be0b5c",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#03": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "891f5b40b3539945c4237c6e9ac34031866163d3fe35acfab6ad19d394d6d5ad",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#04": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6a24b121db200a28a9c09e1c38202df333d8d2f826e0647157a150fcb7dc909c",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#05": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c28604dab5e3681ceec71fbaa85c7a0809659a21dad80bec3b9589a838bbccae",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#06": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0ca23958602b0eab9f15a3b93dfb065f02bda4d4f88de9edc15c2cd4dc70594d",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#07": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5e27bf0cf48e27da0494bdba1547678f71a8f19c95827dd24785655b9100cf85",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#08": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "018911dabc2b9c05353777297fb5f4dff5efec1179cd048891827811ab3ec2b5",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#09": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7962f110dd709ee133c4d4e9a78f4b942b02746bfdb5867230492f30d59b30f5",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#10": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2889f4618d9250ea757ab2157e59f693b6bb36e374837bddc2145f2705b95686",
+      "verdict": "Safe"
+    },
+    "read_only_ctype_table_observations_are_safe#11": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8a2a85284d6d300b9b21c44108c3e38e0c66c34346cde73c4e951280119accc7",
+      "verdict": "Safe"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#01": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_b_loc`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ac2205e36c2a52ddc9dcf31a54ca5042adfed05bc9dd2de11ad5e4d88db8f3f1",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#02": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_tolower_loc`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "109e44ebe24b140085c1d8c68782d6fde6c7b78f2b2b00d64529f7bdd904cd20",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#03": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_b_loc`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "89a0922a2b6497f8a9a99694e628153c1af1cf420942c8b2eb5f06e410fbb65d",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#04": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4eef3f29a2ec7fad9220deb2a9ab2d31b6338af2192432cb62bea31668fa8f49",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#05": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_b_loc`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7ad3e8b7d1ae7c508945339002a7466a15dd279c62460ed15ab688da1ae0b02d",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#06": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in return expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5ff4bf4ccd4b62dc97a7b31e9a1fd4d14986fdedec1e7855b0a5ab3d3dac87e5",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#07": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5fbfe746fc3d0061c8f5c403595a8d7f570820c3dd292f131d847ab6c04a4d31",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#08": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_b_loc` in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c92b06684c966457288affa4106232f55a1a4b6d7339419a06ae27e918437192",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#09": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e762b413341e2df4b370234be2c0a242990d31560996d8346284521ca7d1b170",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#10": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_b_loc` in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7bd058a8d5a8d183083758de5c019d7852671613381669634e26c2ee3fc0a378",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#11": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ebacfba24a8318089326c9910164596ce09a126fa06a6b1e601c3a9a05a6de89",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#12": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_b_loc`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1debfb38a0e5beb595c1ca0d40ee1096dacf875e1ffd5fd396adbd18455610a3",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#13": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_b_loc` in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "92aab45052ccbbd2429b05926a4b4bc039eecea83401b1a8bd812c1c07cd38df",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#14": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__ctype_b_loc` in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "15eabc9d6ad1e50f74c125356622a8e340f86d57b43d71b366efc098e3c4116f",
+      "verdict": "Unknown"
+    },
+    "writes_escapes_and_bad_declarations_stay_refused#15": {
+      "contracts": "k7_ctype_table_reads",
+      "contracts_sha256": "cbc005b26af04425ea32975abba5ca90c437e7a95bf1ee6ffb58ceb31b8cfd8a",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__other_table_loc` in branch condition"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "570773f77b377e46cad62b051cbfa4fe3fafb02e59e69784c7f7d84e8b2d28aa",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "k7_ctype_table_reads"
+}

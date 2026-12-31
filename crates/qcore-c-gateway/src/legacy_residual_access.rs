@@ -552,7 +552,7 @@ void y_uncontracted_store(unsigned long long *dst, unsigned long long val);";
             (
                 "UAF in second sibling",
                 "__SIZE_TYPE__ w(struct x_box *a, const char *s) { \
-                 char *p = x_dup(s); x_free(p); \
+                 char *p = x_dup(s); if (!p) return 0; x_free(p); \
                  __SIZE_TYPE__ n = x_len(a->p) + x_len(p); return n; }",
             ),
             (

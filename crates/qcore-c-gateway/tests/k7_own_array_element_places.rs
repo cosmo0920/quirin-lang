@@ -21,6 +21,9 @@
 //! `volatile`/`_Atomic` fields or arrays, union elements, address-taken
 //! arrays, and unmodeled/unsafe index expressions stay strictly fail-closed.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -123,6 +126,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -357,4 +361,46 @@ fn fail_closed_refusals_for_disallowed_shapes() {
             "{label}: expected Unknown, got {status} ({keys:?})\n{case}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/k7_own_array_element_places.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "k7_own_array_element_places",
+        "w",
+        "k7_own_array_element_places",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "descriptor_generic.qv",
+                include_str!("fixtures/contracts/descriptor_generic.qv"),
+            ),
+            (
+                "derived_result_generic.qv",
+                include_str!("fixtures/contracts/derived_result_generic.qv"),
+            ),
+        ]),
+        &[
+            (
+                "block_scope_static_and_automatic_record_array_scalar_reads_are_safe",
+                block_scope_static_and_automatic_record_array_scalar_reads_are_safe as fn(),
+            ),
+            (
+                "custody_violations_alongside_own_array_reads_remain_unsafe",
+                custody_violations_alongside_own_array_reads_remain_unsafe as fn(),
+            ),
+            (
+                "fail_closed_refusals_for_disallowed_shapes",
+                fail_closed_refusals_for_disallowed_shapes as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/k7_own_array_element_places.verdicts.lock"
+    ));
 }

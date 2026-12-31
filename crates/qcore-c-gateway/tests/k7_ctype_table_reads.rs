@@ -20,6 +20,9 @@
 //! uncontracted calls in `expr` stay refused fail-closed, and pointer
 //! dereferences inside `expr` keep their liveness and non-null obligations.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -121,6 +124,7 @@ fn outcome_raw(source: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(source, status, keys.clone());
     (status, keys)
 }
 
@@ -268,4 +272,44 @@ fn writes_escapes_and_bad_declarations_stay_refused() {
             "expected Unknown (fail-closed) for:\n{source}\ngot keys: {keys:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/k7_ctype_table_reads.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "k7_ctype_table_reads",
+        "w",
+        "k7_ctype_table_reads",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "descriptor_generic.qv",
+                include_str!("fixtures/contracts/descriptor_generic.qv"),
+            ),
+            (
+                "derived_result_generic.qv",
+                include_str!("fixtures/contracts/derived_result_generic.qv"),
+            ),
+        ]),
+        &[
+            (
+                "read_only_ctype_table_observations_are_safe",
+                read_only_ctype_table_observations_are_safe as fn(),
+            ),
+            (
+                "pointer_obligations_inside_ctype_index_are_enforced",
+                pointer_obligations_inside_ctype_index_are_enforced as fn(),
+            ),
+            (
+                "writes_escapes_and_bad_declarations_stay_refused",
+                writes_escapes_and_bad_declarations_stay_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/k7_ctype_table_reads.verdicts.lock"));
 }
