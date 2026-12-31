@@ -457,3 +457,166 @@ fn a_macro_loop_is_placed_at_its_use() {
         Some(4)
     );
 }
+
+#[test]
+fn right_shift_ipow_with_checked_precondition_is_bounded_by_bit_width() {
+    if !clang_available() {
+        return;
+    }
+    // W45-FB-MEASURE-SHIFT-PRECONDITION: ipow (flb_scheduler.c:237) with a
+    // checked `exp >= 0` early-return guard.
+    let measure = measured(
+        "int subject(int base, int exp) {\n\
+             int result = 1;\n\
+             if (exp < 0) {\n\
+                 return 0;\n\
+             }\n\
+             while (exp) {\n\
+                 if (exp & 1) result *= base;\n\
+                 exp >>= 1;\n\
+                 base *= base;\n\
+             }\n\
+             return result;\n\
+         }\n",
+    );
+    assert_eq!(measure.bound_kind, BoundKind::RightShift);
+    assert_eq!(measure.counter, "exp");
+    assert_eq!(measure.max_iterations, 32);
+
+    // Enclosing `if (exp >= 0)` guard and `while (exp > 0)` with `exp = exp >> 1`.
+    let enclosed = measured(
+        "int subject(int base, int exp) {\n\
+             int result = 1;\n\
+             if (exp >= 0) {\n\
+                 while (exp > 0) {\n\
+                     if (exp & 1) result *= base;\n\
+                     exp = exp >> 1;\n\
+                     base *= base;\n\
+                 }\n\
+             }\n\
+             return result;\n\
+         }\n",
+    );
+    assert_eq!(enclosed.bound_kind, BoundKind::RightShift);
+    assert_eq!(enclosed.max_iterations, 32);
+
+    // Shift by k = 2 halves the bound: ceil(32 / 2) = 16.
+    let shift2 = measured(
+        "int subject(int exp) {\n\
+             int steps = 0;\n\
+             if (exp < 0) return 0;\n\
+             while (exp) {\n\
+                 steps++;\n\
+                 exp >>= 2;\n\
+             }\n\
+             return steps;\n\
+         }\n",
+    );
+    assert_eq!(shift2.bound_kind, BoundKind::RightShift);
+    assert_eq!(shift2.max_iterations, 16);
+}
+
+#[test]
+fn right_shift_unsigned_counter_needs_no_precondition() {
+    if !clang_available() {
+        return;
+    }
+    let u32_measure = measured(
+        "int subject(int base, unsigned int exp) {\n\
+             int result = 1;\n\
+             while (exp) {\n\
+                 if (exp & 1) result *= base;\n\
+                 exp >>= 1;\n\
+                 base *= base;\n\
+             }\n\
+             return result;\n\
+         }\n",
+    );
+    assert_eq!(u32_measure.bound_kind, BoundKind::RightShift);
+    assert_eq!(u32_measure.max_iterations, 32);
+
+    let u64_measure = measured(
+        "int subject(uint64_t exp) {\n\
+             int steps = 0;\n\
+             while (exp > 0) {\n\
+                 steps++;\n\
+                 exp = exp >> 1;\n\
+             }\n\
+             return steps;\n\
+         }\n",
+    );
+    assert_eq!(u64_measure.bound_kind, BoundKind::RightShift);
+    assert_eq!(u64_measure.max_iterations, 64);
+}
+
+#[test]
+fn right_shift_signed_without_precondition_or_with_body_write_is_refused() {
+    if !clang_available() {
+        return;
+    }
+    // Signed `exp` without precondition: refused fail-closed.
+    let unguarded = only_loop(
+        "int subject(int base, int exp) {\n\
+             int result = 1;\n\
+             while (exp) {\n\
+                 if (exp & 1) result *= base;\n\
+                 exp >>= 1;\n\
+                 base *= base;\n\
+             }\n\
+             return result;\n\
+         }\n",
+    );
+    assert!(unguarded.measure.is_none());
+    assert_eq!(unguarded.refusal, Some("no-counter"));
+    assert!(
+        unguarded
+            .detail
+            .as_deref()
+            .is_some_and(|d| d.contains("precondition")),
+        "{unguarded:?}"
+    );
+
+    // Precondition invalidated by an intervening write before the loop: refused.
+    assert_eq!(
+        refusal(
+            "int subject(int exp) {\n\
+                 if (exp < 0) return 0;\n\
+                 exp = use(exp);\n\
+                 while (exp) {\n\
+                     exp >>= 1;\n\
+                 }\n\
+                 return 0;\n\
+             }\n"
+        ),
+        "no-counter"
+    );
+
+    // Extra write to `exp` inside the loop body: refused.
+    assert_eq!(
+        refusal(
+            "int subject(int base, int exp) {\n\
+                 if (exp < 0) return 0;\n\
+                 while (exp) {\n\
+                     if (base == 0) exp = 1;\n\
+                     exp >>= 1;\n\
+                 }\n\
+                 return 0;\n\
+             }\n"
+        ),
+        "counter-written-in-loop"
+    );
+
+    // `continue` before the right-shift step may skip halving: refused.
+    assert_eq!(
+        refusal(
+            "int subject(unsigned int exp) {\n\
+                 while (exp) {\n\
+                     if (use((int) exp)) continue;\n\
+                     exp >>= 1;\n\
+                 }\n\
+                 return 0;\n\
+             }\n"
+        ),
+        "no-counter"
+    );
+}

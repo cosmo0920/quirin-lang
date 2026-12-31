@@ -163,6 +163,9 @@ pub enum BoundKind {
     StableLocal,
     /// A value of an unsigned type at most 16 bits wide.
     TypeRange,
+    /// Card W45-FB-MEASURE-SHIFT-PRECONDITION: a right-shifted `while` loop
+    /// bounded by its integer type's bit width (`ceil(width / k)`).
+    RightShift,
 }
 
 impl BoundKind {
@@ -171,7 +174,199 @@ impl BoundKind {
             Self::Constant => "constant",
             Self::StableLocal => "stable-local",
             Self::TypeRange => "type-range",
+            Self::RightShift => "right-shift",
         }
+    }
+}
+
+/// Why a `while` loop carries no checked right-shift measure. Shared with
+/// `QCore.ShiftMeasure.ShiftRefusal`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub enum ShiftRefusal {
+    NotShiftLoop,
+    CounterNotLocalInteger,
+    CounterAddressTaken,
+    OpaqueControl,
+    LabelInLoop,
+    CounterWrittenInLoop,
+    ContinueBeforeShift,
+    ShiftAmountOutOfRange,
+    MissingNonNegativePrecondition,
+}
+
+impl ShiftRefusal {
+    /// The stable code shared with `QCore.ShiftMeasure.ShiftRefusal.code`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::NotShiftLoop => "not-shift-loop",
+            Self::CounterNotLocalInteger => "counter-not-local-integer",
+            Self::CounterAddressTaken => "counter-address-taken",
+            Self::OpaqueControl => "opaque-control",
+            Self::LabelInLoop => "label-in-loop",
+            Self::CounterWrittenInLoop => "counter-written-in-loop",
+            Self::ContinueBeforeShift => "continue-before-shift",
+            Self::ShiftAmountOutOfRange => "shift-amount-out-of-range",
+            Self::MissingNonNegativePrecondition => "missing-non-negative-precondition",
+        }
+    }
+
+    fn to_loop_refusal(self) -> Refusal {
+        match self {
+            Self::NotShiftLoop
+            | Self::ContinueBeforeShift
+            | Self::ShiftAmountOutOfRange
+            | Self::MissingNonNegativePrecondition => Refusal::NoCounter,
+            Self::CounterNotLocalInteger => Refusal::CounterNotLocalInteger,
+            Self::CounterAddressTaken => Refusal::CounterAddressTaken,
+            Self::OpaqueControl => Refusal::OpaqueControl,
+            Self::LabelInLoop => Refusal::LabelInLoop,
+            Self::CounterWrittenInLoop => Refusal::CounterWrittenInLoop,
+        }
+    }
+}
+
+/// The right-shift loop, abstracted to what [`decide_shift`] reads. Shared
+/// with `QCore.ShiftMeasure.ShiftShape`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct ShiftShape {
+    pub is_while: bool,
+    pub condition_tests_var: bool,
+    pub unconditional_shift: bool,
+    pub counter_local_integer: bool,
+    pub counter_address_taken: bool,
+    pub opaque_control: bool,
+    pub label_in_loop: bool,
+    pub counter_written_elsewhere: bool,
+    pub continue_before_shift: bool,
+    pub shift_amount_in_range: bool,
+    pub unsigned_or_non_negative: bool,
+}
+
+/// The decision for one right-shift `while` loop (`QCore.ShiftMeasure.decideShift`):
+/// `None` when admitted with bit-width bound `ceil(width / k)`, otherwise the
+/// first refusal in this precedence.
+pub fn decide_shift(shape: &ShiftShape) -> Option<ShiftRefusal> {
+    let gates = [
+        (
+            !shape.is_while || !shape.condition_tests_var || !shape.unconditional_shift,
+            ShiftRefusal::NotShiftLoop,
+        ),
+        (
+            !shape.counter_local_integer,
+            ShiftRefusal::CounterNotLocalInteger,
+        ),
+        (
+            shape.counter_address_taken,
+            ShiftRefusal::CounterAddressTaken,
+        ),
+        (shape.opaque_control, ShiftRefusal::OpaqueControl),
+        (shape.label_in_loop, ShiftRefusal::LabelInLoop),
+        (
+            shape.counter_written_elsewhere,
+            ShiftRefusal::CounterWrittenInLoop,
+        ),
+        (
+            shape.continue_before_shift,
+            ShiftRefusal::ContinueBeforeShift,
+        ),
+        (
+            !shape.shift_amount_in_range,
+            ShiftRefusal::ShiftAmountOutOfRange,
+        ),
+        (
+            !shape.unsigned_or_non_negative,
+            ShiftRefusal::MissingNonNegativePrecondition,
+        ),
+    ];
+    gates
+        .iter()
+        .find(|(fails, _)| *fails)
+        .map(|(_, refusal)| *refusal)
+}
+
+/// One shared right-shift vector: the shape's 11 gates and expected code.
+pub type ShiftDecideVector = ([bool; 11], &'static str);
+
+/// Shared right-shift decision vectors. Identical to
+/// `QCore.ShiftMeasure.shiftDecideVectors`.
+pub const SHIFT_DECIDE_VECTORS: &[ShiftDecideVector] = &[
+    (
+        [true, true, true, true, false, false, false, false, false, true, true],
+        "admitted",
+    ),
+    (
+        [false, true, true, true, false, false, false, false, false, true, true],
+        "not-shift-loop",
+    ),
+    (
+        [true, false, true, true, false, false, false, false, false, true, true],
+        "not-shift-loop",
+    ),
+    (
+        [true, true, false, true, false, false, false, false, false, true, true],
+        "not-shift-loop",
+    ),
+    (
+        [true, true, true, false, false, false, false, false, false, true, true],
+        "counter-not-local-integer",
+    ),
+    (
+        [true, true, true, true, true, false, false, false, false, true, true],
+        "counter-address-taken",
+    ),
+    (
+        [true, true, true, true, false, true, false, false, false, true, true],
+        "opaque-control",
+    ),
+    (
+        [true, true, true, true, false, false, true, false, false, true, true],
+        "label-in-loop",
+    ),
+    (
+        [true, true, true, true, false, false, false, true, false, true, true],
+        "counter-written-in-loop",
+    ),
+    (
+        [true, true, true, true, false, false, false, false, true, true, true],
+        "continue-before-shift",
+    ),
+    (
+        [true, true, true, true, false, false, false, false, false, false, true],
+        "shift-amount-out-of-range",
+    ),
+    (
+        [true, true, true, true, false, false, false, false, false, true, false],
+        "missing-non-negative-precondition",
+    ),
+];
+
+/// Build the abstract shape of a right-shift vector row.
+pub fn shift_vector_shape(gates: [bool; 11]) -> ShiftShape {
+    let [
+        is_while,
+        condition_tests_var,
+        unconditional_shift,
+        counter_local_integer,
+        counter_address_taken,
+        opaque_control,
+        label_in_loop,
+        counter_written_elsewhere,
+        continue_before_shift,
+        shift_amount_in_range,
+        unsigned_or_non_negative,
+    ] = gates;
+    ShiftShape {
+        is_while,
+        condition_tests_var,
+        unconditional_shift,
+        counter_local_integer,
+        counter_address_taken,
+        opaque_control,
+        label_in_loop,
+        counter_written_elsewhere,
+        continue_before_shift,
+        shift_amount_in_range,
+        unsigned_or_non_negative,
     }
 }
 
@@ -729,7 +924,8 @@ impl<'a> UnitReader<'a> {
             lines: &loop_lines,
             list: self.list.is_some(),
         };
-        context.loops_in(body, &mut loops);
+        let nonneg = BTreeSet::new();
+        context.loops_in(body, &nonneg, &mut loops);
         let (loops, pending): (Vec<_>, Vec<_>) = loops.into_iter().unzip();
         self.functions.push(FunctionMeasures {
             function: name.to_owned(),
@@ -1078,7 +1274,12 @@ struct Reading {
 }
 
 impl Context<'_> {
-    fn loops_in(&self, node: &Value, into: &mut Vec<(LoopFact, Option<PendingList>)>) {
+    fn loops_in(
+        &self,
+        node: &Value,
+        nonneg: &BTreeSet<String>,
+        into: &mut Vec<(LoopFact, Option<PendingList>)>,
+    ) {
         let loop_kind = match kind(node) {
             "ForStmt" => Some("for"),
             "WhileStmt" => Some("while"),
@@ -1087,20 +1288,100 @@ impl Context<'_> {
         };
         if let Some(loop_kind) = loop_kind {
             let pending = self.list.then(|| self.pending_list(node, loop_kind));
-            into.push((self.fact(node, loop_kind), pending));
+            into.push((self.fact(node, loop_kind, nonneg), pending));
+            let mut inner_nonneg = nonneg.clone();
+            inner_nonneg.retain(|id| !writes(node, id, None));
+            for child in children(node) {
+                self.loops_in(child, &inner_nonneg, into);
+            }
+            return;
         }
-        for child in children(node) {
-            self.loops_in(child, into);
+        match kind(node) {
+            "CompoundStmt" => {
+                let mut cur = nonneg.clone();
+                for stmt in children(node) {
+                    if contains_any_label(stmt) {
+                        cur.clear();
+                    }
+                    self.loops_in(stmt, &cur, into);
+                    if kind(stmt) == "IfStmt"
+                        && stmt["hasElse"] != true
+                        && stmt["hasVar"] != true
+                        && stmt["hasInit"] != true
+                    {
+                        let parts = children(stmt);
+                        if parts.len() == 2 && always_returns(&parts[1]) {
+                            let cond = &parts[0];
+                            cur.retain(|id| !writes(cond, id, None));
+                            for var_id in self.negative_guards(cond) {
+                                if !writes(cond, &var_id, None) {
+                                    cur.insert(var_id);
+                                }
+                            }
+                            continue;
+                        }
+                    }
+                    cur.retain(|id| !writes(stmt, id, None));
+                    if kind(stmt) == "DeclStmt" {
+                        for decl in children(stmt) {
+                            if kind(decl) == "VarDecl"
+                                && decl["init"] == "c"
+                                && let Some(id) = decl["id"].as_str()
+                                && children(decl)
+                                    .last()
+                                    .and_then(|e| self.constant(e))
+                                    .is_some_and(|v| v >= 0)
+                            {
+                                cur.insert(id.to_owned());
+                            }
+                        }
+                    }
+                }
+            }
+            "IfStmt" if node["hasVar"] != true && node["hasInit"] != true => {
+                let parts = children(node);
+                if parts.len() >= 2 {
+                    let cond = &parts[0];
+                    let then_branch = &parts[1];
+                    let mut base = nonneg.clone();
+                    base.retain(|id| !writes(cond, id, None));
+                    let mut then_nonneg = base.clone();
+                    for var_id in self.positive_guards(cond) {
+                        if !writes(cond, &var_id, None) {
+                            then_nonneg.insert(var_id);
+                        }
+                    }
+                    self.loops_in(then_branch, &then_nonneg, into);
+                    if node["hasElse"] == true && parts.len() >= 3 {
+                        let mut else_nonneg = base;
+                        for var_id in self.negative_guards(cond) {
+                            if !writes(cond, &var_id, None) {
+                                else_nonneg.insert(var_id);
+                            }
+                        }
+                        self.loops_in(&parts[2], &else_nonneg, into);
+                    }
+                } else {
+                    for child in children(node) {
+                        self.loops_in(child, nonneg, into);
+                    }
+                }
+            }
+            _ => {
+                for child in children(node) {
+                    self.loops_in(child, nonneg, into);
+                }
+            }
         }
     }
 
-    fn fact(&self, node: &Value, loop_kind: &'static str) -> LoopFact {
+    fn fact(&self, node: &Value, loop_kind: &'static str, nonneg: &BTreeSet<String>) -> LoopFact {
         let line = self
             .lines
             .get(&(std::ptr::from_ref(node) as usize))
             .copied()
             .flatten();
-        match self.measure(node, loop_kind) {
+        match self.measure(node, loop_kind, nonneg) {
             Ok(measure) => LoopFact {
                 line,
                 kind: loop_kind,
@@ -1120,7 +1401,15 @@ impl Context<'_> {
         }
     }
 
-    fn measure(&self, node: &Value, loop_kind: &str) -> Result<Measure, (Refusal, String)> {
+    fn measure(
+        &self,
+        node: &Value,
+        loop_kind: &str,
+        nonneg: &BTreeSet<String>,
+    ) -> Result<Measure, (Refusal, String)> {
+        if loop_kind == "while" {
+            return self.measure_shift(node, nonneg);
+        }
         let refuse = |shape: &Shape, detail: String| -> (Refusal, String) {
             (decide(shape).unwrap_or(Refusal::NoCounter), detail)
         };
@@ -1246,6 +1535,329 @@ impl Context<'_> {
             max_iterations,
             admitted_conjuncts: admitted.len(),
         })
+    }
+
+    /// Card W45-FB-MEASURE-SHIFT-PRECONDITION (gateway rule 44): a `while (v)`
+    /// or `while (v > 0)` loop where `v` is unconditionally right-shifted by a
+    /// constant `k` (`1 <= k < width`) on every iteration, with no other writes
+    /// to `v` in the loop, and either `v` is unsigned or a checked `v >= 0`
+    /// precondition holds on entry.
+    fn measure_shift(
+        &self,
+        node: &Value,
+        nonneg: &BTreeSet<String>,
+    ) -> Result<Measure, (Refusal, String)> {
+        let parts = children(node);
+        if node["hasVar"] == true || parts.len() != 2 {
+            return Err((Refusal::NoCounter, "a `while` loop has no counter".into()));
+        }
+        let (condition, body) = (&parts[0], &parts[1]);
+        let candidate = self
+            .shift_condition_vars(condition)
+            .into_iter()
+            .find_map(|var_id| {
+                self.find_unconditional_shift(body, &var_id)
+                    .map(|(shift_node, shift_amount, continue_before_shift)| {
+                        (var_id, shift_node, shift_amount, continue_before_shift)
+                    })
+            });
+        let Some((var_id, shift_node, shift_amount, continue_before_shift)) = candidate else {
+            return Err((Refusal::NoCounter, "a `while` loop has no counter".into()));
+        };
+        let counter = self.scope.locals.get(&var_id);
+        let counter_type = counter
+            .filter(|local| local.automatic && !local.volatile)
+            .and_then(|local| local.ty);
+        let name = counter
+            .map(|local| local.name.as_str())
+            .unwrap_or("<counter>");
+        let shape = ShiftShape {
+            is_while: true,
+            condition_tests_var: true,
+            unconditional_shift: true,
+            counter_local_integer: counter_type.is_some(),
+            counter_address_taken: self.scope.address_taken.contains(&var_id),
+            opaque_control: self.scope.opaque_control,
+            label_in_loop: entered_by_label(condition, false) || entered_by_label(body, false),
+            counter_written_elsewhere: writes(condition, &var_id, None)
+                || writes(body, &var_id, Some(shift_node)),
+            continue_before_shift,
+            shift_amount_in_range: counter_type
+                .zip(shift_amount)
+                .is_some_and(|(ty, k)| 1 <= k && k < i128::from(ty.width)),
+            unsigned_or_non_negative: counter_type
+                .is_some_and(|ty| !ty.signed || nonneg.contains(&var_id)),
+        };
+        if let Some(refusal) = decide_shift(&shape) {
+            let detail = match refusal {
+                ShiftRefusal::NotShiftLoop => "a `while` loop has no counter".into(),
+                ShiftRefusal::CounterNotLocalInteger => {
+                    "the shift counter is not an automatic, non-volatile local integer".into()
+                }
+                ShiftRefusal::CounterAddressTaken => {
+                    format!("the address of `{name}` is taken")
+                }
+                ShiftRefusal::OpaqueControl => "the function calls a returns-twice function or \
+                                                contains inline assembly or a block literal"
+                    .into(),
+                ShiftRefusal::LabelInLoop => {
+                    "the loop contains a label or a `case` of a `switch` outside it".into()
+                }
+                ShiftRefusal::CounterWrittenInLoop => {
+                    format!("`{name}` is written in the loop other than by its right shift")
+                }
+                ShiftRefusal::ContinueBeforeShift => {
+                    format!("a `continue` may skip the right-shift step on `{name}`")
+                }
+                ShiftRefusal::ShiftAmountOutOfRange => {
+                    format!("the right-shift amount on `{name}` is not a constant in 1..width")
+                }
+                ShiftRefusal::MissingNonNegativePrecondition => {
+                    format!("signed shift counter `{name}` has no checked `{name} >= 0` precondition")
+                }
+            };
+            return Err((refusal.to_loop_refusal(), detail));
+        }
+        let counter = counter.expect("admitted shift shape has local counter");
+        let counter_type = counter_type.expect("admitted shift shape has integer counter type");
+        let shift_k = u32::try_from(shift_amount.expect("admitted shift shape has constant k"))
+            .expect("shift amount in 1..width fits u32");
+        let max_iterations = u128::from(counter_type.width.div_ceil(shift_k));
+        Ok(Measure {
+            counter: counter.name.clone(),
+            counter_type: counter.written_spelling.clone(),
+            init: 0,
+            bound_kind: BoundKind::RightShift,
+            bound: max_iterations.to_string(),
+            measure: format!("bitlen({})", counter.name),
+            max_iterations,
+            admitted_conjuncts: 1,
+        })
+    }
+
+    /// Variables tested non-zero or positive by a top-level conjunct of a
+    /// `while` condition (`v`, `v > 0`, `0 < v`, `v != 0`, `0 != v`).
+    fn shift_condition_vars(&self, condition: &Value) -> Vec<String> {
+        let mut vars = Vec::new();
+        for conjunct in conjuncts(condition) {
+            let mut expr = bare(conjunct);
+            if kind(expr) == "ImplicitCastExpr"
+                && expr["castKind"] == "IntegralToBoolean"
+                && let Some(inner) = children(expr).first()
+            {
+                expr = bare(inner);
+            }
+            let (inner, preserving) = self.through_conversions(expr);
+            if preserving && let Some(id) = named(inner) {
+                vars.push(id.to_owned());
+                continue;
+            }
+            if kind(expr) != "BinaryOperator" {
+                continue;
+            }
+            let operands = children(expr);
+            if operands.len() != 2 {
+                continue;
+            }
+            match expr["opcode"].as_str() {
+                Some(">") => {
+                    if let Some((id, 0)) = self.var_compared_to_const(&operands[0], &operands[1]) {
+                        vars.push(id);
+                    }
+                }
+                Some("<") => {
+                    if let Some((id, 0)) = self.var_compared_to_const(&operands[1], &operands[0]) {
+                        vars.push(id);
+                    }
+                }
+                Some("!=") => {
+                    if let Some((id, 0)) = self
+                        .var_compared_to_const(&operands[0], &operands[1])
+                        .or_else(|| self.var_compared_to_const(&operands[1], &operands[0]))
+                    {
+                        vars.push(id);
+                    }
+                }
+                _ => {}
+            }
+        }
+        vars
+    }
+
+    /// Find an unconditional top-level right-shift statement `v >>= k` or
+    /// `v = v >> k` in `body`, returning `(shift_node, constant_k, continue_before_shift)`.
+    fn find_unconditional_shift<'v>(
+        &self,
+        body: &'v Value,
+        var_id: &str,
+    ) -> Option<(&'v Value, Option<i128>, bool)> {
+        if kind(body) == "CompoundStmt" {
+            let mut seen_continue = false;
+            for stmt in children(body) {
+                if let Some((shift_node, k)) = self.match_shift_stmt(stmt, var_id) {
+                    return Some((shift_node, k, seen_continue));
+                }
+                if contains_continue_for_current_loop(stmt) {
+                    seen_continue = true;
+                }
+            }
+            None
+        } else {
+            self.match_shift_stmt(body, var_id)
+                .map(|(shift_node, k)| (shift_node, k, false))
+        }
+    }
+
+    /// Match `v >>= k` or `v = v >> k` on `var_id`.
+    fn match_shift_stmt<'v>(
+        &self,
+        stmt: &'v Value,
+        var_id: &str,
+    ) -> Option<(&'v Value, Option<i128>)> {
+        let expr = bare(stmt);
+        if kind(expr) == "CompoundAssignOperator" && expr["opcode"] == ">>=" {
+            let [lhs, rhs] = children(expr) else {
+                return None;
+            };
+            return (named(lhs) == Some(var_id)).then(|| (expr, self.constant(rhs)));
+        }
+        if kind(expr) == "BinaryOperator" && expr["opcode"] == "=" {
+            let [lhs, rhs] = children(expr) else {
+                return None;
+            };
+            if named(lhs) != Some(var_id) {
+                return None;
+            }
+            let mut rhs_inner = bare(rhs);
+            while kind(rhs_inner) == "ImplicitCastExpr"
+                && matches!(
+                    rhs_inner["castKind"].as_str(),
+                    Some("IntegralCast" | "NoOp")
+                )
+            {
+                let Some(inner) = children(rhs_inner).first() else {
+                    break;
+                };
+                rhs_inner = bare(inner);
+            }
+            if kind(rhs_inner) == "BinaryOperator" && rhs_inner["opcode"] == ">>" {
+                let [shift_lhs, shift_rhs] = children(rhs_inner) else {
+                    return None;
+                };
+                let (shifted_var, preserving) = self.through_conversions(shift_lhs);
+                if preserving && named(shifted_var) == Some(var_id) {
+                    return Some((expr, self.constant(shift_rhs)));
+                }
+            }
+        }
+        None
+    }
+
+    /// Match a value-preserving comparison between a variable `lhs` and a
+    /// Clang-evaluated integer constant `rhs`.
+    fn var_compared_to_const(&self, lhs: &Value, rhs: &Value) -> Option<(String, i128)> {
+        let (inner, preserving) = self.through_conversions(lhs);
+        if !preserving {
+            return None;
+        }
+        let id = named(inner)?;
+        let value = self.constant(rhs)?;
+        let cmp_ty = integer_type(self.model, spelling(lhs))?;
+        if !cmp_ty.contains(value) || integer_type(self.model, spelling(rhs)) != Some(cmp_ty) {
+            return None;
+        }
+        Some((id.to_owned(), value))
+    }
+
+    /// Variables proven `>= 0` whenever `cond` evaluates to **false** (so
+    /// `if (cond) return ...;` establishes `v >= 0` on fallthrough, and `else`
+    /// establishes `v >= 0`).
+    fn negative_guards(&self, cond: &Value) -> Vec<String> {
+        let node = bare(cond);
+        match kind(node) {
+            "BinaryOperator" if node["opcode"] == "||" => children(node)
+                .iter()
+                .flat_map(|c| self.negative_guards(c))
+                .collect(),
+            "UnaryOperator" if node["opcode"] == "!" => children(node)
+                .first()
+                .map(|c| self.positive_guards(c))
+                .unwrap_or_default(),
+            "BinaryOperator" => {
+                let [lhs, rhs] = children(node) else {
+                    return Vec::new();
+                };
+                match node["opcode"].as_str() {
+                    Some("<") => self
+                        .var_compared_to_const(lhs, rhs)
+                        .filter(|(_, c)| *c >= 0)
+                        .map(|(id, _)| vec![id])
+                        .unwrap_or_default(),
+                    Some("<=") => self
+                        .var_compared_to_const(lhs, rhs)
+                        .filter(|(_, c)| *c >= -1)
+                        .map(|(id, _)| vec![id])
+                        .unwrap_or_default(),
+                    Some(">") => self
+                        .var_compared_to_const(rhs, lhs)
+                        .filter(|(_, c)| *c >= 0)
+                        .map(|(id, _)| vec![id])
+                        .unwrap_or_default(),
+                    Some(">=") => self
+                        .var_compared_to_const(rhs, lhs)
+                        .filter(|(_, c)| *c >= -1)
+                        .map(|(id, _)| vec![id])
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                }
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Variables proven `>= 0` whenever `cond` evaluates to **true** (so
+    /// `if (cond) { ... }` establishes `v >= 0` inside the `then` branch).
+    fn positive_guards(&self, cond: &Value) -> Vec<String> {
+        let node = bare(cond);
+        match kind(node) {
+            "BinaryOperator" if node["opcode"] == "&&" => children(node)
+                .iter()
+                .flat_map(|c| self.positive_guards(c))
+                .collect(),
+            "UnaryOperator" if node["opcode"] == "!" => children(node)
+                .first()
+                .map(|c| self.negative_guards(c))
+                .unwrap_or_default(),
+            "BinaryOperator" => {
+                let [lhs, rhs] = children(node) else {
+                    return Vec::new();
+                };
+                match node["opcode"].as_str() {
+                    Some(">=") => self
+                        .var_compared_to_const(lhs, rhs)
+                        .filter(|(_, c)| *c >= 0)
+                        .map(|(id, _)| vec![id])
+                        .unwrap_or_default(),
+                    Some(">") => self
+                        .var_compared_to_const(lhs, rhs)
+                        .filter(|(_, c)| *c >= -1)
+                        .map(|(id, _)| vec![id])
+                        .unwrap_or_default(),
+                    Some("<=") => self
+                        .var_compared_to_const(rhs, lhs)
+                        .filter(|(_, c)| *c >= 0)
+                        .map(|(id, _)| vec![id])
+                        .unwrap_or_default(),
+                    Some("<") => self
+                        .var_compared_to_const(rhs, lhs)
+                        .filter(|(_, c)| *c >= -1)
+                        .map(|(id, _)| vec![id])
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                }
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// Rule 48: everything the list decision reads from the function itself;
@@ -1504,6 +2116,49 @@ fn array_extent(spelling: &str) -> Option<i128> {
     (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
         .then(|| digits.parse().ok())
         .flatten()
+}
+
+/// Whether `node` or any descendant is a label, `case`, or `default` target.
+fn contains_any_label(node: &Value) -> bool {
+    matches!(kind(node), "LabelStmt" | "CaseStmt" | "DefaultStmt")
+        || children(node).iter().any(contains_any_label)
+}
+
+/// Whether `node` contains a `break`, `continue`, or `goto` that could bypass
+/// a trailing `return`.
+fn may_jump_out(node: &Value) -> bool {
+    matches!(
+        kind(node),
+        "BreakStmt" | "ContinueStmt" | "GotoStmt" | "IndirectGotoStmt"
+    ) || children(node).iter().any(may_jump_out)
+}
+
+/// Whether executing `node` unconditionally exits the function via `return`.
+fn always_returns(node: &Value) -> bool {
+    match kind(node) {
+        "ReturnStmt" => true,
+        "CompoundStmt" => {
+            let stmts = children(node);
+            stmts.iter().all(|s| !may_jump_out(s)) && stmts.last().is_some_and(always_returns)
+        }
+        "IfStmt" if node["hasElse"] == true && node["hasVar"] != true && node["hasInit"] != true => {
+            let parts = children(node);
+            parts.len() == 3 && always_returns(&parts[1]) && always_returns(&parts[2])
+        }
+        _ => false,
+    }
+}
+
+/// Whether `node` contains a `continue` targeting the immediately enclosing
+/// loop (does not descend into nested loops).
+fn contains_continue_for_current_loop(node: &Value) -> bool {
+    match kind(node) {
+        "ContinueStmt" => true,
+        "ForStmt" | "WhileStmt" | "DoStmt" => false,
+        _ => children(node)
+            .iter()
+            .any(contains_continue_for_current_loop),
+    }
 }
 
 /// The top-level conjuncts of a condition (`a && b && c`).

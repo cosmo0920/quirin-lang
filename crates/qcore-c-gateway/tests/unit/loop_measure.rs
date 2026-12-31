@@ -18,6 +18,7 @@
 use super::*;
 
 const LEAN: &str = include_str!("../../../../proof/QCore/CountedLoopMeasure.lean");
+const SHIFT_LEAN: &str = include_str!("../../../../proof/QCore/ShiftMeasure.lean");
 
 fn bools(text: &str) -> Vec<bool> {
     text.split(',')
@@ -141,6 +142,7 @@ fn an_admitted_conjunct_meets_its_premises() {
                     assert!(conjunct.local && !conjunct.written && !conjunct.address_taken);
                 }
                 BoundKind::TypeRange => assert!(conjunct.narrow),
+                BoundKind::RightShift => unreachable!("conjunct_kind never returns RightShift"),
             }
         }
     }
@@ -154,4 +156,69 @@ fn array_extents_are_one_dimensional_constants() {
     assert_eq!(array_extent("int[]"), None);
     assert_eq!(array_extent("int[n]"), None);
     assert_eq!(array_extent("int"), None);
+}
+
+fn shift_lean_vectors() -> Vec<(Vec<bool>, String)> {
+    let table = SHIFT_LEAN
+        .split("def shiftDecideVectors : List (List Bool × String) := [")
+        .nth(1)
+        .expect("shift table header");
+    let table = &table[..table.find("\n]").expect("end of shift table")];
+    table
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("(["))
+        .map(|row| {
+            let row = row.trim_end_matches(',');
+            let row = &row[1..row.len() - 1];
+            let gates_end = row.find(']').expect("shift gates");
+            let gates = bools(&row[1..gates_end]);
+            let code = row[gates_end + 1..]
+                .trim_start_matches([',', ' '])
+                .trim_matches('"')
+                .to_owned();
+            (gates, code)
+        })
+        .collect()
+}
+
+fn shift_outcome(shape: &ShiftShape) -> &'static str {
+    decide_shift(shape).map_or("admitted", ShiftRefusal::code)
+}
+
+#[test]
+fn the_shift_decide_vectors_hold_and_match_the_lean_table() {
+    for (gates, code) in SHIFT_DECIDE_VECTORS {
+        assert_eq!(
+            shift_outcome(&shift_vector_shape(*gates)),
+            *code,
+            "{gates:?}"
+        );
+    }
+    let rust = SHIFT_DECIDE_VECTORS
+        .iter()
+        .map(|(gates, code)| (gates.to_vec(), (*code).to_owned()))
+        .collect::<Vec<_>>();
+    assert_eq!(shift_lean_vectors(), rust);
+}
+
+#[test]
+fn every_shift_refusal_code_is_the_lean_code() {
+    let all = [
+        ShiftRefusal::NotShiftLoop,
+        ShiftRefusal::CounterNotLocalInteger,
+        ShiftRefusal::CounterAddressTaken,
+        ShiftRefusal::OpaqueControl,
+        ShiftRefusal::LabelInLoop,
+        ShiftRefusal::CounterWrittenInLoop,
+        ShiftRefusal::ContinueBeforeShift,
+        ShiftRefusal::ShiftAmountOutOfRange,
+        ShiftRefusal::MissingNonNegativePrecondition,
+    ];
+    for refusal in all {
+        assert!(
+            SHIFT_LEAN.contains(&format!("=> \"{}\"", refusal.code())),
+            "{refusal:?} has no Lean code"
+        );
+    }
 }
