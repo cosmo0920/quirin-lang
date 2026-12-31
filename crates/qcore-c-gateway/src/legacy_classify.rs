@@ -836,20 +836,74 @@ impl Parser<'_> {
         })
     }
 
-    /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: whether a `for` loop is a
-    /// canonical counted loop whose exit leaves `INDEX = max(0, BOUND)`: the
-    /// header spells `INDEX = 0; INDEX < BOUND; INDEX++`, the init and
-    /// increment clauses were lowered to exactly `INDEX = 0` and a forget of
-    /// `INDEX`, both names are declared integers whose slot no other lvalue
-    /// designates, an unsigned index cannot wrap before the bound, and the
-    /// body neither writes either name nor leaves or enters except through
-    /// the header.
+    /// Card **W43-INDEXED-RESOURCE-COLLECTIONS** & **W43-COLLECTION-LOOP-SHAPES**:
+    /// validate the bound premises for a counted `for` or `while` loop (`index`
+    /// and `bound`), returning `(bound_name, member_bound)` for body checking.
+    fn counted_bound_premises<'a>(
+        &self,
+        index: &str,
+        bound: &'a crate::indexed_collection::BoundSpelling,
+        condition_supported: bool,
+        condition_access_present: bool,
+    ) -> Option<(Option<&'a str>, Option<(&'a str, &'a str)>)> {
+        if !self.frame_protected.contains(index) {
+            return None;
+        }
+        match bound {
+            crate::indexed_collection::BoundSpelling::Name(name) => {
+                if !condition_supported
+                    || !self.frame_protected.contains(name)
+                    || !self.collection_types.counted(index, bound)
+                {
+                    return None;
+                }
+                Some((Some(name.as_str()), None))
+            }
+            crate::indexed_collection::BoundSpelling::Literal(_) => {
+                if !condition_supported || !self.collection_types.counted(index, bound) {
+                    return None;
+                }
+                Some((None, None))
+            }
+            crate::indexed_collection::BoundSpelling::Member { base, field } => {
+                if !condition_access_present
+                    || !self.frame_protected.contains(base)
+                    || !self.collection_types.member_field_immutable(field)
+                {
+                    return None;
+                }
+                let Some(crate::typed_field_access::DeclaredType::RecordPointer(tag)) =
+                    self.typed_types.declared_type(base)
+                else {
+                    return None;
+                };
+                let bound_class = self.typed_model.integer_field(tag, field)?;
+                if !self.collection_types.counted_member(index, bound_class) {
+                    return None;
+                }
+                Some((None, Some((base.as_str(), field.as_str()))))
+            }
+        }
+    }
+
+    /// Card **W43-INDEXED-RESOURCE-COLLECTIONS** & **W43-COLLECTION-LOOP-SHAPES**:
+    /// whether a `for` loop is a counted loop whose exit leaves
+    /// `INDEX = max(0, BOUND)`: the header spells `INDEX = 0; INDEX < BOUND;
+    /// INDEX++` (with `BOUND` a literal, a plain scalar, or an immutable
+    /// record-pointer member `S->F`), the init and increment clauses were
+    /// lowered to exactly `INDEX = 0` and a forget of `INDEX`, both names are
+    /// declared integers whose slot no other lvalue designates, an unsigned
+    /// index cannot wrap before the bound, and the body neither writes either
+    /// name nor leaves or enters except through the header.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn counted_loop(
         &self,
         init: Option<&(LegacyInstruction, usize)>,
         condition: &[Token],
         increment: &[Token],
         lowered_increment: Option<&(LegacyInstruction, usize)>,
+        condition_supported: bool,
+        condition_access_present: bool,
         body: &[Token],
     ) -> Option<(String, crate::indexed_collection::Term)> {
         let texts = |tokens: &[Token]| {
@@ -881,23 +935,83 @@ impl Parser<'_> {
         )?;
         if index != *destination
             || !matches!(step, LegacyInstruction::ForgetScalar { destination } if *destination == index)
-            || !self.frame_protected.contains(&index)
-            || !self.collection_types.counted(&index, &bound)
         {
             return None;
         }
-        let bound_name = match &bound {
-            crate::indexed_collection::BoundSpelling::Name(name) => {
-                if !self.frame_protected.contains(name) {
-                    return None;
-                }
-                Some(name.as_str())
-            }
-            crate::indexed_collection::BoundSpelling::Literal(_) => None,
-        };
+        let (bound_name, member_bound) = self.counted_bound_premises(
+            &index,
+            &bound,
+            condition_supported,
+            condition_access_present,
+        )?;
         let body_view = body_texts.iter().map(String::as_str).collect::<Vec<_>>();
-        crate::indexed_collection::body_keeps_exit_equation(&body_view, &index, bound_name)
-            .then(|| (index.clone(), bound.term()))
+        crate::indexed_collection::body_keeps_exit_equation_with_options(
+            &body_view,
+            &index,
+            bound_name,
+            member_bound,
+            true,
+        )
+        .then(|| (index.clone(), bound.term()))
+    }
+
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: whether a `while` loop is a
+    /// counted loop `while (INDEX < BOUND) { ...; INDEX++; }`. Requires
+    /// `INDEX = 0` at loop entry (enforced flow-sensitively by
+    /// `CountedLoopEntry`), refuses `continue` (which would skip `INDEX++`),
+    /// and replaces the trailing `ForgetScalar { destination: INDEX }` with
+    /// `CountedLoopStep { index }`.
+    pub(super) fn counted_while_loop(
+        &self,
+        condition: &[Token],
+        condition_supported: bool,
+        condition_access_present: bool,
+        body_tokens: &[Token],
+        body: &mut [Statement],
+    ) -> Option<(String, crate::indexed_collection::Term)> {
+        let condition_view: Vec<&str> = condition.iter().map(|t| t.text.as_str()).collect();
+        let (index, bound) = crate::indexed_collection::counted_while_condition(&condition_view)?;
+        let (bound_name, member_bound) = self.counted_bound_premises(
+            &index,
+            &bound,
+            condition_supported,
+            condition_access_present,
+        )?;
+        let body_view: Vec<&str> = body_tokens.iter().map(|t| t.text.as_str()).collect();
+        let prefix = crate::indexed_collection::strip_trailing_while_increment(&body_view, &index)?;
+        if !crate::indexed_collection::body_keeps_exit_equation_with_options(
+            prefix,
+            &index,
+            bound_name,
+            member_bound,
+            false,
+        ) {
+            return None;
+        }
+        if !replace_trailing_forget_with_step(body, &index) {
+            return None;
+        }
+        Some((index, bound.term()))
+    }
+
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: whether a `while` loop is a
+    /// decrementing release sweep `while (INDEX-- > 0) { ... }`.
+    pub(super) fn decrement_while_loop(
+        &self,
+        condition: &[Token],
+        body_tokens: &[Token],
+    ) -> Option<String> {
+        let condition_view: Vec<&str> = condition.iter().map(|t| t.text.as_str()).collect();
+        let index = crate::indexed_collection::decrement_while_condition(&condition_view)?;
+        if !self.frame_protected.contains(&index) || !self.collection_types.decrement_index(&index)
+        {
+            return None;
+        }
+        let body_view: Vec<&str> = body_tokens.iter().map(|t| t.text.as_str()).collect();
+        crate::indexed_collection::body_keeps_exit_equation_with_options(
+            &body_view, &index, None, None, false,
+        )
+        .then_some(index)
     }
 
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: a refused `if` condition that
@@ -2991,5 +3105,40 @@ mod top_level_assignment_scan_tests {
         );
         assert_eq!(top_level_simple_assignment(&["=", "x"]), None);
         assert!(is_assignment_equal(&["=", "x"], 0));
+    }
+}
+
+/// Card **W43-COLLECTION-LOOP-SHAPES**: replace the trailing
+/// `ForgetScalar { destination: index }` statement of a counted `while` loop
+/// body with `CountedLoopStep { index }`. Unwraps `Statement::Located` and
+/// trailing `Statement::Block`.
+fn replace_trailing_forget_with_step(body: &mut [Statement], index: &str) -> bool {
+    let Some(last) = body.last_mut() else {
+        return false;
+    };
+    let mut current = last;
+    loop {
+        match current {
+            Statement::Located { inner, .. } => current = inner.as_mut(),
+            Statement::Block(statements) => {
+                let Some(tail) = statements.last_mut() else {
+                    return false;
+                };
+                current = tail;
+            }
+            Statement::Instruction(instruction, _) => {
+                if matches!(
+                    instruction,
+                    LegacyInstruction::ForgetScalar { destination } if destination == index
+                ) {
+                    *instruction = LegacyInstruction::CountedLoopStep {
+                        index: index.to_owned(),
+                    };
+                    return true;
+                }
+                return false;
+            }
+            _ => return false,
+        }
     }
 }

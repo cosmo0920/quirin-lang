@@ -461,6 +461,8 @@ pub(crate) fn admits_descriptor_read(
         | LegacyInstruction::BranchOnElementNull { .. }
         | LegacyInstruction::CountedLoopHeader { .. }
         | LegacyInstruction::CountedLoopStep { .. }
+        | LegacyInstruction::CountedLoopEntry { .. }
+        | LegacyInstruction::DecrementLoopHeader { .. }
         | LegacyInstruction::AggregateStore { .. }
         // Card W45-SUB-OBJECT-STORES: a store into a member. A descriptor is
         // custody, never data, so a store whose statement reads one is never

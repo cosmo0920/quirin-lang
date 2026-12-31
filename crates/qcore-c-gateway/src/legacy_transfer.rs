@@ -343,6 +343,13 @@ pub(super) struct AbstractState {
     /// (indices, bounds, counters) this path binds to zero, kept by the
     /// collection rules themselves so that a vacuous path cannot weaken them.
     pub(super) index_zero: BTreeSet<String>,
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: counted `while` loop indices that
+    /// were provably zero at their loop entry gate (`CountedLoopEntry`), kept
+    /// across `CountedLoopStep` and cleared on loop exit or non-step writes.
+    pub(super) counted_entry_zero: BTreeSet<String>,
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: scalar equalities `name == bound`
+    /// established at counted-loop exit or decrementing-sweep entry.
+    pub(super) index_eq: BTreeMap<String, crate::indexed_collection::Term>,
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: no execution reaches here for
     /// the collection facts — a counted loop's body edge whose bound is zero
     /// when clamped, which its never-negative index cannot be below. The
@@ -663,6 +670,10 @@ impl crate::indexed_collection::Scalars for AbstractState {
             .get(name)
             .map(|bounds| bounds.iter().cloned().collect())
             .unwrap_or_default()
+    }
+
+    fn equal_to(&self, name: &str) -> Option<crate::indexed_collection::Term> {
+        self.index_eq.get(name).cloned()
     }
 }
 
@@ -1109,6 +1120,17 @@ impl AbstractState {
             .intersection(&incoming.index_zero)
             .cloned()
             .collect();
+        self.counted_entry_zero = before
+            .counted_entry_zero
+            .intersection(&incoming.counted_entry_zero)
+            .cloned()
+            .collect();
+        self.index_eq = before
+            .index_eq
+            .iter()
+            .filter(|(k, v)| incoming.index_eq.get(*k) == Some(*v))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         self.index_bounds = intersect_bounds(&before.index_bounds, &incoming.index_bounds);
         if before.collections.is_empty() && incoming.collections.is_empty() {
             return;
@@ -1138,6 +1160,8 @@ impl AbstractState {
         self.index_bounds = from.index_bounds.clone();
         self.clamped_zero = from.clamped_zero.clone();
         self.index_zero = from.index_zero.clone();
+        self.counted_entry_zero = from.counted_entry_zero.clone();
+        self.index_eq = from.index_eq.clone();
         self.collection_vacuous = from.collection_vacuous;
     }
 }
@@ -1296,7 +1320,8 @@ pub(super) fn rebound_names(instruction: &LegacyInstruction) -> Vec<&str> {
             destination: Some(destination),
             ..
         } => vec![destination.as_str()],
-        LegacyInstruction::CountedLoopStep { index } => vec![index.as_str()],
+        LegacyInstruction::CountedLoopStep { index }
+        | LegacyInstruction::DecrementLoopHeader { index, .. } => vec![index.as_str()],
         LegacyInstruction::ElementStore {
             index: crate::indexed_collection::IndexSpelling::PostIncrement(counter),
             ..
@@ -3008,11 +3033,13 @@ pub(super) fn collection_names(cfg: &LegacyCfg) -> BTreeSet<String> {
             | LegacyInstruction::BranchOnElementNull { index, .. } => {
                 names.extend(index.name().map(str::to_owned));
             }
-            LegacyInstruction::CountedLoopHeader { index, bound } => {
+            LegacyInstruction::CountedLoopHeader { index, bound, .. } => {
                 names.insert(index.clone());
                 names.extend(bound.name().map(str::to_owned));
             }
-            LegacyInstruction::CountedLoopStep { index } => {
+            LegacyInstruction::CountedLoopStep { index }
+            | LegacyInstruction::CountedLoopEntry { index, .. }
+            | LegacyInstruction::DecrementLoopHeader { index, .. } => {
                 names.insert(index.clone());
             }
             _ => {}
@@ -3860,7 +3887,29 @@ pub(super) fn refine_collection_edge(
             });
             feasible
         }
-        LegacyInstruction::CountedLoopHeader { index, bound } => {
+        LegacyInstruction::CountedLoopHeader {
+            index,
+            bound,
+            require_entry_zero,
+        } => {
+            if *require_entry_zero && !state.counted_entry_zero.contains(index) {
+                if edge != 0 {
+                    state.index_bounds.remove(index);
+                    let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                    for owner in owners {
+                        if state
+                            .collections
+                            .get(&owner)
+                            .is_some_and(|c| c.mentions(index))
+                        {
+                            state
+                                .collections
+                                .insert(owner, crate::indexed_collection::Collection::Unknown);
+                        }
+                    }
+                }
+                return true;
+            }
             if edge == 0 {
                 // The index is never negative, so a bound that is zero when
                 // clamped admits no iteration: the body edge's collection
@@ -3879,6 +3928,7 @@ pub(super) fn refine_collection_edge(
                     .insert(bound.clone());
             } else {
                 state.index_bounds.remove(index);
+                state.counted_entry_zero.remove(index);
                 // `index = max(0, bound)` here: an index still zero means the
                 // loop ran no iteration, so the bound is zero when clamped.
                 if crate::indexed_collection::Scalars::is_zero(state, index)
@@ -3886,6 +3936,7 @@ pub(super) fn refine_collection_edge(
                 {
                     state.clamped_zero.insert(name.to_owned());
                 }
+                state.index_eq.insert(index.clone(), bound.clone());
                 let owners = state.collections.keys().copied().collect::<Vec<_>>();
                 for owner in owners {
                     if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
@@ -3899,6 +3950,51 @@ pub(super) fn refine_collection_edge(
                         state.collections.insert(owner, collection);
                     }
                 }
+            }
+            true
+        }
+        LegacyInstruction::DecrementLoopHeader { index, .. } => {
+            if edge == 0 {
+                if crate::indexed_collection::le(
+                    &crate::indexed_collection::Term::var(index),
+                    &crate::indexed_collection::Term::Const(0),
+                    state,
+                ) {
+                    state.collection_vacuous = true;
+                } else {
+                    let first_iter_upper = state.index_eq.get(index).cloned();
+                    step_dec_collections(state, index, first_iter_upper.as_ref());
+                    state.pointers.remove(index);
+                }
+            } else {
+                let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                for owner in owners {
+                    if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
+                        state.collections.get(&owner).cloned()
+                        && ranges.mentions(index)
+                    {
+                        let collection = if ranges.substitute(
+                            index,
+                            &crate::indexed_collection::Term::Const(0),
+                            state,
+                        ) {
+                            crate::indexed_collection::Collection::Known(ranges)
+                        } else {
+                            crate::indexed_collection::Collection::Unknown
+                        };
+                        state.collections.insert(owner, collection);
+                    }
+                }
+                state.index_bounds.remove(index);
+                state.clamped_zero.remove(index);
+                state.index_zero.remove(index);
+                state.counted_entry_zero.remove(index);
+                state.index_eq.remove(index);
+                state.index_eq.retain(|_, v| v.name() != Some(index.as_str()));
+                for bounds in state.index_bounds.values_mut() {
+                    bounds.retain(|bound| bound.name() != Some(index.as_str()));
+                }
+                state.pointers.remove(index);
             }
             true
         }
@@ -5100,7 +5196,50 @@ pub(super) fn transfer_dispatch(
             step_collections(&mut state, index);
             state
         }
-        LegacyInstruction::CountedLoopHeader { .. } => state,
+        LegacyInstruction::CountedLoopEntry { index, decrement } => {
+            let mut state = state;
+            match decrement {
+                None => {
+                    if state.index_zero.contains(index) {
+                        state.counted_entry_zero.insert(index.clone());
+                    }
+                }
+                Some(snapshot) => {
+                    if let Some(target) = state.index_eq.get(index).cloned() {
+                        if let crate::indexed_collection::Term::Var {
+                            name: target_name,
+                            offset: 0,
+                        } = &target
+                        {
+                            let index_term = crate::indexed_collection::Term::var(index);
+                            let owners = state.collections.keys().copied().collect::<Vec<_>>();
+                            for owner in owners {
+                                if let Some(crate::indexed_collection::Collection::Known(
+                                    mut ranges,
+                                )) = state.collections.get(&owner).cloned()
+                                    && ranges.mentions(target_name)
+                                    && !ranges.mentions(index)
+                                    && ranges.substitute(target_name, &index_term, &state)
+                                {
+                                    state.collections.insert(
+                                        owner,
+                                        crate::indexed_collection::Collection::Known(ranges),
+                                    );
+                                }
+                            }
+                        }
+                    } else {
+                        state.index_eq.insert(
+                            index.clone(),
+                            crate::indexed_collection::Term::var(snapshot),
+                        );
+                    }
+                }
+            }
+            state
+        }
+        LegacyInstruction::CountedLoopHeader { .. }
+        | LegacyInstruction::DecrementLoopHeader { .. } => state,
         _ => {
             let mut state = state;
             if !state.collections.is_empty() {
@@ -5411,6 +5550,8 @@ pub(super) fn step_collections(state: &mut AbstractState, name: &str) {
     state.index_bounds.remove(name);
     state.clamped_zero.remove(name);
     state.index_zero.remove(name);
+    state.index_eq.remove(name);
+    state.index_eq.retain(|_, v| v.name() != Some(name));
     for bounds in state.index_bounds.values_mut() {
         bounds.retain(|bound| bound.name() != Some(name));
     }
@@ -5428,11 +5569,71 @@ pub(super) fn step_collections(state: &mut AbstractState, name: &str) {
     }
 }
 
+/// Card **W43-COLLECTION-LOOP-SHAPES**: step every collection mentioning `name`
+/// for `name--` on the body edge of `while (name-- > 0)`. On iteration 1
+/// (`first_iter_upper = Some(upper)`), inserts the empty `[name + 1, upper)`
+/// released segment so releasing `v[name]` merges into `[name, upper)`.
+pub(super) fn step_dec_collections(
+    state: &mut AbstractState,
+    name: &str,
+    first_iter_upper: Option<&crate::indexed_collection::Term>,
+) {
+    state.pointers.remove(name);
+    state.index_bounds.remove(name);
+    state.clamped_zero.remove(name);
+    state.index_zero.remove(name);
+    state.counted_entry_zero.remove(name);
+    state.index_eq.remove(name);
+    state.index_eq.retain(|_, v| v.name() != Some(name));
+    for bounds in state.index_bounds.values_mut() {
+        bounds.retain(|bound| bound.name() != Some(name));
+    }
+    let owners = state.collections.keys().copied().collect::<Vec<_>>();
+    for owner in owners {
+        if let Some(crate::indexed_collection::Collection::Known(mut ranges)) =
+            state.collections.get(&owner).cloned()
+            && ranges.mentions(name)
+        {
+            ranges.step_dec(name, state);
+            if let Some(upper) = first_iter_upper {
+                ranges.insert_empty_released_at(name, upper);
+            }
+            state
+                .collections
+                .insert(owner, crate::indexed_collection::Collection::Known(ranges));
+        }
+    }
+}
+
 /// Whether `instruction` may write the scalar `name` other than by a modeled
 /// step. Every name a collection bound reads is a slot no other lvalue
 /// designates (the classifier's premise), so only a write *by name* reaches
-/// it: a rebinding, or a refusal whose frame does not spare it.
+/// it: a rebinding, or a refusal whose frame does not spare it. For a member
+/// bound `"base->field"`, any rebinding/release/call-use of `base` or any
+/// store/unmodeled instruction invalidates it.
 pub(super) fn writes_scalar(instruction: &LegacyInstruction, name: &str) -> bool {
+    if let Some((base, _field)) = name.split_once("->") {
+        if rebound_names(instruction).contains(&base) {
+            return true;
+        }
+        if let Some(readings) = pointer_store_flow::readings(instruction) {
+            return readings.iter().any(|reading| writes_scalar(reading, name));
+        }
+        return match instruction {
+            LegacyInstruction::Release { source } => source == base,
+            LegacyInstruction::ContractCall { arguments, .. } => arguments
+                .iter()
+                .flatten()
+                .any(|arg| arg == base || arg.starts_with(&format!("{base}->"))),
+            LegacyInstruction::ScalarMemberStore { .. }
+            | LegacyInstruction::AggregateStore { .. }
+            | LegacyInstruction::SubObjectStore { .. }
+            | LegacyInstruction::PointerStore { .. }
+            | LegacyInstruction::Unknown { .. } => true,
+            LegacyInstruction::IndirectScalarAccess { frame: Some(_), .. } => true,
+            _ => false,
+        };
+    }
     if rebound_names(instruction).contains(&name) {
         return true;
     }
@@ -5477,6 +5678,15 @@ pub(super) fn forget_written_bounds(instruction: &LegacyInstruction, state: &mut
     state
         .index_zero
         .retain(|name| !writes_scalar(instruction, name));
+    state
+        .counted_entry_zero
+        .retain(|name| !writes_scalar(instruction, name));
+    state.index_eq.retain(|name, bound| {
+        !writes_scalar(instruction, name)
+            && bound
+                .name()
+                .is_none_or(|b| !writes_scalar(instruction, b))
+    });
     for bounds in state.index_bounds.values_mut() {
         bounds.retain(|bound| {
             bound
@@ -7340,8 +7550,10 @@ pub(super) fn transfer_base(
         // Card W43-INDEXED-RESOURCE-COLLECTIONS: decided by [`transfer`]
         // before this function is reached; as a base instruction a counted
         // loop's header is a `NoOp` and its step a forget.
-        LegacyInstruction::CountedLoopHeader { .. } => {}
-        LegacyInstruction::CountedLoopStep { index } => {
+        LegacyInstruction::CountedLoopHeader { .. }
+        | LegacyInstruction::CountedLoopEntry { .. } => {}
+        LegacyInstruction::CountedLoopStep { index }
+        | LegacyInstruction::DecrementLoopHeader { index, .. } => {
             state.pointers.remove(index);
         }
         LegacyInstruction::ElementStore { .. }

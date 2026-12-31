@@ -1124,13 +1124,15 @@ fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
             }
             collect_reads(fallback, out);
         }
-        LegacyInstruction::CountedLoopHeader { index, bound } => {
+        LegacyInstruction::CountedLoopHeader { index, bound, .. } => {
             push_place_root(out, index);
             if let crate::indexed_collection::Term::Var { name, .. } = bound {
                 push_place_root(out, name);
             }
         }
-        LegacyInstruction::CountedLoopStep { index } => {
+        LegacyInstruction::CountedLoopStep { index }
+        | LegacyInstruction::CountedLoopEntry { index, .. }
+        | LegacyInstruction::DecrementLoopHeader { index, .. } => {
             push_place_root(out, index);
         }
         LegacyInstruction::ArgumentReads {
@@ -1331,6 +1333,8 @@ fn mutation(instruction: &LegacyInstruction) -> Mutation {
         | LegacyInstruction::PointerStep { .. }
         | LegacyInstruction::CountedLoopHeader { .. }
         | LegacyInstruction::CountedLoopStep { .. }
+        | LegacyInstruction::CountedLoopEntry { .. }
+        | LegacyInstruction::DecrementLoopHeader { .. }
         | LegacyInstruction::NoOp => Mutation::None,
         _ => Mutation::Unseen,
     }

@@ -820,3 +820,216 @@ fn storing_non_heap_named_pointer_into_collection_stays_refused() {
         "expected `{INDIRECT}` in {keys:?}"
     );
 }
+
+// -- Card W43-COLLECTION-LOOP-SHAPES ----------------------------------------
+// Decrementing release sweeps (`while (i-- > 0)`), counted `while` headers,
+// and immutable member-bound loops (`for (i = 0; i < args->qcnt; i++)`).
+// Every fixture uses `__SIZE_TYPE__` (LLP64-safe on Windows and LP64 Linux).
+
+#[test]
+fn decrementing_release_sweep_after_fill_loop_is_safe() {
+    expect(
+        "fill with `for (i = 0; i < n; i++)`, release with `while (i-- > 0) x_free(v[i]);`",
+        "void w(const char *s, __SIZE_TYPE__ n) { char **v; __SIZE_TYPE__ i; \
+         v = x_alloc(n * 8); if (!v) return; \
+         for (i = 0; i < n; i++) v[i] = x_dup(s); \
+         while (i-- > 0) x_free(v[i]); \
+         x_free(v); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn decrementing_release_sweep_after_append_counter_is_safe() {
+    expect(
+        "append with `v[i++] = x_dup(s)`, release with `while (i-- > 0) x_free(v[i]);`",
+        "void w(const char *s, int k) { char **v; __SIZE_TYPE__ i = 0; \
+         v = x_alloc(64); if (!v) return; \
+         if (k) { v[i++] = x_dup(s); } v[i++] = x_dup(s); \
+         while (i-- > 0) x_free(v[i]); \
+         x_free(v); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn decrementing_release_sweep_with_break_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s, __SIZE_TYPE__ n, int k) { char **v; __SIZE_TYPE__ i; \
+         v = x_alloc(n * 8); if (!v) return; \
+         for (i = 0; i < n; i++) v[i] = x_dup(s); \
+         while (i-- > 0) { if (k) break; x_free(v[i]); } \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "`break` in `while (i-- > 0)` must refuse\n{body}");
+}
+
+#[test]
+fn decrementing_release_sweep_with_body_index_write_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s, __SIZE_TYPE__ n) { char **v; __SIZE_TYPE__ i; \
+         v = x_alloc(n * 8); if (!v) return; \
+         for (i = 0; i < n; i++) v[i] = x_dup(s); \
+         while (i-- > 0) { x_free(v[i]); i--; } \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "body write to `i` in `while (i-- > 0)` must refuse\n{body}");
+}
+
+#[test]
+fn decrementing_release_sweep_with_unrelated_index_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s, __SIZE_TYPE__ n, __SIZE_TYPE__ k) { char **v; __SIZE_TYPE__ i; \
+         v = x_alloc(n * 8); if (!v) return; \
+         for (i = 0; i < n; i++) v[i] = x_dup(s); \
+         while (k-- > 0) x_free(v[k]); \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "unrelated `k` in `while (k-- > 0)` must refuse\n{body}");
+}
+
+#[test]
+fn counted_while_fill_and_release_is_safe() {
+    expect(
+        "fill and release with `i = 0; while (i < n) { ...; i++; }`",
+        "void w(const char *s, __SIZE_TYPE__ n) { char **v; __SIZE_TYPE__ i = 0; \
+         v = x_alloc(n * 8); if (!v) return; \
+         while (i < n) { v[i] = x_dup(s); i++; } \
+         i = 0; \
+         while (i < n) { x_free(v[i]); i++; } \
+         x_free(v); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn counted_while_with_nonzero_entry_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s, __SIZE_TYPE__ n) { char **v; __SIZE_TYPE__ i = 0; \
+         v = x_alloc(n * 8); if (!v) return; \
+         while (i < n) { v[i] = x_dup(s); i++; } \
+         i = 1; \
+         while (i < n) { x_free(v[i]); i++; } \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "nonzero `i = 1` before `while (i < n)` must refuse\n{body}");
+}
+
+#[test]
+fn counted_while_with_continue_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s, __SIZE_TYPE__ n, int k) { char **v; __SIZE_TYPE__ i = 0; \
+         v = x_alloc(n * 8); if (!v) return; \
+         for (i = 0; i < n; i++) v[i] = x_dup(s); \
+         i = 0; \
+         while (i < n) { if (k) continue; x_free(v[i]); i++; } \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "`continue` in counted `while` skips `i++` and must refuse\n{body}");
+}
+
+#[test]
+fn counted_while_with_narrower_unsigned_index_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "void w(const char *s, __SIZE_TYPE__ n) { char **v; unsigned int i = 0; \
+         v = x_alloc(n * 8); if (!v) return; \
+         while (i < n) { v[i] = x_dup(s); i++; } \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "narrower `unsigned int i` vs `__SIZE_TYPE__ n` must refuse\n{body}");
+}
+
+#[test]
+fn member_bound_counted_for_fill_and_release_is_safe() {
+    expect(
+        "fill and release with `for (i = 0; i < args->qcnt; i++)`",
+        "struct q_args { __SIZE_TYPE__ qcnt; }; \
+         void w(const char *s, struct q_args *args) { char **v; __SIZE_TYPE__ i; \
+         if (!args) return; \
+         v = x_alloc(args->qcnt * 8); if (!v) return; \
+         for (i = 0; i < args->qcnt; i++) v[i] = x_dup(s); \
+         for (i = 0; i < args->qcnt; i++) x_free(v[i]); \
+         x_free(v); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn member_bound_fill_with_decrementing_release_is_safe() {
+    expect(
+        "fill with `for (i = 0; i < args->qcnt; i++)` and release with `while (i-- > 0)`",
+        "struct q_args { __SIZE_TYPE__ qcnt; }; \
+         void w(const char *s, struct q_args *args) { char **v; __SIZE_TYPE__ i; \
+         if (!args) return; \
+         v = x_alloc(args->qcnt * 8); if (!v) return; \
+         for (i = 0; i < args->qcnt; i++) v[i] = x_dup(s); \
+         while (i-- > 0) x_free(v[i]); \
+         x_free(v); }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn member_bound_modified_in_body_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "struct q_args { __SIZE_TYPE__ qcnt; }; \
+         void w(const char *s, struct q_args *args) { char **v; __SIZE_TYPE__ i; \
+         if (!args) return; \
+         v = x_alloc(args->qcnt * 8); if (!v) return; \
+         for (i = 0; i < args->qcnt; i++) v[i] = x_dup(s); \
+         for (i = 0; i < args->qcnt; i++) { x_free(v[i]); args->qcnt--; } \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "mutating `args->qcnt` in loop body must refuse\n{body}");
+}
+
+#[test]
+fn member_bound_aliased_write_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "struct q_args { __SIZE_TYPE__ qcnt; }; \
+         void w(const char *s, struct q_args *args, struct q_args *other) { char **v; __SIZE_TYPE__ i; \
+         if (!args || !other) return; \
+         v = x_alloc(args->qcnt * 8); if (!v) return; \
+         for (i = 0; i < args->qcnt; i++) v[i] = x_dup(s); \
+         other->qcnt = 0; \
+         for (i = 0; i < args->qcnt; i++) x_free(v[i]); \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "aliased write `other->qcnt = 0` must refuse\n{body}");
+}
+
+#[test]
+fn member_bound_narrower_unsigned_index_refuses() {
+    if !clang_available() {
+        return;
+    }
+    let body = "struct q_args { __SIZE_TYPE__ qcnt; }; \
+         void w(const char *s, struct q_args *args) { char **v; unsigned int i; \
+         if (!args) return; \
+         v = x_alloc(args->qcnt * 8); if (!v) return; \
+         for (i = 0; i < args->qcnt; i++) v[i] = x_dup(s); \
+         x_free(v); }";
+    let (status, _) = outcome(body);
+    assert_eq!(status, "Unknown", "narrower `unsigned int i` vs `__SIZE_TYPE__ args->qcnt` must refuse\n{body}");
+}

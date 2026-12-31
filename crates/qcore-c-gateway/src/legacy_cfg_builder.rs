@@ -74,6 +74,7 @@ enum CompileFrame<'a> {
     /// Finishing a `while` loop after its body has been compiled.
     FinishWhile {
         header: LegacyNodeId,
+        entry_node: LegacyNodeId,
         continuation: LegacyNodeId,
         planned: Option<(&'a condition_desugar::ConditionPlan, Vec<LegacyNodeId>)>,
     },
@@ -81,6 +82,7 @@ enum CompileFrame<'a> {
     FinishFor {
         statement: &'a Statement,
         header: LegacyNodeId,
+        header_entry: LegacyNodeId,
         continuation: LegacyNodeId,
         header_instruction: Option<Box<LegacyInstruction>>,
         planned: Option<(&'a condition_desugar::ConditionPlan, Vec<LegacyNodeId>)>,
@@ -267,6 +269,7 @@ impl CfgBuilder {
                 }
                 CompileFrame::FinishWhile {
                     header,
+                    entry_node,
                     continuation,
                     planned,
                 } => {
@@ -286,11 +289,12 @@ impl CfgBuilder {
                         // the loop.
                         self.nodes[header].loop_exit_edge = Some(1);
                     }
-                    result = header;
+                    result = entry_node;
                 }
                 CompileFrame::FinishFor {
                     statement,
                     header,
+                    header_entry,
                     continuation,
                     header_instruction,
                     planned,
@@ -346,7 +350,7 @@ impl CfgBuilder {
                                 false,
                             )
                         } else {
-                            header
+                            header_entry
                         };
                         result = init.as_ref().map_or(loop_entry, |clause| {
                             let (instruction, line) = clause.as_ref();
@@ -723,6 +727,7 @@ impl CfgBuilder {
             Statement::If { .. } => self.begin_if_chain(statement, continuation, frames),
             Statement::While {
                 line,
+                counted,
                 writes,
                 condition_supported,
                 condition_call,
@@ -739,10 +744,74 @@ impl CfgBuilder {
                     self.continue_targets.push(header);
                     frames.push(CompileFrame::FinishWhile {
                         header,
+                        entry_node: header,
                         continuation,
                         planned: Some((plan, ids)),
                     });
                     return Err(CompileWork::Sequence(body, header));
+                }
+                if let Some(kind) = counted {
+                    let (header, back_target, entry_node) = match kind {
+                        WhileLoopKind::Counted { index, bound } => {
+                            let header = self.push(
+                                LegacyInstruction::CountedLoopHeader {
+                                    index: index.clone(),
+                                    bound: bound.clone(),
+                                    require_entry_zero: true,
+                                },
+                                Vec::new(),
+                                *line,
+                                false,
+                            );
+                            let back_target = match condition_access {
+                                Some(access) => {
+                                    self.push((**access).clone(), vec![header], *line, false)
+                                }
+                                None => header,
+                            };
+                            let entry_node = self.push(
+                                LegacyInstruction::CountedLoopEntry {
+                                    index: index.clone(),
+                                    decrement: None,
+                                },
+                                vec![back_target],
+                                *line,
+                                false,
+                            );
+                            (header, back_target, entry_node)
+                        }
+                        WhileLoopKind::Decrement { index } => {
+                            let snapshot = format!("#dec_{}_{index}", self.nodes.len());
+                            let header = self.push(
+                                LegacyInstruction::DecrementLoopHeader {
+                                    index: index.clone(),
+                                    snapshot: snapshot.clone(),
+                                },
+                                Vec::new(),
+                                *line,
+                                false,
+                            );
+                            let entry_node = self.push(
+                                LegacyInstruction::CountedLoopEntry {
+                                    index: index.clone(),
+                                    decrement: Some(snapshot),
+                                },
+                                vec![header],
+                                *line,
+                                false,
+                            );
+                            (header, header, entry_node)
+                        }
+                    };
+                    self.break_targets.push(continuation);
+                    self.continue_targets.push(back_target);
+                    frames.push(CompileFrame::FinishWhile {
+                        header,
+                        entry_node,
+                        continuation,
+                        planned: None,
+                    });
+                    return Err(CompileWork::Sequence(body, back_target));
                 }
                 let instruction = if let Some(condition) = null_condition {
                     condition.branch()
@@ -765,6 +834,7 @@ impl CfgBuilder {
                 self.continue_targets.push(header);
                 frames.push(CompileFrame::FinishWhile {
                     header,
+                    entry_node: header,
                     continuation,
                     planned: None,
                 });
@@ -810,6 +880,7 @@ impl CfgBuilder {
                     frames.push(CompileFrame::FinishFor {
                         statement,
                         header,
+                        header_entry: header,
                         continuation,
                         header_instruction: None,
                         planned: Some((plan, ids)),
@@ -836,15 +907,22 @@ impl CfgBuilder {
                     Some((index, bound)) => LegacyInstruction::CountedLoopHeader {
                         index: index.clone(),
                         bound: bound.clone(),
+                        require_entry_zero: false,
                     },
                     None => instruction,
                 };
                 let header = self.push(instruction.clone(), Vec::new(), *line, false);
+                let header_entry = match (counted, condition_access) {
+                    (Some(_), Some(access)) => {
+                        self.push((**access).clone(), vec![header], *line, false)
+                    }
+                    _ => header,
+                };
                 // Card W45-FB-BACKLOG-CUSTODY: the second increment node, when
                 // there is one, leads to the header; the first leads to it.
-                let step_target = list_step.as_ref().map_or(header, |clause| {
+                let step_target = list_step.as_ref().map_or(header_entry, |clause| {
                     let (instruction, line) = clause.as_ref();
-                    self.push(instruction.clone(), vec![header], *line, false)
+                    self.push(instruction.clone(), vec![header_entry], *line, false)
                 });
                 let increment_entry = increment.as_ref().map_or(step_target, |clause| {
                     let (instruction, line) = clause.as_ref();
@@ -862,6 +940,7 @@ impl CfgBuilder {
                 frames.push(CompileFrame::FinishFor {
                     statement,
                     header,
+                    header_entry,
                     continuation,
                     header_instruction: Some(Box::new(instruction)),
                     planned: None,

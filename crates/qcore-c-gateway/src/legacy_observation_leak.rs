@@ -338,6 +338,8 @@ impl Pair<'_> {
             | LegacyInstruction::BranchOnElementNull { .. }
             | LegacyInstruction::CountedLoopHeader { .. }
             | LegacyInstruction::CountedLoopStep { .. }
+            | LegacyInstruction::CountedLoopEntry { .. }
+            | LegacyInstruction::DecrementLoopHeader { .. }
             | LegacyInstruction::ForgetScalar { .. }
             | LegacyInstruction::OpaqueValue { .. }
             | LegacyInstruction::VaArgPointer { .. }

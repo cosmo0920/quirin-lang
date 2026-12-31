@@ -387,6 +387,8 @@ pub(crate) fn check_instruction_depth(cfg: &LegacyCfg) -> Result<(), String> {
                 | ForgetScalar { .. }
                 | CountedLoopHeader { .. }
                 | CountedLoopStep { .. }
+                | CountedLoopEntry { .. }
+                | DecrementLoopHeader { .. }
                 | PointerStep { .. }
                 | ArgumentReads { .. }
                 | AggregateStore { .. }

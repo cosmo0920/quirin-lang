@@ -118,6 +118,12 @@ pub trait Scalars {
     /// Every bound `t` with `name < t` provably holding here (a counted loop's
     /// body edge).
     fn upper_bounds(&self, name: &str) -> Vec<Term>;
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: a bound `t` provably equal to
+    /// `name` here (e.g. `i == max(0, bound)` after a counted loop, or
+    /// `i == #dec_...` at entry to a decrementing release sweep).
+    fn equal_to(&self, _name: &str) -> Option<Term> {
+        None
+    }
 }
 
 /// A context that proves nothing: every comparison is syntactic.
@@ -139,6 +145,25 @@ fn evaluate(term: &Term, facts: &dyn Scalars) -> Term {
         }
         // `max(0, n + k) <= max(0, n) = 0` for `k <= 0`.
         Term::Var { name, offset } if *offset <= 0 && facts.clamped_zero(name) => Term::Const(0),
+        Term::Var { name, offset } => {
+            if let Some(target) = facts.equal_to(name) {
+                if *offset == 0 {
+                    return target;
+                }
+                if let Term::Var {
+                    name: target_name,
+                    offset: target_offset,
+                } = target
+                    && target_name.starts_with("#dec_")
+                {
+                    return Term::Var {
+                        name: target_name,
+                        offset: target_offset.saturating_add(*offset),
+                    };
+                }
+            }
+            term.clone()
+        }
         other => other.clone(),
     }
 }
@@ -541,6 +566,72 @@ impl Ranges {
         self.normalize(facts);
     }
 
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: the modeled decrement step `name--`
+    /// on the body edge of `while (name-- > 0)`: every bound `name + k` becomes
+    /// `name + (k + 1)`, because the new value is one less than the old.
+    pub fn step_dec(&mut self, name: &str, facts: &dyn Scalars) {
+        for point in &mut self.points {
+            if let Term::Var {
+                name: variable,
+                offset,
+            } = point
+                && variable == name
+            {
+                *offset = offset.saturating_add(1);
+            }
+        }
+        self.normalize(facts);
+    }
+
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: on the first iteration of a
+    /// decrementing sweep `while (i-- > 0)` where `i_old == upper` held at
+    /// entry (so `i_new + 1 == upper` now), insert the empty released segment
+    /// `[i + 1, upper)` at `i + 1` so releasing `v[i]` merges into `[i, upper)`.
+    pub fn insert_empty_released_at(&mut self, name: &str, upper: &Term) {
+        let target = Term::Var {
+            name: name.to_owned(),
+            offset: 1,
+        };
+        let Some(pos) = self.points.iter().position(|point| point == &target) else {
+            return;
+        };
+        if pos + 1 == self.points.len() {
+            self.slots.push(Slot::Released {
+                sites: BTreeSet::new(),
+            });
+            self.points.push(upper.clone());
+        } else {
+            self.slots.insert(
+                pos,
+                Slot::Released {
+                    sites: BTreeSet::new(),
+                },
+            );
+            self.points.insert(pos + 1, upper.clone());
+            for point in &mut self.points[pos + 2..] {
+                if let Term::Var {
+                    name: variable,
+                    offset,
+                } = point
+                    && variable == name
+                    && *offset >= 1
+                {
+                    let delta = *offset - 1;
+                    *point = match upper {
+                        Term::Const(c) => Term::Const(c.saturating_add(delta as u64)),
+                        Term::Var {
+                            name: upper_name,
+                            offset: upper_offset,
+                        } => Term::Var {
+                            name: upper_name.clone(),
+                            offset: upper_offset.saturating_add(delta),
+                        },
+                    };
+                }
+            }
+        }
+    }
+
     /// A counted loop's exit edge: `name` now equals `max(0, bound)`, so every
     /// bound `name + 0` becomes `bound`. A bound `name + k` with `k != 0` is
     /// not rewritten exactly by that equation, so the collection refuses.
@@ -834,8 +925,32 @@ pub fn null_condition(texts: &[&str]) -> Option<((String, IndexSpelling), bool)>
     None
 }
 
+/// Parse a counted-loop bound: a decimal literal, a plain scalar name distinct
+/// from `index`, or a record-pointer member `base -> field` with `base != index`.
+fn parse_bound_spelling(tokens: &[&str], index: &str) -> Option<BoundSpelling> {
+    let tokens = strip_parentheses(tokens);
+    match tokens {
+        [bound] if bound.bytes().all(|byte| byte.is_ascii_digit()) && !bound.is_empty() => {
+            Some(BoundSpelling::Literal(bound.parse().ok()?))
+        }
+        [bound] if is_plain_name(bound) && *bound != index => {
+            Some(BoundSpelling::Name((*bound).to_owned()))
+        }
+        [base, "-", ">", field]
+            if is_plain_name(base) && is_plain_name(field) && *base != index =>
+        {
+            Some(BoundSpelling::Member {
+                base: (*base).to_owned(),
+                field: (*field).to_owned(),
+            })
+        }
+        _ => None,
+    }
+}
+
 /// A canonical counted loop header `for (I = 0; I < B; I++)`: the index and
-/// the bound spelling. `init` may declare the index (`size_t I = 0`).
+/// the bound spelling. `init` may declare the index (`size_t I = 0`). `B` may
+/// be a literal, a plain scalar name, or a member `S -> F`.
 pub fn counted_header(
     init: &[&str],
     condition: &[&str],
@@ -847,25 +962,71 @@ pub fn counted_header(
     if !is_plain_name(index) {
         return None;
     }
-    let condition = strip_parentheses(condition);
-    let [left, "<", bound] = condition else {
-        return None;
-    };
-    if left != index {
+    let (cond_index, bound) = counted_while_condition(condition)?;
+    if cond_index != *index {
         return None;
     }
     let increment = strip_parentheses(increment);
     if !matches!(increment, [name, "+", "+"] | ["+", "+", name] if name == index) {
         return None;
     }
-    let bound = if bound.bytes().all(|byte| byte.is_ascii_digit()) && !bound.is_empty() {
-        BoundSpelling::Literal(bound.parse().ok()?)
-    } else if is_plain_name(bound) && bound != index {
-        BoundSpelling::Name((*bound).to_owned())
-    } else {
+    Some(((*index).to_owned(), bound))
+}
+
+/// Card **W43-COLLECTION-LOOP-SHAPES**: a counted `while` condition `I < B`,
+/// where `B` is a literal, a plain scalar name, or a member `S -> F`.
+pub fn counted_while_condition(condition: &[&str]) -> Option<(String, BoundSpelling)> {
+    let condition = strip_parentheses(condition);
+    let [left, "<", rest @ ..] = condition else {
         return None;
     };
-    Some(((*index).to_owned(), bound))
+    if !is_plain_name(left) {
+        return None;
+    }
+    let bound = parse_bound_spelling(rest, left)?;
+    Some(((*left).to_owned(), bound))
+}
+
+/// Card **W43-COLLECTION-LOOP-SHAPES**: strip the outer `{ ... }` and trailing
+/// `index++;` or `++index;` from a counted `while` loop's raw body tokens,
+/// returning the body prefix before the increment.
+pub fn strip_trailing_while_increment<'a>(body: &'a [&'a str], index: &str) -> Option<&'a [&'a str]> {
+    let inner = match body {
+        ["{", middle @ .., "}"] => middle,
+        _ => return None,
+    };
+    match inner {
+        [prefix @ .., name, "+", "+", ";"] | [prefix @ .., "+", "+", name, ";"]
+            if *name == index =>
+        {
+            Some(prefix)
+        }
+        _ => None,
+    }
+}
+
+/// Card **W43-COLLECTION-LOOP-SHAPES**: a decrementing release-sweep header
+/// `while (I-- > 0)` or `while (0 < I--)`.
+pub fn decrement_while_condition(condition: &[&str]) -> Option<String> {
+    let condition = strip_parentheses(condition);
+    let index = match condition {
+        [left @ .., ">", "0"] => {
+            let left = strip_parentheses(left);
+            match left {
+                [name, "-", "-"] if is_plain_name(name) => *name,
+                _ => return None,
+            }
+        }
+        ["0", "<", right @ ..] => {
+            let right = strip_parentheses(right);
+            match right {
+                [name, "-", "-"] if is_plain_name(name) => *name,
+                _ => return None,
+            }
+        }
+        _ => return None,
+    };
+    Some(index.to_owned())
 }
 
 /// A counted loop's bound.
@@ -873,6 +1034,9 @@ pub fn counted_header(
 pub enum BoundSpelling {
     Name(String),
     Literal(u64),
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: an immutable record-pointer member
+    /// bound `base->field`.
+    Member { base: String, field: String },
 }
 
 impl BoundSpelling {
@@ -880,8 +1044,115 @@ impl BoundSpelling {
         match self {
             Self::Name(name) => Term::var(name),
             Self::Literal(value) => Term::Const(*value),
+            Self::Member { base, field } => Term::var(&format!("{base}->{field}")),
         }
     }
+}
+
+/// Whether token `at` in `tokens` is immediately preceded by an address-of `&`
+/// (rule 74e: odd run of `&`) or a prefix `++`/`--`. Single address-check call
+/// site in this file (`AmpersandRunParity`).
+fn preceded_by_address_or_step(tokens: &[&str], at: usize) -> bool {
+    let previous = at.checked_sub(1).map(|p| tokens[p]);
+    let before = at.checked_sub(2).map(|p| tokens[p]);
+    // Rule 74e: an odd run of `&` (`p && i` takes no address).
+    crate::ampersand_runs::ends_in_address(tokens, at)
+        || matches!(
+            (before, previous),
+            (Some("+"), Some("+")) | (Some("-"), Some("-"))
+        )
+}
+
+/// Whether token `at` in `tokens` is modified by an assignment, compound
+/// assignment, increment/decrement, or has its address taken.
+fn token_is_written_or_addressed(tokens: &[&str], at: usize) -> bool {
+    let next = tokens.get(at + 1).copied();
+    let after = tokens.get(at + 2).copied();
+    (next == Some("=") && after != Some("="))
+        || (matches!(next, Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"))
+            && after == Some("="))
+        || matches!(
+            (next, after),
+            (Some("+"), Some("+")) | (Some("-"), Some("-"))
+        )
+        || (matches!(
+            (next, after),
+            (Some("<"), Some("<")) | (Some(">"), Some(">"))
+        ) && tokens.get(at + 3) == Some(&"="))
+        || preceded_by_address_or_step(tokens, at)
+}
+
+/// Whether member `field` (accessed via `-> field` or `. field`) is written or
+/// has its address taken anywhere in `tokens`.
+fn member_field_written_or_addressed(tokens: &[&str], field: &str) -> bool {
+    for (at, text) in tokens.iter().enumerate() {
+        if *text != field {
+            continue;
+        }
+        let member_start = if at >= 2 && tokens[at - 2] == "-" && tokens[at - 1] == ">" {
+            at - 2
+        } else if at >= 1 && tokens[at - 1] == "." {
+            at - 1
+        } else {
+            continue;
+        };
+        let next = tokens.get(at + 1).copied();
+        let after = tokens.get(at + 2).copied();
+        let assigns_after = (next == Some("=") && after != Some("="))
+            || (matches!(next, Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"))
+                && after == Some("="))
+            || matches!(
+                (next, after),
+                (Some("+"), Some("+")) | (Some("-"), Some("-"))
+            )
+            || (matches!(
+                (next, after),
+                (Some("<"), Some("<")) | (Some(">"), Some(">"))
+            ) && tokens.get(at + 3) == Some(&"="));
+        if assigns_after {
+            return true;
+        }
+        // Walk back over the receiver (`base`, optionally parenthesized) to
+        // catch `++base->field`, `--base->field`, `&base->field`, `&(base->field)`.
+        let mut head = member_start;
+        while head > 0 {
+            match tokens[head - 1] {
+                ")" => {
+                    let mut depth = 1usize;
+                    head -= 1;
+                    while head > 0 && depth > 0 {
+                        head -= 1;
+                        match tokens[head] {
+                            ")" => depth += 1,
+                            "(" => depth -= 1,
+                            _ => {}
+                        }
+                    }
+                }
+                "(" => {
+                    head -= 1;
+                }
+                prev if is_plain_name(prev) => {
+                    head -= 1;
+                    if head >= 2 && tokens[head - 2] == "-" && tokens[head - 1] == ">" {
+                        head -= 2;
+                    } else if head >= 1 && tokens[head - 1] == "." {
+                        head -= 1;
+                    } else {
+                        break;
+                    }
+                }
+                _ => break,
+            }
+        }
+        while head > 0 && tokens[head - 1] == "(" {
+            head -= 1;
+        }
+        if preceded_by_address_or_step(tokens, head) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Whether a counted loop's body keeps the exit equation `I = max(0, B)`:
@@ -891,8 +1162,30 @@ impl BoundSpelling {
 /// header. A `continue` reaches the increment and is admitted; a `return`
 /// leaves the function and never reaches the exit edge.
 pub fn body_keeps_exit_equation(body: &[&str], index: &str, bound: Option<&str>) -> bool {
+    body_keeps_exit_equation_with_options(body, index, bound, None, true)
+}
+
+/// Card **W43-COLLECTION-LOOP-SHAPES**: generalized body check for counted
+/// `for`, counted `while` (`allow_continue = false`), decrementing `while`
+/// (`allow_continue = false`), and member-bound loops (`member_bound =
+/// Some((base, field))`).
+pub fn body_keeps_exit_equation_with_options(
+    body: &[&str],
+    index: &str,
+    bound: Option<&str>,
+    member_bound: Option<(&str, &str)>,
+    allow_continue: bool,
+) -> bool {
+    if let Some((_, field)) = member_bound
+        && member_field_written_or_addressed(body, field)
+    {
+        return false;
+    }
     for (at, text) in body.iter().enumerate() {
         if matches!(*text, "break" | "goto" | "switch" | "case" | "default") {
+            return false;
+        }
+        if !allow_continue && *text == "continue" {
             return false;
         }
         if *text == ":" && at > 0 && is_plain_name(body[at - 1]) && body.get(at + 1) != Some(&":") {
@@ -900,29 +1193,32 @@ pub fn body_keeps_exit_equation(body: &[&str], index: &str, bound: Option<&str>)
             // and refusing it is the harmless direction).
             return false;
         }
-        if *text == index || Some(*text) == bound {
-            let next = body.get(at + 1).copied();
-            let after = body.get(at + 2).copied();
-            let previous = at.checked_sub(1).map(|p| body[p]);
-            let before = at.checked_sub(2).map(|p| body[p]);
-            let assigns = (next == Some("=") && after != Some("="))
-                || (matches!(next, Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^"))
-                    && after == Some("="))
-                || matches!(
-                    (next, after),
-                    (Some("+"), Some("+")) | (Some("-"), Some("-"))
-                )
-                || (matches!(
-                    (next, after),
-                    (Some("<"), Some("<")) | (Some(">"), Some(">"))
-                ) && body.get(at + 3) == Some(&"="))
-                // Rule 74e: an odd run of `&` (`p && i` takes no address).
-                || crate::ampersand_runs::ends_in_address(body, at)
-                || matches!(
-                    (before, previous),
-                    (Some("+"), Some("+")) | (Some("-"), Some("-"))
-                );
-            if assigns {
+        if (*text == index || Some(*text) == bound) && token_is_written_or_addressed(body, at) {
+            return false;
+        }
+        if let Some((base, _)) = member_bound {
+            if *text == base {
+                if token_is_written_or_addressed(body, at) {
+                    return false;
+                }
+                // Passing `base` to a call (not dereferencing a field of it)
+                // could mutate `base->field` through the callee.
+                let dereferenced =
+                    matches!((body.get(at + 1), body.get(at + 2)), (Some(&"-"), Some(&">")));
+                if !dereferenced {
+                    let prev = at.checked_sub(1).map(|p| body[p]);
+                    let next = body.get(at + 1).copied();
+                    if matches!(prev, Some("(" | ",")) && matches!(next, Some(")" | ",")) {
+                        return false;
+                    }
+                }
+            }
+            // Any indirect store `*p = ...` in the body could alias `base->field`.
+            if *text == "*"
+                && body.get(at + 1).is_some_and(|n| is_plain_name(n))
+                && body.get(at + 2) == Some(&"=")
+                && body.get(at + 3) != Some(&"=")
+            {
                 return false;
             }
         }
@@ -941,6 +1237,10 @@ pub(crate) struct CollectionTypes {
     /// Names declared, at every declaration, with one integer class and no
     /// declarator.
     integers: std::collections::BTreeMap<String, crate::typed_field_access::IntegerClass>,
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: member field names written or
+    /// addressed anywhere in the function body; such fields cannot serve as
+    /// immutable member bounds.
+    mutated_or_addressed_fields: BTreeSet<String>,
 }
 
 impl CollectionTypes {
@@ -983,6 +1283,17 @@ impl CollectionTypes {
                 })
                 .or_insert(class);
         }
+        let mut mutated_or_addressed_fields = BTreeSet::new();
+        for (at, text) in body.iter().enumerate() {
+            if is_plain_name(text)
+                && ((at >= 2 && body[at - 2] == "-" && body[at - 1] == ">")
+                    || (at >= 1 && body[at - 1] == "."))
+                && !mutated_or_addressed_fields.contains(*text)
+                && member_field_written_or_addressed(body, text)
+            {
+                mutated_or_addressed_fields.insert((*text).to_owned());
+            }
+        }
         Self {
             pointer_elements: pointer
                 .into_iter()
@@ -992,7 +1303,12 @@ impl CollectionTypes {
                 .into_iter()
                 .filter_map(|(name, class)| Some((name, class?)))
                 .collect(),
+            mutated_or_addressed_fields,
         }
+    }
+
+    pub(crate) fn member_field_immutable(&self, field: &str) -> bool {
+        !self.mutated_or_addressed_fields.contains(field)
     }
 
     pub(crate) fn pointer_element(&self, name: &str) -> bool {
@@ -1029,7 +1345,29 @@ impl CollectionTypes {
             BoundSpelling::Name(name) => self
                 .integer(name)
                 .is_some_and(|bound| class.signed || (!bound.signed && bound.rank <= class.rank)),
+            BoundSpelling::Member { .. } => false,
         }
+    }
+
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: whether `index` can serve as the
+    /// index of a counted loop against a member bound of integer class
+    /// `bound_class` without unsigned wrap.
+    pub(crate) fn counted_member(
+        &self,
+        index: &str,
+        bound_class: crate::typed_field_access::IntegerClass,
+    ) -> bool {
+        let Some(class) = self.integer(index) else {
+            return false;
+        };
+        class.rank >= 3 && (class.signed || (!bound_class.signed && bound_class.rank <= class.rank))
+    }
+
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: whether `index` is a declared
+    /// integer of rank >= `int` for a decrementing release sweep
+    /// `while (index-- > 0)`.
+    pub(crate) fn decrement_index(&self, index: &str) -> bool {
+        self.integer(index).is_some_and(|class| class.rank >= 3)
     }
 }
 
@@ -1212,5 +1550,148 @@ mod tests {
         assert_eq!(named_store_value(&["a", ".", "p"]), None);
         assert_eq!(named_store_value(&["a", "-", ">", "p"]), None);
         assert_eq!(named_store_value(&[]), None);
+    }
+
+    #[test]
+    fn decrementing_sweep_settles_and_discharges_at_zero() {
+        struct EqFacts {
+            eq: Option<(&'static str, Term)>,
+        }
+        impl Scalars for EqFacts {
+            fn is_zero(&self, _: &str) -> bool {
+                false
+            }
+            fn upper_bounds(&self, _: &str) -> Vec<Term> {
+                Vec::new()
+            }
+            fn equal_to(&self, name: &str) -> Option<Term> {
+                self.eq
+                    .as_ref()
+                    .and_then(|(x, t)| (*x == name).then(|| t.clone()))
+            }
+        }
+        let snapshot = Term::var("#dec_0_i");
+        let entry_facts = EqFacts {
+            eq: Some(("i", snapshot.clone())),
+        };
+        let mut entry = Ranges {
+            points: vec![Term::Const(0), Term::var("i")],
+            slots: vec![live(3)],
+        };
+        entry.normalize(&NoFacts);
+
+        // Iteration 1: step_dec, insert empty [i+1, S) released, release v[i].
+        let mut iter1 = entry.clone();
+        iter1.step_dec("i", &NoFacts);
+        iter1.insert_empty_released_at("i", &snapshot);
+        assert_eq!(
+            iter1.release(&Term::var("i"), &NoFacts),
+            ReleaseOutcome::Released { may_be_null: false }
+        );
+        assert_eq!(
+            iter1.points(),
+            &[Term::Const(0), Term::var("i"), snapshot.clone()]
+        );
+
+        // Join at header: iter1 collapses to entry under i == snapshot.
+        let joined = Ranges::join(&entry, &entry_facts, &iter1, &NoFacts).expect("joins");
+        assert_eq!(joined, iter1);
+
+        // Iteration 2: fixed point.
+        let mut iter2 = joined.clone();
+        iter2.step_dec("i", &NoFacts);
+        assert_eq!(
+            iter2.release(&Term::var("i"), &NoFacts),
+            ReleaseOutcome::Released { may_be_null: false }
+        );
+        assert_eq!(iter2, joined);
+
+        // Exit: i := 0 leaves [0, snapshot) released and nothing live.
+        let mut exit = joined;
+        assert!(exit.substitute("i", &Term::Const(0), &NoFacts));
+        assert_eq!(exit.live_sites(&NoFacts), None);
+    }
+
+    #[test]
+    fn loop_shapes_headers_and_body_checks() {
+        assert_eq!(
+            counted_header(
+                &["i", "=", "0"],
+                &["i", "<", "args", "-", ">", "qcnt"],
+                &["i", "+", "+"],
+            ),
+            Some((
+                "i".to_owned(),
+                BoundSpelling::Member {
+                    base: "args".to_owned(),
+                    field: "qcnt".to_owned(),
+                }
+            ))
+        );
+        assert_eq!(
+            counted_while_condition(&["i", "<", "n"]),
+            Some(("i".to_owned(), BoundSpelling::Name("n".to_owned())))
+        );
+        assert_eq!(
+            counted_while_condition(&["i", "<", "args", "-", ">", "qcnt"]),
+            Some((
+                "i".to_owned(),
+                BoundSpelling::Member {
+                    base: "args".to_owned(),
+                    field: "qcnt".to_owned(),
+                }
+            ))
+        );
+        assert_eq!(
+            decrement_while_condition(&["i", "-", "-", ">", "0"]),
+            Some("i".to_owned())
+        );
+        assert_eq!(
+            decrement_while_condition(&["0", "<", "i", "-", "-"]),
+            Some("i".to_owned())
+        );
+        assert_eq!(decrement_while_condition(&["i", ">", "0"]), None);
+        assert_eq!(
+            strip_trailing_while_increment(
+                &["{", "x_free", "(", "v", "[", "i", "]", ")", ";", "i", "+", "+", ";", "}"],
+                "i"
+            ),
+            Some(&["x_free", "(", "v", "[", "i", "]", ")", ";"][..])
+        );
+        assert!(!body_keeps_exit_equation_with_options(
+            &["continue", ";"],
+            "i",
+            Some("n"),
+            None,
+            false
+        ));
+        assert!(!body_keeps_exit_equation_with_options(
+            &["args", "-", ">", "qcnt", "-", "-", ";"],
+            "i",
+            None,
+            Some(("args", "qcnt")),
+            true
+        ));
+        assert!(!body_keeps_exit_equation_with_options(
+            &["other", "-", ">", "qcnt", "=", "0", ";"],
+            "i",
+            None,
+            Some(("args", "qcnt")),
+            true
+        ));
+        assert!(!body_keeps_exit_equation_with_options(
+            &["mutate", "(", "args", ")", ";"],
+            "i",
+            None,
+            Some(("args", "qcnt")),
+            true
+        ));
+        assert!(body_keeps_exit_equation_with_options(
+            &["x_free", "(", "v", "[", "i", "]", ")", ";"],
+            "i",
+            None,
+            Some(("args", "qcnt")),
+            true
+        ));
     }
 }

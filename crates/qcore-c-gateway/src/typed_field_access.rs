@@ -166,6 +166,9 @@ struct RecordInfo {
     /// Every member declaration of the single definition was read.
     complete: bool,
     scalar_fields: BTreeSet<String>,
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: unqualified non-array integer
+    /// members with their integer class, for member-bound counted loops.
+    integer_fields: BTreeMap<String, IntegerClass>,
     /// Members whose declared type is a scalar *or* a pointer of any depth,
     /// with no array modifier and no rejecting qualifier. Reading one of these
     /// yields a value, never an aggregate sub-object. Used only by the borrowed
@@ -279,6 +282,7 @@ enum TypedefTarget {
 #[derive(Clone, Debug, Default)]
 struct RecordMembers {
     scalar_fields: BTreeSet<String>,
+    integer_fields: BTreeMap<String, IntegerClass>,
     borrowable_fields: BTreeSet<String>,
     record_pointer_fields: BTreeMap<String, String>,
     single_pointer_fields: BTreeSet<String>,
@@ -1001,6 +1005,7 @@ impl TypedAccessModel {
                 // The tag is ambiguous in this translation unit; refuse it.
                 entry.complete = false;
                 entry.scalar_fields.clear();
+                entry.integer_fields.clear();
                 entry.borrowable_fields.clear();
                 entry.record_pointer_fields.clear();
                 entry.single_pointer_fields.clear();
@@ -1030,6 +1035,7 @@ impl TypedAccessModel {
                 let entry = self.records.entry(tag.to_owned()).or_default();
                 entry.complete = true;
                 entry.scalar_fields = members.scalar_fields;
+                entry.integer_fields = members.integer_fields;
                 entry.borrowable_fields = members.borrowable_fields;
                 entry.record_pointer_fields = members.record_pointer_fields;
                 entry.single_pointer_fields = members.single_pointer_fields;
@@ -1068,6 +1074,7 @@ impl TypedAccessModel {
             return None;
         }
         let mut scalar_fields = BTreeSet::new();
+        let mut integer_fields = BTreeMap::new();
         let mut borrowable_fields = BTreeSet::new();
         let mut record_pointer_fields = BTreeMap::new();
         let mut single_pointer_fields = BTreeSet::new();
@@ -1104,6 +1111,9 @@ impl TypedAccessModel {
                 .any(|text| REJECTING_QUALIFIERS.contains(text));
             let scalar_specifiers =
                 self.classify_specifiers(&specifiers, 0) == DeclaredType::Scalar;
+            let integer_class = (!qualified)
+                .then(|| self.integer_class(&specifiers))
+                .flatten();
             for declarator in declarators {
                 let name = declarator.name?;
                 if declarator.array {
@@ -1137,6 +1147,9 @@ impl TypedAccessModel {
                     }
                 }
                 if declarator.stars == 0 && scalar_specifiers {
+                    if let Some(class) = integer_class {
+                        integer_fields.insert(name.clone(), class);
+                    }
                     scalar_fields.insert(name.clone());
                     borrowable_fields.insert(name);
                     continue;
@@ -1218,6 +1231,7 @@ impl TypedAccessModel {
         }
         Some(RecordMembers {
             scalar_fields,
+            integer_fields,
             borrowable_fields,
             record_pointer_fields,
             single_pointer_fields,
@@ -2030,6 +2044,16 @@ impl TypedAccessModel {
                 && record.definitions == 1
                 && record.scalar_fields.contains(field)
         })
+    }
+
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: the integer class of `field` in
+    /// `tag`'s single complete non-union definition, when `field` is an
+    /// unqualified non-array integer member.
+    pub(crate) fn integer_field(&self, tag: &str, field: &str) -> Option<IntegerClass> {
+        self.records
+            .get(tag)
+            .filter(|record| record.complete && !record.union_tag && record.definitions == 1)
+            .and_then(|record| record.integer_fields.get(field).copied())
     }
 
     /// Whether `tag`'s single complete non-union definition declares `field` as

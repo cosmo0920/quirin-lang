@@ -125,6 +125,8 @@ pub(super) fn called(instruction: &LegacyInstruction, out: &mut Vec<String>) {
         | LegacyInstruction::IndirectScalarAccess { .. }
         | LegacyInstruction::CountedLoopHeader { .. }
         | LegacyInstruction::CountedLoopStep { .. }
+        | LegacyInstruction::CountedLoopEntry { .. }
+        | LegacyInstruction::DecrementLoopHeader { .. }
         | LegacyInstruction::PointerStep { .. }
         | LegacyInstruction::ArgumentReads { .. }
         | LegacyInstruction::AggregateStore { .. }

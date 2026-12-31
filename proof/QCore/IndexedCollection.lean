@@ -712,4 +712,197 @@ theorem nullable_named_store_refuses_nonnull_release :
 theorem guarded_named_store_admits_nonnull_release :
     releaseStoredElement false false = true := rfl
 
+/-! ## Collection loop shapes (card W43-COLLECTION-LOOP-SHAPES)
+
+Soundness of the three additional counted-loop shapes admitted by
+`indexed_collection.rs` and `legacy_transfer.rs`:
+
+1. **Decrementing release sweeps** (`while (i-- > 0) free(v[i]);`): the
+   decrement step `i + k ↦ i + (k + 1)` preserves every element's state across
+   `i := i - 1`, inserting the empty released segment `[i + 1, s)` on iteration
+   1 (where `i + 1 = s`) preserves every element's state, releasing element `i`
+   maintains the sweep invariant `[0, i)` live / `[i, s)` released, and the
+   exit (`i ≤ 0`, clamped to `0`) owes nothing.
+2. **Counted `while` loops** (`i = 0; while (i < b) { ...; i++; }`): when `i`
+   is provably `0` at loop entry and `continue` is absent, the loop has the
+   exact same invariant and exit equation as `for (i = 0; i < b; i++)`; when
+   `i = 0` is not proved at entry, the loop refuses fail-closed.
+3. **Immutable member-bound loops** (`for (i = 0; i < s->f; i++)` and
+   `while (i < s->f) { ...; i++; }`): admitted only when `s` is
+   frame-protected, `f` is an unqualified integer member not written or
+   addressed anywhere in the function, the body neither writes `s` nor passes
+   `s` to a call, and an unsigned index is no narrower than the member bound. -/
+
+/-! ### 1. Decrementing release sweeps (`while (i-- > 0)`) -/
+
+/-- The decrement step `x--`: every bound `x + k` becomes `x + (k + 1)`. -/
+def Term.stepDec (x : Nat) : Term → Term
+  | .const c => .const c
+  | .var y k => if y = x then .var y (k + 1) else .var y k
+
+def Segment.stepDec (x : Nat) (s : Segment) : Segment :=
+  { lo := s.lo.stepDec x, hi := s.hi.stepDec x, slot := s.slot }
+
+theorem step_dec_term_preserves_value (ρ : Valuation) (x : Nat) (t : Term) :
+    (t.stepDec x).eval (update ρ x (ρ x - 1)) = t.eval ρ := by
+  cases t with
+  | const c => rfl
+  | var y k =>
+    by_cases h : y = x
+    · subst h
+      simp [Term.stepDec, Term.eval, update]
+      congr 1
+      omega
+    · simp [Term.stepDec, Term.eval, update, h]
+
+/-- The decrement step preserves every element's state when `x` decreases by
+one. -/
+theorem the_dec_step_preserves_every_element (ρ : Valuation) (x : Nat) (R : List Segment)
+    (n : Nat) :
+    cell (update ρ x (ρ x - 1)) (R.map (Segment.stepDec x)) n = cell ρ R n := by
+  induction R with
+  | nil => rfl
+  | cons s rest ih =>
+    simp only [List.map, cell, Segment.stepDec, step_dec_term_preserves_value, ih]
+
+/-- The decrementing sweep invariant: `[0, i)` live and `[i, s)` released,
+where `s` is the immutable entry value of `i`. -/
+def decSweepForm (i s : Nat) : List Segment :=
+  [⟨.const 0, .var i 0, .live⟩, ⟨.var i 0, .var s 0, .released⟩]
+
+/-- State after `i--` on the body edge of `while (i-- > 0)` before releasing
+element `i`: `[0, i + 1)` live and `[i + 1, s)` released. -/
+def decSweepStepped (i s : Nat) : List Segment :=
+  [⟨.const 0, .var i 1, .live⟩, ⟨.var i 1, .var s 0, .released⟩]
+
+/-- Stepping `decSweepForm` by `stepDec i` yields `decSweepStepped` when
+`s ≠ i`. -/
+theorem the_dec_stepped_sweep_is_dec_sweep_stepped (i s : Nat) (h : s ≠ i) :
+    (decSweepForm i s).map (Segment.stepDec i) = decSweepStepped i s := by
+  simp [decSweepForm, decSweepStepped, Segment.stepDec, Term.stepDec, h]
+
+/-- On iteration 1, `i_old = s` so after `i--`, `i_new + 1 = s`. Appending the
+empty segment `[i + 1, s)` released to `[0, i + 1)` live changes no element. -/
+theorem empty_released_segment_preserves_every_element (ρ : Valuation) (i s : Nat)
+    (h : ρ i + 1 = ρ s) (n : Nat) :
+    cell ρ (decSweepStepped i s) n = cell ρ [⟨.const 0, .var i 1, .live⟩] n := by
+  simp only [decSweepStepped, cell]
+  repeat' split
+  all_goals (try simp only [eval_const, eval_var] at *)
+  all_goals first | rfl | omega
+
+/-- At entry to `while (i-- > 0)` (`i = s`), `decSweepForm` collapses to the
+live prefix `[0, i)` live. -/
+theorem the_dec_sweep_entry_collapses (ρ : Valuation) (i s : Nat) (h : ρ i = ρ s) (n : Nat) :
+    cell ρ (decSweepForm i s) n = cell ρ [⟨.const 0, .var i 0, .live⟩] n := by
+  simp only [decSweepForm, cell]
+  repeat' split
+  all_goals (try simp only [eval_const, eval_var, h] at *)
+  all_goals first | rfl | omega
+
+/-- On the body edge (`0 ≤ i` and `i + 1 ≤ s`), releasing element `i` of
+`decSweepStepped` yields `decSweepForm` with element `i` newly released. -/
+theorem one_dec_release_iteration_releases_exactly_element_i (ρ : Valuation) (i s : Nat)
+    (hi : 0 ≤ ρ i) (hb : ρ i + 1 ≤ ρ s) (n : Nat) :
+    cell ρ (decSweepForm i s) n
+      = (if n = (ρ i).toNat then .released else cell ρ (decSweepStepped i s) n) := by
+  simp only [decSweepForm, decSweepStepped, cell]
+  repeat' split
+  all_goals (try simp only [eval_const, eval_var] at *)
+  all_goals first | rfl | omega
+
+/-- At the exit of `while (i-- > 0)`, `i_old ≤ 0` so `(ρ i).toNat = 0`, and
+no element of `decSweepForm` remains live: every element in `[0, s)` was
+released. -/
+theorem the_dec_sweep_exit_owes_nothing (ρ : Valuation) (i s : Nat)
+    (exit : (ρ i).toNat = 0) (n : Nat) :
+    cell ρ (decSweepForm i s) n ≠ .live := by
+  simp only [decSweepForm, cell]
+  repeat' split
+  all_goals (try simp only [eval_const, eval_var] at *)
+  all_goals first | omega | (intro h; cases h)
+
+/-- A decrementing sweep with `i ≤ 0` at entry has a vacuous body edge. -/
+theorem a_nonpositive_dec_index_admits_no_iteration (ρ : Valuation) (i : Nat)
+    (body : 0 < ρ i) (zero : (ρ i).toNat = 0) : False := by
+  omega
+
+/-! ### 2. Counted `while` loops (`i = 0; while (i < b) { ...; i++; }`) -/
+
+/-- Premises checked for a counted `while` loop. -/
+structure CountedWhilePremise where
+  entryZero : Bool
+  noContinue : Bool
+  noBreakOrGoto : Bool
+  bodyPreservesIndexAndBound : Bool
+  noUnsignedWrap : Bool
+  deriving DecidableEq, Repr
+
+/-- Whether a counted `while` loop is admitted to carry the counted-loop exit
+equation `i = max(0, b)`. -/
+def countedWhileAdmitted (p : CountedWhilePremise) : Bool :=
+  p.entryZero && p.noContinue && p.noBreakOrGoto &&
+    p.bodyPreservesIndexAndBound && p.noUnsignedWrap
+
+theorem counted_while_admitted_iff (p : CountedWhilePremise) :
+    countedWhileAdmitted p = true ↔
+      (p.entryZero = true ∧ p.noContinue = true ∧ p.noBreakOrGoto = true ∧
+       p.bodyPreservesIndexAndBound = true ∧ p.noUnsignedWrap = true) := by
+  cases p
+  simp [countedWhileAdmitted, and_assoc]
+
+theorem counted_while_nonzero_entry_refuses (p : CountedWhilePremise) (h : p.entryZero = false) :
+    countedWhileAdmitted p = false := by
+  simp [countedWhileAdmitted, h]
+
+theorem counted_while_continue_refuses (p : CountedWhilePremise) (h : p.noContinue = false) :
+    countedWhileAdmitted p = false := by
+  simp [countedWhileAdmitted, h]
+
+/-- When a counted `while` loop's entry has `i = 0`, its fill and release
+sweeps satisfy the exact same exit discharge as a canonical `for` loop. -/
+theorem counted_while_sweep_exit_owes_nothing (ρ : Valuation) (i nb : Nat)
+    (exit : (ρ i).toNat = (ρ nb).toNat) (n : Nat) :
+    cell ρ (sweepForm i nb) n ≠ .live :=
+  the_sweep_exit_owes_nothing ρ i nb exit n
+
+/-! ### 3. Immutable member-bound loops (`for (i = 0; i < s->f; i++)`) -/
+
+/-- Premises checked for a member-bound counted loop (`s->f`). -/
+structure MemberBoundPremise where
+  baseFrameProtected : Bool
+  fieldIntegerTyped : Bool
+  fieldImmutableInFunction : Bool
+  bodyPreservesBaseAndField : Bool
+  noUnsignedWrap : Bool
+  deriving DecidableEq, Repr
+
+/-- Whether `s->f` is admitted as a counted-loop bound. -/
+def memberBoundAdmitted (p : MemberBoundPremise) : Bool :=
+  p.baseFrameProtected && p.fieldIntegerTyped && p.fieldImmutableInFunction &&
+    p.bodyPreservesBaseAndField && p.noUnsignedWrap
+
+theorem member_bound_admitted_iff (p : MemberBoundPremise) :
+    memberBoundAdmitted p = true ↔
+      (p.baseFrameProtected = true ∧ p.fieldIntegerTyped = true ∧
+       p.fieldImmutableInFunction = true ∧ p.bodyPreservesBaseAndField = true ∧
+       p.noUnsignedWrap = true) := by
+  cases p
+  simp [memberBoundAdmitted, and_assoc]
+
+theorem modified_member_bound_refuses (p : MemberBoundPremise)
+    (h : p.fieldImmutableInFunction = false) :
+    memberBoundAdmitted p = false := by
+  simp [memberBoundAdmitted, h]
+
+theorem aliased_member_bound_refuses (p : MemberBoundPremise)
+    (h : p.baseFrameProtected = false) :
+    memberBoundAdmitted p = false := by
+  simp [memberBoundAdmitted, h]
+
+theorem narrower_unsigned_index_member_bound_refuses (p : MemberBoundPremise)
+    (h : p.noUnsignedWrap = false) :
+    memberBoundAdmitted p = false := by
+  simp [memberBoundAdmitted, h]
+
 end QCore.IndexedCollection

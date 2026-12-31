@@ -1148,12 +1148,33 @@ pub enum LegacyInstruction {
     CountedLoopHeader {
         index: String,
         bound: crate::indexed_collection::Term,
+        /// Card **W43-COLLECTION-LOOP-SHAPES**: `true` for counted `while`
+        /// loops where `index = 0` must be established at the loop's entry
+        /// gate ([`Self::CountedLoopEntry`]) rather than by a `for` init
+        /// clause.
+        #[serde(default)]
+        require_entry_zero: bool,
     },
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: that loop's `INDEX++`. It
     /// forgets `INDEX`'s scalar fact exactly as [`Self::ForgetScalar`] does and
     /// renames every collection bound `INDEX + k` to `INDEX + (k - 1)`.
     CountedLoopStep {
         index: String,
+    },
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: entry gate for a counted `while`
+    /// loop (`decrement == None`, requiring `index == 0` on entry) or a
+    /// decrementing release sweep (`decrement == Some(snapshot)`).
+    CountedLoopEntry {
+        index: String,
+        decrement: Option<String>,
+    },
+    /// Card **W43-COLLECTION-LOOP-SHAPES**: header of a decrementing release
+    /// sweep `while (INDEX-- > 0)`. Its body edge steps `INDEX` down by one
+    /// (`INDEX + k -> INDEX + (k + 1)`); its exit edge substitutes
+    /// `INDEX := 0` and forgets `INDEX`.
+    DecrementLoopHeader {
+        index: String,
+        snapshot: String,
     },
     /// Card **W43-INDEX-TRAVERSAL**: `destination = source ± offset` over two
     /// declared single-level pointer objects (`P++`, `P += E`, `P = Q + E`,
@@ -6498,6 +6519,10 @@ enum Statement {
     },
     While {
         line: usize,
+        /// Card **W43-COLLECTION-LOOP-SHAPES**: counted `while (i < B) { ...; i++; }`
+        /// or decrementing release sweep `while (i-- > 0) { ... }` around at
+        /// least one element operation.
+        counted: Option<WhileLoopKind>,
         condition_supported: bool,
         /// Card **B03-LOOP-AND-SWITCH**: the one contracted call evaluated at
         /// every visit to this loop header, before either successor is chosen.
@@ -7065,6 +7090,19 @@ struct Parser<'a> {
     uncast_lowering: bool,
 }
 
+/// Card **W43-COLLECTION-LOOP-SHAPES**: recognized `while`-loop shapes around
+/// collection element operations.
+#[derive(Clone, Debug)]
+enum WhileLoopKind {
+    /// `while (index < bound) { ...; index++; }`
+    Counted {
+        index: String,
+        bound: crate::indexed_collection::Term,
+    },
+    /// `while (index-- > 0) { ... }`
+    Decrement { index: String },
+}
+
 /// Saved `while` header while its body is parsed on the explicit statement
 /// stack (card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`).
 struct WhileHead {
@@ -7075,6 +7113,8 @@ struct WhileHead {
     condition_access: Option<Box<LegacyInstruction>>,
     null_condition: Option<PointerNullCondition>,
     condition_plan: Option<Box<condition_desugar::ConditionPlan>>,
+    lowered_before: usize,
+    body_start: usize,
 }
 
 /// Saved `for` header while its body is parsed on the explicit statement stack
@@ -7854,6 +7894,8 @@ impl Parser<'_> {
                     null_condition.is_some(),
                 )
             });
+        let lowered_before = self.element_lowerings;
+        let body_start = self.cursor;
         Ok(Box::new(WhileHead {
             line,
             condition,
@@ -7862,13 +7904,38 @@ impl Parser<'_> {
             condition_access,
             null_condition,
             condition_plan,
+            lowered_before,
+            body_start,
         }))
     }
 
     #[inline(never)]
-    fn finish_while(&self, head: WhileHead, body: Vec<Statement>) -> Statement {
+    fn finish_while(&self, head: WhileHead, mut body: Vec<Statement>) -> Statement {
+        let body_end = self.cursor;
+        let counted = (self.element_lowerings > head.lowered_before
+            && head.condition_call.is_none()
+            && head.null_condition.is_none()
+            && head.condition_plan.is_none())
+        .then(|| {
+            let body_tokens = &self.tokens[head.body_start..body_end];
+            if (head.condition_supported || head.condition_access.is_some())
+                && let Some((index, bound)) = self.counted_while_loop(
+                    &head.condition,
+                    head.condition_supported,
+                    head.condition_access.is_some(),
+                    body_tokens,
+                    &mut body,
+                )
+            {
+                return Some(WhileLoopKind::Counted { index, bound });
+            }
+            self.decrement_while_loop(&head.condition, body_tokens)
+                .map(|index| WhileLoopKind::Decrement { index })
+        })
+        .flatten();
         Statement::While {
             line: head.line,
+            counted,
             writes: self.expression_writes(&head.condition),
             condition_supported: head.condition_supported,
             condition_call: head.condition_call,
@@ -7982,7 +8049,7 @@ impl Parser<'_> {
         let counted = (self.element_lowerings > head.lowered_before
             && init_rest.is_empty()
             && increment_rest.is_empty()
-            && head.condition_supported
+            && (head.condition_supported || head.condition_access.is_some())
             && head.condition_call.is_none()
             && head.null_condition.is_none()
             && head.condition_plan.is_none())
@@ -7992,6 +8059,8 @@ impl Parser<'_> {
                 &head.condition,
                 &increment_clause,
                 increment.as_deref(),
+                head.condition_supported,
+                head.condition_access.is_some(),
                 &self.tokens[head.body_start..body_end],
             )
         })

@@ -362,6 +362,8 @@ fn custody_bearing(instruction: &LegacyInstruction) -> bool {
         | BranchOnDistinct { .. }
         | CountedLoopHeader { .. }
         | CountedLoopStep { .. }
+        | CountedLoopEntry { .. }
+        | DecrementLoopHeader { .. }
         | ArgumentReads { .. }
         | ScalarMemberStore { .. } => false,
         IndirectScalarAccess {
@@ -463,10 +465,13 @@ pub(super) fn settle_volatile(cfg: &mut LegacyCfg, facts: &FunctionFacts, functi
                 Some(("refinement", LegacyInstruction::NoOp))
             }
             // A counted loop's index and bound facts are value-derived too.
-            LegacyInstruction::CountedLoopHeader { index, bound }
+            LegacyInstruction::CountedLoopHeader { index, bound, .. }
                 if facts.is_volatile(index)
                     || matches!(bound, crate::indexed_collection::Term::Var { name, .. }
-                        if facts.is_volatile(name)) =>
+                        if facts.is_volatile(name)
+                            || name
+                                .split_once("->")
+                                .is_some_and(|(base, _)| facts.is_volatile(base))) =>
             {
                 Some(("refinement", LegacyInstruction::NoOp))
             }
@@ -476,6 +481,17 @@ pub(super) fn settle_volatile(cfg: &mut LegacyCfg, facts: &FunctionFacts, functi
                     destination: index.clone(),
                 },
             )),
+            LegacyInstruction::CountedLoopEntry { index, .. } if facts.is_volatile(index) => {
+                Some(("refinement", LegacyInstruction::NoOp))
+            }
+            LegacyInstruction::DecrementLoopHeader { index, .. } if facts.is_volatile(index) => {
+                Some((
+                    "value-fact",
+                    LegacyInstruction::ForgetScalar {
+                        destination: index.clone(),
+                    },
+                ))
+            }
             // A store into a static-storage object is rule 10's to decide
             // (a tracked identity is refused there as a publication); the
             // binding it leaves is kept from every refinement above.

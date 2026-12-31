@@ -301,6 +301,8 @@ fn instruction_rebinds_aliases_or_releases(instruction: &LegacyInstruction, base
         | LegacyInstruction::BranchOnElementNull { .. }
         | LegacyInstruction::CountedLoopHeader { .. }
         | LegacyInstruction::CountedLoopStep { .. }
+        | LegacyInstruction::CountedLoopEntry { .. }
+        | LegacyInstruction::DecrementLoopHeader { .. }
         | LegacyInstruction::ElementRelease { .. }
         | LegacyInstruction::IndirectScalarAccess { .. }
         | LegacyInstruction::ArgumentReads { .. }
