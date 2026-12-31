@@ -372,6 +372,45 @@ pub fn heaviest_first(weights: &[u64]) -> Vec<usize> {
     order
 }
 
+/// The maximum number of started-but-unconsumed products (active plus
+/// completed-but-unconsumed) that [`run_ordered`] permits for `jobs` workers.
+pub fn max_unconsumed_products(jobs: usize) -> usize {
+    if jobs <= 1 {
+        jobs
+    } else {
+        jobs.saturating_mul(dispatch_window::BEYOND_WINDOW_BUDGET_PER_JOB.saturating_add(1))
+    }
+}
+
+/// Compute `work` over `tasks` on up to `jobs` threads in
+/// longest-processing-time-first (heaviest-first) dispatch order determined by
+/// `weight`, while passing every result to `consume` strictly in input task
+/// order.
+///
+/// Heavy tasks beyond the moving consumption window `[frontier, frontier + jobs)`
+/// are admitted while fewer than `2 * jobs` tasks are started but unconsumed,
+/// keeping retained products bounded by [`max_unconsumed_products`]`(jobs)`
+/// (`3 * jobs` for `jobs > 1`) while allowing separated heavy tasks to overlap
+/// concurrently.
+///
+/// Errors and panics follow the same fail-closed, task-order semantics as
+/// [`run_ordered`].
+pub fn run_ordered_weighted<T, R, E>(
+    tasks: Vec<T>,
+    jobs: usize,
+    weight: impl Fn(&T) -> u64,
+    work: impl Fn(T) -> R + Sync,
+    consume: impl FnMut(R) -> Result<(), E>,
+) -> Result<(), E>
+where
+    T: Send,
+    R: Send,
+{
+    let weights = tasks.iter().map(weight).collect::<Vec<_>>();
+    let dispatch = heaviest_first(&weights);
+    run_ordered(tasks, jobs, Some(dispatch), work, consume)
+}
+
 enum Slot<R> {
     Pending,
     Done(R),
