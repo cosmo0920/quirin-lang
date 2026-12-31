@@ -20,6 +20,9 @@
 //! compound assignments, and malformed/nested assignments stay sound and
 //! fail-closed.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -143,6 +146,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -303,4 +307,45 @@ fn compound_and_nested_assignments_stay_fail_closed() {
         status_scalar_compound, "Safe",
         "scalar `n += 1` must forget `n == 0` so `if (n)` is not dropped; got {keys_scalar_compound:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/first_equal_is_a_comparison.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "first_equal_is_a_comparison",
+        "w",
+        "first_equal_is_a_comparison",
+        &verdict_lock::canonical_contracts_sha256(&[("first_equal_is_a_comparison.qv", CONTRACTS)]),
+        &[
+            (
+                "comparison_arguments_reach_contracted_call_route",
+                comparison_arguments_reach_contracted_call_route as fn(),
+            ),
+            (
+                "comparison_arguments_reach_uncontracted_call_route_not_indirect_access",
+                comparison_arguments_reach_uncontracted_call_route_not_indirect_access as fn(),
+            ),
+            (
+                "sizeof_comparison_reaches_sizeof_route_not_indirect_access",
+                sizeof_comparison_reaches_sizeof_route_not_indirect_access as fn(),
+            ),
+            (
+                "top_level_assignment_with_comparison_rhs_still_classifies_as_assignment",
+                top_level_assignment_with_comparison_rhs_still_classifies_as_assignment as fn(),
+            ),
+            (
+                "compound_and_nested_assignments_stay_fail_closed",
+                compound_and_nested_assignments_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/first_equal_is_a_comparison.verdicts.lock"
+    ));
 }

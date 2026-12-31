@@ -122,9 +122,13 @@ fn run(source: &str) -> std::process::Output {
     #[cfg(not(target_os = "windows"))]
     {
         use std::process::Command;
+        // Two threads can read the same clock value, so a counter keeps the
+        // directories of one process apart.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let directory = std::env::temp_dir().join(format!(
-            "qcore-loop-emission-{}-{}",
+            "qcore-loop-emission-{}-{}-{}",
             std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()

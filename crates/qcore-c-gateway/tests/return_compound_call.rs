@@ -18,6 +18,9 @@
 //! union/member scalar reads such as `return (int) d_len(s) - p->v.a;`), and
 //! their fail-closed controls.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -124,6 +127,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -196,4 +200,44 @@ fn uncontracted_owned_pointer_cast_and_indirect_callees_stay_refused() {
             "expected Unknown (fail-closed) for:\n{body}\nkeys: {keys:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_compound_call.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_compound_call",
+        "w",
+        "return_compound_call",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "descriptor_generic.qv",
+                include_str!("fixtures/contracts/descriptor_generic.qv"),
+            ),
+            (
+                "derived_result_generic.qv",
+                include_str!("fixtures/contracts/derived_result_generic.qv"),
+            ),
+        ]),
+        &[
+            (
+                "scalar_casts_and_union_member_reads_beside_contracted_none_calls_are_safe",
+                scalar_casts_and_union_member_reads_beside_contracted_none_calls_are_safe as fn(),
+            ),
+            (
+                "released_base_in_compound_scalar_return_is_accused_not_safe",
+                released_base_in_compound_scalar_return_is_accused_not_safe as fn(),
+            ),
+            (
+                "uncontracted_owned_pointer_cast_and_indirect_callees_stay_refused",
+                uncontracted_owned_pointer_cast_and_indirect_callees_stay_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/return_compound_call.verdicts.lock"));
 }

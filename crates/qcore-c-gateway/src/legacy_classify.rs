@@ -3112,6 +3112,41 @@ pub(crate) fn top_level_simple_assignment(texts: &[&str]) -> Option<usize> {
     None
 }
 
+/// Card **W43-COLLECTION-LOOP-SHAPES**: replace the trailing
+/// `ForgetScalar { destination: index }` statement of a counted `while` loop
+/// body with `CountedLoopStep { index }`. Unwraps `Statement::Located` and
+/// trailing `Statement::Block`.
+fn replace_trailing_forget_with_step(body: &mut [Statement], index: &str) -> bool {
+    let Some(last) = body.last_mut() else {
+        return false;
+    };
+    let mut current = last;
+    loop {
+        match current {
+            Statement::Located { inner, .. } => current = inner.as_mut(),
+            Statement::Block(statements) => {
+                let Some(tail) = statements.last_mut() else {
+                    return false;
+                };
+                current = tail;
+            }
+            Statement::Instruction(instruction, _) => {
+                if matches!(
+                    instruction,
+                    LegacyInstruction::ForgetScalar { destination } if destination == index
+                ) {
+                    *instruction = LegacyInstruction::CountedLoopStep {
+                        index: index.to_owned(),
+                    };
+                    return true;
+                }
+                return false;
+            }
+            _ => return false,
+        }
+    }
+}
+
 #[cfg(test)]
 mod top_level_assignment_scan_tests {
     use super::{is_assignment_equal, is_comparison_equal, top_level_simple_assignment};
@@ -3200,40 +3235,5 @@ mod top_level_assignment_scan_tests {
         );
         assert_eq!(top_level_simple_assignment(&["=", "x"]), None);
         assert!(is_assignment_equal(&["=", "x"], 0));
-    }
-}
-
-/// Card **W43-COLLECTION-LOOP-SHAPES**: replace the trailing
-/// `ForgetScalar { destination: index }` statement of a counted `while` loop
-/// body with `CountedLoopStep { index }`. Unwraps `Statement::Located` and
-/// trailing `Statement::Block`.
-fn replace_trailing_forget_with_step(body: &mut [Statement], index: &str) -> bool {
-    let Some(last) = body.last_mut() else {
-        return false;
-    };
-    let mut current = last;
-    loop {
-        match current {
-            Statement::Located { inner, .. } => current = inner.as_mut(),
-            Statement::Block(statements) => {
-                let Some(tail) = statements.last_mut() else {
-                    return false;
-                };
-                current = tail;
-            }
-            Statement::Instruction(instruction, _) => {
-                if matches!(
-                    instruction,
-                    LegacyInstruction::ForgetScalar { destination } if destination == index
-                ) {
-                    *instruction = LegacyInstruction::CountedLoopStep {
-                        index: index.to_owned(),
-                    };
-                    return true;
-                }
-                return false;
-            }
-            _ => return false,
-        }
     }
 }

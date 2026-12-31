@@ -340,8 +340,14 @@ fn instruction(instruction: &LegacyInstruction) -> String {
             member,
             ..
         } => format!("MoveOut {destination} = {base}->{member}"),
-        LegacyInstruction::CountedLoopHeader { index, bound } => {
+        LegacyInstruction::CountedLoopHeader { index, bound, .. } => {
             format!("CountedLoopHeader {index} < {bound:?}")
+        }
+        LegacyInstruction::CountedLoopEntry { index, decrement } => {
+            format!("CountedLoopEntry {index:?} {decrement:?}")
+        }
+        LegacyInstruction::DecrementLoopHeader { index, snapshot } => {
+            format!("DecrementLoopHeader {index:?} {snapshot:?}")
         }
         LegacyInstruction::CountedLoopStep { index } => format!("CountedLoopStep {index}"),
         LegacyInstruction::ForgetScalar { destination } => format!("ForgetScalar {destination}"),
