@@ -2910,10 +2910,12 @@ impl<'a> Builder<'a> {
         self.field_read(&root, &path, span, binding).map(Some)
     }
 
-    /// `qcore_buffer_read(RECORD.PATH)` and `qcore_buffer_write(RECORD.PATH,
-    /// VALUE)` on an owned field (card `W48-QR-TASK-RECORD-CAPTURES`): the
-    /// whole-payload read and write of the field's leaf, with the owner's
-    /// authority gates the core applies to any owned Buffer.
+    /// `qcore_buffer_read(RECORD.PATH)`, `qcore_buffer_read(RECORD.PATH,
+    /// INDEX)` and `qcore_buffer_write(RECORD.PATH, VALUE)` on an owned field
+    /// (cards `W48-QR-TASK-RECORD-CAPTURES` and
+    /// `W48-QR-TASK-RECORD-BYTE-ACCESS`): the whole-payload read/write and
+    /// owner's byte read of the field's leaf, with the owner's authority gates
+    /// the core applies to any owned Buffer.
     fn field_buffer_access(
         &mut self,
         tokens: &[Token],
@@ -2947,17 +2949,38 @@ impl<'a> Builder<'a> {
             ));
         };
         if reading {
-            if after + 1 != tokens.len() || !symbol(tokens.get(after), Symbol::RightParen) {
-                return Err(self.bad(span, "buffer read requires one exact owned-buffer name"));
+            let close = matching(tokens, 1, Symbol::LeftParen, Symbol::RightParen)
+                .filter(|close| *close == tokens.len().saturating_sub(1));
+            if close == Some(after) {
+                self.instruction(
+                    span,
+                    TaskInstructionKind::ReadBuffer {
+                        buffer: leaf.slot,
+                        value_slot: slot,
+                    },
+                );
+                return Ok(Some(ValueType::Scalar(Scalar::of(payload))));
             }
-            self.instruction(
-                span,
-                TaskInstructionKind::ReadBuffer {
-                    buffer: leaf.slot,
-                    value_slot: slot,
-                },
-            );
-            return Ok(Some(ValueType::Scalar(Scalar::of(payload))));
+            let commas = argument_commas(tokens);
+            if let Some(close) = close
+                && commas.as_slice() == [after]
+                && after + 1 < close
+            {
+                let (index, index_kind) = self.scalar_operand(&tokens[after + 1..close], span)?;
+                if index_kind != Scalar::I32 {
+                    return Err(self.bad(span, "a byte index must be an i32"));
+                }
+                self.instruction(
+                    span,
+                    TaskInstructionKind::ReadBufferByte {
+                        authority: leaf.slot,
+                        index,
+                        value_slot: slot,
+                    },
+                );
+                return Ok(Some(ValueType::Scalar(Scalar::I32)));
+            }
+            return Err(self.bad(span, "buffer read requires one exact owned-buffer name"));
         }
         if !symbol(tokens.get(after), Symbol::Comma)
             || !symbol(tokens.last(), Symbol::RightParen)
@@ -4952,12 +4975,15 @@ impl<'a> Builder<'a> {
                         };
                         (error, None)
                     } else {
-                        // `raise E::V;` is payload-free; `raise E::V(b);` moves
-                        // exactly one owned Buffer into the raised error. The
-                        // declaration decides which spelling is required.
-                        let carried = tokens.len() == 8
+                        // `raise E::V;` is payload-free; `raise E::V(b);` and
+                        // `raise E::V(r.buf);` (card
+                        // `W48-QR-TASK-RECORD-BYTE-ACCESS`) move exactly one
+                        // owned Buffer into the raised error. The declaration
+                        // decides which spelling is required.
+                        let carried = tokens.len() >= 8
                             && symbol(tokens.get(4), Symbol::LeftParen)
-                            && symbol(tokens.get(6), Symbol::RightParen);
+                            && matching(&tokens, 4, Symbol::LeftParen, Symbol::RightParen)
+                                == Some(tokens.len().saturating_sub(2));
                         if (tokens.len() != 5 && !carried)
                             || !word(tokens.first(), "raise")
                             || !symbol(tokens.get(2), Symbol::ColonColon)
@@ -4993,20 +5019,59 @@ impl<'a> Builder<'a> {
                             ));
                         }
                         let payload = if carried {
-                            let buffer = name(tokens.get(5)).ok_or_else(|| {
-                                self.bad(statement.span, "an error payload requires one name")
-                            })?;
-                            let (id, kind) = self.lookup(buffer, statement.span)?;
-                            // A loan, a scalar and a Result each fail here: the
-                            // payload has to be an owned Buffer this frame may
-                            // give away, and the raise consumes it.
-                            // Card `W48-QR-SCALAR-TYPES-R6`: exactly the
-                            // `i32` Buffer a payload variant declares.
-                            if kind != ValueType::Scalar(Scalar::OWNED_BUFFER) {
-                                return Err(self
-                                    .bad(statement.span, "an error payload requires own<Buffer>"));
+                            let close = tokens.len() - 2;
+                            let Some((root, path, after)) = records::token_path(&tokens, 5) else {
+                                return Err(self.bad(
+                                    statement.span,
+                                    "an error payload requires one name or record field path",
+                                ));
+                            };
+                            if after != close {
+                                return Err(self.bad(
+                                    statement.span,
+                                    "an error payload requires one name or record field path",
+                                ));
                             }
-                            Some(ScalarOperand::Move(id.0 as usize))
+                            let slot = if path.is_empty() {
+                                let (id, kind) = self.lookup(&root, statement.span)?;
+                                // A loan, a scalar and a Result each fail here:
+                                // the payload has to be an owned Buffer this
+                                // frame may give away, and the raise consumes
+                                // it. Card `W48-QR-SCALAR-TYPES-R6`: exactly
+                                // the `i32` Buffer a payload variant declares.
+                                if kind != ValueType::Scalar(Scalar::OWNED_BUFFER) {
+                                    return Err(self.bad(
+                                        statement.span,
+                                        "an error payload requires own<Buffer>",
+                                    ));
+                                }
+                                id.0 as usize
+                            } else {
+                                let spelled = format!("{root}.{}", path.join("."));
+                                let (_, _, target) =
+                                    self.resolve_path(&root, &path, statement.span)?;
+                                let PathTarget::Leaf(leaf) = target else {
+                                    return Err(self.bad(
+                                        statement.span,
+                                        format!(
+                                            "`{spelled}` is a sub-record, not an owned Buffer; \
+                                             an error payload requires own<Buffer>"
+                                        ),
+                                    ));
+                                };
+                                if leaf.kind != Scalar::OWNED_BUFFER {
+                                    return Err(self.bad(
+                                        statement.span,
+                                        format!(
+                                            "an error payload requires own<Buffer>; `{spelled}` \
+                                             is {}",
+                                            scalar_spelling(leaf.kind)
+                                        ),
+                                    ));
+                                }
+                                leaf.slot
+                            };
+                            Some(ScalarOperand::Move(slot))
                         } else {
                             None
                         };
