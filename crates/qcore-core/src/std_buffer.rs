@@ -616,23 +616,36 @@ pub enum BufferEvent {
     /// the record, and releases every live owned field.
     FieldRelease { record: String, path: Vec<String> },
     /// `RECORD.FIELD = VALUE;` — **the field write** (card
-    /// `W48-QR-USABLE-RECORDS`, which lifted `AGGREGATE-FIELD-WRITE`).
+    /// `W48-QR-USABLE-RECORDS`, widened by `W48-QR-RECORD-FIELD-WHOLE-WRITE`).
     ///
     /// At a scalar field the value is checked against the field's declared
     /// type by the construction's own typing ([`BufferEvaluation::field_value`]:
     /// a literal range-checked, `true`/`false` at a `bool`, or a name of
     /// exactly that type) and replaces that field's value and nothing else
-    /// ([`RecordValue::write_path`]). At an owned field the value names an
-    /// owned buffer and the statement is **the refill** —
-    /// [`OwnershipOp::RefillField`], admitted only into a hole. On a record
-    /// with an owned field anywhere, a scalar write asks the IR that the
-    /// record is live ([`OwnershipOp::AccessRecord`]), so a write through a
-    /// released record is a use after drop. A path ending at a record field
-    /// is refused by name (`W48-QR-RECORD-FIELD-WHOLE-WRITE`).
+    /// ([`RecordValue::write_path`]). At a scalar sub-record field the value
+    /// names a record of the exact declared type and copies it whole. At an
+    /// owned `bytes` field the value names an owned buffer and the statement is
+    /// **the refill** — [`OwnershipOp::RefillField`], admitted only into a
+    /// hole. At an owning sub-record field without `move`, custody refuses as
+    /// `CopyOfOwned` (`Q054`). On a record with an owned field anywhere, a
+    /// scalar or scalar sub-record write asks the IR that the record is live
+    /// ([`OwnershipOp::AccessRecord`]), so a write through a released record
+    /// is a use after drop.
     FieldWrite {
         record: String,
         path: Vec<String>,
         value: FieldOperand,
+    },
+    /// `RECORD.FIELD = move SOURCE;` — **the whole sub-record refill** (card
+    /// `W48-QR-RECORD-FIELD-WHOLE-WRITE`). Moves a live owning sub-record
+    /// `source` whole into `record.path`, requiring every owned leaf under
+    /// `record.path` to be a hole and every leaf of `source` to be live and
+    /// unborrowed ([`OwnershipOp::RefillRecord`]), and marking `source` and
+    /// all of its leaves `Moved`.
+    FieldMoveWrite {
+        record: String,
+        path: Vec<String>,
+        source: String,
     },
     /// `let BINDING = SOURCE;` — **the copy bind** (card
     /// `OWNED-FIELD-ROUTE-REACH`, wave 41).
@@ -790,6 +803,12 @@ pub enum WrittenValue {
     Scalar { ty: ScalarType, value: i128 },
     /// The buffer a refill moved into an owned field, with its extent.
     Refill { buffer: String, extent: u32 },
+    /// A scalar sub-record copied whole into a record field (card
+    /// `W48-QR-RECORD-FIELD-WHOLE-WRITE`).
+    RecordCopy { source: String },
+    /// An owning sub-record moved whole into a record field whose owned
+    /// leaves are all holes (card `W48-QR-RECORD-FIELD-WHOLE-WRITE`).
+    RecordRefill { source: String },
 }
 
 /// One partial move: an owned field's buffer leaving its record for a plain
@@ -1328,7 +1347,8 @@ pub fn derived_effects(program: &BufferProgram) -> EffectRow {
                 // allocates nothing.
                 BufferEvent::Store { .. }
                 | BufferEvent::FieldStore { .. }
-                | BufferEvent::FieldWrite { .. } => {
+                | BufferEvent::FieldWrite { .. }
+                | BufferEvent::FieldMoveWrite { .. } => {
                     effects.insert(Effect::Mut);
                 }
                 BufferEvent::Line(
@@ -1684,9 +1704,12 @@ pub fn custody_operations_with_gates(
                                 .push(OwnershipOp::AccessRecord(record.clone()));
                         }
                     }
-                    // Card `W48-QR-USABLE-RECORDS`: the field write. At an
-                    // owned leaf it is the refill, moving the named buffer in;
-                    // at a scalar field of a composed record it asks that the
+                    // Card `W48-QR-USABLE-RECORDS` & `W48-QR-RECORD-FIELD-WHOLE-WRITE`:
+                    // the field write. At an owned `bytes` leaf it is the
+                    // refill, moving the named buffer in; at an owning
+                    // sub-record without `move`, it asks `Copy` on the source
+                    // (which refuses as `CopyOfOwned`); at a scalar or scalar
+                    // sub-record field of a composed record it asks that the
                     // record is live. A write to a record of scalars
                     // contributes nothing, like every other operation on one.
                     BufferEvent::FieldWrite {
@@ -1703,9 +1726,40 @@ pub fn custody_operations_with_gates(
                                     into: FieldPath::nested(record.clone(), path.clone()),
                                 });
                             }
-                        } else if self.composed_field(record, path).is_some() {
-                            self.operations
-                                .push(OwnershipOp::AccessRecord(record.clone()));
+                        } else if let Some(field_type) = self.composed_field(record, path) {
+                            match field_type {
+                                FieldType::Record(inner) if self.owns(&inner) => {
+                                    if let FieldOperand::Name(from) = value
+                                        && self.composed.get(from).map(String::as_str)
+                                            == Some(inner.as_str())
+                                    {
+                                        self.operations
+                                            .push(OwnershipOp::Copy(Self::owner(renames, from)));
+                                    }
+                                }
+                                _ => {
+                                    self.operations
+                                        .push(OwnershipOp::AccessRecord(record.clone()));
+                                }
+                            }
+                        }
+                    }
+                    // Card `W48-QR-RECORD-FIELD-WHOLE-WRITE`: `o.inner = move k;`
+                    // refills an owning sub-record path whole from a live
+                    // aggregate `k` of the matching type.
+                    BufferEvent::FieldMoveWrite {
+                        record,
+                        path,
+                        source,
+                    } => {
+                        if let Some(FieldType::Record(inner)) = self.composed_field(record, path)
+                            && self.owns(&inner)
+                            && self.composed.get(source).map(String::as_str) == Some(inner.as_str())
+                        {
+                            self.operations.push(OwnershipOp::RefillRecord {
+                                from: Self::owner(renames, source),
+                                into: FieldPath::nested(record.clone(), path.clone()),
+                            });
                         }
                     }
                     BufferEvent::FieldStore { record, path, .. }
@@ -2020,6 +2074,9 @@ fn custody_names_at_any_depth<'a>(event: &'a BufferEvent, into: &mut Vec<WindowN
             if let FieldOperand::Name(name) = value {
                 into.push(WindowName::Binding(name.as_str()));
             }
+        }
+        BufferEvent::FieldMoveWrite { source, .. } => {
+            into.push(WindowName::Binding(source.as_str()));
         }
         // These name no buffer and no loan. `Acquire` names a buffer, but a
         // freshly acquired one: a name the entry has not bound before, so it
@@ -2403,6 +2460,7 @@ fn lend_custody_operations(program: &BufferProgram) -> Vec<OwnershipOp> {
                     BufferEvent::Construct { .. }
                     | BufferEvent::Field { .. }
                     | BufferEvent::FieldWrite { .. }
+                    | BufferEvent::FieldMoveWrite { .. }
                     | BufferEvent::FieldStore { .. }
                     | BufferEvent::FieldLoad { .. }
                     | BufferEvent::FieldExtent { .. }
@@ -2623,6 +2681,7 @@ fn lend_custody_operations(program: &BufferProgram) -> Vec<OwnershipOp> {
                         | BufferEvent::Compute { .. }
                         | BufferEvent::Field { .. }
                         | BufferEvent::FieldWrite { .. }
+                        | BufferEvent::FieldMoveWrite { .. }
                         | BufferEvent::FieldStore { .. }
                         | BufferEvent::FieldLoad { .. }
                         | BufferEvent::FieldExtent { .. }
@@ -3650,13 +3709,164 @@ impl BufferEvaluation {
                             },
                         }),
                     },
-                    FieldType::Record(inner) => step.errors.push(BufferError::Record {
+                    FieldType::Record(inner) => match operand {
+                        FieldOperand::Name(name) if self.records.contains_key(name) => {
+                            let src = self.records[name].clone();
+                            if src.type_name != inner {
+                                step.errors.push(BufferError::Record {
+                                    event: index,
+                                    refusal: RecordRefusal::FieldTakesARecord {
+                                        type_name: holder,
+                                        field: last,
+                                        declared: inner,
+                                        supplied: Some(src.type_name),
+                                    },
+                                });
+                            } else if !self.owns(&inner) {
+                                // Card `W48-QR-RECORD-FIELD-WHOLE-WRITE`:
+                                // scalar sub-record copy by value.
+                                if let Some(value) = self.records.get_mut(record) {
+                                    value.write_path(path, FieldValue::Record(src));
+                                }
+                                step.write = Some(RecordWrite {
+                                    event: index,
+                                    record: record.clone(),
+                                    field: spelling,
+                                    value: WrittenValue::RecordCopy {
+                                        source: name.clone(),
+                                    },
+                                });
+                            }
+                            // When `self.owns(&inner)`, `custody_operations`
+                            // emitted `OwnershipOp::Copy(name)`, which refuses
+                            // at `Q054` (`CopyOfOwned`); do not double-report.
+                        }
+                        FieldOperand::Name(name) if self.loans.contains_key(name) => {
+                            step.errors.push(BufferError::Lend {
+                                event: index,
+                                refusal: LendRefusal::CrossesBoundary { name: name.clone() },
+                            });
+                        }
+                        _ => step.errors.push(BufferError::Record {
+                            event: index,
+                            refusal: RecordRefusal::FieldTakesARecord {
+                                type_name: holder,
+                                field: last,
+                                declared: inner,
+                                supplied: None,
+                            },
+                        }),
+                    },
+                }
+            }
+            // Card `W48-QR-RECORD-FIELD-WHOLE-WRITE`: `o.inner = move k;` —
+            // owning sub-record refill. Checks type match and that `inner`
+            // owns, transfers the record value and every owned leaf under
+            // `path` from `source` to `record`, and leaves `source` in place
+            // so any subsequent use of `source` or `source.field` surfaces the
+            // single true `UseAfterMove` refusal from the ownership IR (`Q054`).
+            BufferEvent::FieldMoveWrite {
+                record,
+                path,
+                source,
+            } => {
+                let Some(type_name) = self.records.get(record).map(|v| v.type_name.clone()) else {
+                    step.errors.push(BufferError::Record {
                         event: index,
-                        refusal: RecordRefusal::WriteOfRecordField {
-                            path: source_record::spell_path(record, path),
-                            declared: inner,
+                        refusal: RecordRefusal::NotARecord {
+                            name: record.clone(),
                         },
-                    }),
+                    });
+                    return step;
+                };
+                let declared = match source_record::field_type_at(
+                    &|name: &str| self.record_types.get(name),
+                    record,
+                    &type_name,
+                    path,
+                ) {
+                    Ok(declared) => declared,
+                    Err(refusal) => {
+                        step.errors.push(BufferError::Record {
+                            event: index,
+                            refusal,
+                        });
+                        return step;
+                    }
+                };
+                let spelling = path.join(".");
+                let holder =
+                    source_record::spell_path(&type_name, &path[..path.len().saturating_sub(1)]);
+                let last = path.last().cloned().unwrap_or_default();
+                match declared {
+                    FieldType::Record(inner) => {
+                        if !self.owns(&inner) {
+                            step.errors.push(BufferError::Record {
+                                event: index,
+                                refusal: RecordRefusal::MoveRequiresOwningRecord {
+                                    name: source.clone(),
+                                },
+                            });
+                        } else if let Some(src) = self.records.get(source).cloned() {
+                            if src.type_name != inner {
+                                step.errors.push(BufferError::Record {
+                                    event: index,
+                                    refusal: RecordRefusal::FieldTakesARecord {
+                                        type_name: holder,
+                                        field: last,
+                                        declared: inner,
+                                        supplied: Some(src.type_name),
+                                    },
+                                });
+                            } else {
+                                if let Some(value) = self.records.get_mut(record) {
+                                    value.write_path(path, FieldValue::Record(src));
+                                }
+                                if let Some(src_owned) = self.owned_fields.get(source).cloned() {
+                                    let target_owned =
+                                        self.owned_fields.entry(record.clone()).or_default();
+                                    for (leaf_path, owned_field) in src_owned {
+                                        let mut full_path = path.clone();
+                                        full_path.extend(leaf_path);
+                                        target_owned.insert(full_path, owned_field);
+                                    }
+                                }
+                                step.write = Some(RecordWrite {
+                                    event: index,
+                                    record: record.clone(),
+                                    field: spelling,
+                                    value: WrittenValue::RecordRefill {
+                                        source: source.clone(),
+                                    },
+                                });
+                            }
+                        } else if self.loans.contains_key(source) {
+                            step.errors.push(BufferError::Lend {
+                                event: index,
+                                refusal: LendRefusal::CrossesBoundary {
+                                    name: source.clone(),
+                                },
+                            });
+                        } else {
+                            step.errors.push(BufferError::Record {
+                                event: index,
+                                refusal: RecordRefusal::FieldTakesARecord {
+                                    type_name: holder,
+                                    field: last,
+                                    declared: inner,
+                                    supplied: None,
+                                },
+                            });
+                        }
+                    }
+                    FieldType::Scalar(_) | FieldType::Bytes => {
+                        step.errors.push(BufferError::Record {
+                            event: index,
+                            refusal: RecordRefusal::MoveRequiresOwningRecord {
+                                name: source.clone(),
+                            },
+                        });
+                    }
                 }
             }
             // --- The field-path custody positions (card `AGGREGATE-OWNED-FIELD`). ---
@@ -4212,6 +4422,7 @@ fn owned_field_event(event: &BufferEvent, types: &BTreeMap<String, RecordType>) 
         | BufferEvent::FieldLoad { .. }
         | BufferEvent::FieldExtent { .. }
         | BufferEvent::FieldRelease { .. }
+        | BufferEvent::FieldMoveWrite { .. }
         | BufferEvent::MoveBind { .. } => true,
         _ => false,
     }
@@ -4410,6 +4621,7 @@ pub fn check_buffer_program_for_target(
                         // composed record in a body — a refill would recur,
                         // and a scalar write keeps the reads' company.
                         | BufferEvent::FieldWrite { record, .. }
+                        | BufferEvent::FieldMoveWrite { record, .. }
                         if composed_outside.contains(record.as_str()))
             });
             if offending {
@@ -4846,6 +5058,7 @@ impl BufferRun {
             // Card `W48-QR-USABLE-RECORDS`: a field write is value-bearing and
             // reaches the same stepper.
             | BufferEvent::FieldWrite { .. }
+            | BufferEvent::FieldMoveWrite { .. }
             // Card `OWNED-FIELD-ROUTE-REACH`: the copy bind is value-bearing —
             // it binds a scalar or a record value — and reaches the same
             // stepper, so a copy inside a `for` body is decided by the one
@@ -5167,6 +5380,7 @@ fn body_bindings(events: &[BufferEvent]) -> BTreeSet<String> {
                 | BufferEvent::FieldRelease { .. }
                 // Card `W48-QR-USABLE-RECORDS`: a field write binds nothing.
                 | BufferEvent::FieldWrite { .. }
+                | BufferEvent::FieldMoveWrite { .. }
                 | BufferEvent::Line(_)
                 | BufferEvent::Return => {}
             }

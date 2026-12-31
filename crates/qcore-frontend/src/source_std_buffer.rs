@@ -1073,21 +1073,36 @@ fn lower_field_path(
             record,
             path,
             value: (start, end),
-        } => match typed_field_operand(window, start, end) {
-            Ok(value) => Some(Some(BufferEvent::FieldWrite {
-                record,
-                path,
-                value,
-            })),
-            Err(message) => {
-                diagnostics.push(diagnostic(
-                    "Q051",
-                    span,
-                    format!("a field write stores one value: {message}"),
-                ));
-                Some(None)
+        } => {
+            // Card `W48-QR-RECORD-FIELD-WHOLE-WRITE`: `RECORD.PATH = move SOURCE;`
+            // — whole refill of an owning sub-record field. `move` is a reserved
+            // source word, so no binding can be named `move`.
+            if word(window, start) == Some("move")
+                && let Some(source) = word(window, start + 1)
+                && start + 2 == end
+            {
+                return Some(Some(BufferEvent::FieldMoveWrite {
+                    record,
+                    path,
+                    source: source.to_owned(),
+                }));
             }
-        },
+            match typed_field_operand(window, start, end) {
+                Ok(value) => Some(Some(BufferEvent::FieldWrite {
+                    record,
+                    path,
+                    value,
+                })),
+                Err(message) => {
+                    diagnostics.push(diagnostic(
+                        "Q051",
+                        span,
+                        format!("a field write stores one value: {message}"),
+                    ));
+                    Some(None)
+                }
+            }
+        }
         crate::source_record::FieldPathStatement::Store {
             record,
             path,
@@ -1633,6 +1648,7 @@ impl LoweringConstants {
             // a later read of the field it wrote is a field read — outside
             // this tier for the reason above.
             | BufferEvent::FieldWrite { .. }
+            | BufferEvent::FieldMoveWrite { .. }
             // Card `SLICE-PERMISSIONS-WRITE-LEND`: a lend binds a loan, not a
             // constant, so it contributes no bound.
             | BufferEvent::Lend { .. }

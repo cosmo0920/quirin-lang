@@ -946,6 +946,7 @@ fn shape_key(event: &BufferEvent) -> &'static str {
             value: FieldOperand::Literal(_) | FieldOperand::Bool(_) | FieldOperand::Float(_),
             ..
         } => "FieldWrite.literal",
+        BufferEvent::FieldMoveWrite { .. } => "FieldMoveWrite",
         BufferEvent::CopyBind { .. } => "CopyBind",
         BufferEvent::MoveBind { .. } => "MoveBind",
         BufferEvent::Return => "Return",
@@ -1062,6 +1063,11 @@ fn sample(key: &str, name: &str) -> BufferEvent {
             record: n(),
             path: vec!["a".to_owned()],
             value: FieldOperand::Literal(1),
+        },
+        "FieldMoveWrite" => BufferEvent::FieldMoveWrite {
+            record: "r".to_owned(),
+            path: vec!["inner".to_owned()],
+            source: n(),
         },
         "CopyBind" => BufferEvent::CopyBind {
             binding: "c".to_owned(),

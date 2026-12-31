@@ -305,14 +305,9 @@ fn the_nested_record_boundaries_refuse_by_name() {
         "Q051",
         "contain itself",
     );
-    refused_with(
-        compile(&buffer_program(
-            types,
-            "    let i = I { a: 1 };\n    let k = I { a: 2 };\n    let o = O { inner: i, n: 2 };\n    o.inner = k;\n",
-        )),
-        "Q051",
-        "W48-QR-RECORD-FIELD-WHOLE-WRITE",
-    );
+    // Card `W48-QR-RECORD-FIELD-WHOLE-WRITE` discharged whole sub-record field
+    // writes (`o.inner = k;` for scalar sub-records and `o.inner = move k;` for
+    // owning sub-records); see `compiler/tests/record_field_whole_write.rs`.
     refused_with(
         compile(&buffer_program(
             "type I { buf: bytes }\ntype O { inner: I }",

@@ -273,6 +273,10 @@ fn buffer_consumers(event: &BufferEvent, consumed: &mut BTreeMap<String, bool>) 
                 consumed.insert(name.clone(), true);
             }
         }
+        BufferEvent::FieldMoveWrite { record, source, .. } => {
+            consumed.insert(record.clone(), true);
+            consumed.insert(source.clone(), true);
+        }
         // Card `OWNED-FIELD-ROUTE-REACH`: a copy bind **reads its source**, so
         // the source is consumed — marked here for the reason the record arms
         // above are, though this route lowers no copy bind at all

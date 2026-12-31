@@ -739,6 +739,7 @@ pub fn buffer_event_statement(
         | BufferEvent::FieldRelease { .. }
         // Card `W48-QR-USABLE-RECORDS`: a field write likewise.
         | BufferEvent::FieldWrite { .. }
+        | BufferEvent::FieldMoveWrite { .. }
         // Card `W48-QR-RECORD-WHOLE-MOVE`: a whole-record move likewise.
         | BufferEvent::MoveBind { .. } => {
             return Err(BufferEmissionRefusal::UnemittableRecord { event: index });
@@ -1582,9 +1583,57 @@ fn emit_event_sequence(
                         let _ = writeln!(source, "{indent}{member} = {};", buffer_name(from));
                     }
                     FieldType::Record(_) => {
-                        return Err(BufferEmissionRefusal::UnplaceableAccess { event: index });
+                        // Card `W48-QR-RECORD-FIELD-WHOLE-WRITE`: scalar
+                        // sub-record copy by value.
+                        let FieldOperand::Name(from) = value else {
+                            return Err(BufferEmissionRefusal::UnplaceableAccess { event: index });
+                        };
+                        if !records.bound.contains_key(from) {
+                            return Err(BufferEmissionRefusal::Unbound {
+                                event: index,
+                                name: from.clone(),
+                            });
+                        }
+                        let _ = writeln!(source, "{indent}{member} = {};", record_binding_name(from));
                     }
                 }
+            }
+            // Card `W48-QR-RECORD-FIELD-WHOLE-WRITE`: `o.inner = move k;` —
+            // owning sub-record refill. Transfers live_fields and field_extents
+            // from `from` to `(record, path + leaf)`, removing `from` from
+            // `live_fields` so `from` is never freed, and emits one C struct
+            // member assignment.
+            BufferEvent::FieldMoveWrite {
+                record,
+                path,
+                source: from,
+            } => {
+                let Some(FieldType::Record(_)) = records.field_type(record, path) else {
+                    return Err(BufferEmissionRefusal::UnplaceableAccess { event: index });
+                };
+                if !records.bound.contains_key(from) {
+                    return Err(BufferEmissionRefusal::Unbound {
+                        event: index,
+                        name: from.clone(),
+                    });
+                }
+                if let Some(inner) = records.live_fields.remove(from) {
+                    let target_live = records.live_fields.entry(record.clone()).or_default();
+                    for leaf in inner {
+                        let mut full_path = path.clone();
+                        full_path.extend(leaf.iter().cloned());
+                        if let Some(extent) =
+                            records.field_extents.get(&(from.clone(), leaf)).copied()
+                        {
+                            records
+                                .field_extents
+                                .insert((record.clone(), full_path.clone()), extent);
+                        }
+                        target_live.insert(full_path);
+                    }
+                }
+                let member = RecordEnvironment::member(record, path);
+                let _ = writeln!(source, "{indent}{member} = {};", record_binding_name(from));
             }
             // Card `AGGREGATES-V1`. Emitted here rather than in
             // `buffer_event_statement` because both need the record

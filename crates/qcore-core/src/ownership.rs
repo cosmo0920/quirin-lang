@@ -447,6 +447,19 @@ pub enum OwnershipOp {
         from: String,
         to: String,
     },
+    /// **The sub-record refill rule** (card `W48-QR-RECORD-FIELD-WHOLE-WRITE`):
+    /// move a live aggregate `from` whole into a sub-record path `into` of a
+    /// live aggregate. Every owned leaf under `into` must currently be a hole
+    /// (`Moved` or `Dropped`) — if any leaf under `into` is still `Owned`,
+    /// refuses fail-closed (`OverwriteOfLiveField`) so no buffer is leaked.
+    /// Every leaf of `from` must currently be live (`Owned`) and unborrowed
+    /// (if any leaf of `from` is `Moved` or `Dropped`, refuses fail-closed
+    /// with `UseAfterMove` / `UseAfterDrop`; if borrowed, `MoveWhileBorrowed`).
+    /// Every precondition is checked before any mutation.
+    RefillRecord {
+        from: String,
+        into: FieldPath,
+    },
     /// **The lexical-scope rule** (card `LOOP-SUMMARY-IN-ARM`). Run the body,
     /// then forget the names it bound. Each must have been released or moved:
     /// one that still holds a resource is refused
@@ -619,6 +632,7 @@ impl OwnershipState {
             OwnershipOp::RefillField { from, into } => self.refill(from, into),
             OwnershipOp::AccessRecord(base) => self.access_record(base),
             OwnershipOp::MoveRecord { from, to } => self.move_record(from, to),
+            OwnershipOp::RefillRecord { from, into } => self.refill_record(from, into),
             OwnershipOp::Scope(body) => self.scope(body),
         }
     }
@@ -892,6 +906,90 @@ impl OwnershipState {
         self.bindings.insert(Place::name(from), Binding::Moved);
         self.bindings
             .insert(dest, Binding::Aggregate { fields: leaves });
+        Ok(())
+    }
+
+    /// **The sub-record refill rule** (card `W48-QR-RECORD-FIELD-WHOLE-WRITE`):
+    /// see [`OwnershipOp::RefillRecord`]. Every precondition is checked before
+    /// any binding moves, so a refused refill changes nothing.
+    fn refill_record(&mut self, from: &str, into: &FieldPath) -> Result<(), OwnershipError> {
+        let target_leaves = match self.binding(&Place::name(&into.base))? {
+            Binding::Aggregate { fields } => fields.clone(),
+            Binding::Moved => return Err(OwnershipError::UseAfterMove(into.base.clone())),
+            Binding::Dropped => return Err(OwnershipError::UseAfterDrop(into.base.clone())),
+            _ => return Err(OwnershipError::NotAnAggregate(into.base.clone())),
+        };
+        let source_leaves = match self.binding(&Place::name(from))? {
+            Binding::Aggregate { fields } => fields.clone(),
+            Binding::Moved => return Err(OwnershipError::UseAfterMove(from.to_owned())),
+            Binding::Dropped => return Err(OwnershipError::UseAfterDrop(from.to_owned())),
+            Binding::Borrowed { .. } => return Err(OwnershipError::MoveOfBorrow(from.to_owned())),
+            Binding::Owned(_) => return Err(OwnershipError::NotAnAggregate(from.to_owned())),
+        };
+        let sub_leaves: Vec<&Vec<String>> = target_leaves
+            .iter()
+            .filter(|leaf| leaf.starts_with(&into.fields) && leaf.len() > into.fields.len())
+            .collect();
+        if sub_leaves.is_empty() {
+            return Err(OwnershipError::UnknownBinding(into.spelling()));
+        }
+        // Check that every owned leaf under `into` is currently a hole.
+        for t_leaf in &sub_leaves {
+            let target_place = Place::Field(FieldPath::nested(into.base.clone(), (*t_leaf).clone()));
+            match self.bindings.get(&target_place) {
+                Some(Binding::Moved | Binding::Dropped) => {}
+                Some(Binding::Owned(_)) => {
+                    return Err(OwnershipError::OverwriteOfLiveField(
+                        target_place.spelling(),
+                    ));
+                }
+                _ => return Err(OwnershipError::LedgerInvariantViolation),
+            }
+        }
+        if source_leaves.len() != sub_leaves.len() {
+            return Err(OwnershipError::UnknownBinding(into.spelling()));
+        }
+        // Check that every leaf of `from` matches a target leaf under `into`,
+        // is currently live (`Owned`), and has no active borrow.
+        let mut transfers: Vec<(Place, Place, ResourceId)> =
+            Vec::with_capacity(source_leaves.len());
+        for s_leaf in &source_leaves {
+            let mut dest_leaf = into.fields.clone();
+            dest_leaf.extend(s_leaf.iter().cloned());
+            if !target_leaves.contains(&dest_leaf) {
+                return Err(OwnershipError::UnknownBinding(
+                    FieldPath::nested(into.base.clone(), dest_leaf).spelling(),
+                ));
+            }
+            let source_place = Place::Field(FieldPath::nested(from.to_owned(), s_leaf.clone()));
+            let dest_place = Place::Field(FieldPath::nested(into.base.clone(), dest_leaf));
+            match self.bindings.get(&source_place) {
+                Some(Binding::Owned(resource)) => {
+                    if self.has_any_borrow(*resource) {
+                        return Err(OwnershipError::MoveWhileBorrowed(source_place.spelling()));
+                    }
+                    transfers.push((source_place, dest_place, *resource));
+                }
+                Some(Binding::Moved) => {
+                    return Err(OwnershipError::UseAfterMove(source_place.spelling()));
+                }
+                Some(Binding::Dropped) => {
+                    return Err(OwnershipError::UseAfterDrop(source_place.spelling()));
+                }
+                _ => return Err(OwnershipError::LedgerInvariantViolation),
+            }
+        }
+        // All preconditions satisfied; perform atomic transfer.
+        for (source_place, dest_place, resource) in transfers {
+            let entry = self
+                .ledger
+                .get_mut(&resource)
+                .ok_or(OwnershipError::LedgerInvariantViolation)?;
+            entry.owner = dest_place.clone();
+            self.bindings.insert(source_place, Binding::Moved);
+            self.bindings.insert(dest_place, Binding::Owned(resource));
+        }
+        self.bindings.insert(Place::name(from), Binding::Moved);
         Ok(())
     }
 

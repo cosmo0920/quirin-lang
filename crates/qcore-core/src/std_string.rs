@@ -939,7 +939,8 @@ pub fn derived_effects(program: &StringProgram) -> EffectRow {
             StringEvent::Buffer(
                 BufferEvent::Store { .. }
                 | BufferEvent::FieldStore { .. }
-                | BufferEvent::FieldWrite { .. },
+                | BufferEvent::FieldWrite { .. }
+                | BufferEvent::FieldMoveWrite { .. },
             ) => {
                 effects.insert(Effect::Mut);
             }
@@ -1232,6 +1233,7 @@ fn view_uses_at_any_depth(event: &StringEvent) -> Vec<&str> {
             // Card `W48-QR-USABLE-RECORDS`: a field write names no view; this
             // route refuses every record statement before emission.
             | BufferEvent::FieldWrite { .. }
+            | BufferEvent::FieldMoveWrite { .. }
             // Card `OWNED-FIELD-ROUTE-REACH`: a copy bind names no view, and
             // on this route it cannot exist at all — `buffer_use` does not
             // claim the shape, so a composed module never lowers one and
@@ -1877,6 +1879,7 @@ pub fn check_string_program_for_target(
                     | BufferEvent::FieldStore { .. }
                     | BufferEvent::FieldRelease { .. }
                     | BufferEvent::FieldWrite { .. }
+                    | BufferEvent::FieldMoveWrite { .. }
                     | BufferEvent::Line(_)
                     | BufferEvent::Return => {}
                 }

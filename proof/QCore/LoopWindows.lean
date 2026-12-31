@@ -741,6 +741,7 @@ def constructorClasses : List ConstructorRow :=
   , { rust := "FieldRelease", leaf := "f", event := some .fieldPath }
   , { rust := "FieldWrite.name", leaf := "l", event := some (.names "l") }
   , { rust := "FieldWrite.literal", leaf := "q", event := some .quiet }
+  , { rust := "FieldMoveWrite", leaf := "l", event := some (.names "l") }
   , { rust := "CopyBind", leaf := "l", event := some (.names "l") }
   , { rust := "MoveBind", leaf := "l", event := some (.names "l") }
   , { rust := "Return", leaf := "q", event := some .quiet }

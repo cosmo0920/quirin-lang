@@ -745,7 +745,8 @@ fn collect_ownership_identities(operations: &[OwnershipOp], result: &mut BTreeSe
             | OwnershipOp::ComposeNested { .. }
             | OwnershipOp::RefillField { .. }
             | OwnershipOp::AccessRecord(_)
-            | OwnershipOp::MoveRecord { .. } => {}
+            | OwnershipOp::MoveRecord { .. }
+            | OwnershipOp::RefillRecord { .. } => {}
         }
     }
 }

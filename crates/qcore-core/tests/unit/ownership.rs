@@ -1219,3 +1219,191 @@ fn move_record_rekeys_leaves_and_marks_source_moved() {
     .unwrap_err();
     assert_eq!(error, OwnershipError::CopyOfOwned("f".into()));
 }
+
+#[test]
+fn refill_record_transfers_all_leaves_and_refuses_live_or_hollow_or_borrowed() {
+    use qcore_core::ownership::ComposePart;
+
+    let nested_path = |base: &str, fields: &[&str]| {
+        FieldPath::nested(
+            base.to_owned(),
+            fields.iter().map(|s| (*s).to_owned()).collect(),
+        )
+    };
+
+    // Happy path: empty `o.inner.a` and `o.inner.b`, refill `o.inner = move k`,
+    // keep sibling `o.other` live, then drop `o`.
+    let state = check_ownership(&[
+        acquire(1, "a1", 4),
+        acquire(2, "b1", 4),
+        acquire(3, "other", 4),
+        compose("i1", &[("a", "a1"), ("b", "b1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![
+                ComposePart::Record {
+                    field: "inner".into(),
+                    from: "i1".into(),
+                },
+                ComposePart::Buffer {
+                    field: "other".into(),
+                    from: "other".into(),
+                },
+            ],
+        },
+        OwnershipOp::DropField(nested_path("o", &["inner", "a"])),
+        OwnershipOp::DropField(nested_path("o", &["inner", "b"])),
+        acquire(4, "a2", 8),
+        acquire(5, "b2", 8),
+        compose("k", &[("a", "a2"), ("b", "b2")]),
+        OwnershipOp::RefillRecord {
+            from: "k".into(),
+            into: nested_path("o", &["inner"]),
+        },
+        OwnershipOp::ReadField(nested_path("o", &["inner", "a"])),
+        OwnershipOp::ReadField(nested_path("o", &["inner", "b"])),
+        OwnershipOp::ReadField(nested_path("o", &["other"])),
+        OwnershipOp::Drop("o".into()),
+    ])
+    .unwrap();
+    assert_eq!(state.live(), &Footprint::zero());
+
+    // Refuses overwrite if ANY leaf under `o.inner` is still live.
+    let error = execute_ownership(&[
+        acquire(1, "a1", 4),
+        acquire(2, "b1", 4),
+        compose("i1", &[("a", "a1"), ("b", "b1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::DropField(nested_path("o", &["inner", "a"])),
+        acquire(3, "a2", 8),
+        acquire(4, "b2", 8),
+        compose("k", &[("a", "a2"), ("b", "b2")]),
+        OwnershipOp::RefillRecord {
+            from: "k".into(),
+            into: nested_path("o", &["inner"]),
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::OverwriteOfLiveField("o.inner.b".into()));
+
+    // Refuses if `k` has a hole (dropped leaf).
+    let error = execute_ownership(&[
+        acquire(1, "a1", 4),
+        acquire(2, "b1", 4),
+        compose("i1", &[("a", "a1"), ("b", "b1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::DropField(nested_path("o", &["inner", "a"])),
+        OwnershipOp::DropField(nested_path("o", &["inner", "b"])),
+        acquire(3, "a2", 8),
+        acquire(4, "b2", 8),
+        compose("k", &[("a", "a2"), ("b", "b2")]),
+        OwnershipOp::DropField(nested_path("k", &["a"])),
+        OwnershipOp::RefillRecord {
+            from: "k".into(),
+            into: nested_path("o", &["inner"]),
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::UseAfterDrop("k.a".into()));
+
+    // Refuses if `k` has a moved-out leaf.
+    let error = execute_ownership(&[
+        acquire(1, "a1", 4),
+        acquire(2, "b1", 4),
+        compose("i1", &[("a", "a1"), ("b", "b1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::DropField(nested_path("o", &["inner", "a"])),
+        OwnershipOp::DropField(nested_path("o", &["inner", "b"])),
+        acquire(3, "a2", 8),
+        acquire(4, "b2", 8),
+        compose("k", &[("a", "a2"), ("b", "b2")]),
+        OwnershipOp::MoveOut {
+            from: nested_path("k", &["a"]),
+            to: "out".into(),
+        },
+        OwnershipOp::RefillRecord {
+            from: "k".into(),
+            into: nested_path("o", &["inner"]),
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::UseAfterMove("k.a".into()));
+
+    // Refuses if `from` is a borrow (`MoveOfBorrow`).
+    let error = execute_ownership(&[
+        acquire(1, "a1", 4),
+        compose("i1", &[("a", "a1")]),
+        OwnershipOp::ComposeNested {
+            owner: "o".into(),
+            parts: vec![ComposePart::Record {
+                field: "inner".into(),
+                from: "i1".into(),
+            }],
+        },
+        OwnershipOp::DropField(nested_path("o", &["inner", "a"])),
+        acquire(2, "a2", 8),
+        OwnershipOp::BorrowShared {
+            owner: "a2".into(),
+            borrower: "loan".into(),
+            body: vec![OwnershipOp::RefillRecord {
+                from: "loan".into(),
+                into: nested_path("o", &["inner"]),
+            }],
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::MoveOfBorrow("loan".into()));
+
+    // Every subsequent use of moved `k` or `k.a` refuses fail-closed.
+    for follow_up in [
+        OwnershipOp::AccessRecord("k".into()),
+        OwnershipOp::ReadField(nested_path("k", &["a"])),
+        OwnershipOp::WriteField(nested_path("k", &["a"])),
+        OwnershipOp::DropField(nested_path("k", &["a"])),
+        OwnershipOp::Drop("k".into()),
+        OwnershipOp::Copy("k".into()),
+    ] {
+        let mut ops = vec![
+            acquire(1, "a1", 4),
+            compose("i1", &[("a", "a1")]),
+            OwnershipOp::ComposeNested {
+                owner: "o".into(),
+                parts: vec![ComposePart::Record {
+                    field: "inner".into(),
+                    from: "i1".into(),
+                }],
+            },
+            OwnershipOp::DropField(nested_path("o", &["inner", "a"])),
+            acquire(2, "a2", 8),
+            compose("k", &[("a", "a2")]),
+            OwnershipOp::RefillRecord {
+                from: "k".into(),
+                into: nested_path("o", &["inner"]),
+            },
+        ];
+        ops.push(follow_up.clone());
+        let error = execute_ownership(&ops).unwrap_err();
+        assert!(
+            matches!(error, OwnershipError::UseAfterMove(_)),
+            "expected UseAfterMove for {follow_up:?}, got {error:?}"
+        );
+    }
+}
