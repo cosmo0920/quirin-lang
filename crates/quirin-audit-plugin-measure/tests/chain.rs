@@ -1061,3 +1061,309 @@ fn measured_side_directories_reconcile_null_jsonl_and_fail_closed() {
         }])
     );
 }
+
+#[test]
+fn shared_tip_record_chains_with_reversed_step_and_fails_closed_on_unattributed_safe() {
+    let directory = scratch("chain-shared-tip-reversed");
+    let prev = R1;
+    let common = R2;
+    let tip = R3;
+
+    // Step 1 (`prev->tip`):
+    // - f: Unknown -> Safe
+    // - g: Unknown -> Safe
+    // - h: unchanged (Unknown)
+    // - nh (c.null.deref.v1): unchanged (Unknown)
+    let mut prev_to_tip = entry(&[("f", "Unknown", "Safe"), ("g", "Unknown", "Safe")], &[]);
+    prev_to_tip["totals"] = json!({
+        "before": {"function_status": {"Safe": 0, "Unknown": 4}},
+        "after": {"function_status": {"Safe": 2, "Unknown": 2}},
+    });
+    prev_to_tip["status_deltas"] = json!({"Safe": 2, "Unknown": -2});
+    prev_to_tip["properties"] = json!({
+        "c.null.deref.v1": null_property_entry(
+            &[],
+            json!({"Safe": 0, "Unknown": 1}),
+            json!({"Safe": 0, "Unknown": 1}),
+        )
+    });
+
+    // Step 2 stored forward (`common->tip`):
+    // - g: Unknown -> Safe  (reversed `tip->common`: Safe -> Unknown => cancels with step 1!)
+    // - h: Safe -> Unknown  (reversed `tip->common`: Unknown -> Safe => new Safe in step 2!)
+    // - e: content change   (reversed `tip->common`: leaves_added/removed & deps swap!)
+    // - nh (c.null.deref.v1): Safe -> Unknown (proved -> candidate)
+    //   (reversed `tip->common`: Unknown -> Safe with candidate -> proved!)
+    let mut common_to_tip = entry(
+        &[("g", "Unknown", "Safe"), ("h", "Safe", "Unknown")],
+        &[("e", "Unknown")],
+    );
+    common_to_tip["totals"] = json!({
+        "before": {"function_status": {"Safe": 2, "Unknown": 2}},
+        "after": {"function_status": {"Safe": 2, "Unknown": 2}},
+    });
+    common_to_tip["status_deltas"] = json!({"Safe": 0, "Unknown": 0});
+    common_to_tip["properties"] = json!({
+        "c.null.deref.v1": null_property_entry(
+            &[("nh", "Safe", "Unknown", "proved", "candidate")],
+            json!({"Safe": 1, "Unknown": 0}),
+            json!({"Safe": 0, "Unknown": 1}),
+        )
+    });
+
+    // One native-comparison record comparing both `prev->tip` and `common->tip`,
+    // with a forward declared check on `common->tip` that MUST NOT auto-attribute
+    // the reversed `tip->common` step (fail-closed).
+    let shared_tip_record = json!({
+        "schema": "quirin-native-comparison/1",
+        "tool": {"name": "quirin-audit-measure", "version": "0.1.0", "sha256": "tool"},
+        "status": "complete",
+        "sides": {
+            "prev": side(prev.0, prev.1, prev.2),
+            "common": side(common.0, common.1, common.2),
+            "tip": side(tip.0, tip.1, tip.2),
+        },
+        "comparisons": [
+            {"comparison": "prev->tip", "before": "prev", "after": "tip",
+             "routes": {"corpus": prev_to_tip}},
+            {"comparison": "common->tip", "before": "common", "after": "tip",
+             "routes": {"corpus": common_to_tip}},
+        ],
+        "declared": {
+            "comparison": "common->tip",
+            "path": "forward-common-to-tip/PREDICTION.md",
+            "sha256": "fwd",
+            "result": "match",
+            "routes": {
+                "corpus": {
+                    "declared": true,
+                    "result": "match",
+                    "missing": [],
+                    "delta_mismatches": [],
+                    "unpredicted": [],
+                    "properties": {
+                        "c.null.deref.v1": {
+                            "declared": true,
+                            "result": "match",
+                            "missing": [],
+                            "delta_mismatches": [],
+                            "unpredicted": [],
+                        }
+                    }
+                }
+            }
+        }
+    });
+    let record_path = write(&directory, "shared-tip.json", &shared_tip_record);
+    let base_args = vec![
+        "--step".into(),
+        format!("{}#prev->tip", record_path.display()),
+        "--step".into(),
+        format!("{}#common->tip~", record_path.display()),
+    ];
+
+    // 1. Without explicit predictions for step 1 and reversed step 2, the link
+    // joins cleanly on the shared `tip` side, but every new Safe (including `h`
+    // and `nh` produced by reversing `common->tip`) is flagged fail-closed.
+    let (completed, unattributed) = run(&directory, base_args.clone());
+    assert!(!completed, "unattributed new Safe in reversed step must fail");
+    assert_eq!(unattributed["status"], "complete");
+    assert_eq!(unattributed["links"][0]["joined"], true);
+    assert_eq!(unattributed["steps"][1]["comparison"], "tip->common");
+    assert_eq!(unattributed["steps"][1]["source"]["comparison"], "common->tip");
+    assert_eq!(unattributed["steps"][1]["source"]["reversed"], true);
+    assert_eq!(
+        unattributed["steps"][1]["declared"],
+        Value::Null,
+        "forward declared check must not be inherited by reversed step"
+    );
+    let flagged: Vec<&str> = unattributed["unattributed_new_safe"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["row"].as_str().unwrap())
+        .collect();
+    assert!(flagged.contains(&row("f").as_str()), "{flagged:?}");
+    assert!(flagged.contains(&row("g").as_str()), "{flagged:?}");
+    assert!(flagged.contains(&row("h").as_str()), "{flagged:?}");
+    assert!(flagged.contains(&null_row("nh").as_str()), "{flagged:?}");
+
+    // 2. Providing predictions for step 1 (`prev->tip`) and reversed step 2
+    // (`tip->common`) discharges every new Safe and reconciles `prev -> tip -> common`.
+    let pred1 = directory.join("PREDICTION-step1.md");
+    std::fs::write(
+        &pred1,
+        "```measure-prediction\nroute corpus\nmove f Unknown -> Safe\nmove g Unknown -> Safe\n```\n",
+    )
+    .unwrap();
+    let pred2 = directory.join("PREDICTION-step2-reversed.md");
+    std::fs::write(
+        &pred2,
+        "\
+```measure-prediction
+route corpus
+move g Safe -> Unknown
+move h Unknown -> Safe
+property c.null.deref.v1
+move nh Unknown -> Safe
+```
+",
+    )
+    .unwrap();
+    let mut full_args = base_args;
+    full_args.extend([
+        "--declared".into(),
+        format!("1={}", pred1.display()),
+        "--declared".into(),
+        format!("2={}", pred2.display()),
+    ]);
+    let (completed, chained) = run(&directory, full_args);
+    assert!(completed, "{chained:#}");
+    assert_eq!(chained["status"], "complete");
+    assert_eq!(chained["unattributed_new_safe"], json!([]));
+    assert_eq!(chained["unattributed_moves"], json!([]));
+
+    // Points are prev -> tip -> common.
+    let points = chained["segments"][0]["points"].as_array().unwrap();
+    assert_eq!(points[0]["side"], "prev");
+    assert_eq!(points[1]["side"], "tip");
+    assert_eq!(points[2]["side"], "common");
+
+    // f: Unknown -> Safe -> Safe (moved).
+    let f = find(&chained, "f");
+    assert_eq!(f["verdicts"], json!(["Unknown", "Safe", "Safe"]));
+    assert_eq!(f["pattern"], "moved");
+    assert_eq!(f["net"], json!(["Unknown", "Safe"]));
+
+    // g: Unknown -> Safe -> Unknown (cancelled across shared tip).
+    let g = find(&chained, "g");
+    assert_eq!(g["verdicts"], json!(["Unknown", "Safe", "Unknown"]));
+    assert_eq!(g["pattern"], "cancelled");
+    assert_eq!(g["moved_in"], json!([1, 2]));
+    assert_eq!(g["net"], json!(["Unknown", "Unknown"]));
+
+    // h: Unknown -> Unknown -> Safe (new Safe from reversed step 2).
+    let h = find(&chained, "h");
+    assert_eq!(h["verdicts"], json!(["Unknown", "Unknown", "Safe"]));
+    assert_eq!(h["pattern"], "moved");
+    assert_eq!(h["new_safe_in"], json!([2]));
+    assert_eq!(h["review"], false);
+
+    // e: evidence-only in reversed step 2 has leaves_removed/leaves_added and
+    // contract_dependencies swapped relative to forward `common->tip`.
+    let e = find(&chained, "e");
+    assert_eq!(e["pattern"], "evidence-only");
+    assert_eq!(
+        e["evidence"][0]["evidence"]["leaves_removed"],
+        json!([{"category": "unsupported", "description": "x"}])
+    );
+    assert_eq!(e["evidence"][0]["evidence"]["leaves_added"], json!([]));
+    assert_eq!(
+        e["evidence"][0]["evidence"]["contract_dependencies"]["declarations"]["removed"],
+        json!(["\"calloc\""])
+    );
+
+    // Secondary property `c.null.deref.v1`: `nh` reversed to Unknown -> Safe
+    // with check outcome change `candidate -> proved`.
+    let nh = rows(&chained)
+        .iter()
+        .find(|entry| entry["row"] == json!(null_row("nh")))
+        .expect("reconciled null row nh");
+    assert_eq!(nh["verdicts"], json!(["Unknown", "Unknown", "Safe"]));
+    assert_eq!(nh["new_safe_in"], json!([2]));
+    assert_eq!(nh["review"], false);
+    assert_eq!(
+        nh["evidence"][0]["evidence"]["check_outcome_changes"][0]["before"],
+        "candidate"
+    );
+    assert_eq!(
+        nh["evidence"][0]["evidence"]["check_outcome_changes"][0]["after"],
+        "proved"
+    );
+
+    // Net status delta is `common - prev` (both primary custody and NULL).
+    let route = &chained["segments"][0]["routes"]["corpus"];
+    assert_eq!(route["net_status_delta"], json!({"Safe": 2, "Unknown": -2}));
+    assert_eq!(
+        route["properties"]["c.null.deref.v1"]["net_status_delta"],
+        json!({"Safe": 1, "Unknown": -1})
+    );
+}
+
+#[test]
+fn reversed_step_refuses_differing_tip_and_matches_direct_comparison() {
+    // 1. Fail-closed control: two records with differing tips refuse to join
+    // when the second step is reversed.
+    let directory = scratch("chain-reversed-broken-tip");
+    let rec1 = write(
+        &directory,
+        "rec1.json",
+        &record(&Step {
+            before: R1,
+            after: R3,
+            entry: entry(&[("f", "Unknown", "Safe")], &[]),
+            declared: None,
+        }),
+    );
+    let rec2 = write(
+        &directory,
+        "rec2.json",
+        &record(&Step {
+            before: R2,
+            after: R4,
+            entry: entry(&[("f", "Unknown", "Safe")], &[]),
+            declared: None,
+        }),
+    );
+    let (completed, refused) = run(
+        &directory,
+        vec![
+            "--step".into(),
+            format!("{}#base->tip", rec1.display()),
+            "--step".into(),
+            format!("{}#base->tip~", rec2.display()),
+        ],
+    );
+    assert!(!completed);
+    assert_eq!(refused["status"], "refused");
+    assert!(
+        refused_formulas(&refused, 0).contains(&"cx_refuse_revision".to_owned()),
+        "{:?}",
+        refused_formulas(&refused, 0)
+    );
+    assert_eq!(refused["segments"].as_array().unwrap().len(), 2);
+
+    // 2. Exact parity: reversing `compare::rows(common, tip)` matches
+    // `compare::rows(tip, common)` directly.
+    let side_dir = scratch("chain-reversed-compare-parity");
+    let common_dir = side_dir.join("common");
+    let tip_dir = side_dir.join("tip");
+    std::fs::create_dir_all(&common_dir).unwrap();
+    std::fs::create_dir_all(&tip_dir).unwrap();
+    write_route(&common_dir, "slice", &before_units(), Some("r2"));
+    write_route(&tip_dir, "slice", &after_units(), Some("r3"));
+    let common_rows = quirin_audit_plugin_measure::rows::read(
+        &common_dir.join("slice").join("resource-diagnostics.json"),
+        false,
+    )
+    .unwrap();
+    let tip_rows = quirin_audit_plugin_measure::rows::read(
+        &tip_dir.join("slice").join("resource-diagnostics.json"),
+        false,
+    )
+    .unwrap();
+    let (mut fwd, _) = quirin_audit_plugin_measure::compare::rows(&common_rows, &tip_rows);
+    fwd["status_deltas"] = json!(quirin_audit_plugin_measure::compare::deltas(
+        &common_rows,
+        &tip_rows
+    ));
+    let (mut direct_rev, _) = quirin_audit_plugin_measure::compare::rows(&tip_rows, &common_rows);
+    direct_rev["status_deltas"] = json!(quirin_audit_plugin_measure::compare::deltas(
+        &tip_rows,
+        &common_rows
+    ));
+    assert_eq!(
+        quirin_audit_plugin_measure::chain::reverse_route_entry(&fwd),
+        direct_rev
+    );
+}

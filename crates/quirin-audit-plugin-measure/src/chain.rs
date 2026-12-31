@@ -18,7 +18,7 @@
 //!
 //! ```text
 //! quirin-audit --output OUT measure chain \
-//!     (--step RECORD[#BEFORE->AFTER] | --runs BEFORE_DIR AFTER_DIR)... \
+//!     (--step RECORD[#BEFORE->AFTER[~]] | --runs BEFORE_DIR AFTER_DIR)... \
 //!     [--declared N=PREDICTION.md]...
 //! ```
 //!
@@ -85,16 +85,18 @@ pub const CHAIN_FILE: &str = "chain.json";
 
 /// Usage text.
 pub const USAGE: &str = "usage: quirin-audit --output OUT measure chain \
-(--step RECORD[#BEFORE->AFTER] | --runs BEFORE_DIR AFTER_DIR)... [--declared N=FILE]... \
-[--attribute N=RECORD[#BEFORE->AFTER]]...\ntwo or more steps, in chain order";
+(--step RECORD[#BEFORE->AFTER[~]] | --runs BEFORE_DIR AFTER_DIR)... [--declared N=FILE]... \
+[--attribute N=RECORD[#BEFORE->AFTER[~]]]...\ntwo or more steps, in chain order";
 
 /// One step as given.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StepSpec {
-    /// A native-comparison record and, optionally, the comparison label.
+    /// A native-comparison record and, optionally, the comparison label
+    /// (`reversed` when suffixed with `~`).
     Record {
         path: String,
         comparison: Option<String>,
+        reversed: bool,
     },
     /// Two measured side directories.
     Runs { before: String, after: String },
@@ -110,6 +112,62 @@ pub struct ChainOptions {
     /// card's measured and predicted moves attribute the same moves of the
     /// step (a landing's cards), any number per step.
     pub attribute: Vec<(usize, String)>,
+}
+
+fn parse_record_selector(
+    flag: &str,
+    text: &str,
+) -> Result<(String, Option<String>, bool), String> {
+    match text.split_once('#') {
+        Some((path, label)) => {
+            if path.is_empty() {
+                return Err(format!("{flag} `{text}`: missing record path before `#`"));
+            }
+            let (label, reversed) = match label.strip_suffix('~') {
+                Some(stripped) => (stripped, true),
+                None => (label, false),
+            };
+            if label.ends_with('~') {
+                return Err(format!(
+                    "{flag} `{text}`: double reversal `~~` is not allowed"
+                ));
+            }
+            if label.is_empty() {
+                if reversed {
+                    Ok((path.to_owned(), None, true))
+                } else {
+                    Err(format!(
+                        "{flag} `{text}`: the comparison is spelled BEFORE->AFTER[~]"
+                    ))
+                }
+            } else {
+                let valid = label
+                    .split_once("->")
+                    .is_some_and(|(before, after)| !before.is_empty() && !after.is_empty());
+                if !valid {
+                    return Err(format!(
+                        "{flag} `{text}`: the comparison is spelled BEFORE->AFTER[~]"
+                    ));
+                }
+                Ok((path.to_owned(), Some(label.to_owned()), reversed))
+            }
+        }
+        None => {
+            let (path, reversed) = match text.strip_suffix('~') {
+                Some(stripped) => (stripped, true),
+                None => (text, false),
+            };
+            if path.ends_with('~') {
+                return Err(format!(
+                    "{flag} `{text}`: double reversal `~~` is not allowed"
+                ));
+            }
+            if path.is_empty() {
+                return Err(format!("{flag} `{text}`: missing record path"));
+            }
+            Ok((path.to_owned(), None, reversed))
+        }
+    }
 }
 
 /// Parse the arguments after `measure chain`.
@@ -132,18 +190,12 @@ pub fn parse(arguments: &[String]) -> Result<ChainOptions, String> {
         match flag {
             "--step" => {
                 let text = value(1)?;
-                let (path, comparison) = match text.split_once('#') {
-                    Some((path, label)) => {
-                        if !label.contains("->") {
-                            return Err(format!(
-                                "--step `{text}`: the comparison is spelled BEFORE->AFTER"
-                            ));
-                        }
-                        (path.to_owned(), Some(label.to_owned()))
-                    }
-                    None => (text, None),
-                };
-                options.steps.push(StepSpec::Record { path, comparison });
+                let (path, comparison, reversed) = parse_record_selector("--step", &text)?;
+                options.steps.push(StepSpec::Record {
+                    path,
+                    comparison,
+                    reversed,
+                });
                 index += 2;
             }
             "--runs" => {
@@ -161,6 +213,9 @@ pub fn parse(arguments: &[String]) -> Result<ChainOptions, String> {
                     .ok()
                     .filter(|number| *number > 0)
                     .ok_or_else(|| format!("{flag} `{text}`: N is a step number from 1"))?;
+                if flag == "--attribute" {
+                    parse_record_selector("--attribute", file)?;
+                }
                 let entry = (number, file.to_owned());
                 let list = if flag == "--declared" {
                     &mut options.declared
@@ -465,6 +520,172 @@ pub fn load_record_step(
         declared,
     }
     .with_route_graphs())
+}
+
+fn swap_object_keys(object: &mut serde_json::Map<String, Value>, a: &str, b: &str) {
+    let val_a = object.remove(a);
+    let val_b = object.remove(b);
+    if let Some(v) = val_b {
+        object.insert(a.to_owned(), v);
+    }
+    if let Some(v) = val_a {
+        object.insert(b.to_owned(), v);
+    }
+}
+
+fn swap_pair_array(value: &mut Value) {
+    if let Some(items) = value.as_array_mut()
+        && items.len() == 2
+    {
+        items.swap(0, 1);
+    }
+}
+
+fn flip_only_side(object: &mut serde_json::Map<String, Value>) {
+    if let Some(only) = object.get_mut("only") {
+        match only.as_str() {
+            Some("before") => *only = json!("after"),
+            Some("after") => *only = json!("before"),
+            _ => {}
+        }
+    }
+}
+
+fn reverse_function_row(row: &mut Value) {
+    let Some(map) = row.as_object_mut() else {
+        return;
+    };
+    if let Some(status) = map.get_mut("status") {
+        swap_pair_array(status);
+    }
+    if let Some(combined) = map.get_mut("combined") {
+        swap_pair_array(combined);
+    }
+    swap_object_keys(map, "leaves_removed", "leaves_added");
+    swap_object_keys(map, "checks_removed", "checks_added");
+    if let Some(deps) = map
+        .get_mut("contract_dependencies")
+        .and_then(Value::as_object_mut)
+    {
+        swap_object_keys(deps, "before", "after");
+    }
+    if let Some(changes) = map
+        .get_mut("check_outcome_changes")
+        .and_then(Value::as_array_mut)
+    {
+        for change in changes {
+            if let Some(change_map) = change.as_object_mut() {
+                swap_object_keys(change_map, "before", "after");
+            }
+        }
+    }
+}
+
+/// Reverse a single route comparison entry (or secondary-property comparison
+/// entry) by swapping its before and after sides.
+///
+/// Involution: `reverse_route_entry(&reverse_route_entry(entry)) == *entry`.
+#[must_use]
+pub fn reverse_route_entry(entry: &Value) -> Value {
+    let mut out = entry.clone();
+    let Some(map) = out.as_object_mut() else {
+        return out;
+    };
+    if let Some(totals) = map.get_mut("totals").and_then(Value::as_object_mut) {
+        swap_object_keys(totals, "before", "after");
+    }
+    if let Some(deltas) = map.get_mut("status_deltas").and_then(Value::as_object_mut) {
+        for value in deltas.values_mut() {
+            if let Some(delta) = value.as_i64() {
+                *value = json!(delta.saturating_neg());
+            }
+        }
+    }
+    for field in ["moves", "content_changes"] {
+        if let Some(rows) = map.get_mut(field).and_then(Value::as_array_mut) {
+            for row in rows {
+                reverse_function_row(row);
+            }
+        }
+    }
+    for field in ["unmatched", "unmatched_units"] {
+        if let Some(rows) = map.get_mut(field).and_then(Value::as_array_mut) {
+            for row in rows {
+                if let Some(row_map) = row.as_object_mut() {
+                    flip_only_side(row_map);
+                }
+            }
+        }
+    }
+    if let Some(unit_moves) = map.get_mut("unit_moves").and_then(Value::as_array_mut) {
+        for row in unit_moves {
+            if let Some(row_map) = row.as_object_mut() {
+                if let Some(verdict) = row_map.get_mut("verdict") {
+                    swap_pair_array(verdict);
+                }
+                if let Some(conflicted) = row_map.get_mut("conflicted") {
+                    swap_pair_array(conflicted);
+                }
+            }
+        }
+    }
+    if let Some(conflicts) = map.get_mut("conflicts").and_then(Value::as_object_mut) {
+        swap_object_keys(conflicts, "before", "after");
+    }
+    if let Some(graph) = map
+        .get_mut("dependency_graph")
+        .and_then(Value::as_object_mut)
+    {
+        swap_object_keys(graph, "before", "after");
+    }
+    if let Some(components) = map
+        .get_mut("composition")
+        .and_then(Value::as_object_mut)
+        .and_then(|comp| comp.get_mut("components"))
+        .and_then(Value::as_object_mut)
+    {
+        swap_object_keys(components, "before", "after");
+    }
+    if let Some(properties) = map.get_mut("properties").and_then(Value::as_object_mut) {
+        for prop_entry in properties.values_mut() {
+            *prop_entry = reverse_route_entry(prop_entry);
+        }
+    }
+    out
+}
+
+fn reverse_comparison_label(label: &str) -> String {
+    match label.split_once("->") {
+        Some((before, after)) => format!("{after}->{before}"),
+        None => label.to_owned(),
+    }
+}
+
+/// Reverse a loaded step by swapping its before and after sides, every route
+/// comparison entry, and its comparison label (card
+/// `CONNECT-CHAIN-SHARED-TIP-COMPARISONS`).
+///
+/// Fail-closed: reversing a step clears `declared` (`Value::Null`) because a
+/// declared check validated for `BEFORE->AFTER` never attributes moves in the
+/// reversed direction `AFTER->BEFORE`.
+#[must_use]
+pub fn reverse_step(mut step: Step) -> Step {
+    std::mem::swap(&mut step.before, &mut step.after);
+    step.comparison = reverse_comparison_label(&step.comparison);
+    step.routes = step
+        .routes
+        .into_iter()
+        .map(|(route, entry)| (route, reverse_route_entry(&entry)))
+        .collect();
+    step.declared = Value::Null;
+    if let Some(source) = step.source.as_object_mut() {
+        if source.get("reversed") == Some(&json!(true)) {
+            source.remove("reversed");
+        } else {
+            source.insert("reversed".to_owned(), json!(true));
+        }
+    }
+    step
 }
 
 fn route_definition(run: &Value, route: &str) -> Result<crate::inputs::Route, String> {
@@ -1702,11 +1923,18 @@ pub fn answer(request: &Request, arguments: &[String]) -> Result<Response, Strin
     for (position, spec) in options.steps.iter().enumerate() {
         let number = position + 1;
         steps.push(match spec {
-            StepSpec::Record { path, comparison } => load_record_step(
-                number,
-                &request.resolve_argument(path),
-                comparison.as_deref(),
-            )?,
+            StepSpec::Record {
+                path,
+                comparison,
+                reversed,
+            } => {
+                let step = load_record_step(
+                    number,
+                    &request.resolve_argument(path),
+                    comparison.as_deref(),
+                )?;
+                if *reversed { reverse_step(step) } else { step }
+            }
             StepSpec::Runs { before, after } => load_runs_step(
                 number,
                 &request.resolve_argument(before),
@@ -1721,14 +1949,10 @@ pub fn answer(request: &Request, arguments: &[String]) -> Result<Response, Strin
         .collect();
     let mut measurements = Vec::new();
     for (number, text) in &options.attribute {
-        let (path, label) = match text.split_once('#') {
-            Some((path, label)) => (path, Some(label)),
-            None => (text.as_str(), None),
-        };
-        measurements.push((
-            *number,
-            load_record_step(*number, &request.resolve_argument(path), label)?,
-        ));
+        let (path, label, reversed) = parse_record_selector("--attribute", text)?;
+        let step = load_record_step(*number, &request.resolve_argument(&path), label.as_deref())?;
+        let step = if reversed { reverse_step(step) } else { step };
+        measurements.push((*number, step));
     }
     let record = chain(&steps, &predictions, &measurements)?;
     let path = output.join(CHAIN_FILE);
@@ -1771,4 +1995,241 @@ pub fn answer(request: &Request, arguments: &[String]) -> Result<Response, Strin
         )));
     }
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_supports_reversed_step_selectors_and_refuses_malformed() {
+        let parsed = parse(&[
+            "--step".into(),
+            "rec.json#prev->tip".into(),
+            "--step".into(),
+            "rec.json#common->tip~".into(),
+            "--step".into(),
+            "single.json#~".into(),
+            "--step".into(),
+            "other.json~".into(),
+        ])
+        .expect("valid reversed selectors");
+        assert_eq!(
+            parsed.steps,
+            vec![
+                StepSpec::Record {
+                    path: "rec.json".into(),
+                    comparison: Some("prev->tip".into()),
+                    reversed: false,
+                },
+                StepSpec::Record {
+                    path: "rec.json".into(),
+                    comparison: Some("common->tip".into()),
+                    reversed: true,
+                },
+                StepSpec::Record {
+                    path: "single.json".into(),
+                    comparison: None,
+                    reversed: true,
+                },
+                StepSpec::Record {
+                    path: "other.json".into(),
+                    comparison: None,
+                    reversed: true,
+                },
+            ]
+        );
+
+        for bad in [
+            "rec.json#common->tip~~",
+            "rec.json~~",
+            "rec.json#",
+            "rec.json#badlabel",
+            "rec.json#badlabel~",
+            "#a->b~",
+            "~",
+            "rec.json#->tip~",
+            "rec.json#common->~",
+        ] {
+            let err = parse(&[
+                "--step".into(),
+                "a.json".into(),
+                "--step".into(),
+                bad.into(),
+            ])
+            .unwrap_err();
+            assert!(!err.is_empty(), "expected error for `{bad}`");
+        }
+    }
+
+    #[test]
+    fn reverse_route_entry_is_an_involution_including_secondary_properties() {
+        let entry = json!({
+            "status": "incomplete",
+            "incomplete_because": ["unmatched rows"],
+            "totals": {
+                "before": {"function_status": {"Safe": 1, "Unknown": 3}},
+                "after": {"function_status": {"Safe": 2, "Unknown": 2}},
+            },
+            "function_rows": {"identical": 1, "environment_only": 0, "content_changed": 1, "moved": 1, "unmatched": 2},
+            "status_deltas": {"Safe": 1, "Unknown": -1},
+            "moves": [{
+                "row": "lib::a.c::unit#0::resource-custody.v1::lib::f#0",
+                "status": ["Unknown", "Safe"],
+                "leaves_removed": [{"category": "a"}],
+                "leaves_added": [{"category": "b"}],
+                "other_fields_changed": ["x"],
+                "contract_dependencies": {
+                    "before": {"declarations": ["malloc"]},
+                    "after": {"declarations": ["calloc", "malloc"]},
+                },
+            }],
+            "content_changes": [{
+                "row": "lib::a.c::unit#0::resource-custody.v1::lib::e#0",
+                "status": ["Unknown", "Unknown"],
+                "leaves_removed": [],
+                "leaves_added": [{"category": "unsupported"}],
+                "other_fields_changed": ["contract_dependencies"],
+                "contract_dependencies": {
+                    "before": {"declarations": ["free"]},
+                    "after": {"declarations": ["free", "realloc"]},
+                },
+            }],
+            "unmatched": [
+                {"row": "r1", "only": "before", "status": "Unknown"},
+                {"row": "r2", "only": "after", "status": "Safe"},
+            ],
+            "unit_moves": [{
+                "row": "u1",
+                "verdict": ["Unknown", "Safe"],
+                "conflicted": [false, true],
+            }],
+            "unit_field_differences": {"u1": ["verdict"]},
+            "unmatched_units": [
+                {"row": "u2", "only": "before"},
+                {"row": "u3", "only": "after"},
+            ],
+            "conflicts": {"before": ["c1"], "after": ["c2"]},
+            "dependency_graph": {"before": {"graph_sha256": "g1"}, "after": {"graph_sha256": "g2"}},
+            "composition": {"components": {"before": 2, "after": 3, "union": 4}, "conflicts": []},
+            "properties": {
+                "c.null.deref.v1": {
+                    "property": "c.null.deref.v1",
+                    "status": "complete",
+                    "incomplete_because": [],
+                    "totals": {
+                        "before": {"function_rows": 1, "function_status": {"Safe": 1, "Unknown": 0}},
+                        "after": {"function_rows": 1, "function_status": {"Safe": 0, "Unknown": 1}},
+                    },
+                    "status_deltas": {"Safe": -1, "Unknown": 1},
+                    "moves": [{
+                        "row": "lib::a.c::unit#0::c.null.deref.v1::lib::nh#0",
+                        "property": "c.null.deref.v1",
+                        "status": ["Safe", "Unknown"],
+                        "combined": ["Safe", "Unknown"],
+                        "checks_removed": [{"outcome": "proved"}],
+                        "checks_added": [{"outcome": "candidate"}],
+                        "check_outcome_changes": [{
+                            "origin": "a.c:10",
+                            "kind": "dereference",
+                            "subject": "p",
+                            "before": "proved",
+                            "after": "candidate",
+                        }],
+                        "other_fields_changed": [],
+                    }],
+                    "content_changes": [],
+                    "unmatched": [{"row": "nr1", "only": "before", "status": "Unknown"}],
+                }
+            }
+        });
+
+        let rev = reverse_route_entry(&entry);
+        assert_eq!(rev["totals"]["before"], entry["totals"]["after"]);
+        assert_eq!(rev["totals"]["after"], entry["totals"]["before"]);
+        assert_eq!(rev["status_deltas"], json!({"Safe": -1, "Unknown": 1}));
+        assert_eq!(rev["moves"][0]["status"], json!(["Safe", "Unknown"]));
+        assert_eq!(rev["moves"][0]["leaves_removed"], json!([{"category": "b"}]));
+        assert_eq!(rev["moves"][0]["leaves_added"], json!([{"category": "a"}]));
+        assert_eq!(
+            rev["moves"][0]["contract_dependencies"]["before"],
+            entry["moves"][0]["contract_dependencies"]["after"]
+        );
+        assert_eq!(rev["unmatched"][0]["only"], "after");
+        assert_eq!(rev["unmatched"][1]["only"], "before");
+        assert_eq!(rev["unit_moves"][0]["verdict"], json!(["Safe", "Unknown"]));
+        assert_eq!(rev["unit_moves"][0]["conflicted"], json!([true, false]));
+        assert_eq!(rev["unmatched_units"][0]["only"], "after");
+        assert_eq!(rev["unmatched_units"][1]["only"], "before");
+        assert_eq!(rev["conflicts"], json!({"before": ["c2"], "after": ["c1"]}));
+        assert_eq!(
+            rev["dependency_graph"],
+            json!({"before": {"graph_sha256": "g2"}, "after": {"graph_sha256": "g1"}})
+        );
+        assert_eq!(
+            rev["composition"]["components"],
+            json!({"before": 3, "after": 2, "union": 4})
+        );
+        let prop = &rev["properties"]["c.null.deref.v1"];
+        assert_eq!(prop["status_deltas"], json!({"Safe": 1, "Unknown": -1}));
+        assert_eq!(prop["moves"][0]["status"], json!(["Unknown", "Safe"]));
+        assert_eq!(prop["moves"][0]["combined"], json!(["Unknown", "Safe"]));
+        assert_eq!(prop["moves"][0]["checks_removed"], json!([{"outcome": "candidate"}]));
+        assert_eq!(prop["moves"][0]["checks_added"], json!([{"outcome": "proved"}]));
+        assert_eq!(
+            prop["moves"][0]["check_outcome_changes"][0]["before"],
+            "candidate"
+        );
+        assert_eq!(
+            prop["moves"][0]["check_outcome_changes"][0]["after"],
+            "proved"
+        );
+        assert_eq!(prop["unmatched"][0]["only"], "after");
+
+        // Exact involution.
+        assert_eq!(reverse_route_entry(&rev), entry);
+    }
+
+    #[test]
+    fn reverse_step_clears_declared_fail_closed_and_involutes_undeclared() {
+        let id = |name: &str, rev: &str| Identity {
+            name: name.into(),
+            revision: json!(rev),
+            build_commit: json!(rev),
+            analyzer: json!(format!("bin-{rev}")),
+            bundles: json!({"c": rev}),
+            inputs: BTreeMap::from([("corpus".into(), json!({"route_digest": "r1"}))]),
+            link_resolution: json!(false),
+            rules_off: Value::Null,
+            dependency_graph: json!({"graph_sha256": rev}),
+        };
+        let step = Step {
+            number: 2,
+            source: json!({"kind": "record", "path": "r.json", "sha256": "abc", "comparison": "common->tip"}),
+            tool: json!({"sha256": "tool"}),
+            comparison: "common->tip".into(),
+            before: id("common", "r-common"),
+            after: id("tip", "r-tip"),
+            routes: BTreeMap::from([(
+                "corpus".into(),
+                json!({"status": "complete", "status_deltas": {"Safe": -1, "Unknown": 1}}),
+            )]),
+            declared: json!({"comparison": "common->tip", "path": "PREDICTION.md"}),
+        };
+        let rev = reverse_step(step.clone());
+        assert_eq!(rev.before, step.after);
+        assert_eq!(rev.after, step.before);
+        assert_eq!(rev.comparison, "tip->common");
+        assert_eq!(rev.source["reversed"], json!(true));
+        assert_eq!(rev.source["comparison"], json!("common->tip"));
+        assert_eq!(rev.declared, Value::Null);
+
+        let rev2 = reverse_step(rev);
+        assert_eq!(rev2.before, step.before);
+        assert_eq!(rev2.after, step.after);
+        assert_eq!(rev2.comparison, step.comparison);
+        assert_eq!(rev2.routes, step.routes);
+        assert_eq!(rev2.source, step.source);
+        assert_eq!(rev2.declared, Value::Null);
+    }
 }
