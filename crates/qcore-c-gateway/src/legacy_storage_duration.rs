@@ -370,7 +370,10 @@ fn custody_bearing(instruction: &LegacyInstruction) -> bool {
             borrowed_destination,
             frame,
             ..
-        } => *borrowed_destination || frame.is_some(),
+        } => {
+            *borrowed_destination
+                || crate::legacy_c::RefusedWrites::through_pointer(frame).is_some()
+        }
         ContractCall {
             destination,
             arguments,

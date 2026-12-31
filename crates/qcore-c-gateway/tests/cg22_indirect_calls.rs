@@ -149,7 +149,11 @@ fn open_sets_keep_their_older_refusal() {
     }
     // A formal's value is the caller's.
     let run = g("void subject(void (*fp)(void *)) { void *p = q_alloc(); fp(p); q_free(p); }");
-    assert!(run.refused(&uncontracted("fp")), "{run:?}");
+    // Card CG10-CALLED-FUNCTION-POINTER-FORMALS names the refusal.
+    assert!(
+        run.refused("call through unguarded nullable function-pointer formal `fp`"),
+        "{run:?}"
+    );
     // A member read through a pointer (vtable-like).
     let run = g("struct V { void (*cb)(void *); }; \
                  void subject(struct V *v) { void *p = q_alloc(); v->cb(p); q_free(p); }");

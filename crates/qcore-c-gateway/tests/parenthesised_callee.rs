@@ -201,7 +201,8 @@ fn row_3_a_parenthesised_uncontracted_call_is_refused() {
 }
 
 /// Row 4: a call through a dereferenced pointer was already refused, by the
-/// lexical access gate; the card leaves that refusal byte for byte.
+/// lexical access gate. Card CG10-CALLED-FUNCTION-POINTER-FORMALS reads it as
+/// the callback call it is and names that refusal; still `Unknown`.
 #[test]
 fn row_4_a_dereferenced_callee_keeps_its_refusal() {
     let run = unit(
@@ -212,7 +213,7 @@ fn row_4_a_dereferenced_callee_keeps_its_refusal() {
     assert_eq!(result.status, AnalysisStatus::Unknown, "{result:#?}");
     assert_eq!(
         unsupported(result),
-        ["indirect memory access is outside the resource projection"]
+        ["call through unguarded nullable function-pointer formal `fp`"]
     );
 }
 

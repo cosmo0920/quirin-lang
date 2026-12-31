@@ -150,6 +150,7 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     // frame's protected names and links only.
     ("list_frames", FieldClass::MonotoneFact),
     ("caller_formals", FieldClass::FunctionFact),
+    ("called_fp_formals", FieldClass::FunctionFact),
     ("cell_protocols", FieldClass::FunctionFact),
     // Admitted and pending bindings are probe state; `over_formal` is a
     // monotone fact ([`OriginsLowering`]).

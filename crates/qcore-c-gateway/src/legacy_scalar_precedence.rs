@@ -173,7 +173,9 @@ fn attach(
         } => (destination.clone(), frame.clone(), alias_reads.clone()),
         _ => return (old, false),
     };
-    if *destination != old_destination || *frame != old_frame {
+    if *destination != old_destination
+        || RefusedWrites::through_pointer(frame) != RefusedWrites::through_pointer(&old_frame)
+    {
         return (old, false);
     }
     for read in old_aliases {

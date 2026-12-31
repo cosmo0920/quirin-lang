@@ -125,7 +125,6 @@ fn shapes_without_the_prefix_are_unchanged() {
     // the guard reads, so the rule is never asked.
     for source in [
         "void subject(void **out) { (void)q_observe(*out); }",
-        "void subject(void (*cb)(void *), void **out) { cb(*out); }",
         "struct CB { void (*cb)(void *); };\n\
          void subject(struct CB *s, void **out) { s->cb(*out); }",
     ] {
@@ -133,6 +132,13 @@ fn shapes_without_the_prefix_are_unchanged() {
         assert!(tip.unknown(), "{source}: {tip:?}");
         assert!(tip.refused(IND), "{source}: {tip:?}");
     }
+    // Card CG10-CALLED-FUNCTION-POINTER-FORMALS names this refusal.
+    let tip = run("void subject(void (*cb)(void *), void **out) { cb(*out); }");
+    assert!(tip.unknown(), "{tip:?}");
+    assert!(
+        tip.refused("callback invocation through `cb` has unmodeled argument expression"),
+        "{tip:?}"
+    );
 }
 
 #[test]

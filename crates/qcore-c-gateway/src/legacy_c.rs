@@ -1474,6 +1474,16 @@ pub enum RefusedWrites {
 }
 
 impl RefusedWrites {
+    /// The frame of a store through a pointer (`*p = v`, `p[i] = v`), which
+    /// may reach any byte of the object. [`Self::MemberWrite`] is not one: it
+    /// only marks a typed member store for the `const_dropped` check, and
+    /// every other reader sees the access exactly as one with no frame.
+    pub(crate) fn through_pointer(frame: &Option<Self>) -> Option<&Self> {
+        frame
+            .as_ref()
+            .filter(|writes| !matches!(writes, Self::MemberWrite))
+    }
+
     /// Whether this refusal poisons the binding of `place`.
     ///
     /// Fail-closed by construction: an unbounded refusal poisons everything,

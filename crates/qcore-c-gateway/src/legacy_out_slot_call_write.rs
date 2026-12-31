@@ -502,11 +502,9 @@ pub(crate) fn body_is_confined(function: &str, cfg: &crate::legacy_c::LegacyCfg)
             | LegacyInstruction::AggregateStore { .. }
             | LegacyInstruction::ElementStore { .. }
             | LegacyInstruction::ScalarMemberStore { .. } => return false,
-            LegacyInstruction::IndirectScalarAccess {
-                bases,
-                frame: Some(_),
-                ..
-            } => {
+            LegacyInstruction::IndirectScalarAccess { bases, frame, .. }
+                if crate::legacy_c::RefusedWrites::through_pointer(frame).is_some() =>
+            {
                 if bases.is_empty() || !bases.iter().all(|b| derived_from_confined.contains(b)) {
                     return false;
                 }

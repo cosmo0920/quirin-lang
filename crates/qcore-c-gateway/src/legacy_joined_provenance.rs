@@ -208,7 +208,9 @@ impl Facts {
             // may reach any byte of the object `B` points into, so it keeps a
             // relation only for a name whose slot no other lvalue designates —
             // the call frame's rule, for the same reason.
-            LegacyInstruction::IndirectScalarAccess { frame: Some(_), .. } => {
+            LegacyInstruction::IndirectScalarAccess { frame, .. }
+                if crate::legacy_c::RefusedWrites::through_pointer(frame).is_some() =>
+            {
                 for names in self.bindings.values_mut() {
                     names.retain(|name| preserved.contains(name));
                 }

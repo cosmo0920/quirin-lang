@@ -6552,6 +6552,10 @@ pub(super) fn transfer_base(
         ..
     } = &node.instruction
     {
+        // Card W43-RESULT-ALIAS-CONST-WRITE marks a typed member store in
+        // `frame`; only the `const_dropped` check below reads that mark.
+        let writes = frame.is_some();
+        let frame = RefusedWrites::through_pointer(frame);
         // Keep the original instruction and all read obligations. A checked
         // borrowed view can expose only name-only inference sites, and only
         // after the original-state alias obligation has discharged.
@@ -6608,11 +6612,11 @@ pub(super) fn transfer_base(
             // e.g. passing `*output` to `memcpy(*output, src, len)`) is valid
             // once `*output` itself resolves as a live non-null pointer.
             // Card W43-RESULT-ALIAS-CONST-WRITE: a write through a pointer
-            // (`frame.is_some()`) whose derivation chain dropped `const` may
+            // (`writes`) whose derivation chain dropped `const` may
             // modify read-only/const storage (C11 6.7.3p6) and must refuse
             // fail-closed (`Unknown`, never `Safe`); read-only accesses
-            // (`frame.is_none()`) remain admitted.
-            let const_dropped_write = frame.is_some() && base_is_const_dropped(read_state, base);
+            // remain admitted.
+            let const_dropped_write = writes && base_is_const_dropped(read_state, base);
             let resolves = !const_dropped_write
                 && if sanctioned {
                     frame.is_none()

@@ -352,7 +352,10 @@ impl Pair<'_> {
             | LegacyInstruction::ScalarMemberStore { .. }
             | LegacyInstruction::SubObjectStore { .. }
             | LegacyInstruction::PointerStore { .. } => NodeEffect::Preserves,
-            LegacyInstruction::IndirectScalarAccess { frame: None, .. } => NodeEffect::Preserves,
+            LegacyInstruction::IndirectScalarAccess {
+                frame: None | Some(crate::legacy_c::RefusedWrites::MemberWrite),
+                ..
+            } => NodeEffect::Preserves,
             LegacyInstruction::IndirectScalarAccess { frame: Some(_), .. }
             | LegacyInstruction::Acquire { .. }
             | LegacyInstruction::Release { .. }

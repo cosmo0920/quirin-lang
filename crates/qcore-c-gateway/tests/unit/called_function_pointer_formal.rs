@@ -169,7 +169,14 @@ fn transfer_decision_enforces_null_guard_and_custody() {
     let guarded = BTreeSet::from(["cb".to_owned()]);
     let empty_guard = BTreeSet::new();
     let empty_ptrs = BTreeMap::new();
-    let tracked_p = BTreeMap::from([("p".to_owned(), AbstractPointer::default())]);
+    let pointer = |targets: &[usize], unknown| AbstractPointer {
+        targets: targets.iter().copied().collect(),
+        unknown,
+        ..AbstractPointer::default()
+    };
+    let tracked_p = BTreeMap::from([("p".to_owned(), pointer(&[1], false))]);
+    let unknown_p = BTreeMap::from([("p".to_owned(), pointer(&[], true))]);
+    let null_p = BTreeMap::from([("p".to_owned(), pointer(&[], false))]);
 
     // Guarded + untracked arg -> admitted.
     assert_eq!(
@@ -180,6 +187,9 @@ fn transfer_decision_enforces_null_guard_and_custody() {
     assert!(decide_at_transfer("cb", None, &["x".to_owned()], &empty_guard, &empty_ptrs).is_err());
     // Tracked arg -> refused.
     assert!(decide_at_transfer("cb", None, &["p".to_owned()], &guarded, &tracked_p).is_err());
+    assert!(decide_at_transfer("cb", None, &["p".to_owned()], &guarded, &unknown_p).is_err());
+    // A binding that names no object carries no custody to hand over.
+    assert!(decide_at_transfer("cb", None, &["p".to_owned()], &guarded, &null_p).is_ok());
     // Tracked destination -> refused.
     assert!(decide_at_transfer("cb", Some("p"), &["x".to_owned()], &guarded, &tracked_p).is_err());
 }

@@ -301,7 +301,7 @@ fn k01_indirect_callees_are_not_resolved() {
     );
     assert!(
         gs("void subject(void (*fp)(void *)) { void *p = q_alloc(); fp(p); q_free(p); }")
-            .refused(&uncontracted("fp"))
+            .refused("call through unguarded nullable function-pointer formal `fp`")
     );
     assert!(
         gs("void subject(struct S *s) { void *p = q_alloc(); s->cb(); q_free(p); }").refused(IND)
