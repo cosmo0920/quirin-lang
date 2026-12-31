@@ -961,6 +961,12 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
         );
         assumptions[callback_member_fold::SECTION_KEY] = members;
     }
+    // Card W45-REVIEW-CONFIG-ROUTE-SECTION: pending reviews, tallied and
+    // published beside the contract sources they are read from, matching
+    // `current` and `contracts`.
+    let pending = pending_review::section(&contracts, &report);
+    println!("{}", pending_review::tally(&pending));
+    assumptions["pending_human_review"] = pending;
     // Card W45-CONTRACT-REVISION-MODE: revision modes, pin mismatches and
     // flexible assumptions, beside the contract sources they are read from.
     assumptions["contract_revision"] = contract_revision::section(&contracts, &pins, &report);
