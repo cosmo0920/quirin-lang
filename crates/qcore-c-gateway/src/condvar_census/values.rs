@@ -30,12 +30,14 @@ use super::{Definition, FileScan, Val, matching, texts};
 use crate::legacy_c::{Token, is_identifier};
 
 /// The values a type holds unchanged, and whether it holds a nonzero one of
-/// any size as nonzero.
+/// any size as nonzero, or pointer nullability (card
+/// **W47-LIFECYCLE-PATH-FEASIBILITY**).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Holds {
     least: i64,
     most: i64,
     nonzero: bool,
+    pointer: bool,
 }
 
 impl Holds {
@@ -44,7 +46,14 @@ impl Holds {
             least,
             most,
             nonzero: false,
+            pointer: false,
         }
+    }
+
+    /// Whether this type is a pointer type (preserving null vs non-null
+    /// pointer return tags).
+    pub(super) const fn is_pointer(self) -> bool {
+        self.pointer
     }
 
     /// The type a declaration's words name, before the declarator's name. A
@@ -56,7 +65,10 @@ impl Holds {
         macros: &BTreeMap<String, MacroReading>,
     ) -> Self {
         if pointer || words.contains(&"*") {
-            return Self::range(0, 0);
+            return Self {
+                pointer: true,
+                ..Self::range(0, 0)
+            };
         }
         let core: Vec<&str> = words
             .iter()
@@ -104,14 +116,67 @@ impl Holds {
 
     /// The value the object holds, where it is the one assigned.
     pub(super) fn keep(self, value: Val) -> Option<Val> {
-        let held = match &value {
-            Val::Const(value) => (self.least..=self.most).contains(value),
+        match value {
+            Val::Const(0) if self.pointer => Some(Val::PtrNull),
+            Val::Const(n) => (self.least..=self.most).contains(&n).then_some(Val::Const(n)),
             // Zero or an error number: what a test reads is which.
-            Val::JoinResult(..) | Val::TimedWait | Val::NonZero => self.nonzero,
-            Val::ThreadId(_) => true,
-        };
-        held.then_some(value)
+            Val::JoinResult(..) | Val::TimedWait | Val::NonZero => self.nonzero.then_some(value),
+            Val::ThreadId(_) => Some(value),
+            // Card W47-LIFECYCLE-PATH-FEASIBILITY: pointer nullability is kept
+            // only by pointer types (fail-closed for non-pointer types where
+            // narrowing conversion could turn a non-null pointer into 0).
+            Val::PtrNull | Val::PtrNonNull => self.pointer.then_some(value),
+        }
     }
+}
+
+/// Strip matching outer parentheses from a token-text slice.
+pub(super) fn strip_outer_parens<'a>(mut words: &'a [&'a str]) -> &'a [&'a str] {
+    while words.len() >= 2 && words.first() == Some(&"(") && words.last() == Some(&")") {
+        let mut depth = 0usize;
+        let mut matches_end = true;
+        for (i, w) in words.iter().enumerate() {
+            match *w {
+                "(" => depth += 1,
+                ")" => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 && i + 1 < words.len() {
+                        matches_end = false;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if matches_end && depth == 0 {
+            words = &words[1..words.len() - 1];
+        } else {
+            break;
+        }
+    }
+    words
+}
+
+/// Whether `words` is a null pointer constant: `NULL`, `0`, or a parenthesized
+/// or pointer-cast form such as `(void *)0` or `(struct foo *)NULL` (card
+/// **W47-LIFECYCLE-PATH-FEASIBILITY**).
+pub(super) fn is_null_literal(mut words: &[&str]) -> bool {
+    loop {
+        words = strip_outer_parens(words);
+        // Leading pointer cast `(TYPE *...) ...`.
+        if words.first() == Some(&"(")
+            && let Some(close) = words.iter().position(|w| *w == ")")
+            && close >= 2
+            && words[close - 1] == "*"
+            && !words[1..close].contains(&"(")
+            && close + 1 < words.len()
+        {
+            words = &words[close + 1..];
+            continue;
+        }
+        break;
+    }
+    matches!(words, ["NULL"] | ["0"])
 }
 
 /// An integer literal without a suffix, in the base its spelling gives, that

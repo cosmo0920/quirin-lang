@@ -107,8 +107,9 @@ pub use confined::ThreadReach;
 pub use declared_roles::{BINDING_VECTORS, RoleRefusal, ThreadSyncRoles};
 
 pub use lifecycle::{
-    BodyPathReading, LifeHistory, LifecycleBodyReading, LifecycleCallReading, LifecycleRoles,
-    LifecycleScenario, ReadLifeEvent, ReadStartResult, ReadTraceJoin,
+    BodyPathReading, GuardArm, LifeHistory, LifecycleBodyReading, LifecycleCallReading,
+    LifecycleRoles, LifecycleScenario, ReadLifeEvent, ReadStartResult, ReadTraceJoin,
+    ReturnNullability, arm_feasible,
 };
 pub use stop_paths::{
     DEFAULT_ATTRIBUTE_CREATE, NullTestReading, SelfSite, ThreadIdSite, WrapperReading,
@@ -1954,6 +1955,13 @@ enum Val {
     TimedWait,
     /// Known nonzero (a failed join's result).
     NonZero,
+    /// Card W47-LIFECYCLE-PATH-FEASIBILITY: known null pointer (`NULL` / `0`)
+    /// returned by or assigned to a pointer local.
+    PtrNull,
+    /// Card W47-LIFECYCLE-PATH-FEASIBILITY: known non-null pointer (e.g.,
+    /// guarded against null or address of an object) returned by or assigned
+    /// to a pointer local.
+    PtrNonNull,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -3187,13 +3195,38 @@ impl C5<'_> {
         let tokens = &self.scans[file].tokens;
         let (negated, inner) = condition_atom(tokens, cond, self.tables);
         let words = texts(tokens, inner);
-        // `NAME`, `NAME == INT`, `NAME != INT`.
+        // `NAME`, `NAME == INT|NULL`, `NAME != INT|NULL`, `INT|NULL == NAME`,
+        // `INT|NULL != NAME` (card W47-LIFECYCLE-PATH-FEASIBILITY).
         let parsed: Option<(&str, bool, i64)> = match words.as_slice() {
-            [name] if is_identifier(name) => Some((name, false, 0)),
-            [name, operator @ ("==" | "!="), value @ ..] => {
-                values::signed_literal(value).map(|value| (*name, *operator == "==", value))
+            [name] if is_identifier(name) && !KEYWORDS.contains(name) && *name != "NULL" => {
+                Some((name, false, 0))
             }
-            _ => None,
+            [name, operator @ ("==" | "!="), value @ ..]
+                if is_identifier(name) && !KEYWORDS.contains(name) && *name != "NULL" =>
+            {
+                if values::is_null_literal(value) {
+                    Some((*name, *operator == "==", 0))
+                } else {
+                    values::signed_literal(value).map(|value| (*name, *operator == "==", value))
+                }
+            }
+            _ => words
+                .iter()
+                .position(|w| matches!(*w, "==" | "!="))
+                .and_then(|op_pos| {
+                    let lhs = &words[..op_pos];
+                    let rhs = &words[op_pos + 1..];
+                    let [name] = rhs else { return None };
+                    if !is_identifier(name) || KEYWORDS.contains(name) || *name == "NULL" {
+                        return None;
+                    }
+                    let equal = words[op_pos] == "==";
+                    if values::is_null_literal(lhs) {
+                        Some((*name, equal, 0))
+                    } else {
+                        values::signed_literal(lhs).map(|value| (*name, equal, value))
+                    }
+                }),
         };
         // `! NAME == INT` compares the negation: only with zero does it say
         // what `! (NAME == INT)` does.
@@ -3263,15 +3296,75 @@ impl C5<'_> {
                 let f = BTreeSet::from([(timed_out, env)]);
                 if zero_taken { (s, f) } else { (f, s) }
             }
+            // Card W47-LIFECYCLE-PATH-FEASIBILITY: prune helper-return /
+            // pointer paths whose nullability tag contradicts the guard arm.
+            Some(val @ (Val::PtrNull | Val::PtrNonNull)) if value == 0 => {
+                let tag = if matches!(val, Val::PtrNull) {
+                    ReturnNullability::ReturnsNull
+                } else {
+                    ReturnNullability::ReturnsNonNull
+                };
+                let zero_taken = flip(holds_when(0));
+                let (taken_arm, not_taken_arm) = if zero_taken {
+                    (GuardArm::NullArm, GuardArm::NonNullArm)
+                } else {
+                    (GuardArm::NonNullArm, GuardArm::NullArm)
+                };
+                let taken = if arm_feasible(tag, taken_arm) {
+                    BTreeSet::from([(global.clone(), env.clone())])
+                } else {
+                    BTreeSet::new()
+                };
+                let not_taken = if arm_feasible(tag, not_taken_arm) {
+                    BTreeSet::from([(global, env)])
+                } else {
+                    BTreeSet::new()
+                };
+                (taken, not_taken)
+            }
+            // Card W47-LIFECYCLE-PATH-FEASIBILITY: an unknown tracked pointer
+            // local stays on both arms (fail-closed) and is refined to
+            // PtrNull / PtrNonNull on the respective arm so a subsequent
+            // `return v;` tags the exit path accurately.
+            None if value == 0
+                && self
+                    .tracked
+                    .get(&definition)
+                    .and_then(|names| names.get(name))
+                    .is_some_and(|holds| holds.is_pointer()) =>
+            {
+                let mut env_null = env.clone();
+                env_null.insert(name.to_owned(), Val::PtrNull);
+                let mut env_nonnull = env;
+                env_nonnull.insert(name.to_owned(), Val::PtrNonNull);
+                let zero_taken = flip(holds_when(0));
+                let null_set = BTreeSet::from([(global.clone(), env_null)]);
+                let nonnull_set = BTreeSet::from([(global, env_nonnull)]);
+                if zero_taken {
+                    (null_set, nonnull_set)
+                } else {
+                    (nonnull_set, null_set)
+                }
+            }
             _ => both(),
         }
     }
 
     fn value_of(&self, definition: usize, range: (usize, usize), env: &Env) -> Option<Val> {
         let tokens = &self.scans[self.definitions[definition].file].tokens;
-        match texts(tokens, range).as_slice() {
+        let raw = texts(tokens, range);
+        let words = values::strip_outer_parens(&raw);
+        if values::is_null_literal(words) {
+            return if words == ["0"] {
+                Some(Val::Const(0))
+            } else {
+                Some(Val::PtrNull)
+            };
+        }
+        match words {
+            ["&", name] if is_identifier(name) && !KEYWORDS.contains(name) => Some(Val::PtrNonNull),
             [name] if is_identifier(name) => env.get(*name).cloned(),
-            words => values::signed_literal(words).map(Val::Const),
+            _ => values::signed_literal(words).map(Val::Const),
         }
     }
 
@@ -3288,10 +3381,28 @@ impl C5<'_> {
         let tokens = &self.scans[file].tokens;
         let calls = calls_in(tokens, range.0, range.1);
         let words = texts(tokens, range);
-        // `NAME = …` at the head.
-        let assigned: Option<String> = match words.as_slice() {
-            [name, "=", ..] if is_identifier(name) => Some((*name).to_owned()),
-            _ => None,
+        // `NAME = …` at the head, or a simple declaration `TYPE [*…] NAME = …`.
+        let assigned: Option<(String, usize)> = match words.as_slice() {
+            [name, "=", ..] if is_identifier(name) && !KEYWORDS.contains(name) => {
+                Some(((*name).to_owned(), 2))
+            }
+            _ => words.iter().position(|w| *w == "=").and_then(|eq| {
+                let left = &words[..eq];
+                match left {
+                    [first, .., name]
+                        if is_identifier(first)
+                            && !matches!(*first, "return" | "case" | "goto" | "else" | "do")
+                            && is_identifier(name)
+                            && !KEYWORDS.contains(name)
+                            && left[..left.len() - 1]
+                                .iter()
+                                .all(|w| *w == "*" || is_identifier(w)) =>
+                    {
+                        Some(((*name).to_owned(), eq + 1))
+                    }
+                    _ => None,
+                }
+            }),
         };
         // Card CONDVAR-THREAD-GAPS: a value the expression writes is forgotten
         // before anything is read from it, and only a local the reader can
@@ -3299,7 +3410,7 @@ impl C5<'_> {
         // the expression is that one call.
         let tracked = self.tracked.get(&definition);
         let is_tracked = |name: &str| tracked.is_some_and(|names| names.contains_key(name));
-        let value_start = range.0 + if assigned.is_some() { 2 } else { 0 };
+        let value_start = range.0 + assigned.as_ref().map_or(0, |(_, rhs)| *rhs);
         let is_one_call = matches!(calls.as_slice(),
             [(name, _, close)] if *name == value_start && close + 1 == range.1);
         let (mut global, mut env) = state;
@@ -3589,16 +3700,28 @@ impl C5<'_> {
                     .or_default()
                     .push((ReadLifeEvent::Create, site.clone()));
             }
-            if let Some(name) = &assigned {
-                let rest = &words[2..];
+            if let Some((name, rhs_offset)) = &assigned {
+                let rest = &words[*rhs_offset..];
+                let stripped = values::strip_outer_parens(rest);
                 let assigned_value = if let Some(value) = value.clone() {
                     Some(value)
                 } else if let [.., "->" | ".", field] = rest
                     && let Some(set) = self.thread_fields.get(*field)
                 {
                     Some(Val::ThreadId(set.clone()))
+                } else if values::is_null_literal(stripped) {
+                    if stripped == ["0"] {
+                        Some(Val::Const(0))
+                    } else {
+                        Some(Val::PtrNull)
+                    }
+                } else if let ["&", target] = stripped
+                    && is_identifier(target)
+                    && !KEYWORDS.contains(target)
+                {
+                    Some(Val::PtrNonNull)
                 } else {
-                    values::signed_literal(rest).map(Val::Const)
+                    values::signed_literal(stripped).map(Val::Const)
                 };
                 let holds = tracked.and_then(|names| names.get(name));
                 match assigned_value.and_then(|value| holds?.keep(value)) {

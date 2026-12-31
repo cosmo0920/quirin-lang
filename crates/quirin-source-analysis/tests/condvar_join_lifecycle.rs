@@ -852,3 +852,212 @@ fn no_budget_strengthens(
     }
     assert!(cut > 20, "{cut} cut readings");
 }
+
+// ---------------------------------------------------------------------------
+// Card W47-LIFECYCLE-PATH-FEASIBILITY: helper null-return pruning into caller
+// null guards (fail-closed when unknown, unguarded, or rebound).
+// ---------------------------------------------------------------------------
+
+/// `test_tail_ctx_create` in miniature: allocates `struct tail_ctx`, creates
+/// `ctx->flb`, and on a setup error destroys `ctx->flb` and returns `NULL`.
+const TAIL_HELPER: &str = r#"
+struct tail_ctx { engine_t *flb; int flag; };
+
+static struct tail_ctx *test_tail_ctx_create(int fail_setup)
+{
+    struct tail_ctx *ctx;
+
+    ctx = flb_calloc(1, sizeof(struct tail_ctx));
+    if (!ctx) {
+        return NULL;
+    }
+    ctx->flb = create();
+    if (!ctx->flb) {
+        flb_free(ctx);
+        return NULL;
+    }
+    if (fail_setup) {
+        flb_destroy(ctx->flb);
+        flb_free(ctx);
+        return NULL;
+    }
+    return ctx;
+}
+"#;
+
+#[test]
+fn w47_lifecycle_path_feasibility_prunes_helper_null_error_paths_on_guard() {
+    // Both `if (!ctx) return;` and `if (!TEST_CHECK(ctx != NULL)) return;`
+    // prune the helper's NULL-returning error paths (including the path that
+    // destroyed `ctx->flb` before returning NULL), leaving only the conforming
+    // non-null path at `start`, `stop`, and `flb_destroy`.
+    for guard in [
+        "if (!ctx) {\n        return;\n    }",
+        "if (ctx == NULL) {\n        return;\n    }",
+        "if (!TEST_CHECK(ctx != NULL)) {\n        return;\n    }",
+    ] {
+        let test = format!(
+            "{TAIL_HELPER}\n\
+             void test_case(void)\n\
+             {{\n\
+                 int ret;\n\
+                 struct box b = {{0}};\n\
+                 struct tail_ctx *ctx = test_tail_ctx_create(0);\n\
+                 {guard}\n\
+                 ret = start(ctx->flb, &b, 0);\n\
+                 if (ret != 0) {{\n\
+                     flb_destroy(ctx->flb);\n\
+                     return;\n\
+                 }}\n\
+                 ret = stop(ctx->flb);\n\
+                 if (ret != 0) {{\n\
+                     exit(1);\n\
+                 }}\n\
+                 flb_destroy(ctx->flb);\n\
+             }}\n"
+        );
+        let census = run(&test, "stop");
+        let start_calls = call(&census, "start");
+        assert_eq!(start_calls.len(), 1, "{guard}: {start_calls:#?}");
+        assert!(
+            !start_calls[0].undetermined,
+            "infeasible NULL-return error paths must be pruned by `{guard}`: {start_calls:#?}"
+        );
+        assert_eq!(
+            start_calls[0].states.iter().copied().collect::<Vec<_>>(),
+            vec!["created"],
+            "{guard}: {start_calls:#?}"
+        );
+        let stop_calls = call(&census, "stop");
+        assert_eq!(stop_calls.len(), 1, "{guard}: {stop_calls:#?}");
+        assert!(
+            !stop_calls[0].undetermined,
+            "stop must see only the conforming path after `{guard}`: {stop_calls:#?}"
+        );
+        let destroy_calls = call(&census, "flb_destroy");
+        let caller_destroys: Vec<_> = destroy_calls
+            .into_iter()
+            .filter(|c| c.reading.caller == "test_case")
+            .collect();
+        assert_eq!(caller_destroys.len(), 2, "{guard}: {caller_destroys:#?}");
+        assert!(
+            caller_destroys.iter().all(|c| !c.undetermined),
+            "caller destroys must not be undetermined under `{guard}`: {caller_destroys:#?}"
+        );
+    }
+}
+
+#[test]
+fn w47_lifecycle_path_feasibility_unknown_return_stays_fail_closed() {
+    // Helper returns an unknown pointer (`unknown_ptr`) on the destroy-error
+    // path instead of `NULL` -> tagged `ReturnsUnknown` -> caller's null guard
+    // keeps both arms (fail-closed), so `start` still sees the undetermined
+    // post-destroy history.
+    let test = r#"
+struct tail_ctx { engine_t *flb; int flag; };
+
+static struct tail_ctx *unknown_tail_ctx_create(struct tail_ctx *unknown_ptr, int fail_setup)
+{
+    struct tail_ctx *ctx;
+
+    ctx = flb_calloc(1, sizeof(struct tail_ctx));
+    if (!ctx) {
+        return NULL;
+    }
+    ctx->flb = create();
+    if (!ctx->flb) {
+        flb_free(ctx);
+        return NULL;
+    }
+    if (fail_setup) {
+        flb_destroy(ctx->flb);
+        flb_free(ctx);
+        return unknown_ptr;
+    }
+    return ctx;
+}
+
+void test_case(void)
+{
+    int ret;
+    struct box b = {0};
+    struct tail_ctx *other;
+    struct tail_ctx *ctx = unknown_tail_ctx_create(other, 0);
+    if (!ctx) {
+        return;
+    }
+    ret = start(ctx->flb, &b, 0);
+    if (ret == 0) {
+        stop(ctx->flb);
+    }
+    flb_destroy(ctx->flb);
+}
+"#;
+    let census = run(test, "stop");
+    let start_calls = call(&census, "start");
+    assert_eq!(start_calls.len(), 1, "{start_calls:#?}");
+    assert!(
+        start_calls[0].undetermined,
+        "ReturnsUnknown error path must remain on the non-null arm (fail-closed): {start_calls:#?}"
+    );
+}
+
+#[test]
+fn w47_lifecycle_path_feasibility_unguarded_caller_keeps_all_paths() {
+    // Caller has NO null guard after `test_tail_ctx_create()` -> both the
+    // NULL-return error paths and the conforming path reach `start` (fail-closed).
+    let test = format!(
+        "{TAIL_HELPER}\n\
+         void test_case(void)\n\
+         {{\n\
+             int ret;\n\
+             struct box b = {{0}};\n\
+             struct tail_ctx *ctx = test_tail_ctx_create(0);\n\
+             ret = start(ctx->flb, &b, 0);\n\
+             if (ret == 0) {{\n\
+                 stop(ctx->flb);\n\
+             }}\n\
+             flb_destroy(ctx->flb);\n\
+         }}\n"
+    );
+    let census = run(&test, "stop");
+    let start_calls = call(&census, "start");
+    assert_eq!(start_calls.len(), 1, "{start_calls:#?}");
+    assert!(
+        start_calls[0].undetermined,
+        "unguarded caller must retain helper error paths (fail-closed): {start_calls:#?}"
+    );
+}
+
+#[test]
+fn w47_lifecycle_path_feasibility_rebound_variable_disables_pruning() {
+    // Caller rebinds `ctx` to an unknown pointer before the null guard ->
+    // pruning is disabled (fail-closed), so the helper's NULL-return error
+    // histories survive past `if (!ctx) return;`.
+    let test = format!(
+        "{TAIL_HELPER}\n\
+         void test_case(void)\n\
+         {{\n\
+             int ret;\n\
+             struct box b = {{0}};\n\
+             struct tail_ctx *other;\n\
+             struct tail_ctx *ctx = test_tail_ctx_create(0);\n\
+             ctx = other;\n\
+             if (!ctx) {{\n\
+                 return;\n\
+             }}\n\
+             ret = start(ctx->flb, &b, 0);\n\
+             if (ret == 0) {{\n\
+                 stop(ctx->flb);\n\
+             }}\n\
+             flb_destroy(ctx->flb);\n\
+         }}\n"
+    );
+    let census = run(&test, "stop");
+    let start_calls = call(&census, "start");
+    assert_eq!(start_calls.len(), 1, "{start_calls:#?}");
+    assert!(
+        start_calls[0].undetermined,
+        "rebinding ctx before the guard must disable pruning (fail-closed): {start_calls:#?}"
+    );
+}

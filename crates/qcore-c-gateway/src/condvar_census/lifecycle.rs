@@ -79,6 +79,49 @@ pub enum ReadStartResult {
     Unknown,
 }
 
+/// Return nullability of a helper exit path (card
+/// **W47-LIFECYCLE-PATH-FEASIBILITY**,
+/// `QCore.LifecyclePathFeasibility.ReturnNullability`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ReturnNullability {
+    /// Exit path returns `NULL` / `0` (a null pointer constant).
+    ReturnsNull,
+    /// Exit path returns a provably non-null pointer (e.g., guarded against
+    /// null or the address of an object).
+    ReturnsNonNull,
+    /// Exit path return nullability is undetermined (fail-closed).
+    ReturnsUnknown,
+}
+
+/// Which arm of a caller's null guard a branch represents (card
+/// **W47-LIFECYCLE-PATH-FEASIBILITY**,
+/// `QCore.LifecyclePathFeasibility.GuardArm`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum GuardArm {
+    /// The arm where the tested pointer is null (`v == NULL` / `!v` taken, or
+    /// `v != NULL` / `v` not taken).
+    NullArm,
+    /// The arm where the tested pointer is non-null (`v != NULL` / `v` taken,
+    /// or `v == NULL` / `!v` not taken).
+    NonNullArm,
+}
+
+/// Whether a helper exit path tagged with `tag` is feasible on `arm` (card
+/// **W47-LIFECYCLE-PATH-FEASIBILITY**,
+/// `QCore.LifecyclePathFeasibility.armFeasible`).
+///
+/// * `ReturnsNull` is pruned on `NonNullArm` and kept on `NullArm`.
+/// * `ReturnsNonNull` is pruned on `NullArm` and kept on `NonNullArm`.
+/// * `ReturnsUnknown` is kept on both arms (fail-closed).
+#[must_use]
+pub const fn arm_feasible(tag: ReturnNullability, arm: GuardArm) -> bool {
+    match (tag, arm) {
+        (ReturnNullability::ReturnsNull, GuardArm::NonNullArm) => false,
+        (ReturnNullability::ReturnsNonNull, GuardArm::NullArm) => false,
+        _ => true,
+    }
+}
+
 /// One lifecycle event of a context's history.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ReadLifeEvent {
