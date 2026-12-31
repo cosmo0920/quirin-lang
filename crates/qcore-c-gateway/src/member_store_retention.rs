@@ -191,7 +191,7 @@ pub(crate) fn resolve_retained_formal(
                 let [init_expr] = init_children.as_slice() else {
                     return None;
                 };
-                let next = peel_object_pointer_ref(*init_expr, is_function_typedef)?;
+                let next = peel_object_pointer_ref(init_expr, is_function_typedef)?;
                 decl_kind = next["referencedDecl"]["kind"].as_str()?.to_owned();
                 decl_name = next["referencedDecl"]["name"].as_str()?.to_owned();
                 decl_id = next["referencedDecl"]["id"].as_str()?.to_owned();

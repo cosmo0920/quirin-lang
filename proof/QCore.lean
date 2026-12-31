@@ -283,6 +283,7 @@ import QCore.EpochSourceLowering
 import QCore.ErrnoWriteSet
 import QCore.ErrorPayload
 import QCore.ErrorRegion
+import QCore.EscapedBoundPremise
 import QCore.EventCompositionContext
 import QCore.EventConcurrencyRefinement
 import QCore.EventDriven
@@ -297,6 +298,7 @@ import QCore.ExecutionCoverage
 import QCore.ExitClassLinkPrecondition
 import QCore.ExitResiduals
 import QCore.ExternCall
+import QCore.ExternRouteReviewCategory
 import QCore.ExternalIntegration
 import QCore.FfiStructImport
 import QCore.FieldDestructor
@@ -344,6 +346,7 @@ import QCore.GuardedDelete
 import QCore.GuardedSourceAdoption
 import QCore.HandOffDirect
 import QCore.HandOffStoredReturnObjectType
+import QCore.HeldUnitReasonCode
 import QCore.HelperAdoption
 import QCore.HolderFrameIdentity
 import QCore.HttpComputedLength
@@ -889,6 +892,7 @@ import QCore.TypedSourceRegion
 import QCore.TypedefAggregateBase
 import QCore.TypedefAliasActual
 import QCore.TypedefAliasMemberAddress
+import QCore.TypedefChainRoot
 import QCore.TypedefProjection
 import QCore.TypedefScalarElement
 import QCore.UncastLaterLowerings

@@ -198,10 +198,10 @@ fn a_body_whose_stores_are_all_rule_10v_publishes_no_summary() {
 // Unrebound local formal aliases and object-pointer casts (rule 70 extended)
 // ---------------------------------------------------------------------------
 
-const KEEP_ALIAS: &str = "void keep_alias(struct S *s, void *q) { void *alias = q; s->p = alias; }\n";
+const KEEP_ALIAS: &str =
+    "void keep_alias(struct S *s, void *q) { void *alias = q; s->p = alias; }\n";
 const KEEP_CAST: &str = "void keep_cast(struct S *s, struct I *q) { s->p = (void *) q; }\n";
-const KEEP_ALIAS_CAST: &str =
-    "void keep_alias_cast(struct S *s, struct I *q) { struct I *alias = q; s->p = (void *) alias; }\n";
+const KEEP_ALIAS_CAST: &str = "void keep_alias_cast(struct S *s, struct I *q) { struct I *alias = q; s->p = (void *) alias; }\n";
 
 #[test]
 fn unrebound_local_alias_and_object_pointer_casts_are_read_as_retention() {
@@ -253,7 +253,10 @@ fn local_alias_and_cast_retention_summaries_discharge_and_refuse_releasing_calle
         let source = format!("{KEEP_ALIAS}{KEEP_CAST}{KEEP_ALIAS_CAST}{caller}");
         let run = run_function(&source, "subject");
         assert!(!run.safe(), "{caller}: {run:?}");
-        assert!(run.has("retention-released-while-held"), "{caller}: {run:?}");
+        assert!(
+            run.has("retention-released-while-held"),
+            "{caller}: {run:?}"
+        );
     }
 }
 

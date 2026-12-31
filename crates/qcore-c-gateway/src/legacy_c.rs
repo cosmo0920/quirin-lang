@@ -5606,6 +5606,44 @@ fn build_function_cfg_unscoped(
             pointers.insert(name);
         }
     }
+    // Card CG10-MEMBER-STORE-RETAINED-BY: an unrebound local alias of a
+    // `void *` or other opaque object-pointer formal feeding a rule-70
+    // `RetainedFormal` store (`void *alias = q; s->p = alias;`) is not in
+    // `traversal_names()` (which excludes `void *`). Admit the formal and its
+    // local alias chain for `Alias` copy-through (never `PointerStep`), still
+    // subject to `formal_copy_returned_locals` below.
+    {
+        let mut retained_sources: BTreeSet<String> = BTreeSet::new();
+        for node in &cfg.nodes {
+            if let LegacyInstruction::PointerStore { store, .. } = &node.instruction
+                && store.value == crate::member_store_retention::RETAINED
+                && let Some(formal) = store.name.as_deref()
+                && parser.formal_parameters.contains(formal)
+            {
+                formal_pointers.insert(formal.to_owned());
+                retained_sources.insert(formal.to_owned());
+            }
+        }
+        if !retained_sources.is_empty() {
+            let mut changed = true;
+            while changed {
+                changed = false;
+                for node in &cfg.nodes {
+                    if let LegacyInstruction::Alias {
+                        destination,
+                        source,
+                    } = &node.instruction
+                        && retained_sources.contains(source)
+                        && !parser.formal_parameters.contains(destination)
+                        && retained_sources.insert(destination.clone())
+                    {
+                        pointers.insert(destination.clone());
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
     let returned_formal_copies = formal_copy_returned_locals(&cfg, &formal_pointers);
     formal_pointers.retain(|formal| !returned_formal_copies.contains(formal));
     // AG2-UNRESOLVED-ALIAS hook (rule 62): begin

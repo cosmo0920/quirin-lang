@@ -1144,7 +1144,11 @@ impl AbstractState {
             .collect::<BTreeSet<_>>();
         for owner in owners {
             let mine = before.collections.get(&owner).cloned().unwrap_or_default();
-            let theirs = incoming.collections.get(&owner).cloned().unwrap_or_default();
+            let theirs = incoming
+                .collections
+                .get(&owner)
+                .cloned()
+                .unwrap_or_default();
             let joined = match (&mine, &theirs) {
                 (Collection::Known(left), Collection::Known(right)) => {
                     Ranges::join(left, before, right, incoming)

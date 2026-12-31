@@ -229,7 +229,9 @@ fn lean_unlink_vectors() -> Vec<(Vec<bool>, bool)> {
         .split("def unlinkCurrentVectors : List (List Bool × Bool) := [")
         .nth(1)
         .expect("unlinkCurrentVectors table header");
-    let table = &table[..table.find("\n]").expect("end of unlinkCurrentVectors table")];
+    let table = &table[..table
+        .find("\n]")
+        .expect("end of unlinkCurrentVectors table")];
     table
         .lines()
         .map(str::trim)
@@ -275,7 +277,11 @@ fn the_unlink_current_vectors_hold_and_match_the_lean_table() {
     for bits in 0u8..32 {
         let flag = |n: u8| bits & (1 << n) != 0;
         let shape = unlink_vector_shape([flag(0), flag(1), flag(2), flag(3), flag(4)]);
-        assert_eq!(unlink_current_admitted(&shape), bits == 0b11111, "{shape:?}");
+        assert_eq!(
+            unlink_current_admitted(&shape),
+            bits == 0b11111,
+            "{shape:?}"
+        );
     }
 }
 
@@ -323,7 +329,11 @@ fn compose_admits_checked_unlink_only_when_safe_and_single() {
         )]),
         ..FrameSummary::default()
     };
-    assert!(compose(&repeated, &summaries, library, true).link_write.is_some());
+    assert!(
+        compose(&repeated, &summaries, library, true)
+            .link_write
+            .is_some()
+    );
     // Unlinking current node AND another node (`mk_list_del` in `callees`) -> refused.
     let with_other_unlink = FrameSummary {
         current_node_calls: BTreeSet::from(["mk_list_del".to_owned()]),

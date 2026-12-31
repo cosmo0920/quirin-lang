@@ -326,6 +326,24 @@ impl Parser<'_> {
                 }
                 return self.chain_access_instruction(chained, true);
             }
+            // Card CG10-MEMBER-STORE-RETAINED-BY: when a statement is a rule-70
+            // formal-retention store through an unrebound local alias and/or
+            // object-pointer cast (`void *alias = q; c->next = (struct C *) alias;`),
+            // admit it before `sub_object_store_statement` (which otherwise
+            // claims typed pointer-member stores of local names and falls back
+            // to the indirect-access refusal when the local is not a tracked
+            // allocation).
+            if matches!(&instruction, LegacyInstruction::Unknown { description, .. }
+                if TYPED_SCALAR_CONSULTED.contains(&description.as_str()))
+                && let Some(typed) = self.typed_path_statement(tokens, &instruction)
+                && matches!(
+                    &typed,
+                    LegacyInstruction::PointerStore { store, .. }
+                        if store.value == crate::member_store_retention::RETAINED
+                )
+            {
+                return typed;
+            }
             // Card W45-SUB-OBJECT-STORES: a sub-object store through a
             // resolved, typed base, after both typed access routes declined.
             if let Some(store) = self.sub_object_store_statement(tokens, &instruction) {
@@ -752,7 +770,8 @@ impl Parser<'_> {
         };
         if let Some(((base, index), value)) = crate::indexed_collection::store_statement(&texts) {
             let is_pointer_base = self.element_premises(&base, &index);
-            let is_descriptor_base = !is_pointer_base && self.descriptor_element_premises(&base, &index);
+            let is_descriptor_base =
+                !is_pointer_base && self.descriptor_element_premises(&base, &index);
             if !is_pointer_base && !is_descriptor_base {
                 return None;
             }
@@ -762,10 +781,10 @@ impl Parser<'_> {
                 return None;
             }
             let place = crate::indexed_collection::place_spelling(&base, &index.term());
-            let (call, source) = if is_pointer_base && crate::indexed_collection::is_null_value(value)
+            let (call, source) = if (is_pointer_base
+                && crate::indexed_collection::is_null_value(value))
+                || (is_descriptor_base && crate::indexed_collection::is_sentinel_value(value))
             {
-                (None, None)
-            } else if is_descriptor_base && crate::indexed_collection::is_sentinel_value(value) {
                 (None, None)
             } else if is_pointer_base
                 && let Some(name) = crate::indexed_collection::named_store_value(value)
@@ -823,7 +842,8 @@ impl Parser<'_> {
         }
         let (callee, (base, index)) = crate::indexed_collection::release_statement(&texts)?;
         let is_pointer_base = self.element_premises(&base, &index);
-        let is_descriptor_base = !is_pointer_base && self.descriptor_element_premises(&base, &index);
+        let is_descriptor_base =
+            !is_pointer_base && self.descriptor_element_premises(&base, &index);
         if !is_pointer_base && !is_descriptor_base {
             return None;
         }

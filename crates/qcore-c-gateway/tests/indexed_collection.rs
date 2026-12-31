@@ -1146,8 +1146,7 @@ fn auto_pointer_array_decay_to_assignment_refuses() {
     if !clang_available() {
         return;
     }
-    let body =
-        "void w(const char *s) { char *a[2]; char **p = a; a[0] = x_dup(s); x_free(a[0]); }";
+    let body = "void w(const char *s) { char *a[2]; char **p = a; a[0] = x_dup(s); x_free(a[0]); }";
     let (status, _) = outcome(body);
     assert_eq!(
         status, "Unknown",

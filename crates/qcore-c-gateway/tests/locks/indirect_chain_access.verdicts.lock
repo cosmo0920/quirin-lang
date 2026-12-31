@@ -211,11 +211,13 @@
     "record_object_root_certifies": {
       "contracts": "indirect_chain_access",
       "contracts_sha256": "bb36b6048a410aa53d4ed79614c76396824d68538a87d17b031b55de26cd6e97",
-      "diagnostics": [],
+      "diagnostics": [
+        "unknown_alias:s.item"
+      ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "683045f198a86ab930f5265d5789e5e282c9d586af25d1166d19347b1d5f3f70",
-      "verdict": "Safe"
+      "verdict": "Unknown"
     },
     "released_root_accused": {
       "contracts": "indirect_chain_access",

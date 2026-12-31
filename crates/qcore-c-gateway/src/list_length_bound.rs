@@ -639,8 +639,7 @@ fn param_list_member(node: &Value, param_id: &str, field: &str) -> bool {
 
 /// `param->first->second` (as an lvalue).
 fn param_nested_list_member(node: &Value, param_id: &str, first: &str, second: &str) -> bool {
-    arrow_list_member(node, second)
-        .is_some_and(|base| param_list_member(base, param_id, first))
+    arrow_list_member(node, second).is_some_and(|base| param_list_member(base, param_id, first))
 }
 
 /// A null pointer literal (`0`, `(void *)0`, `NULL`).
@@ -690,8 +689,7 @@ fn detect_unlink_role(declaration: &Value, body: &Value) -> Option<UnlinkRole> {
                 let [lhs, rhs] = children(stmt) else {
                     return None;
                 };
-                if param_list_member(lhs, prev_id, "next")
-                    && named(value_of(rhs)) == Some(*next_id)
+                if param_list_member(lhs, prev_id, "next") && named(value_of(rhs)) == Some(*next_id)
                 {
                     seen_prev_next = true;
                 } else if param_list_member(lhs, next_id, "prev")
@@ -721,10 +719,7 @@ fn detect_unlink_role(declaration: &Value, body: &Value) -> Option<UnlinkRole> {
                     if param_nested_list_member(lhs, entry_id, "prev", "next")
                         && param_list_member(rhs, entry_id, "next")
                     {
-                        if seen_prev_next
-                            || delegated.is_some()
-                            || seen_null_prev
-                            || seen_null_next
+                        if seen_prev_next || delegated.is_some() || seen_null_prev || seen_null_next
                         {
                             return None;
                         }
@@ -732,23 +727,18 @@ fn detect_unlink_role(declaration: &Value, body: &Value) -> Option<UnlinkRole> {
                     } else if param_nested_list_member(lhs, entry_id, "next", "prev")
                         && param_list_member(rhs, entry_id, "prev")
                     {
-                        if seen_next_prev
-                            || delegated.is_some()
-                            || seen_null_prev
-                            || seen_null_next
+                        if seen_next_prev || delegated.is_some() || seen_null_prev || seen_null_next
                         {
                             return None;
                         }
                         seen_next_prev = true;
-                    } else if param_list_member(lhs, entry_id, "prev")
-                        && is_null_pointer_expr(rhs)
+                    } else if param_list_member(lhs, entry_id, "prev") && is_null_pointer_expr(rhs)
                     {
                         if seen_null_prev {
                             return None;
                         }
                         seen_null_prev = true;
-                    } else if param_list_member(lhs, entry_id, "next")
-                        && is_null_pointer_expr(rhs)
+                    } else if param_list_member(lhs, entry_id, "next") && is_null_pointer_expr(rhs)
                     {
                         if seen_null_next {
                             return None;
@@ -1577,10 +1567,7 @@ struct Frame {
     undefined: Option<String>,
 }
 
-fn is_checked_unlink_primitive(
-    callee: &str,
-    summaries: &BTreeMap<String, FrameSummary>,
-) -> bool {
+fn is_checked_unlink_primitive(callee: &str, summaries: &BTreeMap<String, FrameSummary>) -> bool {
     match summaries
         .get(callee)
         .and_then(|summary| summary.unlink_role.as_ref())

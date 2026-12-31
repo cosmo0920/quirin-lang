@@ -299,6 +299,59 @@ impl Slot {
         }
     }
 
+    /// Join two non-live, non-unfilled compatible slots (`Released` with `Null`
+    /// joins to `Released`, since neither owes an element and `Released` stays
+    /// strictly conservative against later reads or releases).
+    fn join_compatible(&self, other: &Self) -> Option<Self> {
+        match (self, other) {
+            (Self::Unfilled, Self::Unfilled) => Some(Self::Unfilled),
+            (Self::Null, Self::Null) => Some(Self::Null),
+            (
+                Self::Live {
+                    kind: left_kind,
+                    may_be_null: left_null,
+                    sites: left_sites,
+                },
+                Self::Live {
+                    kind: right_kind,
+                    may_be_null: right_null,
+                    sites: right_sites,
+                },
+            ) if left_kind == right_kind && left_null == right_null => {
+                let mut sites = left_sites.clone();
+                sites.extend(right_sites.iter().copied());
+                Some(Self::Live {
+                    kind: *left_kind,
+                    may_be_null: *left_null,
+                    sites,
+                })
+            }
+            (
+                Self::Released {
+                    kind: left_kind,
+                    sites: left_sites,
+                },
+                Self::Released {
+                    kind: right_kind,
+                    sites: right_sites,
+                },
+            ) if left_kind == right_kind => {
+                let mut sites = left_sites.clone();
+                sites.extend(right_sites.iter().copied());
+                Some(Self::Released {
+                    kind: *left_kind,
+                    sites,
+                })
+            }
+            (Self::Released { kind, sites }, Self::Null)
+            | (Self::Null, Self::Released { kind, sites }) => Some(Self::Released {
+                kind: *kind,
+                sites: sites.clone(),
+            }),
+            _ => None,
+        }
+    }
+
     fn absorb_sites(&mut self, other: &Self) {
         match (self, other) {
             (Self::Live { sites, .. }, Self::Live { sites: more, .. })
@@ -816,6 +869,61 @@ impl Ranges {
         }
     }
 
+    /// Refine `self` by splitting any segment `[lo, hi)` at points from `other`
+    /// that provably lie strictly inside `[lo, hi)` under `facts`. Used by
+    /// [`Self::join_aligned`] so a merged `Released` (or `Null`) segment can
+    /// align with a branch that has `Released` beside `Null`.
+    fn refine_at_points(&self, other_points: &[Term], facts: &dyn Scalars) -> Self {
+        let mut points = Vec::with_capacity(self.points.len() + other_points.len());
+        let mut slots = Vec::with_capacity(self.slots.len() + other_points.len());
+        points.push(self.points[0].clone());
+        for (k, slot) in self.slots.iter().enumerate() {
+            let lo = &self.points[k];
+            let hi = &self.points[k + 1];
+            let mut cur_lo = lo.clone();
+            for p in other_points {
+                if !eq(p, &cur_lo, facts)
+                    && !eq(p, hi, facts)
+                    && le(&cur_lo, p, facts)
+                    && le(p, hi, facts)
+                {
+                    slots.push(slot.clone());
+                    points.push(p.clone());
+                    cur_lo = p.clone();
+                }
+            }
+            slots.push(slot.clone());
+            points.push(hi.clone());
+        }
+        Self { points, slots }
+    }
+
+    /// Join two paths with compatible symbolic boundaries segment-by-segment
+    /// (allowing `Released ⊔ Null = Released`).
+    fn join_aligned(&self, other: &Self, facts: &dyn Scalars) -> Option<Self> {
+        let a = self.refine_at_points(&other.points, facts);
+        let b = other.refine_at_points(&self.points, facts);
+        if a.slots.len() != b.slots.len()
+            || !a
+                .points
+                .iter()
+                .zip(&b.points)
+                .all(|(left, right)| eq(left, right, facts))
+        {
+            return None;
+        }
+        let mut slots = Vec::with_capacity(a.slots.len());
+        for (left, right) in a.slots.iter().zip(&b.slots) {
+            slots.push(left.join_compatible(right)?);
+        }
+        let mut joined = Self {
+            points: a.points,
+            slots,
+        };
+        joined.normalize(facts);
+        Some(joined)
+    }
+
     /// Join two paths. `left` holds under `left_facts` and `right` under
     /// `right_facts`. The result is the more symbolic of the two when the
     /// other collapses to it under its own facts; otherwise `None`.
@@ -841,6 +949,12 @@ impl Ranges {
         if left_at_right.agrees(&right, right_facts) {
             let mut joined = left;
             joined.absorb_all_sites(&right);
+            return Some(joined);
+        }
+        if let Some(joined) = right_at_left.join_aligned(&left, left_facts) {
+            return Some(joined);
+        }
+        if let Some(joined) = left_at_right.join_aligned(&right, right_facts) {
             return Some(joined);
         }
         None
@@ -1032,7 +1146,8 @@ pub fn descriptor_validity_condition(texts: &[&str]) -> Option<((String, IndexSp
         };
         let (place, normalized_op, lit) = if let Some(lit) = literal(right) {
             (element_place(left)?, op, lit)
-        } else if let Some(lit) = literal(left) {
+        } else {
+            let lit = literal(left)?;
             let mirrored = match op {
                 "<" => ">",
                 "<=" => ">=",
@@ -1041,8 +1156,6 @@ pub fn descriptor_validity_condition(texts: &[&str]) -> Option<((String, IndexSp
                 other => other,
             };
             (element_place(right)?, mirrored, lit)
-        } else {
-            return None;
         };
         if matches!(place.1, IndexSpelling::PostIncrement(_)) {
             return None;
@@ -1551,10 +1664,7 @@ fn is_declaration_occurrence(body: &[&str], at: usize) -> bool {
             )
     } else {
         is_plain_name(prev)
-            && !matches!(
-                prev,
-                "return" | "case" | "else" | "do" | "goto" | "sizeof"
-            )
+            && !matches!(prev, "return" | "case" | "else" | "do" | "goto" | "sizeof")
     }
 }
 
@@ -1719,9 +1829,7 @@ impl CollectionTypes {
         }
         let automatic_pointer_arrays = auto_pointer
             .into_iter()
-            .filter_map(|(name, all)| {
-                (all && automatic_array_ok(body, &name)).then_some(name)
-            })
+            .filter_map(|(name, all)| (all && automatic_array_ok(body, &name)).then_some(name))
             .collect();
         let descriptor_elements = desc_heap
             .into_iter()

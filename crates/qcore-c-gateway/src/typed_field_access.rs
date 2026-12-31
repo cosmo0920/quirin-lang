@@ -978,7 +978,10 @@ impl TypedAccessModel {
                     // (different tags, union vs struct, pointer/array typedef,
                     // anonymous aggregate, or already-disagreeing `None`) stays
                     // refused (`None`).
-                    let merged = match (struct_head(existing.as_ref()), struct_head(resolved.as_ref())) {
+                    let merged = match (
+                        struct_head(existing.as_ref()),
+                        struct_head(resolved.as_ref()),
+                    ) {
                         (Some(left), Some(right)) if left == right => {
                             Some(TypedefTarget::Aggregate(format!("struct {left}")))
                         }
@@ -5091,8 +5094,7 @@ mod tests {
             ("unknown_t * p", false),
         ] {
             let fn_types = types(&m, params, "");
-            let parsed =
-                crate::indirect_chain_access::parse_chain(&chain_tokens, 0, &m, &fn_types);
+            let parsed = crate::indirect_chain_access::parse_chain(&chain_tokens, 0, &m, &fn_types);
             assert_eq!(
                 parsed.is_ok(),
                 expected_ok,

@@ -1701,6 +1701,13 @@ fn param_is_non_retaining(node: &Value, param_id: &str) -> bool {
                 }
             }
         }
+        "UnaryOperator" if node["opcode"] == "!" => {
+            if children(node).len() == 1
+                && is_direct_param_lvalue_read(&children(node)[0], param_id)
+            {
+                return true;
+            }
+        }
         "ImplicitCastExpr" if node["castKind"] == "PointerToBoolean" => {
             if children(node).len() == 1
                 && is_direct_param_lvalue_read(&children(node)[0], param_id)
@@ -1708,10 +1715,8 @@ fn param_is_non_retaining(node: &Value, param_id: &str) -> bool {
                 return true;
             }
         }
-        "DeclRefExpr" => {
-            if node["referencedDecl"]["id"].as_str() == Some(param_id) {
-                return false;
-            }
+        "DeclRefExpr" if node["referencedDecl"]["id"].as_str() == Some(param_id) => {
+            return false;
         }
         _ => {}
     }
@@ -1942,7 +1947,10 @@ impl Context<'_> {
         node: &Value,
         loop_kind: &str,
         nonneg: &BTreeSet<String>,
-    ) -> (Result<Measure, (Refusal, String)>, Option<PendingEscapedLoop>) {
+    ) -> (
+        Result<Measure, (Refusal, String)>,
+        Option<PendingEscapedLoop>,
+    ) {
         if loop_kind == "while" {
             return (self.measure_shift(node, nonneg), None);
         }
