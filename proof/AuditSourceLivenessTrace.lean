@@ -22,6 +22,7 @@ import QCore.Vectors.SourceLivenessTraceVectors
 #print axioms QCore.SourceLivenessTrace.path_sound_iff_admitted
 #print axioms QCore.SourceLivenessTrace.path_is_plain
 #print axioms QCore.SourceLivenessTrace.accepted_program_is_admitted
+#print axioms QCore.SourceLivenessTrace.two_buffers_lent_accepted
 #print axioms QCore.SourceLivenessTrace.accepted_program_is_certified
 #print axioms QCore.SourceLivenessTrace.accepted_program_has_no_use_after_destroy
 #print axioms QCore.SourceLivenessTrace.accepted_program_destroys_quiescent

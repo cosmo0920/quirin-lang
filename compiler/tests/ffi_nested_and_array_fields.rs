@@ -36,6 +36,7 @@ use qcore_core::ffi::{
     CFieldFact, CFieldShape, CStructFacts, ImportedFieldType, ImportedStruct, ListedFieldType,
     check_layouts,
 };
+#[cfg(unix)]
 use qcore_core::std_io::Stream;
 
 fn host_target() -> RecordedTarget {

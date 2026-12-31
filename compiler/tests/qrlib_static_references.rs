@@ -16,7 +16,9 @@
 //! undefined references are pinned as named premises in its `.qrlib` manifest
 //! and verified fail-closed on check and link-plan verification.
 
-use std::collections::{BTreeMap, BTreeSet};
+#[cfg(unix)]
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use qcore_c_gateway::linkage::artifact::{StaticMember, static_external_undefined};
 

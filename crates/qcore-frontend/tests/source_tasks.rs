@@ -135,9 +135,6 @@ fn whole_statement_consumption_rejects_ignored_suffixes_and_multiple_tasks() {
         "thread scope s junk { let h = spawn s worker(copy x)?; let r = join move h?; return r; }",
         "thread scope s { let h = spawn s worker(copy x)?; let r = join move h? + 1; return r; }",
         "thread scope s { let h = spawn s worker(copy x)?; return join move h?; }",
-        // A chained expression is still refused: a value statement is one
-        // operation (card `W48-QR-SCALAR-TYPES-R4`).
-        "let y = x + 1 + 2; return y;",
     ] {
         assert!(lower(&module(body)).is_err(), "accepted {body}");
     }
@@ -155,6 +152,11 @@ fn whole_statement_consumption_rejects_ignored_suffixes_and_multiple_tasks() {
                 .iter()
                 .any(|i| matches!(i.kind, TaskInstructionKind::Compute { .. })))
     );
+    // Card `W48-QR-VALUE-STATEMENT-EXPRESSIONS` admits the chained expression
+    // this test had kept refused; a dangling operator stays refused.
+    let chained = lower(&module("let y = x + 1 + 2; return y;")).unwrap();
+    check_task_module(&chained).unwrap();
+    assert!(lower(&module("let y = x + 1 +; return y;")).is_err());
     // Over a run-time value (the worker's parameter) it needs the row's
     // `throws<ArithmeticError>`, and without it stays refused.
     let run_time = module("return x;").replace(

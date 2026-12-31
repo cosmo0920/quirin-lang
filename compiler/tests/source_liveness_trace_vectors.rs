@@ -473,7 +473,7 @@ fn compiled_liveness_route_matches_the_lean_lowering() {
             tally.ledger_only,
             tally.unlowered
         ),
-        (168, 251, 27, 157)
+        (169, 251, 26, 157)
     );
 }
 

@@ -669,6 +669,21 @@ drift(
 )
 drift("V07-IMPORT", ["c05+import", "c06+import", "c07+import", "a09b+import", "a10c+import"], CONF05_Q021)
 drift("V07-IMPORT", ["a15+import"], D01_FILE + "; then " + CONF05_Q021)
+VALUE_EXPRESSIONS = (
+    "card W48-QR-VALUE-STATEMENT-EXPRESSIONS (4ac353298): a task value statement "
+    "now reads a nested expression, so "
+)
+drift(
+    "V06-IMPORT",
+    ["T19+import"],
+    VALUE_EXPRESSIONS + "this negated constant is evaluated and refused at Q020 for "
+    "overflowing i32; still a refusal",
+)
+drift(
+    "V06-IMPORT",
+    ["T20+import"],
+    VALUE_EXPRESSIONS + "`-(-1)` is evaluated to 1 and the program is accepted",
+)
 
 
 def load_observed(directory: Path | None) -> dict[tuple[str, str], dict]:

@@ -200,6 +200,7 @@ fn main() -> unit effects { io, throws<ArithmeticError> } {
 }
 "#;
     let module = compile_extern(source).expect("admitted");
+    #[cfg_attr(not(unix), allow(unused_variables))]
     let c = module.c_source.as_deref().expect("emitted C");
 
     #[cfg(unix)]
@@ -343,6 +344,7 @@ fn main() -> unit effects { io, alloc } {
         module.execution_profile,
         SourceExecutionProfile::StandardBufferV1
     );
+    #[cfg_attr(not(unix), allow(unused_variables))]
     let c = module.c_source.as_deref().expect("emitted C");
     #[cfg(unix)]
     {
@@ -456,6 +458,7 @@ fn main() -> i32 effects {{ {TASK_ENTRY_EFFECTS}, io, throws<ArithmeticError> }}
         Some(&host_target()),
     )
     .expect("task nested expressions");
+    #[cfg_attr(not(unix), allow(unused_variables))]
     let c = module.c_source.as_deref().expect("emitted C");
     #[cfg(unix)]
     {

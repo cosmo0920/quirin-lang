@@ -3885,17 +3885,17 @@
      "current": {
       "diagnostics": [
        {
-        "code": "Q500",
+        "code": "Q020",
         "column": 5,
         "file": "T19.qr",
         "line": 5,
-        "message": "task scalar expressions require an i32 literal or immutable scalar binding"
+        "message": "this `i32` operation on values known at check time raises `ArithmeticError::Overflow`, so it is refused now rather than run"
        }
       ],
       "exit": 1,
       "stdout": ""
      },
-     "drift": null
+     "drift": "card W48-QR-VALUE-STATEMENT-EXPRESSIONS (4ac353298): a task value statement now reads a nested expression, so this negated constant is evaluated and refused at Q020 for overflowing i32; still a refusal"
     },
     {
      "id": "T20+import",
@@ -3916,19 +3916,11 @@
       "first_code": "Q500"
      },
      "current": {
-      "diagnostics": [
-       {
-        "code": "Q500",
-        "column": 5,
-        "file": "T20.qr",
-        "line": 5,
-        "message": "task scalar expressions require an i32 literal or immutable scalar binding"
-       }
-      ],
-      "exit": 1,
-      "stdout": ""
+      "diagnostics": [],
+      "exit": 0,
+      "stdout": "checked 2 function(s); entry `main`; scoped copy tasks (Linux/macOS/Windows threads)"
      },
-     "drift": null
+     "drift": "card W48-QR-VALUE-STATEMENT-EXPRESSIONS (4ac353298): a task value statement now reads a nested expression, so `-(-1)` is evaluated to 1 and the program is accepted"
     },
     {
      "id": "R01+import",

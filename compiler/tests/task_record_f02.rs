@@ -23,6 +23,7 @@
 //! * records with an owned `Buffer` field,
 //! * records with multiple owned `Buffer` fields,
 //! * nested records (flattened to leaves in leaf order),
+//!
 //! plus fail-closed refusals on mutated/malformed record traces.
 
 use qcore_compiler::scalar_types::{PointerWidth, RecordedTarget, ScalarType};

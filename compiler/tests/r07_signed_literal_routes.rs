@@ -1410,9 +1410,20 @@ fn malformed_spellings_are_refused_at_every_integer_site() {
             }
         }
     }
-    // `--1` is no literal, but S1's operand is an expression and reads it as the
-    // negation of `-1`. Every other site takes a literal only.
-    assert_eq!(admitted, ["S1 two_signs"]);
+    // `--1` is no literal, but an operand that is an expression reads it as the
+    // negation of `-1`: S1's, and since card W48-QR-VALUE-STATEMENT-EXPRESSIONS
+    // the value statements of the extern, task, buffer and string
+    // routes. Every other site takes a literal only.
+    assert_eq!(
+        admitted,
+        [
+            "S1 two_signs",
+            "X3 two_signs",
+            "T2 two_signs",
+            "B2 two_signs",
+            "C1 two_signs"
+        ]
+    );
 }
 
 /// The text of one rendering row as the compiler writes it: does its emission

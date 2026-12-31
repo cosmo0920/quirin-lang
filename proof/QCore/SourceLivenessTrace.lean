@@ -214,11 +214,12 @@ def World.drop (w : World) (g : Nat) : World :=
   { w with facts := w.facts ++ [.destroy 0 g], sound := w.sound && w.whole g
            live := w.live.filter fun g' => decide (g' ≠ g) }
 
-/-- One more share of `g` fits: no other Buffer lent, at most two readers, and at
-most the full share together. -/
+/-- One more share of `g` fits: at most two readers of `g`, and at most the full
+share of `g` together. Card **W48-QR-TASK-LEAF-SHARE-BOUNDS**: another Buffer's
+loans do not count (`QCore.TaskLeafShareBounds`). -/
 def World.fits (w : World) (g share : Nat) : Bool :=
-  (w.loans.all fun l => decide (l.1 = g)) && decide (w.loans.length < 2) &&
-    decide ((w.loans.map fun l => l.2.2).sum + share ≤ fullShare)
+  let own := w.loans.filter fun l => decide (l.1 = g)
+  decide (own.length < 2) && decide ((own.map fun l => l.2.2).sum + share ≤ fullShare)
 
 def World.spawn (w : World) : Option (Nat × Nat) → World
   | none =>
@@ -1259,7 +1260,7 @@ def oversubscribed : Program :=
   inScope (reading 2 0 1024
     (.spawnMatch 3 9 1 0 [.loan 0 1] (joining 6 3 .done) .done (joining 5 2 .done)))
 
-/-- Two different Buffers lent at once. -/
+/-- Two different Buffers lent at once: shares are counted per Buffer. -/
 def twoBuffersLent : Program :=
   ⟨[reader], .i32, .alloc 0 (.allocMatch 8 9
     (.scope 1 (reading 2 0 1
@@ -1272,12 +1273,12 @@ def leakedResult : Program := inScope (reading 2 0 1 (.join (.hold 5) 2 .done))
 
 /-- **The plain converse is false.** Each program is refused although every
 path passes the event checker. The events carry no share and no Result, so no
-event checker over them could refuse these four and take their neighbours. -/
+event checker over them could refuse these three and take their neighbours. -/
 theorem acceptance_is_stricter :
-    ∀ p ∈ [thirdReader, oversubscribed, twoBuffersLent, leakedResult],
+    ∀ p ∈ [thirdReader, oversubscribed, leakedResult],
       ∃ l, lower p = some l ∧ l.accepted = false ∧
         ∀ w ∈ l.paths, decideFacts w.facts = .admitted := by
-  have run : ∀ p ∈ [thirdReader, oversubscribed, twoBuffersLent, leakedResult],
+  have run : ∀ p ∈ [thirdReader, oversubscribed, leakedResult],
       (match lower p with
         | none => false
         | some l => !l.accepted && l.paths.all fun w => decide (decideFacts w.facts = .admitted))
@@ -1289,6 +1290,12 @@ theorem acceptance_is_stricter :
   · rename_i l lowered
     simp only [Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true, decide_eq_true_eq] at h
     exact ⟨l, lowered, h.1, h.2⟩
+
+/-- Card **W48-QR-TASK-LEAF-SHARE-BOUNDS**: a loan of one Buffer takes nothing
+from the share of another, so two Buffers lent at once are accepted. -/
+theorem two_buffers_lent_accepted :
+    ∃ l, lower twoBuffersLent = some l ∧ l.accepted = true :=
+  ⟨_, rfl, by decide⟩
 
 /-- The same shapes with one rule kept, so the theorems above are about
 something: an accepted program with paths that lend, read and destroy. -/
@@ -1613,9 +1620,10 @@ def World.drop (w : World) (g : Nat) : World :=
            sound := w.sound && w.rootWhole g
            custody := w.custody.filter fun e => decide (e.1 ≠ g) }
 
+/-- One more share of `g` fits, decided per Buffer as in the first model. -/
 def World.fits (w : World) (g share : Nat) : Bool :=
-  (w.loans.all fun l => decide (l.1 = g)) && decide (w.loans.length < 2) &&
-    decide ((w.loans.map fun l => l.2.2).sum + share ≤ fullShare)
+  let own := w.loans.filter fun l => decide (l.1 = g)
+  decide (own.length < 2) && decide ((own.map fun l => l.2.2).sum + share ≤ fullShare)
 
 def World.spawnStart (w : World) : World :=
   { w with facts := w.facts ++ [.spawn w.kids]
