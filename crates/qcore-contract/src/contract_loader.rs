@@ -7485,6 +7485,14 @@ pub fn declaration_hypotheses(
     use qcore_schemas::contract::PlatformScope;
     let mut graphs = BTreeMap::<String, (PlatformScope, qcore_schemas::hypothesis::Graph)>::new();
     let mut platform_scopes = BTreeMap::<String, Vec<PlatformScope>>::new();
+    let mut arm_records: BTreeMap<
+        String,
+        (
+            String,
+            DeclaredAbiSignature,
+            Vec<Vec<DeclaredLiteralArgument>>,
+        ),
+    > = BTreeMap::new();
     // Independent graph replay deliberately bypasses the memoized module
     // readings used by hot-path metadata queries.
     for (path, source) in sources {
@@ -7494,9 +7502,41 @@ pub fn declaration_hypotheses(
                 .loaded
                 .map_err(|e| format!("{}: {e}", declaration.context))?;
             let scope = declaration.scope;
-            if let Some((existing_scope, _)) = graphs.get(&declaration.name) {
+            if let Some((existing_scope, existing_graph)) = graphs.get_mut(&declaration.name) {
                 if scope.is_unrestricted() {
                     if existing_scope.is_unrestricted() {
+                        if !loaded.literal_arguments.is_empty()
+                            && loaded
+                                .hypotheses
+                                .atoms
+                                .keys()
+                                .all(|id| id.starts_with("legacy_"))
+                            && loaded.hypotheses.refinements.is_empty()
+                            && loaded.hypotheses.requirements.is_empty()
+                            && let Some((prev_module, prev_abi, prev_arms)) =
+                                arm_records.get_mut(&declaration.name)
+                            && prev_module == path
+                            && *prev_abi == loaded.abi
+                            && prev_arms.iter().all(|other| {
+                                literal_premises_disjoint(other, &loaded.literal_arguments)
+                            })
+                        {
+                            prev_arms.push(loaded.literal_arguments.clone());
+                            for premise in loaded.hypotheses.premises.values() {
+                                if !existing_graph
+                                    .premises
+                                    .values()
+                                    .any(|p| p.erasure == premise.erasure)
+                                {
+                                    crate::hypothesis::append_legacy(
+                                        existing_graph,
+                                        premise.erasure.clone(),
+                                    )?;
+                                }
+                            }
+                            crate::hypothesis::validate(existing_graph)?;
+                            continue;
+                        }
                         return Err("hypothesis: duplicate declaration".into());
                     }
                     let (prev_scope, _) = graphs.remove(&declaration.name).unwrap();
@@ -7504,6 +7544,16 @@ pub fn declaration_hypotheses(
                         .entry(declaration.name.clone())
                         .or_default()
                         .push(prev_scope);
+                    if !loaded.literal_arguments.is_empty() {
+                        arm_records.insert(
+                            declaration.name.clone(),
+                            (
+                                path.clone(),
+                                loaded.abi.clone(),
+                                vec![loaded.literal_arguments.clone()],
+                            ),
+                        );
+                    }
                     graphs.insert(declaration.name, (scope, loaded.hypotheses));
                 } else {
                     let overlaps_override = platform_scopes
@@ -7515,11 +7565,21 @@ pub fn declaration_hypotheses(
                         return Err("hypothesis: duplicate declaration".into());
                     }
                     platform_scopes
-                        .entry(declaration.name)
+                        .entry(declaration.name.clone())
                         .or_default()
                         .push(scope);
                 }
             } else {
+                if scope.is_unrestricted() && !loaded.literal_arguments.is_empty() {
+                    arm_records.insert(
+                        declaration.name.clone(),
+                        (
+                            path.clone(),
+                            loaded.abi.clone(),
+                            vec![loaded.literal_arguments.clone()],
+                        ),
+                    );
+                }
                 graphs.insert(declaration.name, (scope, loaded.hypotheses));
             }
         }

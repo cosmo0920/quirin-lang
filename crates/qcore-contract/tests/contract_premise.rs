@@ -291,6 +291,12 @@ contract {
         declared_premises(&loaded).expect("declared_premises accepts disjoint arms")["onig_region_free"],
         expected
     );
+    let graphs = qcore_contract::contract_loader::declaration_hypotheses(&provider_sources)
+        .expect("declaration_hypotheses accepts disjoint arms");
+    assert_eq!(graphs["onig_region_free"].premises.len(), 2);
+    let replayed = qcore_contract::hypothesis::replay(&provider_sources)
+        .expect("hypothesis::replay accepts disjoint arms");
+    assert_eq!(replayed["onig_region_free"].premises.len(), 2);
 
     // Overlapping literal-argument arms still reject fail-closed.
     let overlapping = region_qv.replace(
@@ -302,6 +308,7 @@ contract {
         overlapping,
     )]);
     assert!(declaration_premises(&overlap_sources).is_err());
+    assert!(qcore_contract::contract_loader::declaration_hypotheses(&overlap_sources).is_err());
 
     // Disjoint arms split across two files of the same provider still reject fail-closed.
     let arm_one = "module contract;
