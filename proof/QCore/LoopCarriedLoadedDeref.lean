@@ -489,4 +489,89 @@ theorem widened_never_clears_null_on_path (a : State) (hw : a.widened = true) :
     (refineGuardEdge a true).nullOnPath = a.nullOnPath := by
   simp [refineGuardEdge, hw]
 
+/-! ### When a member guard survives the code between two tests
+
+A member `base->field` is one cell of memory. A store changes it whenever its
+address is that cell, whatever name spells the address, so the body is quiet
+only when it holds no store and no call that could perform one
+(`crates/qcore-c-gateway/src/value_guard_frame.rs`). -/
+
+/-- One step of a body. `store` goes through any pointer; `call` carries whether
+its callee is contracted with no definition in the unit and whether every actual
+is a scalar or a pointer to `const`. -/
+inductive Step
+  | frameWrite
+  | store (address value : Nat)
+  | call (contracted readOnlyActuals : Bool) (effect : Option (Nat × Nat))
+  | unknown (effect : Option (Nat × Nat))
+  deriving DecidableEq, Repr
+
+/-- `value_guard_frame::quiet`, on one step. -/
+def Step.quiet : Step → Bool
+  | .frameWrite => true
+  | .store _ _ => false
+  | .call contracted readOnlyActuals _ => contracted && readOnlyActuals
+  | .unknown _ => false
+
+/-- The contract premise: a contracted callee handed nothing writable writes
+no memory the body can test. -/
+def Step.contractHolds : Step → Prop
+  | .call true true effect => effect = none
+  | _ => True
+
+def write (memory : Nat → Nat) : Option (Nat × Nat) → Nat → Nat
+  | none => memory
+  | some (address, value) => fun cell => if cell = address then value else memory cell
+
+def Step.run (memory : Nat → Nat) : Step → Nat → Nat
+  | .frameWrite => memory
+  | .store address value => write memory (some (address, value))
+  | .call _ _ effect => write memory effect
+  | .unknown effect => write memory effect
+
+def runBody (memory : Nat → Nat) (body : List Step) : Nat → Nat :=
+  body.foldl Step.run memory
+
+/-- A quiet body leaves the tested member as it was, so its second test answers
+as its first. -/
+theorem quiet_body_keeps_member (body : List Step) :
+    ∀ (memory : Nat → Nat) (member : Nat),
+      (∀ step ∈ body, step.contractHolds) → body.all Step.quiet = true →
+      runBody memory body member = memory member := by
+  induction body with
+  | nil => intros; rfl
+  | cons step rest ih =>
+    intro memory member contracts allQuiet
+    simp only [List.all_cons, Bool.and_eq_true] at allQuiet
+    have here : step.run memory = memory := by
+      have premise := contracts step List.mem_cons_self
+      cases step with
+      | frameWrite => rfl
+      | store address value => simp [Step.quiet] at allQuiet
+      | unknown effect => simp [Step.quiet] at allQuiet
+      | call contracted readOnlyActuals effect =>
+        cases contracted <;> cases readOnlyActuals <;> simp [Step.quiet] at allQuiet
+        simp only [Step.contractHolds] at premise
+        subst premise
+        rfl
+    show runBody (step.run memory) rest member = memory member
+    rw [here]
+    exact ih memory member (fun s m => contracts s (List.mem_cons_of_mem _ m)) allQuiet.2
+
+/-- Why the spelling decides nothing: a store through any pointer holding the
+member's address makes the second test answer otherwise. -/
+theorem aliased_store_changes_member (memory : Nat → Nat) (member value : Nat)
+    (changed : value ≠ memory member) :
+    runBody memory [.store member value] member ≠ memory member ∧
+      [Step.store member value].all Step.quiet = false := by
+  constructor
+  · simpa [runBody, Step.run, write] using changed
+  · rfl
+
+/-- A call is quiet only when contracted and handed nothing writable. -/
+theorem call_quiet_iff (contracted readOnlyActuals : Bool) (effect : Option (Nat × Nat)) :
+    (Step.call contracted readOnlyActuals effect).quiet = true ↔
+      contracted = true ∧ readOnlyActuals = true := by
+  simp [Step.quiet]
+
 end QCore.LoopCarriedLoadedDeref

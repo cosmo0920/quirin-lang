@@ -406,6 +406,115 @@ fn pack_header_negative_controls_fail_closed() {
     );
 }
 
+/// A member tested twice may change between the tests under a spelling that
+/// does not name it. Each write below makes the second test independent of the
+/// first, so the dereference is refused.
+#[test]
+fn a_member_written_under_any_spelling_is_no_guard() {
+    if !clang_available() {
+        return;
+    }
+    let body = |declarations: &str, between: &str| {
+        format!(
+            "{declarations} int pack_header(struct cmt_map *map, struct cmt_map *other) {{
+                struct cmt_summary *summary = 0;
+                int n = 0;
+                if (map->type == 2) {{
+                    summary = (struct cmt_summary *) map->parent;
+                }}
+                {between}
+                if (map->type == 2) {{
+                    n = summary->quantiles_count;
+                }}
+                return n;
+            }}"
+        )
+    };
+    let writer = "static void set(struct cmt_map *m) { m->type = 2; }";
+    for (declarations, between, status) in [
+        ("", "", "Safe"),
+        ("", "n = 3; n++;", "Safe"),
+        ("", "use_val(1.0);", "Safe"),
+        ("", "map->type = 2;", "Unknown"),
+        ("", "other->type = 2;", "Unknown"),
+        ("", "(map)->type = 2;", "Unknown"),
+        ("", "(map->type) = 2;", "Unknown"),
+        ("", "map[0].type = 2;", "Unknown"),
+        ("", "(*map).type = 2;", "Unknown"),
+        ("", "other->type++;", "Unknown"),
+        ("", "other->type |= 2;", "Unknown"),
+        ("", "*(int *) other = 2;", "Unknown"),
+        ("", "*other = *map;", "Unknown"),
+        (
+            "",
+            "{ struct cmt_map *again = map; again->type = 2; }",
+            "Unknown",
+        ),
+        (writer, "set(other);", "Unknown"),
+        (writer, "set(map);", "Unknown"),
+        (
+            "struct cmt_map *shared; static void reset(void) { shared->type = 2; }",
+            "reset();",
+            "Unknown",
+        ),
+    ] {
+        let source = body(declarations, between);
+        assert_eq!(outcome(&source).0, status, "{between}\n{source}");
+    }
+}
+
+/// The same facts prune an edge, so a stale one would hide a double release
+/// or a leak. A plain variable's guard keeps doing so.
+#[test]
+fn a_stale_guard_hides_no_release() {
+    if !clang_available() {
+        return;
+    }
+    let twice = |guard: &str, between: &str| {
+        format!(
+            "int pack_header(struct cmt_map *map, struct cmt_map *other, int kind) {{
+                void *p = k_alloc(4);
+                if (!p) return 0;
+                if ({guard} == 2) {{
+                    k_free(p);
+                    {between}
+                    if ({guard} != 2) {{
+                        k_free(p);
+                    }}
+                    return 0;
+                }}
+                k_free(p);
+                return 0;
+            }}"
+        )
+    };
+    for (guard, between, safe) in [
+        ("kind", "", true),
+        ("kind", "kind = 3;", false),
+        ("kind", "kind++;", false),
+        ("map->type", "other->type = 3;", false),
+        ("map->type", "(map)->type = 3;", false),
+        ("map->type", "map[0].type = 3;", false),
+    ] {
+        let source = twice(guard, between);
+        assert_eq!(outcome(&source).0 == "Safe", safe, "{source}");
+    }
+    let leak = "int pack_header(struct cmt_map *map, struct cmt_map *other) {
+        void *p = k_alloc(4);
+        if (!p) return 0;
+        if (map->type == 2) {
+            other->type = 3;
+            if (map->type == 2) {
+                k_free(p);
+            }
+            return 0;
+        }
+        k_free(p);
+        return 0;
+    }";
+    assert_ne!(outcome(leak).0, "Safe");
+}
+
 /// Every case above, replayed and pinned by
 /// `locks/loop_carried_loaded_dereference.verdicts.lock`. The inline assertions stay as written.
 #[test]
@@ -432,6 +541,14 @@ fn verdict_lock_matches() {
             (
                 "pack_header_negative_controls_fail_closed",
                 pack_header_negative_controls_fail_closed as fn(),
+            ),
+            (
+                "a_member_written_under_any_spelling_is_no_guard",
+                a_member_written_under_any_spelling_is_no_guard as fn(),
+            ),
+            (
+                "a_stale_guard_hides_no_release",
+                a_stale_guard_hides_no_release as fn(),
             ),
         ],
     );

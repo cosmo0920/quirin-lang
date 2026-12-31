@@ -1240,7 +1240,7 @@ impl Parser<'_> {
 /// followed by a parenthesized group followed by `{`, anywhere in the unit.
 /// A superset of the derivation's candidates, so a component it forms is
 /// contained in one this graph forms.
-fn unit_definitions(tokens: &[Token]) -> BTreeSet<String> {
+pub(super) fn unit_definitions(tokens: &[Token]) -> BTreeSet<String> {
     let mut names = BTreeSet::new();
     for index in 0..tokens.len().saturating_sub(1) {
         if tokens[index + 1].text != "(" || !is_identifier(&tokens[index].text) {

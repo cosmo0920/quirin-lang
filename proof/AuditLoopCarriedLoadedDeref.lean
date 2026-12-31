@@ -34,3 +34,8 @@ integration tests in
 #print axioms QCore.LoopCarriedLoadedDeref.write_both_breaks_invariant_and_refuses
 #print axioms QCore.LoopCarriedLoadedDeref.refused_after_write_stays_refused
 #print axioms QCore.LoopCarriedLoadedDeref.widened_never_clears_null_on_path
+
+-- A member guard across the code between two tests.
+#print axioms QCore.LoopCarriedLoadedDeref.quiet_body_keeps_member
+#print axioms QCore.LoopCarriedLoadedDeref.aliased_store_changes_member
+#print axioms QCore.LoopCarriedLoadedDeref.call_quiet_iff
