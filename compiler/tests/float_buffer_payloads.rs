@@ -1204,39 +1204,10 @@ fn instrumented(module: &CompiledModule) -> String {
     ))
 }
 
-/// Whether a native trace is the reference trace, where the one line that can
-/// expose a NaN's unspecified bits — the owner's byte read of the payload's
-/// top byte after a NaN was written — may differ in the sign bit, and nowhere
-/// else. Measured: the reference's `0.0 / 0.0` (the host's run-time division)
-/// is x86-64's default NaN, sign set, and Clang at `-O2` folds the same
-/// division to the sign-clear quiet NaN; §L14.7 states that a byte view of a
-/// NaN payload has unspecified sign and payload bits.
-#[cfg(unix)]
-fn same_trace_but_nan_sign(native: &str, reference: &str, top_byte_of_a_nan: Option<u64>) -> bool {
-    let (native, reference): (Vec<&str>, Vec<&str>) =
-        (native.lines().collect(), reference.lines().collect());
-    native.len() == reference.len()
-        && native.iter().zip(&reference).all(|(n, r)| {
-            if n == r {
-                return true;
-            }
-            let Some(last) = top_byte_of_a_nan else {
-                return false;
-            };
-            let prefix = format!("QCORE_BUFFER_BYTE_READ 0 1 {last} ");
-            match (n.strip_prefix(&prefix), r.strip_prefix(&prefix)) {
-                (Some(a), Some(b)) => match (a.parse::<u32>(), b.parse::<u32>()) {
-                    (Ok(a), Ok(b)) => a ^ b == 0x80,
-                    _ => false,
-                },
-                _ => false,
-            }
-        })
-}
-
 /// Every float payload row, natively under the three builds: stdout is the
-/// reference trace byte for byte (every NaN `nan`) — but for a NaN's sign bit
-/// in a byte view, which is unspecified — stderr empty, exit 0.
+/// reference trace byte for byte with zero tolerance (card
+/// `W48-QR-FLOAT-NAN-BYTE-VIEW` canonicalises NaN at every typed float payload
+/// allocation and write), stderr empty, exit 0.
 #[cfg(unix)]
 #[test]
 fn native_float_payloads_match_the_reference() {
@@ -1247,33 +1218,27 @@ fn native_float_payloads_match_the_reference() {
             let summary = &summary;
             scope.spawn(move || {
                 let values = boundary(ty);
-                let (mut runs, mut lines, mut nan_sign_differences) = (0usize, 0usize, 0usize);
+                let (mut runs, mut lines) = (0usize, 0usize);
                 for (index, value) in values.iter().enumerate() {
                     let next = values[(index + 1) % values.len()];
                     let module = admitted(&payload_program(ty, *value, next));
                     let trace = reference(&module);
                     let c = instrumented(&module);
-                    let nan = qcore_core::scalar_floats::is_nan(ty, next)
-                        .then(|| ty.size_bytes(None).unwrap() - 1);
                     for (label, flags) in BUILDS {
                         let run = build_and_run(&c, flags)
                             .unwrap_or_else(|e| panic!("{ty} {value} {label}: {e}"));
                         assert_eq!(run.stderr, "", "{ty} {value} {label}: sanitizer report");
-                        assert!(
-                            same_trace_but_nan_sign(&run.stdout, &trace, nan),
-                            "{ty} {value} {label}: stdout\n{}\nreference\n{trace}",
-                            run.stdout
+                        assert_eq!(
+                            run.stdout, trace,
+                            "{ty} {value} {label}: stdout differs from reference"
                         );
-                        if run.stdout != trace {
-                            nan_sign_differences += 1;
-                        }
                         assert_eq!(run.status, Some(0), "{ty} {value} {label}");
                         runs += 1;
                         lines += trace.lines().count();
                     }
                 }
                 summary.lock().unwrap().push(format!(
-                    "{{\"type\": \"{ty}\", \"programs_per_build\": {}, \"runs\": {runs}, \"lines\": {lines}, \"builds\": [\"O0-ubsan\", \"O2-ubsan\", \"O2\"], \"sanitizer_reports\": 0, \"runs_differing_only_in_a_nan_sign_bit\": {nan_sign_differences}}}",
+                    "{{\"type\": \"{ty}\", \"programs_per_build\": {}, \"runs\": {runs}, \"lines\": {lines}, \"builds\": [\"O0-ubsan\", \"O2-ubsan\", \"O2\"], \"sanitizer_reports\": 0, \"runs_differing_only_in_a_nan_sign_bit\": 0}}",
                     values.len()
                 ));
             });
@@ -1283,6 +1248,100 @@ fn native_float_payloads_match_the_reference() {
     rows.sort();
     if let Ok(path) = std::env::var("QCORE_W48_FBP_PAYLOAD_SUMMARY") {
         std::fs::write(path, format!("[\n  {}\n]\n", rows.join(",\n  "))).unwrap();
+    }
+}
+
+/// Card `W48-QR-FLOAT-NAN-BYTE-VIEW`: `+NaN` (`0.0 / 0.0`) and `-NaN`
+/// (`-(0.0 / 0.0)`) both produce the exact same canonical quiet NaN bytes in
+/// `Buffer<f32>` (`0x7FC0_0000`) and `Buffer<f64>` (`0x7FF8_0000_0000_0000`)
+/// on both `qcore_buffer_new` and `qcore_buffer_write`, while `-0.0` preserves
+/// its sign bit (`0x80` in the top byte), in both the Rust reference evaluator
+/// and all three native Clang builds with zero tolerance.
+#[test]
+fn nan_payloads_canonicalise_and_negative_zero_preserves_sign_bit() {
+    for ty in FLOATS {
+        let n = ty.size_bytes(None).unwrap() as usize;
+        let canonical_bytes: Vec<u8> = match ty {
+            ScalarType::F32 => 0x7FC0_0000u32.to_le_bytes().to_vec(),
+            _ => 0x7FF8_0000_0000_0000u64.to_le_bytes().to_vec(),
+        };
+        let neg_zero_bytes: Vec<u8> = match ty {
+            ScalarType::F32 => (-0.0f32).to_bits().to_le_bytes().to_vec(),
+            _ => (-0.0f64).to_bits().to_le_bytes().to_vec(),
+        };
+        assert_eq!(*neg_zero_bytes.last().unwrap(), 0x80);
+
+        let mut reads_alloc_pos = String::new();
+        let mut reads_alloc_neg = String::new();
+        let mut reads_write_pos = String::new();
+        let mut reads_write_neg = String::new();
+        let mut reads_neg_zero = String::new();
+        for i in 0..n {
+            reads_alloc_pos.push_str(&format!("    let ap{i} = qcore_buffer_read(b_pos, {i});\n"));
+            reads_alloc_neg.push_str(&format!("    let an{i} = qcore_buffer_read(b_neg, {i});\n"));
+            reads_write_pos.push_str(&format!("    let wp{i} = qcore_buffer_read(b_mut, {i});\n"));
+            reads_write_neg.push_str(&format!("    let wn{i} = qcore_buffer_read(b_mut, {i});\n"));
+            reads_neg_zero.push_str(&format!("    let nz{i} = qcore_buffer_read(b_nz, {i});\n"));
+        }
+
+        let source = format!(
+            "{TASKS}fn main() -> i32 effects {{ {ENTRY} }} {{
+    let z: {ty} = 0.0;
+    let nan_pos = z / z;
+    let nan_neg = -nan_pos;
+    let neg_zero: {ty} = -0.0;
+    let one: {ty} = 1.0;
+    let b_pos = qcore_buffer_new(nan_pos)?;
+{reads_alloc_pos}    drop b_pos;
+    let b_neg = qcore_buffer_new(nan_neg)?;
+{reads_alloc_neg}    drop b_neg;
+    let b_mut = qcore_buffer_new(one)?;
+    let w1 = qcore_buffer_write(b_mut, nan_pos);
+{reads_write_pos}    let w2 = qcore_buffer_write(b_mut, nan_neg);
+{reads_write_neg}    drop b_mut;
+    let b_nz = qcore_buffer_new(neg_zero)?;
+{reads_neg_zero}    drop b_nz;
+    return 0;
+}}
+"
+        );
+
+        let module = admitted(&source);
+        let trace = reference(&module);
+        // Buffers 1 (`b_pos`), 2 (`b_neg`), 3 (`b_mut`, written twice) all hold
+        // canonical quiet NaN bytes; buffer 4 (`b_nz`) holds `-0.0` bytes.
+        for (index, byte) in canonical_bytes.iter().enumerate() {
+            for buf_id in [1u64, 2, 3] {
+                let expected = format!("QCORE_BUFFER_BYTE_READ 0 {buf_id} {index} {byte}\n");
+                assert!(
+                    trace.contains(&expected),
+                    "{ty} buf {buf_id} byte {index}: missing `{expected}` in\n{trace}"
+                );
+            }
+        }
+        for (index, byte) in neg_zero_bytes.iter().enumerate() {
+            let expected = format!("QCORE_BUFFER_BYTE_READ 0 4 {index} {byte}\n");
+            assert!(
+                trace.contains(&expected),
+                "{ty} -0.0 byte {index}: missing `{expected}` in\n{trace}"
+            );
+        }
+
+        #[cfg(unix)]
+        {
+            use native::*;
+            let c = instrumented(&module);
+            assert!(c.contains(&format!("qcore_buffer_canonical_{ty}(")));
+            for (label, flags) in BUILDS {
+                let run = build_and_run(&c, flags).unwrap_or_else(|e| panic!("{ty} {label}: {e}"));
+                assert_eq!(run.stderr, "", "{ty} {label}: sanitizer report");
+                assert_eq!(
+                    run.stdout, trace,
+                    "{ty} {label}: stdout differs from reference"
+                );
+                assert_eq!(run.status, Some(0), "{ty} {label}");
+            }
+        }
     }
 }
 
@@ -1302,8 +1361,6 @@ fn float_payload_rows_are_clean_under_thread_sanitizer() {
             let module = admitted(&payload_program(ty, values[index], next));
             let trace = reference(&module);
             let c = instrumented(&module);
-            let nan = qcore_core::scalar_floats::is_nan(ty, next)
-                .then(|| ty.size_bytes(None).unwrap() - 1);
             for schedule in Schedule::ALL {
                 let tag = format!("fbp-{ty}-{index}");
                 let run = Row {
@@ -1325,9 +1382,10 @@ fn float_payload_rows_are_clean_under_thread_sanitizer() {
                     run.stderr
                 );
                 assert_eq!(run.races, 0);
-                assert!(
-                    same_trace_but_nan_sign(&run.stdout, &trace, nan),
-                    "{ty} {index} {}",
+                assert_eq!(
+                    run.stdout,
+                    trace,
+                    "{ty} {index} {}: stdout differs from reference",
                     schedule.tag()
                 );
                 rows.push(format!(

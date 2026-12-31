@@ -1343,6 +1343,12 @@ fn emit(
                     // The typed payload's unsigned event bits are copied with
                     // `memcpy` (card `W48-QR-SCALAR-TYPES-R6`).
                     "#include <stdbool.h>\n#include <stddef.h>\n#include <string.h>\n"
+                } else if payloads.iter().any(|payload| payload.is_float()) {
+                    // Card `W48-QR-FLOATING-POINT`: `<float.h>` for the
+                    // environment assertions, `memcpy` for a float's bits.
+                    // Card `W48-QR-FLOAT-NAN-BYTE-VIEW`: `<math.h>` for `isnan`
+                    // when canonicalising NaN at typed float payload writes.
+                    "#include <stdbool.h>\n#include <stddef.h>\n#include <string.h>\n#include <float.h>\n#include <math.h>\n"
                 } else {
                     // Card `W48-QR-FLOATING-POINT`: `<float.h>` for the
                     // environment assertions, `memcpy` for a float's bits.
@@ -1734,31 +1740,56 @@ fn typed_payload_runtime(runtime: &str, payloads: &BTreeSet<st::ScalarType>) -> 
         // Card `W48-QR-FLOAT-BUFFER-PAYLOADS`: a float payload's event carries
         // its bit pattern, copied with `memcpy` — never a conversion to an
         // integer, which is undefined for a NaN or an out-of-range value.
-        let bits = if payload.is_float() {
-            let (unsigned, widen) = if *payload == st::ScalarType::F32 {
-                ("uint32_t", "(int64_t)q_bits")
+        // Card `W48-QR-FLOAT-NAN-BYTE-VIEW`: canonicalise every NaN at typed
+        // float payload allocation and write to the single canonical quiet NaN
+        // bit pattern (`0x7FC00000` for `f32`, `0x7FF8000000000000` for `f64`),
+        // leaving every non-NaN value (including `-0.0`, `+0.0`, `±inf`,
+        // subnormals) bit-for-bit untouched.
+        let (bits, canonicalize_stmt) = if payload.is_float() {
+            let (unsigned, widen, nan_const) = if *payload == st::ScalarType::F32 {
+                ("uint32_t", "(int64_t)q_bits", "UINT32_C(0x7FC00000)")
             } else {
-                ("uint64_t", "qcore_buffer_bits(q_bits)")
+                (
+                    "uint64_t",
+                    "qcore_buffer_bits(q_bits)",
+                    "UINT64_C(0x7FF8000000000000)",
+                )
             };
             write!(
                 text,
-                "static int64_t qcore_buffer_bits_{name}({c} value) {{\n    \
+                "static {c} qcore_buffer_canonical_{name}({c} value) {{\n    \
+                 if (isnan(value)) {{\n        \
+                 {unsigned} q_nan = {nan_const};\n        \
+                 {c} q_out;\n        \
+                 memcpy(&q_out, &q_nan, sizeof q_out);\n        \
+                 return q_out;\n    \
+                 }}\n    \
+                 return value;\n\
+                 }}\n\
+                 static int64_t qcore_buffer_bits_{name}({c} value) {{\n    \
                  {unsigned} q_bits;\n    \
                  memcpy(&q_bits, &value, sizeof q_bits);\n    \
                  return {widen};\n}}\n"
             )
             .unwrap();
-            format!("qcore_buffer_bits_{name}(payload)")
+            (
+                format!("qcore_buffer_bits_{name}(payload)"),
+                format!("    payload = qcore_buffer_canonical_{name}(payload);\n"),
+            )
         } else if payload.is_integer() && !payload.is_signed() {
-            "qcore_buffer_bits((uint64_t)payload)".to_owned()
+            (
+                "qcore_buffer_bits((uint64_t)payload)".to_owned(),
+                String::new(),
+            )
         } else {
-            "(int64_t)payload".to_owned()
+            ("(int64_t)payload".to_owned(), String::new())
         };
         write!(
             text,
             "static struct qcore_buffer *qcore_buffer_new_{name}({c} payload, struct qcore_task_context *context) {{\n    \
              struct qcore_buffer *buffer = qcore_buffer_acquire(context);\n    \
-             if (buffer == NULL) return NULL;\n    \
+             if (buffer == NULL) return NULL;\n\
+             {canonicalize_stmt}    \
              {field} = payload;\n    \
              qcore_buffer_typed_event(context, 0, buffer->generation, {bits}, \"={label}\");\n    \
              return buffer;\n}}\n\
@@ -1768,7 +1799,8 @@ fn typed_payload_runtime(runtime: &str, payloads: &BTreeSet<st::ScalarType>) -> 
              qcore_buffer_typed_event(context, 2, buffer->generation, {bits}, \"={label}\");\n    \
              return payload;\n}}\n\
              static void qcore_buffer_write_{name}(struct qcore_buffer *buffer, {c} payload, struct qcore_task_context *context) {{\n    \
-             if (buffer == NULL) abort();\n    \
+             if (buffer == NULL) abort();\n\
+             {canonicalize_stmt}    \
              {field} = payload;\n    \
              qcore_buffer_typed_event(context, 4, buffer->generation, {bits}, \"={label}\");\n}}\n\
              static int32_t qcore_buffer_byte_read_{name}(const struct qcore_buffer *buffer, uint64_t index, struct qcore_task_context *context) {{\n    \

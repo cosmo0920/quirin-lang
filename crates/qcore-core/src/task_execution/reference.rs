@@ -751,6 +751,10 @@ impl Runtime<'_> {
                             if cell.0 != written_ty {
                                 return Err("reference buffer write of another payload type".into());
                             }
+                            // Card `W48-QR-FLOAT-NAN-BYTE-VIEW`: canonicalise
+                            // NaN at every typed float payload write so byte
+                            // views are deterministic across reference and C11.
+                            let written = crate::scalar_floats::canonical(written_ty, written);
                             cell.1 = written;
                             self.buffer_event(
                                 task,
@@ -1208,6 +1212,10 @@ impl Runtime<'_> {
                             self.ledger
                                 .acquire(task, resource)
                                 .map_err(|e| format!("{e:?}"))?;
+                            // Card `W48-QR-FLOAT-NAN-BYTE-VIEW`: canonicalise
+                            // NaN at typed float payload allocation so byte
+                            // views are deterministic across reference and C11.
+                            let initial = crate::scalar_floats::canonical(initial_ty, initial);
                             self.buffers.insert(resource, (initial_ty, initial));
                             slots.insert(
                                 *value_slot,
