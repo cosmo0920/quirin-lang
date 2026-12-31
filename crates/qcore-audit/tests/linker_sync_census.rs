@@ -362,18 +362,17 @@ impl SyncFixture {
         let database = root.join("compile_commands.json");
         let caller_file = checkout.join("src/caller.c");
         let worker_file = checkout.join("extra/worker.c");
-        let driver_str = driver.to_string_lossy();
         fs::write(
             &database,
             serde_json::to_string_pretty(&json!([
                 {
                     "directory": checkout.to_string_lossy(),
-                    "command": format!("{driver_str} -std=c11 -c {}", caller_file.display()),
+                    "arguments": [driver, "-std=c11", "-c", caller_file],
                     "file": caller_file.to_string_lossy()
                 },
                 {
                     "directory": checkout.to_string_lossy(),
-                    "command": format!("{driver_str} -std=c11 -c {}", worker_file.display()),
+                    "arguments": [driver, "-std=c11", "-c", worker_file],
                     "file": worker_file.to_string_lossy()
                 }
             ]))
@@ -656,7 +655,8 @@ fn isolated_worker_fails_closed_when_sync_facts_missing_or_mismatched() {
             unit_label: "unit.c".to_owned(),
             file: unit.clone(),
             directory: root.clone(),
-            command: format!("{} -std=c11 -c {}", driver.display(), unit.display()),
+            // Quoted: an installed driver's path may hold a space.
+            command: format!("'{}' -std=c11 -c '{}'", driver.display(), unit.display()),
             task_digest: qcore_audit::linker_parity::gate_digest(&parity),
             contracts_file: None,
             plugin_links_file: None,
