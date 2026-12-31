@@ -352,16 +352,24 @@ fn classify(
 /// type spelling)` per reference.
 type References<'a> = BTreeMap<String, Vec<(usize, Option<&'a str>, &'a str)>>;
 
-/// Rule 54's reading for one function. `thread_locals` holds the unit's
-/// file-scope thread-local declaration ids ([`declares_thread_local`]).
-/// Empty unless the function reads a thread-local object and every condition
-/// of the module documentation holds.
-pub(crate) fn admitted(function: &Value, thread_locals: &BTreeSet<String>) -> ThreadLocalReads {
+/// Rule 54's reading for one function (cards **THREAD-LOCAL-CUSTODY-FREE-READ**
+/// and **STATIC-POINTER-OBJECT-READ**). `thread_locals` holds the unit's
+/// file-scope thread-local declaration ids ([`declares_thread_local`]), and
+/// `static_objects` holds the unit's file-scope static-duration declaration
+/// ids. Empty unless the function copies a thread-local or static-duration
+/// pointer object into an automatic local and every condition of the module
+/// documentation holds for that object and its copies.
+pub(crate) fn admitted(
+    function: &Value,
+    thread_locals: &BTreeSet<String>,
+    static_objects: &BTreeSet<String>,
+) -> ThreadLocalReads {
     let mut visits = Vec::new();
     visit(function, &mut Vec::new(), &mut visits);
     // Declarations of the function, by name: whether each is automatic,
-    // thread-local, or anything else; and the ids of the thread-local ones.
-    let mut local_tls: BTreeSet<&str> = BTreeSet::new();
+    // static, thread-local, or anything else; and the ids of the block-scope
+    // static- or thread-duration ones.
+    let mut local_outlives: BTreeSet<&str> = BTreeSet::new();
     let mut declared: BTreeMap<&str, Vec<Option<Storage>>> = BTreeMap::new();
     for visit in &visits {
         let node = visit.node;
@@ -372,17 +380,19 @@ pub(crate) fn admitted(function: &Value, thread_locals: &BTreeSet<String>) -> Th
             "ParmVarDecl" => declared.entry(name).or_default().push(None),
             "VarDecl" => {
                 let storage = storage_of(node, true);
-                if storage == Some(Storage::ThreadLocal)
+                if storage.is_some_and(Storage::outlives_frame)
                     && let Some(id) = node["id"].as_str()
                 {
-                    local_tls.insert(id);
+                    local_outlives.insert(id);
                 }
                 declared.entry(name).or_default().push(storage);
             }
             _ => {}
         }
     }
-    let is_tls_id = |id: &str| thread_locals.contains(id) || local_tls.contains(id);
+    let is_static_or_tls_id = |id: &str| {
+        thread_locals.contains(id) || static_objects.contains(id) || local_outlives.contains(id)
+    };
     let automatic = |name: &str| {
         declared.get(name).is_some_and(|storages| {
             !storages.is_empty()
@@ -425,55 +435,113 @@ pub(crate) fn admitted(function: &Value, thread_locals: &BTreeSet<String>) -> Th
             id,
         ));
     }
-    // The thread-local objects: every reference to the name is to a
-    // thread-local declaration, and no other declaration spells it.
-    let objects: BTreeSet<String> = references
+    // The candidate static- or thread-duration objects: every reference to the
+    // name is to a static- or thread-duration declaration, and no other
+    // declaration of the function spells it.
+    let candidates: BTreeSet<String> = references
         .iter()
         .filter(|(name, uses)| {
-            uses.iter().all(|(_, _, id)| is_tls_id(id))
+            uses.iter().all(|(_, _, id)| is_static_or_tls_id(id))
                 && declared.get(name.as_str()).is_none_or(|storages| {
                     storages
                         .iter()
-                        .all(|storage| *storage == Some(Storage::ThreadLocal))
+                        .all(|storage| storage.is_some_and(Storage::outlives_frame))
                 })
         })
         .map(|(name, _)| name.clone())
         .collect();
-    if objects.is_empty() {
+    if candidates.is_empty() {
         return ThreadLocalReads::default();
     }
-    let mut decisions: Vec<(Subject, Use)> = Vec::new();
-    let mut copies: BTreeSet<String> = BTreeSet::new();
+    // Classify every candidate object and build undirected copy-flow adjacency
+    // between objects and automatic copies so each connected group is decided
+    // atomically (an unrelated static scalar in the same function does not
+    // withhold a static pointer object, while two objects flowing into the
+    // same local are decided together).
+    let mut obj_admitted: BTreeMap<String, bool> = BTreeMap::new();
+    let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut frontier: Vec<String> = Vec::new();
-    for name in &objects {
+    for name in &candidates {
+        let mut ok = true;
         for (at, qual, _) in &references[name] {
-            if !qual.is_some_and(object_pointer) {
-                decisions.push((Subject::Object, Use::NotObjectPointer));
-                continue;
-            }
             let (used, local) = classify(&visits[*at], &copies_into);
-            decisions.push((Subject::Object, used));
-            frontier.extend(local);
+            let effective = if qual.is_some_and(object_pointer) {
+                used
+            } else {
+                Use::NotObjectPointer
+            };
+            if decide(Subject::Object, effective) != Decision::Admit {
+                ok = false;
+            }
+            if let Some(target) = local
+                && !candidates.contains(&target)
+            {
+                edges.entry(name.clone()).or_default().insert(target.clone());
+                edges.entry(target.clone()).or_default().insert(name.clone());
+                frontier.push(target);
+            }
         }
+        obj_admitted.insert(name.clone(), ok);
     }
+    let mut copy_admitted: BTreeMap<String, bool> = BTreeMap::new();
     while let Some(name) = frontier.pop() {
-        if objects.contains(&name) || !copies.insert(name.clone()) {
+        if candidates.contains(&name) || copy_admitted.contains_key(&name) {
             continue;
         }
+        let mut ok = true;
         for (at, _, _) in references.get(&name).into_iter().flatten() {
             let (used, local) = classify(&visits[*at], &copies_into);
-            decisions.push((Subject::Copy, used));
-            frontier.extend(local);
+            if decide(Subject::Copy, used) != Decision::Admit {
+                ok = false;
+            }
+            if let Some(target) = local
+                && !candidates.contains(&target)
+            {
+                edges.entry(name.clone()).or_default().insert(target.clone());
+                edges.entry(target.clone()).or_default().insert(name.clone());
+                if !copy_admitted.contains_key(&target) {
+                    frontier.push(target);
+                }
+            }
+        }
+        copy_admitted.insert(name, ok);
+    }
+    let mut out = ThreadLocalReads::default();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    for start in edges.keys() {
+        if !seen.insert(start.clone()) {
+            continue;
+        }
+        let mut stack = vec![start.clone()];
+        let mut comp_objects = BTreeSet::new();
+        let mut comp_copies = BTreeSet::new();
+        let mut comp_ok = true;
+        while let Some(node) = stack.pop() {
+            if candidates.contains(&node) {
+                if !obj_admitted.get(&node).copied().unwrap_or(false) {
+                    comp_ok = false;
+                }
+                comp_objects.insert(node.clone());
+            } else {
+                if !copy_admitted.get(&node).copied().unwrap_or(false) {
+                    comp_ok = false;
+                }
+                comp_copies.insert(node.clone());
+            }
+            if let Some(neighbors) = edges.get(&node) {
+                for next in neighbors {
+                    if seen.insert(next.clone()) {
+                        stack.push(next.clone());
+                    }
+                }
+            }
+        }
+        if comp_ok && !comp_objects.is_empty() && !comp_copies.is_empty() {
+            out.objects.extend(comp_objects);
+            out.copies.extend(comp_copies);
         }
     }
-    if decisions
-        .iter()
-        .all(|(subject, used)| decide(*subject, *used) == Decision::Admit)
-    {
-        ThreadLocalReads { objects, copies }
-    } else {
-        ThreadLocalReads::default()
-    }
+    out
 }
 
 #[cfg(test)]

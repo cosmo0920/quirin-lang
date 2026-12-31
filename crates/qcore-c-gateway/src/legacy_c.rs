@@ -5660,14 +5660,20 @@ fn build_function_cfg_unscoped(
         null_tested,
         loaded_returns,
     };
-    // Card THREAD-LOCAL-CUSTODY-FREE-READ (rule 54). Asked only where the
-    // unit spells a thread-local storage class before the body's end, so a
-    // unit with none asks Clang for nothing more.
-    if storage_duration_route::mentions_thread_local(tokens, body_start)
+    // Cards THREAD-LOCAL-CUSTODY-FREE-READ and STATIC-POINTER-OBJECT-READ
+    // (rule 54). Asked only where the CFG contains an `Alias` node, because
+    // rule 54 is consulted solely on `LegacyInstruction::Alias`.
+    if cfg
+        .nodes
+        .iter()
+        .any(|node| matches!(node.instruction, LegacyInstruction::Alias { .. }))
         && let Some(index) = parser.typed_positions_index()
     {
-        cfg.thread_local_reads =
-            crate::thread_local_read::admitted(&index.function, &index.thread_local_declarations);
+        cfg.thread_local_reads = crate::thread_local_read::admitted(
+            &index.function,
+            &index.thread_local_declarations,
+            &index.static_object_declarations,
+        );
     }
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
         let body = tokens[body_start + 1..body_end]

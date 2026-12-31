@@ -149,18 +149,22 @@ fn a_static_object_and_a_formal_destination_keep_the_old_answer() {
     if !clang_available() {
         return;
     }
+    // Card STATIC-POINTER-OBJECT-READ extends rule 54 to static-duration
+    // pointer objects copied into an automatic local (detailed suite in
+    // `tests/static_pointer_object_read.rs`).
     for source in [
-        // Outside the card: a static (not thread-local) object.
         "struct s; static struct s *g_ctx; \
          struct s *subject(void) { struct s *c; c = g_ctx; return c; }",
         "struct s; struct s *g_ctx; struct s *subject(void) { struct s *c; c = g_ctx; return c; }",
-        // A formal destination is not an automatic local.
-        "__thread void *t_ctx; void *subject(void *p) { p = t_ctx; return p; }",
     ] {
         let run = g(source);
-        assert!(refused(&run), "{source}: {run:?}");
-        assert!(run.has("UnknownAlias"), "{source}: {run:?}");
+        assert!(run.safe(), "{source}: {run:?}");
     }
+    // A formal destination is never an automatic local and keeps the refusal.
+    let formal_source = "__thread void *t_ctx; void *subject(void *p) { p = t_ctx; return p; }";
+    let run = g(formal_source);
+    assert!(refused(&run), "{formal_source}: {run:?}");
+    assert!(run.has("UnknownAlias"), "{formal_source}: {run:?}");
 }
 
 #[test]
