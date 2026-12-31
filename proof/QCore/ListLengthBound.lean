@@ -403,4 +403,307 @@ theorem decide_vectors_hold :
     decideVectors.all (fun (g, code) => outcomeCode (decide (shapeOf g)) == code) = true := by
   decide
 
+/-! ## Card W45-FB-LIST-UNLINK-CURRENT-FRAME: unlinking the current node in a safe traversal -/
+
+theorem walk_add {α : Type} (next : α → α) (x : α) (a b : Nat) :
+    walk next x (a + b) = walk next (walk next x a) b := by
+  induction b with
+  | zero => rfl
+  | succ k ih =>
+    show next (walk next x (a + k)) = next (walk next (walk next x a) k)
+    rw [ih]
+
+/-- In a well-formed list of length `n`, the head (`k = 0`) and the `n` nodes
+(`1 ≤ k ≤ n`) are pairwise distinct. -/
+theorem walk_nodes_distinct {α : Type} (next : α → α) (h : α) (n i k : Nat)
+    (hw : WellFormed next h n) (hi : i ≤ n) (hk : k ≤ n) (hne : i ≠ k) :
+    walk next h i ≠ walk next h k := by
+  intro heq
+  rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
+  · cases i with
+    | zero =>
+      exact hw.2 k (by omega) hk heq.symm
+    | succ i' =>
+      have h1 : walk next h ((i' + 1) + (n + 1 - k)) = walk next h (k + (n + 1 - k)) := by
+        rw [walk_add next h (i' + 1) (n + 1 - k), walk_add next h k (n + 1 - k), heq]
+      have hk_eq : k + (n + 1 - k) = n + 1 := by omega
+      rw [hk_eq, hw.1] at h1
+      exact hw.2 ((i' + 1) + (n + 1 - k)) (by omega) (by omega) h1
+  · cases k with
+    | zero =>
+      exact hw.2 i (by omega) hi heq
+    | succ k' =>
+      have h1 : walk next h ((k' + 1) + (n + 1 - i)) = walk next h (i + (n + 1 - i)) := by
+        rw [walk_add next h (k' + 1) (n + 1 - i), walk_add next h i (n + 1 - i), heq.symm]
+      have hi_eq : i + (n + 1 - i) = n + 1 := by omega
+      rw [hi_eq, hw.1] at h1
+      exact hw.2 ((k' + 1) + (n + 1 - i)) (by omega) (by omega) h1
+
+/-- Suffix preservation: at iteration `j < n`, the body leaves the `next` link
+of every node in the remaining suffix `walk (links 0) h k` (`j + 2 ≤ k ≤ n`)
+unchanged. -/
+def FrameUnlinksAtMostCurrent {α : Type} (links : Nat → α → α) (h : α) (n : Nat) : Prop :=
+  ∀ j, j < n → ∀ k, j + 2 ≤ k → k ≤ n →
+    links (j + 1) (walk (links 0) h k) = links j (walk (links 0) h k)
+
+/-- Concrete single-node unlink of the current cursor `walk (links 0) h (j + 1)`:
+only the current node and some already-visited predecessor `walk (links 0) h i`
+(`i ≤ j`, including the head `i = 0`) have their `next` link written; every
+other node keeps its `next` link. -/
+def ConcreteUnlinkAtMostCurrent {α : Type} (links : Nat → α → α) (h : α) (n : Nat) : Prop :=
+  ∀ j, j < n →
+    ∃ i, i ≤ j ∧
+      ∀ x, x ≠ walk (links 0) h (j + 1) → x ≠ walk (links 0) h i →
+        links (j + 1) x = links j x
+
+theorem concrete_unlink_preserves_suffix {α : Type} (links : Nat → α → α) (h : α) (n : Nat)
+    (hw : WellFormed (links 0) h n) (hc : ConcreteUnlinkAtMostCurrent links h n) :
+    FrameUnlinksAtMostCurrent links h n := by
+  intro j hj k hjk hkn
+  obtain ⟨i, hij, hstep⟩ := hc j hj
+  have hne1 : walk (links 0) h k ≠ walk (links 0) h (j + 1) :=
+    walk_nodes_distinct (links 0) h n k (j + 1) hw hkn (by omega) (by omega)
+  have hne2 : walk (links 0) h k ≠ walk (links 0) h i :=
+    walk_nodes_distinct (links 0) h n k i hw hkn (by omega) (by omega)
+  exact hstep (walk (links 0) h k) hne1 hne2
+
+theorem frame_keeps_links_implies_concrete_unlink {α : Type} (links : Nat → α → α) (h : α) (n : Nat)
+    (hf : FrameKeepsLinks links) : ConcreteUnlinkAtMostCurrent links h n := by
+  intro j _
+  exact ⟨0, Nat.zero_le j, fun x _ _ => congrFun (hf j) x⟩
+
+theorem suffix_links_preserved {α : Type} (links : Nat → α → α) (h : α) (n : Nat)
+    (hu : FrameUnlinksAtMostCurrent links h n) :
+    ∀ m k, m + 1 ≤ k → k ≤ n →
+      links m (walk (links 0) h k) = links 0 (walk (links 0) h k) := by
+  intro m
+  induction m with
+  | zero => intro _ _ _; rfl
+  | succ j ih =>
+    intro k hjk hkn
+    rw [hu j (by omega) k (by omega) hkn]
+    exact ih k (by omega) hkn
+
+/-- Under `FrameUnlinksAtMostCurrent`, the `_safe` traversal's cursor visits the
+exact entry walk `walk (links 0) h (j + 1)` for all `j ≤ n`, and its saved
+successor `tmp` equals `walk (links 0) h (j + 2)` for all `j < n`. -/
+theorem safe_pair_under_unlink_current {α : Type} (links : Nat → α → α) (h : α) (n : Nat)
+    (hu : FrameUnlinksAtMostCurrent links h n) :
+    ∀ j, j ≤ n →
+      (safePair links h j).1 = walk (links 0) h (j + 1) ∧
+      (j < n → (safePair links h j).2 = walk (links 0) h (j + 2)) := by
+  intro j
+  induction j with
+  | zero =>
+    intro _
+    exact ⟨rfl, fun _ => rfl⟩
+  | succ m ih =>
+    intro hmn
+    have hm : m < n := by omega
+    have hsaved : (safePair links h m).2 = walk (links 0) h (m + 2) := (ih (by omega)).2 hm
+    constructor
+    · simp only [safePair]
+      exact hsaved
+    · intro hmn'
+      simp only [safePair]
+      rw [hsaved]
+      rw [suffix_links_preserved links h n hu (m + 1) (m + 2) (by omega) (by omega)]
+      rfl
+
+theorem safe_unlink_current_preserves_saved {α : Type} (links : Nat → α → α) (h : α) (n j : Nat)
+    (hu : FrameUnlinksAtMostCurrent links h n) (hj : j < n) :
+    (safePair links h j).2 = walk (links 0) h (j + 2) ∧
+      (safePair links h (j + 1)).1 = (safePair links h j).2 := by
+  exact ⟨(safe_pair_under_unlink_current links h n hu j (by omega)).2 hj, rfl⟩
+
+theorem safe_unlink_current_exits_after_length {α : Type} (links : Nat → α → α) (h : α) (n : Nat)
+    (hw : WellFormed (links 0) h n) (hu : FrameUnlinksAtMostCurrent links h n) :
+    (safePair links h n).1 = h := by
+  rw [(safe_pair_under_unlink_current links h n hu n (Nat.le_refl n)).1]
+  exact hw.1
+
+theorem safe_unlink_current_run_bounded {α : Type} (links : Nat → α → α) (h : α) (n m : Nat)
+    (hw : WellFormed (links 0) h n) (hu : FrameUnlinksAtMostCurrent links h n)
+    (hr : Run (fun j => (safePair links h j).1) h m) : m ≤ n := by
+  apply Nat.le_of_not_lt
+  intro hlt
+  exact hr n hlt (safe_unlink_current_exits_after_length links h n hw hu)
+
+theorem safe_concrete_unlink_run_bounded {α : Type} (links : Nat → α → α) (h : α) (n m : Nat)
+    (hw : WellFormed (links 0) h n) (hc : ConcreteUnlinkAtMostCurrent links h n)
+    (hr : Run (fun j => (safePair links h j).1) h m) : m ≤ n :=
+  safe_unlink_current_run_bounded links h n m hw
+    (concrete_unlink_preserves_suffix links h n hw hc) hr
+
+theorem safe_unlink_current_measure_positive {α : Type} (links : Nat → α → α) (h : α) (n j : Nat)
+    (hw : WellFormed (links 0) h n) (hu : FrameUnlinksAtMostCurrent links h n)
+    (hr : Run (fun i => (safePair links h i).1) h (j + 1)) : 0 < measure n j := by
+  have := safe_unlink_current_run_bounded links h n (j + 1) hw hu hr
+  simp [measure]
+  omega
+
+theorem safe_unlink_current_measure_decreases {α : Type} (links : Nat → α → α) (h : α) (n j : Nat)
+    (hw : WellFormed (links 0) h n) (hu : FrameUnlinksAtMostCurrent links h n)
+    (hr : Run (fun i => (safePair links h i).1) h (j + 1)) :
+    measure n (j + 1) + 1 = measure n j := by
+  have := safe_unlink_current_run_bounded links h n (j + 1) hw hu hr
+  simp [measure]
+  omega
+
+/-! ## Counterexamples: why `_safe` and unlinking only the current node are necessary -/
+
+/-- A 1-node list `0 → 1 → 0` (head `0`) whose iteration 0 unlinks `1`,
+relinking `0 → 0` and clearing `1 → 2` (null sentinel `2 → 2`). -/
+def unlinkCurrentLinks (j k : Nat) : Nat :=
+  match j, k with
+  | 0, 0 => 1
+  | 0, 1 => 0
+  | 0, _ => 2
+  | _ + 1, 0 => 0
+  | _ + 1, _ => 2
+
+theorem unlinkCurrent_well_formed : WellFormed (unlinkCurrentLinks 0) 0 1 := by
+  constructor
+  · rfl
+  · intro k hk1 hkn
+    have : k = 1 := by omega
+    subst this
+    decide
+
+theorem unlinkCurrent_is_concrete_unlink : ConcreteUnlinkAtMostCurrent unlinkCurrentLinks 0 1 := by
+  intro j hj
+  have : j = 0 := by omega
+  subst this
+  refine ⟨0, Nat.le_refl 0, fun x hx1 hx0 => ?_⟩
+  have h1 : x ≠ 1 := hx1
+  have h0 : x ≠ 0 := hx0
+  cases x with
+  | zero => contradiction
+  | succ x' =>
+    cases x' with
+    | zero => contradiction
+    | succ _ => rfl
+
+theorem unlinkCurrent_safe_exits : (safePair unlinkCurrentLinks 0 1).1 = 0 :=
+  safe_unlink_current_exits_after_length unlinkCurrentLinks 0 1
+    unlinkCurrent_well_formed
+    (concrete_unlink_preserves_suffix unlinkCurrentLinks 0 1
+      unlinkCurrent_well_formed unlinkCurrent_is_concrete_unlink)
+
+/-- On the same 1-node list and unlink-current body, a non-`_safe` (plain)
+traversal reads the cleared link `1 → 2` and never reaches the head `0`. -/
+theorem plain_unlink_current_never_exits : ∀ m, Run (cursor unlinkCurrentLinks 0) 0 m := by
+  have hpos : ∀ j, cursor unlinkCurrentLinks 0 (j + 1) = 2 := by
+    intro j
+    induction j with
+    | zero => rfl
+    | succ k ih =>
+      show unlinkCurrentLinks (k + 2) (cursor unlinkCurrentLinks 0 (k + 1)) = 2
+      rw [ih]
+      rfl
+  intro m j _
+  cases j with
+  | zero => decide
+  | succ k =>
+    rw [hpos k]
+    decide
+
+/-- A 2-node list `0 → 1 → 2 → 0` (head `0`) whose iteration 0 unlinks the
+saved successor `tmp = 2` instead of the current node `1`, relinking `1 → 0`
+and clearing `2 → 3` (null sentinel `3 → 3`). -/
+def unlinkSavedLinks (j k : Nat) : Nat :=
+  match j, k with
+  | 0, 0 => 1
+  | 0, 1 => 2
+  | 0, 2 => 0
+  | 0, _ => 3
+  | _ + 1, 0 => 1
+  | _ + 1, 1 => 0
+  | _ + 1, _ => 3
+
+theorem unlinkSaved_well_formed : WellFormed (unlinkSavedLinks 0) 0 2 := by
+  constructor
+  · rfl
+  · intro k hk1 hkn
+    have : k = 1 ∨ k = 2 := by omega
+    rcases this with rfl | rfl <;> decide
+
+/-- Unlinking `tmp` (the saved successor) breaks even the `_safe` traversal:
+at iteration 1 it steps to `2`, reads the cleared `2 → 3`, and never exits. -/
+theorem safe_unlink_saved_never_exits :
+    ∀ m, Run (fun j => (safePair unlinkSavedLinks 0 j).1) 0 m := by
+  have htail : ∀ j, safePair unlinkSavedLinks 0 (j + 2) = (3, 3) := by
+    intro j
+    induction j with
+    | zero => rfl
+    | succ k ih =>
+      show ((safePair unlinkSavedLinks 0 (k + 2)).2,
+            unlinkSavedLinks (k + 3) (safePair unlinkSavedLinks 0 (k + 2)).2) = (3, 3)
+      rw [ih]
+      rfl
+  intro m j _
+  cases j with
+  | zero => decide
+  | succ j1 =>
+    cases j1 with
+    | zero => decide
+    | succ k =>
+      show (safePair unlinkSavedLinks 0 (k + 2)).1 ≠ 0
+      rw [htail k]
+      decide
+
+/-! ## Checked unlink-current gate (mirrored in Rust `list_length_bound.rs`) -/
+
+/-- The five gates admitting an unlink-current frame in rule 48. -/
+structure UnlinkCurrentShape where
+  safeTraversal : Bool
+  calleeIsCheckedUnlink : Bool
+  argIsCurrentNode : Bool
+  noOtherLinkWrites : Bool
+  atMostOncePerIteration : Bool
+  deriving DecidableEq, Repr
+
+def unlinkCurrentAdmitted (u : UnlinkCurrentShape) : Bool :=
+  u.safeTraversal && u.calleeIsCheckedUnlink && u.argIsCurrentNode &&
+    u.noOtherLinkWrites && u.atMostOncePerIteration
+
+theorem unlink_current_admitted_iff (u : UnlinkCurrentShape) :
+    unlinkCurrentAdmitted u = true ↔
+      u.safeTraversal = true ∧ u.calleeIsCheckedUnlink = true ∧
+      u.argIsCurrentNode = true ∧ u.noOtherLinkWrites = true ∧
+      u.atMostOncePerIteration = true := by
+  cases u with
+  | mk a b c d e =>
+    cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> simp [unlinkCurrentAdmitted]
+
+theorem non_safe_unlink_refused (u : UnlinkCurrentShape) (h : u.safeTraversal = false) :
+    unlinkCurrentAdmitted u = false := by
+  simp [unlinkCurrentAdmitted, h]
+
+theorem non_current_unlink_refused (u : UnlinkCurrentShape) (h : u.argIsCurrentNode = false) :
+    unlinkCurrentAdmitted u = false := by
+  simp [unlinkCurrentAdmitted, h]
+
+theorem extra_link_write_refused (u : UnlinkCurrentShape) (h : u.noOtherLinkWrites = false) :
+    unlinkCurrentAdmitted u = false := by
+  simp [unlinkCurrentAdmitted, h]
+
+def unlinkShapeOf : List Bool → UnlinkCurrentShape
+  | [a, b, c, d, e] => ⟨a, b, c, d, e⟩
+  | _ => ⟨false, false, false, false, false⟩
+
+/-- Identical to the Rust `UNLINK_CURRENT_VECTORS`. -/
+def unlinkCurrentVectors : List (List Bool × Bool) := [
+  ([true, true, true, true, true], true),
+  ([false, true, true, true, true], false),
+  ([true, false, true, true, true], false),
+  ([true, true, false, true, true], false),
+  ([true, true, true, false, true], false),
+  ([true, true, true, true, false], false)
+]
+
+theorem unlink_current_vectors_hold :
+    unlinkCurrentVectors.all (fun (g, ok) => unlinkCurrentAdmitted (unlinkShapeOf g) == ok) = true := by
+  decide
+
 end QCore.ListLengthBound

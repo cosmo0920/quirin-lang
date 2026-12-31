@@ -341,6 +341,58 @@ pub fn vector_shape(gates: [bool; 10]) -> ListShape {
     }
 }
 
+/// Card **W45-FB-LIST-UNLINK-CURRENT-FRAME**: the five gates admitting a
+/// checked unlink-current frame in rule 48. Shared with
+/// `QCore.ListLengthBound.UnlinkCurrentShape`, field for field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct UnlinkCurrentShape {
+    pub safe_traversal: bool,
+    pub callee_is_checked_unlink: bool,
+    pub arg_is_current_node: bool,
+    pub no_other_link_writes: bool,
+    pub at_most_once_per_iteration: bool,
+}
+
+/// The unlink-current gate (`QCore.ListLengthBound.unlinkCurrentAdmitted`).
+pub fn unlink_current_admitted(shape: &UnlinkCurrentShape) -> bool {
+    shape.safe_traversal
+        && shape.callee_is_checked_unlink
+        && shape.arg_is_current_node
+        && shape.no_other_link_writes
+        && shape.at_most_once_per_iteration
+}
+
+/// One shared unlink-current vector: the five gates and the expected outcome.
+pub type UnlinkCurrentVector = ([bool; 5], bool);
+
+/// Identical to `QCore.ListLengthBound.unlinkCurrentVectors`.
+pub const UNLINK_CURRENT_VECTORS: &[UnlinkCurrentVector] = &[
+    ([true, true, true, true, true], true),
+    ([false, true, true, true, true], false),
+    ([true, false, true, true, true], false),
+    ([true, true, false, true, true], false),
+    ([true, true, true, false, true], false),
+    ([true, true, true, true, false], false),
+];
+
+/// Build the abstract shape of an unlink-current vector row.
+pub fn unlink_vector_shape(gates: [bool; 5]) -> UnlinkCurrentShape {
+    let [
+        safe_traversal,
+        callee_is_checked_unlink,
+        arg_is_current_node,
+        no_other_link_writes,
+        at_most_once_per_iteration,
+    ] = gates;
+    UnlinkCurrentShape {
+        safe_traversal,
+        callee_is_checked_unlink,
+        arg_is_current_node,
+        no_other_link_writes,
+        at_most_once_per_iteration,
+    }
+}
+
 /// A list-length bound for one loop.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ListBound {
@@ -386,6 +438,24 @@ impl ListBoundFact {
     }
 }
 
+/// Whether a unit-defined function is a checked single-node list unlink
+/// primitive (or its two-argument neighbor-relink helper).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UnlinkRole {
+    /// `void f(struct L *prev, struct L *next)`: body is solely
+    /// `prev->next = next; next->prev = prev;` (in either order).
+    PairHelper,
+    /// `void f(struct L *entry)`: body is solely
+    /// `entry->prev->next = entry->next; entry->next->prev = entry->prev;`
+    /// (in either order), optionally followed by `entry->prev = NULL;`
+    /// and/or `entry->next = NULL;`.
+    DirectUnlink,
+    /// `void f(struct L *entry)`: body is solely
+    /// `helper(entry->prev, entry->next);` optionally followed by
+    /// `entry->prev = NULL;` and/or `entry->next = NULL;`.
+    DelegatesToPair(String),
+}
+
 /// What a body (or a loop's body) may do to list links: the summary the
 /// frame check composes. Built for every function the unit defines.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -398,6 +468,17 @@ pub struct FrameSummary {
     pub opaque: Option<String>,
     /// Direct callees, by name.
     pub callees: BTreeSet<String>,
+    /// Whether this function is a checked list unlink primitive (or its
+    /// pair-relink helper).
+    pub unlink_role: Option<UnlinkRole>,
+    /// Direct 1-arg callees invoked in a `_safe` loop body on the current
+    /// cursor (or `&elem->member` bound from it), outside nested loops and
+    /// switches. Resolved against `summaries` to check whether each is a
+    /// checked unlink primitive.
+    pub current_node_calls: BTreeSet<String>,
+    /// Pairs `(a, b)` of `current_node_calls` that can both execute in a
+    /// single iteration of the loop body (sequentially).
+    pub sequential_current_node_pairs: BTreeSet<(String, String)>,
 }
 
 fn kind(node: &Value) -> &str {
@@ -539,12 +620,671 @@ fn direct_callee(call: &Value) -> Option<&str> {
         .flatten()
 }
 
+/// `X->field` over a list pointer, returning `X`.
+fn arrow_list_member<'a>(node: &'a Value, field: &str) -> Option<&'a Value> {
+    let node = bare(node);
+    (kind(node) == "MemberExpr"
+        && node["isArrow"] == true
+        && node["name"] == field
+        && list_pointer(spelling(node)))
+    .then(|| children(node).first())
+    .flatten()
+}
+
+/// `param->field` (as an lvalue or rvalue).
+fn param_list_member(node: &Value, param_id: &str, field: &str) -> bool {
+    arrow_list_member(value_of(node), field)
+        .is_some_and(|base| named(value_of(base)) == Some(param_id))
+}
+
+/// `param->first->second` (as an lvalue).
+fn param_nested_list_member(node: &Value, param_id: &str, first: &str, second: &str) -> bool {
+    arrow_list_member(node, second)
+        .is_some_and(|base| param_list_member(base, param_id, first))
+}
+
+/// A null pointer literal (`0`, `(void *)0`, `NULL`).
+fn is_null_pointer_expr(node: &Value) -> bool {
+    let mut node = bare(node);
+    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr")
+        && matches!(
+            node["castKind"].as_str(),
+            Some("NullToPointer" | "BitCast" | "NoOp")
+        )
+    {
+        match children(node).first() {
+            Some(inner) => node = bare(inner),
+            None => return false,
+        }
+    }
+    kind(node) == "IntegerLiteral" && node["value"] == "0"
+}
+
+/// Recognise a checked single-node unlink primitive (`mk_list_del` /
+/// `cfl_list_del`) or its two-argument neighbor-relink helper
+/// (`__mk_list_del` / `__cfl_list_del`) from its definition in the unit.
+fn detect_unlink_role(declaration: &Value, body: &Value) -> Option<UnlinkRole> {
+    if kind(body) != "CompoundStmt" {
+        return None;
+    }
+    let params: Vec<(&str, &str)> = children(declaration)
+        .iter()
+        .filter(|child| kind(child) == "ParmVarDecl")
+        .filter_map(|param| Some((param["id"].as_str()?, spelling(param))))
+        .collect();
+    let stmts = children(body);
+    match params.as_slice() {
+        [(prev_id, prev_ty), (next_id, next_ty)] => {
+            if !list_pointer(prev_ty) || unqualified(prev_ty) != unqualified(next_ty) {
+                return None;
+            }
+            if stmts.len() != 2 {
+                return None;
+            }
+            let mut seen_prev_next = false;
+            let mut seen_next_prev = false;
+            for stmt in stmts {
+                if kind(stmt) != "BinaryOperator" || stmt["opcode"] != "=" {
+                    return None;
+                }
+                let [lhs, rhs] = children(stmt) else {
+                    return None;
+                };
+                if param_list_member(lhs, prev_id, "next")
+                    && named(value_of(rhs)) == Some(*next_id)
+                {
+                    seen_prev_next = true;
+                } else if param_list_member(lhs, next_id, "prev")
+                    && named(value_of(rhs)) == Some(*prev_id)
+                {
+                    seen_next_prev = true;
+                } else {
+                    return None;
+                }
+            }
+            (seen_prev_next && seen_next_prev).then_some(UnlinkRole::PairHelper)
+        }
+        [(entry_id, entry_ty)] => {
+            if !list_pointer(entry_ty) {
+                return None;
+            }
+            let mut seen_prev_next = false;
+            let mut seen_next_prev = false;
+            let mut delegated: Option<String> = None;
+            let mut seen_null_prev = false;
+            let mut seen_null_next = false;
+            for stmt in stmts {
+                if kind(stmt) == "BinaryOperator" && stmt["opcode"] == "=" {
+                    let [lhs, rhs] = children(stmt) else {
+                        return None;
+                    };
+                    if param_nested_list_member(lhs, entry_id, "prev", "next")
+                        && param_list_member(rhs, entry_id, "next")
+                    {
+                        if seen_prev_next
+                            || delegated.is_some()
+                            || seen_null_prev
+                            || seen_null_next
+                        {
+                            return None;
+                        }
+                        seen_prev_next = true;
+                    } else if param_nested_list_member(lhs, entry_id, "next", "prev")
+                        && param_list_member(rhs, entry_id, "prev")
+                    {
+                        if seen_next_prev
+                            || delegated.is_some()
+                            || seen_null_prev
+                            || seen_null_next
+                        {
+                            return None;
+                        }
+                        seen_next_prev = true;
+                    } else if param_list_member(lhs, entry_id, "prev")
+                        && is_null_pointer_expr(rhs)
+                    {
+                        if seen_null_prev {
+                            return None;
+                        }
+                        seen_null_prev = true;
+                    } else if param_list_member(lhs, entry_id, "next")
+                        && is_null_pointer_expr(rhs)
+                    {
+                        if seen_null_next {
+                            return None;
+                        }
+                        seen_null_next = true;
+                    } else {
+                        return None;
+                    }
+                } else if kind(stmt) == "CallExpr" {
+                    let callee = direct_callee(stmt)?;
+                    let [_, arg0, arg1] = children(stmt) else {
+                        return None;
+                    };
+                    if delegated.is_some()
+                        || seen_prev_next
+                        || seen_next_prev
+                        || seen_null_prev
+                        || seen_null_next
+                    {
+                        return None;
+                    }
+                    if param_list_member(arg0, entry_id, "prev")
+                        && param_list_member(arg1, entry_id, "next")
+                    {
+                        delegated = Some(callee.to_owned());
+                    } else {
+                        return None;
+                    }
+                } else {
+                    return None;
+                }
+            }
+            if seen_prev_next && seen_next_prev {
+                Some(UnlinkRole::DirectUnlink)
+            } else {
+                delegated.map(UnlinkRole::DelegatesToPair)
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Strip parentheses and pointer/value casts (`BitCast`, `NoOp`, `LValueToRValue`).
+fn strip_pointer_casts(node: &Value) -> &Value {
+    let mut node = bare(node);
+    while matches!(kind(node), "CStyleCastExpr" | "ImplicitCastExpr")
+        && matches!(
+            node["castKind"].as_str(),
+            Some("BitCast" | "NoOp" | "LValueToRValue")
+        )
+    {
+        match children(node).first() {
+            Some(inner) => node = bare(inner),
+            None => break,
+        }
+    }
+    node
+}
+
+fn is_c_ident(s: &str) -> bool {
+    let mut bytes = s.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    (first == b'_' || first.is_ascii_alphabetic())
+        && bytes.all(|b| b == b'_' || b.is_ascii_alphanumeric())
+}
+
+/// Extract the single member name from `__builtin_offsetof(type, member)`
+/// using the preprocessed source text.
+fn offsetof_member(offset: &Value, preprocessed: Option<&str>) -> Option<String> {
+    let mut node = bare(offset);
+    while kind(node) == "ImplicitCastExpr" && node["castKind"] == "IntegralCast" {
+        node = bare(children(node).first()?);
+    }
+    if kind(node) != "OffsetOfExpr" {
+        return None;
+    }
+    let source = preprocessed?;
+    let begin = node["range"]["begin"]["offset"]
+        .as_u64()
+        .or_else(|| node["range"]["begin"]["spellingLoc"]["offset"].as_u64())?
+        as usize;
+    let end_loc = &node["range"]["end"];
+    let (end_off, tok_len) = match (end_loc["offset"].as_u64(), end_loc["tokLen"].as_u64()) {
+        (Some(o), Some(l)) => (o as usize, l as usize),
+        _ => (
+            end_loc["spellingLoc"]["offset"].as_u64()? as usize,
+            end_loc["spellingLoc"]["tokLen"].as_u64()? as usize,
+        ),
+    };
+    let text = source.get(begin..end_off.checked_add(tok_len)?)?.trim();
+    let inner = text
+        .strip_prefix("__builtin_offsetof")?
+        .trim()
+        .strip_prefix('(')?
+        .strip_suffix(')')?;
+    let (_, member) = inner.split_once(',')?;
+    let member = member.trim();
+    is_c_ident(member).then(|| member.to_owned())
+}
+
+/// Extract `member` from `const typeof (((struct T *)0)->member) *`.
+fn typeof_member(qual_type: &str) -> Option<String> {
+    let after_arrow = qual_type.split_once("->")?.1;
+    let member = after_arrow.split_once(')')?.0.trim();
+    is_c_ident(member).then(|| member.to_owned())
+}
+
+/// Recognise `container_of(cursor_id, struct T, member)` /
+/// `mk_list_entry(cursor_id, struct T, member)`, returning
+/// `(unqualified pointer type, member name)`.
+fn container_of_cursor(
+    expr: &Value,
+    cursor_id: &str,
+    preprocessed: Option<&str>,
+) -> Option<(String, String)> {
+    let expr = bare(expr);
+    if kind(expr) == "StmtExpr" {
+        let [compound] = children(expr) else {
+            return None;
+        };
+        if kind(compound) != "CompoundStmt" {
+            return None;
+        }
+        let [decl_stmt, result] = children(compound) else {
+            return None;
+        };
+        if kind(decl_stmt) != "DeclStmt" {
+            return None;
+        }
+        let [mptr_decl] = children(decl_stmt) else {
+            return None;
+        };
+        if kind(mptr_decl) != "VarDecl" || mptr_decl["init"] != "c" {
+            return None;
+        }
+        let [init_expr] = children(mptr_decl) else {
+            return None;
+        };
+        if named(value_of(init_expr)) != Some(cursor_id) {
+            return None;
+        }
+        let mptr_id = mptr_decl["id"].as_str()?;
+        let cast = bare(result);
+        if kind(cast) != "CStyleCastExpr" || cast["castKind"] != "BitCast" {
+            return None;
+        }
+        pointee_tag(spelling(cast))?;
+        let [diff] = children(cast) else {
+            return None;
+        };
+        let diff = bare(diff);
+        if kind(diff) != "BinaryOperator" || diff["opcode"] != "-" {
+            return None;
+        }
+        let [base, offset] = children(diff) else {
+            return None;
+        };
+        if named(strip_pointer_casts(base)) != Some(mptr_id) {
+            return None;
+        }
+        let mut off_check = bare(offset);
+        while kind(off_check) == "ImplicitCastExpr" && off_check["castKind"] == "IntegralCast" {
+            off_check = bare(children(off_check).first()?);
+        }
+        if kind(off_check) != "OffsetOfExpr" {
+            return None;
+        }
+        let from_offset = offsetof_member(offset, preprocessed);
+        let from_typeof = mptr_decl["type"]["qualType"]
+            .as_str()
+            .and_then(typeof_member);
+        let member = match (from_offset, from_typeof) {
+            (Some(a), Some(b)) if a == b => a,
+            (Some(_), Some(_)) => return None,
+            (Some(a), None) | (None, Some(a)) => a,
+            (None, None) => return None,
+        };
+        return Some((unqualified(spelling(cast)), member));
+    }
+    if kind(expr) == "CStyleCastExpr" && expr["castKind"] == "BitCast" {
+        pointee_tag(spelling(expr))?;
+        let [diff] = children(expr) else {
+            return None;
+        };
+        let diff = bare(diff);
+        if kind(diff) != "BinaryOperator" || diff["opcode"] != "-" {
+            return None;
+        }
+        let [base, offset] = children(diff) else {
+            return None;
+        };
+        if named(strip_pointer_casts(base)) != Some(cursor_id) {
+            return None;
+        }
+        let member = offsetof_member(offset, preprocessed)?;
+        return Some((unqualified(spelling(expr)), member));
+    }
+    None
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ElemBinding {
+    pointer_type: String,
+    member: String,
+}
+
+struct SafeLoopScanner<'a> {
+    cursor_id: &'a str,
+    cursor_ids: &'a [String],
+    eligible_locals: &'a BTreeSet<String>,
+    preprocessed: Option<&'a str>,
+    summary: FrameSummary,
+}
+
+impl<'a> SafeLoopScanner<'a> {
+    fn record_sequential_pairs(&mut self, earlier: &BTreeSet<String>, later: &BTreeSet<String>) {
+        for a in earlier {
+            for b in later {
+                self.summary
+                    .sequential_current_node_pairs
+                    .insert((a.clone(), b.clone()));
+            }
+        }
+    }
+
+    fn kill_written_vars(node: &Value, bindings: &mut BTreeMap<String, ElemBinding>) {
+        match kind(node) {
+            "BinaryOperator" if node["opcode"] == "=" => {
+                if let Some(id) = children(node).first().and_then(named) {
+                    bindings.remove(id);
+                }
+            }
+            "CompoundAssignOperator" => {
+                if let Some(id) = children(node).first().and_then(named) {
+                    bindings.remove(id);
+                }
+            }
+            "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => {
+                if let Some(id) = children(node).first().and_then(named) {
+                    bindings.remove(id);
+                }
+            }
+            _ => {}
+        }
+        for child in children(node) {
+            Self::kill_written_vars(child, bindings);
+        }
+    }
+
+    fn is_current_node_arg(&self, arg: &Value, bindings: &BTreeMap<String, ElemBinding>) -> bool {
+        if named(value_of(arg)) == Some(self.cursor_id) {
+            return true;
+        }
+        let arg = bare(arg);
+        if kind(arg) != "UnaryOperator" || arg["opcode"] != "&" {
+            return false;
+        }
+        let Some(member_expr) = children(arg).first().map(bare) else {
+            return false;
+        };
+        if kind(member_expr) != "MemberExpr"
+            || member_expr["isArrow"] != true
+            || !list_node(spelling(member_expr))
+        {
+            return false;
+        }
+        let Some(member_name) = member_expr["name"].as_str() else {
+            return false;
+        };
+        let Some(base) = children(member_expr).first().map(value_of) else {
+            return false;
+        };
+        let Some(elem_id) = named(base) else {
+            return false;
+        };
+        bindings.get(elem_id).is_some_and(|binding| {
+            binding.member == member_name && unqualified(spelling(base)) == binding.pointer_type
+        })
+    }
+
+    fn walk(
+        &mut self,
+        node: &Value,
+        bindings: &mut BTreeMap<String, ElemBinding>,
+        in_nested_loop: bool,
+    ) -> BTreeSet<String> {
+        match kind(node) {
+            "CompoundStmt" => {
+                let mut seen = BTreeSet::new();
+                for stmt in children(node) {
+                    let cur = self.walk(stmt, bindings, in_nested_loop);
+                    self.record_sequential_pairs(&seen, &cur);
+                    seen.extend(cur);
+                }
+                seen
+            }
+            "DeclStmt" => {
+                let mut seen = BTreeSet::new();
+                for decl in children(node) {
+                    if kind(decl) == "VarDecl"
+                        && decl["init"] == "c"
+                        && let Some(init) = children(decl).last()
+                    {
+                        if let Some((pointer_type, member)) =
+                            container_of_cursor(init, self.cursor_id, self.preprocessed)
+                            && let Some(var_id) = decl["id"].as_str()
+                            && !self.cursor_ids.iter().any(|c| c == var_id)
+                            && self.eligible_locals.contains(var_id)
+                            && unqualified(spelling(decl)) == pointer_type
+                        {
+                            self.summary.scan(init);
+                            bindings.insert(
+                                var_id.to_owned(),
+                                ElemBinding {
+                                    pointer_type,
+                                    member,
+                                },
+                            );
+                        } else {
+                            let cur = self.walk(init, bindings, in_nested_loop);
+                            self.record_sequential_pairs(&seen, &cur);
+                            seen.extend(cur);
+                            if let Some(var_id) = decl["id"].as_str() {
+                                bindings.remove(var_id);
+                            }
+                        }
+                    }
+                }
+                seen
+            }
+            "IfStmt" if node["hasVar"] != true && node["hasInit"] != true => {
+                let parts = children(node);
+                if parts.len() >= 2 {
+                    let cond_seen = self.walk(&parts[0], bindings, in_nested_loop);
+                    let mut then_bindings = bindings.clone();
+                    let mut else_bindings = bindings.clone();
+                    let then_seen = self.walk(&parts[1], &mut then_bindings, in_nested_loop);
+                    let else_seen = if node["hasElse"] == true && parts.len() >= 3 {
+                        self.walk(&parts[2], &mut else_bindings, in_nested_loop)
+                    } else {
+                        BTreeSet::new()
+                    };
+                    let mut branch_seen = then_seen;
+                    branch_seen.extend(else_seen);
+                    self.record_sequential_pairs(&cond_seen, &branch_seen);
+                    bindings.retain(|k, v| {
+                        then_bindings.get(k) == Some(v) && else_bindings.get(k) == Some(v)
+                    });
+                    let mut all = cond_seen;
+                    all.extend(branch_seen);
+                    all
+                } else {
+                    Self::kill_written_vars(node, bindings);
+                    self.summary.scan(node);
+                    BTreeSet::new()
+                }
+            }
+            "ForStmt" | "WhileStmt" | "DoStmt" | "SwitchStmt" => {
+                Self::kill_written_vars(node, bindings);
+                for child in children(node) {
+                    self.walk(child, bindings, true);
+                }
+                BTreeSet::new()
+            }
+            "BinaryOperator" if node["opcode"] == "=" => {
+                let parts = children(node);
+                if let [lhs, rhs] = parts
+                    && let Some(lhs_id) = named(lhs)
+                    && let Some((pointer_type, member)) =
+                        container_of_cursor(rhs, self.cursor_id, self.preprocessed)
+                    && !self.cursor_ids.iter().any(|c| c == lhs_id)
+                    && self.eligible_locals.contains(lhs_id)
+                    && unqualified(spelling(lhs)) == pointer_type
+                {
+                    self.summary.scan(rhs);
+                    bindings.insert(
+                        lhs_id.to_owned(),
+                        ElemBinding {
+                            pointer_type,
+                            member,
+                        },
+                    );
+                    return BTreeSet::new();
+                }
+                let mut seen = BTreeSet::new();
+                if let [lhs, rhs] = parts {
+                    let rhs_seen = self.walk(rhs, bindings, in_nested_loop);
+                    let lhs_seen = self.walk(lhs, bindings, in_nested_loop);
+                    self.record_sequential_pairs(&rhs_seen, &lhs_seen);
+                    seen.extend(rhs_seen);
+                    seen.extend(lhs_seen);
+                    self.summary.write(Some(lhs));
+                    if let Some(lhs_id) = named(lhs) {
+                        bindings.remove(lhs_id);
+                    }
+                } else {
+                    self.summary.write(parts.first());
+                    for child in parts {
+                        let cur = self.walk(child, bindings, in_nested_loop);
+                        self.record_sequential_pairs(&seen, &cur);
+                        seen.extend(cur);
+                    }
+                }
+                seen
+            }
+            "CompoundAssignOperator" => {
+                let mut seen = BTreeSet::new();
+                for child in children(node) {
+                    let cur = self.walk(child, bindings, in_nested_loop);
+                    self.record_sequential_pairs(&seen, &cur);
+                    seen.extend(cur);
+                }
+                self.summary.write(children(node).first());
+                if let Some(id) = children(node).first().and_then(named) {
+                    bindings.remove(id);
+                }
+                seen
+            }
+            "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => {
+                let mut seen = BTreeSet::new();
+                for child in children(node) {
+                    let cur = self.walk(child, bindings, in_nested_loop);
+                    self.record_sequential_pairs(&seen, &cur);
+                    seen.extend(cur);
+                }
+                self.summary.write(children(node).first());
+                if let Some(id) = children(node).first().and_then(named) {
+                    bindings.remove(id);
+                }
+                seen
+            }
+            "CallExpr" => {
+                let parts = children(node);
+                let mut seen = BTreeSet::new();
+                for arg in parts.iter().skip(1) {
+                    let cur = self.walk(arg, bindings, in_nested_loop);
+                    self.record_sequential_pairs(&seen, &cur);
+                    seen.extend(cur);
+                }
+                if !in_nested_loop
+                    && parts.len() == 2
+                    && let Some(callee) = direct_callee(node)
+                    && self.is_current_node_arg(&parts[1], bindings)
+                {
+                    let name = callee.to_owned();
+                    let one = BTreeSet::from([name.clone()]);
+                    self.record_sequential_pairs(&seen, &one);
+                    self.summary.current_node_calls.insert(name.clone());
+                    seen.insert(name);
+                } else {
+                    match direct_callee(node) {
+                        Some(name) => {
+                            self.summary.callees.insert(name.to_owned());
+                        }
+                        None => {
+                            self.summary.indirect_call.get_or_insert_with(|| {
+                                format!("an indirect call (`{}`)", spelling(node))
+                            });
+                        }
+                    }
+                    if let Some(callee_expr) = parts.first() {
+                        let cur = self.walk(callee_expr, bindings, in_nested_loop);
+                        self.record_sequential_pairs(&seen, &cur);
+                        seen.extend(cur);
+                    }
+                }
+                seen
+            }
+            "GCCAsmStmt" | "MSAsmStmt" => {
+                self.summary
+                    .opaque
+                    .get_or_insert_with(|| "inline assembly".into());
+                BTreeSet::new()
+            }
+            "BlockExpr" => {
+                self.summary
+                    .opaque
+                    .get_or_insert_with(|| "a block literal".into());
+                BTreeSet::new()
+            }
+            "AtomicExpr" => {
+                self.summary
+                    .opaque
+                    .get_or_insert_with(|| "an atomic expression".into());
+                BTreeSet::new()
+            }
+            _ => {
+                let mut seen = BTreeSet::new();
+                for child in children(node) {
+                    let cur = self.walk(child, bindings, in_nested_loop);
+                    self.record_sequential_pairs(&seen, &cur);
+                    seen.extend(cur);
+                }
+                seen
+            }
+        }
+    }
+}
+
 impl FrameSummary {
     /// Summarise a body (a function's, or a loop's).
     pub fn of(node: &Value) -> Self {
         let mut summary = Self::default();
         summary.scan(node);
         summary
+    }
+
+    /// Summarise a unit-defined function, also detecting whether it is a
+    /// checked single-node unlink primitive (or its pair-relink helper).
+    pub fn of_function(declaration: &Value, body: &Value) -> Self {
+        let mut summary = Self::of(body);
+        summary.unlink_role = detect_unlink_role(declaration, body);
+        summary
+    }
+
+    /// Summarise a `_safe` traversal's loop body, recognising checked
+    /// unlink-current calls on `cursor_id` or `&elem->member` bound from it.
+    pub fn of_safe_loop(
+        body: &Value,
+        cursor_id: &str,
+        cursor_ids: &[String],
+        eligible_locals: &BTreeSet<String>,
+        preprocessed: Option<&str>,
+    ) -> Self {
+        let mut scanner = SafeLoopScanner {
+            cursor_id,
+            cursor_ids,
+            eligible_locals,
+            preprocessed,
+            summary: Self::default(),
+        };
+        let mut bindings = BTreeMap::new();
+        scanner.walk(body, &mut bindings, false);
+        scanner.summary
     }
 
     fn scan(&mut self, node: &Value) {
@@ -837,10 +1577,30 @@ struct Frame {
     undefined: Option<String>,
 }
 
+fn is_checked_unlink_primitive(
+    callee: &str,
+    summaries: &BTreeMap<String, FrameSummary>,
+) -> bool {
+    match summaries
+        .get(callee)
+        .and_then(|summary| summary.unlink_role.as_ref())
+    {
+        Some(UnlinkRole::DirectUnlink) => true,
+        Some(UnlinkRole::DelegatesToPair(helper)) => matches!(
+            summaries
+                .get(helper)
+                .and_then(|summary| summary.unlink_role.as_ref()),
+            Some(UnlinkRole::PairHelper)
+        ),
+        _ => false,
+    }
+}
+
 fn compose(
     local: &FrameSummary,
     summaries: &BTreeMap<String, FrameSummary>,
     library: &ReadOnlyLibrary,
+    safe_traversal: bool,
 ) -> Frame {
     let mut frame = Frame {
         functions: Vec::new(),
@@ -855,6 +1615,23 @@ fn compose(
     };
     let mut seen = BTreeSet::new();
     let mut queue = local.callees.iter().cloned().collect::<VecDeque<_>>();
+    let mut checked_unlinks = BTreeSet::new();
+    for callee in &local.current_node_calls {
+        if safe_traversal && is_checked_unlink_primitive(callee, summaries) {
+            checked_unlinks.insert(callee.clone());
+        } else {
+            queue.push_back(callee.clone());
+        }
+    }
+    let repeated_checked_unlink = local
+        .sequential_current_node_pairs
+        .iter()
+        .any(|(a, b)| checked_unlinks.contains(a) && checked_unlinks.contains(b));
+    if repeated_checked_unlink {
+        for callee in std::mem::take(&mut checked_unlinks) {
+            queue.push_back(callee);
+        }
+    }
     while let Some(callee) = queue.pop_front() {
         if !seen.insert(callee.clone()) {
             continue;
@@ -894,7 +1671,17 @@ fn compose(
             });
         }
     }
+    for callee in checked_unlinks {
+        frame.functions.push(callee.clone());
+        if let Some(UnlinkRole::DelegatesToPair(helper)) = summaries
+            .get(&callee)
+            .and_then(|summary| summary.unlink_role.as_ref())
+        {
+            frame.functions.push(helper.clone());
+        }
+    }
     frame.functions.sort();
+    frame.functions.dedup();
     frame.library.sort();
     frame
 }
@@ -929,7 +1716,7 @@ pub fn resolve(
         .clone()
         .expect("a head-member shape carries its head");
     shape.premise_declared = rejected.is_none() && premises.declares(&head.tag, &head.member);
-    let frame = compose(&local, summaries, library);
+    let frame = compose(&local, summaries, library, header.safe);
     shape.opaque_control |= frame.opaque.is_some();
     shape.frame_writes_links = frame.link_write.is_some();
     shape.frame_indirect_call = frame.indirect_call.is_some();

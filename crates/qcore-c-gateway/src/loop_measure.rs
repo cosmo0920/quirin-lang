@@ -894,6 +894,7 @@ fn analyze_loop_measures_preprocessed_with_premises(
                 reader.list = list;
                 reader.library = library;
                 reader.declared_non_retaining = declared_non_retaining;
+                reader.preprocessed = Some(preprocessed);
                 crate::typed_c_ast::translation_unit_ast_read(
                     preprocessed,
                     unit,
@@ -1040,6 +1041,9 @@ struct UnitReader<'a> {
     /// Card RUST-SIDE-CONTRACT-MIGRATION phase 2: the frame's declared C
     /// library functions.
     library: &'a ReadOnlyLibrary,
+    /// Preprocessed source text, when available, for reading `__builtin_offsetof`
+    /// designators in `container_of` / `mk_list_entry` bindings.
+    preprocessed: Option<&'a str>,
     summaries: BTreeMap<String, FrameSummary>,
     pending: Vec<Vec<Option<PendingList>>>,
     /// Card W45-FB-MEASURE-ESCAPED-BOUND-PREMISE: confirmed non-retaining
@@ -1061,6 +1065,7 @@ impl<'a> UnitReader<'a> {
             functions: Vec::new(),
             list: None,
             library: ReadOnlyLibrary::declared(),
+            preprocessed: None,
             summaries: BTreeMap::new(),
             pending: Vec::new(),
             non_retaining: NonRetainingOutParams::new(),
@@ -1173,8 +1178,10 @@ impl<'a> UnitReader<'a> {
         if let Some(body) = body {
             record_function_non_retaining(declaration, self.model, &mut self.non_retaining);
             if self.list.is_some() {
-                self.summaries
-                    .insert(name.to_owned(), FrameSummary::of(body));
+                self.summaries.insert(
+                    name.to_owned(),
+                    FrameSummary::of_function(declaration, body),
+                );
             }
         }
         if !self.wanted.is_empty() && !self.wanted.contains(name) {
@@ -1191,6 +1198,7 @@ impl<'a> UnitReader<'a> {
             scope: &scope,
             lines: &loop_lines,
             list: self.list.is_some(),
+            preprocessed: self.preprocessed,
         };
         let nonneg = BTreeSet::new();
         context.loops_in(body, &nonneg, &mut loops);
@@ -1782,6 +1790,8 @@ struct Context<'a> {
     lines: &'a BTreeMap<usize, Option<u64>>,
     /// Rule 48 selected: decide each loop's list shape too.
     list: bool,
+    /// Preprocessed source text, when available.
+    preprocessed: Option<&'a str>,
 }
 
 /// A conjunct's reading: its abstract shape and, when admitted, its bound.
@@ -2477,10 +2487,32 @@ impl Context<'_> {
         shape.label_in_loop = [condition, step, body]
             .iter()
             .any(|part| entered_by_label(part, false));
+        let local = if header.safe {
+            let eligible_locals = self
+                .scope
+                .locals
+                .iter()
+                .filter(|(id, local)| {
+                    local.automatic
+                        && !local.volatile
+                        && !self.scope.address_taken.contains(id.as_str())
+                })
+                .map(|(id, _)| id.clone())
+                .collect::<BTreeSet<_>>();
+            FrameSummary::of_safe_loop(
+                body,
+                &header.cursor_ids[0],
+                &header.cursor_ids,
+                &eligible_locals,
+                self.preprocessed,
+            )
+        } else {
+            FrameSummary::of(body)
+        };
         PendingList {
             shape,
             header: Some(header),
-            local: FrameSummary::of(body),
+            local,
             detail,
         }
     }

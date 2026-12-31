@@ -309,7 +309,7 @@ fn an_insertion_in_the_frame_is_refused() {
     );
 }
 
-/// An unlink in the body, and a direct link write.
+/// A non-safe unlink in the body, and a direct link write.
 #[test]
 fn an_unlink_or_a_link_write_is_refused() {
     if !clang_available() {
@@ -317,8 +317,8 @@ fn an_unlink_or_a_link_write_is_refused() {
     }
     let (code, _) = refusal(
         "void subject(struct config *config) {\n\
-           struct mk_list *head, *tmp;\n\
-           mk_list_foreach_safe(head, tmp, &config->outputs) { mk_list_del(head); }\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &config->outputs) { mk_list_del(head); }\n\
          }\n",
     );
     assert_eq!(code, "frame-writes-links");
@@ -521,4 +521,188 @@ fn a_testing_only_fact_reaches_the_frame_end_to_end() {
             .is_some_and(|detail| detail.contains(qcore_e2e_contracts::PROBE_CALLEE)),
         "{production:?}"
     );
+}
+
+/// Card W45-FB-LIST-UNLINK-CURRENT-FRAME: `mk_list_foreach_safe` unlinking
+/// the current cursor directly (`mk_list_del(head)`) is admitted.
+#[test]
+fn safe_traversal_unlinking_current_cursor_is_admitted() {
+    if !clang_available() {
+        return;
+    }
+    let found = bound(
+        "void subject(struct config *config) {\n\
+           struct mk_list *head, *tmp;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) { mk_list_del(head); }\n\
+         }\n",
+    );
+    assert_eq!(found.list, "config.outputs");
+    assert_eq!(found.traversal, "safe");
+    assert_eq!(found.frame_functions, ["mk_list_del"]);
+}
+
+/// Card W45-FB-LIST-UNLINK-CURRENT-FRAME: `mk_list_foreach_safe` unlinking
+/// the element `mk_list_entry` / `container_of` binds from the cursor is
+/// admitted (assignment form, declaration-with-initializer form, conditional
+/// unlink, and pair-delegating `__mk_list_del` helper).
+#[test]
+fn safe_traversal_unlinking_container_of_entry_is_admitted() {
+    if !clang_available() {
+        return;
+    }
+    let found = bound(
+        "void subject(struct config *config) {\n\
+           struct mk_list *head, *tmp; struct instance *e;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             e = mk_list_entry(head, struct instance, _head);\n\
+             mk_list_del(&e->_head);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(found.list, "config.outputs");
+    assert_eq!(found.traversal, "safe");
+    assert_eq!(found.frame_functions, ["mk_list_del"]);
+
+    let conditional = bound(
+        "void subject(struct config *config, int target) {\n\
+           struct mk_list *head, *tmp;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             struct instance *e = mk_list_entry(head, struct instance, _head);\n\
+             if (e->id == target) { mk_list_del(&e->_head); }\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(conditional.traversal, "safe");
+    assert_eq!(conditional.frame_functions, ["mk_list_del"]);
+
+    let delegated = bound(
+        "static inline void __del_pair(struct mk_list *prev, struct mk_list *next) {\n\
+           prev->next = next; next->prev = prev;\n\
+         }\n\
+         static inline void del_via_pair(struct mk_list *entry) {\n\
+           __del_pair(entry->prev, entry->next);\n\
+           entry->prev = (void *)0;\n\
+           entry->next = (void *)0;\n\
+         }\n\
+         void subject(struct config *config) {\n\
+           struct mk_list *head, *tmp; struct instance *e;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             e = mk_list_entry(head, struct instance, _head);\n\
+             del_via_pair(&e->_head);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(delegated.frame_functions, ["__del_pair", "del_via_pair"]);
+}
+
+/// Card W45-FB-LIST-UNLINK-CURRENT-FRAME: fail-closed refusals on non-`_safe`
+/// unlinks, unlinking `tmp` or another node, rebinding `e`, wrong member,
+/// double unlink, and insertions or direct link writes alongside unlink.
+#[test]
+fn unsafe_or_invalid_unlink_frames_are_refused() {
+    if !clang_available() {
+        return;
+    }
+    // Non-safe traversal unlinking current cursor.
+    let (code, _) = refusal(
+        "void subject(struct config *config) {\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &config->outputs) { mk_list_del(head); }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
+
+    // Non-safe traversal unlinking container_of entry.
+    let (code, _) = refusal(
+        "void subject(struct config *config) {\n\
+           struct mk_list *head; struct instance *e;\n\
+           mk_list_foreach(head, &config->outputs) {\n\
+             e = mk_list_entry(head, struct instance, _head);\n\
+             mk_list_del(&e->_head);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
+
+    // Safe traversal unlinking the saved successor `tmp`.
+    let (code, _) = refusal(
+        "void subject(struct config *config) {\n\
+           struct mk_list *head, *tmp;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) { mk_list_del(tmp); }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
+
+    // Safe traversal binding `e` from `tmp` and unlinking `&e->_head`.
+    let (code, _) = refusal(
+        "void subject(struct config *config) {\n\
+           struct mk_list *head, *tmp; struct instance *e;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             e = mk_list_entry(tmp, struct instance, _head);\n\
+             mk_list_del(&e->_head);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
+
+    // Safe traversal rebinding `e` before unlinking.
+    let (code, _) = refusal(
+        "void subject(struct config *config, struct instance *other) {\n\
+           struct mk_list *head, *tmp; struct instance *e;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             e = mk_list_entry(head, struct instance, _head);\n\
+             e = other;\n\
+             mk_list_del(&e->_head);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
+
+    // Safe traversal unlinking a different list member of `e`.
+    let (code, _) = refusal(
+        "void subject(struct config *config) {\n\
+           struct mk_list *head, *tmp; struct instance *e;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             e = mk_list_entry(head, struct instance, _head);\n\
+             mk_list_del(&e->tasks);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
+
+    // Safe traversal with an insertion alongside unlink.
+    let (code, _) = refusal(
+        "void subject(struct config *config, struct instance *fresh) {\n\
+           struct mk_list *head, *tmp;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             mk_list_del(head);\n\
+             mk_list_add(&fresh->_head, &config->inputs);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
+
+    // Safe traversal with a direct link write alongside unlink.
+    let (code, _) = refusal(
+        "void subject(struct config *config, struct instance *e) {\n\
+           struct mk_list *head, *tmp;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             mk_list_del(head);\n\
+             e->_head.next = head;\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
+
+    // Safe traversal unlinking twice in the same iteration.
+    let (code, _) = refusal(
+        "void subject(struct config *config) {\n\
+           struct mk_list *head, *tmp;\n\
+           mk_list_foreach_safe(head, tmp, &config->outputs) {\n\
+             mk_list_del(head);\n\
+             mk_list_del(head);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-links");
 }

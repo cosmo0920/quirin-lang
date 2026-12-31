@@ -208,7 +208,7 @@ fn a_refused_module_admits_no_library_function() {
         callees: BTreeSet::from(["strlen".to_owned()]),
         ..FrameSummary::default()
     };
-    let frame = compose(&local, &BTreeMap::new(), &refused);
+    let frame = compose(&local, &BTreeMap::new(), &refused, false);
     assert!(frame.library.is_empty());
     assert!(
         frame
@@ -218,7 +218,121 @@ fn a_refused_module_admits_no_library_function() {
         "{:?}",
         frame.undefined
     );
-    let frame = compose(&local, &BTreeMap::new(), ReadOnlyLibrary::declared());
+    let frame = compose(&local, &BTreeMap::new(), ReadOnlyLibrary::declared(), false);
     assert_eq!(frame.library, ["strlen"]);
     assert_eq!(frame.undefined, None);
+}
+
+/// The Lean `unlinkCurrentVectors` rows: five gates and expected Bool.
+fn lean_unlink_vectors() -> Vec<(Vec<bool>, bool)> {
+    let table = LEAN
+        .split("def unlinkCurrentVectors : List (List Bool × Bool) := [")
+        .nth(1)
+        .expect("unlinkCurrentVectors table header");
+    let table = &table[..table.find("\n]").expect("end of unlinkCurrentVectors table")];
+    table
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("(["))
+        .map(|row| {
+            let row = row.trim_end_matches(',');
+            let row = &row[1..row.len() - 1];
+            let close = row.find(']').expect("gates");
+            let gates = row[1..close]
+                .split(',')
+                .map(|cell| match cell.trim() {
+                    "true" => true,
+                    "false" => false,
+                    other => panic!("not a Bool: {other}"),
+                })
+                .collect();
+            let expected = match row[close + 1..].trim_start_matches([',', ' ']) {
+                "true" => true,
+                "false" => false,
+                other => panic!("not a Bool: {other}"),
+            };
+            (gates, expected)
+        })
+        .collect()
+}
+
+/// Card W45-FB-LIST-UNLINK-CURRENT-FRAME: the unlink-current gate vectors
+/// match `proof/QCore/ListLengthBound.lean` and cover all 32 gate states.
+#[test]
+fn the_unlink_current_vectors_hold_and_match_the_lean_table() {
+    for (gates, expected) in UNLINK_CURRENT_VECTORS {
+        assert_eq!(
+            unlink_current_admitted(&unlink_vector_shape(*gates)),
+            *expected,
+            "{gates:?}"
+        );
+    }
+    let rust = UNLINK_CURRENT_VECTORS
+        .iter()
+        .map(|(gates, expected)| (gates.to_vec(), *expected))
+        .collect::<Vec<_>>();
+    assert_eq!(lean_unlink_vectors(), rust);
+    for bits in 0u8..32 {
+        let flag = |n: u8| bits & (1 << n) != 0;
+        let shape = unlink_vector_shape([flag(0), flag(1), flag(2), flag(3), flag(4)]);
+        assert_eq!(unlink_current_admitted(&shape), bits == 0b11111, "{shape:?}");
+    }
+}
+
+/// Card W45-FB-LIST-UNLINK-CURRENT-FRAME: `compose` excuses a checked unlink
+/// primitive only for a `_safe` traversal when it runs at most once per
+/// iteration and no other call writes links.
+#[test]
+fn compose_admits_checked_unlink_only_when_safe_and_single() {
+    let mut summaries = BTreeMap::new();
+    summaries.insert(
+        "__mk_list_del".to_owned(),
+        FrameSummary {
+            link_write: Some("a write to a list pointer `next` (`struct mk_list *`)".into()),
+            unlink_role: Some(UnlinkRole::PairHelper),
+            ..FrameSummary::default()
+        },
+    );
+    summaries.insert(
+        "mk_list_del".to_owned(),
+        FrameSummary {
+            link_write: Some("a write to a list pointer `prev` (`struct mk_list *`)".into()),
+            callees: BTreeSet::from(["__mk_list_del".to_owned()]),
+            unlink_role: Some(UnlinkRole::DelegatesToPair("__mk_list_del".to_owned())),
+            ..FrameSummary::default()
+        },
+    );
+    let single_unlink = FrameSummary {
+        current_node_calls: BTreeSet::from(["mk_list_del".to_owned()]),
+        ..FrameSummary::default()
+    };
+    let library = ReadOnlyLibrary::declared();
+    // Safe traversal with a single checked unlink-current call -> admitted.
+    let admitted = compose(&single_unlink, &summaries, library, true);
+    assert_eq!(admitted.link_write, None);
+    assert_eq!(admitted.functions, ["__mk_list_del", "mk_list_del"]);
+    // Non-safe traversal -> refused.
+    let non_safe = compose(&single_unlink, &summaries, library, false);
+    assert!(non_safe.link_write.is_some());
+    // Repeated sequential unlink on the same iteration -> refused.
+    let repeated = FrameSummary {
+        current_node_calls: BTreeSet::from(["mk_list_del".to_owned()]),
+        sequential_current_node_pairs: BTreeSet::from([(
+            "mk_list_del".to_owned(),
+            "mk_list_del".to_owned(),
+        )]),
+        ..FrameSummary::default()
+    };
+    assert!(compose(&repeated, &summaries, library, true).link_write.is_some());
+    // Unlinking current node AND another node (`mk_list_del` in `callees`) -> refused.
+    let with_other_unlink = FrameSummary {
+        current_node_calls: BTreeSet::from(["mk_list_del".to_owned()]),
+        callees: BTreeSet::from(["mk_list_del".to_owned()]),
+        ..FrameSummary::default()
+    };
+    assert!(
+        compose(&with_other_unlink, &summaries, library, true)
+            .link_write
+            .is_some()
+    );
 }
