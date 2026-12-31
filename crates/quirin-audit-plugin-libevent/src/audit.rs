@@ -20,11 +20,11 @@
 //! operations
 //! (`crates/qcore-audit/src/prepare.rs`, card W44-QUIRIN-AUDIT-PREPARE).
 
-use std::collections::BTreeSet;
-use std::ffi::OsString;
-use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
+
+pub use quirin_audit_plugin::helpers::{
+    file_digest as digest, logged_normalized as logged, which,
+};
 
 pub fn text(path: &Path) -> Result<&str, String> {
     path.to_str()
@@ -39,13 +39,6 @@ pub fn read_text(path: &Path) -> Result<String, String> {
 
 pub fn write_text(path: &Path, contents: &str) -> Result<(), String> {
     std::fs::write(path, contents).map_err(|error| format!("{}: {error}", path.display()))
-}
-
-/// SHA-256 of the file's bytes.
-pub fn digest(path: &Path) -> Result<String, String> {
-    std::fs::read(path)
-        .map(|bytes| qcore_schemas::sha256_hex(&bytes))
-        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 /// Strict UTF-8 with universal newlines (`\r\n` and `\r` read as `\n`).
@@ -70,54 +63,13 @@ pub fn strip_whitespace(text: &str) -> &str {
 /// stripped; a nonzero exit is an error carrying its standard error. Standard
 /// input is closed; none of the commands reads it.
 pub fn capture(program: &str, arguments: &[&str]) -> Result<String, String> {
-    let output = Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("{program}: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "command {:?} failed ({}): {}",
-            std::iter::once(program)
-                .chain(arguments.iter().copied())
-                .collect::<Vec<_>>(),
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    decode(output.stdout).map(|output| strip_whitespace(&output).to_owned())
-}
-
-/// Run a command with standard output and error through one pipe into
-/// `path`, written whatever the exit status; a nonzero exit is then an error.
-pub fn logged(command: &[String], path: &Path) -> Result<(), String> {
-    let (mut reader, writer) = std::io::pipe().map_err(|error| error.to_string())?;
-    let error_writer = writer.try_clone().map_err(|error| error.to_string())?;
-    let mut child = {
-        // The command owns both write ends; it is dropped once the child holds
-        // them, so the read below ends with the child's output.
-        let mut process = Command::new(&command[0]);
-        process
-            .args(&command[1..])
-            .stdin(Stdio::null())
-            .stdout(writer)
-            .stderr(error_writer);
-        process
-            .spawn()
-            .map_err(|error| format!("{}: {error}", command[0]))?
+    let output = quirin_audit_plugin::helpers::captured(program, arguments, None)?;
+    let normalized = if output.contains('\r') {
+        output.replace("\r\n", "\n").replace('\r', "\n")
+    } else {
+        output
     };
-    let mut bytes = Vec::new();
-    let read = reader.read_to_end(&mut bytes);
-    let status = child.wait().map_err(|error| error.to_string())?;
-    read.map_err(|error| error.to_string())?;
-    write_text(path, &decode(bytes)?)?;
-    if !status.success() {
-        let code = status
-            .code()
-            .map_or_else(|| status.to_string(), |code| code.to_string());
-        return Err(format!("command failed ({code}); see {}", path.display()));
-    }
-    Ok(())
+    Ok(strip_whitespace(&normalized).to_owned())
 }
 
 /// Resolve a path without requiring it to exist: symbolic links resolved for
@@ -157,43 +109,6 @@ pub fn suffix(path: &Path) -> &str {
         Some(index) if index > 0 && index < name.len() - 1 => &name[index..],
         _ => "",
     }
-}
-
-/// Find a program: a name with a separator is checked as given; otherwise the
-/// first executable, non-directory entry of `PATH` (duplicates skipped),
-/// spelled as the directory joined with the name.
-pub fn which(name: &str) -> Option<String> {
-    let usable = |path: &Path| path.exists() && executable(path) && !path.is_dir();
-    if name.chars().any(std::path::is_separator) {
-        return usable(Path::new(name)).then(|| name.to_owned());
-    }
-    let search: OsString = std::env::var_os("PATH").unwrap_or_else(|| "/bin:/usr/bin".into());
-    if search.is_empty() {
-        return None;
-    }
-    let mut seen = BTreeSet::new();
-    for directory in std::env::split_paths(&search) {
-        if !seen.insert(directory.clone()) {
-            continue;
-        }
-        let candidate = directory.join(name);
-        if usable(&candidate) {
-            return candidate.to_str().map(str::to_owned);
-        }
-    }
-    None
-}
-
-#[cfg(unix)]
-fn executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.metadata()
-        .is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
-}
-
-#[cfg(not(unix))]
-fn executable(path: &Path) -> bool {
-    path.is_file()
 }
 
 /// The `KEY=VALUE` entries of a CMake cache, comments (`#`, `//`) skipped;

@@ -17,19 +17,12 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
+pub use quirin_audit_plugin::helpers::{
+    captured as capture, file_digest as sha_file, logged_append as logged,
+};
 use serde_json::Value;
-
-/// SHA-256 of a file's bytes.
-///
-/// # Errors
-///
-/// An unreadable file.
-pub fn sha_file(path: &Path) -> Result<String, String> {
-    let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    Ok(qcore_schemas::sha256_hex(&bytes))
-}
 
 /// Whether a relative path lies under version-control metadata (a `.git`
 /// directory or file at any depth). The audit's own `git` refreshes a fresh
@@ -152,60 +145,6 @@ pub fn now() -> String {
             || "unrecorded".to_owned(),
             |output| String::from_utf8_lossy(&output.stdout).trim().to_owned(),
         )
-}
-
-/// Run a command to completion, capturing its standard output; standard
-/// error goes to `log` when given.
-///
-/// # Errors
-///
-/// A spawn failure or a nonzero exit, with the command and its stderr.
-pub fn capture(
-    program: &str,
-    arguments: &[&str],
-    directory: Option<&Path>,
-) -> Result<String, String> {
-    let mut command = Command::new(program);
-    command.args(arguments).stdin(Stdio::null());
-    if let Some(directory) = directory {
-        command.current_dir(directory);
-    }
-    let output = command
-        .output()
-        .map_err(|error| format!("{program}: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "`{program} {}` failed ({}): {}",
-            arguments.join(" "),
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    String::from_utf8(output.stdout).map_err(|error| format!("{program}: {error}"))
-}
-
-/// Run a command with its standard output and error appended to `log`.
-/// Returns its exit code (`-1` for a signal).
-///
-/// # Errors
-///
-/// A spawn failure or an unopenable log.
-pub fn logged(command: &mut Command, log: &Path) -> Result<i32, String> {
-    let file = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log)
-        .map_err(|error| format!("{}: {error}", log.display()))?;
-    let error_file = file
-        .try_clone()
-        .map_err(|error| format!("{}: {error}", log.display()))?;
-    let status = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(file))
-        .stderr(Stdio::from(error_file))
-        .status()
-        .map_err(|error| format!("{:?}: {error}", command.get_program()))?;
-    Ok(status.code().unwrap_or(-1))
 }
 
 /// Whether `text` is 64 lowercase hex digits.

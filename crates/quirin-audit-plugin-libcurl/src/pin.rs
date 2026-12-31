@@ -138,9 +138,7 @@ pub fn verify_tree(root: &Path) -> Vec<Mismatch> {
     FILES
         .iter()
         .filter_map(|(file, expected)| {
-            let found = std::fs::read(root.join(file))
-                .ok()
-                .map(|bytes| qcore_schemas::sha256_hex(&bytes));
+            let found = quirin_audit_plugin::helpers::file_digest(&root.join(file)).ok();
             (found.as_deref() != Some(*expected)).then(|| Mismatch {
                 file: (*file).to_owned(),
                 expected: (*expected).to_owned(),

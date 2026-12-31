@@ -32,7 +32,9 @@
 //!   artifact's SHA-256) and [`verify_artifacts`], the check the host applies;
 //! * [`testing`], a harness that runs a plugin binary as the host would;
 //! * [`json_text`], ordered, indented JSON text with ASCII escapes, for
-//!   records compared byte for byte.
+//!   records compared byte for byte;
+//! * [`helpers`], shared process execution (`captured`, `logged`), `PATH`
+//!   lookup (`which`) and file SHA-256 digests (`file_digest`).
 //!
 //! What stays in the host: dispatch, the search path, the cleared
 //! environment, quotas, confinement of the working directory, and the
@@ -52,6 +54,7 @@ use std::process::ExitCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub mod helpers;
 pub mod json_text;
 pub mod testing;
 pub mod tool_checkout;

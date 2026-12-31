@@ -49,6 +49,7 @@
 
 use std::path::{Path, PathBuf};
 
+use quirin_audit_plugin::helpers::{captured, file_digest};
 use quirin_audit_plugin::tool_checkout::accept_default;
 use quirin_audit_plugin::{
     CertificateReference, ProposedVerdict, Request, Response, Severity, VerdictClaim,
@@ -216,9 +217,7 @@ pub fn prepare(request: &Request, options: &Options) -> Result<Response, String>
             .as_deref()
             .ok_or_else(|| format!("prepare requires --tarball FILE\n{USAGE}"))?,
     );
-    let bytes =
-        std::fs::read(&tarball).map_err(|error| format!("{}: {error}", tarball.display()))?;
-    let digest = qcore_schemas::sha256_hex(&bytes);
+    let digest = file_digest(&tarball)?;
     if digest != pin::TARBALL_SHA256 {
         return Err(format!(
             "{} has SHA-256 {digest}, not the pinned libcurl {} release tarball {} ({})",
@@ -247,16 +246,13 @@ pub fn prepare(request: &Request, options: &Options) -> Result<Response, String>
         );
     } else {
         std::fs::create_dir_all(&root).map_err(|error| format!("{}: {error}", root.display()))?;
-        let status = std::process::Command::new("tar")
-            .arg("-xzf")
-            .arg(&tarball)
-            .arg("-C")
-            .arg(&root)
-            .status()
-            .map_err(|error| format!("tar: {error}"))?;
-        if !status.success() {
-            return Err(format!("tar -xzf {} exited {status}", tarball.display()));
-        }
+        let tarball_text = tarball
+            .to_str()
+            .ok_or_else(|| format!("non-UTF-8 path {}", tarball.display()))?;
+        let root_text = root
+            .to_str()
+            .ok_or_else(|| format!("non-UTF-8 path {}", root.display()))?;
+        captured("tar", &["-xzf", tarball_text, "-C", root_text], None)?;
         let mismatches = pin::verify_tree(&tree);
         if !mismatches.is_empty() {
             return Err(format!(

@@ -57,8 +57,8 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
+use quirin_audit_plugin::helpers::{captured, file_digest, logged, which};
 use quirin_audit_plugin::{
     CertificateReference, ProposedVerdict, Request, Response, Severity, VerdictClaim,
 };
@@ -209,73 +209,14 @@ impl CheckOptions {
     }
 }
 
-fn file_digest(path: &Path) -> Result<String, String> {
-    std::fs::read(path)
-        .map(|bytes| qcore_schemas::sha256_hex(&bytes))
-        .map_err(|error| format!("{}: {error}", path.display()))
-}
-
 fn write_json(path: &Path, value: &Value) -> Result<(), String> {
     let mut bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
     std::fs::write(path, bytes).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// Run `program` in `directory`, its output to `log`.
-fn logged(
-    program: &str,
-    arguments: &[&str],
-    directory: &Path,
-    environment: &[(&str, &str)],
-    log: &Path,
-) -> Result<(), String> {
-    let file = std::fs::File::create(log).map_err(|error| format!("{}: {error}", log.display()))?;
-    let error = file
-        .try_clone()
-        .map_err(|error| format!("{}: {error}", log.display()))?;
-    let mut command = Command::new(program);
-    command
-        .args(arguments)
-        .current_dir(directory)
-        .stdin(Stdio::null())
-        .stdout(file)
-        .stderr(error);
-    for (name, value) in environment {
-        command.env(name, value);
-    }
-    let status = command
-        .status()
-        .map_err(|error| format!("{program}: {error}"))?;
-    if !status.success() {
-        return Err(format!(
-            "{program} {} failed ({status}); see {}",
-            arguments.join(" "),
-            log.display()
-        ));
-    }
-    Ok(())
-}
-
-fn captured(program: &str, arguments: &[&str], directory: &Path) -> Result<String, String> {
-    let output = Command::new(program)
-        .args(arguments)
-        .current_dir(directory)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("{program}: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "{program} {} failed ({}): {}",
-            arguments.join(" "),
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
 fn first_line(program: &str, argument: &str) -> String {
-    captured(program, &[argument], Path::new("."))
+    captured(program, &[argument], Some(Path::new(".")))
         .map(|text| text.lines().next().unwrap_or("").trim().to_owned())
         .unwrap_or_else(|error| format!("unavailable: {error}"))
 }
@@ -320,7 +261,7 @@ pub fn prepare(
     let output_text = output
         .to_str()
         .ok_or_else(|| format!("non-UTF-8 path {}", output.display()))?;
-    captured("tar", &["-xzf", tarball_text, "-C", output_text], &output)?;
+    captured("tar", &["-xzf", tarball_text, "-C", output_text], Some(&output))?;
     let version = pin::release_version(&tree)?;
     if version != pin.version {
         return Err(format!(
@@ -343,7 +284,7 @@ pub fn prepare(
     logged(
         perl,
         &configure,
-        &tree,
+        Some(&tree),
         &[("CC", &clang_path)],
         &output.join("openssl-configure.log"),
     )?;
@@ -351,7 +292,7 @@ pub fn prepare(
     logged(
         make,
         &[&parallel, "build_generated"],
-        &tree,
+        Some(&tree),
         &[],
         &output.join("openssl-generate.log"),
     )?;
@@ -364,7 +305,7 @@ pub fn prepare(
         if compiled.contains_key(&definition.object) {
             continue;
         }
-        let printed = captured(make, &["-n", &definition.object], &tree)?;
+        let printed = captured(make, &["-n", &definition.object], Some(&tree))?;
         let flags = shell::compile_flags(&printed, &definition.object, &definition.file)?;
         if flags != set.flag_sets[&definition.flags] {
             return Err(format!(
@@ -409,7 +350,7 @@ pub fn prepare(
         "compiled_objects": compiled,
         "tools": {
             "clang": first_line(&clang_path, "--version"),
-            "perl": captured(perl, &["-e", "print $^V"], &output)
+            "perl": captured(perl, &["-e", "print $^V"], Some(&output))
                 .unwrap_or_else(|error| format!("unavailable: {error}")),
             "make": first_line(make, "--version"),
         },
@@ -433,17 +374,6 @@ pub fn prepare(
         ),
     );
     Ok(response)
-}
-
-/// `name` resolved on `PATH`, when it has no directory part.
-fn which(name: &str) -> Option<String> {
-    if name.contains('/') {
-        return Some(name.to_owned());
-    }
-    std::env::split_paths(&std::env::var_os("PATH")?)
-        .map(|directory| directory.join(name))
-        .find(|candidate| candidate.is_file())
-        .map(|path| path.display().to_string())
 }
 
 /// One obligation of a binding.

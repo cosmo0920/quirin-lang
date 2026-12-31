@@ -119,9 +119,7 @@ fn walk(root: &Path, directory: &Path, files: &mut Vec<(String, String)>) -> Res
                 .to_str()
                 .ok_or_else(|| format!("non-UTF-8 path {}", path.display()))?
                 .replace('\\', "/");
-            let bytes =
-                std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-            files.push((relative, qcore_schemas::sha256_hex(&bytes)));
+            files.push((relative, quirin_audit_plugin::helpers::file_digest(&path)?));
         } else {
             return Err(format!(
                 "{} is neither a regular file nor a directory",
