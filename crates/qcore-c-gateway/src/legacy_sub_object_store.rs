@@ -125,12 +125,29 @@ pub enum MemberKind {
 /// The destination of one admitted sub-object store.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Destination {
-    /// The pointer the store dereferences (`R` of `R->F` and `R[I].F`);
+    /// The pointer the store dereferences (`R` of `R->F`, `R[I].F`, `R->B->F`);
     /// `None` for a store into this function's own record object.
     pub base: Option<String>,
     /// The member's place spelling, the only place the store may write.
     pub place: String,
     pub member: MemberKind,
+    /// Card **W45-SUB-OBJECT-STORE-CHAIN**: intermediate `->` pointer links
+    /// along a scalar chain destination (empty for single-selection stores and
+    /// pure nested-aggregate `.` stores). Each entry carries full
+    /// `W44-INDIRECT-CHAIN-ACCESS` link obligations at transfer time.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<String>,
+}
+
+impl Destination {
+    /// The root identifier of the destination place.
+    pub fn root_name(&self) -> &str {
+        let end = self
+            .place
+            .find(['.', '-', '['])
+            .unwrap_or(self.place.len());
+        &self.place[..end]
+    }
 }
 
 /// The stored value, as the classifier read it.
@@ -253,8 +270,10 @@ fn member_kind(model: &TypedAccessModel, tag: &str, field: &str) -> Option<Membe
     }
 }
 
-/// Read one left-hand side as a store into one member through a resolved,
-/// typed base. `roots` is [`RecordRoots::read`]'s answer for the function.
+/// Read one left-hand side as a store into one member — or, for a scalar leaf
+/// (card **W45-SUB-OBJECT-STORE-CHAIN**), through a bounded member chain or
+/// nested aggregate — through a resolved, typed base. `roots` is
+/// [`RecordRoots::read`]'s answer for the function.
 pub fn read_destination(
     left: &[&str],
     model: &TypedAccessModel,
@@ -271,7 +290,7 @@ pub fn read_destination(
         ["(", "&", name, ")", ..] if is_name(name) => (*name, true, 4),
         _ => return Err("prefix"),
     };
-    let Some((tag, kind)) = roots.root(root) else {
+    let Some((root_tag, kind)) = roots.root(root) else {
         return Err("root-untyped");
     };
     let pointer = *kind == RootKind::Pointer;
@@ -293,20 +312,19 @@ pub fn read_destination(
         subscripted = true;
         at = close + 1;
     }
-    // Exactly one selection: `->` through a pointer (or `( & S )`), `.` on an
+    // First selection: `->` through a pointer (or `( & S )`), `.` on an
     // object or an element.
     let arrow = left.get(at..at + 2) == Some(&["-", ">"][..]);
-    let (field, selector_len) = if arrow {
+    let (first_field, first_len) = if arrow {
         (left.get(at + 2).copied(), 3)
     } else if left.get(at) == Some(&".") {
         (left.get(at + 1).copied(), 2)
     } else {
         return Err("selection");
     };
-    let field = field.filter(|field| is_name(field)).ok_or("selection")?;
-    if at + selector_len != left.len() {
-        return Err("chain");
-    }
+    let first_field = first_field
+        .filter(|field| is_name(field))
+        .ok_or("selection")?;
     let through_pointer = match (kind, address, subscripted, arrow) {
         // `R -> F`, `R [ I ] . F`
         (RootKind::Pointer, false, false, true) | (RootKind::Pointer, false, true, false) => true,
@@ -316,19 +334,193 @@ pub fn read_destination(
         | (RootKind::Array, false, true, false) => false,
         _ => return Err("selector-mismatch"),
     };
-    let member = member_kind(model, tag, field).ok_or("member")?;
-    let place = if subscripted {
-        format!("{root}[].{field}")
-    } else if through_pointer {
-        format!("{root}->{field}")
+    at += first_len;
+
+    // Single member selection (W45-SUB-OBJECT-STORES): admits both scalar and
+    // pointer members with exact original place spelling.
+    if at == left.len() {
+        let member = member_kind(model, root_tag, first_field).ok_or("member")?;
+        let place = if subscripted {
+            format!("{root}[].{first_field}")
+        } else if through_pointer {
+            format!("{root}->{first_field}")
+        } else {
+            format!("{root}.{first_field}")
+        };
+        return Ok(Destination {
+            base: through_pointer.then(|| root.to_owned()),
+            place,
+            member,
+            links: Vec::new(),
+        });
+    }
+
+    // Card W45-SUB-OBJECT-STORE-CHAIN: bounded member chain / nested aggregate
+    // / subscripted array-of-struct destination ending in a non-volatile,
+    // non-atomic scalar leaf.
+    let mut tag = root_tag.clone();
+    let mut field = first_field;
+    let mut selections = if subscripted { 2usize } else { 1usize };
+    let mut links: Vec<String> = Vec::new();
+    let mut segment = if subscripted {
+        format!("[].{first_field}")
     } else {
-        format!("{root}.{field}")
+        first_field.to_owned()
     };
-    Ok(Destination {
-        base: through_pointer.then(|| root.to_owned()),
-        place,
-        member,
-    })
+    let mut place = if subscripted {
+        format!("{root}[].{first_field}")
+    } else if through_pointer {
+        format!("{root}->{first_field}")
+    } else {
+        format!("{root}.{first_field}")
+    };
+
+    loop {
+        if !model.record_definition_is_complete(&tag) {
+            return Err("incomplete-record");
+        }
+        let next_arrow = left.get(at..at + 2) == Some(&["-", ">"][..]);
+        let next_dot = left.get(at) == Some(&".");
+        if next_arrow {
+            let pointee = model.record_pointer_field(&tag, field).ok_or("chain")?;
+            if selections >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT {
+                return Err("depth-limit");
+            }
+            links.push(std::mem::take(&mut segment));
+            tag = pointee.to_owned();
+            at += 2;
+            field = left
+                .get(at)
+                .copied()
+                .filter(|name| is_name(name))
+                .ok_or("selection")?;
+            at += 1;
+            selections += 1;
+            segment.push_str(field);
+            place.push_str("->");
+            place.push_str(field);
+        } else if next_dot {
+            let embedded = model.record_field(&tag, field).ok_or("chain")?;
+            if selections >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT {
+                return Err("depth-limit");
+            }
+            tag = embedded.to_owned();
+            at += 1;
+            field = left
+                .get(at)
+                .copied()
+                .filter(|name| is_name(name))
+                .ok_or("selection")?;
+            at += 1;
+            selections += 1;
+            if !segment.is_empty() {
+                segment.push('.');
+            }
+            segment.push_str(field);
+            place.push('.');
+            place.push_str(field);
+        } else if left.get(at) == Some(&"[") {
+            let close = close_of(left, at, "[", "]").ok_or("subscript")?;
+            let index = &left[at + 1..close];
+            if !is_scalar_value_expression(index, model, types) {
+                return Err("subscript-index");
+            }
+            selections += 1;
+            if selections > crate::indirect_chain_access::CHAIN_SELECTION_LIMIT {
+                return Err("depth-limit");
+            }
+            let after_sub = close + 1;
+            if after_sub == left.len() {
+                if model.scalar_array_field(&tag, field) {
+                    place.push_str("[]");
+                    return Ok(Destination {
+                        base: through_pointer.then(|| root.to_owned()),
+                        place,
+                        member: MemberKind::Scalar,
+                        links,
+                    });
+                }
+                return Err("chain");
+            }
+            let after_dot = left.get(after_sub) == Some(&".");
+            let after_arrow = left.get(after_sub..after_sub + 2) == Some(&["-", ">"][..]);
+            if after_dot && let Some(embedded) = model.record_array_field(&tag, field) {
+                if selections >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT {
+                    return Err("depth-limit");
+                }
+                segment.push_str("[]");
+                place.push_str("[]");
+                tag = embedded.to_owned();
+                at = after_sub + 1;
+                field = left
+                    .get(at)
+                    .copied()
+                    .filter(|name| is_name(name))
+                    .ok_or("selection")?;
+                at += 1;
+                selections += 1;
+                segment.push('.');
+                segment.push_str(field);
+                place.push('.');
+                place.push_str(field);
+            } else if after_dot && let Some(pointee) = model.record_pointer_field(&tag, field) {
+                if selections >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT {
+                    return Err("depth-limit");
+                }
+                links.push(std::mem::take(&mut segment));
+                place.push_str("[]");
+                tag = pointee.to_owned();
+                at = after_sub + 1;
+                field = left
+                    .get(at)
+                    .copied()
+                    .filter(|name| is_name(name))
+                    .ok_or("selection")?;
+                at += 1;
+                selections += 1;
+                segment.push_str(field);
+                place.push('.');
+                place.push_str(field);
+            } else if after_arrow
+                && let Some(pointee) = model.record_pointer_array_field(&tag, field)
+            {
+                if selections >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT {
+                    return Err("depth-limit");
+                }
+                segment.push_str("[]");
+                links.push(std::mem::take(&mut segment));
+                place.push_str("[]");
+                tag = pointee.to_owned();
+                at = after_sub + 2;
+                field = left
+                    .get(at)
+                    .copied()
+                    .filter(|name| is_name(name))
+                    .ok_or("selection")?;
+                at += 1;
+                selections += 1;
+                segment.push_str(field);
+                place.push_str("->");
+                place.push_str(field);
+            } else {
+                return Err("chain");
+            }
+        } else {
+            return Err("chain");
+        }
+
+        if at == left.len() {
+            if !model.scalar_field(&tag, field) {
+                return Err("chain");
+            }
+            return Ok(Destination {
+                base: through_pointer.then(|| root.to_owned()),
+                place,
+                member: MemberKind::Scalar,
+                links,
+            });
+        }
+    }
 }
 
 /// Whether `right` is the null constant: `0`, `NULL`, or `( void * ) 0` with
@@ -449,6 +641,7 @@ pub(super) fn transfer(
         value_bases,
         alias_read,
         fallback,
+        chains,
     } = &node.instruction
     else {
         return base(node, state, diagnostics);
@@ -469,7 +662,9 @@ pub(super) fn transfer(
             diagnostics,
         );
     }
-    // 1. The dereferenced base, and every base the scalar value reads through.
+    // 1. The dereferenced base, every base the scalar value reads through, and
+    //    every W44-INDIRECT-CHAIN-ACCESS link obligation (card
+    //    W45-SUB-OBJECT-STORE-CHAIN).
     let sanctioned = destination.base.as_ref().is_some_and(|pointer_base| {
         context
             .sanctioned
@@ -477,6 +672,13 @@ pub(super) fn transfer(
     });
     if sanctioned || !bases_resolve(destination, value_bases, &state) {
         return refuse(state, diagnostics);
+    }
+    for chain in chains {
+        if super::null_premise_route::chain_resolves_premised(function, node.line, &state, chain)
+            .is_err()
+        {
+            return refuse(state, diagnostics);
+        }
     }
     // 2. and 3. The value.
     let mut state = state;
@@ -558,12 +760,16 @@ pub(super) fn call_runs(
     let super::LegacyInstruction::SubObjectStore {
         destination,
         value_bases,
+        chains,
         ..
     } = instruction
     else {
         return false;
     };
     bases_resolve(destination, value_bases, state)
+        && chains
+            .iter()
+            .all(|chain| crate::indirect_chain_access::chain_resolves(state, chain).is_ok())
 }
 
 /// Step 3: whether storing the pointer `name` holds stores no identity this

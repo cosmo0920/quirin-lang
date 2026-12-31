@@ -1249,6 +1249,11 @@ pub enum LegacyInstruction {
         /// The C02-P-ALIAS obligation of the dereferenced base.
         alias_read: Option<AliasPeers>,
         fallback: Box<LegacyInstruction>,
+        /// Card **W45-SUB-OBJECT-STORE-CHAIN**: W44-INDIRECT-CHAIN-ACCESS link
+        /// obligations for intermediate `->` links in the destination chain and
+        /// any scalar chains in the RHS value.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        chains: Vec<crate::indirect_chain_access::AccessChain>,
     },
     /// Card **CG11-POINTER-VALUED-STORES** (rule 10v): a pointer-valued store
     /// into a typed place whose value carries no identity; see

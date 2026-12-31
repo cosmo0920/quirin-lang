@@ -1156,11 +1156,15 @@ fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
             value_bases,
             alias_read,
             fallback,
+            chains,
         } => {
             if let Some(base) = &destination.base {
                 push_place_root(out, base);
             }
             push_place_root(out, &destination.place);
+            for chain in chains {
+                push_place_root(out, &chain.root);
+            }
             match value {
                 super::sub_object_store::StoredValue::Scalar { bases } => {
                     for base in bases {

@@ -3507,6 +3507,7 @@ fn const_dropped_write_refusal_unit() {
                 base: Some(dest_base.to_owned()),
                 place: format!("{dest_base}->flag"),
                 member: sub_object_store::MemberKind::Scalar,
+                links: Vec::new(),
             },
             value: sub_object_store::StoredValue::Scalar {
                 bases: value_bases.clone(),
@@ -3514,6 +3515,7 @@ fn const_dropped_write_refusal_unit() {
             value_bases,
             alias_read: None,
             fallback: Box::new(LegacyInstruction::NoOp),
+            chains: Vec::new(),
         };
     assert!(!sub_object_store::call_runs(
         &make_sub_object_store("const_interior", Vec::new()),

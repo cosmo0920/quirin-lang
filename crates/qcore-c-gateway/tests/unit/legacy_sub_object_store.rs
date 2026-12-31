@@ -100,6 +100,7 @@ fn each_admitted_destination_shape_names_its_member_place() {
                 base: base.map(str::to_owned),
                 place: place.to_owned(),
                 member,
+                links: Vec::new(),
             },
             "{left}"
         );
@@ -114,8 +115,8 @@ fn every_other_destination_keeps_its_refusal() {
         ("( ( struct r * ) v ) -> count", "prefix"),
         ("v -> count", "root-untyped"),
         ("undeclared -> count", "root-untyped"),
-        ("p -> next -> count", "chain"),
-        ("p -> inner . x", "chain"),
+        ("p -> next -> name", "chain"),
+        ("p -> next -> next -> next -> next -> count", "depth-limit"),
         ("p -> a", "member"),
         ("p -> inner", "member"),
         ("p -> missing", "member"),

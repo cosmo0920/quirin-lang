@@ -590,7 +590,7 @@ pub(crate) fn parse_chain(
 
 /// The access extension handed to the typed walker: a chain ending in a
 /// scalar member.
-fn scalar_chain_end(
+pub(crate) fn scalar_chain_end(
     texts: &[&str],
     index: usize,
     model: &TypedAccessModel,
@@ -605,7 +605,7 @@ fn scalar_chain_end(
 /// Every scalar chain in an admitted run, left to right. The walker admitted
 /// the run with chains as operands, so every chain in it is one of these;
 /// rereading the whole run can only find more obligations, never fewer.
-fn scalar_chains(
+pub(crate) fn scalar_chains(
     texts: &[&str],
     model: &TypedAccessModel,
     types: &FunctionTypes,

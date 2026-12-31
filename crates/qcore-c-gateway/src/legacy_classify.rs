@@ -467,25 +467,72 @@ impl Parser<'_> {
         {
             return None;
         }
-        let equal = texts.iter().position(|text| *text == "=")?;
-        if texts.get(equal + 1) == Some(&"=") {
-            return None;
-        }
+        let (equal, operator) = crate::typed_field_access::statement_assignment(&texts)?;
+        let left = &texts[..equal - operator];
+        let right = &texts[equal + 1..];
         let destination = sub_object_store::read_destination(
-            &texts[..equal],
+            left,
             &self.typed_model,
             &self.typed_types,
             &self.sub_object_roots,
         )
         .ok()?;
-        let right = &texts[equal + 1..];
-        let syntax = sub_object_store::read_value(
+        if operator > 0 && destination.member != sub_object_store::MemberKind::Scalar {
+            return None;
+        }
+        let mut chains = Vec::new();
+        if !destination.links.is_empty() {
+            let root = destination.root_name().to_owned();
+            chains.push(crate::indirect_chain_access::AccessChain {
+                root_never_bound: self.typed_bases.never_bound(&root),
+                root_bound_untracked: false,
+                root_untracked_only: false,
+                root,
+                dereferenced_root: destination.base.is_some(),
+                links: destination.links.clone(),
+                member: destination.place.clone(),
+            });
+        }
+        let syntax = match sub_object_store::read_value(
             right,
             destination.member,
             &self.typed_model,
             &self.typed_types,
-        )
-        .ok()?;
+        ) {
+            Ok(syntax) => syntax,
+            Err(_) if destination.member == sub_object_store::MemberKind::Scalar => {
+                // Card W45-SUB-OBJECT-STORE-CHAIN: admit scalar chains on the
+                // RHS too, attaching their W44 link obligations.
+                let extension = |t: &[&str], i: usize| {
+                    crate::indirect_chain_access::scalar_chain_end(
+                        t,
+                        i,
+                        &self.typed_model,
+                        &self.typed_types,
+                    )
+                };
+                let mut plan = crate::typed_field_access::typed_scalar_value_with(
+                    right,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &extension,
+                )?;
+                let rhs_chains = crate::indirect_chain_access::scalar_chains(
+                    right,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.typed_bases,
+                );
+                for chain in rhs_chains.iter().filter(|chain| chain.dereferenced_root) {
+                    if !plan.bases.contains(&chain.root) {
+                        plan.bases.push(chain.root.clone());
+                    }
+                }
+                chains.extend(rhs_chains);
+                sub_object_store::ValueSyntax::Scalar(plan.bases)
+            }
+            Err(_) => return None,
+        };
         let (value, value_bases) = match syntax {
             sub_object_store::ValueSyntax::Scalar(bases) => (
                 sub_object_store::StoredValue::Scalar {
@@ -563,6 +610,7 @@ impl Parser<'_> {
             value,
             value_bases,
             fallback: Box::new(instruction.clone()),
+            chains,
         })
     }
 

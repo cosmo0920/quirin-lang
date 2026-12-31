@@ -4135,6 +4135,29 @@ pub(crate) fn typed_scalar_value_tokens(
     typed_scalar_value_inner(&texts, Some(tokens), model, types)
 }
 
+/// Card **W45-SUB-OBJECT-STORE-CHAIN**: [`typed_scalar_value`] with an
+/// opt-in reader for accesses the single-selection reader refuses (e.g.
+/// `W44-INDIRECT-CHAIN-ACCESS` scalar chains on the RHS of a sub-object store).
+pub(crate) fn typed_scalar_value_with(
+    texts: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    extension: &AccessExtension<'_>,
+) -> Option<TypedScalarPlan> {
+    types.variables.as_ref()?;
+    if texts.is_empty()
+        || texts
+            .iter()
+            .any(|text| matches!(*text, "{" | "}" | ";" | ","))
+    {
+        return None;
+    }
+    let mut plan = TypedScalarPlan::default();
+    let accesses =
+        typed_operand_expression(texts, None, model, types, &mut plan, false, extension)?;
+    (accesses > 0).then_some(plan)
+}
+
 fn typed_scalar_value_inner(
     texts: &[&str],
     tokens: Option<&[crate::legacy_c::Token]>,
@@ -4158,7 +4181,7 @@ fn typed_scalar_value_inner(
 /// length of the compound operator before it (0 for `=`, 1 for `+=`, 2 for
 /// `<<=`). `None` when there is no assignment at depth 0 or the first `=` at
 /// depth 0 belongs to a comparison.
-fn statement_assignment(texts: &[&str]) -> Option<(usize, usize)> {
+pub(crate) fn statement_assignment(texts: &[&str]) -> Option<(usize, usize)> {
     let mut depth = 0usize;
     for (index, text) in texts.iter().enumerate() {
         match *text {
