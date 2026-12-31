@@ -2720,8 +2720,12 @@ pub(super) fn report_indirect_scalar_violations(
         let Some(state) = incoming[node_id].as_ref() else {
             continue;
         };
-        let LegacyInstruction::IndirectScalarAccess { bases, .. } = &node.instruction else {
-            continue;
+        let bases: Vec<&str> = match &node.instruction {
+            LegacyInstruction::IndirectScalarAccess { bases, .. } => {
+                bases.iter().map(String::as_str).collect()
+            }
+            LegacyInstruction::PointerStep { source, .. } => vec![source.as_str()],
+            _ => continue,
         };
         for base in bases {
             if let Some(binding) = state.multi_parent_borrows.get(base) {
@@ -2748,7 +2752,7 @@ pub(super) fn report_indirect_scalar_violations(
                         function: cfg.function.clone(),
                         line: node.line,
                         kind: LegacyDiagnosticKind::UnknownAlias {
-                            variable: base.clone(),
+                            variable: base.to_owned(),
                         },
                     });
                 }
@@ -2782,7 +2786,7 @@ pub(super) fn report_indirect_scalar_violations(
                     }
                 ) {
                     LegacyDiagnosticKind::UnknownAlias {
-                        variable: base.clone(),
+                        variable: base.to_owned(),
                     }
                 } else {
                     LegacyDiagnosticKind::UseAfterRelease {
@@ -6859,6 +6863,34 @@ pub(super) fn transfer_base(
     } = &node.instruction
     {
         let before = state.pointers.get(destination).cloned();
+        // Card W43-INDEX-TRAVERSAL-STEP-COMPUTED: stepping a released pointer
+        // is undefined behavior (C11 6.5.6p8) and a use-after-release; refuse
+        // in transfer so `report_indirect_scalar_violations` can accuse a
+        // definite released identity over settled states.
+        let source_released = state.pointers.get(source).is_some_and(|pointer| {
+            pointer.targets.iter().any(|site| {
+                state
+                    .resources
+                    .get(site)
+                    .is_some_and(|status| status & RELEASED != 0)
+            })
+        }) || state.multi_parent_borrows.get(source).is_some_and(|binding| {
+            binding.parent_sites.iter().any(|site| {
+                state
+                    .resources
+                    .get(site)
+                    .is_some_and(|status| status & RELEASED != 0)
+            })
+        });
+        if source_released {
+            diagnostics.insert(LegacyDiagnostic {
+                function: function.to_owned(),
+                line: node.line,
+                kind: LegacyDiagnosticKind::UnknownAlias {
+                    variable: source.clone(),
+                },
+            });
+        }
         match state.pointers.get(source).cloned() {
             // Arithmetic on a pointer into an object no reaching path bound
             // stays inside that object: the result is unbound too.

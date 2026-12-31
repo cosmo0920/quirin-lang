@@ -47,7 +47,8 @@
 pub(crate) use crate::legacy_c::StepOffset;
 use crate::typed_field_access::{
     FunctionTypes, PointerKind, TypedAccessModel, TypedScalarPlan, is_name,
-    is_scalar_value_expression, typed_scalar_statement,
+    is_scalar_value_expression, is_scalar_value_expression_tokens, typed_scalar_statement,
+    typed_scalar_value_tokens,
 };
 
 /// One recognised pointer step: `destination = source ± offset`.
@@ -56,6 +57,40 @@ pub(crate) struct PointerStepPlan {
     pub(crate) destination: String,
     pub(crate) source: String,
     pub(crate) offset: StepOffset,
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-COMPUTED**: what kind of offset a computed
+/// pointer step (`p += E`, `p -= E`, `p = q ± E`, `end = &buf[E]`) carries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ComputedOffsetKind<'a> {
+    /// A plain scalar value expression with no memory access or call (used for
+    /// address-of-subscript formation `end = &buf[len]`, since `p += len` and
+    /// `p = q ± len` are already recognised by [`pointer_step`]).
+    PlainScalar,
+    /// A typed scalar access expression (`hdr->len`, `arr[i]`, `*n`,
+    /// `hdr->len + 1`). Its full dereference/read obligations are emitted
+    /// before the pointer step.
+    TypedScalarAccess(TypedScalarPlan),
+    /// A direct call expression (`strlen(s)`, `measure(ctx)`, optionally with
+    /// a plain scalar additive tail like `strlen(s) + 1`). The caller verifies
+    /// that the callee has a strictly custody-free `ResourceReturnMode::None`
+    /// contract with all-`Borrowed` parameters and emits its `ContractCall`
+    /// before the pointer step.
+    DirectCall {
+        callee: &'a str,
+        call_start: usize,
+        call_end: usize,
+    },
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-COMPUTED**: one recognised pointer step
+/// carrying a computed offset or address-of-subscript formation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ComputedPointerStepPlan<'a> {
+    pub(crate) destination: String,
+    pub(crate) source: String,
+    pub(crate) offset: StepOffset,
+    pub(crate) offset_kind: ComputedOffsetKind<'a>,
 }
 
 /// One side effect a stepped access performs after its access.
@@ -210,6 +245,229 @@ pub(crate) fn pointer_step(
             StepOffset::Unknown
         },
     })
+}
+
+fn closes_bracket_at(texts: &[&str], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, text) in texts.iter().enumerate().skip(open) {
+        match *text {
+            "[" => depth += 1,
+            "]" => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn strip_enclosing_range(texts: &[&str], mut start: usize, mut end: usize) -> (usize, usize) {
+    while end >= start + 2 && texts[start] == "(" && closes_at(texts, start) == Some(end - 1) {
+        start += 1;
+        end -= 1;
+    }
+    (start, end)
+}
+
+fn has_top_level_comma(texts: &[&str]) -> bool {
+    let mut depth = 0usize;
+    for text in texts {
+        match *text {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+fn top_level_assignment(texts: &[&str]) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, text) in texts.iter().enumerate() {
+        match *text {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.checked_sub(1)?,
+            "=" if depth == 0 => {
+                let next = texts.get(index + 1).copied();
+                let prev = index.checked_sub(1).map(|i| texts[i]);
+                if next == Some("=")
+                    || matches!(
+                        prev,
+                        Some("+" | "-" | "=" | "!" | "<" | ">" | "*" | "/" | "%" | "&" | "|" | "^")
+                    )
+                {
+                    return None;
+                }
+                return Some(index);
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-COMPUTED**: recognise a pointer step
+/// (`p += E`, `p -= E`, `p = q + E`, `p = q - E`, `T *p = q ± E`, or
+/// address-of-subscript formation `end = &buf[E]` / `T *end = &buf[E]`) whose
+/// offset `E` is:
+/// - a plain scalar value (for `&buf[E]`),
+/// - a typed scalar access (`hdr->len`, `arr[i]`, `*n`), or
+/// - a direct call (`strlen(s)`, `measure(ctx)`, optionally with `± scalar`).
+///
+/// Pure syntactic + type recogniser: contract/custody verification for
+/// `DirectCall` and flow-sensitive obligation checking happen in the parser
+/// and transfer function.
+pub(crate) fn computed_pointer_step<'a>(
+    tokens: &'a [crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<ComputedPointerStepPlan<'a>> {
+    if !types.is_readable() || tokens.is_empty() {
+        return None;
+    }
+    let texts = tokens
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    if texts.iter().any(|text| matches!(*text, "{" | "}" | ";")) || has_top_level_comma(&texts) {
+        return None;
+    }
+
+    let (destination, source, is_add, is_addr_subscript, offset_start, offset_end) =
+        // `P += E` and `P -= E`.
+        if let [name, operator @ ("+" | "-"), "=", ..] = texts.as_slice()
+            && tokens.len() > 3
+            && texts[3] != "="
+            && is_name(name)
+            && steppable(name, types)
+        {
+            (*name, *name, *operator == "+", false, 3usize, tokens.len())
+        } else {
+            // `P = Q ± E`, `T * P = Q ± E`, `P = &Q[E]`, `T * P = &Q[E]`.
+            let equal = top_level_assignment(&texts)?;
+            let left = &texts[..equal];
+            let (&destination, specifiers) = left.split_last()?;
+            if !is_name(destination) || !steppable(destination, types) {
+                return None;
+            }
+            if !specifiers.is_empty()
+                && (specifiers.iter().filter(|text| **text == "*").count() != 1
+                    || specifiers.last() != Some(&"*")
+                    || !specifiers
+                        .iter()
+                        .all(|text| *text == "*" || crate::legacy_c::is_identifier(text)))
+            {
+                return None;
+            }
+            let (right_start, right_end) = strip_enclosing_range(&texts, equal + 1, tokens.len());
+            if right_start >= right_end {
+                return None;
+            }
+            if texts[right_start] == "&" {
+                // Address-of-subscript formation `&Q[E]` or `&(Q[E])` (C11 6.5.3.2p3).
+                let (inner_start, inner_end) =
+                    strip_enclosing_range(&texts, right_start + 1, right_end);
+                if inner_end < inner_start + 4 {
+                    return None;
+                }
+                let source = texts[inner_start];
+                if !is_name(source)
+                    || types.pointer_kind(source).is_none()
+                    || texts[inner_start + 1] != "["
+                    || closes_bracket_at(&texts, inner_start + 1) != Some(inner_end - 1)
+                {
+                    return None;
+                }
+                (
+                    destination,
+                    source,
+                    true,
+                    true,
+                    inner_start + 2,
+                    inner_end - 1,
+                )
+            } else {
+                // Binary pointer arithmetic `Q + E` or `Q - E`.
+                if right_end < right_start + 3 {
+                    return None;
+                }
+                let source = texts[right_start];
+                let operator = texts[right_start + 1];
+                if !is_name(source)
+                    || types.pointer_kind(source).is_none()
+                    || !matches!(operator, "+" | "-")
+                {
+                    return None;
+                }
+                (
+                    destination,
+                    source,
+                    operator == "+",
+                    false,
+                    right_start + 2,
+                    right_end,
+                )
+            }
+        };
+
+    let (off_start, off_end) = strip_enclosing_range(&texts, offset_start, offset_end);
+    if off_start >= off_end {
+        return None;
+    }
+    let off_tokens = &tokens[off_start..off_end];
+    let off_texts = &texts[off_start..off_end];
+
+    // 1. Plain scalar offset (for `&buf[len]` / `&buf[4]`).
+    if is_addr_subscript && is_scalar_value_expression_tokens(off_tokens, model, types) {
+        let forward = is_add && is_positive_literal(off_texts);
+        return Some(ComputedPointerStepPlan {
+            destination: destination.to_owned(),
+            source: source.to_owned(),
+            offset: if forward {
+                StepOffset::Forward
+            } else {
+                StepOffset::Unknown
+            },
+            offset_kind: ComputedOffsetKind::PlainScalar,
+        });
+    }
+
+    // 2. Typed scalar access offset (`hdr->len`, `arr[i]`, `*n`, `hdr->len + 1`).
+    if let Some(plan) = typed_scalar_value_tokens(off_tokens, model, types) {
+        return Some(ComputedPointerStepPlan {
+            destination: destination.to_owned(),
+            source: source.to_owned(),
+            offset: StepOffset::Unknown,
+            offset_kind: ComputedOffsetKind::TypedScalarAccess(plan),
+        });
+    }
+
+    // 3. Direct call offset (`strlen(s)`, `measure(ctx)`, or `strlen(s) ± scalar`).
+    if off_texts.len() >= 3 && is_name(off_texts[0]) && off_texts[1] == "(" {
+        let close = closes_at(&texts, off_start + 1)?;
+        let trailing_ok = close + 1 == off_end
+            || (close + 2 < off_end
+                && matches!(texts[close + 1], "+" | "-")
+                && is_scalar_value_expression_tokens(&tokens[close + 2..off_end], model, types));
+        if trailing_ok {
+            return Some(ComputedPointerStepPlan {
+                destination: destination.to_owned(),
+                source: source.to_owned(),
+                offset: StepOffset::Unknown,
+                offset_kind: ComputedOffsetKind::DirectCall {
+                    callee: off_texts[0],
+                    call_start: off_start,
+                    call_end: close + 1,
+                },
+            });
+        }
+    }
+
+    None
 }
 
 /// Card **W43-INDEX-TRAVERSAL**: recognise one typed scalar access statement

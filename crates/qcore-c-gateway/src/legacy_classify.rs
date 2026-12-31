@@ -678,6 +678,156 @@ impl Parser<'_> {
         Some(sequence)
     }
 
+    /// Card **W43-INDEX-TRAVERSAL-STEP-COMPUTED**: lower a refused pointer
+    /// step (`p += E`, `p -= E`, `p = q ± E`, `T *p = q ± E`, or
+    /// address-of-subscript formation `end = &buf[E]`) whose offset `E` is:
+    /// - a plain scalar value (for `&buf[E]`),
+    /// - a typed scalar access (`hdr->len`, `arr[i]`), or
+    /// - a contracted custody-free `ResourceReturnMode::None` scalar call
+    ///   (`strlen(s)`, `measure(ctx)`) whose parameters are all `Borrowed`,
+    ///
+    /// emitting the offset's own dereference/call obligations BEFORE the
+    /// pointer step's derived-binding update. Any uncontracted, held,
+    /// withdrawn, or custody-transferring offset call, or any formal mutation
+    /// outside the read-only formal self-step rule, returns `None` so the
+    /// original refusal stays untouched.
+    pub(super) fn computed_pointer_step_statement(
+        &mut self,
+        tokens: &[Token],
+        line: usize,
+        instruction: &LegacyInstruction,
+    ) -> Option<Statement> {
+        let LegacyInstruction::Unknown { description, .. } = instruction else {
+            return None;
+        };
+        if contains_braces(tokens) {
+            return None;
+        }
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        if !self.descriptor_names.is_empty()
+            && descriptor_custody::statement_reads_descriptor(&texts, &self.descriptor_names)
+                .is_some()
+        {
+            return None;
+        }
+        let plan = crate::index_traversal::computed_pointer_step(
+            tokens,
+            &self.typed_model,
+            &self.typed_types,
+        )?;
+        let gated = description == FORMAL_MUTATION_REFUSAL;
+        if gated {
+            let local_dest = !self.formal_parameters.contains(&plan.destination);
+            let eligible_formal_self_step = plan.destination == plan.source
+                && self.formal_parameters.contains(&plan.source)
+                && crate::index_traversal::formal_step_eligible(
+                    matches!(
+                        self.typed_types.pointer_kind(&plan.source),
+                        Some(crate::typed_field_access::PointerKind::Scalar)
+                    ),
+                    self.fixed_formals.contains(&plan.source),
+                    self.typed_positions_index().is_some_and(|index| {
+                        crate::index_traversal::read_only_formal(&index.function, &plan.source)
+                    }),
+                );
+            if !local_dest && !eligible_formal_self_step {
+                return None;
+            }
+        }
+        let step_instruction = LegacyInstruction::PointerStep {
+            destination: plan.destination,
+            source: plan.source,
+            offset: plan.offset,
+        };
+        let mut sequence = match plan.offset_kind {
+            crate::index_traversal::ComputedOffsetKind::PlainScalar => Vec::new(),
+            crate::index_traversal::ComputedOffsetKind::TypedScalarAccess(access) => {
+                vec![LegacyInstruction::IndirectScalarAccess {
+                    typed_alternative: None,
+                    alias_reads: access
+                        .record_bases
+                        .iter()
+                        .filter_map(|base| self.read_alias(Some(base)))
+                        .collect(),
+                    bases: access.bases,
+                    destination: None,
+                    frame: None,
+                    chains: Vec::new(),
+                    borrowed_destination: false,
+                    readback: None,
+                }]
+            }
+            crate::index_traversal::ComputedOffsetKind::DirectCall {
+                callee,
+                call_start,
+                call_end,
+            } => {
+                let contract = self.contracts.contract(callee)?;
+                if !crate::pointer_store_static_call::contract_is_static_none(
+                    contract,
+                    callee,
+                    self.contracts,
+                ) {
+                    return None;
+                }
+                let call_tokens = &tokens[call_start..call_end];
+                let saved = self.probe_state();
+                let classified = self.classify_simple(call_tokens);
+                let call_seq = match classified {
+                    LegacyInstruction::ContractCall { .. } => vec![classified],
+                    ref refused if return_call_access::is_gate_refusal(refused) => self
+                        .call_argument_access(call_tokens, refused)
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                };
+                let call_ok = matches!(
+                    call_seq.last(),
+                    Some(LegacyInstruction::ContractCall {
+                        function,
+                        destination: None,
+                        contract,
+                        produced_sites,
+                        aggregate_consumed,
+                        nested,
+                        container: None,
+                        retention: None,
+                        ..
+                    }) if function == callee
+                        && produced_sites.is_empty()
+                        && aggregate_consumed.is_empty()
+                        && nested.is_empty()
+                        && crate::pointer_store_static_call::contract_is_static_none(
+                            contract,
+                            function,
+                            self.contracts,
+                        )
+                );
+                if !call_ok {
+                    self.restore_probe_state(&saved);
+                    return None;
+                }
+                call_seq
+            }
+        };
+        sequence.push(step_instruction);
+        if sequence.len() == 1 {
+            Some(Statement::Instruction(
+                sequence.into_iter().next().expect("non-empty"),
+                line,
+            ))
+        } else {
+            Some(Statement::Block(
+                sequence
+                    .into_iter()
+                    .map(|instruction| Statement::Instruction(instruction, line))
+                    .collect(),
+            ))
+        }
+    }
+
     /// Card **W43-INDEXED-RESOURCE-COLLECTIONS**: the syntactic premises of
     /// every element operation. The base is declared `T **BASE` at every
     /// declaration and is a slot no other lvalue designates (so no callee can

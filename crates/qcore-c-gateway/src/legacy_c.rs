@@ -9319,6 +9319,23 @@ impl Parser<'_> {
                 use_,
             );
         }
+        // Card W43-INDEX-TRAVERSAL-STEP-COMPUTED: pointer steps whose offset
+        // is a typed scalar access (`p += hdr->len`, `p += arr[i]`,
+        // `p = q + hdr->len`), a contracted custody-free scalar call
+        // (`p += strlen(s)`, `p = q + measure(ctx)`), or address-of-subscript
+        // formation (`end = &buf[len]`), emitting the offset's read/call
+        // obligations before the derived-binding update.
+        let before = self.probe_state();
+        let computed_step = self.computed_pointer_step_statement(tokens, line, &instruction);
+        if let Some(statement) = self.unless_a_hidden_place(
+            "computed_pointer_step_statement",
+            tokens,
+            line,
+            &before,
+            computed_step,
+        ) {
+            return statement;
+        }
         // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 2 (rules 14a, 14b),
         // asked after every statement fallback, only for the gate's refusal.
         // Card FQ-70 (rule 12h, amended): every hook below re-classifies the
