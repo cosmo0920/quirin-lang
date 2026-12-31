@@ -2021,6 +2021,30 @@ fn check_sequential_parameters(
     }
 }
 
+/// Card `W48-SEQUENTIAL-UNREAD-EFFECT-NAMES` (sibling of
+/// `W48-SEQUENTIAL-UNCHECKED-PARAMETER-TYPES`).
+///
+/// The sequential cleanup route models only `qcore_core::typed_errors::Effect`
+/// (`io`, `alloc`, `mut`, `unsafe`, and `throws<Error>`). Validate every
+/// function's `effects { ... }` row against that modeled set, refusing any
+/// unknown/unmodeled or repeated effect name at `Q020`. Run after the route's
+/// own passes, so every refusal it gave before keeps its bytes and only an
+/// admission can become a refusal.
+fn check_sequential_effects(
+    parsed: &SourceProgram,
+    ranges: &[FileRange],
+) -> Result<(), Vec<FileDiagnostic>> {
+    let refusals = qcore_frontend::declaration_clauses::check_sequential_declared_effects(parsed);
+    if refusals.is_empty() {
+        Ok(())
+    } else {
+        Err(refusals
+            .into_iter()
+            .map(|diagnostic| map_diagnostic(diagnostic, ranges))
+            .collect())
+    }
+}
+
 /// One entry-only route's name and its own "models the entry only" code.
 #[derive(Clone, Copy)]
 struct EntryOnlyRoute {

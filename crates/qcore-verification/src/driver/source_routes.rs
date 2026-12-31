@@ -46,13 +46,13 @@ use qcore_frontend::{
 
 use super::{
     CompileOptions, CompiledModule, EntryOnlyRoute, FileDiagnostic, FileRange, RecordedTarget,
-    check_sequential_parameters, compile_bitfield_task_source, compile_buffer_source,
-    compile_composed_epoch_source, compile_composed_source, compile_composed_task_source,
-    compile_epoch_source, compile_event_source, compile_extern_source, compile_ffi_source,
-    compile_http_source, compile_mutex_source, compile_rc_source, compile_resource_call_source,
-    compile_scalar_calls, compile_sequential_source, compile_socket_source, compile_std_io_source,
-    compile_string_source, has_unmodeled_function, refuse_unmodeled_functions,
-    std_io_lowering_refuses, task_route,
+    check_sequential_effects, check_sequential_parameters, compile_bitfield_task_source,
+    compile_buffer_source, compile_composed_epoch_source, compile_composed_source,
+    compile_composed_task_source, compile_epoch_source, compile_event_source,
+    compile_extern_source, compile_ffi_source, compile_http_source, compile_mutex_source,
+    compile_rc_source, compile_resource_call_source, compile_scalar_calls,
+    compile_sequential_source, compile_socket_source, compile_std_io_source, compile_string_source,
+    has_unmodeled_function, refuse_unmodeled_functions, std_io_lowering_refuses, task_route,
 };
 
 /// What one route's selector reads in a module.
@@ -984,6 +984,9 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 25] = [
             .and_then(|module| {
                 check_sequential_parameters(input.parsed, input.target, input.ranges)
                     .map(|()| module)
+            })
+            .and_then(|module| {
+                check_sequential_effects(input.parsed, input.ranges).map(|()| module)
             })
         },
         source_only: false,

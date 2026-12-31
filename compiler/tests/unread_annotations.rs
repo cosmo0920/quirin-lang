@@ -193,3 +193,63 @@ fn a_std_io_module_with_a_helper_reaches_the_route_that_checks_it() {
     let e = compile(&bad, None).expect_err(&bad);
     assert!(e[0].message.contains("recorded target"), "{e:?}");
 }
+
+/// Card `W48-SEQUENTIAL-UNREAD-EFFECT-NAMES` (sibling of
+/// `W48-SEQUENTIAL-UNCHECKED-PARAMETER-TYPES`): the sequential cleanup route
+/// validates every function's `effects { ... }` row against the effects it
+/// models (`io`, `alloc`, `mut`, `unsafe`, `throws<Error>`), refusing unknown,
+/// unmodeled, or repeated effect names fail-closed at `Q020`.
+#[test]
+fn the_sequential_route_validates_every_effect_row() {
+    for (source, expected_fragment) in [
+        ("fn main() -> unit effects { banana, banana } { return; }", "`banana`"),
+        ("fn main() -> unit effects { banana } { return; }", "`banana`"),
+        ("fn main() -> unit effects { partial_eq } { return; }", "`partial_eq`"),
+        ("fn main() -> unit effects { partial_ord } { return; }", "`partial_ord`"),
+        ("fn main() -> unit effects { atomic } { return; }", "`atomic`"),
+        ("fn main() -> unit effects { spawn } { return; }", "`spawn`"),
+        ("fn main() -> unit effects { join } { return; }", "`join`"),
+        ("fn main() -> unit effects { may_block } { return; }", "`may_block`"),
+        ("fn main() -> unit effects { io, io } { return; }", "duplicate effect `io`"),
+        (
+            "fn main() -> unit effects { alloc, alloc } { return; }",
+            "duplicate effect `alloc`",
+        ),
+        (
+            "error E { Fail; }\nfn main() -> unit effects { throws<E>, throws<E> } { return; }",
+            "duplicate effect `throws<E>`",
+        ),
+        (
+            "fn helper() -> i32 effects { partial_eq } { return 0; }\nfn main() -> i32 { return 0; }",
+            "`partial_eq`",
+        ),
+        (
+            "fn helper() -> i32 effects { io, io } { return 0; }\nfn main() -> i32 { return 0; }",
+            "duplicate effect `io`",
+        ),
+    ] {
+        let e = compile(source, None).expect_err(source);
+        assert_eq!(e.len(), 1, "{source}\n{e:?}");
+        assert_eq!(e[0].code, "Q020", "{source}\n{e:?}");
+        assert!(
+            e[0].message.contains(expected_fragment),
+            "expected `{expected_fragment}` in `{}` for `{source}`",
+            e[0].message
+        );
+    }
+
+    for source in [
+        "fn main() -> unit effects {} { return; }",
+        "fn main() -> unit { return; }",
+        "fn main() -> unit effects { io } { return; }",
+        "fn main() -> unit effects { alloc, mut } { return; }",
+        "error E { Fail; }\nfn main() -> unit effects { io, alloc, mut, unsafe, throws<E> } { return; }",
+    ] {
+        let m = compile(source, None).unwrap_or_else(|e| panic!("{source}\n{e:?}"));
+        assert_eq!(
+            m.execution_profile,
+            SourceExecutionProfile::SequentialCleanupV1,
+            "{source}"
+        );
+    }
+}

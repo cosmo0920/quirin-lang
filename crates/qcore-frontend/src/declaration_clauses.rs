@@ -56,6 +56,11 @@ pub const KNOWN_EFFECT_WORDS: &[&str] = &[
     "partial_ord",
 ];
 
+/// Single-word qualitative effects modeled by the sequential cleanup route
+/// (`qcore_core::typed_errors::Effect`: `io`, `alloc`, `mut`, `unsafe`, plus
+/// `throws<Error>`). Card `W48-SEQUENTIAL-UNREAD-EFFECT-NAMES`.
+pub const SEQUENTIAL_MODELED_EFFECT_WORDS: &[&str] = &["io", "alloc", "mut", "unsafe"];
+
 /// Clause heads whose specialized syntax is validated by their own dedicated
 /// readers (`frontend.rs` or `qcore-contract`).
 const DEDICATED_CLAUSE_HEADS: &[&str] = &[
@@ -76,6 +81,38 @@ const SET_CLAUSE_HEADS: &[&str] = &["result_set", "written_set"];
 #[must_use]
 pub fn is_known_effect_word(word: &str) -> bool {
     KNOWN_EFFECT_WORDS.contains(&word)
+}
+
+/// Returns true if `word` is a single-word qualitative effect modeled by the
+/// sequential cleanup route (`W48-SEQUENTIAL-UNREAD-EFFECT-NAMES`).
+#[must_use]
+pub fn is_sequential_modeled_effect_word(word: &str) -> bool {
+    SEQUENTIAL_MODELED_EFFECT_WORDS.contains(&word)
+}
+
+/// Validates every `fn` declaration's `effects { ... }` row against the effects
+/// modeled by the sequential cleanup route (`io`, `alloc`, `mut`, `unsafe`, and
+/// `throws<Error>`), refusing any unknown/unmodeled or duplicate effect name
+/// fail-closed at `Q020` (`W48-SEQUENTIAL-UNREAD-EFFECT-NAMES`).
+#[must_use]
+pub fn check_sequential_declared_effects(program: &SourceProgram) -> Vec<SourceDiagnostic> {
+    let tokens = program.lexical_tokens();
+    let mut refusals = Vec::new();
+    for declaration in &program.declarations {
+        if declaration.value.kind != DeclarationKind::Function {
+            continue;
+        }
+        if let Some((open_idx, close_idx)) = find_signature_effects_block(declaration, tokens) {
+            validate_effects_tokens_against(
+                &tokens[open_idx + 1..close_idx],
+                SEQUENTIAL_MODELED_EFFECT_WORDS,
+                "the sequential cleanup route models only `io`, `alloc`, `mut`, `unsafe`, \
+                 and `throws<Error>` (each at most once)",
+                &mut refusals,
+            );
+        }
+    }
+    refusals
 }
 
 /// Validates every declaration's `effects { ... }` row and every `extern fn`'s
@@ -231,6 +268,21 @@ fn skip_balanced(tokens: &[Token], open: usize, limit: usize) -> Option<usize> {
 }
 
 fn validate_effects_tokens(inside: &[Token], refusals: &mut Vec<SourceDiagnostic>) {
+    validate_effects_tokens_against(
+        inside,
+        KNOWN_EFFECT_WORDS,
+        "expected one of `io`, `alloc`, `mut`, `unsafe`, `spawn`, `join`, `may_block`, \
+         `atomic`, `partial_eq`, `partial_ord`, or `throws<Error>`",
+        refusals,
+    );
+}
+
+fn validate_effects_tokens_against(
+    inside: &[Token],
+    allowed_words: &[&str],
+    expected_desc: &str,
+    refusals: &mut Vec<SourceDiagnostic>,
+) {
     if inside.is_empty() {
         return;
     }
@@ -290,17 +342,13 @@ fn validate_effects_tokens(inside: &[Token], refusals: &mut Vec<SourceDiagnostic
             }
             cursor += 4;
             format!("throws<{err_name}>")
-        } else if is_known_effect_word(name) {
+        } else if allowed_words.contains(&name.as_str()) {
             cursor += 1;
             name.clone()
         } else {
             refusals.push(refusal(
                 token.span,
-                format!(
-                    "unknown effect `{name}` in `effects` row; expected one of `io`, `alloc`, \
-                     `mut`, `unsafe`, `spawn`, `join`, `may_block`, `atomic`, `partial_eq`, \
-                     `partial_ord`, or `throws<Error>`"
-                ),
+                format!("unknown effect `{name}` in `effects` row; {expected_desc}"),
             ));
             return;
         };
