@@ -523,12 +523,17 @@ fn an_adapter_that_would_abandon_live_custody_refuses() {
 
 #[test]
 fn an_extern_call_inside_a_nested_block_refuses() {
-    let source = ROUND_TRIP.replace(
-        "qcore_extern_fill(b, 7);",
-        "if (true) { qcore_extern_fill(b, 7); }",
-    );
-    let codes = codes(&source, selection());
-    assert!(codes.contains(&"Q026".to_owned()), "{codes:?}");
+    // Card W48-QR-EXTERN-VALUE-BRANCHES admits an `if` on a bound `bool`; a
+    // literal condition refuses under Q024, and every other nested block
+    // keeps Q026.
+    for (nested, code) in [
+        ("while (true) { qcore_extern_fill(b, 7); }", "Q026"),
+        ("if (true) { qcore_extern_fill(b, 7); }", "Q024"),
+    ] {
+        let source = ROUND_TRIP.replace("qcore_extern_fill(b, 7);", nested);
+        let codes = codes(&source, selection());
+        assert_eq!(codes, [code], "{nested}");
+    }
 }
 
 #[test]

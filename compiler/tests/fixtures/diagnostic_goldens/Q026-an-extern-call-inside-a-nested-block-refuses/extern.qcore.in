@@ -9,7 +9,7 @@ extern fn qcore_extern_release(buffer: ptr<mut, u8>) -> unit;
 
 fn main() -> unit effects { io, alloc, mut } {
     let b = qcore_extern_alloc(8) succeeds true else raise Failure;
-    if (true) { qcore_extern_fill(b, 7); }
+    while (true) { qcore_extern_fill(b, 7); }
     qcore_extern_sum(b, 8);
     qcore_extern_release(move b);
     return;
