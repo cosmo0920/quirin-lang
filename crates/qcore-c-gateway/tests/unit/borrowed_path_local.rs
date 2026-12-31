@@ -19,6 +19,7 @@ use super::*;
 use crate::custody_free_copy::ALL_USES;
 
 const LEAN: &str = include_str!("../../../../proof/QCore/BorrowedPathLocal.lean");
+const CALL_RESULT_LEAN: &str = include_str!("../../../../proof/QCore/CallResultBaseLoads.lean");
 
 fn spelled(subject: Subject, used: Use) -> (&'static str, &'static str) {
     let subject = match subject {
@@ -37,10 +38,8 @@ fn decision(decision: Decision) -> &'static str {
     }
 }
 
-/// The rows of the Lean list `def NAME ... := [ ... ]`, each split into its
-/// comma-separated fields with any leading `.` dropped.
-fn lean_rows(name: &str) -> Vec<Vec<String>> {
-    let lean = LEAN.replace("\r\n", "\n");
+fn lean_rows_in(source: &str, name: &str) -> Vec<Vec<String>> {
+    let lean = source.replace("\r\n", "\n");
     let block = lean
         .split(&format!("def {name} "))
         .nth(1)
@@ -64,6 +63,12 @@ fn lean_rows(name: &str) -> Vec<Vec<String>> {
                 .collect()
         })
         .collect()
+}
+
+/// The rows of the Lean list `def NAME ... := [ ... ]`, each split into its
+/// comma-separated fields with any leading `.` dropped.
+fn lean_rows(name: &str) -> Vec<Vec<String>> {
+    lean_rows_in(LEAN, name)
 }
 
 #[test]
@@ -135,4 +140,42 @@ fn the_transfer_decisions_need_both_facts() {
             );
         }
     }
+}
+
+#[test]
+fn the_call_result_root_table_matches_the_lean_vectors() {
+    let parse_mode = |name: &str| match name {
+        "none" => CallResultMode::None,
+        "derivedLiveBase" => CallResultMode::DerivedLiveBase,
+        "derivedReleasedBase" => CallResultMode::DerivedReleasedBase,
+        "ownedOrOther" => CallResultMode::OwnedOrOther,
+        other => panic!("unknown CallResultMode spelling: {other}"),
+    };
+    for &(single, borrowed, mode_name, uses, never_released, expected) in CALL_RESULT_ROOT_VECTORS {
+        assert_eq!(
+            admits_call_result_root(
+                single,
+                borrowed,
+                parse_mode(mode_name),
+                uses,
+                never_released
+            ),
+            expected,
+            "{single} {borrowed} {mode_name} {uses} {never_released}"
+        );
+    }
+    let rust: Vec<Vec<String>> = CALL_RESULT_ROOT_VECTORS
+        .iter()
+        .map(|(s, b, m, u, nr, e)| {
+            vec![
+                s.to_string(),
+                b.to_string(),
+                (*m).to_owned(),
+                u.to_string(),
+                nr.to_string(),
+                e.to_string(),
+            ]
+        })
+        .collect();
+    assert_eq!(lean_rows_in(CALL_RESULT_LEAN, "callResultRootVectors"), rust);
 }

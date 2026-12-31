@@ -42,6 +42,24 @@ contract { requires resource_contract_v1; ensures normal resource_released(p, nu
            ensures normal resource_return_none(); };\n\
 extern fn x_len(s: ptr<const, u8>) -> usize\n\
 contract { requires resource_contract_v1; ensures normal resource_borrowed(s);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_get_ctx() -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1;\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_fetch_entry(list: ptr<mut, u8>, key: ptr<const, u8>) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1;\n\
+           ensures normal resource_borrowed(list);\n\
+           ensures normal resource_borrowed(key);\n\
+           ensures normal resource_return_borrowed_from(list, nullable); };\n\
+extern fn x_alloc_entry() -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1;\n\
+           ensures normal resource_return_owned(nonnull); };\n\
+extern fn x_alloc_list() -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1;\n\
+           ensures normal resource_return_owned(nonnull); };\n\
+extern fn x_free_list(list: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1;\n\
+           ensures normal resource_released(list, nullable);\n\
            ensures normal resource_return_none(); };";
 
 const DECLARATIONS: &str = "\
@@ -50,7 +68,16 @@ char *x_fresh(x_size n); void x_free(void *p); x_size x_len(const char *s); \
 void x_unknown(void *p); void x_out(char **p); \
 struct x_rec { int count; unsigned long total; struct x_rec *next; char *name; \
                struct x_rec **kids; void *priv; struct x_opts { char *user; } opts; }; \
-struct x_rec *x_record(void);";
+struct x_ctx { struct x_rec *contexts; }; \
+struct x_list { int len; }; \
+struct x_entry_data { struct x_rec *ptr; }; \
+struct x_entry { struct x_entry_data data; }; \
+struct x_rec *x_record(void); \
+struct x_ctx *x_get_ctx(void); \
+struct x_entry *x_fetch_entry(struct x_list *list, const char *key); \
+struct x_entry *x_alloc_entry(void); \
+struct x_list *x_alloc_list(void); \
+void x_free_list(struct x_list *list);";
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
@@ -407,5 +434,103 @@ fn a_leak_on_the_tested_path_is_reported_as_before() {
          if (n) { x_free(x); return 1; } x_free(x); return 0; }",
         "Safe",
         &[],
+    );
+}
+
+// -- K5-CALL-RESULT-BASE-LOADS: call-result roots ------------------------------
+
+#[test]
+fn a_return_none_call_result_root_admits_member_loads() {
+    // Card K5-CALL-RESULT-BASE-LOADS (context_get_head shape):
+    // `thctx` is bound solely to a `return_none` contracted callee.
+    expect(
+        "return_none callee direct load and return",
+        "struct x_rec *w(void) { struct x_ctx *thctx = x_get_ctx(); \
+         struct x_rec *cur = thctx->contexts; return cur; }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "return_none callee assigned after decl, walked in a loop, and returned",
+        "struct x_rec *w(int k) { struct x_ctx *thctx; thctx = x_get_ctx(); \
+         struct x_rec *cur = thctx->contexts; \
+         while (cur) { if (cur->count == k) return cur; cur = cur->next; } \
+         return 0; }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn a_derived_call_result_root_admits_nested_member_loads() {
+    // Card K5-CALL-RESULT-BASE-LOADS (fetch_metadata_kvlist_key shape):
+    // `v` is bound solely to a `Derived` (borrowed_from) contracted callee
+    // over a live, unreleased formal `list`.
+    expect(
+        "derived callee null-tested then nested member loaded and returned",
+        "struct x_rec *w(struct x_list *list, const char *key) { \
+         struct x_entry *v = x_fetch_entry(list, key); \
+         if (!v) return 0; \
+         struct x_rec *res = v->data.ptr; \
+         return res; }",
+        "Safe",
+        &[],
+    );
+}
+
+#[test]
+fn an_owned_or_released_base_or_rebound_call_result_root_fails_closed() {
+    if !clang_available() {
+        return;
+    }
+    let (owned_status, owned_keys) = outcome(
+        "struct x_rec *w(void) { struct x_entry *v = x_alloc_entry(); \
+         struct x_rec *res = v->data.ptr; return res; }",
+    );
+    assert_ne!(
+        owned_status, "Safe",
+        "Owned call result must never be Safe: {owned_status} {owned_keys:?}"
+    );
+
+    let (released_formal_status, released_formal_keys) = outcome(
+        "struct x_rec *w(struct x_list *list, const char *key) { \
+         struct x_entry *v = x_fetch_entry(list, key); \
+         if (!v) return 0; \
+         x_free_list(list); \
+         struct x_rec *res = v->data.ptr; \
+         return res; }",
+    );
+    assert_ne!(
+        released_formal_status, "Safe",
+        "Derived result with released formal base must never be Safe: \
+         {released_formal_status} {released_formal_keys:?}"
+    );
+
+    let (released_owned_status, released_owned_keys) = outcome(
+        "struct x_rec *w(const char *key) { \
+         struct x_list *list = x_alloc_list(); \
+         struct x_entry *v = x_fetch_entry(list, key); \
+         if (!v) { x_free_list(list); return 0; } \
+         x_free_list(list); \
+         struct x_rec *res = v->data.ptr; \
+         return res; }",
+    );
+    assert_ne!(
+        released_owned_status, "Safe",
+        "Derived result with released owned base must never be Safe: \
+         {released_owned_status} {released_owned_keys:?}"
+    );
+
+    let (rebound_status, rebound_keys) = outcome(
+        "struct x_rec *w(struct x_list *list, const char *key, int c) { \
+         struct x_entry *v = x_fetch_entry(list, key); \
+         if (c) v = x_alloc_entry(); \
+         if (!v) return 0; \
+         struct x_rec *res = v->data.ptr; \
+         return res; }",
+    );
+    assert_ne!(
+        rebound_status, "Safe",
+        "Rebound call-result local must never be Safe: {rebound_status} {rebound_keys:?}"
     );
 }

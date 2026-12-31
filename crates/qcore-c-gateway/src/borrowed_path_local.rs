@@ -213,6 +213,57 @@ pub(crate) const BINDING_VECTORS: &[(bool, bool, bool, bool)] = &[
     (true, true, true, false),
 ];
 
+/// The return mode of the single contracted call binding a candidate
+/// call-result root (card **K5-CALL-RESULT-BASE-LOADS**, gateway rule 77;
+/// `QCore.CallResultBaseLoads.CallResultMode`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum CallResultMode {
+    /// `ResourceReturnMode::None` with no hidden custody clauses.
+    None,
+    /// `ResourceReturnMode::Derived { .. }` over a live, unreleased base.
+    DerivedLiveBase,
+    /// `ResourceReturnMode::Derived { .. }` whose base may be released/bound.
+    DerivedReleasedBase,
+    /// `ResourceReturnMode::Owned`, `Reallocated`, `Removed`, `ArenaOrOwned`,
+    /// hidden custody clauses, or uncontracted call.
+    OwnedOrOther,
+}
+
+/// Whether a local bound to a call may serve as a rule-77 call-result root
+/// (`QCore.CallResultBaseLoads.admitsCallResultRoot`).
+#[must_use]
+pub(crate) const fn admits_call_result_root(
+    single_call_binding: bool,
+    all_borrowed_params: bool,
+    mode: CallResultMode,
+    uses_admitted: bool,
+    never_released: bool,
+) -> bool {
+    single_call_binding
+        && all_borrowed_params
+        && matches!(mode, CallResultMode::None | CallResultMode::DerivedLiveBase)
+        && uses_admitted
+        && never_released
+}
+
+/// Representative call-result root decision vectors, spelled as Lean's
+/// `QCore.CallResultBaseLoads.callResultRootVectors`.
+#[cfg(test)]
+pub(crate) const CALL_RESULT_ROOT_VECTORS: &[(bool, bool, &str, bool, bool, bool)] = &[
+    (true, true, "none", true, true, true),
+    (true, true, "derivedLiveBase", true, true, true),
+    (true, true, "derivedReleasedBase", true, true, false),
+    (true, true, "ownedOrOther", true, true, false),
+    (false, true, "none", true, true, false),
+    (false, true, "derivedLiveBase", true, true, false),
+    (true, false, "none", true, true, false),
+    (true, false, "derivedLiveBase", true, true, false),
+    (true, true, "none", false, true, false),
+    (true, true, "none", true, false, false),
+    (true, true, "derivedLiveBase", false, true, false),
+    (true, true, "derivedLiveBase", true, false, false),
+];
+
 /// The admitted locals of one function. Empty wherever nothing is admitted.
 pub(crate) type BorrowedPathLocals = BTreeSet<String>;
 
@@ -253,8 +304,39 @@ fn pure(node: &Value) -> bool {
     !impure && children(node).iter().all(pure)
 }
 
+fn is_null_constant(node: &Value) -> bool {
+    pure(node) && strip_value(node)["castKind"].as_str() == Some("NullToPointer")
+}
+
+/// Direct callee name of a `CallExpr` (through parentheses and
+/// pointer-preserving casts). Indirect calls return `None`.
+fn direct_call_callee(node: &Value) -> Option<&str> {
+    let stripped = strip_value(node);
+    if kind(stripped) != "CallExpr" {
+        return None;
+    }
+    let callee = strip_value(children(stripped).first()?);
+    if kind(callee) != "ImplicitCastExpr"
+        || callee["castKind"].as_str() != Some("FunctionToPointerDecay")
+    {
+        return None;
+    }
+    let decl_ref = strip_parens(children(callee).first()?);
+    if kind(decl_ref) != "DeclRefExpr"
+        || decl_ref["referencedDecl"]["kind"].as_str() != Some("FunctionDecl")
+    {
+        return None;
+    }
+    decl_ref["referencedDecl"]["name"].as_str()
+}
+
 struct Names<'a> {
     roots: &'a BTreeSet<String>,
+    /// Card **K5-CALL-RESULT-BASE-LOADS**: automatic locals bound solely to a
+    /// `None` or live-base `Derived` contracted call result. Valid as load
+    /// bases (`v->field`, `v->a.b`), never themselves admitted as loaded
+    /// locals (`locals`), and never admitted as bare whole-value copies.
+    call_roots: &'a BTreeSet<String>,
     locals: &'a BTreeSet<String>,
     /// The locals a place may be reached through. Rule 77 takes `locals`;
     /// rule 77a's return ([`loads_only`]) takes every automatic pointer local,
@@ -281,7 +363,9 @@ impl Names<'_> {
                 };
                 match Self::declaration(place) {
                     Some((name, "ParmVarDecl")) => self.roots.contains(name),
-                    Some((name, "VarDecl")) => self.bases.contains(name),
+                    Some((name, "VarDecl")) => {
+                        self.bases.contains(name) || self.call_roots.contains(name)
+                    }
                     Some(_) => false,
                     None => self.load(node, place),
                 }
@@ -368,8 +452,12 @@ struct Reference<'a> {
 /// read here directly (every write a load, null, literal or admitted copy),
 /// and every custody use of it is decided on its binding, which has no target
 /// (a custody-taking actual refuses at the call, as rule 11d records).
-pub(crate) fn read(function: &Value, pointer_root: &dyn Fn(&str) -> bool) -> BorrowedPathLocals {
-    read_over(function, Some(pointer_root))
+pub(crate) fn read(
+    function: &Value,
+    pointer_root: &dyn Fn(&str) -> bool,
+    call_result_root: &dyn Fn(&str, &str) -> bool,
+) -> BorrowedPathLocals {
+    read_over(function, Some(pointer_root), Some(call_result_root))
 }
 
 /// The automatic object-pointer locals holding **only loads** (card
@@ -385,10 +473,14 @@ pub(crate) fn read(function: &Value, pointer_root: &dyn Fn(&str) -> bool) -> Bor
 /// call's result, a formal's whole value, and a load whose root is a static,
 /// thread-local or file-scope object (rule 54).
 pub(crate) fn loads_only(function: &Value) -> BorrowedPathLocals {
-    read_over(function, None)
+    read_over(function, None, None)
 }
 
-fn read_over(function: &Value, pointer_root: Option<&dyn Fn(&str) -> bool>) -> BorrowedPathLocals {
+fn read_over(
+    function: &Value,
+    pointer_root: Option<&dyn Fn(&str) -> bool>,
+    call_result_root: Option<&dyn Fn(&str, &str) -> bool>,
+) -> BorrowedPathLocals {
     let mut visits: Vec<Visit<'_>> = Vec::new();
     visit(function, &mut Vec::new(), &mut visits);
     let mut parameters: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
@@ -477,12 +569,76 @@ fn read_over(function: &Value, pointer_root: Option<&dyn Fn(&str) -> bool>) -> B
         })
         .map(|(name, _)| (*name).to_owned())
         .collect();
+    // Card K5-CALL-RESULT-BASE-LOADS: automatic locals whose ONLY non-null
+    // binding in the function is a direct contracted call returning `None` or
+    // live-base `Derived` (checked by `call_result_root`), and whose every
+    // other reference is a read `Subject::Root` admits.
+    let call_roots: BTreeSet<String> = if let Some(call_result_root) = call_result_root {
+        locals
+            .iter()
+            .filter(|name| {
+                let declaration = variables[name.as_str()][0];
+                let init_call = if declaration.get("init").is_none() {
+                    None
+                } else {
+                    let Some(init) = children(declaration).last() else {
+                        return false;
+                    };
+                    if is_null_constant(init) {
+                        None
+                    } else if let Some(callee) = direct_call_callee(init) {
+                        Some(callee)
+                    } else {
+                        return false;
+                    }
+                };
+                let mut rebind_call: Option<&str> = None;
+                let mut uses_ok = true;
+                for reference in references.get(name.as_str()).into_iter().flatten() {
+                    let at = &visits[reference.at];
+                    let (used, _) = classify(at, &|_| None);
+                    if used == Use::Rebind {
+                        let Some((_, assignment, _)) =
+                            crate::custody_free_copy::unwrap_parens(at.node, &at.ancestors)
+                        else {
+                            uses_ok = false;
+                            break;
+                        };
+                        let Some(rhs) = children(assignment).get(1) else {
+                            uses_ok = false;
+                            break;
+                        };
+                        let Some(callee) = direct_call_callee(rhs) else {
+                            uses_ok = false;
+                            break;
+                        };
+                        if init_call.is_some() || rebind_call.is_some() {
+                            uses_ok = false;
+                            break;
+                        }
+                        rebind_call = Some(callee);
+                    } else if decide(Subject::Root, used) != Decision::Admit {
+                        uses_ok = false;
+                        break;
+                    }
+                }
+                let Some(callee) = init_call.or(rebind_call) else {
+                    return false;
+                };
+                uses_ok && call_result_root(name, callee)
+            })
+            .cloned()
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
     let automatic = pointer_root.is_none().then(|| locals.clone());
     // The greatest fixed point: drop a local any of whose writes or uses the
     // current set does not admit, until nothing changes.
     loop {
         let names = Names {
             roots: &roots,
+            call_roots: &call_roots,
             locals: &locals,
             bases: automatic.as_ref().unwrap_or(&locals),
         };
