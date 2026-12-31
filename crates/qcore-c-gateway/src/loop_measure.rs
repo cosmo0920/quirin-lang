@@ -2476,7 +2476,7 @@ impl Context<'_> {
         shape.head_member = header.head.is_some();
         if detail.is_none() && !shape.head_member {
             detail = Some(format!(
-                "the head `{}` is not `&R->M` with `M` a list member of `struct TAG`",
+                "the head `{}` is not `&R->M` or a member chain `&R->...->M` with `M` a list member of `struct TAG`",
                 header.head_text
             ));
         }

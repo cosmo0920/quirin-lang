@@ -78,6 +78,7 @@ fn every_refusal_code_is_the_lean_code() {
         ListRefusal::OpaqueControl,
         ListRefusal::LabelInLoop,
         ListRefusal::FrameWritesLinks,
+        ListRefusal::FrameWritesHead,
         ListRefusal::FrameIndirectCall,
         ListRefusal::FrameCalleeUndefined,
     ] {
@@ -88,11 +89,11 @@ fn every_refusal_code_is_the_lean_code() {
     }
 }
 
-/// Every shape (all 1024): admitted only when every gate passes, the theorem
+/// Every shape (all 2048): admitted only when every gate passes, the theorem
 /// `an_admitted_shape_meets_the_premises`.
 #[test]
 fn an_admitted_shape_meets_the_premises() {
-    for bits in 0u16..1024 {
+    for bits in 0u16..2048 {
         let flag = |n: u16| bits & (1 << n) != 0;
         let gates = [
             flag(0),
@@ -105,6 +106,7 @@ fn an_admitted_shape_meets_the_premises() {
             flag(7),
             flag(8),
             flag(9),
+            flag(10),
         ];
         let shape = vector_shape(gates);
         let admitted = shape.list_traversal
@@ -115,6 +117,7 @@ fn an_admitted_shape_meets_the_premises() {
             && !shape.opaque_control
             && !shape.label_in_loop
             && !shape.frame_writes_links
+            && !shape.frame_writes_head
             && !shape.frame_indirect_call
             && !shape.frame_callee_undefined;
         assert_eq!(decide(&shape).is_none(), admitted, "{shape:?}");
@@ -208,7 +211,7 @@ fn a_refused_module_admits_no_library_function() {
         callees: BTreeSet::from(["strlen".to_owned()]),
         ..FrameSummary::default()
     };
-    let frame = compose(&local, &BTreeMap::new(), &refused, false);
+    let frame = compose(&local, &BTreeMap::new(), &refused, false, &[]);
     assert!(frame.library.is_empty());
     assert!(
         frame
@@ -218,7 +221,13 @@ fn a_refused_module_admits_no_library_function() {
         "{:?}",
         frame.undefined
     );
-    let frame = compose(&local, &BTreeMap::new(), ReadOnlyLibrary::declared(), false);
+    let frame = compose(
+        &local,
+        &BTreeMap::new(),
+        ReadOnlyLibrary::declared(),
+        false,
+        &[],
+    );
     assert_eq!(frame.library, ["strlen"]);
     assert_eq!(frame.undefined, None);
 }
@@ -314,11 +323,11 @@ fn compose_admits_checked_unlink_only_when_safe_and_single() {
     };
     let library = ReadOnlyLibrary::declared();
     // Safe traversal with a single checked unlink-current call -> admitted.
-    let admitted = compose(&single_unlink, &summaries, library, true);
+    let admitted = compose(&single_unlink, &summaries, library, true, &[]);
     assert_eq!(admitted.link_write, None);
     assert_eq!(admitted.functions, ["__mk_list_del", "mk_list_del"]);
     // Non-safe traversal -> refused.
-    let non_safe = compose(&single_unlink, &summaries, library, false);
+    let non_safe = compose(&single_unlink, &summaries, library, false, &[]);
     assert!(non_safe.link_write.is_some());
     // Repeated sequential unlink on the same iteration -> refused.
     let repeated = FrameSummary {
@@ -330,7 +339,7 @@ fn compose_admits_checked_unlink_only_when_safe_and_single() {
         ..FrameSummary::default()
     };
     assert!(
-        compose(&repeated, &summaries, library, true)
+        compose(&repeated, &summaries, library, true, &[])
             .link_write
             .is_some()
     );
@@ -341,8 +350,104 @@ fn compose_admits_checked_unlink_only_when_safe_and_single() {
         ..FrameSummary::default()
     };
     assert!(
-        compose(&with_other_unlink, &summaries, library, true)
+        compose(&with_other_unlink, &summaries, library, true, &[])
             .link_write
             .is_some()
+    );
+}
+
+/// Card W45-FB-LIST-HEAD-MEMBER-CHAIN: `compose` refuses a multi-hop head
+/// when the loop or any transitive callee writes or addresses an intermediate
+/// pointer field or performs an indirect write to an intermediate pointer type.
+#[test]
+fn compose_checks_intermediate_head_pointer_fields() {
+    let intermediates = vec![
+        IntermediatePointer {
+            owner_tag: "chunk".to_owned(),
+            field: "in".to_owned(),
+            pointer_type: "struct input *".to_owned(),
+        },
+        IntermediatePointer {
+            owner_tag: "input".to_owned(),
+            field: "config".to_owned(),
+            pointer_type: "struct config *".to_owned(),
+        },
+    ];
+    let library = ReadOnlyLibrary::declared();
+
+    // Unrelated field write -> admitted.
+    let unrelated = FrameSummary {
+        written_ptr_fields: BTreeMap::from([(
+            "other".to_owned(),
+            "a write to pointer field `other` (`struct other *`)".to_owned(),
+        )]),
+        ..FrameSummary::default()
+    };
+    assert_eq!(
+        compose(&unrelated, &BTreeMap::new(), library, false, &intermediates).head_write,
+        None
+    );
+
+    // Direct write to intermediate field `in` in the loop -> refused.
+    let direct_write = FrameSummary {
+        written_ptr_fields: BTreeMap::from([(
+            "in".to_owned(),
+            "a write to pointer field `in` (`struct input *`)".to_owned(),
+        )]),
+        ..FrameSummary::default()
+    };
+    assert!(
+        compose(
+            &direct_write,
+            &BTreeMap::new(),
+            library,
+            false,
+            &intermediates
+        )
+        .head_write
+        .as_deref()
+        .is_some_and(|w| w.contains("`in`") && w.contains("in the loop"))
+    );
+
+    // Address-of intermediate field `config` in a callee -> refused.
+    let mut summaries = BTreeMap::new();
+    summaries.insert(
+        "take_cfg".to_owned(),
+        FrameSummary {
+            addressed_ptr_fields: BTreeMap::from([(
+                "config".to_owned(),
+                "taking the address of pointer field `config` (`struct config *`)".to_owned(),
+            )]),
+            ..FrameSummary::default()
+        },
+    );
+    let caller = FrameSummary {
+        callees: BTreeSet::from(["take_cfg".to_owned()]),
+        ..FrameSummary::default()
+    };
+    assert!(
+        compose(&caller, &summaries, library, false, &intermediates)
+            .head_write
+            .as_deref()
+            .is_some_and(|w| w.contains("`config`") && w.contains("`take_cfg`"))
+    );
+
+    // Indirect write `*pp = ...` of matching pointer type `struct config *` -> refused.
+    let indirect = FrameSummary {
+        written_ptr_types: BTreeMap::from([(
+            "struct config *".to_owned(),
+            "an indirect write to a pointer of type `struct config *`".to_owned(),
+        )]),
+        ..FrameSummary::default()
+    };
+    assert!(
+        compose(&indirect, &BTreeMap::new(), library, false, &intermediates)
+            .head_write
+            .is_some()
+    );
+    // Same indirect write on a single-hop head `&config->outputs` (no intermediates) -> admitted.
+    assert_eq!(
+        compose(&indirect, &BTreeMap::new(), library, false, &[]).head_write,
+        None
     );
 }

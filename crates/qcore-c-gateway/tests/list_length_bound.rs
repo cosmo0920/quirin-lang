@@ -706,3 +706,176 @@ fn unsafe_or_invalid_unlink_frames_are_refused() {
     );
     assert_eq!(code, "frame-writes-links");
 }
+
+/// Card W45-FB-LIST-HEAD-MEMBER-CHAIN: multi-hop member chains
+/// `&ic->in->config->outputs` (and embedded `.` struct hops) are admitted
+/// when `ic` is stable and the frame writes/addresses no intermediate pointer.
+#[test]
+fn multi_hop_member_chain_head_is_admitted_when_frame_preserves_chain() {
+    if !clang_available() {
+        return;
+    }
+    let found = bound(
+        "struct input { int flags; struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         struct instance *subject(struct chunk *ic, int id) {\n\
+           struct mk_list *head; struct instance *ins;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) {\n\
+             ic->in->flags += 1;\n\
+             ins = mk_list_entry(head, struct instance, _head);\n\
+             if (ins->id == id) return ins;\n\
+           }\n\
+           return 0;\n\
+         }\n",
+    );
+    assert_eq!(found.list, "config.outputs");
+    assert_eq!(found.head, "&ic->in->config->outputs");
+    assert_eq!(found.bound, "|ic->in->config->outputs| at loop entry");
+    assert_eq!(found.traversal, "plain");
+
+    // Multi-hop chain combined with `_safe` unlink-current.
+    let safe_unlink = bound(
+        "struct input { struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         void subject(struct chunk *ic) {\n\
+           struct mk_list *head, *tmp;\n\
+           mk_list_foreach_safe(head, tmp, &ic->in->config->outputs) {\n\
+             mk_list_del(head);\n\
+           }\n\
+         }\n",
+    );
+    assert_eq!(safe_unlink.list, "config.outputs");
+    assert_eq!(safe_unlink.head, "&ic->in->config->outputs");
+    assert_eq!(safe_unlink.traversal, "safe");
+    assert_eq!(safe_unlink.frame_functions, ["mk_list_del"]);
+
+    // Embedded struct hop `&holder->embedded.outputs` and `&holder->embedded.cfg->outputs`.
+    let embedded = bound(
+        "struct holder { struct config embedded; };\n\
+         int subject(struct holder *h) {\n\
+           struct mk_list *head; int n = 0;\n\
+           mk_list_foreach(head, &h->embedded.outputs) { n++; }\n\
+           return n;\n\
+         }\n",
+    );
+    assert_eq!(embedded.list, "config.outputs");
+    assert_eq!(embedded.head, "&h->embedded.outputs");
+
+    let mixed = bound(
+        "struct mid { struct config *cfg; };\n\
+         struct holder { struct mid sub; };\n\
+         int subject(struct holder *h) {\n\
+           struct mk_list *head; int n = 0;\n\
+           mk_list_foreach(head, &h->sub.cfg->outputs) { n++; }\n\
+           return n;\n\
+         }\n",
+    );
+    assert_eq!(mixed.list, "config.outputs");
+    assert_eq!(mixed.head, "&h->sub.cfg->outputs");
+}
+
+/// Card W45-FB-LIST-HEAD-MEMBER-CHAIN: fail-closed refusals when the loop body
+/// or a callee writes or takes the address of an intermediate pointer field,
+/// performs an indirect write to an intermediate pointer type, rebinds the
+/// root, or traverses a volatile intermediate field.
+#[test]
+fn multi_hop_member_chain_head_refuses_when_intermediate_may_change() {
+    if !clang_available() {
+        return;
+    }
+    // Loop body writes `ic->in = other`.
+    let (code, detail) = refusal(
+        "struct input { struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         void subject(struct chunk *ic, struct input *other) {\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) { ic->in = other; }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-head");
+    assert!(detail.contains("`in`"), "{detail}");
+
+    // Loop body writes `ic->in->config = other`.
+    let (code, detail) = refusal(
+        "struct input { struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         void subject(struct chunk *ic, struct config *other) {\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) { ic->in->config = other; }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-head");
+    assert!(detail.contains("`config`"), "{detail}");
+
+    // Unit-defined callee writes `in->config = other`.
+    let (code, detail) = refusal(
+        "struct input { struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         static void rebind_cfg(struct input *in, struct config *other) { in->config = other; }\n\
+         void subject(struct chunk *ic, struct config *other) {\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) { rebind_cfg(ic->in, other); }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-head");
+    assert!(detail.contains("`config`") && detail.contains("`rebind_cfg`"), "{detail}");
+
+    // Loop body takes `&ic->in` (plain traversal).
+    let (code, detail) = refusal(
+        "struct input { struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         static void observe(struct input **pp) { (void)pp; }\n\
+         void subject(struct chunk *ic) {\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) { observe(&ic->in); }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-head");
+    assert!(detail.contains("`in`"), "{detail}");
+
+    // Loop body takes `&ic->in` in a `_safe` traversal.
+    let (code, detail) = refusal(
+        "struct input { struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         static void observe(struct input **pp) { (void)pp; }\n\
+         void subject(struct chunk *ic) {\n\
+           struct mk_list *head, *tmp;\n\
+           mk_list_foreach_safe(head, tmp, &ic->in->config->outputs) { observe(&ic->in); }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-head");
+    assert!(detail.contains("`in`"), "{detail}");
+
+    // Indirect write `*pp = other` targeting `struct config *`.
+    let (code, _) = refusal(
+        "struct input { struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         void subject(struct chunk *ic, struct config **pp, struct config *other) {\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) { *pp = other; }\n\
+         }\n",
+    );
+    assert_eq!(code, "frame-writes-head");
+
+    // Root `ic` written in the body -> `head-root-not-stable`.
+    let (code, _) = refusal(
+        "struct input { struct config *config; };\n\
+         struct chunk { struct input *in; };\n\
+         void subject(struct chunk *ic, struct chunk *other) {\n\
+           struct mk_list *head;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) { ic = other; }\n\
+         }\n",
+    );
+    assert_eq!(code, "head-root-not-stable");
+
+    // Volatile intermediate pointer field -> `head-not-member`.
+    let (code, _) = refusal(
+        "struct input { struct config * volatile config; };\n\
+         struct chunk { struct input *in; };\n\
+         void subject(struct chunk *ic) {\n\
+           struct mk_list *head; int n = 0;\n\
+           mk_list_foreach(head, &ic->in->config->outputs) { n++; }\n\
+         }\n",
+    );
+    assert_eq!(code, "head-not-member");
+}

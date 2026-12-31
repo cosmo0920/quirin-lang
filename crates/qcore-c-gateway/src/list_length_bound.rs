@@ -168,6 +168,9 @@ pub enum ListRefusal {
     LabelInLoop,
     /// A write in the frame may reach a list link.
     FrameWritesLinks,
+    /// A write or address-of in the frame may modify an intermediate pointer
+    /// field of a multi-hop head `&R->F1->...->M`.
+    FrameWritesHead,
     /// An indirect call in the frame.
     FrameIndirectCall,
     /// A callee in the frame that the unit does not define (and that is not
@@ -186,6 +189,7 @@ impl ListRefusal {
             Self::OpaqueControl => "opaque-control",
             Self::LabelInLoop => "label-in-loop",
             Self::FrameWritesLinks => "frame-writes-links",
+            Self::FrameWritesHead => "frame-writes-head",
             Self::FrameIndirectCall => "frame-indirect-call",
             Self::FrameCalleeUndefined => "frame-callee-undefined",
         }
@@ -204,6 +208,7 @@ pub struct ListShape {
     pub opaque_control: bool,
     pub label_in_loop: bool,
     pub frame_writes_links: bool,
+    pub frame_writes_head: bool,
     pub frame_indirect_call: bool,
     pub frame_callee_undefined: bool,
 }
@@ -220,6 +225,7 @@ pub fn decide(shape: &ListShape) -> Option<ListRefusal> {
         (shape.opaque_control, ListRefusal::OpaqueControl),
         (shape.label_in_loop, ListRefusal::LabelInLoop),
         (shape.frame_writes_links, ListRefusal::FrameWritesLinks),
+        (shape.frame_writes_head, ListRefusal::FrameWritesHead),
         (shape.frame_indirect_call, ListRefusal::FrameIndirectCall),
         (
             shape.frame_callee_undefined,
@@ -232,61 +238,61 @@ pub fn decide(shape: &ListShape) -> Option<ListRefusal> {
 
 /// One shared vector: the shape's gates, in [`ListShape`]'s field order, and
 /// the expected code.
-pub type ListDecideVector = ([bool; 10], &'static str);
+pub type ListDecideVector = ([bool; 11], &'static str);
 
 /// Identical to `QCore.ListLengthBound.decideVectors`.
 pub const LIST_DECIDE_VECTORS: &[ListDecideVector] = &[
     // A read-only traversal of a declared head (`flb_output_get_instance`).
     (
         [
-            true, true, true, true, true, false, false, false, false, false,
+            true, true, true, true, true, false, false, false, false, false, false,
         ],
         "admitted",
     ),
     // `sched_timer_coro_get_id`'s `while` loop.
     (
         [
-            false, false, false, false, false, false, false, false, false, false,
+            false, false, false, false, false, false, false, false, false, false, false,
         ],
         "not-a-list-traversal",
     ),
     // The cursor reassigned in the body.
     (
         [
-            true, false, true, true, true, false, false, false, false, false,
+            true, false, true, true, true, false, false, false, false, false, false,
         ],
         "cursor-written",
     ),
     // A formal list pointer (`flb_engine_destroy_tasks`' `tasks`).
     (
         [
-            true, true, false, false, false, false, false, false, false, false,
+            true, true, false, false, false, false, false, false, false, false, false,
         ],
         "head-not-member",
     ),
     // The root rebound in the body.
     (
         [
-            true, true, true, false, true, false, false, false, false, false,
+            true, true, true, false, true, false, false, false, false, false, false,
         ],
         "head-root-not-stable",
     ),
     // An undeclared head.
     (
         [
-            true, true, true, true, false, false, false, false, false, false,
+            true, true, true, true, false, false, false, false, false, false, false,
         ],
         "premise-not-declared",
     ),
     (
         [
-            true, true, true, true, true, true, false, false, false, false,
+            true, true, true, true, true, true, false, false, false, false, false,
         ],
         "opaque-control",
     ),
     (
         [
-            true, true, true, true, true, false, true, false, false, false,
+            true, true, true, true, true, false, true, false, false, false, false,
         ],
         "label-in-loop",
     ),
@@ -294,27 +300,35 @@ pub const LIST_DECIDE_VECTORS: &[ListDecideVector] = &[
     // is reported.
     (
         [
-            true, true, true, true, true, false, false, true, false, true,
+            true, true, true, true, true, false, false, true, false, false, true,
         ],
         "frame-writes-links",
     ),
+    // An intermediate pointer field of a multi-hop head written or addressed
+    // in the frame, beside an undefined callee.
     (
         [
-            true, true, true, true, true, false, false, false, true, true,
+            true, true, true, true, true, false, false, false, true, false, true,
+        ],
+        "frame-writes-head",
+    ),
+    (
+        [
+            true, true, true, true, true, false, false, false, false, true, true,
         ],
         "frame-indirect-call",
     ),
     // `flb_log_print`, defined in another unit.
     (
         [
-            true, true, true, true, true, false, false, false, false, true,
+            true, true, true, true, true, false, false, false, false, false, true,
         ],
         "frame-callee-undefined",
     ),
 ];
 
 /// Build the abstract shape of a vector row.
-pub fn vector_shape(gates: [bool; 10]) -> ListShape {
+pub fn vector_shape(gates: [bool; 11]) -> ListShape {
     let [
         list_traversal,
         cursor_stable,
@@ -324,6 +338,7 @@ pub fn vector_shape(gates: [bool; 10]) -> ListShape {
         opaque_control,
         label_in_loop,
         frame_writes_links,
+        frame_writes_head,
         frame_indirect_call,
         frame_callee_undefined,
     ] = gates;
@@ -336,6 +351,7 @@ pub fn vector_shape(gates: [bool; 10]) -> ListShape {
         opaque_control,
         label_in_loop,
         frame_writes_links,
+        frame_writes_head,
         frame_indirect_call,
         frame_callee_undefined,
     }
@@ -479,6 +495,16 @@ pub struct FrameSummary {
     /// Pairs `(a, b)` of `current_node_calls` that can both execute in a
     /// single iteration of the loop body (sequentially).
     pub sequential_current_node_pairs: BTreeSet<(String, String)>,
+    /// Pointer-to-struct member fields written in this body (`field -> why`),
+    /// checked against intermediate pointer fields of multi-hop heads.
+    pub written_ptr_fields: BTreeMap<String, String>,
+    /// Pointer-to-struct member fields whose address is taken (`&x->field`,
+    /// `field -> why`), checked against intermediate pointer fields of
+    /// multi-hop heads.
+    pub addressed_ptr_fields: BTreeMap<String, String>,
+    /// Unqualified pointer-to-struct types written through a non-member,
+    /// non-variable lvalue (e.g. `*pp = ...`, `type -> why`).
+    pub written_ptr_types: BTreeMap<String, String>,
 }
 
 fn kind(node: &Value) -> &str {
@@ -575,6 +601,22 @@ fn pointee_tag(spelling: &str) -> Option<String> {
     let tag = pointee.strip_prefix("struct ")?;
     (!tag.is_empty() && tag.bytes().all(|b| b == b'_' || b.is_ascii_alphanumeric()))
         .then(|| tag.to_owned())
+}
+
+/// The `struct TAG` of a non-pointer struct spelling.
+fn struct_tag(spelling: &str) -> Option<String> {
+    let text = unqualified(spelling);
+    let tag = text.strip_prefix("struct ")?;
+    (!tag.is_empty() && tag.bytes().all(|b| b == b'_' || b.is_ascii_alphanumeric()))
+        .then(|| tag.to_owned())
+}
+
+/// Whether a type spelling carries a `volatile` qualifier anywhere.
+fn is_volatile(spelling: &str) -> bool {
+    spelling
+        .replace('*', " * ")
+        .split_whitespace()
+        .any(|word| word == "volatile")
 }
 
 /// Whether a write to `target` may reach a list link, and why.
@@ -1159,6 +1201,16 @@ impl<'a> SafeLoopScanner<'a> {
                 }
                 seen
             }
+            "UnaryOperator" if node["opcode"] == "&" => {
+                self.summary.address_of(children(node).first());
+                let mut seen = BTreeSet::new();
+                for child in children(node) {
+                    let cur = self.walk(child, bindings, in_nested_loop);
+                    self.record_sequential_pairs(&seen, &cur);
+                    seen.extend(cur);
+                }
+                seen
+            }
             "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => {
                 let mut seen = BTreeSet::new();
                 for child in children(node) {
@@ -1290,6 +1342,9 @@ impl FrameSummary {
             },
             "BinaryOperator" if node["opcode"] == "=" => self.write(children(node).first()),
             "CompoundAssignOperator" => self.write(children(node).first()),
+            "UnaryOperator" if node["opcode"] == "&" => {
+                self.address_of(children(node).first());
+            }
             "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => {
                 self.write(children(node).first());
             }
@@ -1311,13 +1366,63 @@ impl FrameSummary {
     }
 
     fn write(&mut self, target: Option<&Value>) {
-        if self.link_write.is_some() {
-            return;
-        }
-        if let Some(why) = target.and_then(link_write) {
+        if self.link_write.is_none()
+            && let Some(why) = target.and_then(link_write)
+        {
             self.link_write = Some(why);
         }
+        let Some(target) = target.map(bare) else {
+            return;
+        };
+        let ty = spelling(target);
+        if pointee_tag(ty).is_none() {
+            return;
+        }
+        match kind(target) {
+            "DeclRefExpr" => {}
+            "MemberExpr" => {
+                if let Some(field) = target["name"].as_str() {
+                    self.written_ptr_fields
+                        .entry(field.to_owned())
+                        .or_insert_with(|| format!("a write to pointer field `{field}` (`{ty}`)"));
+                }
+            }
+            _ => {
+                self.written_ptr_types
+                    .entry(unqualified(ty))
+                    .or_insert_with(|| format!("an indirect write to a pointer of type `{ty}`"));
+            }
+        }
     }
+
+    fn address_of(&mut self, target: Option<&Value>) {
+        let Some(target) = target.map(bare) else {
+            return;
+        };
+        if kind(target) != "MemberExpr" {
+            return;
+        }
+        let ty = spelling(target);
+        if pointee_tag(ty).is_none() {
+            return;
+        }
+        if let Some(field) = target["name"].as_str() {
+            self.addressed_ptr_fields
+                .entry(field.to_owned())
+                .or_insert_with(|| {
+                    format!("taking the address of pointer field `{field}` (`{ty}`)")
+                });
+        }
+    }
+}
+
+/// An intermediate pointer field dereferenced along a multi-hop head chain
+/// `&R->F1->...->M`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IntermediatePointer {
+    pub owner_tag: String,
+    pub field: String,
+    pub pointer_type: String,
 }
 
 /// The recognised header of a list traversal.
@@ -1327,8 +1432,8 @@ pub struct Header {
     pub cursor_ids: Vec<String>,
     pub safe: bool,
     pub direction: &'static str,
-    /// `(root id, root name, root type, member, member type)`, or `None` when
-    /// the head is not `&R->M`.
+    /// The parsed head member chain, or `None` when the head is not a valid
+    /// member chain `&R->...->M`.
     pub head: Option<Head>,
     /// The head as spelled, for a refusal's detail.
     pub head_text: String,
@@ -1340,38 +1445,113 @@ pub struct Head {
     pub root: String,
     pub tag: String,
     pub member: String,
+    /// Member hops from `root` to `member` (inclusive), each `(is_arrow, field)`.
+    pub steps: Vec<(bool, String)>,
+    /// Intermediate pointer fields dereferenced along the chain (empty for `&R->M`).
+    pub intermediates: Vec<IntermediatePointer>,
 }
 
-/// `&R->M` with `R` a declaration reference of type `struct TAG *` and `M`
-/// a list node member. A head key compares the init's and the condition's
-/// heads.
+impl Head {
+    pub fn spelling(&self) -> String {
+        let mut out = format!("&{}", self.root);
+        for (is_arrow, field) in &self.steps {
+            out.push_str(if *is_arrow { "->" } else { "." });
+            out.push_str(field);
+        }
+        out
+    }
+}
+
+/// `&R->M` or a multi-hop member chain `&R->F1->...->M` (including embedded
+/// `.` struct hops) with `R` a declaration reference, no `volatile`
+/// intermediate hop, and `M` a list node member of `struct TAG`.
 fn head_of(node: &Value) -> Result<Head, String> {
     let node = bare(node);
-    let member = (kind(node) == "UnaryOperator" && node["opcode"] == "&")
+    let term = (kind(node) == "UnaryOperator" && node["opcode"] == "&")
         .then(|| children(node).first().map(bare))
         .flatten()
-        .filter(|member| kind(member) == "MemberExpr" && member["isArrow"] == true);
-    let Some(member) = member else {
+        .filter(|member| kind(member) == "MemberExpr" && list_node(spelling(member)));
+    let Some(term) = term else {
         return Err(head_text(node));
     };
-    let base = children(member).first().map(value_of);
-    let (Some(base), Some(name)) = (base, member["name"].as_str()) else {
+    let (Some(term_base), Some(term_name)) =
+        (children(term).first().map(value_of), term["name"].as_str())
+    else {
         return Err(head_text(node));
     };
-    let root_id = named(base);
-    let tag = pointee_tag(spelling(base));
-    match (root_id, tag) {
-        (Some(root_id), Some(tag)) if list_node(spelling(member)) => Ok(Head {
-            root_id: root_id.to_owned(),
-            root: base["referencedDecl"]["name"]
-                .as_str()
-                .unwrap_or("?")
-                .to_owned(),
-            tag,
-            member: name.to_owned(),
-        }),
-        _ => Err(head_text(node)),
+    let term_arrow = term["isArrow"] == true;
+    let term_tag = if term_arrow {
+        pointee_tag(spelling(term_base))
+    } else {
+        struct_tag(spelling(term_base))
+    };
+    let Some(tag) = term_tag else {
+        return Err(head_text(node));
+    };
+    let mut steps = vec![(term_arrow, term_name.to_owned())];
+    let mut intermediates = Vec::new();
+    let mut cur = term_base;
+    let mut need_pointer = term_arrow;
+    while kind(cur) == "MemberExpr" {
+        let Some(field) = cur["name"].as_str() else {
+            return Err(head_text(node));
+        };
+        let cur_ty = spelling(cur);
+        if is_volatile(cur_ty) {
+            return Err(head_text(node));
+        }
+        let is_arrow = cur["isArrow"] == true;
+        let Some(next_base) = children(cur).first().map(value_of) else {
+            return Err(head_text(node));
+        };
+        let owner_tag = if is_arrow {
+            pointee_tag(spelling(next_base))
+        } else {
+            struct_tag(spelling(next_base))
+        };
+        let Some(owner_tag) = owner_tag else {
+            return Err(head_text(node));
+        };
+        if need_pointer {
+            if pointee_tag(cur_ty).is_none() {
+                return Err(head_text(node));
+            }
+            intermediates.push(IntermediatePointer {
+                owner_tag,
+                field: field.to_owned(),
+                pointer_type: unqualified(cur_ty),
+            });
+        } else if struct_tag(cur_ty).is_none() {
+            return Err(head_text(node));
+        }
+        steps.push((is_arrow, field.to_owned()));
+        cur = next_base;
+        need_pointer = is_arrow;
     }
+    let Some(root_id) = named(cur) else {
+        return Err(head_text(node));
+    };
+    let root_ok = if need_pointer {
+        pointee_tag(spelling(cur)).is_some()
+    } else {
+        struct_tag(spelling(cur)).is_some()
+    };
+    if !root_ok {
+        return Err(head_text(node));
+    }
+    steps.reverse();
+    intermediates.reverse();
+    Ok(Head {
+        root_id: root_id.to_owned(),
+        root: cur["referencedDecl"]["name"]
+            .as_str()
+            .unwrap_or("?")
+            .to_owned(),
+        tag,
+        member: term_name.to_owned(),
+        steps,
+        intermediates,
+    })
 }
 
 /// A short spelling of a head expression, for details.
@@ -1539,7 +1719,7 @@ pub fn header(init: &Value, condition: &Value, step: &Value) -> Option<Header> {
         safe: saved.is_some(),
         direction: dir,
         head_text: match &head {
-            Ok(head) => format!("&{}->{}", head.root, head.member),
+            Ok(head) => head.spelling(),
             Err(text) => text.clone(),
         },
         head: head.ok(),
@@ -1562,9 +1742,29 @@ struct Frame {
     functions: Vec<String>,
     library: Vec<String>,
     link_write: Option<String>,
+    head_write: Option<String>,
     indirect_call: Option<String>,
     opaque: Option<String>,
     undefined: Option<String>,
+}
+
+fn head_chain_write(
+    summary: &FrameSummary,
+    where_in: &str,
+    intermediates: &[IntermediatePointer],
+) -> Option<String> {
+    for hop in intermediates {
+        if let Some(why) = summary.written_ptr_fields.get(&hop.field) {
+            return Some(format!("{why} {where_in}"));
+        }
+        if let Some(why) = summary.addressed_ptr_fields.get(&hop.field) {
+            return Some(format!("{why} {where_in}"));
+        }
+        if let Some(why) = summary.written_ptr_types.get(&hop.pointer_type) {
+            return Some(format!("{why} {where_in}"));
+        }
+    }
+    None
 }
 
 fn is_checked_unlink_primitive(callee: &str, summaries: &BTreeMap<String, FrameSummary>) -> bool {
@@ -1588,11 +1788,13 @@ fn compose(
     summaries: &BTreeMap<String, FrameSummary>,
     library: &ReadOnlyLibrary,
     safe_traversal: bool,
+    intermediates: &[IntermediatePointer],
 ) -> Frame {
     let mut frame = Frame {
         functions: Vec::new(),
         library: Vec::new(),
         link_write: local.link_write.clone().map(|w| format!("{w} in the loop")),
+        head_write: head_chain_write(local, "in the loop", intermediates),
         indirect_call: local
             .indirect_call
             .clone()
@@ -1630,6 +1832,10 @@ fn compose(
                     .link_write
                     .as_ref()
                     .map(|w| format!("{w} in `{callee}`"));
+            }
+            if frame.head_write.is_none() {
+                frame.head_write =
+                    head_chain_write(summary, &format!("in `{callee}`"), intermediates);
             }
             if frame.indirect_call.is_none() {
                 frame.indirect_call = summary
@@ -1703,9 +1909,10 @@ pub fn resolve(
         .clone()
         .expect("a head-member shape carries its head");
     shape.premise_declared = rejected.is_none() && premises.declares(&head.tag, &head.member);
-    let frame = compose(&local, summaries, library, header.safe);
+    let frame = compose(&local, summaries, library, header.safe, &head.intermediates);
     shape.opaque_control |= frame.opaque.is_some();
     shape.frame_writes_links = frame.link_write.is_some();
+    shape.frame_writes_head = frame.head_write.is_some();
     shape.frame_indirect_call = frame.indirect_call.is_some();
     shape.frame_callee_undefined = frame.undefined.is_some();
     let Some(refusal) = decide(&shape) else {
@@ -1744,6 +1951,7 @@ pub fn resolve(
             "the loop holds a label or a `case` of a `switch` outside it".into()
         }
         ListRefusal::FrameWritesLinks => frame.link_write.unwrap_or_default(),
+        ListRefusal::FrameWritesHead => frame.head_write.unwrap_or_default(),
         ListRefusal::FrameIndirectCall => frame.indirect_call.unwrap_or_default(),
         ListRefusal::FrameCalleeUndefined => frame.undefined.unwrap_or_default(),
         _ => detail.unwrap_or_default(),

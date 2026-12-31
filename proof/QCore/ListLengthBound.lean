@@ -264,6 +264,7 @@ inductive ListRefusal where
   | opaqueControl
   | labelInLoop
   | frameWritesLinks
+  | frameWritesHead
   | frameIndirectCall
   | frameCalleeUndefined
   deriving DecidableEq, Repr
@@ -277,6 +278,7 @@ def ListRefusal.code : ListRefusal → String
   | .opaqueControl => "opaque-control"
   | .labelInLoop => "label-in-loop"
   | .frameWritesLinks => "frame-writes-links"
+  | .frameWritesHead => "frame-writes-head"
   | .frameIndirectCall => "frame-indirect-call"
   | .frameCalleeUndefined => "frame-callee-undefined"
 
@@ -291,6 +293,7 @@ structure ListShape where
   opaqueControl : Bool
   labelInLoop : Bool
   frameWritesLinks : Bool
+  frameWritesHead : Bool
   frameIndirectCall : Bool
   frameCalleeUndefined : Bool
   deriving DecidableEq, Repr
@@ -305,6 +308,7 @@ def decide (s : ListShape) : Option ListRefusal :=
   else if s.opaqueControl then some .opaqueControl
   else if s.labelInLoop then some .labelInLoop
   else if s.frameWritesLinks then some .frameWritesLinks
+  else if s.frameWritesHead then some .frameWritesHead
   else if s.frameIndirectCall then some .frameIndirectCall
   else if s.frameCalleeUndefined then some .frameCalleeUndefined
   else none
@@ -312,12 +316,11 @@ def decide (s : ListShape) : Option ListRefusal :=
 theorem an_admitted_shape_meets_the_premises (s : ListShape) (h : decide s = none) :
     s.listTraversal = true ∧ s.cursorStable = true ∧ s.headMember = true ∧
       s.headRootStable = true ∧ s.premiseDeclared = true ∧ s.opaqueControl = false ∧
-      s.labelInLoop = false ∧ s.frameWritesLinks = false ∧ s.frameIndirectCall = false ∧
-      s.frameCalleeUndefined = false := by
-  cases s with
-  | mk a b c d e f g i j k =>
-    cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> cases f <;> cases g <;>
-      cases i <;> cases j <;> cases k <;> simp [decide] at h ⊢
+      s.labelInLoop = false ∧ s.frameWritesLinks = false ∧ s.frameWritesHead = false ∧
+      s.frameIndirectCall = false ∧ s.frameCalleeUndefined = false := by
+  unfold decide at h
+  repeat (split at h <;> first | contradiction | skip)
+  simp_all
 
 theorem an_undeclared_head_is_refused (s : ListShape) (ht : s.listTraversal = true)
     (hc : s.cursorStable = true) (hm : s.headMember = true) (hr : s.headRootStable = true)
@@ -331,10 +334,17 @@ theorem a_frame_writing_links_is_refused (s : ListShape) (h : s.frameWritesLinks
   rw [h] at this
   contradiction
 
+theorem a_frame_writing_head_is_refused (s : ListShape) (h : s.frameWritesHead = true) :
+    decide s ≠ none := by
+  intro hn
+  have := (an_admitted_shape_meets_the_premises s hn).2.2.2.2.2.2.2.2.1
+  rw [h] at this
+  contradiction
+
 theorem an_undefined_callee_is_refused (s : ListShape) (h : s.frameCalleeUndefined = true) :
     decide s ≠ none := by
   intro hn
-  have := (an_admitted_shape_meets_the_premises s hn).2.2.2.2.2.2.2.2.2
+  have := (an_admitted_shape_meets_the_premises s hn).2.2.2.2.2.2.2.2.2.2
   rw [h] at this
   contradiction
 
@@ -377,8 +387,8 @@ theorem recording_facts_keeps_the_verdict (r : Row) (facts : List (Option ListRe
 /-! ## Shared vectors -/
 
 def shapeOf : List Bool → ListShape
-  | [a, b, c, d, e, f, g, i, j, k] => ⟨a, b, c, d, e, f, g, i, j, k⟩
-  | _ => ⟨false, false, false, false, false, false, false, false, false, false⟩
+  | [a, b, c, d, e, f, g, i, w, j, k] => ⟨a, b, c, d, e, f, g, i, w, j, k⟩
+  | _ => ⟨false, false, false, false, false, false, false, false, false, false, false⟩
 
 def outcomeCode : Option ListRefusal → String
   | none => "admitted"
@@ -386,17 +396,18 @@ def outcomeCode : Option ListRefusal → String
 
 /-- Identical to the Rust `LIST_DECIDE_VECTORS`. -/
 def decideVectors : List (List Bool × String) := [
-  ([true, true, true, true, true, false, false, false, false, false], "admitted"),
-  ([false, false, false, false, false, false, false, false, false, false], "not-a-list-traversal"),
-  ([true, false, true, true, true, false, false, false, false, false], "cursor-written"),
-  ([true, true, false, false, false, false, false, false, false, false], "head-not-member"),
-  ([true, true, true, false, true, false, false, false, false, false], "head-root-not-stable"),
-  ([true, true, true, true, false, false, false, false, false, false], "premise-not-declared"),
-  ([true, true, true, true, true, true, false, false, false, false], "opaque-control"),
-  ([true, true, true, true, true, false, true, false, false, false], "label-in-loop"),
-  ([true, true, true, true, true, false, false, true, false, true], "frame-writes-links"),
-  ([true, true, true, true, true, false, false, false, true, true], "frame-indirect-call"),
-  ([true, true, true, true, true, false, false, false, false, true], "frame-callee-undefined")
+  ([true, true, true, true, true, false, false, false, false, false, false], "admitted"),
+  ([false, false, false, false, false, false, false, false, false, false, false], "not-a-list-traversal"),
+  ([true, false, true, true, true, false, false, false, false, false, false], "cursor-written"),
+  ([true, true, false, false, false, false, false, false, false, false, false], "head-not-member"),
+  ([true, true, true, false, true, false, false, false, false, false, false], "head-root-not-stable"),
+  ([true, true, true, true, false, false, false, false, false, false, false], "premise-not-declared"),
+  ([true, true, true, true, true, true, false, false, false, false, false], "opaque-control"),
+  ([true, true, true, true, true, false, true, false, false, false, false], "label-in-loop"),
+  ([true, true, true, true, true, false, false, true, false, false, true], "frame-writes-links"),
+  ([true, true, true, true, true, false, false, false, true, false, true], "frame-writes-head"),
+  ([true, true, true, true, true, false, false, false, false, true, true], "frame-indirect-call"),
+  ([true, true, true, true, true, false, false, false, false, false, true], "frame-callee-undefined")
 ]
 
 theorem decide_vectors_hold :
@@ -705,5 +716,179 @@ def unlinkCurrentVectors : List (List Bool × Bool) := [
 theorem unlink_current_vectors_hold :
     unlinkCurrentVectors.all (fun (g, ok) => unlinkCurrentAdmitted (unlinkShapeOf g) == ok) = true := by
   decide
+
+/-! ## Card W45-FB-LIST-HEAD-MEMBER-CHAIN: multi-hop member-chain heads -/
+
+/-- Follow a sequence of intermediate pointer fields `hops` from pointer `p`
+using the heap's field-read function `read`. -/
+def followChain {α φ : Type} (read : α → φ → α) (p : α) : List φ → α
+  | [] => p
+  | f :: rest => followChain read (read p f) rest
+
+/-- The list head address `&R->F1->...->M` evaluated at iteration `j`, where
+`root j` is the root pointer `R`, `deref j` reads intermediate pointer fields,
+`hops` lists the intermediate pointer fields `[F1, ..., F_{k-1}]`, and
+`memberOffset` adds the constant offset of the terminal list-head field `M`. -/
+def chainHead {α φ : Type} (root : Nat → α) (deref : Nat → α → φ → α)
+    (hops : List φ) (memberOffset : α → α) (j : Nat) : α :=
+  memberOffset (followChain (deref j) (root j) hops)
+
+/-- The root variable `R` is not written across iterations. -/
+def RootStable {α : Type} (root : Nat → α) : Prop :=
+  ∀ j, root (j + 1) = root j
+
+/-- No intermediate pointer field `f ∈ hops` is written across iterations. -/
+def FrameKeepsChainFields {α φ : Type} (deref : Nat → α → φ → α) (hops : List φ) : Prop :=
+  ∀ j f, f ∈ hops → ∀ p, deref (j + 1) p f = deref j p f
+
+/-- `m` iterations ran when the loop compares the cursor against a
+possibly varying head expression `head j` at each test. -/
+def RunWithHead {α : Type} (c : Nat → α) (head : Nat → α) (m : Nat) : Prop :=
+  ∀ j, j < m → c j ≠ head j
+
+theorem root_stable_fixes_root {α : Type} (root : Nat → α)
+    (hr : RootStable root) : ∀ j, root j = root 0 := by
+  intro j
+  induction j with
+  | zero => rfl
+  | succ k ih => rw [hr k, ih]
+
+theorem frame_keeps_chain_fields_fixes_field {α φ : Type} (deref : Nat → α → φ → α)
+    (hops : List φ) (hc : FrameKeepsChainFields deref hops) :
+    ∀ j f, f ∈ hops → ∀ p, deref j p f = deref 0 p f := by
+  intro j
+  induction j with
+  | zero => intro _ _ _; rfl
+  | succ k ih =>
+    intro f hf p
+    rw [hc k f hf p, ih f hf p]
+
+theorem follow_chain_invariant {α φ : Type} (read1 read2 : α → φ → α)
+    (hops : List φ) (hagree : ∀ f, f ∈ hops → ∀ p, read1 p f = read2 p f) :
+    ∀ p, followChain read1 p hops = followChain read2 p hops := by
+  induction hops with
+  | nil => intro _; rfl
+  | cons f rest ih =>
+    intro p
+    simp only [followChain]
+    rw [hagree f (List.mem_cons_self ..) p]
+    exact ih (fun g hg q => hagree g (List.mem_cons_of_mem f hg) q) (read2 p f)
+
+/-- When the frame writes neither the root `R` nor any intermediate pointer
+field in `hops`, the head address `&R->F1->...->M` is invariant across all
+iterations. -/
+theorem chain_head_invariant {α φ : Type} (root : Nat → α) (deref : Nat → α → φ → α)
+    (hops : List φ) (memberOffset : α → α)
+    (hr : RootStable root) (hc : FrameKeepsChainFields deref hops) :
+    ∀ j, chainHead root deref hops memberOffset j =
+         chainHead root deref hops memberOffset 0 := by
+  intro j
+  simp only [chainHead]
+  rw [root_stable_fixes_root root hr j]
+  rw [follow_chain_invariant (deref j) (deref 0) hops
+        (frame_keeps_chain_fields_fixes_field deref hops hc j)]
+
+/-- Under a link-preserving frame that writes neither the root nor any
+intermediate pointer field of `&R->F1->...->M`, a plain traversal remains
+bounded by the entry list length `n`. -/
+theorem chain_head_run_bounded {α φ : Type} (links : Nat → α → α)
+    (root : Nat → α) (deref : Nat → α → φ → α) (hops : List φ) (memberOffset : α → α)
+    (n m : Nat)
+    (hw : WellFormed (links 0) (chainHead root deref hops memberOffset 0) n)
+    (hf : FrameKeepsLinks links)
+    (hroot : RootStable root)
+    (hchain : FrameKeepsChainFields deref hops)
+    (hrun : RunWithHead (cursor links (chainHead root deref hops memberOffset 0))
+              (chainHead root deref hops memberOffset) m) : m ≤ n := by
+  apply run_length_bounded links (chainHead root deref hops memberOffset 0) n m hw hf
+  intro j hj
+  have := hrun j hj
+  rw [chain_head_invariant root deref hops memberOffset hroot hchain j] at this
+  exact this
+
+/-- Under a `_safe` traversal with at-most-current unlinking (which subsumes
+link-preserving frames) that writes neither the root nor any intermediate
+pointer field of `&R->F1->...->M`, the traversal remains bounded by the entry
+list length `n`. -/
+theorem safe_chain_head_run_bounded {α φ : Type} (links : Nat → α → α)
+    (root : Nat → α) (deref : Nat → α → φ → α) (hops : List φ) (memberOffset : α → α)
+    (n m : Nat)
+    (hw : WellFormed (links 0) (chainHead root deref hops memberOffset 0) n)
+    (hu : FrameUnlinksAtMostCurrent links (chainHead root deref hops memberOffset 0) n)
+    (hroot : RootStable root)
+    (hchain : FrameKeepsChainFields deref hops)
+    (hrun : RunWithHead
+              (fun j => (safePair links (chainHead root deref hops memberOffset 0) j).1)
+              (chainHead root deref hops memberOffset) m) : m ≤ n := by
+  apply safe_unlink_current_run_bounded links (chainHead root deref hops memberOffset 0) n m hw hu
+  intro j hj
+  have := hrun j hj
+  rw [chain_head_invariant root deref hops memberOffset hroot hchain j] at this
+  exact this
+
+/-! ## Counterexample: writing an intermediate pointer field breaks head invariance and termination -/
+
+/-- A well-formed 1-node list `100 → 101 → 100` (head `100`) whose links are
+never modified across iterations. -/
+def chainCounterLinks (_ : Nat) (k : Nat) : Nat :=
+  if k = 100 then 101 else 100
+
+/-- A 2-hop chain `[0, 1]` (`ic->in->config`): at entry `0 --0--> 10 --1--> 100`,
+and after iteration 0 the body rewrites field `0` (`ic->in`) to `20`, where
+`20 --1--> 200`. -/
+def chainCounterDeref (j p f : Nat) : Nat :=
+  match j, p, f with
+  | 0, 0, 0 => 10
+  | 0, 10, 1 => 100
+  | _ + 1, 0, 0 => 20
+  | _, 20, 1 => 200
+  | _, _, _ => 0
+
+def chainCounterHops : List Nat := [0, 1]
+
+theorem chainCounter_well_formed :
+    WellFormed (chainCounterLinks 0)
+      (chainHead (fun _ => 0) chainCounterDeref chainCounterHops id 0) 1 := by
+  constructor
+  · decide
+  · intro k hk1 hkn
+    have : k = 1 := by omega
+    subst this
+    decide
+
+theorem chainCounter_keeps_links : FrameKeepsLinks chainCounterLinks := by
+  intro j
+  rfl
+
+/-- Writing an intermediate pointer field breaks head invariance:
+the head address jumps from `100` at entry to `200` at iteration 1. -/
+theorem rewritten_chain_head_not_invariant :
+    chainHead (fun _ => 0) chainCounterDeref chainCounterHops id 1 ≠
+    chainHead (fun _ => 0) chainCounterDeref chainCounterHops id 0 := by
+  decide
+
+/-- Even though the entry list is well formed and the frame preserves all list
+links, rewriting an intermediate pointer field causes the cursor to cycle
+`101, 100, 101, ...` while comparing against the new head `200`, never exiting. -/
+theorem rewritten_chain_never_exits :
+    ∀ m, RunWithHead
+      (cursor chainCounterLinks (chainHead (fun _ => 0) chainCounterDeref chainCounterHops id 0))
+      (chainHead (fun _ => 0) chainCounterDeref chainCounterHops id) m := by
+  have hcur : ∀ j, cursor chainCounterLinks 100 j = 100 ∨ cursor chainCounterLinks 100 j = 101 := by
+    intro j
+    induction j with
+    | zero => right; decide
+    | succ k ih =>
+      rcases ih with h0 | h1
+      · right; simp [cursor, h0, chainCounterLinks]
+      · left; simp [cursor, h1, chainCounterLinks]
+  intro m j _
+  cases j with
+  | zero => decide
+  | succ k =>
+    have hhead : chainHead (fun _ => 0) chainCounterDeref chainCounterHops id (k + 1) = 200 := rfl
+    have h0 : chainHead (fun _ => 0) chainCounterDeref chainCounterHops id 0 = 100 := rfl
+    rw [hhead, h0]
+    rcases hcur (k + 1) with hc | hc <;> rw [hc] <;> decide
 
 end QCore.ListLengthBound

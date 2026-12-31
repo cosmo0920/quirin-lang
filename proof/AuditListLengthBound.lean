@@ -35,6 +35,7 @@ import QCore.ListLengthBound
 #print axioms QCore.ListLengthBound.an_admitted_shape_meets_the_premises
 #print axioms QCore.ListLengthBound.an_undeclared_head_is_refused
 #print axioms QCore.ListLengthBound.a_frame_writing_links_is_refused
+#print axioms QCore.ListLengthBound.a_frame_writing_head_is_refused
 #print axioms QCore.ListLengthBound.an_undefined_callee_is_refused
 #print axioms QCore.ListLengthBound.a_non_traversal_is_refused
 #print axioms QCore.ListLengthBound.recording_a_fact_keeps_the_verdict
@@ -63,3 +64,13 @@ import QCore.ListLengthBound
 #print axioms QCore.ListLengthBound.non_current_unlink_refused
 #print axioms QCore.ListLengthBound.extra_link_write_refused
 #print axioms QCore.ListLengthBound.unlink_current_vectors_hold
+#print axioms QCore.ListLengthBound.root_stable_fixes_root
+#print axioms QCore.ListLengthBound.frame_keeps_chain_fields_fixes_field
+#print axioms QCore.ListLengthBound.follow_chain_invariant
+#print axioms QCore.ListLengthBound.chain_head_invariant
+#print axioms QCore.ListLengthBound.chain_head_run_bounded
+#print axioms QCore.ListLengthBound.safe_chain_head_run_bounded
+#print axioms QCore.ListLengthBound.chainCounter_well_formed
+#print axioms QCore.ListLengthBound.chainCounter_keeps_links
+#print axioms QCore.ListLengthBound.rewritten_chain_head_not_invariant
+#print axioms QCore.ListLengthBound.rewritten_chain_never_exits
