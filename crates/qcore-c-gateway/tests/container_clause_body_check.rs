@@ -23,14 +23,17 @@
 #[path = "support/host_abi.rs"]
 mod host_abi;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::container_body_check::{
     ContainerBodyVerdict, PathOutcome, check_function_source, combine_path_outcomes,
 };
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, LegacyDiagnosticKind, ResourceContracts, analyze_legacy_c_translation_unit,
-    refuted_contract,
+    AnalysisStatus, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
+    analyze_legacy_c_translation_unit, refuted_contract,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract_refutation::{
@@ -171,6 +174,21 @@ void external_opaque_hook(struct mk_list *entry, struct mk_list *head);
 void external_opaque_del_hook(struct mk_list *entry);
 "#
 );
+
+fn analyze(source: &str, entry: &str, contracts: &ResourceContracts) -> LegacyProgramSummary {
+    let summary =
+        analyze_legacy_c_translation_unit(source, entry, contracts).expect("the unit analyses");
+    let row = &summary.functions[entry];
+    verdict_lock::record_running_case(
+        source,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect::<Vec<_>>(),
+    );
+    summary
+}
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
@@ -376,8 +394,7 @@ void same_unit_caller(struct t_queue *q)
 "
     );
 
-    let def_summary = analyze_legacy_c_translation_unit(&defining_unit, "same_unit_caller", &env)
-        .expect("defining unit analyses");
+    let def_summary = analyze(&defining_unit, "same_unit_caller", &env);
 
     // Defining row records the third refutation arm (`ContainerClause`).
     let bad_row = &def_summary.functions["bad_noop_add"];
@@ -426,8 +443,7 @@ void cross_unit_caller(struct t_queue *q)
     );
 
     // Phase 1 (empty table): before withdrawal, the external declaration serves.
-    let phase1 = analyze_legacy_c_translation_unit(&caller_unit, "cross_unit_caller", &env)
-        .expect("phase 1 caller analyses");
+    let phase1 = analyze(&caller_unit, "cross_unit_caller", &env);
     assert_eq!(
         phase1.functions["cross_unit_caller"].status,
         AnalysisStatus::Safe,
@@ -454,8 +470,7 @@ void cross_unit_caller(struct t_queue *q)
     phase2_env.set_refuted_by_body(&table);
 
     // Phase 2 (table applied): cross-unit caller is held Unknown (`contract-refuted-by-body`).
-    let phase2 = analyze_legacy_c_translation_unit(&caller_unit, "cross_unit_caller", &phase2_env)
-        .expect("phase 2 caller analyses");
+    let phase2 = analyze(&caller_unit, "cross_unit_caller", &phase2_env);
     let cross_caller = &phase2.functions["cross_unit_caller"];
     assert_eq!(
         cross_caller.status,
@@ -471,4 +486,45 @@ void cross_unit_caller(struct t_queue *q)
         "cross-unit caller must record held-call diagnostic: {:?}",
         cross_caller.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/container_clause_body_check.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "container_clause_body_check",
+        "per-case",
+        "container_clause_body_check",
+        &verdict_lock::canonical_contracts_sha256(&[("container_clause_body_check.qv", CONTRACTS)]),
+        &[
+            (
+                "genuine_mk_list_add_and_cfl_list_add_bodies_are_verified",
+                genuine_mk_list_add_and_cfl_list_add_bodies_are_verified as fn(),
+            ),
+            (
+                "genuine_mk_list_del_and_cfl_list_del_bodies_are_verified",
+                genuine_mk_list_del_and_cfl_list_del_bodies_are_verified as fn(),
+            ),
+            (
+                "contradicting_container_bodies_are_refuted",
+                contradicting_container_bodies_are_refuted as fn(),
+            ),
+            (
+                "complex_or_opaque_bodies_stay_undecided_fail_closed",
+                complex_or_opaque_bodies_stay_undecided_fail_closed as fn(),
+            ),
+            (
+                "refuted_container_contract_withdraws_callers_same_unit_and_cross_unit",
+                refuted_container_contract_withdraws_callers_same_unit_and_cross_unit as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/container_clause_body_check.verdicts.lock"
+    ));
 }

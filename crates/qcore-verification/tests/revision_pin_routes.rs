@@ -47,11 +47,13 @@ fn compile_with_contracts(
     qcore_verification::driver::CompiledModule,
     Vec<qcore_verification::driver::FileDiagnostic>,
 > {
-    let mut options = CompileOptions::default();
-    options.extern_contracts = Some(BTreeMap::from([(
-        contract_path.to_owned(),
-        contract.to_owned(),
-    )]));
+    let options = CompileOptions {
+        extern_contracts: Some(BTreeMap::from([(
+            contract_path.to_owned(),
+            contract.to_owned(),
+        )])),
+        ..CompileOptions::default()
+    };
     let target = host_target();
     compile_files_with_registry_for_target(
         &[SourceFile::new(source_path, source)],

@@ -1,0 +1,88 @@
+{
+  "cases": {
+    "analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin#01": {
+      "contracts": "revision_pin_routes",
+      "contracts_sha256": "52acdc5e36d230fccf5745c066a1d0de49cde4c148415a673c28d760b99d3b53",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_close` whose pinned contract has not been evaluated against an audited source on this route (unevaluated-pin)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e74e302d4c406d88dfc2862ff59517a21a092c8f8cf90ef834669790dabf5437",
+      "verdict": "Unknown"
+    },
+    "analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin#02": {
+      "contracts": "revision_pin_routes",
+      "contracts_sha256": "52acdc5e36d230fccf5745c066a1d0de49cde4c148415a673c28d760b99d3b53",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e74e302d4c406d88dfc2862ff59517a21a092c8f8cf90ef834669790dabf5437",
+      "verdict": "Safe"
+    },
+    "flexible_and_evaluated_pinned_contracts_apply_on_legacy_gateway#01": {
+      "contracts": "revision_pin_routes",
+      "contracts_sha256": "52acdc5e36d230fccf5745c066a1d0de49cde4c148415a673c28d760b99d3b53",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e74e302d4c406d88dfc2862ff59517a21a092c8f8cf90ef834669790dabf5437",
+      "verdict": "Safe"
+    },
+    "flexible_and_evaluated_pinned_contracts_apply_on_legacy_gateway#02": {
+      "contracts": "revision_pin_routes",
+      "contracts_sha256": "52acdc5e36d230fccf5745c066a1d0de49cde4c148415a673c28d760b99d3b53",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e74e302d4c406d88dfc2862ff59517a21a092c8f8cf90ef834669790dabf5437",
+      "verdict": "Safe"
+    },
+    "unevaluated_pinned_contract_is_held_unknown_on_legacy_gateway#01": {
+      "contracts": "revision_pin_routes",
+      "contracts_sha256": "52acdc5e36d230fccf5745c066a1d0de49cde4c148415a673c28d760b99d3b53",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_close` whose pinned contract has not been evaluated against an audited source on this route (unevaluated-pin)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e74e302d4c406d88dfc2862ff59517a21a092c8f8cf90ef834669790dabf5437",
+      "verdict": "Unknown"
+    },
+    "unevaluated_pinned_contract_is_held_unknown_on_legacy_gateway#02": {
+      "contracts": "revision_pin_routes",
+      "contracts_sha256": "52acdc5e36d230fccf5745c066a1d0de49cde4c148415a673c28d760b99d3b53",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_close` whose pinned contract has not been evaluated against an audited source on this route (unevaluated-pin)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c1f6294757b388a3dd906280704e98d9a1230a88c16ac626be357a8616848bb3",
+      "verdict": "Unknown"
+    },
+    "unevaluated_pinned_contract_is_held_unknown_on_legacy_gateway#03": {
+      "contracts": "revision_pin_routes",
+      "contracts_sha256": "52acdc5e36d230fccf5745c066a1d0de49cde4c148415a673c28d760b99d3b53",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_close` whose pinned contract has not been evaluated against an audited source on this route (unevaluated-pin)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e74e302d4c406d88dfc2862ff59517a21a092c8f8cf90ef834669790dabf5437",
+      "verdict": "Unknown"
+    },
+    "unevaluated_pinned_contract_is_held_unknown_on_legacy_gateway#04": {
+      "contracts": "revision_pin_routes",
+      "contracts_sha256": "52acdc5e36d230fccf5745c066a1d0de49cde4c148415a673c28d760b99d3b53",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_close` whose pinned contract has not been evaluated against an audited source on this route (unevaluated-pin)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c1f6294757b388a3dd906280704e98d9a1230a88c16ac626be357a8616848bb3",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "revision_pin_routes"
+}

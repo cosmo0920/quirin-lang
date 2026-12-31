@@ -832,7 +832,7 @@ mod tests {
                 }],
             }],
         });
-        let found = table(&[def_unit.clone()]);
+        let found = table(std::slice::from_ref(&def_unit));
         assert!(found.contains_key("bad_list_add"));
         assert_eq!(found["bad_list_add"].len(), 1);
         assert_eq!(

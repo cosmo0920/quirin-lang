@@ -18,6 +18,9 @@
 //! flexible contracts and pins explicitly evaluated by `apply_pins` continue to
 //! apply.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::pin_hold::{held_call, unevaluated_pin_hold_description};
@@ -95,6 +98,46 @@ fn load(text: &str) -> ResourceContracts {
         .expect("fixture module loads")
 }
 
+fn analyze_legacy(
+    source: &str,
+    entry: &str,
+    contracts: &ResourceContracts,
+) -> LegacyProgramSummary {
+    let summary =
+        analyze_legacy_c_translation_unit(source, entry, contracts).expect("fixture tokenizes");
+    record(source, function(&summary, entry));
+    summary
+}
+
+fn analyze_clang(
+    unit: &C11TranslationUnit<'_>,
+    contracts: &ResourceContracts,
+) -> UnrestrictedLegacyResult {
+    let result = analyze_unrestricted_c11(unit, "w", contracts).expect("Clang analyses");
+    let summary = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+        UnrestrictedLegacyResult::Unsafe(summary)
+        | UnrestrictedLegacyResult::Unknown {
+            partial: Some(summary),
+            ..
+        } => summary,
+        other => panic!("no projection at all: {other:?}"),
+    };
+    record(unit.source, function(summary, "w"));
+    result
+}
+
+fn record(source: &str, row: &LegacyFunctionSummary) {
+    verdict_lock::record_running_case(
+        source,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect::<Vec<_>>(),
+    );
+}
+
 fn function<'a>(summary: &'a LegacyProgramSummary, name: &str) -> &'a LegacyFunctionSummary {
     summary
         .functions
@@ -127,9 +170,7 @@ fn unevaluated_pinned_contract_is_held_unknown_on_legacy_gateway() {
         assert!(!contracts.is_unevaluated_pin("k_open"), "{label}");
 
         for body in [BALANCED, TWICE] {
-            let summary =
-                analyze_legacy_c_translation_unit(&format!("{PRELUDE}{body}"), "w", &contracts)
-                    .expect("fixture tokenizes");
+            let summary = analyze_legacy(&format!("{PRELUDE}{body}"), "w", &contracts);
             let w = function(&summary, "w");
             assert_eq!(w.status, AnalysisStatus::Unknown, "{label}: {body}");
             let expected = unevaluated_pin_hold_description("k_close");
@@ -158,9 +199,7 @@ fn unevaluated_pinned_contract_is_held_unknown_on_legacy_gateway() {
 fn flexible_and_evaluated_pinned_contracts_apply_on_legacy_gateway() {
     let flexible = load(FLEXIBLE_ALL);
     assert!(!flexible.is_unevaluated_pin("k_close"));
-    let summary =
-        analyze_legacy_c_translation_unit(&format!("{PRELUDE}{BALANCED}"), "w", &flexible)
-            .expect("fixture tokenizes");
+    let summary = analyze_legacy(&format!("{PRELUDE}{BALANCED}"), "w", &flexible);
     assert_eq!(function(&summary, "w").status, AnalysisStatus::Safe);
 
     let mut evaluated = load(PINNED_CLOSE);
@@ -168,9 +207,7 @@ fn flexible_and_evaluated_pinned_contracts_apply_on_legacy_gateway() {
     assert!(!evaluated.is_unevaluated_pin("k_close"));
     check_source_assumptions(&evaluated).expect("evaluated pin passes source-assumption check");
 
-    let summary =
-        analyze_legacy_c_translation_unit(&format!("{PRELUDE}{BALANCED}"), "w", &evaluated)
-            .expect("fixture tokenizes");
+    let summary = analyze_legacy(&format!("{PRELUDE}{BALANCED}"), "w", &evaluated);
     assert_eq!(function(&summary, "w").status, AnalysisStatus::Safe);
 }
 
@@ -187,7 +224,7 @@ fn analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin() 
 
     // Unevaluated pinned contract -> Unknown (never Safe, never Pending).
     let unevaluated = load(PINNED_CLOSE);
-    let result = analyze_unrestricted_c11(&unit, "w", &unevaluated).expect("Clang analyses");
+    let result = analyze_clang(&unit, &unevaluated);
     match result {
         UnrestrictedLegacyResult::Unknown {
             partial: Some(summary),
@@ -212,7 +249,7 @@ fn analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin() 
     // Evaluated pinned contract -> Safe, and certificate replays cleanly.
     let mut evaluated = load(PINNED_CLOSE);
     evaluated.mark_pin_evaluated("k_close");
-    let result = analyze_unrestricted_c11(&unit, "w", &evaluated).expect("Clang analyses");
+    let result = analyze_clang(&unit, &evaluated);
     match result {
         UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(&certificate)
@@ -220,4 +257,40 @@ fn analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin() 
         }
         other => panic!("expected Safe for evaluated pinned contract, got {other:?}"),
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/revision_pin_routes.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "revision_pin_routes",
+        "w",
+        "revision_pin_routes",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("pinned_close.qcore", PINNED_CLOSE),
+            ("clause_pinned_close.qcore", CLAUSE_PINNED_CLOSE),
+            ("flexible.qcore", FLEXIBLE_ALL),
+        ]),
+        &[
+            (
+                "unevaluated_pinned_contract_is_held_unknown_on_legacy_gateway",
+                unevaluated_pinned_contract_is_held_unknown_on_legacy_gateway as fn(),
+            ),
+            (
+                "flexible_and_evaluated_pinned_contracts_apply_on_legacy_gateway",
+                flexible_and_evaluated_pinned_contracts_apply_on_legacy_gateway as fn(),
+            ),
+            (
+                "analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin",
+                analyze_unrestricted_c11_refuses_unevaluated_pin_and_accepts_evaluated_pin
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/revision_pin_routes.verdicts.lock"));
 }

@@ -1,0 +1,37 @@
+{
+  "cases": {
+    "refuted_container_contract_withdraws_callers_same_unit_and_cross_unit#01": {
+      "contracts": "container_clause_body_check",
+      "contracts_sha256": "2906e86ef961f8ec49be023a19c737fd29e85e3c772e6d551b098272e70217f8",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_noop_add` whose declared contract its own analysed body refutes (contract-refuted-by-body)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9fd9cc89e3afdc1a782bfda7e78d099366bc34dfd7f8cd51471f66b0522cd016",
+      "verdict": "Unknown"
+    },
+    "refuted_container_contract_withdraws_callers_same_unit_and_cross_unit#02": {
+      "contracts": "container_clause_body_check",
+      "contracts_sha256": "2906e86ef961f8ec49be023a19c737fd29e85e3c772e6d551b098272e70217f8",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3fc1aad64295fcf78fd99ca519832358cf7dac1f2f86d272cb71a21aeb1eeb24",
+      "verdict": "Safe"
+    },
+    "refuted_container_contract_withdraws_callers_same_unit_and_cross_unit#03": {
+      "contracts": "container_clause_body_check",
+      "contracts_sha256": "2906e86ef961f8ec49be023a19c737fd29e85e3c772e6d551b098272e70217f8",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_noop_add` whose declared contract its own analysed body refutes (contract-refuted-by-body)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3fc1aad64295fcf78fd99ca519832358cf7dac1f2f86d272cb71a21aeb1eeb24",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "container_clause_body_check"
+}

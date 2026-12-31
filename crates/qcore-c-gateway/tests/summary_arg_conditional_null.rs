@@ -34,6 +34,9 @@
 //! * a callee where only some paths with `param == NULL` return `NULL` does
 //!   not infer `null_when_param_null`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -62,19 +65,23 @@ void free(void *ptr); \
 char *rd_file_read(const char *file_path, size_t *size, size_t max_size);\n\
 #define NULL ((void *)0)\n";
 
-fn contracts() -> ResourceContracts {
+fn contract_texts() -> BTreeMap<String, String> {
     let rdkafka = normalize_newlines(RDKAFKA_MEMORY);
     let start = rdkafka
         .find(RDKAFKA_SECTION)
         .expect("rd_file_read section present");
-    load_resource_contract_sources(&BTreeMap::from([
+    BTreeMap::from([
         ("libc/memory.qv".to_owned(), normalize_newlines(LIBC_MEMORY)),
         (
             "librdkafka/w47_file_read.qv".to_owned(),
             format!("module contract;\n{}", &rdkafka[start..]),
         ),
-    ]))
-    .unwrap_or_else(|error| panic!("contract text rejected: {error}"))
+    ])
+}
+
+fn contracts() -> ResourceContracts {
+    load_resource_contract_sources(&contract_texts())
+        .unwrap_or_else(|error| panic!("contract text rejected: {error}"))
 }
 
 fn clang_available() -> bool {
@@ -116,11 +123,20 @@ fn analyze(body: &str, entry: &str) -> LegacyFunctionSummary {
         &contracts(),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
-    program(&result)
+    let row = program(&result)
         .functions
         .get(entry)
         .unwrap_or_else(|| panic!("missing function `{entry}`"))
-        .clone()
+        .clone();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect::<Vec<_>>(),
+    );
+    row
 }
 
 fn has_leak(summary: &LegacyFunctionSummary) -> bool {
@@ -399,4 +415,60 @@ int caller_partial_null(int flag) {
         "expected Leak diagnostic, got {:?}",
         summary.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/summary_arg_conditional_null.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "summary_arg_conditional_null",
+        "per-case",
+        "summary_arg_conditional_null",
+        &{
+            let sources = contract_texts();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "oidc_assertion_read_from_file_null_literal_is_safe",
+                oidc_assertion_read_from_file_null_literal_is_safe as fn(),
+            ),
+            (
+                "explicit_eq_null_guard_and_null_pointer_variable_are_safe",
+                explicit_eq_null_guard_and_null_pointer_variable_are_safe as fn(),
+            ),
+            (
+                "transitive_wrapper_propagates_conditional_null",
+                transitive_wrapper_propagates_conditional_null as fn(),
+            ),
+            (
+                "non_null_or_unknown_argument_without_free_still_leaks",
+                non_null_or_unknown_argument_without_free_still_leaks as fn(),
+            ),
+            (
+                "callee_not_returning_null_on_null_param_is_not_inferred",
+                callee_not_returning_null_on_null_param_is_not_inferred as fn(),
+            ),
+            (
+                "callee_allocating_before_null_check_is_not_inferred",
+                callee_allocating_before_null_check_is_not_inferred as fn(),
+            ),
+            (
+                "callee_partially_null_on_null_param_is_not_inferred",
+                callee_partially_null_on_null_param_is_not_inferred as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/summary_arg_conditional_null.verdicts.lock"
+    ));
 }

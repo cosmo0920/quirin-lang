@@ -1,0 +1,97 @@
+{
+  "cases": {
+    "callee_allocating_before_null_check_is_not_inferred#01": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2c29557e10fb0f34ae138ba58e7be3d4c99273869178984fdf97b77fefb81ca0",
+      "verdict": "Unsafe"
+    },
+    "callee_not_returning_null_on_null_param_is_not_inferred#01": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ca6d7d14602dea1bb9e83a18cc93e51178c834220f324edbe96d0d541ebc7554",
+      "verdict": "Unsafe"
+    },
+    "callee_partially_null_on_null_param_is_not_inferred#01": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [
+        "Leak { acquisition_line: 11 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fcf30c92ecc1b1d9e75bb18f5fa5e4f8198e071305aba6f5076021206208544a",
+      "verdict": "Unsafe"
+    },
+    "explicit_eq_null_guard_and_null_pointer_variable_are_safe#01": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "12792f7357e2712b78231ea42f09c3bbe0c25326224e6b2ca5f97395b7a45343",
+      "verdict": "Safe"
+    },
+    "explicit_eq_null_guard_and_null_pointer_variable_are_safe#02": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "12792f7357e2712b78231ea42f09c3bbe0c25326224e6b2ca5f97395b7a45343",
+      "verdict": "Safe"
+    },
+    "non_null_or_unknown_argument_without_free_still_leaks#01": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b0027f3791b54b2c52aee2cbe08c466813af8360ba7416a4f3a706d03f219079",
+      "verdict": "Unsafe"
+    },
+    "non_null_or_unknown_argument_without_free_still_leaks#02": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [
+        "Leak { acquisition_line: 15 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b0027f3791b54b2c52aee2cbe08c466813af8360ba7416a4f3a706d03f219079",
+      "verdict": "Unsafe"
+    },
+    "oidc_assertion_read_from_file_null_literal_is_safe#01": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ad1e089c6f78fe98c6e3cbd6fbebb9751ba850a337b12b3e1bd6196d85740fe3",
+      "verdict": "Safe"
+    },
+    "transitive_wrapper_propagates_conditional_null#01": {
+      "contracts": "summary_arg_conditional_null",
+      "contracts_sha256": "d5ae86eb9f833a5568a97c62340384fce30e6e4cb59856bf4e2afcee95e8f923",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6b7bfb3598994ae56fe7adfaa7594c4933d13fe8adedacef5e3cb3eefadbd751",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "summary_arg_conditional_null"
+}
