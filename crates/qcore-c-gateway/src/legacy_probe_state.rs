@@ -85,7 +85,7 @@ pub(super) const PARSER_FIELDS: &[(&str, FieldClass)] = &[
     ("typed_place_origin", FieldClass::ProbeState),
     ("exact_formal_returns", FieldClass::LazyCache),
     ("typed_root_declarations", FieldClass::LazyCache),
-    ("readonly_list_count_certified", FieldClass::LazyCache),
+    ("readonly_callees", FieldClass::LazyCache),
     ("declared_no_return", FieldClass::LazyCache),
     ("declared_non_local_exit", FieldClass::LazyCache),
     ("call_graph_components", FieldClass::LazyCache),
@@ -222,7 +222,7 @@ impl Parser<'_> {
             // Rule 36: immutable source facts, like typed_path_index.
             exact_formal_returns: _,
             typed_root_declarations: _,
-            readonly_list_count_certified: _,
+            readonly_callees: _,
             declared_no_return: _,
             declared_non_local_exit: _,
             call_graph_components: _,

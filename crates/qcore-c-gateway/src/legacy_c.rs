@@ -5455,7 +5455,7 @@ fn build_function_cfg_unscoped(
         typed_place_origin: std::cell::Cell::new(None),
         exact_formal_returns: std::cell::OnceCell::new(),
         typed_root_declarations: std::cell::OnceCell::new(),
-        readonly_list_count_certified: std::cell::OnceCell::new(),
+        readonly_callees: std::cell::OnceCell::new(),
         declared_no_return: std::cell::OnceCell::new(),
         declared_non_local_exit: std::cell::OnceCell::new(),
         call_graph_components: std::cell::OnceCell::new(),
@@ -7306,8 +7306,8 @@ struct Parser<'a> {
     /// Card W47-TYPED-ROOT-DECLARATION-READER: the AST reader's answers.
     exact_formal_returns: std::cell::OnceCell<BTreeMap<(usize, String), usize>>,
     typed_root_declarations: std::cell::OnceCell<crate::typed_root_declarations::RootDeclarations>,
-    /// One exact header-body check per analysed function's translation unit.
-    readonly_list_count_certified: std::cell::OnceCell<bool>,
+    /// Body-verified pure read-only scalar-returning same-unit callees.
+    readonly_callees: std::cell::OnceCell<BTreeSet<String>>,
     /// Card CG21-CALL-EXITS-AND-BOUNDARIES (rule 11o): the callees the
     /// environment declares `resource_no_return()` for, read on first use.
     declared_no_return: std::cell::OnceCell<BTreeSet<String>>,

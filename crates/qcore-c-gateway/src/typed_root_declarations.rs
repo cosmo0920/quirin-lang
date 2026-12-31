@@ -114,6 +114,7 @@ impl RootDeclarations {
         variadic_tails: &BTreeSet<String>,
         protected_formals: &BTreeSet<String>,
     ) -> Result<Self, Refusal> {
+        let empty = BTreeSet::new();
         Self::read_with_frame(
             source,
             function,
@@ -121,13 +122,14 @@ impl RootDeclarations {
             contracts,
             variadic_tails,
             protected_formals,
-            false,
+            &empty,
         )
     }
 
-    /// Recompute the same closure with the certified list-count actual
-    /// omitted from `may_bind`. The caller must check the callee body first;
-    /// a false certificate leaves the ordinary reader in force.
+    /// Recompute the same closure with certified body-verified read-only
+    /// callees' exact actuals (`ROOT` or `&ROOT->field[.field]*`) omitted from
+    /// `may_bind`. The caller must check the callee bodies first; an empty set
+    /// leaves the ordinary reader in force.
     pub(crate) fn read_with_frame(
         source: &str,
         function: &Value,
@@ -135,7 +137,7 @@ impl RootDeclarations {
         contracts: &ResourceContracts,
         variadic_tails: &BTreeSet<String>,
         protected_formals: &BTreeSet<String>,
-        read_only_list_count: bool,
+        read_only_callees: &BTreeSet<String>,
     ) -> Result<Self, Refusal> {
         let body = children(function)
             .iter()
@@ -171,7 +173,7 @@ impl RootDeclarations {
             enums,
             contracts,
             variadic_tails,
-            read_only_list_count,
+            read_only_callees,
             facts: &mut facts,
             ids: &mut ids,
             assignments: Vec::new(),
@@ -346,7 +348,7 @@ struct Walk<'a, 'f> {
     enums: &'a EnumFacts,
     contracts: &'a ResourceContracts,
     variadic_tails: &'a BTreeSet<String>,
-    read_only_list_count: bool,
+    read_only_callees: &'a BTreeSet<String>,
     facts: &'f mut Facts,
     ids: &'f mut BTreeSet<String>,
     /// `(destination, values, place)` of every plain assignment and
@@ -500,11 +502,10 @@ impl<'a> Walk<'a, '_> {
         let contract = name
             .and_then(|name| crate::borrowed_actual::root_custody_contract(self.contracts, name));
         for (index, actual) in actuals.iter().enumerate() {
-            if self.read_only_list_count
-                && name == Some("rd_list_cnt")
-                && actuals.len() == 1
+            if actuals.len() == 1
                 && index == 0
-                && framed_list_actual(actual)
+                && name.is_some_and(|callee| self.read_only_callees.contains(callee))
+                && framed_read_only_actual(actual)
             {
                 continue;
             }
@@ -530,15 +531,18 @@ impl<'a> Walk<'a, '_> {
     }
 }
 
-/// `&ROOT->field[.field]*` and no value computation inside the actual.
-fn framed_list_actual(actual: &Value) -> bool {
-    let Some(address) = strip_lvalue(actual) else {
+/// `ROOT` or `&ROOT->field[.field]*` with no value computation inside the actual.
+fn framed_read_only_actual(actual: &Value) -> bool {
+    let Some(inner) = strip_lvalue(actual) else {
         return false;
     };
-    if kind(address) != "UnaryOperator" || address["opcode"].as_str() != Some("&") {
+    if kind(inner) == "DeclRefExpr" && is_object(inner) {
+        return true;
+    }
+    if kind(inner) != "UnaryOperator" || inner["opcode"].as_str() != Some("&") {
         return false;
     }
-    let Some(mut place) = children(address).first().and_then(strip_lvalue) else {
+    let Some(mut place) = children(inner).first().and_then(strip_lvalue) else {
         return false;
     };
     let mut fields = 0;
@@ -711,6 +715,7 @@ contract { requires resource_contract_v1; ensures normal resource_released(b, no
         );
         let _scope = enter_source(&source, CCompilerDialect::C11, None);
         let index = StatementIndex::read("w").expect("typed index");
+        let certified = BTreeSet::from(["rd_list_cnt".to_owned()]);
         RootDeclarations::read_with_frame(
             &index.source,
             &index.function,
@@ -718,7 +723,7 @@ contract { requires resource_contract_v1; ensures normal resource_released(b, no
             &ResourceContracts::default(),
             &BTreeSet::new(),
             &BTreeSet::new(),
-            true,
+            &certified,
         )
         .expect("answers")
     }

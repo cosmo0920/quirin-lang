@@ -103,20 +103,23 @@ impl Parser<'_> {
             return true;
         }
         // W48-POINTER-RETURN-THROUGH-CALL-ACTUAL-ROOT: the only exception to
-        // the over-approximate `may_bind` is a direct call whose exact header
-        // body proves a read-only frame for its one address actual. Both
-        // readers are rerun with just that event removed. Every other binding
-        // cause, a missing body, or an unanswered AST remains a refusal.
+        // the over-approximate `may_bind` is a direct call whose actual C body
+        // in this translation unit proves a pure scalar read-only frame for
+        // its single formal-root actual (`ROOT` or `&ROOT->field[.field]*`).
+        // Both lexical and AST readers are rerun with just those certified
+        // actuals removed; every other binding cause, a missing/external body
+        // (even with a `Borrowed` contract), or an unanswered AST refuses.
+        let certified = self
+            .readonly_callees
+            .get_or_init(|| crate::readonly_actual_frame::certified_callees(self.tokens));
         if !self.formal_parameters.contains(name)
-            || !self.typed_bases.never_bound(name)
+            || self.protected_formals.contains(name)
             || !crate::readonly_actual_frame::lexical_root_clear(
                 self.tokens,
                 &self.typed_path_function,
                 name,
                 &self.protected_formals,
-                *self
-                    .readonly_list_count_certified
-                    .get_or_init(|| crate::readonly_actual_frame::certified(self.tokens)),
+                certified,
             )
         {
             return false;
@@ -131,7 +134,7 @@ impl Parser<'_> {
             self.contracts,
             &self.variadic_tails,
             &self.protected_formals,
-            true,
+            certified,
         ) else {
             return false;
         };
