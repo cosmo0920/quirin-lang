@@ -82,6 +82,44 @@ pub(super) fn is_nested_refusal(description: &str) -> bool {
     description.starts_with(NESTED_REFUSAL_HEAD) && description.ends_with(NESTED_REFUSAL_TAIL)
 }
 
+/// How rule 10y's return consumer (`Parser::nested_call_return`) may read a
+/// `Statement::Return` whose prior `returned_evaluation` is an `Unknown`
+/// refusal (`QCore.RkMockNestedReturnMemberActual.returnRefusalMode`).
+///
+/// Card `RK-MOCK-NESTED-RETURN-MEMBER-ACTUAL`: when a nested whole-call return
+/// such as `return outer(inner(mcluster->ops, rko, -1));` carries a member-path
+/// actual inside a nested call, the lexical indirect-access gate refuses the
+/// synthetic assignment first (`GATE_REFUSAL`) before the nested-call
+/// classifier runs. Consulting `nested_call_return` after `GATE_REFUSAL` in
+/// **whole-call-only** mode lets rule 10y decompose a nested whole-call return
+/// inside-out and instantiate each call through rule 10u
+/// (`Parser::instantiate_call`), which applies rule W44's `Borrowed`
+/// member-path read (emitting base/chain and second obligations before the
+/// inner call). Restricting `GATE_REFUSAL` to the whole-call branch (never the
+/// scalar `read_data` branch) ensures non-nested returns and cast-call returns
+/// that rule 12i deliberately refused (such as `return (unsigned)h(s->um, 1);`)
+/// keep their refusal byte for byte.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ReturnRefusalMode {
+    /// Prior nested-call refusal: both whole-call and scalar data-call
+    /// lowerings are eligible.
+    NestedOrData,
+    /// Prior lexical indirect-access gate refusal: only a nested whole-call
+    /// return (`return outer(inner(...));`) is eligible; scalar `read_data`
+    /// returns keep their refusal.
+    WholeCallOnly,
+}
+
+pub(super) fn return_refusal_mode(description: &str) -> Option<ReturnRefusalMode> {
+    if is_nested_refusal(description) {
+        Some(ReturnRefusalMode::NestedOrData)
+    } else if description == super::call_argument_access::GATE_REFUSAL {
+        Some(ReturnRefusalMode::WholeCallOnly)
+    } else {
+        None
+    }
+}
+
 pub(super) struct GFacts<'a> {
     contracts: &'a qcore_schemas::contract::ResourceContracts,
     tails: &'a std::collections::BTreeSet<String>,
@@ -792,15 +830,17 @@ impl Parser<'_> {
         line: usize,
         statement: &Statement,
     ) -> Option<Statement> {
-        let old = match statement {
+        let (old, whole_call_only) = match statement {
             Statement::Return {
                 returned_evaluation: Some(evaluation),
                 ..
             } => match evaluation.as_ref() {
-                LegacyInstruction::Unknown { description, .. }
-                    if is_nested_refusal(description) =>
-                {
-                    description.clone()
+                LegacyInstruction::Unknown { description, .. } => {
+                    match return_refusal_mode(description) {
+                        Some(ReturnRefusalMode::NestedOrData) => (description.clone(), false),
+                        Some(ReturnRefusalMode::WholeCallOnly) => (description.clone(), true),
+                        None => return None,
+                    }
                 }
                 _ => return None,
             },
@@ -808,7 +848,10 @@ impl Parser<'_> {
                 expression_supported: false,
                 returned_evaluation: None,
                 ..
-            } => "unmodeled call, aggregate or indirect access in return expression".to_owned(),
+            } => (
+                "unmodeled call, aggregate or indirect access in return expression".to_owned(),
+                false,
+            ),
             _ => return None,
         };
         if self.nested_call_declines(expression)
@@ -818,7 +861,7 @@ impl Parser<'_> {
         }
         let index = self.typed_positions_index()?.clone();
         let saved = self.probe_state();
-        let outcome = self.lower_nested_return(&index, expression, line);
+        let outcome = self.lower_nested_return(&index, expression, line, whole_call_only);
         self.record_nested(
             "return",
             line,
@@ -867,6 +910,7 @@ impl Parser<'_> {
         index: &StatementIndex,
         expression: &[Token],
         line: usize,
+        whole_call_only: bool,
     ) -> Result<(Lowered, bool), String> {
         if expression.is_empty() {
             return Err("an empty return".to_owned());
@@ -921,6 +965,12 @@ impl Parser<'_> {
             )?;
             lowered.1 = reading.root.depth();
             return Ok((lowered, true));
+        }
+        if whole_call_only {
+            return Err(
+                "indirect-access gate refusal in return is admitted only for a nested whole-call return"
+                    .to_owned(),
+            );
         }
         if !self.return_facts.scalar_result || is_pointer(node) {
             return Err("a value holding calls outside a scalar-result function".to_owned());
@@ -1028,4 +1078,28 @@ pub(super) fn borrowed_view_argument_spans(
     .into_iter()
     .map(|n| (n.argument_start, n.argument_end))
     .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::call_argument_access::GATE_REFUSAL;
+    use super::{NESTED_REFUSAL_HEAD, NESTED_REFUSAL_TAIL, ReturnRefusalMode, return_refusal_mode};
+
+    #[test]
+    fn return_refusal_mode_distinguishes_nested_gate_and_other_refusals() {
+        let nested = format!("{NESTED_REFUSAL_HEAD}mock_op_req{NESTED_REFUSAL_TAIL}");
+        assert_eq!(
+            return_refusal_mode(&nested),
+            Some(ReturnRefusalMode::NestedOrData)
+        );
+        assert_eq!(
+            return_refusal_mode(GATE_REFUSAL),
+            Some(ReturnRefusalMode::WholeCallOnly)
+        );
+        assert_eq!(
+            return_refusal_mode("call to `mock_op_req` has no resource contract in force"),
+            None
+        );
+        assert_eq!(return_refusal_mode(""), None);
+    }
 }
