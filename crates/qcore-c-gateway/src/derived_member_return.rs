@@ -32,6 +32,13 @@
 //!   - `&base->field` (`AddressOfMember`): `UnaryOperator("&")` over an
 //!     `isArrow == true` non-union member of `base`. `&stack_local.field` has
 //!     `isArrow == false` and is refused both syntactically and by the AST.
+//!   - `&base->field[index]` (`AddressOfIndexedMember`, card
+//!     `AG3-RETURN-MEMBER-ADDRESS-DERIVED`): `UnaryOperator("&")` over an
+//!     `ArraySubscriptExpr` whose base is an `isArrow == true` non-union member
+//!     of `base` and whose index is a pure integer identifier or bare decimal
+//!     literal (never a call, increment, assignment, volatile/atomic, or
+//!     pointer expression). `&stack_local.field[i]` has `isArrow == false` and
+//!     is refused both syntactically and by the AST.
 //!   - `base->field + K` (`MemberOffset`, card FQ-67): `BinaryOperator("+")`
 //!     whose left operand is exactly the `Member1` shape and whose right
 //!     operand is an `IntegerLiteral` spelled as a bare decimal. Pointer
@@ -46,8 +53,9 @@
 //!   - `site` has no nullable, unresolved-effect, or field-link entry, and the
 //!     variable is not invalidated;
 //!   - `pointer.derivation` is `Identity` or `Derived { extent: Borrowed, .. }`;
-//!   - for `AddressOfMember`, `!pointer.may_be_null` is additionally required
-//!     (the local/formal must be guarded non-null).
+//!   - for `AddressOfMember` and `AddressOfIndexedMember`,
+//!     `!pointer.may_be_null` is additionally required (the local/formal must
+//!     be guarded non-null).
 //! * **Single-formal, `Derived(Borrowed, nullable)` publication.** `select_base`
 //!   and `infer_for_base` in `legacy_derived_summary.rs` enforce that every
 //!   non-NULL exit traces to the same single formal `F`, zero unescaped local
@@ -69,7 +77,7 @@ use super::{
 use crate::typed_access_path::{StatementIndex, is_pointer_type, qual};
 use crate::typed_c_ast::{children, kind};
 
-/// Which of rule 119's three return shapes a `DerivedMemberReturn` node lowers.
+/// Which of rule 119's return shapes a `DerivedMemberReturn` node lowers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DerivedMemberKind {
     /// `base->field` (pointer member or decayed fixed-size scalar array member).
@@ -78,6 +86,10 @@ pub enum DerivedMemberKind {
     Member2,
     /// `&base->field` (address of a member of a non-null derived base).
     AddressOfMember,
+    /// Card `AG3-RETURN-MEMBER-ADDRESS-DERIVED`: `&base->field[index]`
+    /// (address of an indexed element of a member of a non-null derived base,
+    /// with a pure integer identifier or decimal-literal index).
+    AddressOfIndexedMember,
     /// Card FQ-67: `base->field + K`, `K` a decimal integer literal (an
     /// interior pointer into what `Member1` names, the same borrowed custody).
     MemberOffset,
@@ -89,6 +101,7 @@ pub(crate) struct ParsedReturnShape {
     pub(crate) base: String,
     pub(crate) field1: String,
     pub(crate) field2: Option<String>,
+    pub(crate) index: Option<String>,
     pub(crate) kind: DerivedMemberKind,
 }
 
@@ -124,7 +137,7 @@ fn strip_outer_parens<'a>(texts: &'a [&'a str]) -> &'a [&'a str] {
     .unwrap_or(texts)
 }
 
-/// Parse one of rule 119's three exact syntactic return shapes.
+/// Parse one of rule 119's exact syntactic return shapes.
 pub(crate) fn parse_return_shape(texts: &[&str]) -> Option<ParsedReturnShape> {
     let texts = strip_outer_parens(texts);
     match texts {
@@ -132,6 +145,7 @@ pub(crate) fn parse_return_shape(texts: &[&str]) -> Option<ParsedReturnShape> {
             base: (*base).to_owned(),
             field1: (*field).to_owned(),
             field2: None,
+            index: None,
             kind: DerivedMemberKind::Member1,
         }),
         [base, "-", ">", f1, "-", ">", f2] if is_ident(base) && is_ident(f1) && is_ident(f2) => {
@@ -139,6 +153,7 @@ pub(crate) fn parse_return_shape(texts: &[&str]) -> Option<ParsedReturnShape> {
                 base: (*base).to_owned(),
                 field1: (*f1).to_owned(),
                 field2: Some((*f2).to_owned()),
+                index: None,
                 kind: DerivedMemberKind::Member2,
             })
         }
@@ -150,7 +165,21 @@ pub(crate) fn parse_return_shape(texts: &[&str]) -> Option<ParsedReturnShape> {
                         base: (*base).to_owned(),
                         field1: (*field).to_owned(),
                         field2: None,
+                        index: None,
                         kind: DerivedMemberKind::AddressOfMember,
+                    })
+                }
+                [base, "-", ">", field, "[", index, "]"]
+                    if is_ident(base)
+                        && is_ident(field)
+                        && (is_ident(index) || is_decimal_literal(index)) =>
+                {
+                    Some(ParsedReturnShape {
+                        base: (*base).to_owned(),
+                        field1: (*field).to_owned(),
+                        field2: None,
+                        index: Some((*index).to_owned()),
+                        kind: DerivedMemberKind::AddressOfIndexedMember,
                     })
                 }
                 _ => None,
@@ -164,6 +193,7 @@ pub(crate) fn parse_return_shape(texts: &[&str]) -> Option<ParsedReturnShape> {
                 base: (*base).to_owned(),
                 field1: (*field).to_owned(),
                 field2: None,
+                index: None,
                 kind: DerivedMemberKind::MemberOffset,
             })
         }
@@ -174,6 +204,65 @@ pub(crate) fn parse_return_shape(texts: &[&str]) -> Option<ParsedReturnShape> {
 /// Card FQ-67: a decimal integer literal without suffix (`0`, `2`, `16`).
 fn is_decimal_literal(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Whether `text` is a positive builtin integer type spelling (no floats,
+/// pointers, unions, structs, volatile, or atomics). Used to confirm pure
+/// subscript index atoms in `AddressOfIndexedMember`.
+pub(crate) fn is_integer_type_spelling(text: &str) -> bool {
+    let words = text.split_whitespace().collect::<Vec<_>>();
+    let mut base = false;
+    for word in words {
+        match word {
+            "const" | "restrict" => {}
+            "signed" | "unsigned" | "short" | "long" => base = true,
+            "char" | "int" | "_Bool" | "bool" | "__int128" => {
+                base = true;
+            }
+            _ => return false,
+        }
+    }
+    base
+}
+
+fn unwrap_index_parens_and_casts(mut node: &Value) -> &Value {
+    loop {
+        match kind(node) {
+            "ParenExpr" => {
+                let Some(child) = children(node).first() else {
+                    return node;
+                };
+                node = child;
+            }
+            "ImplicitCastExpr"
+                if matches!(
+                    node["castKind"].as_str(),
+                    Some("LValueToRValue" | "IntegralCast" | "NoOp")
+                ) =>
+            {
+                let Some(child) = children(node).first() else {
+                    return node;
+                };
+                node = child;
+            }
+            _ => return node,
+        }
+    }
+}
+
+/// Confirm that a subscript index AST node is a pure, side-effect-free integer
+/// atom matching `expected` (either a decimal `IntegerLiteral` or a
+/// `DeclRefExpr` of builtin non-volatile/non-atomic integer type).
+fn index_matches_ast(node: &Value, expected: &str) -> bool {
+    let bare = unwrap_index_parens_and_casts(node);
+    if !qual(bare).is_some_and(is_integer_type_spelling) {
+        return false;
+    }
+    if is_decimal_literal(expected) {
+        kind(bare) == "IntegerLiteral" && bare["value"].as_str() == Some(expected)
+    } else {
+        kind(bare) == "DeclRefExpr" && bare["referencedDecl"]["name"].as_str() == Some(expected)
+    }
 }
 
 /// Whether `text` is a positive builtin scalar type spelling (no pointers,
@@ -402,6 +491,41 @@ fn ast_expr_matches_shape(expr: &Value, shape: &ParsedReturnShape) -> bool {
                 .and_then(decl_ref_name)
                 .is_some_and(|name| name == shape.base)
         }
+        DerivedMemberKind::AddressOfIndexedMember => {
+            let Some(expected_index) = shape.index.as_deref() else {
+                return false;
+            };
+            if kind(inner) != "UnaryOperator" || inner["opcode"].as_str() != Some("&") {
+                return false;
+            }
+            let Some(op_raw) = children(inner).first() else {
+                return false;
+            };
+            let op = unwrap_parens_and_casts(op_raw);
+            if kind(op) != "ArraySubscriptExpr" {
+                return false;
+            }
+            let [lhs_raw, rhs_raw] = children(op) else {
+                return false;
+            };
+            let member = unwrap_parens_and_casts(lhs_raw);
+            if !member_is_non_union_arrow(member, &shape.field1) {
+                return false;
+            }
+            if qual(member).is_some_and(|ty| {
+                ty.contains("union ") || ty.contains("volatile") || ty.contains("_Atomic")
+            }) {
+                return false;
+            }
+            if !children(member)
+                .first()
+                .and_then(decl_ref_name)
+                .is_some_and(|name| name == shape.base)
+            {
+                return false;
+            }
+            index_matches_ast(rhs_raw, expected_index)
+        }
     }
 }
 
@@ -568,7 +692,7 @@ pub(super) fn classify(
         DerivedMemberKind::Member1
         | DerivedMemberKind::Member2
         | DerivedMemberKind::MemberOffset => Flow::Derived(site),
-        DerivedMemberKind::AddressOfMember => {
+        DerivedMemberKind::AddressOfMember | DerivedMemberKind::AddressOfIndexedMember => {
             if pointer.may_be_null {
                 Flow::Refuse
             } else {
@@ -728,6 +852,7 @@ mod tests {
                 base: "ins".into(),
                 field1: "alias".into(),
                 field2: None,
+                index: None,
                 kind: DerivedMemberKind::Member1,
             })
         );
@@ -737,6 +862,7 @@ mod tests {
                 base: "ins".into(),
                 field1: "config".into(),
                 field2: Some("evl".into()),
+                index: None,
                 kind: DerivedMemberKind::Member2,
             })
         );
@@ -746,6 +872,7 @@ mod tests {
                 base: "collector".into(),
                 field1: "event".into(),
                 field2: None,
+                index: None,
                 kind: DerivedMemberKind::AddressOfMember,
             })
         );
@@ -762,6 +889,73 @@ mod tests {
         assert_eq!(parse_return_shape(&["ins"]), None);
     }
 
+    /// Card `AG3-RETURN-MEMBER-ADDRESS-DERIVED`: `&base->field[index]` for a
+    /// pure identifier or decimal-literal index, parenthesised or not, and
+    /// nothing wider (no stack-local `.`, no side-effecting index, no nested
+    /// subscript, no multi-hop chain, no bare subscript without `&`).
+    #[test]
+    fn parses_indexed_member_address_and_refuses_others() {
+        let var_idx = Some(ParsedReturnShape {
+            base: "ctx".into(),
+            field1: "workers".into(),
+            field2: None,
+            index: Some("t".into()),
+            kind: DerivedMemberKind::AddressOfIndexedMember,
+        });
+        assert_eq!(
+            parse_return_shape(&["&", "ctx", "-", ">", "workers", "[", "t", "]"]),
+            var_idx
+        );
+        assert_eq!(
+            parse_return_shape(&["&", "(", "ctx", "-", ">", "workers", "[", "t", "]", ")"]),
+            var_idx
+        );
+        assert_eq!(
+            parse_return_shape(&["(", "&", "ctx", "-", ">", "workers", "[", "t", "]", ")"]),
+            var_idx
+        );
+        assert_eq!(
+            parse_return_shape(&["&", "ctx", "-", ">", "workers", "[", "0", "]"]),
+            Some(ParsedReturnShape {
+                base: "ctx".into(),
+                field1: "workers".into(),
+                field2: None,
+                index: Some("0".into()),
+                kind: DerivedMemberKind::AddressOfIndexedMember,
+            })
+        );
+        for refused in [
+            &["&", "local", ".", "workers", "[", "t", "]"][..],
+            &["&", "ctx", "-", ">", "workers", "[", "t", "+", "+", "]"],
+            &["&", "ctx", "-", ">", "workers", "[", "+", "+", "t", "]"],
+            &["&", "ctx", "-", ">", "workers", "[", "f", "(", ")", "]"],
+            &["&", "ctx", "-", ">", "workers", "[", "t", "+", "1", "]"],
+            &["&", "ctx", "-", ">", "workers", "[", "t", "=", "0", "]"],
+            &[
+                "&", "ctx", "-", ">", "workers", "[", "i", "]", "[", "j", "]",
+            ],
+            &["&", "ctx", "-", ">", "a", "-", ">", "b", "[", "i", "]"],
+            &["ctx", "-", ">", "workers", "[", "t", "]"],
+        ] {
+            assert_eq!(parse_return_shape(refused), None, "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn integer_index_type_accepts_integers_and_rejects_others() {
+        assert!(is_integer_type_spelling("int"));
+        assert!(is_integer_type_spelling("unsigned int"));
+        assert!(is_integer_type_spelling("unsigned long"));
+        assert!(is_integer_type_spelling("unsigned long long"));
+        assert!(is_integer_type_spelling("const int"));
+        assert!(!is_integer_type_spelling("volatile int"));
+        assert!(!is_integer_type_spelling("_Atomic int"));
+        assert!(!is_integer_type_spelling("float"));
+        assert!(!is_integer_type_spelling("double"));
+        assert!(!is_integer_type_spelling("int *"));
+        assert!(!is_integer_type_spelling("struct foo"));
+    }
+
     /// Card FQ-67: `base->field + K` for a decimal literal `K`, parenthesised
     /// or not, and nothing wider: no variable, suffixed, negative or
     /// subtracted offset, no offset of a two-hop chain or an address.
@@ -771,6 +965,7 @@ mod tests {
             base: "cf".into(),
             field1: "map".into(),
             field2: None,
+            index: None,
             kind: DerivedMemberKind::MemberOffset,
         });
         assert_eq!(

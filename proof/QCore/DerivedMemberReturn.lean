@@ -39,11 +39,14 @@ Rust–Lean correspondence is premise 28, maintained by review.
 
 namespace QCore.DerivedMemberReturn
 
-/-- Which of rule 119's three return shapes is lowered. -/
+/-- Which of rule 119's return shapes is lowered. -/
 inductive MemberReturnKind where
   | member1
   | member2
   | addressOfMember
+  /-- Card `AG3-RETURN-MEMBER-ADDRESS-DERIVED`: `&base->field[index]`,
+  `index` a pure integer identifier or decimal literal. -/
+  | addressOfIndexedMember
   /-- Card FQ-67: `base->field + K`, `K` an integer literal. -/
   | memberOffset
   deriving DecidableEq, Repr
@@ -87,6 +90,13 @@ structure AstFacts where
 /-- Rule 119's parse-time / AST confirmation gate. -/
 def confirmsAst (a : AstFacts) : Bool :=
   a.admitDerived && a.isArrow && a.isNonUnion && a.returnsPointerOrScalarArrayDecay
+
+/-- Card `AG3-RETURN-MEMBER-ADDRESS-DERIVED`: `&base->field[index]` is
+confirmed only when the base member passes `confirmsAst`, the operator is `&`
+over an `ArraySubscriptExpr`, and the index is a pure, side-effect-free integer
+atom (`derived_member_return::ast_expr_matches_shape`). -/
+def confirmsIndexedAddressAst (a : AstFacts) (isAddressOfSubscript pureIntegerIndex : Bool) : Bool :=
+  confirmsAst a && isAddressOfSubscript && pureIntegerIndex
 
 /-- Card FQ-67: `base->field + K` is confirmed only when its left operand is
 confirmed as `member1` is, the operator is `+` and the right operand is an
@@ -156,7 +166,7 @@ def classifyExit (kind : MemberReturnKind) (b : BaseFacts) : FlowOutcome :=
     else
       match kind with
       | .member1 | .member2 | .memberOffset => .derived site
-      | .addressOfMember =>
+      | .addressOfMember | .addressOfIndexedMember =>
         if b.mayBeNull then .refuse else .derived site
 
 /-- One observed exit in `infer_derived_result_summary`. -/
@@ -331,6 +341,65 @@ theorem ordinary_cfg_refuses_pointer_conversion (a : AstFacts) (bc pt : Bool)
 /-- A pointer-conversion return still publishes `Derived(Borrowed, nullable)`
 and never `Owned`, so callers freeing the returned pointer remain refused. -/
 theorem pointer_conversion_refuses_caller_free
+    (arity : Nat) (exits : List ExitValue) (c : Contract)
+    (h : publishSummary arity exits = some c) :
+    callerFreeResult c.result = .invalidRelease :=
+  caller_free_of_derived_member_refused arity exits c h
+
+/-! ### Card `AG3-RETURN-MEMBER-ADDRESS-DERIVED`: indexed member address (`&p->a[i]`) -/
+
+theorem indexed_address_confirmation_needs_member_confirmation
+    (a : AstFacts) (sub idx : Bool)
+    (h : confirmsIndexedAddressAst a sub idx = true) :
+    confirmsAst a = true := by
+  simp [confirmsIndexedAddressAst] at h
+  exact h.1.1
+
+theorem non_subscript_indexed_address_refused (a : AstFacts) (idx : Bool) :
+    confirmsIndexedAddressAst a false idx = false := by
+  simp [confirmsIndexedAddressAst]
+
+theorem impure_or_non_integer_index_refused (a : AstFacts) (sub : Bool) :
+    confirmsIndexedAddressAst a sub false = false := by
+  simp [confirmsIndexedAddressAst]
+
+theorem ordinary_cfg_refuses_indexed_address (a : AstFacts) (sub idx : Bool)
+    (h : a.admitDerived = false) :
+    confirmsIndexedAddressAst a sub idx = false := by
+  simp [confirmsIndexedAddressAst, confirmsAst, h]
+
+/-- `&base->field[index]` classifies identically to `&base->field`: every
+refusal of `addressOfMember` (unguarded nullable base, null-joined base,
+tracked allocation, unclean base) is a refusal of `addressOfIndexedMember`. -/
+theorem indexed_address_classifies_as_address_of_member (b : BaseFacts) :
+    classifyExit .addressOfIndexedMember b = classifyExit .addressOfMember b := by
+  unfold classifyExit
+  cases cleanDerivedBase b <;> simp
+
+theorem unguarded_indexed_address_refused (b : BaseFacts)
+    (h : b.mayBeNull = true) :
+    classifyExit .addressOfIndexedMember b = .refuse := by
+  rw [indexed_address_classifies_as_address_of_member]
+  exact unguarded_address_of_member_refused b h
+
+theorem tracked_allocation_indexed_address_refused (b : BaseFacts)
+    (h : b.inTrackedResources = true) :
+    classifyExit .addressOfIndexedMember b = .refuse :=
+  (tracked_allocation_never_clean .addressOfIndexedMember b h).2
+
+/-- A validated member-address or indexed-member-address return never publishes
+`ReturnMode.none`: callers cannot release the base and keep using the interior
+address unaccused. -/
+theorem member_address_never_publishes_none
+    (arity : Nat) (exits : List ExitValue) (c : Contract)
+    (h : publishSummary arity exits = some c) :
+    c.result ≠ .none := by
+  rcases published_summary_is_borrowed_never_owned arity exits c h with ⟨f, _, hres, _⟩
+  rw [hres]
+  intro hcontra
+  cases hcontra
+
+theorem indexed_address_refuses_caller_free
     (arity : Nat) (exits : List ExitValue) (c : Contract)
     (h : publishSummary arity exits = some c) :
     callerFreeResult c.result = .invalidRelease :=

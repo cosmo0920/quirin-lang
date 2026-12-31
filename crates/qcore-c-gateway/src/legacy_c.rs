@@ -8471,9 +8471,10 @@ impl Parser<'_> {
         bases
     }
 
-    /// Rule 119 (card R135-3): on the derived-return CFG only, lower a
-    /// Clang-AST-confirmed `base->field`, `base->field1->field2`, or
-    /// `&base->field` return expression to `DerivedMemberReturn`.
+    /// Rule 119 (cards R135-3, FQ-67, AG3-RETURN-MEMBER-ADDRESS-DERIVED): on
+    /// the derived-return CFG only, lower a Clang-AST-confirmed `base->field`,
+    /// `base->field1->field2`, `base->field + K`, `&base->field`, or
+    /// `&base->field[index]` return expression to `DerivedMemberReturn`.
     fn derived_member_return_route(
         &mut self,
         expression: &[Token],

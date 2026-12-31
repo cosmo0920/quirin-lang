@@ -1261,3 +1261,247 @@ fn rule_119_negative_controls_stay_refused() {
         "expected invalid_release or unknown_alias, got {free_keys:?}"
     );
 }
+
+/// Card `AG3-RETURN-MEMBER-ADDRESS-DERIVED`: `return &p->f;`, `return &p->a[i];`,
+/// and null-guarded ternary forms certify on the derived-return CFG and publish
+/// `Derived(Borrowed, nullable)` (never `ReturnMode::None`), while preserving
+/// caller UAF and invalid-release detection.
+#[test]
+fn ag3_return_member_address_and_indexed_member_address_certify() {
+    if !clang_available() {
+        return;
+    }
+
+    let expected_1 = ResourceFunctionContract::new(
+        vec![ResourceParameterMode::Borrowed],
+        ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Borrowed,
+            nullable: true,
+            const_dropped: false,
+        },
+    );
+    let expected_2 = ResourceFunctionContract::new(
+        vec![
+            ResourceParameterMode::Borrowed,
+            ResourceParameterMode::Borrowed,
+        ],
+        ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: DerivedExtent::Borrowed,
+            nullable: true,
+            const_dropped: false,
+        },
+    );
+
+    // 1. Direct `&p->f` on a null-guarded borrowed formal (`rd_kafka_conf` /
+    // `rd_kafka_TopicDescription_topic_id` shape).
+    let member_addr = "\
+        struct conf { int level; }; \
+        struct rk { struct conf rk_conf; }; \
+        const struct conf *get_conf(const struct rk *rk) { \
+            if (!rk) { return ((void *)0); } \
+            return &rk->rk_conf; \
+        } \
+        void w(const struct rk *rk) { const struct conf *c = get_conf(rk); (void)c; }";
+    let summaries = certified_summaries(member_addr);
+    assert_eq!(summaries.get("get_conf"), Some(&expected_1));
+    assert_ne!(
+        summaries.get("get_conf").map(|c| c.result),
+        Some(ResourceReturnMode::None)
+    );
+
+    // 2. Indexed member address `&p->a[i]` on a pointer member with a
+    // `__SIZE_TYPE__` (LLP64-safe) index and bounds check
+    // (`rd_kafka_UserScramCredentialsDescription_scramcredentialinfo` /
+    // `mk_sched_next_target` shape).
+    let indexed_ptr = "\
+        struct worker { int id; }; \
+        struct ctx { struct worker *workers; __SIZE_TYPE__ count; }; \
+        struct worker *get_worker(struct ctx *ctx, __SIZE_TYPE__ idx) { \
+            if (!ctx) { return ((void *)0); } \
+            if (idx >= ctx->count) { return ((void *)0); } \
+            return &ctx->workers[idx]; \
+        } \
+        void w(struct ctx *ctx, __SIZE_TYPE__ i) { struct worker *wk = get_worker(ctx, i); (void)wk; }";
+    let idx_res = analyze(indexed_ptr);
+    assert_eq!(
+        function_outcome(&idx_res, "get_worker"),
+        ("Safe".to_owned(), vec![]),
+        "get_worker failed; w={:?}",
+        function_outcome(&idx_res, "w"),
+    );
+    let idx_summaries = certified_summaries(indexed_ptr);
+    assert_eq!(idx_summaries.get("get_worker"), Some(&expected_2));
+
+    // 3. Indexed member address `&p->fixed[0]` on a fixed-size array member
+    // with a decimal literal index and `int` variable index.
+    let indexed_fixed = "\
+        struct item { int v; }; \
+        struct box { struct item items[4]; }; \
+        struct item *first_item(struct box *b) { \
+            if (!b) { return ((void *)0); } \
+            return &b->items[0]; \
+        } \
+        struct item *nth_item(struct box *b, int idx) { \
+            if (!b) { return ((void *)0); } \
+            if (idx < 0 || idx >= 4) { return ((void *)0); } \
+            return &b->items[idx]; \
+        } \
+        void w(struct box *b) { \
+            struct item *a = first_item(b); \
+            struct item *c = nth_item(b, 1); \
+            (void)a; (void)c; \
+        }";
+    let fixed_summaries = certified_summaries(indexed_fixed);
+    assert_eq!(fixed_summaries.get("first_item"), Some(&expected_1));
+    assert_eq!(fixed_summaries.get("nth_item"), Some(&expected_2));
+
+    // 4. Null-guarded ternary forms: `return p ? &p->f : NULL;` and
+    // `return p ? &p->a[i] : NULL;`.
+    let ternary_forms = "\
+        struct item { int v; }; \
+        struct box { struct item head; struct item *arr; }; \
+        struct item *ternary_field(struct box *p) { \
+            return p ? &p->head : ((void *)0); \
+        } \
+        struct item *ternary_indexed(struct box *p, __SIZE_TYPE__ idx) { \
+            return p ? &p->arr[idx] : ((void *)0); \
+        } \
+        void w(struct box *p, __SIZE_TYPE__ i) { \
+            struct item *a = ternary_field(p); \
+            struct item *b = ternary_indexed(p, i); \
+            (void)a; (void)b; \
+        }";
+    let ternary_summaries = certified_summaries(ternary_forms);
+    assert_eq!(ternary_summaries.get("ternary_field"), Some(&expected_1));
+    assert_eq!(ternary_summaries.get("ternary_indexed"), Some(&expected_2));
+}
+
+/// Card `AG3-RETURN-MEMBER-ADDRESS-DERIVED`: fail-closed negative and
+/// soundness controls for `&p->f` and `&p->a[i]`.
+#[test]
+fn ag3_return_member_address_negative_and_soundness_controls() {
+    if !clang_available() {
+        return;
+    }
+
+    // 1. Caller UAF after freeing `p` and using the returned `&p->a[i]`.
+    let caller_uaf = "\
+        struct box { char data[16]; }; \
+        char *get_slot(struct box *p, __SIZE_TYPE__ i) { \
+            if (!p) { return ((void *)0); } \
+            if (i >= 16) { return ((void *)0); } \
+            return &p->data[i]; \
+        } \
+        void w(void) { \
+            struct box *b = (struct box *) d_alloc(16); \
+            if (!b) { return; } \
+            char *s = get_slot(b, 0); \
+            d_free(b); \
+            d_len(s); \
+        }";
+    let uaf_res = analyze(caller_uaf);
+    let (uaf_status, uaf_keys) = function_outcome(&uaf_res, "w");
+    assert_ne!(uaf_status, "Safe", "UAF through &p->a[i] must not be Safe");
+    assert!(
+        uaf_keys
+            .iter()
+            .any(|d| d == "use_after_release" || d.contains("interior-borrow-ended")),
+        "expected use_after_release or interior-borrow-ended, got {uaf_keys:?}"
+    );
+
+    // 2. Caller freeing the returned `&p->a[i]` must be refused.
+    let caller_free = "\
+        struct box { char data[16]; }; \
+        char *get_slot(struct box *p, __SIZE_TYPE__ i) { \
+            if (!p) { return ((void *)0); } \
+            if (i >= 16) { return ((void *)0); } \
+            return &p->data[i]; \
+        } \
+        void w(void) { \
+            struct box *b = (struct box *) d_alloc(16); \
+            if (!b) { return; } \
+            char *s = get_slot(b, 0); \
+            d_free(s); \
+            d_free(b); \
+        }";
+    let free_res = analyze(caller_free);
+    let (free_status, free_keys) = function_outcome(&free_res, "w");
+    assert_ne!(free_status, "Safe", "freeing &p->a[i] must be refused");
+    assert!(
+        free_keys
+            .iter()
+            .any(|d| d == "invalid_release" || d.starts_with("unknown_alias:")),
+        "expected invalid_release or unknown_alias, got {free_keys:?}"
+    );
+
+    // 3. Stack-local indexed address `&local.arr[i]` must be refused.
+    let stack_indexed = "\
+        struct box { int arr[4]; }; \
+        int *stack_elem(int i) { \
+            struct box local; \
+            local.arr[0] = 1; \
+            return &local.arr[i]; \
+        } \
+        void w(void) { int *q = stack_elem(0); (void)q; }";
+    let stack_res = analyze(stack_indexed);
+    assert_ne!(function_outcome(&stack_res, "stack_elem").0, "Safe");
+
+    // 4. Tracked frame-owned allocation interior address `&p->arr[0]` must be
+    // refused (never hide a leak).
+    let tracked_indexed = "\
+        struct box { int arr[4]; }; \
+        int *leak_elem(void) { \
+            struct box *p = (struct box *) d_alloc(16); \
+            if (!p) { return ((void *)0); } \
+            return &p->arr[0]; \
+        } \
+        void w(void) { int *q = leak_elem(); (void)q; }";
+    let tracked_res = analyze(tracked_indexed);
+    assert_ne!(function_outcome(&tracked_res, "leak_elem").0, "Safe");
+    assert_ne!(function_outcome(&tracked_res, "w").0, "Safe");
+
+    // 5. Side-effecting index (`i++` and call `next_idx()`) must be refused.
+    let side_effect_inc = "\
+        struct box { int arr[4]; }; \
+        int *inc_elem(struct box *p, int i) { \
+            if (!p) { return ((void *)0); } \
+            return &p->arr[i++]; \
+        } \
+        void w(struct box *p) { int *q = inc_elem(p, 0); (void)q; }";
+    let inc_res = analyze(side_effect_inc);
+    assert_ne!(function_outcome(&inc_res, "inc_elem").0, "Safe");
+
+    let side_effect_call = "\
+        int next_idx(void); \
+        struct box { int arr[4]; }; \
+        int *call_elem(struct box *p) { \
+            if (!p) { return ((void *)0); } \
+            return &p->arr[next_idx()]; \
+        } \
+        void w(struct box *p) { int *q = call_elem(p); (void)q; }";
+    let call_res = analyze(side_effect_call);
+    assert_ne!(function_outcome(&call_res, "call_elem").0, "Safe");
+
+    // 6. Unguarded nullable base `&p->arr[i]` must be refused.
+    let unguarded_indexed = "\
+        struct box { int arr[4]; }; \
+        int *unguarded_elem(struct box *p, int i) { \
+            return &p->arr[i]; \
+        } \
+        void w(struct box *p) { int *q = unguarded_elem(p, 0); (void)q; }";
+    let unguarded_res = analyze(unguarded_indexed);
+    assert_ne!(function_outcome(&unguarded_res, "unguarded_elem").0, "Safe");
+
+    // 7. Union member indexed address must be refused.
+    let union_indexed = "\
+        union u { int arr[4]; long long x; }; \
+        int *union_elem(union u *u, int i) { \
+            if (!u) { return ((void *)0); } \
+            return &u->arr[i]; \
+        } \
+        void w(union u *u) { int *q = union_elem(u, 0); (void)q; }";
+    let union_res = analyze(union_indexed);
+    assert_ne!(function_outcome(&union_res, "union_elem").0, "Safe");
+}
