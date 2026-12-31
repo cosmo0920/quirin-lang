@@ -33,3 +33,9 @@ K6-RETURN-IDENTITY-CAST (gateway rule 10k (2)). -/
 #print axioms QCore.ReturnCastView.a_stripped_cast_is_its_operand
 #print axioms QCore.ReturnCastView.a_kept_cast_refuses
 #print axioms QCore.ReturnCastView.the_cast_reading_only_adds
+#print axioms QCore.ReturnCastView.implicit_view_wrapper_vectors_hold
+#print axioms QCore.ReturnCastView.only_identity_implicit_wrappers_are_peeled
+#print axioms QCore.ReturnCastView.qualified_implicit_wrapper_keeps_refusal
+#print axioms QCore.ReturnCastView.non_identity_implicit_wrapper_keeps_refusal
+#print axioms QCore.ReturnCastView.peeled_implicit_wrapper_preserves_identity
+#print axioms QCore.ReturnCastView.peeled_wrapper_chain_preserves_identity

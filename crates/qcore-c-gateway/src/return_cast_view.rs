@@ -49,7 +49,7 @@ use std::cell::Cell;
 
 use serde_json::Value;
 
-use crate::cast_semantics::{Pointee, TypeClass, type_class};
+use crate::cast_semantics::{ConversionClass, Pointee, TypeClass, type_class};
 use crate::typed_c_ast::{children, kind};
 
 thread_local! {
@@ -139,16 +139,81 @@ pub(crate) const RETURN_VIEW_VECTORS: &[(bool, &[ViewPointee], bool)] = &[
     (true, &[], false),
 ];
 
+/// Card CG10-UNCAST-VIEW-CONST-TYPEDEF-BASE (amending rule 71a): whether an
+/// outer `ImplicitCastExpr` wrapping a call actual's explicit view cast
+/// (for example `unsigned char *` -> `void *` or `unsigned char *` ->
+/// `const unsigned char *`) may be peeled by [`through_view`] before matching
+/// the `CStyleCastExpr`.
+///
+/// Admits only identity-preserving, non-punned object-pointer conversions
+/// (`ByteView`, `TypedView`, `Qualifier`) with neither `volatile` nor
+/// `_Atomic` pointee on either side. Bound to
+/// `QCore.ReturnCastView.peelsImplicitViewWrapper` via
+/// [`IMPLICIT_VIEW_WRAPPER_VECTORS`].
+pub(crate) fn peels_implicit_view_wrapper(class: ConversionClass, qualified_pointee: bool) -> bool {
+    !qualified_pointee
+        && matches!(
+            class,
+            ConversionClass::ByteView | ConversionClass::TypedView | ConversionClass::Qualifier
+        )
+}
+
+/// `(class, qualified_pointee, peeled)`: vectors restated in
+/// `QCore.ReturnCastView.implicitViewWrapperVectors`.
+#[cfg(test)]
+pub(crate) const IMPLICIT_VIEW_WRAPPER_VECTORS: &[(ConversionClass, bool, bool)] = &[
+    (ConversionClass::ByteView, false, true),
+    (ConversionClass::TypedView, false, true),
+    (ConversionClass::Qualifier, false, true),
+    (ConversionClass::ByteView, true, false),
+    (ConversionClass::TypedView, true, false),
+    (ConversionClass::Qualifier, true, false),
+    (ConversionClass::PunnedView, false, false),
+    (ConversionClass::FunctionPointer, false, false),
+    (ConversionClass::FunctionObject, false, false),
+    (ConversionClass::PointerToInteger, false, false),
+    (ConversionClass::IntegerToPointer, false, false),
+    (ConversionClass::NullPointer, false, false),
+    (ConversionClass::NullTest, false, false),
+    (ConversionClass::Scalar, false, false),
+    (ConversionClass::Atomic, false, false),
+    (ConversionClass::AddressSpace, false, false),
+    (ConversionClass::Discard, false, false),
+    (ConversionClass::ArrayDecay, false, false),
+    (ConversionClass::FunctionDecay, false, false),
+    (ConversionClass::Unlisted, false, false),
+];
+
+fn node_qualified_pointee(node: &Value) -> Option<bool> {
+    let to = crate::typed_access_path::qual(node)?;
+    let from = crate::typed_access_path::qual(children(node).first()?)?;
+    let (_, to_q) = type_class(to);
+    let (_, from_q) = type_class(from);
+    Some(to_q.volatile || to_q.atomic || from_q.volatile || from_q.atomic)
+}
+
 /// W44's typed actual matcher, while [`Transparent`] is alive: the operand
-/// of the identity-preserving explicit cast `actual` (through parentheses)
-/// when its tokens are exactly `texts`; `None` otherwise and always when no
-/// rule-71a reading is being asked.
+/// of the identity-preserving explicit cast `actual` (through admitted outer
+/// identity-preserving implicit view wrappers and inner parentheses) when its
+/// tokens are exactly `texts`; `None` otherwise and always when no rule-71a
+/// reading is being asked.
 pub(crate) fn through_view<'a>(
-    actual: &'a Value,
+    mut actual: &'a Value,
     texts: &[&str],
     tokens: &dyn Fn(&Value) -> Option<Vec<String>>,
 ) -> Option<&'a Value> {
-    if !TRANSPARENT.with(Cell::get) || kind(actual) != "CStyleCastExpr" {
+    if !TRANSPARENT.with(Cell::get) {
+        return None;
+    }
+    while kind(actual) == "ImplicitCastExpr" {
+        let class = crate::cast_semantics::classify_node(actual)?;
+        let qualified = node_qualified_pointee(actual)?;
+        if !peels_implicit_view_wrapper(class, qualified) {
+            return None;
+        }
+        actual = children(actual).first()?;
+    }
+    if kind(actual) != "CStyleCastExpr" {
         return None;
     }
     if !crate::cast_semantics::classify_node(actual)?.preserves_identity() {
@@ -168,13 +233,86 @@ pub(crate) fn through_view<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{RETURN_VIEW_VECTORS, ViewPointee, read_uncast, view_pointee};
+    use serde_json::json;
+
+    use super::{
+        IMPLICIT_VIEW_WRAPPER_VECTORS, RETURN_VIEW_VECTORS, Transparent, ViewPointee,
+        peels_implicit_view_wrapper, read_uncast, through_view, view_pointee,
+    };
 
     #[test]
     fn rule_71a_decision_vectors_hold() {
         for (whole, views, expected) in RETURN_VIEW_VECTORS {
             assert_eq!(read_uncast(*whole, views), *expected, "{whole} {views:?}");
         }
+    }
+
+    #[test]
+    fn rule_71a_implicit_view_wrapper_vectors_hold() {
+        for (class, qualified, expected) in IMPLICIT_VIEW_WRAPPER_VECTORS {
+            assert_eq!(
+                peels_implicit_view_wrapper(*class, *qualified),
+                *expected,
+                "{class:?} qualified={qualified}"
+            );
+        }
+    }
+
+    #[test]
+    fn rule_71a_through_view_peels_admitted_implicit_wrapper_and_refuses_others() {
+        let member = json!({
+            "kind": "MemberExpr",
+            "type": { "qualType": "char *" },
+            "name": "valuestring"
+        });
+        let cstyle = json!({
+            "kind": "CStyleCastExpr",
+            "castKind": "BitCast",
+            "type": { "qualType": "unsigned char *" },
+            "inner": [member.clone()]
+        });
+        let implicit_void = json!({
+            "kind": "ImplicitCastExpr",
+            "castKind": "BitCast",
+            "type": { "qualType": "void *" },
+            "inner": [cstyle.clone()]
+        });
+        let implicit_const = json!({
+            "kind": "ImplicitCastExpr",
+            "castKind": "NoOp",
+            "type": { "qualType": "const unsigned char *" },
+            "inner": [cstyle.clone()]
+        });
+        let implicit_volatile = json!({
+            "kind": "ImplicitCastExpr",
+            "castKind": "BitCast",
+            "type": { "qualType": "volatile void *" },
+            "inner": [cstyle.clone()]
+        });
+        let implicit_ptr_to_int = json!({
+            "kind": "ImplicitCastExpr",
+            "castKind": "PointerToIntegral",
+            "type": { "qualType": "int" },
+            "inner": [cstyle]
+        });
+        let tokens = |node: &serde_json::Value| {
+            (node["kind"].as_str() == Some("MemberExpr"))
+                .then(|| vec!["item".to_owned(), "->".to_owned(), "valuestring".to_owned()])
+        };
+        let wanted = ["item", "->", "valuestring"];
+        // Outside Transparent, always None.
+        assert!(through_view(&implicit_void, &wanted, &tokens).is_none());
+        let _guard = Transparent::enter();
+        assert_eq!(
+            through_view(&implicit_void, &wanted, &tokens),
+            Some(&implicit_void["inner"][0]["inner"][0])
+        );
+        assert_eq!(
+            through_view(&implicit_const, &wanted, &tokens),
+            Some(&implicit_const["inner"][0]["inner"][0])
+        );
+        assert!(through_view(&implicit_volatile, &wanted, &tokens).is_none());
+        assert!(through_view(&implicit_ptr_to_int, &wanted, &tokens).is_none());
     }
 
     #[test]

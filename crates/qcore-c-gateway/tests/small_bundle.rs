@@ -40,6 +40,8 @@ const INDIRECT: &str = "indirect memory access is outside the resource projectio
 const DECLARATIONS: &str = "\
 void *q_alloc(void); void q_free(void *p);
 int rg_peek(void *p);
+int rg_pair(void *p, const void *q);
+int rg_take(void *p);
 int un_peek(const unsigned char *p, void *q);
 int un_bool(void *stream, _Bool *dest);
 int un_bytes(void *stream, const unsigned char *p, __SIZE_TYPE__ n);
@@ -178,17 +180,17 @@ fn rule_74_inherits_rule_71a_s_residual_on_a_const_typedef_base() {
         return;
     }
     // print_string's exact shape: a non-const byte view of a member read
-    // through a `const` pointer to a record typedef. Rule 71a declines it
-    // even for a contracted callee, so rule 74 has no uncast call to read
-    // (follow-up CG10-UNCAST-VIEW-CONST-TYPEDEF-BASE).
+    // through a `const` pointer to a record typedef.
+    // Pin moved deliberately by card CG10-UNCAST-VIEW-CONST-TYPEDEF-BASE
+    // (amending rule 71a): `through_view` now peels admitted outer
+    // identity-preserving `ImplicitCastExpr` wrappers (`unsigned char *` ->
+    // `void *` or `const unsigned char *`) around the `CStyleCastExpr` before
+    // matching the uncast operand tokens. BEFORE: wanted `INDIRECT`.
     const CJSON: &str = "typedef struct cj { struct cj *next; char *valuestring; } cJSON;";
-    assert_unknown_with(
-        &format!(
-            "{CJSON} int subject(const cJSON *item) \
-             {{ return rg_peek((unsigned char *)item->valuestring); }}"
-        ),
-        INDIRECT,
-    );
+    assert_safe(&format!(
+        "{CJSON} int subject(const cJSON *item) \
+         {{ return rg_peek((unsigned char *)item->valuestring); }}"
+    ));
     // Pin moved deliberately by card FL-05 (W44-CALL-ARGUMENT-UNTYPED-ACTUAL,
     // amending rule 10k): the typed actual reader now peels the byte view and
     // reads `item->valuestring`, so the residual is the uncontracted callee
@@ -200,11 +202,28 @@ fn rule_74_inherits_rule_71a_s_residual_on_a_const_typedef_base() {
         ),
         "call to uncontracted function `un_peek`",
     );
-    // Each ingredient alone is read: a tagged `const struct`, a non-const
-    // typedef'd base, a `const` view.
+    // Each ingredient alone and related combinations are read: a tagged
+    // `const struct`, a non-const typedef'd base, a `const` view,
+    // parenthesised view, and multi-argument views.
     assert_safe(
         "int subject(const struct S *item) { return rg_peek((unsigned char *)item->name); }",
     );
+    assert_safe(&format!(
+        "{CJSON} int subject(cJSON *item) \
+         {{ return rg_peek((unsigned char *)item->valuestring); }}"
+    ));
+    assert_safe(&format!(
+        "{CJSON} int subject(const cJSON *item) \
+         {{ return rg_peek((const unsigned char *)item->valuestring); }}"
+    ));
+    assert_safe(&format!(
+        "{CJSON} int subject(const cJSON *item) \
+         {{ return rg_peek((unsigned char *)(item->valuestring)); }}"
+    ));
+    assert_safe(&format!(
+        "{CJSON} int subject(const cJSON *item) \
+         {{ return rg_pair((unsigned char *)item->valuestring, (const unsigned char *)item->valuestring); }}"
+    ));
     assert_unknown_with(
         &format!(
             "{CJSON} int subject(struct cj *item, void *p) \
@@ -219,6 +238,62 @@ fn rule_74_inherits_rule_71a_s_residual_on_a_const_typedef_base() {
         ),
         "call to uncontracted function `un_peek`",
     );
+}
+
+#[test]
+fn rule_71a_const_typedef_base_keeps_fail_closed_controls() {
+    if !clang_available() {
+        return;
+    }
+    const CJSON: &str = "typedef struct cj { struct cj *next; char *valuestring; } cJSON;";
+    // Releasing / custody callee on a member read stays refused.
+    let (status, _) = run(&format!(
+        "{CJSON} int subject(const cJSON *item) \
+         {{ return rg_take((unsigned char *)item->valuestring); }}"
+    ));
+    assert_ne!(status, AnalysisStatus::Safe);
+    // Union typedef cast stays refused.
+    assert_unknown_with(
+        &format!(
+            "{CJSON} int subject(const cJSON *item) \
+             {{ return rg_peek((U_t *)item->valuestring); }}"
+        ),
+        INDIRECT,
+    );
+    // Pointer-to-pointer cast stays refused.
+    assert_unknown_with(
+        &format!(
+            "{CJSON} int subject(const cJSON *item) \
+             {{ return rg_peek((unsigned char **)item->valuestring); }}"
+        ),
+        INDIRECT,
+    );
+    // Volatile cast result stays refused.
+    assert_unknown_with(
+        &format!(
+            "{CJSON} int subject(const cJSON *item) \
+             {{ return rg_peek((volatile unsigned char *)item->valuestring); }}"
+        ),
+        INDIRECT,
+    );
+    // Integer round-trip cast stays refused (uses `__SIZE_TYPE__` for LLP64).
+    let (status, _) = run(&format!(
+        "{CJSON} int subject(const cJSON *item) \
+         {{ return rg_peek((void *)(__SIZE_TYPE__)item->valuestring); }}"
+    ));
+    assert_ne!(status, AnalysisStatus::Safe);
+    // Use-after-free on the base stays non-Safe.
+    let (status, _) = run(&format!(
+        "{CJSON} int subject(void) \
+         {{ cJSON *item = q_alloc(); q_free(item); return rg_peek((unsigned char *)item->valuestring); }}"
+    ));
+    assert_ne!(status, AnalysisStatus::Safe);
+    // Null base stays non-Safe.
+    let (status, _) = run(&format!(
+        "{CJSON} int subject(void) \
+         {{ const cJSON *item = 0; return rg_peek((unsigned char *)item->valuestring); }}"
+    ));
+    assert_ne!(status, AnalysisStatus::Safe);
 }
 
 #[test]

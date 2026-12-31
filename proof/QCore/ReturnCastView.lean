@@ -217,4 +217,117 @@ theorem the_cast_reading_only_adds {α β : Type} (read : α → Option β) (c :
   · exact h
   · cases h
 
+/-! ## Outer implicit view wrappers in `through_view` (card CG10-UNCAST-VIEW-CONST-TYPEDEF-BASE, amending rule 71a)
+
+When an explicit view cast at a call actual converts implicitly to the
+callee's parameter type (e.g. `(unsigned char *)item->valuestring` passed to
+`void *` or `const unsigned char *`), Clang wraps the `CStyleCastExpr` in an
+`ImplicitCastExpr` (`BitCast` or `NoOp`). Rule 71a's `through_view` peels
+outer `ImplicitCastExpr` wrappers only when every peeled
+implicit wrapper is an identity-preserving, non-punned object-pointer
+conversion (`byteView`, `typedView`, `qualifier`) with neither `volatile` nor
+`_Atomic` pointee (`peelsImplicitViewWrapper`, bound to Rust's
+`return_cast_view::IMPLICIT_VIEW_WRAPPER_VECTORS`). -/
+
+/-- Whether an outer `ImplicitCastExpr` wrapping a call actual's explicit
+view cast may be peeled by `through_view`. -/
+def peelsImplicitViewWrapper (c : ConvClass) (qualifiedPointee : Bool) : Bool :=
+  !qualifiedPointee && stripsReturnClass c
+
+/-- The Rust's `IMPLICIT_VIEW_WRAPPER_VECTORS`. -/
+def implicitViewWrapperVectors : List (ConvClass × Bool × Bool) :=
+  [ (.byteView, false, true),
+    (.typedView, false, true),
+    (.qualifier, false, true),
+    (.byteView, true, false),
+    (.typedView, true, false),
+    (.qualifier, true, false),
+    (.punnedView, false, false),
+    (.functionPointer, false, false),
+    (.functionObject, false, false),
+    (.pointerToInteger, false, false),
+    (.integerToPointer, false, false),
+    (.nullPointer, false, false),
+    (.nullTest, false, false),
+    (.scalar, false, false),
+    (.atomic, false, false),
+    (.addressSpace, false, false),
+    (.discard, false, false),
+    (.arrayDecay, false, false),
+    (.functionDecay, false, false),
+    (.unlisted, false, false) ]
+
+theorem implicit_view_wrapper_vectors_hold :
+    implicitViewWrapperVectors.all (fun (c, q, r) => peelsImplicitViewWrapper c q == r) = true := by
+  decide
+
+/-- Only the three identity-preserving non-punned classes with unqualified
+pointees are peeled as implicit wrappers. -/
+theorem only_identity_implicit_wrappers_are_peeled (c : ConvClass) (q : Bool)
+    (h : peelsImplicitViewWrapper c q = true) :
+    (c = .qualifier ∨ c = .byteView ∨ c = .typedView) ∧ q = false := by
+  cases q <;> cases c <;> simp_all [peelsImplicitViewWrapper, stripsReturnClass]
+
+/-- A `volatile` or `_Atomic` pointee on either side of an implicit wrapper
+keeps the refusal. -/
+theorem qualified_implicit_wrapper_keeps_refusal (c : ConvClass) :
+    peelsImplicitViewWrapper c true = false := by
+  simp [peelsImplicitViewWrapper]
+
+/-- Any non-identity or punned implicit wrapper keeps the refusal. -/
+theorem non_identity_implicit_wrapper_keeps_refusal (c : ConvClass) (q : Bool)
+    (hc : c = .punnedView ∨ c = .functionPointer ∨ c = .functionObject ∨
+      c = .pointerToInteger ∨ c = .integerToPointer ∨ c = .nullPointer ∨
+      c = .nullTest ∨ c = .scalar ∨ c = .atomic ∨ c = .addressSpace ∨
+      c = .discard ∨ c = .arrayDecay ∨ c = .functionDecay ∨ c = .unlisted) :
+    peelsImplicitViewWrapper c q = false := by
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [peelsImplicitViewWrapper, stripsReturnClass]
+
+/-- A peeled implicit wrapper preserves the object identity of the explicit
+view cast it wraps. -/
+theorem peeled_implicit_wrapper_preserves_identity (transfer : Int → Int) (c : ConvClass)
+    (q : Bool) (target : Pointee) (v v' : Val)
+    (h : peelsImplicitViewWrapper c q = true)
+    (hv : convert transfer c target v = .value v') : identityOf v' = identityOf v := by
+  have ⟨hc, _⟩ := only_identity_implicit_wrappers_are_peeled c q h
+  rcases hc with rfl | rfl | rfl
+  · exact view_preserves_identity transfer .qualifier target v v' (by simp) hv
+  · exact view_preserves_identity transfer .byteView target v v' (by simp) hv
+  · exact view_preserves_identity transfer .typedView target v v' (by simp) hv
+
+/-- Evaluating a chain of outer implicit wrappers around a value. -/
+def evalWrapperChain (transfer : Int → Int) : List (ConvClass × Pointee) → Val → Outcome
+  | [], v => .value v
+  | (c, target) :: rest, v =>
+      match evalWrapperChain transfer rest v with
+      | .value v' => convert transfer c target v'
+      | other => other
+
+/-- Any chain of peeled implicit wrappers preserves the inner operand's
+identity. -/
+theorem peeled_wrapper_chain_preserves_identity (transfer : Int → Int)
+    (chain : List (ConvClass × Pointee)) (v v' : Val)
+    (hpeel : ∀ step ∈ chain, peelsImplicitViewWrapper step.1 false = true)
+    (heval : evalWrapperChain transfer chain v = .value v') :
+    identityOf v' = identityOf v := by
+  induction chain generalizing v' with
+  | nil =>
+    simp [evalWrapperChain] at heval
+    subst heval
+    rfl
+  | cons step rest ih =>
+    rcases step with ⟨c, target⟩
+    simp only [evalWrapperChain] at heval
+    cases hrest : evalWrapperChain transfer rest v with
+    | value mid =>
+      rw [hrest] at heval
+      have h1 := peeled_implicit_wrapper_preserves_identity transfer c false target mid v'
+        (hpeel (c, target) (by simp)) heval
+      have h2 := ih mid (fun s hs => hpeel s (by simp [hs])) hrest
+      exact h1.trans h2
+    | refuse =>
+      rw [hrest] at heval
+      cases heval
+
 end QCore.ReturnCastView
