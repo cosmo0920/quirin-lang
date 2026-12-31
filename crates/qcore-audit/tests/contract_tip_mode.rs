@@ -278,6 +278,21 @@ fn tracked_tree() -> (Tree, String, String) {
     (tree, a, reviewed)
 }
 
+/// The unit rows without their `pin_holds`, and the reasons those named.
+fn without_pin_holds(mut units: Value) -> (Value, Vec<String>) {
+    let mut reasons = Vec::new();
+    for unit in units.as_array_mut().unwrap() {
+        for row in unit["functions"].as_array_mut().unwrap() {
+            if let Some(holds) = row.as_object_mut().unwrap().remove("pin_holds") {
+                for hold in holds.as_array().unwrap() {
+                    reasons.push(hold["reason"].as_str().unwrap().to_owned());
+                }
+            }
+        }
+    }
+    (units, reasons)
+}
+
 #[test]
 fn a_tip_entry_is_in_force_at_its_tip_and_held_elsewhere() {
     if !clang_available() {
@@ -448,7 +463,23 @@ fn a_tip_entry_is_in_force_at_its_tip_and_held_elsewhere() {
         record(&section, "pin_mismatches", "box_drop")["reason"],
         "not-in-lock"
     );
-    assert_eq!(tree.units("no-entry/r.json"), tree.units("no-ref/r.json"));
+    // Card W47-PIN-MISMATCH-ROW-REASON names the reason on the row, and that
+    // is the only difference.
+    let (no_entry, no_entry_reasons) = without_pin_holds(tree.units("no-entry/r.json"));
+    let (no_ref, no_ref_reasons) = without_pin_holds(tree.units("no-ref/r.json"));
+    assert_eq!(no_entry, no_ref);
+    assert!(!no_entry_reasons.is_empty());
+    assert_eq!(no_entry_reasons.len(), no_ref_reasons.len());
+    assert!(
+        no_entry_reasons
+            .iter()
+            .all(|reason| reason == "not-in-lock")
+    );
+    assert!(
+        no_ref_reasons
+            .iter()
+            .all(|reason| reason == "tip-unresolved")
+    );
     fs::write(tree.lock_path(), &tip_lock).unwrap();
     tree.vcs(&["branch", "-m", "fix-renamed", "fix"]);
 

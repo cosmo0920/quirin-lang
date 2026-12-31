@@ -1685,7 +1685,12 @@ impl Parser<'_> {
         // Explicit Out stores remain a separate modeled instruction. Reading
         // through a pointer, member or subscript has no heap/liveness model and
         // must never disappear into scalar NoOp or borrowed-call argument erasure.
-        let unsupported_access = if let Some(equal) = assignment {
+        //
+        // A compound assignment (`*pp += n`) is read here as an assignment
+        // too, its destination judged by the checks below the gate; only the
+        // simple-assignment forms bind `assignment` itself.
+        let gate_assignment = assignment.or_else(|| top_level_assignment(&texts));
+        let unsupported_access = if let Some(equal) = gate_assignment {
             let destination = direct_assignment_destination(&texts[..equal]);
             // Card W44-ASSIGNMENT-DESTINATION-SUFFIX-PLACE: a store into a
             // sub-object the reader no longer names is refused here too.
@@ -1852,7 +1857,7 @@ impl Parser<'_> {
             {
                 // Which arm of the gate's disjunction fired, recomputed from the
                 // same locals it was computed from. Measurement only.
-                let position = if let Some(equal) = assignment {
+                let position = if let Some(equal) = gate_assignment {
                     if admitted_store.is_none()
                         && (direct_assignment_destination(&texts[..equal])
                             .as_deref()
@@ -1880,8 +1885,8 @@ impl Parser<'_> {
                     &texts,
                     &borrowed_actuals,
                     &crate::indirect_census::Refusal {
-                        from: assignment.map_or(0, |equal| equal + 1),
-                        assignment,
+                        from: gate_assignment.map_or(0, |equal| equal + 1),
+                        assignment: gate_assignment,
                         line: tokens.first().map_or(0, |token| token.line),
                         site: crate::indirect_census::RefusalSite::LexicalGate,
                         position,
@@ -3085,6 +3090,20 @@ pub(crate) fn is_comparison_equal(texts: &[&str], index: usize) -> bool {
 /// comparison (`==`, `!=`, `<=`, `>=`).
 pub(crate) fn is_assignment_equal(texts: &[&str], index: usize) -> bool {
     texts.get(index) == Some(&"=") && !is_comparison_equal(texts, index)
+}
+
+/// The index of a statement's first top-level assignment `=`, simple or
+/// compound; comparisons and nested tokens are skipped.
+fn top_level_assignment(texts: &[&str]) -> Option<usize> {
+    let mut depth = 0usize;
+    (0..texts.len()).find(|&index| {
+        match texts[index] {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth == 0 && is_assignment_equal(texts, index)
+    })
 }
 
 /// The index of a statement's first top-level **simple** assignment `=`.

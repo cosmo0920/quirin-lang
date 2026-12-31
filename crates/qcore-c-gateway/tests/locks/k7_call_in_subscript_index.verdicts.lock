@@ -80,15 +80,34 @@
     "fail_closed_refusals_keep_unknown#08": {
       "contracts": "k7_call_in_subscript_index",
       "contracts_sha256": "59f466215f63d467aa097d7d3add36badc3b448a156ae199a9f05ce3c8f023a3",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": "QCore.ReturnCompoundCall",
+      "source_sha256": "0799ad1726e31dcbfd51f799a859c822eb7e963a8536378ac25f8384e14eba66",
+      "verdict": "Safe"
+    },
+    "fail_closed_refusals_keep_unknown#09": {
+      "contracts": "k7_call_in_subscript_index",
+      "contracts_sha256": "59f466215f63d467aa097d7d3add36badc3b448a156ae199a9f05ce3c8f023a3",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": "QCore.ReturnCompoundCall",
+      "source_sha256": "45dcf8ebe69334b87403904fa6dcaa43e276248cfe4938e98c91c73d05abbed8",
+      "verdict": "Safe"
+    },
+    "fail_closed_refusals_keep_unknown#10": {
+      "contracts": "k7_call_in_subscript_index",
+      "contracts_sha256": "59f466215f63d467aa097d7d3add36badc3b448a156ae199a9f05ce3c8f023a3",
       "diagnostics": [
         "unsupported:unmodeled call, aggregate or indirect access in return expression"
       ],
       "entry": "w",
+      "input_rewritten_under": "QCore.ReturnCompoundCall",
       "rule_citation": null,
-      "source_sha256": "0799ad1726e31dcbfd51f799a859c822eb7e963a8536378ac25f8384e14eba66",
+      "source_sha256": "65824682b6688738d10ba07225c7683ae84faa498d6aa37ce7c474a192f1dff8",
       "verdict": "Unknown"
     },
-    "fail_closed_refusals_keep_unknown#09": {
+    "fail_closed_refusals_keep_unknown#11": {
       "contracts": "k7_call_in_subscript_index",
       "contracts_sha256": "59f466215f63d467aa097d7d3add36badc3b448a156ae199a9f05ce3c8f023a3",
       "diagnostics": [
@@ -96,10 +115,21 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "45dcf8ebe69334b87403904fa6dcaa43e276248cfe4938e98c91c73d05abbed8",
+      "source_sha256": "43fa7b1f8989ef5c75150cdcaf84f27f9ffcefdb962cabd7bdaae925c7264ef6",
       "verdict": "Unknown"
     },
-    "fail_closed_refusals_keep_unknown#10": {
+    "fail_closed_refusals_keep_unknown#12": {
+      "contracts": "k7_call_in_subscript_index",
+      "contracts_sha256": "59f466215f63d467aa097d7d3add36badc3b448a156ae199a9f05ce3c8f023a3",
+      "diagnostics": [
+        "unknown_alias:hdr"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7fffdab103335726da93e8a12f73df4ebb15379412c2efc575dada334f2ce8ee",
+      "verdict": "Unknown"
+    },
+    "fail_closed_refusals_keep_unknown#13": {
       "contracts": "k7_call_in_subscript_index",
       "contracts_sha256": "59f466215f63d467aa097d7d3add36badc3b448a156ae199a9f05ce3c8f023a3",
       "diagnostics": [

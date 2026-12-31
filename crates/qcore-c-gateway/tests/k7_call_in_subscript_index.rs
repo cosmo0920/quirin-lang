@@ -383,23 +383,41 @@ fn fail_closed_refusals_keep_unknown() {
     );
     assert_eq!(status, "Unknown", "call in base must stay Unknown");
 
-    // 8. Two calls in subscript index.
+    // 8. Two borrowing calls in the index of a returned scalar read: admitted
+    // by card W43-RETURN-COMPOUND-CALL. An effectful callee stays refused (5).
     let (status, _) = outcome(
         "w",
         "long long w(const rd_hdr_histogram_t *hdr, int b, int s) {\n\
              return hdr->counts[x_ext_index(hdr, b, s) + x_ext_index(hdr, b, s)];\n\
          }",
     );
-    assert_eq!(status, "Unknown", "two calls in index must stay Unknown");
+    assert_eq!(status, "Safe", "two borrowing calls in a returned index");
 
-    // 9. Nested call in subscript index.
+    // 9. A borrowing call nested in another one's argument: likewise admitted.
     let (status, _) = outcome(
         "w",
         "long long w(const rd_hdr_histogram_t *hdr, int b, int s) {\n\
              return hdr->counts[x_ext_index(hdr, x_ext_index(hdr, b, s), s)];\n\
          }",
     );
-    assert_eq!(status, "Unknown", "nested call in index must stay Unknown");
+    assert_eq!(
+        status, "Safe",
+        "a nested borrowing call in a returned index"
+    );
+    // An effectful or uncontracted inner callee, and a null base, stay refused.
+    for body in [
+        "long long w(rd_hdr_histogram_t *hdr, int b, int s) {\n\
+             return hdr->counts[x_ext_index(hdr, x_cb_and_index(hdr), s)];\n\
+         }",
+        "long long w(rd_hdr_histogram_t *hdr, int b, int s) {\n\
+             return hdr->counts[x_ext_index(hdr, y_uncontracted_index(hdr, b, s), s)];\n\
+         }",
+        "long long w(int b, int s) { rd_hdr_histogram_t *hdr = 0;\n\
+             return hdr->counts[x_ext_index(hdr, x_ext_index(hdr, b, s), s)];\n\
+         }",
+    ] {
+        assert_eq!(outcome("w", body).0, "Unknown", "{body}");
+    }
 
     // 10. Indirect call through function pointer in subscript index.
     let (status, _) = outcome(
