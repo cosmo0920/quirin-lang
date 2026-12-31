@@ -8332,7 +8332,8 @@ fn compile_ffi_source(
             ranges,
         )]);
     };
-    let mut structs = Vec::new();
+    let mut raw_imports: Vec<(ffi::ImportedStruct, ffi::CStructFacts)> = Vec::new();
+    let mut import_spans: Vec<Span> = Vec::new();
     let mut errors = Vec::new();
     for (import, span) in &imports {
         let path = &ranges[file_index(*span, ranges)].path;
@@ -8363,23 +8364,32 @@ fn compile_ffi_source(
                 continue;
             }
         };
-        match ffi::check_layout(import, &facts, Some(target)) {
-            Ok(checked) => structs.push(checked),
-            Err(refusal) => errors.push(map_raw_diagnostic(
-                refusal.code(),
-                SemanticPass::NativeLibrary,
-                *span,
-                format!(
-                    "the listing of `{}` disagrees with the recorded compiler: {refusal}",
-                    import.name
-                ),
-                ranges,
-            )),
-        }
+        raw_imports.push((import.clone(), facts));
+        import_spans.push(*span);
     }
     if !errors.is_empty() {
         return Err(errors);
     }
+    let structs = match ffi::check_layouts(&raw_imports, Some(target)) {
+        Ok(structs) => structs,
+        Err(refusals) => {
+            for (idx, refusal) in refusals {
+                let (import, _) = &raw_imports[idx];
+                let span = import_spans[idx];
+                errors.push(map_raw_diagnostic(
+                    refusal.code(),
+                    SemanticPass::NativeLibrary,
+                    span,
+                    format!(
+                        "the listing of `{}` disagrees with the recorded compiler: {refusal}",
+                        import.name
+                    ),
+                    ranges,
+                ));
+            }
+            return Err(errors);
+        }
+    };
     let names: Vec<String> = structs.iter().map(|record| record.name.clone()).collect();
     let tag_of = |name: &str| {
         structs

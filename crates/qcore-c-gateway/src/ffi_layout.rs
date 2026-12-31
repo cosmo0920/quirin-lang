@@ -50,7 +50,7 @@
 use std::path::Path;
 use std::process::Stdio;
 
-use qcore_core::ffi::{CFieldFact, CStructFacts};
+use qcore_core::ffi::{CFieldFact, CFieldShape, CStructFacts, parse_c_struct_spelling};
 use qcore_core::scalar_types::{self as st, ScalarType};
 use serde_json::Value;
 
@@ -85,6 +85,27 @@ fn refuse(message: impl Into<String>) -> LayoutReadRefusal {
 
 fn probe_name(tag: &str, ty: ScalarType) -> String {
     format!("{tag}__qcore_ffi_probe_{}", ty.name())
+}
+
+fn elem_probe_name(tag: &str, field: &str) -> String {
+    format!("{tag}__qcore_ffi_elem_{field}")
+}
+
+/// Parse a single-dimensional constant array spelling such as `uint8_t[4]` or
+/// `unsigned char [4]`. Multi-dimensional arrays (`T[2][4]`) and flexible
+/// arrays (`T[]`) return `None`.
+fn parse_c_constant_array(ty: &str) -> Option<(&str, u64)> {
+    let trimmed = ty.trim();
+    let without_close = trimmed.strip_suffix(']')?;
+    let (elem, len_str) = without_close.rsplit_once('[')?;
+    if elem.contains('[') || elem.contains(']') || len_str.is_empty() {
+        return None;
+    }
+    if !len_str.chars().all(|ch| ch.is_ascii_digit()) {
+        return None;
+    }
+    let len = len_str.parse::<u64>().ok()?;
+    Some((elem.trim(), len))
 }
 
 /// Run the discovered Clang over `source` on standard input with `flags`,
@@ -430,16 +451,107 @@ pub fn read_struct_layout(
             "the typed AST and the record layout of `struct {tag}` name different members"
         )));
     }
+    // Card `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`: resolve canonical element
+    // types for any fixed-length C array members via one follow-up Clang probe.
+    let array_fields: Vec<(String, u64)> = members
+        .iter()
+        .filter_map(|(name, _, canonical_type, _)| {
+            parse_c_constant_array(canonical_type)
+                .filter(|(_, len)| *len > 0)
+                .map(|(_, len)| (name.clone(), len))
+        })
+        .collect();
+    let mut array_elem_canonical: std::collections::BTreeMap<String, String> =
+        std::collections::BTreeMap::new();
+    if !array_fields.is_empty() {
+        let mut elem_probe =
+            String::from("#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n");
+        elem_probe.push_str(&format!("#include \"{path_text}\"\n"));
+        for (field_name, _) in &array_fields {
+            elem_probe.push_str(&format!(
+                "extern __typeof__(((struct {tag} *)0)->{field_name}[0]) {};\n",
+                elem_probe_name(tag, field_name)
+            ));
+        }
+        let filter = format!("{tag}__qcore_ffi_elem_");
+        let elem_ast = clang(
+            &directory,
+            &[
+                "-I",
+                include,
+                "-Xclang",
+                "-ast-dump=json",
+                "-Xclang",
+                "-ast-dump-filter",
+                "-Xclang",
+                &filter,
+            ],
+            &elem_probe,
+        )?;
+        let mut elem_nodes = Vec::new();
+        let mut elem_stream = serde_json::Deserializer::from_str(&elem_ast).into_iter::<Value>();
+        for node in &mut elem_stream {
+            elem_nodes
+                .push(node.map_err(|error| refuse(format!("unsupported Clang AST JSON: {error}")))?);
+        }
+        for (field_name, _) in &array_fields {
+            let probe_id = elem_probe_name(tag, field_name);
+            if let Some(node) = elem_nodes.iter().find(|node| {
+                kind(node) == "VarDecl"
+                    && node.get("name").and_then(Value::as_str) == Some(probe_id.as_str())
+            }) && let Some((_, elem_canon)) = canonical(node)
+            {
+                array_elem_canonical.insert(field_name.clone(), elem_canon);
+            }
+        }
+    }
     let fields = members
         .into_iter()
         .zip(layout)
         .map(
-            |((name, written_type, canonical_type, scalars), (_, offset))| CFieldFact {
-                name,
-                offset,
-                written_type,
-                canonical_type,
-                scalars,
+            |((name, written_type, canonical_type, scalars), (_, offset))| {
+                let shape = if let Some(nested_tag) = parse_c_struct_spelling(&canonical_type) {
+                    if let Ok((_, nested_size, _)) = parse_layout(&dump, nested_tag) {
+                        CFieldShape::NestedStruct {
+                            tag: nested_tag.to_owned(),
+                            size: nested_size,
+                        }
+                    } else {
+                        CFieldShape::ScalarOrOpaque
+                    }
+                } else if let Some((_, length)) = parse_c_constant_array(&canonical_type) {
+                    if length == 0 {
+                        CFieldShape::FixedArray {
+                            element_scalars: Vec::new(),
+                            length: 0,
+                        }
+                    } else {
+                        let element_scalars = array_elem_canonical
+                            .get(&name)
+                            .map(|elem_canon| {
+                                spellings
+                                    .iter()
+                                    .filter(|(_, spelling)| spelling == elem_canon)
+                                    .map(|(ty, _)| *ty)
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        CFieldShape::FixedArray {
+                            element_scalars,
+                            length,
+                        }
+                    }
+                } else {
+                    CFieldShape::ScalarOrOpaque
+                };
+                CFieldFact {
+                    name,
+                    offset,
+                    written_type,
+                    canonical_type,
+                    scalars,
+                    shape,
+                }
             },
         )
         .collect();

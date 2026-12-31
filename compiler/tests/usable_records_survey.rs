@@ -118,7 +118,9 @@ const EXPECTED: &[(&str, Option<&str>)] = &[
     ("ffi_lend.qr", Some("Q026")),
     ("ffi_loop.qr", Some("Q026")),
     ("ffi_move.qr", Some("Q051")),
-    ("ffi_nested.qr", Some("Q051")),
+    // Card `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS` admits nested imported structs
+    // verified recursively against the recorded C layout.
+    ("ffi_nested.qr", None),
     ("ffi_param.qr", None),
     ("ffi_read.qr", None),
     ("ffi_result.qr", None),

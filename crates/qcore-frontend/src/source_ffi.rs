@@ -48,7 +48,7 @@ use crate::frontend::{
 use crate::lexer::{Span, Symbol, Token, TokenKind};
 use qcore_core::ffi::{
     self, CheckedStruct, FfiCallee, FfiFunction, FfiOutcome, FfiProgram, FfiStatement, FfiType,
-    FfiValue, ImportedStruct,
+    FfiValue, ImportedFieldType, ImportedStruct,
 };
 use qcore_core::module_imports::FFI_MODULE;
 use qcore_core::scalar_types::{RecordedTarget, ScalarType};
@@ -245,7 +245,7 @@ fn imported_struct(
         return Err(shape("`; fields { … }` follows the header"));
     }
     let mut cursor = 13;
-    let mut fields: Vec<(String, ScalarType)> = Vec::new();
+    let mut fields: Vec<(String, ImportedFieldType)> = Vec::new();
     loop {
         if symbol(&tokens, cursor, Symbol::RightBrace) {
             cursor += 1;
@@ -257,15 +257,115 @@ fn imported_struct(
         if !symbol(&tokens, cursor + 1, Symbol::Colon) {
             return Err(shape("a field is `NAME: TYPE`"));
         }
-        // Card `W48-QR-FLOATING-POINT`: `f32`/`f64` fields, a C `float`/`double`.
-        let Some(ty) = word(&tokens, cursor + 2).and_then(ScalarType::parse_admitting_floats)
-        else {
+        let (ty, next_cursor) = if symbol(&tokens, cursor + 2, Symbol::LeftBracket) {
+            // Card `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`: fixed-length scalar
+            // array `[ScalarType; N]` with `N > 0`.
+            let Some(elem_word) = word(&tokens, cursor + 3) else {
+                return Err(diagnostic(
+                    "Q063",
+                    SemanticPass::NativeLibrary,
+                    span,
+                    format!(
+                        "field `{field}` of `{name}` has a malformed array type; use `[ScalarType; N]` with N > 0"
+                    ),
+                ));
+            };
+            let Some(element) = ScalarType::parse_admitting_floats(elem_word) else {
+                return Err(diagnostic(
+                    "Q063",
+                    SemanticPass::NativeLibrary,
+                    span,
+                    format!(
+                        "field `{field}` of `{name}` has array element type `{elem_word}`, which is not a §G02t scalar"
+                    ),
+                ));
+            };
+            if !symbol(&tokens, cursor + 4, Symbol::Semicolon) {
+                return Err(diagnostic(
+                    "Q063",
+                    SemanticPass::NativeLibrary,
+                    span,
+                    format!(
+                        "field `{field}` of `{name}` must spell a fixed-length array as `[ScalarType; N]`"
+                    ),
+                ));
+            }
+            let length = match tokens.get(cursor + 5).map(|t| &t.kind) {
+                Some(TokenKind::Integer(digits)) => match digits.parse::<u64>() {
+                    Ok(n) if n > 0 => n,
+                    _ => {
+                        return Err(diagnostic(
+                            "Q063",
+                            SemanticPass::NativeLibrary,
+                            span,
+                            format!(
+                                "field `{field}` of `{name}` is a zero-length array; a fixed-length scalar array requires positive length N > 0"
+                            ),
+                        ));
+                    }
+                },
+                _ => {
+                    return Err(diagnostic(
+                        "Q063",
+                        SemanticPass::NativeLibrary,
+                        span,
+                        format!(
+                            "field `{field}` of `{name}` requires a positive integer array length N > 0"
+                        ),
+                    ));
+                }
+            };
+            if !symbol(&tokens, cursor + 6, Symbol::RightBracket) {
+                return Err(diagnostic(
+                    "Q063",
+                    SemanticPass::NativeLibrary,
+                    span,
+                    format!(
+                        "field `{field}` of `{name}` must close the array type with `]`"
+                    ),
+                ));
+            }
+            (
+                ImportedFieldType::ScalarArray { element, length },
+                cursor + 7,
+            )
+        } else if let Some(type_word) = word(&tokens, cursor + 2) {
+            if let Some(scalar) = ScalarType::parse_admitting_floats(type_word) {
+                // Card `W48-QR-FLOATING-POINT`: `f32`/`f64` fields, a C `float`/`double`.
+                (ImportedFieldType::Scalar(scalar), cursor + 3)
+            } else if type_word == "ptr" && symbol(&tokens, cursor + 3, Symbol::Less) {
+                return Err(diagnostic(
+                    "Q063",
+                    SemanticPass::NativeLibrary,
+                    span,
+                    format!(
+                        "field `{field}` of `{name}` is a pointer type, which cannot be listed; pointers stay unlisted as opaque bytes"
+                    ),
+                ));
+            } else if matches!(type_word, "bytes" | "string" | "unit") {
+                return Err(diagnostic(
+                    "Q051",
+                    SemanticPass::StandardBuffer,
+                    span,
+                    format!(
+                        "field `{field}` of `{name}` is `{type_word}`, which is not a §G02t scalar, nested imported struct, or fixed-length scalar array"
+                    ),
+                ));
+            } else {
+                // Card `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`: nested imported
+                // struct by its `.qr` name (verified recursively in layout check).
+                (
+                    ImportedFieldType::NestedStruct(type_word.to_owned()),
+                    cursor + 3,
+                )
+            }
+        } else {
             return Err(diagnostic(
                 "Q051",
                 SemanticPass::StandardBuffer,
                 span,
                 format!(
-                    "field `{field}` of `{name}` is not a §G02t type (bool, i8, i16, i32, i64, isize, u8, u16, u32, u64, usize, f32, f64); a C member of any other type stays unlisted, as opaque bytes"
+                    "field `{field}` of `{name}` is not a §G02t type, nested imported struct, or fixed-length scalar array"
                 ),
             ));
         };
@@ -278,7 +378,7 @@ fn imported_struct(
             ));
         }
         fields.push((field.to_owned(), ty));
-        cursor += 3;
+        cursor = next_cursor;
         if symbol(&tokens, cursor, Symbol::Comma) {
             cursor += 1;
         } else if !symbol(&tokens, cursor, Symbol::RightBrace) {

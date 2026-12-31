@@ -40,7 +40,7 @@ use std::fmt::Write as _;
 use crate::c_program::{self, Fragment, Section};
 use crate::ffi::{
     CheckedStruct, FfiCertificate, FfiFunction, FfiOutcome, FfiProgram, FfiStatement, FfiType,
-    FfiValue,
+    FfiValue, ListedFieldType,
 };
 use crate::scalar_types::{self as st, ScalarType};
 use crate::std_io::{Rendering, StdIoEvent, StdIoOperand, Stream};
@@ -171,12 +171,56 @@ pub fn layout_assertions(record: &CheckedStruct) -> String {
             name = field.name,
             offset = field.offset
         );
-        let _ = writeln!(
-            text,
-            "_Static_assert(_Generic((({c} *) 0)->{name}, {ty}: 1, default: 0), \"{c}.{name} is {ty}, as the recorded compiler reported\");",
-            name = field.name,
-            ty = st::c_type(field.ty)
-        );
+        match &field.ty {
+            ListedFieldType::Scalar(scalar) => {
+                let _ = writeln!(
+                    text,
+                    "_Static_assert(_Generic((({c} *) 0)->{name}, {ty}: 1, default: 0), \"{c}.{name} is {ty}, as the recorded compiler reported\");",
+                    name = field.name,
+                    ty = st::c_type(*scalar)
+                );
+            }
+            ListedFieldType::NestedStruct { tag, size, .. } => {
+                let nested_c = format!("struct {tag}");
+                let _ = writeln!(
+                    text,
+                    "_Static_assert(sizeof((({c} *) 0)->{name}) == {size}, \"{c}.{name} is {size} bytes, as the recorded compiler reported\");",
+                    name = field.name,
+                );
+                let _ = writeln!(
+                    text,
+                    "_Static_assert(_Generic((({c} *) 0)->{name}, {nested_c}: 1, default: 0), \"{c}.{name} is {nested_c}, as the recorded compiler reported\");",
+                    name = field.name,
+                );
+            }
+            ListedFieldType::ScalarArray {
+                element,
+                length,
+                size,
+            } => {
+                let elem_c = st::c_type(*element);
+                let _ = writeln!(
+                    text,
+                    "_Static_assert(sizeof((({c} *) 0)->{name}) == {size}, \"{c}.{name} is {size} bytes, as the recorded compiler reported\");",
+                    name = field.name,
+                );
+                let _ = writeln!(
+                    text,
+                    "_Static_assert(sizeof((({c} *) 0)->{name}) / sizeof((({c} *) 0)->{name}[0]) == {length}, \"{c}.{name} has {length} element(s), as the recorded compiler reported\");",
+                    name = field.name,
+                );
+                let _ = writeln!(
+                    text,
+                    "_Static_assert(_Generic((({c} *) 0)->{name}[0], {elem_c}: 1, default: 0), \"{c}.{name} element is {elem_c}, as the recorded compiler reported\");",
+                    name = field.name,
+                );
+                let _ = writeln!(
+                    text,
+                    "_Static_assert(_Generic(&(({c} *) 0)->{name}, {elem_c} (*)[{length}]: 1, default: 0), \"{c}.{name} is {elem_c}[{length}], as the recorded compiler reported\");",
+                    name = field.name,
+                );
+            }
+        }
     }
     text
 }
@@ -447,12 +491,22 @@ fn emit_statements(
                         .iter()
                         .find(|(name, _)| *name == field.name)
                         .ok_or(FfiEmissionRefusal::CertificateDisagrees)?;
-                    let _ = writeln!(
-                        body,
-                        "    {variable}.{} = {};",
-                        field.name,
-                        operand(value, field.ty, &env.scalars)?
-                    );
+                    let rhs = match &field.ty {
+                        ListedFieldType::Scalar(scalar) => operand(value, *scalar, &env.scalars)?,
+                        ListedFieldType::NestedStruct { .. } => match value {
+                            FfiValue::Name(name) if env.records.contains_key(name) => {
+                                record_variable(name)
+                            }
+                            FfiValue::Name(name) => {
+                                return Err(FfiEmissionRefusal::Unbound(name.clone()));
+                            }
+                            _ => return Err(FfiEmissionRefusal::CertificateDisagrees),
+                        },
+                        ListedFieldType::ScalarArray { .. } => {
+                            return Err(FfiEmissionRefusal::CertificateDisagrees);
+                        }
+                    };
+                    let _ = writeln!(body, "    {variable}.{} = {rhs};", field.name);
                 }
                 let _ = writeln!(body, "    (void) {variable};");
                 env.records.insert(binding.clone(), record.clone());
@@ -472,15 +526,31 @@ fn emit_statements(
                 let listed = checked
                     .field(field)
                     .ok_or(FfiEmissionRefusal::CertificateDisagrees)?;
-                let variable = value_variable(binding);
-                let _ = writeln!(
-                    body,
-                    "    {} {variable} = {}.{field};\n    (void) {variable};",
-                    st::c_type(listed.ty),
-                    record_variable(source)
-                );
-                env.scalars.insert(binding.clone());
-                env.scalar_types.insert(binding.clone(), listed.ty);
+                match &listed.ty {
+                    ListedFieldType::Scalar(scalar) => {
+                        let variable = value_variable(binding);
+                        let _ = writeln!(
+                            body,
+                            "    {} {variable} = {}.{field};\n    (void) {variable};",
+                            st::c_type(*scalar),
+                            record_variable(source)
+                        );
+                        env.scalars.insert(binding.clone());
+                        env.scalar_types.insert(binding.clone(), *scalar);
+                    }
+                    ListedFieldType::NestedStruct { name, tag, .. } => {
+                        let variable = record_variable(binding);
+                        let _ = writeln!(
+                            body,
+                            "    struct {tag} {variable} = {}.{field};\n    (void) {variable};",
+                            record_variable(source)
+                        );
+                        env.records.insert(binding.clone(), name.clone());
+                    }
+                    ListedFieldType::ScalarArray { .. } => {
+                        return Err(FfiEmissionRefusal::CertificateDisagrees);
+                    }
+                }
             }
             // Card `W48-QR-USABLE-RECORDS`: one member assignment of a listed
             // field, of a value the checker proved a value of its type.
@@ -499,12 +569,22 @@ fn emit_statements(
                 let listed = checked
                     .field(field)
                     .ok_or(FfiEmissionRefusal::CertificateDisagrees)?;
-                let _ = writeln!(
-                    body,
-                    "    {}.{field} = {};",
-                    record_variable(source),
-                    operand(value, listed.ty, &env.scalars)?
-                );
+                let rhs = match &listed.ty {
+                    ListedFieldType::Scalar(scalar) => operand(value, *scalar, &env.scalars)?,
+                    ListedFieldType::NestedStruct { .. } => match value {
+                        FfiValue::Name(name) if env.records.contains_key(name) => {
+                            record_variable(name)
+                        }
+                        FfiValue::Name(name) => {
+                            return Err(FfiEmissionRefusal::Unbound(name.clone()));
+                        }
+                        _ => return Err(FfiEmissionRefusal::CertificateDisagrees),
+                    },
+                    ListedFieldType::ScalarArray { .. } => {
+                        return Err(FfiEmissionRefusal::CertificateDisagrees);
+                    }
+                };
+                let _ = writeln!(body, "    {}.{field} = {rhs};", record_variable(source));
             }
             FfiStatement::Copy {
                 binding,
@@ -659,11 +739,15 @@ fn emit_statements(
                                     .iter()
                                     .find(|(name, _)| *name == field.name)
                                     .ok_or(FfiEmissionRefusal::CertificateDisagrees)?;
-                                let expected = literal(value, field.ty)
+                                let scalar = field
+                                    .ty
+                                    .as_scalar()
+                                    .ok_or(FfiEmissionRefusal::CertificateDisagrees)?;
+                                let expected = literal(value, scalar)
                                     .ok_or(FfiEmissionRefusal::CertificateDisagrees)?;
                                 tests.push(differs(
                                     &format!("{variable}.{}", field.name),
-                                    field.ty,
+                                    scalar,
                                     &expected,
                                 ));
                             }

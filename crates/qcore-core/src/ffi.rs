@@ -96,6 +96,27 @@ pub fn parse_c_struct_spelling(text: &str) -> Option<&str> {
     .then_some(tag)
 }
 
+/// The type of one listed field in a `struct!` declaration (card
+/// `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`): a §G02t scalar, a nested imported
+/// struct by its `.qr` name, or a fixed-length array of §G02t scalars
+/// `[ScalarType; N]` with `N > 0`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ImportedFieldType {
+    Scalar(ScalarType),
+    NestedStruct(String),
+    ScalarArray { element: ScalarType, length: u64 },
+}
+
+impl fmt::Display for ImportedFieldType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Scalar(ty) => write!(f, "{ty}"),
+            Self::NestedStruct(name) => write!(f, "{name}"),
+            Self::ScalarArray { element, length } => write!(f, "[{element}; {length}]"),
+        }
+    }
+}
+
 /// One `struct! { … }` declaration as the source wrote it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportedStruct {
@@ -106,7 +127,24 @@ pub struct ImportedStruct {
     /// The header reference exactly as written after `from`.
     pub header: String,
     /// The listed fields, in listed order.
-    pub fields: Vec<(String, ScalarType)>,
+    pub fields: Vec<(String, ImportedFieldType)>,
+}
+
+/// The structured C member shape when a member is a nested struct or a
+/// fixed-length array (card `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CFieldShape {
+    /// A plain §G02t scalar (or an unsupported non-scalar type such as a
+    /// pointer or union when `scalars` is empty).
+    ScalarOrOpaque,
+    /// A direct nested struct member `struct TAG`, with its recorded `sizeof`.
+    NestedStruct { tag: String, size: u64 },
+    /// A fixed-length C array `T[N]`, its element's canonical §G02t scalar
+    /// equivalents (empty if the element has no §G02t equivalent), and `N`.
+    FixedArray {
+        element_scalars: Vec<ScalarType>,
+        length: u64,
+    },
 }
 
 /// One direct member of a struct, as the recorded compiler reported it.
@@ -124,6 +162,8 @@ pub struct CFieldFact {
     /// `long` member is either), in table order; empty when none is — a
     /// `long long`, a `char`, a pointer, an array, an enum or a struct.
     pub scalars: Vec<ScalarType>,
+    /// Structured C shape for nested structs and fixed-length arrays.
+    pub shape: CFieldShape,
 }
 
 /// What the recorded compiler reported for one `struct TAG`: the facts
@@ -149,11 +189,70 @@ pub struct CStructFacts {
     pub triple: String,
 }
 
+/// The checked type of one listed field (card `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ListedFieldType {
+    Scalar(ScalarType),
+    /// A nested imported struct: its `.qr` name, C tag, and verified `sizeof`.
+    NestedStruct {
+        name: String,
+        tag: String,
+        size: u64,
+    },
+    /// A fixed-length scalar array: element scalar type, positive length `N`,
+    /// and verified total `sizeof` (`N * sizeof(element)`).
+    ScalarArray {
+        element: ScalarType,
+        length: u64,
+        size: u64,
+    },
+}
+
+impl ListedFieldType {
+    #[must_use]
+    pub fn as_scalar(&self) -> Option<ScalarType> {
+        match self {
+            Self::Scalar(ty) => Some(*ty),
+            Self::NestedStruct { .. } | Self::ScalarArray { .. } => None,
+        }
+    }
+
+    #[must_use]
+    pub fn is_float(&self) -> bool {
+        match self {
+            Self::Scalar(ty) | Self::ScalarArray { element: ty, .. } => ty.is_float(),
+            Self::NestedStruct { .. } => false,
+        }
+    }
+
+    #[must_use]
+    pub fn is_target_width(&self) -> bool {
+        match self {
+            Self::Scalar(ty) | Self::ScalarArray { element: ty, .. } => ty.is_target_width(),
+            Self::NestedStruct { .. } => false,
+        }
+    }
+
+    #[must_use]
+    pub fn to_imported(&self) -> ImportedFieldType {
+        match self {
+            Self::Scalar(ty) => ImportedFieldType::Scalar(*ty),
+            Self::NestedStruct { name, .. } => ImportedFieldType::NestedStruct(name.clone()),
+            Self::ScalarArray {
+                element, length, ..
+            } => ImportedFieldType::ScalarArray {
+                element: *element,
+                length: *length,
+            },
+        }
+    }
+}
+
 /// A listed field after the layout check: its type and the recorded offset.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListedField {
     pub name: String,
-    pub ty: ScalarType,
+    pub ty: ListedFieldType,
     pub offset: u64,
     pub canonical_type: String,
 }
@@ -203,15 +302,56 @@ pub enum LayoutRefusal {
     },
     /// A reported member does not fit its object (a malformed fact).
     OutOfBounds { field: String },
+    /// A fixed-length array has length 0 (`Q063`).
+    ZeroLengthArray { field: String },
+    /// A listed nested struct type is not an imported struct of this module (`Q063`).
+    UnknownNestedStruct { field: String, nested: String },
+    /// Cyclic nesting among imported structs (`Q063`).
+    CyclicStructNesting { cycle: Vec<String> },
+    /// A listed nested struct field disagrees with the C member's tag or kind (`Q063`).
+    NestedStructMismatch {
+        field: String,
+        listed_struct: String,
+        expected_tag: String,
+        c_type: String,
+    },
+    /// A listed nested struct field's recorded size disagrees with the imported struct's size (`Q063`).
+    NestedStructSizeMismatch {
+        field: String,
+        nested: String,
+        expected_size: u64,
+        actual_size: u64,
+    },
+    /// A listed fixed-length array field disagrees with the C member's kind or element type (`Q063`).
+    ArrayTypeMismatch {
+        field: String,
+        listed_element: ScalarType,
+        listed_length: u64,
+        c_type: String,
+    },
+    /// A listed fixed-length array field's length disagrees with the C member's length (`Q063`).
+    ArrayLengthMismatch {
+        field: String,
+        listed_length: u64,
+        actual_length: u64,
+    },
 }
 
 impl LayoutRefusal {
-    /// `Q063` for a type the vocabulary cannot spell, `Q064` for every
-    /// disagreement between the listing and the compiler (§L21).
+    /// `Q063` for a type the vocabulary cannot spell or a nested/array layout
+    /// refusal, `Q064` for scalar disagreements between the listing and the
+    /// compiler (§L21).
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
-            Self::NoEquivalent { .. } => "Q063",
+            Self::NoEquivalent { .. }
+            | Self::ZeroLengthArray { .. }
+            | Self::UnknownNestedStruct { .. }
+            | Self::CyclicStructNesting { .. }
+            | Self::NestedStructMismatch { .. }
+            | Self::NestedStructSizeMismatch { .. }
+            | Self::ArrayTypeMismatch { .. }
+            | Self::ArrayLengthMismatch { .. } => "Q063",
             _ => "Q064",
         }
     }
@@ -259,18 +399,68 @@ impl fmt::Display for LayoutRefusal {
                 f,
                 "the recorded layout places `{field}` outside its object, so the facts are not a layout"
             ),
+            Self::ZeroLengthArray { field } => write!(
+                f,
+                "`{field}` is a zero-length array; a fixed-length scalar array requires positive length N > 0"
+            ),
+            Self::UnknownNestedStruct { field, nested } => write!(
+                f,
+                "`{field}` is listed as `{nested}`, which is not an imported struct of this module"
+            ),
+            Self::CyclicStructNesting { cycle } => write!(
+                f,
+                "cyclic struct nesting ({}) is not representable as a finite C struct layout",
+                cycle.join(" -> ")
+            ),
+            Self::NestedStructMismatch {
+                field,
+                listed_struct,
+                expected_tag,
+                c_type,
+            } => write!(
+                f,
+                "`{field}` is listed as `{listed_struct}` (`struct {expected_tag}`), but the recorded compiler reads `{c_type}` there"
+            ),
+            Self::NestedStructSizeMismatch {
+                field,
+                nested,
+                expected_size,
+                actual_size,
+            } => write!(
+                f,
+                "`{field}` is listed as `{nested}` ({expected_size} bytes), but the recorded compiler reports {actual_size} bytes for the member"
+            ),
+            Self::ArrayTypeMismatch {
+                field,
+                listed_element,
+                listed_length,
+                c_type,
+            } => write!(
+                f,
+                "`{field}` is listed `[{listed_element}; {listed_length}]`, but the recorded compiler reads `{c_type}` there, which is not a fixed-length array of `{listed_element}`"
+            ),
+            Self::ArrayLengthMismatch {
+                field,
+                listed_length,
+                actual_length,
+            } => write!(
+                f,
+                "`{field}` is listed with array length {listed_length}, but the recorded compiler reports length {actual_length}"
+            ),
         }
     }
 }
 
-/// Check one listing against the recorded compiler's facts.
+/// Check one listing against the recorded compiler's facts, with already-checked
+/// nested structs available by `.qr` name.
 ///
 /// # Errors
 ///
 /// The first disagreement, in listed order.
-pub fn check_layout(
+pub fn check_layout_with_nested(
     import: &ImportedStruct,
     facts: &CStructFacts,
+    nested_structs: &BTreeMap<String, CheckedStruct>,
     target: Option<&RecordedTarget>,
 ) -> Result<CheckedStruct, LayoutRefusal> {
     if facts.tag != import.tag {
@@ -281,27 +471,130 @@ pub fn check_layout(
     }
     let mut listed = Vec::new();
     let mut previous: Option<(&str, u64)> = None;
-    for (name, ty) in &import.fields {
+    for (name, field_ty) in &import.fields {
         let Some(fact) = facts.fields.iter().find(|fact| &fact.name == name) else {
             return Err(LayoutRefusal::UnknownMember {
                 field: name.clone(),
             });
         };
-        if fact.scalars.is_empty() {
-            return Err(LayoutRefusal::NoEquivalent {
-                field: name.clone(),
-                c_type: fact.written_type.clone(),
-            });
-        }
-        if !fact.scalars.contains(ty) {
-            return Err(LayoutRefusal::TypeMismatch {
-                field: name.clone(),
-                listed: *ty,
-                c_type: fact.written_type.clone(),
-                reported: fact.scalars.clone(),
-            });
-        }
-        let size = ty.size_bytes(target).unwrap_or(u64::MAX);
+        let (checked_ty, size) = match field_ty {
+            ImportedFieldType::Scalar(ty) => {
+                if fact.scalars.is_empty() {
+                    return Err(LayoutRefusal::NoEquivalent {
+                        field: name.clone(),
+                        c_type: fact.written_type.clone(),
+                    });
+                }
+                if !fact.scalars.contains(ty) {
+                    return Err(LayoutRefusal::TypeMismatch {
+                        field: name.clone(),
+                        listed: *ty,
+                        c_type: fact.written_type.clone(),
+                        reported: fact.scalars.clone(),
+                    });
+                }
+                (
+                    ListedFieldType::Scalar(*ty),
+                    ty.size_bytes(target).unwrap_or(u64::MAX),
+                )
+            }
+            ImportedFieldType::NestedStruct(nested_name) => {
+                let Some(nested_checked) = nested_structs.get(nested_name) else {
+                    return Err(LayoutRefusal::UnknownNestedStruct {
+                        field: name.clone(),
+                        nested: nested_name.clone(),
+                    });
+                };
+                match &fact.shape {
+                    CFieldShape::NestedStruct { tag, size } => {
+                        if *tag != nested_checked.tag {
+                            return Err(LayoutRefusal::NestedStructMismatch {
+                                field: name.clone(),
+                                listed_struct: nested_name.clone(),
+                                expected_tag: nested_checked.tag.clone(),
+                                c_type: fact.written_type.clone(),
+                            });
+                        }
+                        if *size != nested_checked.facts.size {
+                            return Err(LayoutRefusal::NestedStructSizeMismatch {
+                                field: name.clone(),
+                                nested: nested_name.clone(),
+                                expected_size: nested_checked.facts.size,
+                                actual_size: *size,
+                            });
+                        }
+                        (
+                            ListedFieldType::NestedStruct {
+                                name: nested_name.clone(),
+                                tag: tag.clone(),
+                                size: *size,
+                            },
+                            *size,
+                        )
+                    }
+                    _ => {
+                        return Err(LayoutRefusal::NestedStructMismatch {
+                            field: name.clone(),
+                            listed_struct: nested_name.clone(),
+                            expected_tag: nested_checked.tag.clone(),
+                            c_type: fact.written_type.clone(),
+                        });
+                    }
+                }
+            }
+            ImportedFieldType::ScalarArray { element, length } => {
+                if *length == 0 {
+                    return Err(LayoutRefusal::ZeroLengthArray {
+                        field: name.clone(),
+                    });
+                }
+                match &fact.shape {
+                    CFieldShape::FixedArray {
+                        element_scalars,
+                        length: actual_length,
+                    } => {
+                        if *actual_length == 0 {
+                            return Err(LayoutRefusal::ZeroLengthArray {
+                                field: name.clone(),
+                            });
+                        }
+                        if *actual_length != *length {
+                            return Err(LayoutRefusal::ArrayLengthMismatch {
+                                field: name.clone(),
+                                listed_length: *length,
+                                actual_length: *actual_length,
+                            });
+                        }
+                        if !element_scalars.contains(element) {
+                            return Err(LayoutRefusal::ArrayTypeMismatch {
+                                field: name.clone(),
+                                listed_element: *element,
+                                listed_length: *length,
+                                c_type: fact.written_type.clone(),
+                            });
+                        }
+                        let elem_size = element.size_bytes(target).unwrap_or(u64::MAX);
+                        let total_size = elem_size.saturating_mul(*length);
+                        (
+                            ListedFieldType::ScalarArray {
+                                element: *element,
+                                length: *length,
+                                size: total_size,
+                            },
+                            total_size,
+                        )
+                    }
+                    _ => {
+                        return Err(LayoutRefusal::ArrayTypeMismatch {
+                            field: name.clone(),
+                            listed_element: *element,
+                            listed_length: *length,
+                            c_type: fact.written_type.clone(),
+                        });
+                    }
+                }
+            }
+        };
         if fact
             .offset
             .checked_add(size)
@@ -324,7 +617,7 @@ pub fn check_layout(
         previous = Some((name, fact.offset));
         listed.push(ListedField {
             name: name.clone(),
-            ty: *ty,
+            ty: checked_ty,
             offset: fact.offset,
             canonical_type: fact.canonical_type.clone(),
         });
@@ -343,6 +636,126 @@ pub fn check_layout(
         opaque,
         facts: facts.clone(),
     })
+}
+
+/// Check one listing against the recorded compiler's facts (without nested
+/// struct context).
+///
+/// # Errors
+///
+/// The first disagreement, in listed order.
+pub fn check_layout(
+    import: &ImportedStruct,
+    facts: &CStructFacts,
+    target: Option<&RecordedTarget>,
+) -> Result<CheckedStruct, LayoutRefusal> {
+    check_layout_with_nested(import, facts, &BTreeMap::new(), target)
+}
+
+/// Check a module's imported structs together, resolving nested imported
+/// structs recursively in topological order and refusing cyclic nesting at
+/// `Q063` (card `W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`).
+///
+/// # Errors
+///
+/// Every `(index, refusal)` in declaration order.
+pub fn check_layouts(
+    imports: &[(ImportedStruct, CStructFacts)],
+    target: Option<&RecordedTarget>,
+) -> Result<Vec<CheckedStruct>, Vec<(usize, LayoutRefusal)>> {
+    let by_name: BTreeMap<&str, usize> = imports
+        .iter()
+        .enumerate()
+        .map(|(idx, (imp, _))| (imp.name.as_str(), idx))
+        .collect();
+
+    // Detect cycles and compute topological order (children before parents).
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum State {
+        Unvisited,
+        Visiting,
+        Done,
+    }
+    let mut state = vec![State::Unvisited; imports.len()];
+    let mut order = Vec::with_capacity(imports.len());
+    let mut errors: Vec<(usize, LayoutRefusal)> = Vec::new();
+    let mut stack: Vec<usize> = Vec::new();
+
+    #[allow(clippy::too_many_arguments)]
+    fn dfs(
+        idx: usize,
+        imports: &[(ImportedStruct, CStructFacts)],
+        by_name: &BTreeMap<&str, usize>,
+        state: &mut [State],
+        stack: &mut Vec<usize>,
+        order: &mut Vec<usize>,
+        errors: &mut Vec<(usize, LayoutRefusal)>,
+    ) {
+        state[idx] = State::Visiting;
+        stack.push(idx);
+        for (_, field_ty) in &imports[idx].0.fields {
+            if let ImportedFieldType::NestedStruct(nested) = field_ty
+                && let Some(&child_idx) = by_name.get(nested.as_str())
+            {
+                match state[child_idx] {
+                    State::Unvisited => dfs(child_idx, imports, by_name, state, stack, order, errors),
+                    State::Visiting => {
+                        if let Some(pos) = stack.iter().position(|&x| x == child_idx) {
+                            let mut cycle: Vec<String> = stack[pos..]
+                                .iter()
+                                .map(|&i| imports[i].0.name.clone())
+                                .collect();
+                            cycle.push(imports[child_idx].0.name.clone());
+                            errors.push((idx, LayoutRefusal::CyclicStructNesting { cycle }));
+                        }
+                    }
+                    State::Done => {}
+                }
+            }
+        }
+        stack.pop();
+        state[idx] = State::Done;
+        order.push(idx);
+    }
+
+    for idx in 0..imports.len() {
+        if state[idx] == State::Unvisited {
+            dfs(
+                idx,
+                imports,
+                &by_name,
+                &mut state,
+                &mut stack,
+                &mut order,
+                &mut errors,
+            );
+        }
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|(idx, _)| *idx);
+        return Err(errors);
+    }
+
+    let mut checked_by_name: BTreeMap<String, CheckedStruct> = BTreeMap::new();
+    let mut checked_by_idx: Vec<Option<CheckedStruct>> = vec![None; imports.len()];
+    for idx in order {
+        let (import, facts) = &imports[idx];
+        match check_layout_with_nested(import, facts, &checked_by_name, target) {
+            Ok(checked) => {
+                checked_by_name.insert(checked.name.clone(), checked.clone());
+                checked_by_idx[idx] = Some(checked);
+            }
+            Err(refusal) => errors.push((idx, refusal)),
+        }
+    }
+    if !errors.is_empty() {
+        errors.sort_by_key(|(idx, _)| *idx);
+        return Err(errors);
+    }
+    Ok(checked_by_idx
+        .into_iter()
+        .map(|entry| entry.expect("every struct checked"))
+        .collect())
 }
 
 /// A type in a `#c_ffi` contract signature, in C terms.
@@ -813,11 +1226,52 @@ impl fmt::Display for FfiError {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+enum FieldValue {
+    Scalar(Option<i128>),
+    Nested(String, BTreeMap<String, FieldValue>),
+    OpaqueArray,
+}
+
+fn havoc_field_values(values: &mut BTreeMap<String, FieldValue>) {
+    for field_value in values.values_mut() {
+        match field_value {
+            FieldValue::Scalar(v) => *v = None,
+            FieldValue::Nested(_, inner) => havoc_field_values(inner),
+            FieldValue::OpaqueArray => {}
+        }
+    }
+}
+
+fn unknown_record_values(
+    program: &FfiProgram,
+    checked: &CheckedStruct,
+) -> BTreeMap<String, FieldValue> {
+    checked
+        .listed
+        .iter()
+        .map(|field| {
+            let val = match &field.ty {
+                ListedFieldType::Scalar(_) => FieldValue::Scalar(None),
+                ListedFieldType::NestedStruct { name, .. } => {
+                    let inner = program
+                        .record(name)
+                        .map(|nested| unknown_record_values(program, nested))
+                        .unwrap_or_default();
+                    FieldValue::Nested(name.clone(), inner)
+                }
+                ListedFieldType::ScalarArray { .. } => FieldValue::OpaqueArray,
+            };
+            (field.name.clone(), val)
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Value {
     /// A scalar, with the number when the source determined it.
     Scalar(ScalarType, Option<i128>),
-    /// A record, with each listed field's number when determined.
-    Record(String, BTreeMap<String, Option<i128>>),
+    /// A record, with each listed field's abstract value when determined.
+    Record(String, BTreeMap<String, FieldValue>),
 }
 
 /// One bound local in the abstract environment, carrying its mutability
@@ -915,7 +1369,7 @@ fn record_fields(
     env: &BTreeMap<String, Binding>,
     target: &RecordedTarget,
     literal_only: bool,
-) -> Result<BTreeMap<String, Option<i128>>, FfiError> {
+) -> Result<BTreeMap<String, FieldValue>, FfiError> {
     let mut values = BTreeMap::new();
     for (name, value) in fields {
         let Some(field) = record.field(name) else {
@@ -938,16 +1392,68 @@ fn record_fields(
                 ),
             ));
         }
-        let number = scalar_operand(
-            index,
-            ("Q052", "Q053"),
-            value,
-            field.ty,
-            &format!("field `{name}`"),
-            env,
-            target,
-        )?;
-        if values.insert(name.clone(), number).is_some() {
+        let field_val = match &field.ty {
+            ListedFieldType::Scalar(scalar) => FieldValue::Scalar(scalar_operand(
+                index,
+                ("Q052", "Q053"),
+                value,
+                *scalar,
+                &format!("field `{name}`"),
+                env,
+                target,
+            )?),
+            ListedFieldType::NestedStruct {
+                name: nested_name, ..
+            } => {
+                if literal_only {
+                    return Err(error(
+                        index,
+                        "Q025",
+                        format!(
+                            "field `{name}` is a nested struct `{nested_name}`; declared outcomes state scalar fields only"
+                        ),
+                    ));
+                }
+                match value {
+                    FfiValue::Name(bound) => match env.get(bound).map(|b| &b.value) {
+                        Some(Value::Record(found, inner)) if found == nested_name => {
+                            FieldValue::Nested(found.clone(), inner.clone())
+                        }
+                        _ => {
+                            return Err(error(
+                                index,
+                                "Q052",
+                                format!(
+                                    "`{bound}` is not a `{nested_name}` record, which field `{name}` takes"
+                                ),
+                            ));
+                        }
+                    },
+                    other => {
+                        return Err(error(
+                            index,
+                            "Q052",
+                            format!(
+                                "{} is not a `{nested_name}` record, which field `{name}` takes",
+                                show(other)
+                            ),
+                        ));
+                    }
+                }
+            }
+            ListedFieldType::ScalarArray {
+                element, length, ..
+            } => {
+                return Err(error(
+                    index,
+                    if literal_only { "Q025" } else { "Q052" },
+                    format!(
+                        "field `{name}` is a fixed-length array `[{element}; {length}]`; literal construction of array fields is not modeled on `source.ffi.v1`"
+                    ),
+                ));
+            }
+        };
+        if values.insert(name.clone(), field_val).is_some() {
             return Err(error(
                 index,
                 "Q051",
@@ -1333,13 +1839,42 @@ impl Checker<'_> {
                 };
                 let checked = program.record(record).expect("a bound record is imported");
                 let listed = listed_field(index, checked, source, field)?;
-                let value = Value::Scalar(listed.ty, values.get(field).copied().flatten());
+                let value = match &listed.ty {
+                    ListedFieldType::Scalar(scalar) => {
+                        let num = match values.get(field) {
+                            Some(FieldValue::Scalar(n)) => *n,
+                            _ => None,
+                        };
+                        Value::Scalar(*scalar, num)
+                    }
+                    ListedFieldType::NestedStruct { name, .. } => {
+                        let inner = match values.get(field) {
+                            Some(FieldValue::Nested(_, map)) => map.clone(),
+                            _ => program
+                                .record(name)
+                                .map(|nested| unknown_record_values(program, nested))
+                                .unwrap_or_default(),
+                        };
+                        Value::Record(name.clone(), inner)
+                    }
+                    ListedFieldType::ScalarArray {
+                        element, length, ..
+                    } => {
+                        return Err(error(
+                            index,
+                            "Q052",
+                            format!(
+                                "`{source}.{field}` is a fixed-length array `[{element}; {length}]`, not a scalar or record"
+                            ),
+                        ));
+                    }
+                };
                 bind(env, binding, value, false)?;
                 Ok(None)
             }
             // Card `W48-QR-USABLE-RECORDS`: the field write — a listed field
             // only, the value of exactly its type, replacing that field's
-            // number and nothing else.
+            // value and nothing else.
             FfiStatement::Write {
                 record: source,
                 field,
@@ -1354,27 +1889,71 @@ impl Checker<'_> {
                 };
                 let checked = program.record(record).expect("a bound record is imported");
                 let listed = listed_field(index, checked, source, field)?;
-                let number = scalar_operand(
-                    index,
-                    ("Q052", "Q053"),
-                    value,
-                    listed.ty,
-                    &format!("field `{field}`"),
-                    env,
-                    target,
-                )?;
+                let (field_val, write_num) = match &listed.ty {
+                    ListedFieldType::Scalar(scalar) => {
+                        let number = scalar_operand(
+                            index,
+                            ("Q052", "Q053"),
+                            value,
+                            *scalar,
+                            &format!("field `{field}`"),
+                            env,
+                            target,
+                        )?;
+                        (FieldValue::Scalar(number), number)
+                    }
+                    ListedFieldType::NestedStruct {
+                        name: nested_name, ..
+                    } => match value {
+                        FfiValue::Name(bound) => match env.get(bound).map(|b| &b.value) {
+                            Some(Value::Record(found, inner)) if found == nested_name => {
+                                (FieldValue::Nested(found.clone(), inner.clone()), None)
+                            }
+                            _ => {
+                                return Err(error(
+                                    index,
+                                    "Q052",
+                                    format!(
+                                        "`{bound}` is not a `{nested_name}` record, which field `{field}` takes"
+                                    ),
+                                ));
+                            }
+                        },
+                        other => {
+                            return Err(error(
+                                index,
+                                "Q052",
+                                format!(
+                                    "{} is not a `{nested_name}` record, which field `{field}` takes",
+                                    show(other)
+                                ),
+                            ));
+                        }
+                    },
+                    ListedFieldType::ScalarArray {
+                        element, length, ..
+                    } => {
+                        return Err(error(
+                            index,
+                            "Q052",
+                            format!(
+                                "`{source}.{field}` is a fixed-length array `[{element}; {length}]`, not a scalar or record"
+                            ),
+                        ));
+                    }
+                };
                 if let Some(Binding {
                     value: Value::Record(_, values),
                     ..
                 }) = env.get_mut(source)
                 {
-                    values.insert(field.clone(), number);
+                    values.insert(field.clone(), field_val);
                 }
                 self.writes.push(FfiWrite {
                     statement: index,
                     record: source.clone(),
                     field: field.clone(),
-                    value: number,
+                    value: write_num,
                 });
                 Ok(None)
             }
@@ -1584,9 +2163,7 @@ impl Checker<'_> {
                         ..
                     }) = env.get_mut(name)
                     {
-                        for field_value in values.values_mut() {
-                            *field_value = None;
-                        }
+                        havoc_field_values(values);
                     }
                 }
                 let value = match (&admitted.result, binding, outcome) {
@@ -1647,11 +2224,7 @@ impl Checker<'_> {
                             .expect("an admitted type is imported");
                         Some(Value::Record(
                             record.clone(),
-                            checked
-                                .listed
-                                .iter()
-                                .map(|field| (field.name.clone(), None))
-                                .collect(),
+                            unknown_record_values(program, checked),
                         ))
                     }
                     (
@@ -2092,24 +2665,41 @@ pub fn recheck_ffi_certificate(
     program: &FfiProgram,
     certificate: &FfiCertificate,
 ) -> Result<(), FfiRecheckFailure> {
-    for record in &certificate.structs {
-        let import = ImportedStruct {
-            name: record.name.clone(),
-            tag: record.tag.clone(),
-            header: record.header.clone(),
-            fields: record
-                .listed
-                .iter()
-                .map(|field| (field.name.clone(), field.ty))
-                .collect(),
-        };
-        match check_layout(&import, &record.facts, Some(&program.target)) {
-            Ok(rederived) if rederived == *record => {}
-            _ => {
-                return Err(FfiRecheckFailure::LayoutDiffers {
-                    record: record.name.clone(),
-                });
+    let imports: Vec<(ImportedStruct, CStructFacts)> = certificate
+        .structs
+        .iter()
+        .map(|record| {
+            (
+                ImportedStruct {
+                    name: record.name.clone(),
+                    tag: record.tag.clone(),
+                    header: record.header.clone(),
+                    fields: record
+                        .listed
+                        .iter()
+                        .map(|field| (field.name.clone(), field.ty.to_imported()))
+                        .collect(),
+                },
+                record.facts.clone(),
+            )
+        })
+        .collect();
+    match check_layouts(&imports, Some(&program.target)) {
+        Ok(rederived) => {
+            for (published, expected) in certificate.structs.iter().zip(&rederived) {
+                if published != expected {
+                    return Err(FfiRecheckFailure::LayoutDiffers {
+                        record: published.name.clone(),
+                    });
+                }
             }
+        }
+        Err(refusals) => {
+            let record = refusals
+                .first()
+                .and_then(|(idx, _)| certificate.structs.get(*idx))
+                .map_or_else(String::new, |r| r.name.clone());
+            return Err(FfiRecheckFailure::LayoutDiffers { record });
         }
     }
     let rederived = check_ffi_program(program).map_err(FfiRecheckFailure::Refused)?;
