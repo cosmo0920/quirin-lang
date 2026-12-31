@@ -30,9 +30,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, LegacyFunctionScope, prepare_translation_unit,
-};
 use qcore_schemas::sha256_hex;
 use serde_json::{Value, json};
 
@@ -41,18 +38,20 @@ use crate::checkpoint::{
     CertificatesSection, Checkpoint, CheckpointReader, CompilerIdentity, ContractSetIdentity,
     ContractsSection, CountsRecord, EnvironmentValue, GlobalSection, GroupIdentity, HeldCallRecord,
     HeldFunction, HeldRetentionRecord, IdentitySection, LockDigest, ModuleDigest,
-    PendingMarkerRecord, PlanSection, PlannedGroup, PreparationFacts, PrepassCheckpoint,
-    PrepassIdentitySection, PrepassProvenanceSection, ProvenanceSection, ResultSection, RowMembers,
-    RowStepSection, RunIdentity, UnitFingerprint, UnitKey, exact_json, json_sha256, split_row,
+    PendingMarkerRecord, PlanSection, PlannedGroup, PrepassCheckpoint, PrepassIdentitySection,
+    PrepassProvenanceSection, ProvenanceSection, ResultSection, RowMembers, RowStepSection,
+    RunIdentity, UnitFingerprint, UnitKey, exact_json, json_sha256, split_row,
 };
-use crate::compile_db::{CompileEntry, EffectiveInput, compile_task_identity, compiler_options};
-use crate::current::CurrentAudit;
-use crate::current_route::{ConfiguredTask, CurrentRoute, TaskInput, evaluate_task, task_dispatch};
+use crate::compile_db::CompileEntry;
+use crate::current::{CurrentAudit, PreparedEntry};
+use crate::current_route::{
+    ConfiguredTask, CurrentRoute, TaskInput, evaluate_prepared_task, evaluate_task, prepare_task,
+    task_dispatch,
+};
 use crate::held_retentions::HeldRetentions;
 use crate::parallel::run_ordered;
 use crate::pending_review::HeldCalls;
 use crate::projection::AuditCounts;
-use crate::report::UnitRefusal;
 
 /// The report's revision key, as [`CurrentAudit::finish`] writes it.
 pub(crate) const REVISION_KEY: &str = "fluent_bit_revision";
@@ -627,21 +626,25 @@ pub(crate) fn run(
             let started = Instant::now();
             let sampler = RssSampler::start();
             let decision = if options.resume {
-                reuse_decision(&path, &run_identity, &group, audit, 1)
+                reuse_decision(&path, &run_identity, &group, audit, 1)?
             } else {
-                Err("resume not requested".to_owned())
+                ReuseDecision::Recompute {
+                    reason: "resume not requested".to_owned(),
+                    prepared: None,
+                }
             };
             let (decision, reason, content) = match decision {
-                Ok(()) => (
+                ReuseDecision::Reuse => (
                     "reused",
                     "identity equal".to_owned(),
                     reuse(&path, &plan_section, &global)?,
                 ),
-                Err(reason) => {
+                ReuseDecision::Recompute { reason, prepared } => {
                     let mut checkpoint = compute_group(
                         route,
                         audit,
                         group,
+                        prepared,
                         &run_identity,
                         plan_section,
                         &global,
@@ -1352,69 +1355,109 @@ fn global_section(
     })
 }
 
-/// `Ok` when the checkpoint at `path` may be reused; otherwise the reason it
-/// may not.
+enum ReuseDecision {
+    Reuse,
+    Recompute {
+        reason: String,
+        /// Units already prepared during fingerprint comparison, passed
+        /// straight to [`compute_group`] so a recomputed unit under `--resume`
+        /// is never prepared twice.
+        prepared: Option<Vec<Result<PreparedEntry, String>>>,
+    },
+}
+
+/// Decide whether the checkpoint at `path` may be reused; when recomputation is
+/// required after preparing the group's units, return those [`PreparedEntry`]
+/// values so analysis does not repeat preparation.
 fn reuse_decision(
     path: &Path,
     run: &RunIdentity,
     group: &Group<'_>,
     audit: &CurrentAudit,
     jobs: usize,
-) -> Result<(), String> {
+) -> Result<ReuseDecision, String> {
+    let recompute = |reason: String| {
+        Ok(ReuseDecision::Recompute {
+            reason,
+            prepared: None,
+        })
+    };
     if !path.exists() {
-        return Err("no checkpoint".into());
+        return recompute("no checkpoint".into());
     }
-    let mut reader =
-        CheckpointReader::open(path).map_err(|error| format!("checkpoint refused: {error}"))?;
-    reader
-        .verify()
-        .map_err(|error| format!("checkpoint refused: {error}"))?;
-    let stored = reader
-        .section::<IdentitySection>("identity")
-        .map_err(|error| format!("checkpoint refused: {error}"))?;
+    let mut reader = match CheckpointReader::open(path) {
+        Ok(reader) => reader,
+        Err(error) => return recompute(format!("checkpoint refused: {error}")),
+    };
+    if let Err(error) = reader.verify() {
+        return recompute(format!("checkpoint refused: {error}"));
+    }
+    let stored = match reader.section::<IdentitySection>("identity") {
+        Ok(stored) => stored,
+        Err(error) => return recompute(format!("checkpoint refused: {error}")),
+    };
     drop(reader);
     if let Some(field) = run_difference(&stored.run, run) {
-        return Err(format!("{field} differs"));
+        return recompute(format!("{field} differs"));
     }
     if stored.group.label != group.label {
-        return Err("group label differs".into());
+        return recompute("group label differs".into());
     }
     if stored.group.unresolved.as_deref() != group.unresolved.as_deref() {
-        return Err("group-wide refusal differs".into());
+        return recompute("group-wide refusal differs".into());
     }
     if stored.group.units.len() != group.tasks.len() {
-        return Err(format!(
+        return recompute(format!(
             "unit count differs ({} recorded, {} now)",
             stored.group.units.len(),
             group.tasks.len()
         ));
     }
-    let mut current = Vec::with_capacity(group.tasks.len());
+    let mut prepared_entries = Vec::with_capacity(group.tasks.len());
     let tasks = group.tasks.iter().collect::<Vec<_>>();
     run_ordered(
         tasks,
         jobs,
         None,
-        |task| fingerprint_task(audit, task),
-        |fingerprint| {
-            current.push(fingerprint);
+        |task| prepare_task(audit, task),
+        |prepared| {
+            prepared_entries.push(prepared);
             Ok::<(), String>(())
         },
     )?;
-    for (index, (recorded, now)) in stored.group.units.iter().zip(current).enumerate() {
-        let now = now.map_err(|error| format!("unit {index}: {error}"))?;
-        if *recorded != now {
-            let what = if recorded.file != now.file {
-                "unit file"
-            } else if recorded.configuration_sha256 != now.configuration_sha256 {
-                "compile configuration"
-            } else {
-                "preparation"
+    let mismatch = stored
+        .group
+        .units
+        .iter()
+        .zip(prepared_entries.iter())
+        .enumerate()
+        .find_map(|(index, (recorded, prepared))| {
+            let now = match prepared {
+                Ok(entry) => match entry.fingerprint() {
+                    Ok(fingerprint) => fingerprint,
+                    Err(error) => return Some(format!("unit {index}: {error}")),
+                },
+                Err(error) => return Some(format!("unit {index}: {error}")),
             };
-            return Err(format!("unit {index} ({}): {what} differs", now.file));
-        }
+            if *recorded != now {
+                let what = if recorded.file != now.file {
+                    "unit file"
+                } else if recorded.configuration_sha256 != now.configuration_sha256 {
+                    "compile configuration"
+                } else {
+                    "preparation"
+                };
+                return Some(format!("unit {index} ({}): {what} differs", now.file));
+            }
+            None
+        });
+    match mismatch {
+        Some(reason) => Ok(ReuseDecision::Recompute {
+            reason,
+            prepared: Some(prepared_entries),
+        }),
+        None => Ok(ReuseDecision::Reuse),
     }
-    Ok(())
 }
 
 /// The first run-identity field that differs, named for the report.
@@ -1452,116 +1495,53 @@ fn run_difference(recorded: &RunIdentity, now: &RunIdentity) -> Option<&'static 
     }
 }
 
-/// A unit's fingerprint without its analysis: the compile configuration and
-/// preparation facts [`CurrentAudit::evaluate_entry`] and
-/// [`CurrentAudit::evaluate_absent`] record, computed the same way.
-fn fingerprint_task(
+/// A unit's fingerprint without its analysis: computed by the shared
+/// preparation helper ([`CurrentAudit::prepare_entry`] /
+/// [`CurrentAudit::prepare_absent`] / [`CurrentAudit::prepare_not_linked`])
+/// used by [`CurrentAudit::evaluate_entry`] and
+/// [`CurrentAudit::evaluate_absent`].
+pub(crate) fn fingerprint_task(
     audit: &CurrentAudit,
     task: &ConfiguredTask<'_>,
 ) -> Result<UnitFingerprint, String> {
-    let checkout = audit.checkout();
-    let revision = audit.revision();
-    let unrecorded = match task.input {
-        TaskInput::Absent(relative) => Some((relative, None)),
-        TaskInput::NotLinked(relative, reason) => Some((relative, Some(reason))),
-        TaskInput::Configured(_) => None,
-    };
-    match (&task.expected_source, task.input) {
-        (_, TaskInput::Absent(_) | TaskInput::NotLinked(..)) => {
-            let (relative, not_linked) = unrecorded.ok_or("unrecorded task")?;
-            let path = checkout.join(relative);
-            let bytes = fs::read(&path);
-            let (refusal, _) =
-                CurrentAudit::unrecorded_refusal(checkout, revision, relative, not_linked, &bytes);
-            let mut configuration = json!({
-                "source_revision": revision, "file": Value::Null, "expected_source": path,
-                "directory": Value::Null, "command": Value::Null, "compile_record": Value::Null,
-                "raw_source_sha256": bytes.as_ref().ok().map(|bytes| sha256_hex(bytes)),
-                "compiler": audit.compiler(), "dependencies": audit.dependencies(),
-                "unresolved": refusal.reason(),
-            });
-            configuration["inventory_sha256"] = json!(json_sha256(&configuration)?);
-            Ok(UnitFingerprint {
-                file: (*relative).to_owned(),
-                configuration_sha256: json_sha256(&configuration)?,
-                preparation: PreparationFacts::NotPrepared,
-            })
-        }
-        (Err(error), TaskInput::Configured(_)) => Err(error.clone()),
-        (Ok(expected_source), TaskInput::Configured(entry)) => {
-            let expected_source = expected_source
-                .canonicalize()
-                .map_err(|error| error.to_string())?;
-            let relative = expected_source
-                .strip_prefix(checkout)
-                .map_err(|_| "source outside current checkout")?;
-            let file = crate::repository_path(relative);
-            let bytes =
-                fs::read(&entry.file).map_err(|error| UnitRefusal::environment(error.to_string()));
-            let mut configuration = json!({
-                "source_revision": revision, "file": entry.file, "expected_source": expected_source,
-                "directory": entry.directory, "command": entry.command,
-                "raw_source_sha256": bytes.as_ref().ok().map(|bytes| sha256_hex(bytes)),
-                "compiler": audit.compiler(), "dependencies": audit.dependencies(),
-            });
-            let source = bytes
-                .as_ref()
-                .ok()
-                .and_then(|bytes| std::str::from_utf8(bytes).ok());
-            let prepared = (|| -> Result<C11TranslationUnit<'_>, UnitRefusal> {
-                let bytes = bytes.as_ref().map_err(Clone::clone)?;
-                crate::verify_pinned_bytes(checkout, revision, &expected_source, bytes)?;
-                let source =
-                    source.ok_or_else(|| UnitRefusal::classified("source is not UTF-8"))?;
-                if let Some(reason) = task.unresolved {
-                    return Err(UnitRefusal::classified(reason));
-                }
-                let options = compiler_options(entry)?;
-                Ok(C11TranslationUnit {
-                    source,
-                    include_paths: options.include_paths,
-                    definitions: options.definitions,
-                    preprocessor_options: options.preprocessor_options,
-                    dialect: options.dialect,
-                    function_scope: LegacyFunctionScope::MainSourceDefinitions,
-                    input: options.input,
-                })
-            })();
-            let preparation = match prepared {
-                Ok(unit) => {
-                    let prepared = prepare_translation_unit(&unit);
-                    let preparation_error = prepared.validation_error().map(ToString::to_string);
-                    let identity = compile_task_identity(
-                        entry,
-                        &unit,
-                        match prepared.preprocessed_source() {
-                            Ok(source) => EffectiveInput::Accepted(source),
-                            Err(_) => EffectiveInput::Rejected(
-                                preparation_error
-                                    .as_deref()
-                                    .expect("rejected preparation has an error"),
-                            ),
-                        },
-                        audit.compiler(),
-                        audit.dependencies().clone(),
-                    )?;
-                    configuration["compile_task_identity"] =
-                        serde_json::to_value(&identity).map_err(|error| error.to_string())?;
-                    PreparationFacts::of(&prepared)
-                }
-                Err(refusal) => {
-                    configuration["unresolved"] = json!(refusal.reason());
-                    PreparationFacts::NotPrepared
-                }
-            };
-            configuration["inventory_sha256"] = json!(json_sha256(&configuration)?);
-            Ok(UnitFingerprint {
-                file,
-                configuration_sha256: json_sha256(&configuration)?,
-                preparation,
-            })
-        }
-    }
+    prepare_task(audit, task)?.fingerprint()
+}
+
+/// A configured unit's checkpoint fingerprint without analysing it, computed
+/// via [`fingerprint_task`] and the shared [`CurrentAudit::prepare_entry`]
+/// helper.
+pub fn fingerprint_entry(
+    audit: &CurrentAudit,
+    expected_source: &Path,
+    entry: &CompileEntry,
+    unresolved: Option<&str>,
+) -> Result<UnitFingerprint, String> {
+    fingerprint_task(
+        audit,
+        &ConfiguredTask {
+            group: 0,
+            library: "",
+            expected_source: Ok(expected_source.to_path_buf()),
+            input: TaskInput::Configured(entry),
+            unresolved,
+        },
+    )
+}
+
+/// An absent (unrecorded) unit's checkpoint fingerprint without analysing it,
+/// computed via [`fingerprint_task`] and the shared
+/// [`CurrentAudit::prepare_absent`] helper.
+pub fn fingerprint_absent(audit: &CurrentAudit, relative: &str) -> Result<UnitFingerprint, String> {
+    fingerprint_task(
+        audit,
+        &ConfiguredTask {
+            group: 0,
+            library: "",
+            expected_source: Ok(audit.checkout().join(relative)),
+            input: TaskInput::Absent(relative),
+            unresolved: None,
+        },
+    )
 }
 
 /// Reuse the checkpoint at `path`. If the plan, global inputs or header
@@ -1602,10 +1582,12 @@ fn reuse(path: &Path, plan: &PlanSection, global: &GlobalSection) -> Result<Stri
 }
 
 /// Analyse one unit and build its complete checkpoint; publication is ordered later.
+#[allow(clippy::too_many_arguments)]
 fn compute_group(
     route: &CurrentRoute<'_>,
     audit: &CurrentAudit,
     group: Group<'_>,
+    prepared: Option<Vec<Result<PreparedEntry, String>>>,
     run: &RunIdentity,
     plan: PlanSection,
     global: &GlobalSection,
@@ -1619,16 +1601,40 @@ fn compute_group(
     } = group;
     let mut builder = GroupBuilder::default();
     let dispatch = task_dispatch(&tasks);
-    run_ordered(
-        tasks,
-        route.jobs,
-        Some(dispatch),
-        |task| evaluate_task(audit, &task),
-        |outcome| {
-            let products = outcome.result?;
-            builder.absorb(outcome.output, products)
-        },
-    )?;
+    match prepared {
+        Some(prepared_entries) => {
+            if prepared_entries.len() != tasks.len() {
+                return Err(format!(
+                    "prepared unit count ({}) differs from group task count ({})",
+                    prepared_entries.len(),
+                    tasks.len()
+                ));
+            }
+            let work = tasks.into_iter().zip(prepared_entries).collect::<Vec<_>>();
+            run_ordered(
+                work,
+                route.jobs,
+                Some(dispatch),
+                |(task, prepared)| evaluate_prepared_task(audit, &task, prepared),
+                |outcome| {
+                    let products = outcome.result?;
+                    builder.absorb(outcome.output, products)
+                },
+            )?;
+        }
+        None => {
+            run_ordered(
+                tasks,
+                route.jobs,
+                Some(dispatch),
+                |task| evaluate_task(audit, &task),
+                |outcome| {
+                    let products = outcome.result?;
+                    builder.absorb(outcome.output, products)
+                },
+            )?;
+        }
+    }
     let GroupBuilder {
         units,
         preparation,

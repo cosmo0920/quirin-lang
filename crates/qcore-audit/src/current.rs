@@ -155,6 +155,63 @@ pub struct EntryProducts {
     preparation: crate::checkpoint::PreparationFacts,
 }
 
+/// One configuration or unrecorded unit after compile-config resolution,
+/// preprocessing/preparation, and task-identity construction, before analysis.
+///
+/// Card **W45-CHECKPOINT-RESUME-PREPARATION-DUPLICATE**: shared single source
+/// of truth for both [`CurrentAudit::evaluate_entry`] /
+/// [`CurrentAudit::evaluate_absent`] / [`CurrentAudit::evaluate_not_linked`]
+/// and `checkpoint_run::fingerprint_task`, so checkpoint resume computes the
+/// exact same fingerprint and passes an already-prepared unit straight into
+/// analysis without preparing it a second time.
+pub struct PreparedEntry {
+    file: String,
+    source: Option<PathBuf>,
+    configuration: Value,
+    preparation: crate::checkpoint::PreparationFacts,
+    outcome: PreparedOutcome,
+}
+
+enum PreparedOutcome {
+    Prepared {
+        prepared: qcore_c_gateway::legacy_c::PreparedTranslationUnit,
+        identity: crate::compile_db::CompileTaskIdentity,
+    },
+    Refused {
+        refusal: UnitRefusal,
+        functions: Vec<String>,
+        record_not_linked_member: bool,
+    },
+}
+
+impl PreparedEntry {
+    /// The unit's checkpoint fingerprint, derived directly from the prepared
+    /// `compile_configuration` JSON and [`crate::checkpoint::PreparationFacts`].
+    pub fn fingerprint(&self) -> Result<crate::checkpoint::UnitFingerprint, String> {
+        Ok(crate::checkpoint::UnitFingerprint {
+            file: self.file.clone(),
+            configuration_sha256: crate::checkpoint::json_sha256(&self.configuration)?,
+            preparation: self.preparation.clone(),
+        })
+    }
+
+    /// The finalized `compile_configuration` JSON (including `inventory_sha256`).
+    #[must_use]
+    pub fn configuration(&self) -> &Value {
+        &self.configuration
+    }
+
+    /// The compile-task identity when preparation ran (whether Clang accepted
+    /// or rejected the unit); `None` when the unit was refused before Clang.
+    #[must_use]
+    pub fn compile_task_identity(&self) -> Option<&crate::compile_db::CompileTaskIdentity> {
+        match &self.outcome {
+            PreparedOutcome::Prepared { identity, .. } => Some(identity),
+            PreparedOutcome::Refused { .. } => None,
+        }
+    }
+}
+
 impl EntryProducts {
     /// Card W45-REFUTED-CONTRACT-WITHDRAWAL: this configuration's unit rows,
     /// from which a phase's refutation table is read.
@@ -169,6 +226,29 @@ impl EntryProducts {
     #[must_use]
     pub fn bounds_evidence(&self) -> &[serde_json::Value] {
         self.report.bounds_evidence()
+    }
+
+    /// The unit's checkpoint fingerprint as recorded in its report row and
+    /// preparation facts.
+    pub fn fingerprint(&self) -> Result<crate::checkpoint::UnitFingerprint, String> {
+        let [row] = self.report.unit_rows() else {
+            return Err(format!(
+                "a configuration recorded {} report rows; a checkpoint unit is exactly one",
+                self.report.unit_rows().len()
+            ));
+        };
+        let file = row["file"]
+            .as_str()
+            .ok_or("a unit row has no `file`")?
+            .to_owned();
+        let configuration = row
+            .get("compile_configuration")
+            .ok_or("a unit row has no `compile_configuration`")?;
+        Ok(crate::checkpoint::UnitFingerprint {
+            file,
+            configuration_sha256: crate::checkpoint::json_sha256(configuration)?,
+            preparation: self.preparation.clone(),
+        })
     }
 }
 
@@ -723,6 +803,168 @@ impl CurrentAudit {
         self.absorb_entry(result?)
     }
 
+    /// Prepare one selected compilation configuration without analysing it:
+    /// resolves its checkout path, verifies pinned bytes, resolves compiler
+    /// options, runs Clang preparation, constructs `compile_task_identity`,
+    /// and finalizes `compile_configuration` (including `inventory_sha256`).
+    ///
+    /// Shared by [`Self::evaluate_entry`] and `checkpoint_run::fingerprint_task`
+    /// so resume fingerprinting and analysis have a single source of truth and
+    /// a recomputed unit passes its [`PreparedEntry`] straight to analysis
+    /// without preparing twice.
+    pub fn prepare_entry(
+        &self,
+        expected_source: &Path,
+        entry: &CompileEntry,
+        unresolved: Option<&str>,
+    ) -> Result<PreparedEntry, String> {
+        let expected_source = expected_source
+            .canonicalize()
+            .map_err(|error| error.to_string())?;
+        let relative = expected_source
+            .strip_prefix(&self.checkout)
+            .map_err(|_| "source outside current checkout")?;
+        let file = crate::repository_path(relative);
+        // Card REASON-CODES-B1: raw `std::io::Error` text carries no marker the
+        // closed vocabulary can recognise, so this site names its category
+        // instead of leaving the row uncoded. It is an environment failure,
+        // which says nothing about the analysed source.
+        let bytes =
+            fs::read(&entry.file).map_err(|error| UnitRefusal::environment(error.to_string()));
+        let mut configuration = json!({
+            "source_revision": self.revision, "file": entry.file, "expected_source": expected_source,
+            "directory": entry.directory, "command": entry.command,
+            "raw_source_sha256": bytes.as_ref().ok().map(|bytes| sha256_hex(bytes)),
+            "compiler": self.compiler, "dependencies": self.dependencies,
+        });
+        let source = bytes
+            .as_ref()
+            .ok()
+            .and_then(|bytes| std::str::from_utf8(bytes).ok());
+        let prepared = (|| -> Result<C11TranslationUnit<'_>, UnitRefusal> {
+            let bytes = bytes.as_ref().map_err(Clone::clone)?;
+            crate::verify_pinned_bytes(&self.checkout, &self.revision, &expected_source, bytes)?;
+            let source = source.ok_or_else(|| UnitRefusal::classified("source is not UTF-8"))?;
+            if let Some(reason) = unresolved {
+                return Err(UnitRefusal::classified(reason));
+            }
+            let options = compiler_options(entry)?;
+            Ok(C11TranslationUnit {
+                source,
+                include_paths: options.include_paths,
+                definitions: options.definitions,
+                preprocessor_options: options.preprocessor_options,
+                dialect: options.dialect,
+                function_scope: LegacyFunctionScope::MainSourceDefinitions,
+                input: options.input,
+            })
+        })();
+        let (preparation, outcome) = match prepared {
+            Ok(unit) => {
+                let prepared = prepare_translation_unit(&unit);
+                let preparation = crate::checkpoint::PreparationFacts::of(&prepared);
+                let preparation_error = prepared.validation_error().map(ToString::to_string);
+                let identity = compile_task_identity(
+                    entry,
+                    &unit,
+                    match prepared.preprocessed_source() {
+                        Ok(source) => EffectiveInput::Accepted(source),
+                        Err(_) => EffectiveInput::Rejected(
+                            preparation_error
+                                .as_deref()
+                                .expect("rejected preparation has an error"),
+                        ),
+                    },
+                    &self.compiler,
+                    self.dependencies.clone(),
+                )?;
+                configuration["compile_task_identity"] =
+                    serde_json::to_value(&identity).map_err(|error| error.to_string())?;
+                (
+                    preparation,
+                    PreparedOutcome::Prepared { prepared, identity },
+                )
+            }
+            Err(refusal) => {
+                let functions = source.map(legacy_c_source_functions).unwrap_or_default();
+                configuration["unresolved"] = json!(refusal.reason());
+                (
+                    crate::checkpoint::PreparationFacts::NotPrepared,
+                    PreparedOutcome::Refused {
+                        refusal,
+                        functions,
+                        record_not_linked_member: false,
+                    },
+                )
+            }
+        };
+        // This digest is inventory identity, not admission of a rejected build.
+        let digest = crate::checkpoint::json_sha256(&configuration)?;
+        configuration["inventory_sha256"] = json!(digest);
+        Ok(PreparedEntry {
+            file,
+            source: Some(expected_source),
+            configuration,
+            preparation,
+            outcome,
+        })
+    }
+
+    /// Prepare a selected file with no compilation database record (card
+    /// **W45-FB-SYSTEM-SELECTION**) without analysing it.
+    pub fn prepare_absent(&self, relative: &str) -> Result<PreparedEntry, String> {
+        self.prepare_unrecorded(relative, None)
+    }
+
+    /// Prepare a standalone Monkey unit that the linked configuration does not
+    /// compile (card **CURRENT-MONKEY-LINKED-CONFIGURATION**) without analysing
+    /// it.
+    pub fn prepare_not_linked(
+        &self,
+        relative: &str,
+        reason: &str,
+    ) -> Result<PreparedEntry, String> {
+        self.prepare_unrecorded(relative, Some(reason))
+    }
+
+    fn prepare_unrecorded(
+        &self,
+        relative: &str,
+        not_linked: Option<&str>,
+    ) -> Result<PreparedEntry, String> {
+        let path = self.checkout.join(relative);
+        let bytes = fs::read(&path);
+        let (refusal, pinned) =
+            Self::unrecorded_refusal(&self.checkout, &self.revision, relative, not_linked, &bytes);
+        let source = pinned.then(|| path.canonicalize().ok()).flatten();
+        let functions = bytes
+            .as_ref()
+            .ok()
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .map(legacy_c_source_functions)
+            .unwrap_or_default();
+        let mut configuration = json!({
+            "source_revision": self.revision, "file": Value::Null, "expected_source": path,
+            "directory": Value::Null, "command": Value::Null, "compile_record": Value::Null,
+            "raw_source_sha256": bytes.as_ref().ok().map(|bytes| sha256_hex(bytes)),
+            "compiler": self.compiler, "dependencies": self.dependencies,
+            "unresolved": refusal.reason(),
+        });
+        let digest = crate::checkpoint::json_sha256(&configuration)?;
+        configuration["inventory_sha256"] = json!(digest);
+        Ok(PreparedEntry {
+            file: relative.to_owned(),
+            source,
+            configuration,
+            preparation: crate::checkpoint::PreparationFacts::NotPrepared,
+            outcome: PreparedOutcome::Refused {
+                refusal,
+                functions,
+                record_not_linked_member: not_linked.is_some() && pinned,
+            },
+        })
+    }
+
     /// Analyse one selected configuration without touching the audit's
     /// accumulated state (card **W44-AUDIT-PARALLEL-UNITS**): the unit's report
     /// rows, tally, source path and console lines are returned for
@@ -736,6 +978,26 @@ impl CurrentAudit {
         entry: &CompileEntry,
         unresolved: Option<&str>,
     ) -> EntryOutcome {
+        let prepared = match self.prepare_entry(expected_source, entry, unresolved) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                return EntryOutcome {
+                    output: String::new(),
+                    result: Err(error),
+                };
+            }
+        };
+        self.evaluate_prepared_entry(library, Some(entry), prepared)
+    }
+
+    /// Analyse an already-prepared configuration or unrecorded unit without
+    /// preparing it a second time.
+    pub(crate) fn evaluate_prepared_entry(
+        &self,
+        library: &str,
+        entry: Option<&CompileEntry>,
+        prepared: PreparedEntry,
+    ) -> EntryOutcome {
         let mut output = String::new();
         let mut products = EntryProducts {
             source: None,
@@ -743,30 +1005,34 @@ impl CurrentAudit {
             counts: AuditCounts::default(),
             preparation: Default::default(),
         };
-        // Card MEMBER-PREPASS-OTHER-ROUTES (R1): the unit is analysed with
-        // the run's member facts installed, when the pre-pass ran.
-        let facts = self
-            .member_prepass
-            .as_ref()
-            .map(|prepass| prepass.facts.clone());
-        let sync_facts = self
-            .sync_prepass
-            .as_ref()
-            .map(|prepass| prepass.facts.clone());
-        let result = qcore_c_gateway::with_audit_unit_lifetimes(|| {
-            qcore_c_gateway::member_run_facts::scoped(facts, || {
-                qcore_c_gateway::sync_run_facts::scoped(sync_facts, || {
-                    self.evaluate_entry_into(
-                        library,
-                        expected_source,
-                        entry,
-                        unresolved,
-                        &mut products,
-                        &mut output,
-                    )
+        let is_prepared = matches!(prepared.outcome, PreparedOutcome::Prepared { .. });
+        let result = if is_prepared {
+            // Card MEMBER-PREPASS-OTHER-ROUTES (R1): the unit is analysed with
+            // the run's member facts installed, when the pre-pass ran.
+            let facts = self
+                .member_prepass
+                .as_ref()
+                .map(|prepass| prepass.facts.clone());
+            let sync_facts = self
+                .sync_prepass
+                .as_ref()
+                .map(|prepass| prepass.facts.clone());
+            qcore_c_gateway::with_audit_unit_lifetimes(|| {
+                qcore_c_gateway::member_run_facts::scoped(facts, || {
+                    qcore_c_gateway::sync_run_facts::scoped(sync_facts, || {
+                        self.evaluate_entry_into(
+                            library,
+                            entry,
+                            prepared,
+                            &mut products,
+                            &mut output,
+                        )
+                    })
                 })
             })
-        })
+        } else {
+            self.evaluate_entry_into(library, entry, prepared, &mut products, &mut output)
+        }
         .map(|()| products);
         EntryOutcome { output, result }
     }
@@ -844,57 +1110,16 @@ impl CurrentAudit {
         relative: &str,
         not_linked: Option<&str>,
     ) -> EntryOutcome {
-        let mut output = String::new();
-        let mut products = EntryProducts {
-            source: None,
-            report: self.report.fragment(),
-            counts: AuditCounts::default(),
-            preparation: Default::default(),
+        let prepared = match self.prepare_unrecorded(relative, not_linked) {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                return EntryOutcome {
+                    output: String::new(),
+                    result: Err(error),
+                };
+            }
         };
-        let path = self.checkout.join(relative);
-        let bytes = fs::read(&path);
-        let (refusal, pinned) =
-            Self::unrecorded_refusal(&self.checkout, &self.revision, relative, not_linked, &bytes);
-        if pinned {
-            products.source = path.canonicalize().ok();
-        }
-        let functions = bytes
-            .as_ref()
-            .ok()
-            .and_then(|bytes| std::str::from_utf8(bytes).ok())
-            .map(legacy_c_source_functions)
-            .unwrap_or_default();
-        products.counts.units += 1;
-        products.counts.unknown_units += 1;
-        products.counts.source_functions += functions.len();
-        products
-            .report
-            .record_unknown(library, relative, &functions, &refusal);
-        if not_linked.is_some() && pinned {
-            products
-                .report
-                .record_not_linked_member_unit(library, relative);
-        }
-        let reason = refusal.reason();
-        {
-            use std::fmt::Write as _;
-            let _ = writeln!(output, "  {library}/{relative}: Unknown: {reason}");
-        }
-        let mut configuration = json!({
-            "source_revision": self.revision, "file": Value::Null, "expected_source": path,
-            "directory": Value::Null, "command": Value::Null, "compile_record": Value::Null,
-            "raw_source_sha256": bytes.as_ref().ok().map(|bytes| sha256_hex(bytes)),
-            "compiler": self.compiler, "dependencies": self.dependencies,
-            "unresolved": reason,
-        });
-        let result = serde_json::to_vec(&configuration)
-            .map_err(|error| error.to_string())
-            .map(|bytes| {
-                configuration["inventory_sha256"] = json!(sha256_hex(&bytes));
-                products.report.record_configuration(configuration);
-                products
-            });
-        EntryOutcome { output, result }
+        self.evaluate_prepared_entry(library, None, prepared)
     }
 
     /// Fold one [`Self::evaluate_entry`] result into the audit.
@@ -916,76 +1141,23 @@ impl CurrentAudit {
     fn evaluate_entry_into(
         &self,
         library: &str,
-        expected_source: &Path,
-        entry: &CompileEntry,
-        unresolved: Option<&str>,
+        entry: Option<&CompileEntry>,
+        prepared_entry: PreparedEntry,
         products: &mut EntryProducts,
         output: &mut String,
     ) -> Result<(), String> {
-        let expected_source = expected_source
-            .canonicalize()
-            .map_err(|error| error.to_string())?;
-        products.source = Some(expected_source.clone());
-        let relative = expected_source
-            .strip_prefix(&self.checkout)
-            .map_err(|_| "source outside current checkout")?;
-        let file = crate::repository_path(relative);
-        // Card REASON-CODES-B1: raw `std::io::Error` text carries no marker the
-        // closed vocabulary can recognise, so this site names its category
-        // instead of leaving the row uncoded. It is an environment failure,
-        // which says nothing about the analysed source.
-        let bytes =
-            fs::read(&entry.file).map_err(|error| UnitRefusal::environment(error.to_string()));
-        let mut configuration = json!({
-            "source_revision": self.revision, "file": entry.file, "expected_source": expected_source,
-            "directory": entry.directory, "command": entry.command,
-            "raw_source_sha256": bytes.as_ref().ok().map(|bytes| sha256_hex(bytes)),
-            "compiler": self.compiler, "dependencies": self.dependencies,
-        });
-        let source = bytes
-            .as_ref()
-            .ok()
-            .and_then(|bytes| std::str::from_utf8(bytes).ok());
-        let functions = source.map(legacy_c_source_functions).unwrap_or_default();
-        let prepared = (|| -> Result<C11TranslationUnit<'_>, UnitRefusal> {
-            let bytes = bytes.as_ref().map_err(Clone::clone)?;
-            crate::verify_pinned_bytes(&self.checkout, &self.revision, &expected_source, bytes)?;
-            let source = source.ok_or_else(|| UnitRefusal::classified("source is not UTF-8"))?;
-            if let Some(reason) = unresolved {
-                return Err(UnitRefusal::classified(reason));
-            }
-            let options = compiler_options(entry)?;
-            Ok(C11TranslationUnit {
-                source,
-                include_paths: options.include_paths,
-                definitions: options.definitions,
-                preprocessor_options: options.preprocessor_options,
-                dialect: options.dialect,
-                function_scope: LegacyFunctionScope::MainSourceDefinitions,
-                input: options.input,
-            })
-        })();
-        match prepared {
-            Ok(unit) => {
-                let prepared = prepare_translation_unit(&unit);
-                products.preparation = crate::checkpoint::PreparationFacts::of(&prepared);
-                let preparation_error = prepared.validation_error().map(ToString::to_string);
-                let identity = compile_task_identity(
-                    entry,
-                    &unit,
-                    match prepared.preprocessed_source() {
-                        Ok(source) => EffectiveInput::Accepted(source),
-                        Err(_) => EffectiveInput::Rejected(
-                            preparation_error
-                                .as_deref()
-                                .expect("rejected preparation has an error"),
-                        ),
-                    },
-                    &self.compiler,
-                    self.dependencies.clone(),
-                )?;
-                configuration["compile_task_identity"] =
-                    serde_json::to_value(&identity).map_err(|error| error.to_string())?;
+        let PreparedEntry {
+            file,
+            source,
+            configuration,
+            preparation,
+            outcome,
+        } = prepared_entry;
+        products.source = source;
+        products.preparation = preparation;
+        match outcome {
+            PreparedOutcome::Prepared { prepared, identity } => {
+                let entry = entry.ok_or("prepared entry requires its compile record")?;
                 // Card LINK-STANDING (rule 40): under a derived resolution
                 // a caller holds a home only when its own configuration is
                 // linked and the callee's type agrees.
@@ -1013,28 +1185,29 @@ impl CurrentAudit {
                     output,
                 )?;
             }
-            Err(refusal) => {
+            PreparedOutcome::Refused {
+                refusal,
+                functions,
+                record_not_linked_member,
+            } => {
                 products.counts.units += 1;
                 products.counts.unknown_units += 1;
                 products.counts.source_functions += functions.len();
                 products
                     .report
                     .record_unknown(library, &file, &functions, &refusal);
+                if record_not_linked_member {
+                    products
+                        .report
+                        .record_not_linked_member_unit(library, &file);
+                }
                 let reason = refusal.reason();
-                configuration["unresolved"] = json!(reason);
                 {
                     use std::fmt::Write as _;
                     let _ = writeln!(output, "  {library}/{file}: Unknown: {reason}");
                 }
             }
         }
-        // This digest is inventory identity, not admission of a rejected build.
-        let digest = sha256_hex(
-            serde_json::to_vec(&configuration)
-                .map_err(|error| error.to_string())?
-                .as_slice(),
-        );
-        configuration["inventory_sha256"] = json!(digest);
         products.report.record_configuration(configuration);
         Ok(())
     }

@@ -1270,20 +1270,42 @@ fn task_label(root: &Path, task: &ConfiguredTask<'_>) -> String {
     format!("{}/{}", task.library, file.display())
 }
 
-pub(crate) fn evaluate_task(audit: &CurrentAudit, task: &ConfiguredTask<'_>) -> EntryOutcome {
+pub(crate) fn prepare_task(
+    audit: &CurrentAudit,
+    task: &ConfiguredTask<'_>,
+) -> Result<crate::current::PreparedEntry, String> {
     match (&task.expected_source, task.input) {
-        (_, TaskInput::Absent(file)) => audit.evaluate_absent(task.library, file),
-        (_, TaskInput::NotLinked(file, reason)) => {
-            audit.evaluate_not_linked(task.library, file, reason)
-        }
+        (_, TaskInput::Absent(file)) => audit.prepare_absent(file),
+        (_, TaskInput::NotLinked(file, reason)) => audit.prepare_not_linked(file, reason),
         (Ok(expected_source), TaskInput::Configured(entry)) => {
-            audit.evaluate_entry(task.library, expected_source, entry, task.unresolved)
+            audit.prepare_entry(expected_source, entry, task.unresolved)
         }
-        (Err(error), TaskInput::Configured(_)) => EntryOutcome {
+        (Err(error), TaskInput::Configured(_)) => Err(error.clone()),
+    }
+}
+
+pub(crate) fn evaluate_prepared_task(
+    audit: &CurrentAudit,
+    task: &ConfiguredTask<'_>,
+    prepared: Result<crate::current::PreparedEntry, String>,
+) -> EntryOutcome {
+    match prepared {
+        Ok(prepared) => {
+            let entry = match task.input {
+                TaskInput::Configured(entry) => Some(entry),
+                TaskInput::Absent(_) | TaskInput::NotLinked(..) => None,
+            };
+            audit.evaluate_prepared_entry(task.library, entry, prepared)
+        }
+        Err(error) => EntryOutcome {
             output: String::new(),
-            result: Err(error.clone()),
+            result: Err(error),
         },
     }
+}
+
+pub(crate) fn evaluate_task(audit: &CurrentAudit, task: &ConfiguredTask<'_>) -> EntryOutcome {
+    evaluate_prepared_task(audit, task, prepare_task(audit, task))
 }
 
 /// Start the largest units first; dispatch moves wall time only.
