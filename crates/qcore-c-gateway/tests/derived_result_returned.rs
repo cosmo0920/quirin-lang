@@ -1619,3 +1619,174 @@ fn w43_derived_summary_const_dropped_from_declared_types() {
     );
     assert_eq!(function_outcome(&res, "w"), ("Safe".to_owned(), vec![]));
 }
+
+/// Card W48-EXACT-RETURN-WITNESS-PRECISION: an ignored nonnullable derived call
+/// (whose result is discarded, including `(void)`-casted forms) must NOT cut
+/// the NULL witness search or destroy an allocation base's NULL witness on a
+/// subsequent dereference, while used/bound derived results over unresolved
+/// bases remain strictly fail-closed (never `infeasible`, never false `Safe`).
+#[test]
+fn w48_ignored_derived_call_preserves_allocation_null_witness() {
+    if !clang_available() {
+        return;
+    }
+    let mut environment = contracts();
+    environment.insert_contract(
+        "d_alloc_null",
+        ResourceFunctionContract::new(
+            vec![ResourceParameterMode::Borrowed],
+            ResourceReturnMode::Owned { nullable: true },
+        ),
+    );
+    // 1. Monkey-shaped pattern: nullable allocation followed by an ignored exact
+    //    nonnullable derived call (`d_copy`, analogous to `memcpy`) then
+    //    dereference of the allocation base without a NULL check.
+    let ignored_exact = format!(
+        "{DECLARATIONS} char *d_alloc_null(__SIZE_TYPE__ n); \
+         void w(const char *src, __SIZE_TYPE__ len) {{ \
+             char *location = d_alloc_null(len + 2); \
+             d_copy(location, src, len); \
+             location[len] = '/'; \
+             d_free(location); \
+         }}"
+    );
+    let report = qcore_c_gateway::null_deref::analyze_null_c11(
+        &C11TranslationUnit {
+            source: &ignored_exact,
+            ..Default::default()
+        },
+        &["w".into()],
+        &environment,
+        &qcore_contract::bounds_contract::BoundsContracts::default(),
+    )
+    .unwrap();
+    let caller = report.functions.iter().find(|r| r.function == "w").unwrap();
+    assert_eq!(caller.verdict, "Unsafe", "{caller:?}");
+    assert!(
+        caller
+            .triage
+            .iter()
+            .any(|r| r.status == "finding" && r.class == Some("null-on-allocation-failure")),
+        "expected null-on-allocation-failure finding after ignored d_copy, got {caller:?}"
+    );
+
+    // 2. Explicit `(void)`-casted ignored derived call also preserves the
+    //    allocation-failure NULL witness.
+    let void_cast_ignored = format!(
+        "{DECLARATIONS} char *d_alloc_null(__SIZE_TYPE__ n); \
+         void w(const char *src, __SIZE_TYPE__ len) {{ \
+             char *location = d_alloc_null(len + 2); \
+             (void)d_copy(location, src, len); \
+             *location = '/'; \
+             d_free(location); \
+         }}"
+    );
+    let void_report = qcore_c_gateway::null_deref::analyze_null_c11(
+        &C11TranslationUnit {
+            source: &void_cast_ignored,
+            ..Default::default()
+        },
+        &["w".into()],
+        &environment,
+        &qcore_contract::bounds_contract::BoundsContracts::default(),
+    )
+    .unwrap();
+    let void_caller = void_report
+        .functions
+        .iter()
+        .find(|r| r.function == "w")
+        .unwrap();
+    assert_eq!(void_caller.verdict, "Unsafe", "{void_caller:?}");
+    assert!(
+        void_caller
+            .triage
+            .iter()
+            .any(|r| r.status == "finding" && r.class == Some("null-on-allocation-failure")),
+        "expected null-on-allocation-failure finding after (void)d_copy, got {void_caller:?}"
+    );
+
+    // 3. Ignored nullable interior derived call (`d_chr`, analogous to `strchr`)
+    //    also preserves the allocation base's NULL witness.
+    let ignored_lookup = format!(
+        "{DECLARATIONS} char *d_alloc_null(__SIZE_TYPE__ n); \
+         void w(void) {{ \
+             char *p = d_alloc_null(8); \
+             d_chr(p, 'a'); \
+             *p = 0; \
+             d_free(p); \
+         }}"
+    );
+    let lookup_report = qcore_c_gateway::null_deref::analyze_null_c11(
+        &C11TranslationUnit {
+            source: &ignored_lookup,
+            ..Default::default()
+        },
+        &["w".into()],
+        &environment,
+        &qcore_contract::bounds_contract::BoundsContracts::default(),
+    )
+    .unwrap();
+    let lookup_caller = lookup_report
+        .functions
+        .iter()
+        .find(|r| r.function == "w")
+        .unwrap();
+    assert_eq!(lookup_caller.verdict, "Unsafe", "{lookup_caller:?}");
+    assert!(
+        lookup_caller
+            .triage
+            .iter()
+            .any(|r| r.status == "finding" && r.class == Some("null-on-allocation-failure")),
+        "expected null-on-allocation-failure finding after ignored d_chr, got {lookup_caller:?}"
+    );
+}
+
+/// Card W48-EXACT-RETURN-WITNESS-PRECISION negative controls: used/bound
+/// derived results over unresolved bases must never become `infeasible` or
+/// falsely `Safe`, whether dereferenced directly, offset, tested, or chained.
+#[test]
+fn w48_used_unresolved_derived_result_stays_fail_closed() {
+    if !clang_available() {
+        return;
+    }
+    let summaries = certified_summaries("char *identity(char *p) { return p; } void w(void) {}");
+    let mut environment = contracts();
+    environment.insert_contract("identity", summaries["identity"].clone());
+
+    let cases = [
+        (
+            "chained_deref",
+            "char *external(void); char *identity(char *p) { return p; } \
+             int w(void) { char *p = external(); char *q = identity(p); char *r = identity(q); return *r; }",
+        ),
+        (
+            "offset_deref",
+            "char *external(void); char *identity(char *p) { return p; } \
+             int w(void) { char *p = external(); char *q = identity(p); return *(q + 1); }",
+        ),
+        (
+            "null_tested_deref",
+            "char *external(void); char *identity(char *p) { return p; } \
+             int w(void) { char *p = external(); char *q = identity(p); if (!q) { return *q; } return 0; }",
+        ),
+    ];
+
+    for (label, source) in cases {
+        let report = qcore_c_gateway::null_deref::analyze_null_c11(
+            &C11TranslationUnit {
+                source,
+                ..Default::default()
+            },
+            &["identity".into(), "w".into()],
+            &environment,
+            &qcore_contract::bounds_contract::BoundsContracts::default(),
+        )
+        .unwrap();
+        let caller = report.functions.iter().find(|r| r.function == "w").unwrap();
+        assert_ne!(caller.verdict, "Safe", "{label}: {caller:?}");
+        assert!(
+            caller.triage.iter().all(|r| r.status != "infeasible"),
+            "{label}: {caller:?}"
+        );
+    }
+}

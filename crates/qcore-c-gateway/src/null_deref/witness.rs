@@ -139,7 +139,21 @@ enum P {
     /// Possibly null; `constrained` when its spelling was tested before on
     /// the path and it was re-read since.
     Opaque(Origin, bool),
+    /// Card W48-EXACT-RETURN-WITNESS-PRECISION: a nonnullable derived-call
+    /// result whose base nullness was unresolved on this path. Carrying it as
+    /// a value instead of cutting eagerly at the call lets an ignored derived
+    /// call preserve its base's NULL witness, while any dereference, nullness
+    /// test, comparison, or conversion of the result fails closed as
+    /// `End::Unresolved` (never `Infeasible`, never `Safe`).
+    UnresolvedDerived {
+        callee: String,
+        line: usize,
+    },
     Uninit,
+}
+
+fn unresolved_derived_reason(callee: &str, line: usize) -> String {
+    format!("the nullness of derived result `{callee}` at line {line} is unresolved from its base")
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -843,6 +857,9 @@ impl<'a, 'e> Run<'a, 'e> {
                         "the lookup `{name}` at line {at} reaches the dereference at line {line}, but its miss is not a NULL event on this path (rule 39): {reason}"
                     )));
                 }
+                P::UnresolvedDerived { callee, line: at } => {
+                    return Err(End::Unresolved(unresolved_derived_reason(callee, *at)));
+                }
                 P::Uninit => {
                     let why =
                         format!("the pointer is uninitialised on a path reaching line {line}");
@@ -896,6 +913,9 @@ impl<'a, 'e> Run<'a, 'e> {
         }
         match p {
             P::Null(_) => Err(End::Faulted),
+            P::UnresolvedDerived { callee, line } => {
+                Err(End::Unresolved(unresolved_derived_reason(&callee, line)))
+            }
             P::Uninit => Err(End::Unresolved(
                 "an uninitialised pointer is dereferenced earlier on the path".into(),
             )),
@@ -1170,14 +1190,20 @@ impl<'a, 'e> Run<'a, 'e> {
             }
             Some("PointerToBoolean") => {
                 let value = self.eval(operand)?;
-                Ok(match value {
-                    V::Ptr(P::Null(_), _) => V::Int(S::Const(0)),
-                    V::Ptr(P::NonNull, _) => V::Int(S::Const(1)),
-                    _ => V::Int(S::Opaque("a pointer's truth".into())),
-                })
+                match value {
+                    V::Ptr(P::Null(_), _) => Ok(V::Int(S::Const(0))),
+                    V::Ptr(P::NonNull, _) => Ok(V::Int(S::Const(1))),
+                    V::Ptr(P::UnresolvedDerived { callee, line }, _) => {
+                        Err(End::Unresolved(unresolved_derived_reason(&callee, line)))
+                    }
+                    _ => Ok(V::Int(S::Opaque("a pointer's truth".into()))),
+                }
             }
             Some("PointerToIntegral") => {
-                self.eval(operand)?;
+                let value = self.eval(operand)?;
+                if let V::Ptr(P::UnresolvedDerived { callee, line }, _) = value {
+                    return Err(End::Unresolved(unresolved_derived_reason(&callee, line)));
+                }
                 Ok(V::Int(S::Opaque("a pointer's address".into())))
             }
             _ => {
@@ -1348,12 +1374,15 @@ impl<'a, 'e> Run<'a, 'e> {
             }
             "!" => {
                 let value = self.eval(operand)?;
-                Ok(match value {
-                    V::Int(S::Const(a)) => V::Int(S::Const(i128::from(a == 0))),
-                    V::Ptr(P::Null(_), _) => V::Int(S::Const(1)),
-                    V::Ptr(P::NonNull, _) => V::Int(S::Const(0)),
-                    _ => V::Int(S::Opaque("a negation".into())),
-                })
+                match value {
+                    V::Int(S::Const(a)) => Ok(V::Int(S::Const(i128::from(a == 0)))),
+                    V::Ptr(P::Null(_), _) => Ok(V::Int(S::Const(1))),
+                    V::Ptr(P::NonNull, _) => Ok(V::Int(S::Const(0))),
+                    V::Ptr(P::UnresolvedDerived { callee, line }, _) => {
+                        Err(End::Unresolved(unresolved_derived_reason(&callee, line)))
+                    }
+                    _ => Ok(V::Int(S::Opaque("a negation".into()))),
+                }
             }
             "-" => {
                 let value = self.eval(operand)?;
@@ -1665,21 +1694,26 @@ impl<'a, 'e> Run<'a, 'e> {
                 extent,
                 ..
             }) => {
-                // Rule 36: relative non-nullability is not an absolute
-                // non-null result. Exact aliases preserve a known NULL base.
-                // An unresolved base cuts the search; it cannot prove the
-                // target infeasible by losing its possible NULL value.
-                self.consulted.insert(format!("declared:{callee_name}"));
+                // Rule 36 / W48-EXACT-RETURN-WITNESS-PRECISION: relative
+                // non-nullability is not an absolute non-null result. A known
+                // non-null base yields `NonNull`; an exact alias preserves a
+                // known NULL base. An unresolved base returns a lazy
+                // `P::UnresolvedDerived` value so an ignored derived call does
+                // not cut the path or destroy its base's NULL witness, while
+                // any use of the derived result fails closed as unresolved.
                 match values.get(parameter) {
-                    Some(V::Ptr(P::NonNull, _)) => P::NonNull,
+                    Some(V::Ptr(P::NonNull, _)) => {
+                        self.consulted.insert(format!("declared:{callee_name}"));
+                        P::NonNull
+                    }
                     Some(V::Ptr(P::Null(why), _)) if extent == DerivedExtent::Exact => {
+                        self.consulted.insert(format!("declared:{callee_name}"));
                         P::Null(why.clone())
                     }
-                    _ => {
-                        return Err(End::Unresolved(format!(
-                            "the nullness of derived result `{callee_name}` is unresolved from its base"
-                        )));
-                    }
+                    _ => P::UnresolvedDerived {
+                        callee: callee_name,
+                        line,
+                    },
                 }
             }
             Some(ResourceReturnMode::None | ResourceReturnMode::Removed { .. }) | None => {
@@ -1986,6 +2020,9 @@ impl<'a, 'e> Run<'a, 'e> {
         match p {
             P::Null(_) => Ok(false),
             P::NonNull => Ok(true),
+            P::UnresolvedDerived { callee, line } => {
+                Err(End::Unresolved(unresolved_derived_reason(&callee, line)))
+            }
             P::Uninit => Err(End::Unresolved("a test of an uninitialised pointer".into())),
             P::Opaque(origin, constrained) => {
                 // Card NULL-WITNESS-GUARD-CORRELATION (rule 39): a memory
@@ -2216,6 +2253,12 @@ impl<'a, 'e> Run<'a, 'e> {
         let (left, right) = (render(strip(lhs)), render(strip(rhs)));
         if left == right && matches!(op, "==" | "!=" | "<=" | ">=" | "<" | ">") {
             return Ok(matches!(op, "==" | "<=" | ">="));
+        }
+        if let P::UnresolvedDerived { callee, line } = &p {
+            return Err(End::Unresolved(unresolved_derived_reason(callee, *line)));
+        }
+        if let P::UnresolvedDerived { callee, line } = &q {
+            return Err(End::Unresolved(unresolved_derived_reason(callee, *line)));
         }
         if !matches!(op, "==" | "!=") {
             // Card NULL-TRIAGE-UNRESOLVED-PATHS (rule 15r): explored on both
