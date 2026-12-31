@@ -2040,6 +2040,8 @@ impl<'a> Reader<'a> {
         // memory after it (`seen_hop`, walking from the outermost step in).
         let mut member_steps = Vec::new();
         let mut seen_hop = false;
+        let mut seen_volatile_or_atomic = qual(node)
+            .is_none_or(|t| t.contains("volatile") || t.contains("_Atomic"));
         // Card CG12-VOID-VIEW-READBACK (rule 11j): a `void *` view may stand
         // only where a pointer is read through (`pointer_operand`), and one
         // over a loaded pointer needs a never-bound root (`load_view`).
@@ -2052,6 +2054,9 @@ impl<'a> Reader<'a> {
         let mut cursor = node;
         loop {
             cursor = strip(cursor)?;
+            if qual(cursor).is_none_or(|t| t.contains("volatile") || t.contains("_Atomic")) {
+                seen_volatile_or_atomic = true;
+            }
             if std::mem::take(&mut after_view) {
                 if kind(cursor) == "DeclRefExpr" {
                     root_view_key = pending_key.take();
@@ -2426,7 +2431,61 @@ impl<'a> Reader<'a> {
             );
             crate::record_object_place::record(self.decisions, root, storage, access, decision);
             if decision != crate::record_object_place::Decision::Admit {
-                return None;
+                // Card K6-FILE-SCOPE-RECORD-SCALAR-STORE (rule 12j amended
+                // under rule 11h (3)-(4)): admit a scalar store into a
+                // non-union, non-volatile, non-atomic member (or scalar
+                // array-member element) of a file-scope or block-scope static
+                // record object when no pointer hop occurs. The RHS is checked
+                // as a custody-free scalar expression by `Reader::expression`,
+                // and tracked descriptors are refused by
+                // `classify_simple_descriptors`.
+                let fs_storage = match (self.function, cursor["referencedDecl"]["id"].as_str()) {
+                    (Some(function), Some(decl)) => {
+                        crate::file_scope_record_scalar_store::record_storage(function, decl)
+                    }
+                    _ => crate::file_scope_record_scalar_store::RecordStorage::OtherSpecified,
+                };
+                let fs_access = if address || pointer_store || aggregate || !self.scalar(node) {
+                    crate::file_scope_record_scalar_store::StoreAccess::Other
+                } else if store {
+                    crate::file_scope_record_scalar_store::StoreAccess::ScalarStore
+                } else {
+                    crate::file_scope_record_scalar_store::StoreAccess::ScalarRead
+                };
+                let no_hop_member_path = !seen_hop
+                    && first.0 == "."
+                    && steps.iter().all(|(op, _)| matches!(*op, "." | "[]"));
+                let no_union = !member_steps.iter().any(|step| {
+                    matches!(
+                        step.storage,
+                        crate::union_bitfield::MemberStorage::Union
+                            | crate::union_bitfield::MemberStorage::UnionBitfield
+                            | crate::union_bitfield::MemberStorage::Unread
+                    )
+                }) && qual(cursor).is_some_and(|t| !t.contains("union "));
+                let no_volatile_or_atomic = !seen_volatile_or_atomic
+                    && qual(cursor)
+                        .is_some_and(|t| !t.contains("volatile") && !t.contains("_Atomic"))
+                    && qual(node)
+                        .is_some_and(|t| !t.contains("volatile") && !t.contains("_Atomic"));
+                let fs_decision = crate::file_scope_record_scalar_store::decide(
+                    no_hop_member_path,
+                    fs_storage,
+                    fs_access,
+                    no_union,
+                    no_volatile_or_atomic,
+                    true,
+                );
+                crate::file_scope_record_scalar_store::record(
+                    self.decisions,
+                    root,
+                    fs_storage,
+                    fs_access,
+                    fs_decision,
+                );
+                if fs_decision != crate::file_scope_record_scalar_store::Decision::Admit {
+                    return None;
+                }
             }
             record_object = true;
         }

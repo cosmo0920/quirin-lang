@@ -224,21 +224,31 @@ fn a_by_value_record_parameter_is_automatic_storage() {
 }
 
 #[test]
-fn a_static_record_object_keeps_the_refusal() {
+fn a_static_record_object_admits_scalar_store_and_refuses_pointer_store() {
     if !clang_available() {
         return;
     }
-    let run = run("void subject(int n) { static struct S o; q_observe(&o); o.a = n + 1; }");
+    // Card K6-FILE-SCOPE-RECORD-SCALAR-STORE lifts rule 12j's storage boundary
+    // for custody-free scalar stores into non-union, non-volatile, non-atomic
+    // static record members under rule 11h (3)-(4).
+    assert_safe("void subject(int n) { static struct S o; q_observe(&o); o.a = n + 1; }");
+    // Pointer-member stores on static record objects keep the refusal.
+    let run = run("void subject(void) { static struct S o; q_observe(&o); o.name = 0; }");
     assert_ne!(run.status, AnalysisStatus::Safe, "{run:?}");
     assert!(run.refuses_access(), "{run:?}");
 }
 
 #[test]
-fn a_file_scope_record_object_keeps_the_refusal() {
+fn a_file_scope_record_object_admits_scalar_store_and_refuses_pointer_store() {
     if !clang_available() {
         return;
     }
-    let run = run("struct S g; void subject(int n) { q_observe(&g); g.a = n + 1; }");
+    // Card K6-FILE-SCOPE-RECORD-SCALAR-STORE lifts rule 12j's storage boundary
+    // for custody-free scalar stores into non-union, non-volatile, non-atomic
+    // file-scope record members under rule 11h (3)-(4).
+    assert_safe("struct S g; void subject(int n) { q_observe(&g); g.a = n + 1; }");
+    // Pointer-member stores on file-scope record objects keep the refusal.
+    let run = run("struct S g; void subject(void) { q_observe(&g); g.name = 0; }");
     assert_ne!(run.status, AnalysisStatus::Safe, "{run:?}");
     assert!(run.refuses_access(), "{run:?}");
 }

@@ -478,6 +478,12 @@ mod bound_untracked_store_address;
 // on a record object of the function's automatic storage; the hook is
 // `typed_access_path::Reader::path`.
 mod record_object_place;
+// Card K6-FILE-SCOPE-RECORD-SCALAR-STORE (rule 12j amended under rule 11h
+// (3)-(4)): custody-free scalar stores into non-union, non-volatile,
+// non-atomic members (or scalar array-member elements) of file-scope or
+// block-scope static record objects; the hook is
+// `typed_access_path::Reader::path`.
+mod file_scope_record_scalar_store;
 // Card CG14-AGGREGATE-VALUES-AND-INITIALIZERS (rule 11f): record copies,
 // braced initializers, compound literals and string initializers; the G hook
 // is `legacy_aggregate_value.rs`.
