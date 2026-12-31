@@ -84,7 +84,13 @@ impl Archive<'_> {
     }
 }
 
-/// Whether `data` starts with the `ar` magic.
+/// Whether `data` starts with the thin `ar` magic (`!<thin>\n`).
+#[must_use]
+pub fn is_thin_archive(data: &[u8]) -> bool {
+    data.starts_with(THIN_MAGIC)
+}
+
+/// Whether `data` starts with the `ar` magic (regular or thin).
 #[must_use]
 pub fn is_archive(data: &[u8]) -> bool {
     data.starts_with(MAGIC) || data.starts_with(THIN_MAGIC)

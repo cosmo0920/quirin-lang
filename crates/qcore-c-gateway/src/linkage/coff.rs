@@ -60,10 +60,28 @@ pub fn is_companion_import_machine(machine: u16, target: u16) -> bool {
     target == 0xaa64 && machine == 0xa641
 }
 
-/// Whether `data` is a short import record.
+/// Whether `data` is a short import record (`Sig1 = 0`, `Sig2 = 0xFFFF`, `Version = 0`).
 #[must_use]
 pub fn is_short_import(data: &[u8]) -> bool {
-    data.len() >= 20 && data[0] == 0 && data[1] == 0 && data[2] == 0xff && data[3] == 0xff
+    data.len() >= 20
+        && data[0] == 0
+        && data[1] == 0
+        && data[2] == 0xff
+        && data[3] == 0xff
+        && u16::from_le_bytes([data[4], data[5]]) == 0
+}
+
+/// Whether `data` is a COFF `/bigobj` (`ANON_OBJECT_HEADER_BIGOBJ`) or
+/// link-time-code-generation anonymous object (`Sig1 = 0`, `Sig2 = 0xFFFF`,
+/// `Version >= 1`).
+#[must_use]
+pub fn is_anonymous_object(data: &[u8]) -> bool {
+    data.len() >= 20
+        && data[0] == 0
+        && data[1] == 0
+        && data[2] == 0xff
+        && data[3] == 0xff
+        && u16::from_le_bytes([data[4], data[5]]) >= 1
 }
 
 /// Whether `data` plausibly begins a COFF object: a known machine and a sane
@@ -74,8 +92,7 @@ pub fn is_coff_object(data: &[u8]) -> bool {
         return false;
     }
     let machine = u16::from_le_bytes([data[0], data[1]]);
-    matches!(machine, 0x8664 | 0x14c | 0xaa64 | 0x1c4)
-        || (machine == 0 && data[2] == 0xff && data[3] == 0xff)
+    matches!(machine, 0x8664 | 0x14c | 0xaa64 | 0x1c4) || is_anonymous_object(data)
 }
 
 /// The machine of a COFF object or import record.

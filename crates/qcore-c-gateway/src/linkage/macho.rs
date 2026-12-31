@@ -25,6 +25,9 @@ use super::{Binding, Definition, SymbolRecord, SymbolTable};
 const MH_MAGIC: u32 = 0xfeed_face;
 const MH_MAGIC_64: u32 = 0xfeed_facf;
 const FAT_MAGIC: u32 = 0xcafe_babe;
+const FAT_CIGAM: u32 = 0xbeba_feca;
+const FAT_MAGIC_64: u32 = 0xcafe_babf;
+const FAT_CIGAM_64: u32 = 0xbfba_feca;
 
 const MH_OBJECT: u32 = 1;
 const MH_DYLIB: u32 = 6;
@@ -46,6 +49,17 @@ const EXPORT_WEAK_DEFINITION: u64 = 0x04;
 const EXPORT_REEXPORT: u64 = 0x08;
 const EXPORT_STUB_AND_RESOLVER: u64 = 0x10;
 
+/// Whether `data` starts with a universal (fat) Mach-O magic
+/// (`0xCAFEBABE`, `0xBEBAFECA`, `0xCAFEBABF`, or `0xBFBAFECA`).
+#[must_use]
+pub fn is_fat_macho(data: &[u8]) -> bool {
+    if data.len() < 4 {
+        return false;
+    }
+    let big = u32::from_be_bytes(data[..4].try_into().expect("four bytes"));
+    matches!(big, FAT_MAGIC | FAT_CIGAM | FAT_MAGIC_64 | FAT_CIGAM_64)
+}
+
 /// Whether `data` starts with a Mach-O (thin or fat) magic.
 #[must_use]
 pub fn is_macho(data: &[u8]) -> bool {
@@ -53,8 +67,7 @@ pub fn is_macho(data: &[u8]) -> bool {
         return false;
     }
     let little = u32::from_le_bytes(data[..4].try_into().expect("four bytes"));
-    let big = u32::from_be_bytes(data[..4].try_into().expect("four bytes"));
-    matches!(little, MH_MAGIC | MH_MAGIC_64) || big == FAT_MAGIC
+    matches!(little, MH_MAGIC | MH_MAGIC_64) || is_fat_macho(data)
 }
 
 struct Header {
@@ -65,7 +78,7 @@ struct Header {
 }
 
 fn header(bytes: &Bytes<'_>) -> Result<Header, ReadError> {
-    if bytes.u32(0, Endian::Big)? == FAT_MAGIC {
+    if is_fat_macho(bytes.data()) {
         return Err(ReadError::new(
             "Mach-O header",
             "a universal (fat) file holds several architectures; only a thin file is read",

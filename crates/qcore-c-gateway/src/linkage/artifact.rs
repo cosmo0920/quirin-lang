@@ -258,6 +258,21 @@ pub struct ReadArtifact {
     pub install_name: Option<(String, Option<String>)>,
 }
 
+/// Maximum nesting depth of GNU `ld` scripts followed by [`read_artifact`]
+/// (card `W48-QRLIB-READER-SHAPES`). Depth 1 is a top-level script; depth 4 is
+/// a script nested three levels inside it. Deeper scripts are refused.
+pub const MAX_LD_SCRIPT_DEPTH: usize = 4;
+
+const LLVM_BITCODE_MAGIC: &[u8] = b"BC\xc0\xde";
+const LLVM_BITCODE_WRAPPER_MAGIC: &[u8] = &[0xde, 0xc0, 0x17, 0x0b];
+
+/// Whether `data` starts with the raw LLVM bitcode magic (`BC\xc0\xde`) or
+/// the Darwin bitcode wrapper magic (`0x0B17C0DE`).
+#[must_use]
+pub fn is_llvm_bitcode(data: &[u8]) -> bool {
+    data.starts_with(LLVM_BITCODE_MAGIC) || data.starts_with(LLVM_BITCODE_WRAPPER_MAGIC)
+}
+
 /// Why an artifact is refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ArtifactRefusal {
@@ -273,8 +288,29 @@ pub enum ArtifactRefusal {
         found: String,
         target: String,
     },
-    /// A script mixes static and dynamic files, or names a script.
+    /// A script mixes static and dynamic files.
     MixedScript { reference: String, reason: String },
+    /// A universal (fat) Mach-O file or archive (`0xCAFEBABE`, `0xBEBAFECA`,
+    /// `0xCAFEBABF`, or `0xBFBAFECA`).
+    FatMachO { reference: String },
+    /// A COFF `/bigobj` or anonymous link-time-code-generation (LTCG) object
+    /// (`Sig1 = 0x0000`, `Sig2 = 0xFFFF`, `Version >= 1`).
+    CoffBigObjOrLtcg { reference: String },
+    /// A thin `ar` archive (`!<thin>\n`), which references external member files.
+    ThinArchive { reference: String },
+    /// An LLVM bitcode archive member (`BC\xc0\xde` or wrapper `0x0B17C0DE`).
+    LlvmBitcodeMember { reference: String },
+    /// Nested `ld` scripts exceeded [`MAX_LD_SCRIPT_DEPTH`].
+    LdScriptDepthExceeded {
+        reference: String,
+        depth: usize,
+        max_depth: usize,
+    },
+    /// An `ld` script transitively includes itself.
+    LdScriptCycle {
+        reference: String,
+        cycle: Vec<String>,
+    },
 }
 
 impl fmt::Display for ArtifactRefusal {
@@ -297,6 +333,35 @@ impl fmt::Display for ArtifactRefusal {
                 "`{reference}` holds {found}, not code for the recorded target `{target}`"
             ),
             Self::MixedScript { reference, reason } => write!(f, "`{reference}`: {reason}"),
+            Self::FatMachO { reference } => write!(
+                f,
+                "`{reference}` is a universal (fat) Mach-O file or archive; only thin Mach-O artifacts are read"
+            ),
+            Self::CoffBigObjOrLtcg { reference } => write!(
+                f,
+                "`{reference}` is a COFF `/bigobj` or anonymous link-time-code-generation (LTCG) object, whose symbol table is not read"
+            ),
+            Self::ThinArchive { reference } => write!(
+                f,
+                "`{reference}` is a thin archive (`!<thin>`); only self-contained archives are read"
+            ),
+            Self::LlvmBitcodeMember { reference } => write!(
+                f,
+                "`{reference}` is an LLVM bitcode archive member (`BC\\xc0\\xde`), whose symbol table is not read"
+            ),
+            Self::LdScriptDepthExceeded {
+                reference,
+                depth,
+                max_depth,
+            } => write!(
+                f,
+                "`{reference}` exceeds the maximum `ld` script nesting depth ({depth} > {max_depth})"
+            ),
+            Self::LdScriptCycle { reference, cycle } => write!(
+                f,
+                "`{reference}` forms a cyclic `ld` script inclusion ({})",
+                cycle.join(" -> ")
+            ),
         }
     }
 }
@@ -310,7 +375,8 @@ fn digest(bytes: &[u8]) -> String {
     format!("sha256:{}", qcore_schemas::digest::sha256_hex(bytes))
 }
 
-/// Read the artifact the link names, following an `ld` script.
+/// Read the artifact the link names, following nested `ld` scripts up to
+/// [`MAX_LD_SCRIPT_DEPTH`] with cycle detection.
 ///
 /// # Errors
 ///
@@ -325,52 +391,25 @@ pub fn read_artifact(
         reason,
     })?;
     if ld_script::is_ld_script(&data) {
-        let inputs = ld_script::read(&data).map_err(|error| ArtifactRefusal::Malformed {
-            reference: reference.to_owned(),
-            error,
-        })?;
-        let mut files = vec![PinnedFile {
-            reference: reference.to_owned(),
-            digest: digest(&data),
-            kind: FileKind::LdScript,
-            as_needed: false,
-            soname: None,
-        }];
+        let mut files = Vec::new();
         let mut table = SymbolTable::default();
         let mut static_members = Vec::new();
         let mut dynamic = None;
-        for input in inputs {
-            let bytes = loader(&input.path).map_err(|reason| ArtifactRefusal::Unreadable {
-                reference: input.path.clone(),
-                reason,
-            })?;
-            if ld_script::is_ld_script(&bytes) {
-                return Err(ArtifactRefusal::MixedScript {
-                    reference: reference.to_owned(),
-                    reason: format!(
-                        "it names another script, `{}`; a library script is followed one level",
-                        input.path
-                    ),
-                });
-            }
-            let file = read_file(&input.path, &bytes, target)?;
-            let is_dynamic = file.kind.is_dynamic();
-            if *dynamic.get_or_insert(is_dynamic) != is_dynamic {
-                return Err(ArtifactRefusal::MixedScript {
-                    reference: reference.to_owned(),
-                    reason: "it names both static archives and shared objects; one linkage kind per manifest".into(),
-                });
-            }
-            files.push(PinnedFile {
-                reference: input.path.clone(),
-                digest: digest(&bytes),
-                kind: file.kind,
-                as_needed: input.as_needed,
-                soname: file.soname,
-            });
-            table.extend(file.table);
-            static_members.extend(file.static_members);
-        }
+        let mut active_scripts = Vec::new();
+        read_script(
+            reference,
+            reference,
+            &data,
+            loader,
+            target,
+            1,
+            false,
+            &mut active_scripts,
+            &mut files,
+            &mut table,
+            &mut static_members,
+            &mut dynamic,
+        )?;
         return Ok(ReadArtifact {
             format: target.format,
             dynamic: dynamic.unwrap_or(false),
@@ -395,6 +434,93 @@ pub fn read_artifact(
         static_members: file.static_members,
         install_name: file.install_name,
     })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn read_script(
+    root_reference: &str,
+    reference: &str,
+    data: &[u8],
+    loader: &Loader<'_>,
+    target: &TargetFacts,
+    depth: usize,
+    parent_as_needed: bool,
+    active_scripts: &mut Vec<String>,
+    files: &mut Vec<PinnedFile>,
+    table: &mut SymbolTable,
+    static_members: &mut Vec<StaticMember>,
+    dynamic: &mut Option<bool>,
+) -> Result<(), ArtifactRefusal> {
+    if active_scripts.iter().any(|seen| seen == reference) {
+        let mut cycle = active_scripts.clone();
+        cycle.push(reference.to_owned());
+        return Err(ArtifactRefusal::LdScriptCycle {
+            reference: reference.to_owned(),
+            cycle,
+        });
+    }
+    if depth > MAX_LD_SCRIPT_DEPTH {
+        return Err(ArtifactRefusal::LdScriptDepthExceeded {
+            reference: reference.to_owned(),
+            depth,
+            max_depth: MAX_LD_SCRIPT_DEPTH,
+        });
+    }
+    let inputs = ld_script::read(data).map_err(|error| ArtifactRefusal::Malformed {
+        reference: reference.to_owned(),
+        error,
+    })?;
+    active_scripts.push(reference.to_owned());
+    files.push(PinnedFile {
+        reference: reference.to_owned(),
+        digest: digest(data),
+        kind: FileKind::LdScript,
+        as_needed: parent_as_needed,
+        soname: None,
+    });
+    for input in inputs {
+        let effective_as_needed = parent_as_needed || input.as_needed;
+        let bytes = loader(&input.path).map_err(|reason| ArtifactRefusal::Unreadable {
+            reference: input.path.clone(),
+            reason,
+        })?;
+        if ld_script::is_ld_script(&bytes) {
+            read_script(
+                root_reference,
+                &input.path,
+                &bytes,
+                loader,
+                target,
+                depth + 1,
+                effective_as_needed,
+                active_scripts,
+                files,
+                table,
+                static_members,
+                dynamic,
+            )?;
+            continue;
+        }
+        let file = read_file(&input.path, &bytes, target)?;
+        let is_dynamic = file.kind.is_dynamic();
+        if *dynamic.get_or_insert(is_dynamic) != is_dynamic {
+            return Err(ArtifactRefusal::MixedScript {
+                reference: root_reference.to_owned(),
+                reason: "it names both static archives and shared objects; one linkage kind per manifest".into(),
+            });
+        }
+        files.push(PinnedFile {
+            reference: input.path.clone(),
+            digest: digest(&bytes),
+            kind: file.kind,
+            as_needed: effective_as_needed,
+            soname: file.soname,
+        });
+        table.extend(file.table);
+        static_members.extend(file.static_members);
+    }
+    active_scripts.pop();
+    Ok(())
 }
 
 struct ReadFile {
@@ -425,6 +551,11 @@ fn read_file(
     data: &[u8],
     target: &TargetFacts,
 ) -> Result<ReadFile, ArtifactRefusal> {
+    if archive::is_thin_archive(data) {
+        return Err(ArtifactRefusal::ThinArchive {
+            reference: reference.to_owned(),
+        });
+    }
     if archive::is_archive(data) {
         return read_archive(reference, data, target);
     }
@@ -469,6 +600,11 @@ fn read_file(
         if target.format != Format::MachO {
             return Err(wrong(reference, "a Mach-O file", target));
         }
+        if macho::is_fat_macho(data) {
+            return Err(ArtifactRefusal::FatMachO {
+                reference: reference.to_owned(),
+            });
+        }
         let dylib = macho::dylib(data, reference).map_err(malformed(reference))?;
         return Ok(ReadFile {
             kind: FileKind::Dylib,
@@ -476,6 +612,14 @@ fn read_file(
             table: dylib.table,
             static_members: Vec::new(),
             soname: None,
+        });
+    }
+    if coff::is_anonymous_object(data) {
+        if target.format != Format::Coff {
+            return Err(wrong(reference, "a COFF anonymous object", target));
+        }
+        return Err(ArtifactRefusal::CoffBigObjOrLtcg {
+            reference: reference.to_owned(),
         });
     }
     Err(ArtifactRefusal::Unrecognised {
@@ -509,8 +653,16 @@ fn read_archive(
             if target.format != Format::MachO {
                 return Err(wrong(&origin, "a Mach-O object", target));
             }
+            if macho::is_fat_macho(member.data) {
+                return Err(ArtifactRefusal::FatMachO { reference: origin });
+            }
             objects = true;
             macho::object_symbols(member.data, &origin).map_err(malformed(&origin))?
+        } else if coff::is_anonymous_object(member.data) {
+            if target.format != Format::Coff {
+                return Err(wrong(&origin, "a COFF anonymous object", target));
+            }
+            return Err(ArtifactRefusal::CoffBigObjOrLtcg { reference: origin });
         } else if coff::is_short_import(member.data) {
             if target.format != Format::Coff {
                 return Err(wrong(&origin, "a COFF import record", target));
@@ -554,6 +706,8 @@ fn read_archive(
             // symbol definitions. Keep every other unrecognised member
             // fail-closed; LLVM's archive reader recognizes the same names.
             continue;
+        } else if is_llvm_bitcode(member.data) {
+            return Err(ArtifactRefusal::LlvmBitcodeMember { reference: origin });
         } else {
             return Err(ArtifactRefusal::Malformed {
                 reference: origin,
