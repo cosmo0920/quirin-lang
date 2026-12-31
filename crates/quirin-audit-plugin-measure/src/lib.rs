@@ -101,7 +101,8 @@ pub const USAGE: &str = "usage: quirin-audit --output OUT measure (--profile NAM
 publish --from OUT/sides/NAME [--routes R,...]\n       quirin-audit --output OUT measure chain \
 (--step RECORD[#BEFORE->AFTER[~]] | --runs BEFORE_DIR AFTER_DIR)... [--declared N=FILE]... \
 [--attribute N=RECORD[#BEFORE->AFTER[~]]]...\n       quirin-audit --output OUT measure compose \
---load-path FILE... [--bundle CRATE]... [--report REPORT.json] [--libc-names FILE]\nSPEC: \
+--load-path FILE... [--bundle CRATE]... [--report REPORT.json] [--libc-names FILE] \
+[--current-digests FILE]...\nSPEC: \
 rev:<rev> | <directory> | <binary> | baseline:<sha> | run:<side directory>";
 
 /// The default fixed mount root of snapshot sides and the mirror.

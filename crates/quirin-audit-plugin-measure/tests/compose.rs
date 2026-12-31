@@ -384,3 +384,255 @@ fn a_composition_needs_a_libc_name_list_and_two_bundles() {
         .is_err()
     );
 }
+
+#[test]
+fn matching_current_digests_compose_cleanly() {
+    let root = scratch("compose-current-digests-matching");
+    let crates = vec![
+        libc(&root),
+        krate(
+            &root,
+            "quirin-provider-a",
+            &[entry("f", "m/m.qv", &sha('1'))],
+            &[],
+            &[],
+        ),
+    ];
+    let path = load_path(&root, crates);
+    let current = root.join("current-digests.json");
+    std::fs::write(
+        &current,
+        serde_json::to_string(&json!({
+            "declarations": [
+                {"bundle": "quirin-provider-libc", "function": "malloc", "module": "m/m.qv", "contract_sha256": sha('a')},
+                {"bundle": "quirin-provider-libc", "function": "free", "module": "m/m.qv", "contract_sha256": sha('b')},
+                {"bundle": "quirin-provider-a", "function": "f", "module": "m/m.qv", "contract_sha256": sha('1')}
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let (completed, record) = run(
+        &root,
+        &[
+            "--load-path".into(),
+            path.display().to_string(),
+            "--current-digests".into(),
+            current.display().to_string(),
+        ],
+    );
+    assert!(completed, "{record:#}");
+    assert_eq!(record["declarations"]["refused"], 0);
+    assert_eq!(record["current_digests"]["matched"], 3);
+    assert_eq!(record["current_digests"]["stale_count"], 0);
+    assert_eq!(record["current_digests"]["unpinned_count"], 0);
+    assert!(
+        record["current_digests"]["stale_lock_entries"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        record["current_digests"]["unpinned_declarations"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn stale_lock_entry_and_unpinned_current_declaration_are_named_and_held_fail_closed() {
+    let root = scratch("compose-current-digests-stale-unpinned");
+    let declared = vec![dependency(
+        ("quirin-provider-b", "consumer"),
+        ("quirin-provider-a", "a", "stale_fn"),
+        json!({"sha256": sha('1')}),
+    )];
+    let crates = vec![
+        libc(&root),
+        krate(
+            &root,
+            "quirin-provider-a",
+            &[
+                entry("ok_fn", "m/m.qv", &sha('1')),
+                entry("stale_fn", "m/m.qv", &sha('2')),
+            ],
+            &[],
+            &[],
+        ),
+        krate(
+            &root,
+            "quirin-provider-b",
+            &[entry("consumer", "m/m.qv", &sha('3'))],
+            &["quirin-provider-a"],
+            &declared,
+        ),
+    ];
+    let path = load_path(&root, crates);
+    let current = root.join("current-digests.json");
+    std::fs::write(
+        &current,
+        serde_json::to_string(&json!({
+            "declarations": [
+                {"bundle": "quirin-provider-a", "function": "ok_fn", "module": "m/m.qv", "contract_sha256": sha('1')},
+                // Stale: lock has sha('2'), current normalised text has sha('9').
+                {"bundle": "quirin-provider-a", "function": "stale_fn", "module": "m/m.qv", "contract_sha256": sha('9')},
+                // Unpinned: absent from contracts.lock.
+                {"bundle": "quirin-provider-a", "function": "unpinned_fn", "module": "m/new.qv", "contract_sha256": sha('8')}
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let report = root.join("report.json");
+    std::fs::write(
+        &report,
+        serde_json::to_string(&json!({"units": [{"library": "fb", "file": "a.c", "functions": [
+            {"function": "uses_stale", "status": "Safe", "host_status": "Safe",
+             "contract_dependencies": {"declarations": ["stale_fn"]}},
+            {"function": "uses_unpinned", "status": "Safe", "host_status": "Safe",
+             "contract_dependencies": {"declarations": ["unpinned_fn"]}}
+        ]}]}))
+        .unwrap(),
+    )
+    .unwrap();
+    let (completed, record) = run(
+        &root,
+        &[
+            "--load-path".into(),
+            path.display().to_string(),
+            "--current-digests".into(),
+            current.display().to_string(),
+            "--report".into(),
+            report.display().to_string(),
+        ],
+    );
+    assert!(completed, "{record:#}");
+    assert_eq!(record["current_digests"]["matched"], 1);
+    assert_eq!(record["current_digests"]["stale_count"], 1);
+    assert_eq!(record["current_digests"]["unpinned_count"], 1);
+    let stale = &record["current_digests"]["stale_lock_entries"][0];
+    assert_eq!(stale["bundle"], "quirin-provider-a");
+    assert_eq!(stale["function"], "stale_fn");
+    assert_eq!(stale["locked_sha256"], sha('2'));
+    assert_eq!(stale["current_sha256"], sha('9'));
+    assert_eq!(stale["verdict"], "Unknown");
+    assert_eq!(stale["formula"], "cx_refuse_stale_lock_digest");
+
+    let unpinned = &record["current_digests"]["unpinned_declarations"][0];
+    assert_eq!(unpinned["bundle"], "quirin-provider-a");
+    assert_eq!(unpinned["function"], "unpinned_fn");
+    assert_eq!(unpinned["current_sha256"], sha('8'));
+    assert_eq!(unpinned["verdict"], "Unknown");
+    assert_eq!(unpinned["formula"], "cx_refuse_unpinned_current_declaration");
+
+    // Neither stale_fn nor unpinned_fn is in_force; both have Unknown standing.
+    let shared = &record["declarations"]["shared_or_refused"];
+    assert!(shared["stale_fn"]["in_force"].is_null());
+    assert_eq!(shared["stale_fn"]["standing"], "Unknown");
+    assert!(shared["unpinned_fn"]["in_force"].is_null());
+    assert_eq!(shared["unpinned_fn"]["standing"], "Unknown");
+
+    // Dependent `consumer` on `stale_fn` is held Unknown in the dependency graph.
+    let held = record["dependency_graph"]["held"].as_array().unwrap();
+    assert!(
+        held.iter()
+            .any(|h| h["function"] == "consumer" && h["verdict"] == "Unknown"),
+        "{held:#}"
+    );
+
+    // Report rows resting on stale_fn or unpinned_fn are raised from Safe to Unknown.
+    let rows = record["rows"].as_array().unwrap();
+    for caller in ["uses_stale", "uses_unpinned"] {
+        let row = rows.iter().find(|r| r["function"] == caller).unwrap();
+        assert_eq!(row["composed"], "Unknown", "{row:#}");
+    }
+    assert_eq!(record["raised"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn report_contract_revision_inventory_is_checked_automatically() {
+    let root = scratch("compose-report-contract-revision");
+    let crates = vec![
+        libc(&root),
+        krate(
+            &root,
+            "quirin-provider-a",
+            &[entry("f", "m/m.qv", &sha('1'))],
+            &[],
+            &[],
+        ),
+    ];
+    let path = load_path(&root, crates);
+    let report = root.join("report.json");
+    std::fs::write(
+        &report,
+        serde_json::to_string(&json!({
+            "assumptions": {
+                "contract_revision": {
+                    "contracts": {
+                        "f": {
+                            "mode": "pinned",
+                            "status": "not-in-force",
+                            "module": "quirin-provider-a:m/m.qv",
+                            "contract_sha256": sha('9')
+                        }
+                    }
+                }
+            },
+            "units": []
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let (completed, record) = run(
+        &root,
+        &[
+            "--load-path".into(),
+            path.display().to_string(),
+            "--report".into(),
+            report.display().to_string(),
+        ],
+    );
+    assert!(completed, "{record:#}");
+    assert_eq!(record["current_digests"]["stale_count"], 1);
+    assert_eq!(
+        record["current_digests"]["stale_lock_entries"][0]["function"],
+        "f"
+    );
+    assert_eq!(
+        record["declarations"]["shared_or_refused"]["f"]["standing"],
+        "Unknown"
+    );
+}
+
+#[test]
+fn malformed_current_digests_inventory_is_refused_fail_closed() {
+    let root = scratch("compose-current-digests-malformed");
+    let crates = vec![
+        libc(&root),
+        krate(
+            &root,
+            "quirin-provider-a",
+            &[entry("f", "m/m.qv", &sha('1'))],
+            &[],
+            &[],
+        ),
+    ];
+    let path = load_path(&root, crates);
+    let bad = root.join("malformed.json");
+    std::fs::write(&bad, r#"{"unexpected_key": [1, 2, 3]}"#).unwrap();
+    let (completed, _) = run(
+        &root,
+        &[
+            "--load-path".into(),
+            path.display().to_string(),
+            "--current-digests".into(),
+            bad.display().to_string(),
+        ],
+    );
+    assert!(
+        !completed,
+        "malformed current-digests inventory must be refused fail-closed"
+    );
+}

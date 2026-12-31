@@ -18,7 +18,8 @@
 //!
 //! ```text
 //! quirin-audit --output OUT measure compose --load-path FILE [--load-path FILE]... \
-//!     [--bundle CRATE]... [--report REPORT.json] [--libc-names FILE]
+//!     [--bundle CRATE]... [--report REPORT.json] [--libc-names FILE] \
+//!     [--current-digests FILE]...
 //! ```
 //!
 //! A **bundle** is one contract crate on a load path (a `quirin-provider-*`
@@ -75,7 +76,8 @@ pub const COMPOSITION_FILE: &str = "composition.json";
 
 /// Usage text.
 pub const USAGE: &str = "usage: quirin-audit --output OUT measure compose --load-path FILE \
-[--load-path FILE]... [--bundle CRATE]... [--report REPORT.json] [--libc-names FILE]\n\
+[--load-path FILE]... [--bundle CRATE]... [--report REPORT.json] [--libc-names FILE] \
+[--current-digests FILE]...\n\
 two or more bundles";
 
 /// The parsed flags.
@@ -85,6 +87,7 @@ pub struct ComposeOptions {
     pub bundles: Vec<String>,
     pub report: Option<String>,
     pub libc_names: Option<String>,
+    pub current_digests: Vec<String>,
 }
 
 /// Parse the arguments after `measure compose`.
@@ -109,6 +112,7 @@ pub fn parse(arguments: &[String]) -> Result<ComposeOptions, String> {
                 }
                 options.bundles.push(value);
             }
+            "--current-digests" => options.current_digests.push(value),
             "--report" if options.report.is_none() => options.report = Some(value),
             "--libc-names" if options.libc_names.is_none() => options.libc_names = Some(value),
             "--report" | "--libc-names" => return Err(format!("{flag} is given twice")),
@@ -123,6 +127,412 @@ pub fn parse(arguments: &[String]) -> Result<ComposeOptions, String> {
         return Err(format!("a composition joins two or more bundles\n{USAGE}"));
     }
     Ok(options)
+}
+
+/// Formula id for a stale `contracts.lock` entry whose reviewed digest differs
+/// from the current normalised declaration digest (card
+/// `CONNECT-COMPOSE-CURRENT-DIGESTS`).
+pub const FORMULA_STALE_LOCK: &str = "cx_refuse_stale_lock_digest";
+
+/// Formula id for a current declaration present in the host's current-digest
+/// inventory but absent from `contracts.lock` (card
+/// `CONNECT-COMPOSE-CURRENT-DIGESTS`).
+pub const FORMULA_UNPINNED_CURRENT: &str = "cx_refuse_unpinned_current_declaration";
+
+/// One declaration's current normalised digest as written by the host.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CurrentDeclaration {
+    pub bundle: String,
+    pub function: String,
+    pub module: Option<String>,
+    pub contract_sha256: String,
+}
+
+/// A parsed current-digest inventory mapping `(bundle, function)` to its
+/// current normalised declaration digest.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CurrentDigests {
+    pub sources: Vec<Value>,
+    pub entries: BTreeMap<(String, String), CurrentDeclaration>,
+}
+
+impl CurrentDigests {
+    /// Insert one current declaration, failing closed if the same
+    /// `(bundle, function)` is given twice with differing digests.
+    ///
+    /// # Errors
+    ///
+    /// Conflicting digests for the same `(bundle, function)`.
+    pub fn insert(&mut self, declaration: CurrentDeclaration, source: &str) -> Result<(), String> {
+        let key = (declaration.bundle.clone(), declaration.function.clone());
+        if let Some(existing) = self.entries.get(&key) {
+            if existing.contract_sha256 != declaration.contract_sha256 {
+                return Err(format!(
+                    "{source}: conflicting current digests for {}:{} ({} vs {})",
+                    declaration.bundle,
+                    declaration.function,
+                    existing.contract_sha256,
+                    declaration.contract_sha256
+                ));
+            }
+            return Ok(());
+        }
+        self.entries.insert(key, declaration);
+        Ok(())
+    }
+}
+
+/// A `contracts.lock` entry whose reviewed digest does not match the current
+/// normalised digest.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StaleLockEntry {
+    pub bundle: String,
+    pub function: String,
+    pub module: String,
+    pub locked_sha256: String,
+    pub current_sha256: String,
+}
+
+/// A declaration present in the current-digest inventory but absent from
+/// `contracts.lock`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnpinnedCurrentEntry {
+    pub bundle: String,
+    pub function: String,
+    pub module: String,
+    pub current_sha256: String,
+}
+
+/// Result of reconciling bundles' `contracts.lock` entries against a
+/// current-digest inventory.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CurrentDigestCheck {
+    pub matched: usize,
+    pub unchecked: usize,
+    pub stale_lock_entries: Vec<StaleLockEntry>,
+    pub unpinned_declarations: Vec<UnpinnedCurrentEntry>,
+}
+
+fn validate_sha256(digest: &str, context: &str) -> Result<String, String> {
+    if digest.len() == 64 && digest.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(digest.to_ascii_lowercase())
+    } else {
+        Err(format!(
+            "{context}: invalid contract_sha256 `{digest}` (expected 64 hex characters)"
+        ))
+    }
+}
+
+fn parse_optional_module(entry: &Value, context: &str) -> Result<Option<String>, String> {
+    match entry.get("module") {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(module)) if !module.is_empty() => Ok(Some(module.clone())),
+        Some(_) => Err(format!("{context}: `module` must be a non-empty string")),
+    }
+}
+
+fn parse_contracts_inventory(
+    source: &str,
+    contracts: &Value,
+) -> Result<Vec<CurrentDeclaration>, String> {
+    let map = contracts
+        .as_object()
+        .ok_or_else(|| format!("{source}: `contracts` must be a JSON object"))?;
+    let mut out = Vec::with_capacity(map.len());
+    for (label, entry) in map {
+        let context = format!("{source}: contracts[{label}]");
+        if !entry.is_object() {
+            return Err(format!("{context}: expected a JSON object"));
+        }
+        let module = entry["module"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("{context}: missing `module` string"))?;
+        let Some((bundle, rel)) = module.split_once(':') else {
+            return Err(format!(
+                "{context}: `module` `{module}` must be `<bundle>:<path>`"
+            ));
+        };
+        if bundle.is_empty() || rel.is_empty() {
+            return Err(format!(
+                "{context}: `module` `{module}` must have non-empty bundle and path"
+            ));
+        }
+        let function = label
+            .split_once(" [")
+            .map_or(label.as_str(), |(name, _)| name);
+        if function.is_empty() {
+            return Err(format!("{context}: empty function name"));
+        }
+        let raw_digest = entry["contract_sha256"]
+            .as_str()
+            .ok_or_else(|| format!("{context}: missing `contract_sha256` string"))?;
+        let contract_sha256 = validate_sha256(raw_digest, &context)?;
+        out.push(CurrentDeclaration {
+            bundle: bundle.to_owned(),
+            function: function.to_owned(),
+            module: Some(module.to_owned()),
+            contract_sha256,
+        });
+    }
+    Ok(out)
+}
+
+fn parse_declarations_array(
+    source: &str,
+    declarations: &Value,
+) -> Result<Vec<CurrentDeclaration>, String> {
+    let items = declarations
+        .as_array()
+        .ok_or_else(|| format!("{source}: `declarations` must be a JSON array"))?;
+    let mut out = Vec::with_capacity(items.len());
+    for (index, item) in items.iter().enumerate() {
+        let context = format!("{source}: declarations[{index}]");
+        if !item.is_object() {
+            return Err(format!("{context}: expected a JSON object"));
+        }
+        let bundle = item["bundle"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("{context}: missing non-empty `bundle` string"))?;
+        let function = item["function"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("{context}: missing non-empty `function` string"))?;
+        let raw_digest = item["contract_sha256"]
+            .as_str()
+            .ok_or_else(|| format!("{context}: missing `contract_sha256` string"))?;
+        let contract_sha256 = validate_sha256(raw_digest, &context)?;
+        let module = parse_optional_module(item, &context)?;
+        out.push(CurrentDeclaration {
+            bundle: bundle.to_owned(),
+            function: function.to_owned(),
+            module,
+            contract_sha256,
+        });
+    }
+    Ok(out)
+}
+
+fn parse_bundles_map(source: &str, bundles: &Value) -> Result<Vec<CurrentDeclaration>, String> {
+    let map = bundles
+        .as_object()
+        .ok_or_else(|| format!("{source}: `bundles` must be a JSON object"))?;
+    let mut out = Vec::new();
+    for (bundle_name, bundle_entries) in map {
+        if bundle_name.is_empty() {
+            return Err(format!("{source}: empty bundle name in `bundles`"));
+        }
+        match bundle_entries {
+            Value::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    let context = format!("{source}: bundles[{bundle_name}][{index}]");
+                    if !item.is_object() {
+                        return Err(format!("{context}: expected a JSON object"));
+                    }
+                    let function = item["function"]
+                        .as_str()
+                        .filter(|s| !s.is_empty())
+                        .ok_or_else(|| format!("{context}: missing non-empty `function` string"))?;
+                    let raw_digest = item["contract_sha256"]
+                        .as_str()
+                        .ok_or_else(|| format!("{context}: missing `contract_sha256` string"))?;
+                    let contract_sha256 = validate_sha256(raw_digest, &context)?;
+                    let module = parse_optional_module(item, &context)?;
+                    out.push(CurrentDeclaration {
+                        bundle: bundle_name.clone(),
+                        function: function.to_owned(),
+                        module,
+                        contract_sha256,
+                    });
+                }
+            }
+            Value::Object(fn_map) => {
+                for (function, entry) in fn_map {
+                    let context = format!("{source}: bundles[{bundle_name}][{function}]");
+                    if function.is_empty() {
+                        return Err(format!("{context}: empty function name"));
+                    }
+                    let (raw_digest, module) = match entry {
+                        Value::String(digest) => (digest.as_str(), None),
+                        Value::Object(_) => {
+                            let digest = entry["contract_sha256"].as_str().ok_or_else(|| {
+                                format!("{context}: missing `contract_sha256` string")
+                            })?;
+                            (digest, parse_optional_module(entry, &context)?)
+                        }
+                        _ => {
+                            return Err(format!("{context}: expected digest string or object"));
+                        }
+                    };
+                    let contract_sha256 = validate_sha256(raw_digest, &context)?;
+                    out.push(CurrentDeclaration {
+                        bundle: bundle_name.clone(),
+                        function: function.clone(),
+                        module,
+                        contract_sha256,
+                    });
+                }
+            }
+            _ => {
+                return Err(format!(
+                    "{source}: bundles[{bundle_name}] must be a JSON array or object"
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Parse one current-digest inventory JSON document.
+///
+/// Accepts:
+/// * `{"declarations": [{"bundle", "function", "contract_sha256", "module"?}, ...]}`
+/// * `{"bundles": {"<bundle>": [{"function", "contract_sha256", "module"?}, ...] | {"<fn>": "<sha256>" | {"contract_sha256", "module"?}}}}`
+/// * `{"contracts": {"<fn>": {"module": "<bundle>:<path>", "contract_sha256": "<sha256>"}}}` (direct `contract_revision` section)
+/// * `{"assumptions": {"contract_revision": {"contracts": ...}}}` (host report)
+///
+/// Fails closed on any malformed structure or invalid SHA-256 digest.
+///
+/// # Errors
+///
+/// A malformed inventory document or invalid SHA-256 digest.
+pub fn parse_current_digests_value(
+    source: &str,
+    value: &Value,
+) -> Result<Vec<CurrentDeclaration>, String> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("{source}: current-digests inventory must be a JSON object"))?;
+    if let Some(declarations) = object.get("declarations") {
+        return parse_declarations_array(source, declarations);
+    }
+    if let Some(bundles) = object.get("bundles") {
+        return parse_bundles_map(source, bundles);
+    }
+    if let Some(contracts) = object.get("contracts") {
+        return parse_contracts_inventory(source, contracts);
+    }
+    if let Some(contracts) = value.pointer("/assumptions/contract_revision/contracts") {
+        return parse_contracts_inventory(source, contracts);
+    }
+    Err(format!(
+        "{source}: malformed current-digests inventory (expected `declarations`, `bundles`, \
+         `contracts`, or `assumptions.contract_revision.contracts`)"
+    ))
+}
+
+/// Read current-digest inventories from `--current-digests` files and/or a
+/// report's `assumptions.contract_revision.contracts` section.
+///
+/// Returns `Ok(None)` when no `--current-digests` files were supplied and the
+/// report carries no `assumptions.contract_revision.contracts` inventory.
+///
+/// # Errors
+///
+/// An unreadable file, malformed inventory, invalid digest, or conflicting
+/// entries for the same `(bundle, function)`.
+pub fn read_current_digests(
+    paths: &[PathBuf],
+    report: Option<(&Path, &Value)>,
+) -> Result<Option<CurrentDigests>, String> {
+    let report_has_contracts = report
+        .and_then(|(_, value)| value.pointer("/assumptions/contract_revision/contracts"))
+        .is_some_and(|v| !v.is_null());
+    if paths.is_empty() && !report_has_contracts {
+        return Ok(None);
+    }
+    let mut digests = CurrentDigests::default();
+    for path in paths {
+        let value = read_json(path)?;
+        let source = path.display().to_string();
+        let entries = parse_current_digests_value(&source, &value)?;
+        for entry in entries {
+            digests.insert(entry, &source)?;
+        }
+        digests.sources.push(json!({
+            "kind": "current-digests-file",
+            "path": source,
+            "sha256": sha_file(path)?,
+        }));
+    }
+    if let Some((report_path, report_value)) = report
+        && let Some(contracts) = report_value.pointer("/assumptions/contract_revision/contracts")
+        && !contracts.is_null()
+    {
+        let source = format!(
+            "{}#assumptions.contract_revision.contracts",
+            report_path.display()
+        );
+        let entries = parse_contracts_inventory(&source, contracts)?;
+        for entry in entries {
+            digests.insert(entry, &source)?;
+        }
+        digests.sources.push(json!({
+            "kind": "report-contract-revision",
+            "path": report_path.display().to_string(),
+            "sha256": sha_file(report_path).ok(),
+        }));
+    }
+    Ok(Some(digests))
+}
+
+/// Reconcile the bundles' `contracts.lock` entries against a current-digest
+/// inventory, returning only admitted (non-stale) declarations and the
+/// explicit stale/unpinned hold check.
+#[must_use]
+pub fn reconcile_current_digests(
+    bundles: &[Bundle],
+    current: &CurrentDigests,
+) -> (Vec<BundleDeclaration>, CurrentDigestCheck) {
+    let bundle_names: BTreeSet<&str> = bundles.iter().map(|b| b.name.as_str()).collect();
+    let mut locked_keys: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut admitted = Vec::new();
+    let mut check = CurrentDigestCheck::default();
+    for bundle in bundles {
+        for declaration in &bundle.declarations {
+            let key = (bundle.name.clone(), declaration.function.clone());
+            locked_keys.insert(key.clone());
+            match current.entries.get(&key) {
+                Some(cur) if cur.contract_sha256 == declaration.contract_sha256 => {
+                    check.matched += 1;
+                    admitted.push(declaration.clone());
+                }
+                Some(cur) => {
+                    check.stale_lock_entries.push(StaleLockEntry {
+                        bundle: bundle.name.clone(),
+                        function: declaration.function.clone(),
+                        module: declaration.module.clone(),
+                        locked_sha256: declaration.contract_sha256.clone(),
+                        current_sha256: cur.contract_sha256.clone(),
+                    });
+                }
+                None => {
+                    check.unchecked += 1;
+                    admitted.push(declaration.clone());
+                }
+            }
+        }
+    }
+    for ((bundle_name, function), cur) in &current.entries {
+        if !bundle_names.contains(bundle_name.as_str()) {
+            continue;
+        }
+        if !locked_keys.contains(&(bundle_name.clone(), function.clone())) {
+            let module = match &cur.module {
+                Some(module) if module.starts_with(&format!("{bundle_name}:")) => module.clone(),
+                Some(module) => format!("{bundle_name}:{module}"),
+                None => format!("{bundle_name}:<unpinned>"),
+            };
+            check.unpinned_declarations.push(UnpinnedCurrentEntry {
+                bundle: bundle_name.clone(),
+                function: function.clone(),
+                module,
+                current_sha256: cur.contract_sha256.clone(),
+            });
+        }
+    }
+    (admitted, check)
 }
 
 /// One bundle as read.
@@ -328,11 +738,29 @@ fn libc_names(bundles: &[Bundle], file: Option<&Path>) -> Result<Option<BTreeSet
 ///
 /// No libc name list while a bundle other than the libc crate is composed
 /// (ownership could not be checked), or a malformed report.
-#[allow(clippy::too_many_lines)]
 pub fn compose(
     bundles: &[Bundle],
     libc_file: Option<&Path>,
     report: Option<(&Path, &Value)>,
+) -> Result<Value, String> {
+    compose_with_current_digests(bundles, libc_file, report, None)
+}
+
+/// The composition of `bundles`, optionally checked against a host-written
+/// current-digest inventory (`--current-digests` or report
+/// `assumptions.contract_revision.contracts`) and with a report's rows
+/// recomposed when given.
+///
+/// # Errors
+///
+/// No libc name list while a bundle other than the libc crate is composed
+/// (ownership could not be checked), or a malformed report.
+#[allow(clippy::too_many_lines)]
+pub fn compose_with_current_digests(
+    bundles: &[Bundle],
+    libc_file: Option<&Path>,
+    report: Option<(&Path, &Value)>,
+    current_digests: Option<&CurrentDigests>,
 ) -> Result<Value, String> {
     if bundles.len() < 2 {
         return Err("a composition joins two or more bundles".into());
@@ -344,11 +772,83 @@ pub fn compose(
              libc ownership (cx_refuse_libc_redeclared) cannot be checked"
         ));
     };
-    let declarations: Vec<BundleDeclaration> = bundles
-        .iter()
-        .flat_map(|bundle| bundle.declarations.iter().cloned())
-        .collect();
-    let composed = connect::compose_bundles(&declarations, &names);
+    let (declarations, digest_check) = match current_digests {
+        Some(current) => {
+            let (admitted, check) = reconcile_current_digests(bundles, current);
+            (admitted, Some(check))
+        }
+        None => (
+            bundles
+                .iter()
+                .flat_map(|bundle| bundle.declarations.iter().cloned())
+                .collect(),
+            None,
+        ),
+    };
+    let mut composed = connect::compose_bundles(&declarations, &names);
+    let mut stale_by_key: BTreeMap<(String, String), &StaleLockEntry> = BTreeMap::new();
+    let mut unpinned_by_bundle: BTreeMap<&str, Vec<&UnpinnedCurrentEntry>> = BTreeMap::new();
+    if let Some(check) = &digest_check {
+        for stale in &check.stale_lock_entries {
+            stale_by_key.insert((stale.bundle.clone(), stale.function.clone()), stale);
+            let entry = composed
+                .entry(stale.function.clone())
+                .or_insert_with(|| connect::ComposedDeclaration {
+                    function: stale.function.clone(),
+                    in_force: None,
+                    superseded: Vec::new(),
+                    refused: Vec::new(),
+                });
+            entry.refused.push((
+                BundleDeclaration {
+                    bundle: stale.bundle.clone(),
+                    function: stale.function.clone(),
+                    module: stale.module.clone(),
+                    contract_sha256: stale.locked_sha256.clone(),
+                    stamp: StampStanding::Stale,
+                },
+                connect::Refusal {
+                    formula: FORMULA_STALE_LOCK,
+                    detail: format!(
+                        "`{}` in `{}` has stale lock digest `{}` (current normalised digest is \
+                         `{}`): held fail-closed",
+                        stale.function, stale.bundle, stale.locked_sha256, stale.current_sha256
+                    ),
+                },
+            ));
+        }
+        for unpinned in &check.unpinned_declarations {
+            unpinned_by_bundle
+                .entry(unpinned.bundle.as_str())
+                .or_default()
+                .push(unpinned);
+            let entry = composed
+                .entry(unpinned.function.clone())
+                .or_insert_with(|| connect::ComposedDeclaration {
+                    function: unpinned.function.clone(),
+                    in_force: None,
+                    superseded: Vec::new(),
+                    refused: Vec::new(),
+                });
+            entry.refused.push((
+                BundleDeclaration {
+                    bundle: unpinned.bundle.clone(),
+                    function: unpinned.function.clone(),
+                    module: unpinned.module.clone(),
+                    contract_sha256: unpinned.current_sha256.clone(),
+                    stamp: StampStanding::Unpinned,
+                },
+                connect::Refusal {
+                    formula: FORMULA_UNPINNED_CURRENT,
+                    detail: format!(
+                        "`{}` in `{}` is present in current digests (`{}`) but absent from \
+                         `contracts.lock`: held fail-closed",
+                        unpinned.function, unpinned.bundle, unpinned.current_sha256
+                    ),
+                },
+            ));
+        }
+    }
     // Part C: the environment the dependencies resolve against.
     let mut environment: BTreeMap<String, CrateFacts> = BTreeMap::new();
     for bundle in bundles {
@@ -358,6 +858,17 @@ pub fn compose(
             declarations: BTreeMap::new(),
         };
         for declaration in &bundle.declarations {
+            if let Some(stale) = stale_by_key.get(&(bundle.name.clone(), declaration.function.clone()))
+            {
+                facts.declarations.insert(
+                    declaration.function.clone(),
+                    DeclarationFacts {
+                        sha256: stale.current_sha256.clone(),
+                        held: Some(HoldClass::Unknown),
+                    },
+                );
+                continue;
+            }
             let entry = &composed[&declaration.function];
             let in_force = entry
                 .in_force
@@ -373,6 +884,19 @@ pub fn compose(
                     },
                 );
             }
+        }
+        for unpinned in unpinned_by_bundle
+            .get(bundle.name.as_str())
+            .into_iter()
+            .flatten()
+        {
+            facts.declarations.insert(
+                unpinned.function.clone(),
+                DeclarationFacts {
+                    sha256: unpinned.current_sha256.clone(),
+                    held: Some(HoldClass::Unknown),
+                },
+            );
         }
         environment.insert(bundle.name.clone(), facts);
     }
@@ -533,6 +1057,38 @@ pub fn compose(
                     .collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
         },
+        "current_digests": match (current_digests, &digest_check) {
+            (Some(current), Some(check)) => json!({
+                "sources": current.sources,
+                "checked": check.matched
+                    + check.stale_lock_entries.len()
+                    + check.unpinned_declarations.len(),
+                "matched": check.matched,
+                "unchecked": check.unchecked,
+                "stale_count": check.stale_lock_entries.len(),
+                "unpinned_count": check.unpinned_declarations.len(),
+                "stale_lock_entries": check.stale_lock_entries.iter().map(|entry| json!({
+                    "bundle": entry.bundle,
+                    "function": entry.function,
+                    "module": entry.module,
+                    "locked_sha256": entry.locked_sha256,
+                    "current_sha256": entry.current_sha256,
+                    "status": "stale-lock",
+                    "verdict": Verdict::Unknown,
+                    "formula": FORMULA_STALE_LOCK,
+                })).collect::<Vec<_>>(),
+                "unpinned_declarations": check.unpinned_declarations.iter().map(|entry| json!({
+                    "bundle": entry.bundle,
+                    "function": entry.function,
+                    "module": entry.module,
+                    "current_sha256": entry.current_sha256,
+                    "status": "unpinned-current",
+                    "verdict": Verdict::Unknown,
+                    "formula": FORMULA_UNPINNED_CURRENT,
+                })).collect::<Vec<_>>(),
+            }),
+            _ => Value::Null,
+        },
         "report": report.map(|(path, _)| json!({"path": path.display().to_string(),
             "sha256": sha_file(path).ok()})),
         "rows": rows,
@@ -582,10 +1138,20 @@ pub fn answer(request: &Request, arguments: &[String]) -> Result<Response, Strin
         .libc_names
         .as_ref()
         .map(|path| request.resolve_argument(path));
-    let record = compose(
+    let current_digest_paths: Vec<PathBuf> = options
+        .current_digests
+        .iter()
+        .map(|path| request.resolve_argument(path))
+        .collect();
+    let current_digests = read_current_digests(
+        &current_digest_paths,
+        report_path.as_deref().zip(report.as_ref()),
+    )?;
+    let record = compose_with_current_digests(
         &bundles,
         libc_file.as_deref(),
         report_path.as_deref().zip(report.as_ref()),
+        current_digests.as_ref(),
     )?;
     write_json(&output.join(COMPOSITION_FILE), &record)?;
     let mut response = Response::completed();
@@ -609,4 +1175,197 @@ pub fn answer(request: &Request, arguments: &[String]) -> Result<Response, Strin
         );
     }
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hex64(c: char) -> String {
+        std::iter::repeat_n(c, 64).collect()
+    }
+
+    fn synthetic_bundle(name: &str, decls: &[(&str, &str)]) -> Bundle {
+        Bundle {
+            name: name.to_owned(),
+            namespace: name
+                .trim_start_matches("quirin-provider-")
+                .replace('-', "_"),
+            version: "0.1.0".to_owned(),
+            root: PathBuf::from(name),
+            dependencies: BTreeSet::new(),
+            identity: json!({"name": name}),
+            declarations: decls
+                .iter()
+                .map(|(function, digest)| BundleDeclaration {
+                    bundle: name.to_owned(),
+                    function: (*function).to_owned(),
+                    module: format!("{name}:m/m.qv"),
+                    contract_sha256: (*digest).to_owned(),
+                    stamp: StampStanding::of_entry(Some("2026-11-01T00:00:00Z")),
+                })
+                .collect(),
+            contract_dependencies: Vec::new(),
+            checkers: Value::Null,
+        }
+    }
+
+    #[test]
+    fn parse_accepts_repeatable_current_digests_flag() {
+        let parsed = parse(&[
+            "--load-path".into(),
+            "lp.json".into(),
+            "--current-digests".into(),
+            "a.json".into(),
+            "--current-digests".into(),
+            "b.json".into(),
+        ])
+        .unwrap();
+        assert_eq!(parsed.current_digests, vec!["a.json", "b.json"]);
+    }
+
+    #[test]
+    fn parse_current_digests_supports_declarations_bundles_and_contract_revision() {
+        let d1 = hex64('1');
+        let d2 = hex64('2');
+        let from_decls = parse_current_digests_value(
+            "decls.json",
+            &json!({"declarations": [
+                {"bundle": "quirin-provider-a", "function": "f", "module": "m/m.qv", "contract_sha256": d1}
+            ]}),
+        )
+        .unwrap();
+        assert_eq!(from_decls.len(), 1);
+        assert_eq!(from_decls[0].bundle, "quirin-provider-a");
+        assert_eq!(from_decls[0].function, "f");
+        assert_eq!(from_decls[0].contract_sha256, d1);
+
+        let from_bundles = parse_current_digests_value(
+            "bundles.json",
+            &json!({"bundles": {
+                "quirin-provider-a": {"f": d1},
+                "quirin-provider-b": [{"function": "g", "contract_sha256": d2}]
+            }}),
+        )
+        .unwrap();
+        assert_eq!(from_bundles.len(), 2);
+
+        let from_contract_revision = parse_current_digests_value(
+            "report.json",
+            &json!({"assumptions": {"contract_revision": {"contracts": {
+                "f": {"mode": "pinned", "status": "pinned-in-force",
+                      "module": "quirin-provider-a:m/m.qv", "contract_sha256": d1},
+                "g [nt]": {"mode": "pinned", "status": "not-in-force",
+                           "module": "quirin-provider-b:m/m.qv", "contract_sha256": d2}
+            }}}}),
+        )
+        .unwrap();
+        assert_eq!(from_contract_revision.len(), 2);
+        assert!(
+            from_contract_revision
+                .iter()
+                .any(|d| d.bundle == "quirin-provider-b" && d.function == "g")
+        );
+    }
+
+    #[test]
+    fn parse_current_digests_refuses_malformed_inventories_fail_closed() {
+        let valid_sha = hex64('a');
+        for malformed in [
+            json!("not-an-object"),
+            json!({"unrecognized": []}),
+            json!({"declarations": "not-an-array"}),
+            json!({"declarations": [{"bundle": "", "function": "f", "contract_sha256": valid_sha}]}),
+            json!({"declarations": [{"bundle": "a", "function": "f", "contract_sha256": "short"}]}),
+            json!({"declarations": [{"bundle": "a", "function": "f", "contract_sha256": hex64('z')}]}),
+            json!({"bundles": "not-an-object"}),
+            json!({"bundles": {"a": 42}}),
+            json!({"contracts": {"f": {"module": "no-colon", "contract_sha256": valid_sha}}}),
+            json!({"contracts": {"f": {"module": "a:m.qv", "contract_sha256": "bad"}}}),
+        ] {
+            assert!(
+                parse_current_digests_value("bad.json", &malformed).is_err(),
+                "expected refusal for {malformed}"
+            );
+        }
+    }
+
+    #[test]
+    fn current_digests_insert_refuses_conflicting_digests_for_same_key() {
+        let mut digests = CurrentDigests::default();
+        let d1 = CurrentDeclaration {
+            bundle: "quirin-provider-a".into(),
+            function: "f".into(),
+            module: None,
+            contract_sha256: hex64('1'),
+        };
+        let d2 = CurrentDeclaration {
+            contract_sha256: hex64('2'),
+            ..d1.clone()
+        };
+        digests.insert(d1.clone(), "a.json").unwrap();
+        // Idempotent on identical digest.
+        digests.insert(d1, "b.json").unwrap();
+        // Conflicting digest for the same (bundle, function) fails closed.
+        assert!(digests.insert(d2, "c.json").is_err());
+    }
+
+    #[test]
+    fn reconcile_current_digests_classifies_matched_stale_and_unpinned() {
+        let bundles = vec![
+            synthetic_bundle("quirin-provider-a", &[("f", &hex64('1')), ("g", &hex64('2'))]),
+            synthetic_bundle("quirin-provider-b", &[("h", &hex64('3'))]),
+        ];
+        let mut current = CurrentDigests::default();
+        for decl in [
+            // Matching lock entry.
+            CurrentDeclaration {
+                bundle: "quirin-provider-a".into(),
+                function: "f".into(),
+                module: Some("m/m.qv".into()),
+                contract_sha256: hex64('1'),
+            },
+            // Stale lock entry: lock has '2', current has '9'.
+            CurrentDeclaration {
+                bundle: "quirin-provider-a".into(),
+                function: "g".into(),
+                module: Some("m/m.qv".into()),
+                contract_sha256: hex64('9'),
+            },
+            // Unpinned current declaration: absent from lock.
+            CurrentDeclaration {
+                bundle: "quirin-provider-b".into(),
+                function: "new_fn".into(),
+                module: Some("m/new.qv".into()),
+                contract_sha256: hex64('4'),
+            },
+            // Unrelated bundle not in this composition: ignored.
+            CurrentDeclaration {
+                bundle: "quirin-provider-other".into(),
+                function: "ignored".into(),
+                module: None,
+                contract_sha256: hex64('5'),
+            },
+        ] {
+            current.insert(decl, "inv.json").unwrap();
+        }
+        let (admitted, check) = reconcile_current_digests(&bundles, &current);
+        assert_eq!(check.matched, 1);
+        assert_eq!(check.unchecked, 1);
+        assert_eq!(check.stale_lock_entries.len(), 1);
+        assert_eq!(check.stale_lock_entries[0].function, "g");
+        assert_eq!(check.stale_lock_entries[0].locked_sha256, hex64('2'));
+        assert_eq!(check.stale_lock_entries[0].current_sha256, hex64('9'));
+        assert_eq!(check.unpinned_declarations.len(), 1);
+        assert_eq!(check.unpinned_declarations[0].function, "new_fn");
+        assert_eq!(
+            check.unpinned_declarations[0].module,
+            "quirin-provider-b:m/new.qv"
+        );
+        // Stale `g` and unpinned `new_fn` are never admitted.
+        assert!(admitted.iter().any(|d| d.function == "f"));
+        assert!(admitted.iter().any(|d| d.function == "h"));
+        assert!(!admitted.iter().any(|d| d.function == "g"));
+        assert!(!admitted.iter().any(|d| d.function == "new_fn"));
+    }
 }
