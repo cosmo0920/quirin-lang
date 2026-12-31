@@ -21,6 +21,9 @@
 //! `fixtures/contracts/descriptor_generic.qv`; `Safe` here is `Safe` over
 //! those synthetic trusted test assumptions.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -116,6 +119,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -273,4 +277,40 @@ fn direct_record_members_and_guarded_controls_keep_safe() {
             "{label}: expected Safe\n  {body}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/record_value_null_member_deref.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "record_value_null_member_deref",
+        "w",
+        "record_value_null_member_deref",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "descriptor_generic.qv",
+            include_str!("fixtures/contracts/descriptor_generic.qv"),
+        )]),
+        &[
+            (
+                "record_value_null_member_deref_is_refused",
+                record_value_null_member_deref_is_refused as fn(),
+            ),
+            (
+                "null_intermediate_link_in_chain_is_refused",
+                null_intermediate_link_in_chain_is_refused as fn(),
+            ),
+            (
+                "direct_record_members_and_guarded_controls_keep_safe",
+                direct_record_members_and_guarded_controls_keep_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/record_value_null_member_deref.verdicts.lock"
+    ));
 }

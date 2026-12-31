@@ -978,6 +978,7 @@ import QCore.Vectors.BranchConditionCallVectors
 import QCore.Vectors.BuiltinExpectRootClosureVectors
 import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CachedMemoryInvalidationVectors
+import QCore.Vectors.CallInSubscriptIndexVectors
 import QCore.Vectors.CallResultUnionPathVectors
 import QCore.Vectors.CallbackBodyValidationVectors
 import QCore.Vectors.CallbackReturnOutVectors
@@ -1037,6 +1038,7 @@ import QCore.Vectors.OutParamWrittenBodyCheckVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutSlotDirectGlobalStoreVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
+import QCore.Vectors.OwnArrayElementPlaceVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
 import QCore.Vectors.ParallelRaceVectors
 import QCore.Vectors.ParenthesisedWriteReadersVectors

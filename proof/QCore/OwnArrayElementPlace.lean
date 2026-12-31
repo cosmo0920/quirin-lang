@@ -84,31 +84,6 @@ def decide (noHopDotMember : Bool) (s : ArrayStorage) (a : ElementAccess)
   else if !notAddressTaken then .addressTaken
   else .admit
 
-/-- The decision vectors, spelled as `own_array_element_place::DECISION_VECTORS`. -/
-def decisionVectors :
-    List (Bool × ArrayStorage × ElementAccess × Bool × Bool × Bool × Decision) :=
-  [ (true, .automatic, .scalarRead, true, true, true, .admit)
-  , (true, .blockStatic, .scalarRead, true, true, true, .admit)
-  , (false, .blockStatic, .scalarRead, true, true, true, .shape)
-  , (true, .parameter, .scalarRead, true, true, true, .storage)
-  , (true, .otherSpecified, .scalarRead, true, true, true, .storage)
-  , (true, .outside, .scalarRead, true, true, true, .storage)
-  , (true, .blockStatic, .scalarStore, true, true, true, .access)
-  , (true, .automatic, .scalarStore, true, true, true, .access)
-  , (true, .blockStatic, .other, true, true, true, .access)
-  , (true, .automatic, .other, true, true, true, .access)
-  , (true, .blockStatic, .scalarRead, false, true, true, .union)
-  , (true, .automatic, .scalarRead, false, true, true, .union)
-  , (true, .blockStatic, .scalarRead, true, false, true, .qualifier)
-  , (true, .automatic, .scalarRead, true, false, true, .qualifier)
-  , (true, .blockStatic, .scalarRead, true, true, false, .addressTaken)
-  , (true, .automatic, .scalarRead, true, true, false, .addressTaken) ]
-
-theorem decision_vectors_hold :
-    decisionVectors.all
-      (fun (m, s, a, u, q, n, r) => decide m s a u q n == r) = true := by
-  decide
-
 theorem admitted_iff_own_block_scope_read_only_scalar_struct_unaddressed
     (m : Bool) (s : ArrayStorage) (a : ElementAccess) (u q n : Bool) :
     decide m s a u q n = .admit ↔

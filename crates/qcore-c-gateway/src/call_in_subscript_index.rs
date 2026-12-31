@@ -67,23 +67,6 @@ pub(crate) fn decide(
     }
 }
 
-/// One row of the shared table (`QCore.CallInSubscriptIndex.decisionVectors`).
-#[cfg(test)]
-pub(crate) type DecisionVector = ((bool, bool, bool, bool, bool, bool, bool), &'static str);
-
-/// `QCore.CallInSubscriptIndex.decisionVectors`, row for row.
-#[cfg(test)]
-pub(crate) const DECISION_VECTORS: &[DecisionVector] = &[
-    ((true, true, true, true, true, true, true), "admit"),
-    ((false, true, true, true, true, true, true), "decline"),
-    ((true, false, true, true, true, true, true), "decline"),
-    ((true, true, false, true, true, true, true), "decline"),
-    ((true, true, true, false, true, true, true), "decline"),
-    ((true, true, true, true, false, true, true), "decline"),
-    ((true, true, true, true, true, false, true), "decline"),
-    ((true, true, true, true, true, true, false), "decline"),
-];
-
 /// The AST reading for `return ... arr[f(...)];`.
 pub(crate) struct CallInSubscriptReading<'a> {
     /// The single `CallExpr` node inside the subscript index.
@@ -189,28 +172,29 @@ mod tests {
 
     #[test]
     fn decision_vectors_hold() {
-        for &((sr, sc, st, ra, rn, ab, cn), expected) in DECISION_VECTORS {
-            assert_eq!(
-                decide(sr, sc, st, ra, rn, ab, cn).code(),
-                expected,
-                "row ({sr}, {sc}, {st}, {ra}, {rn}, {ab}, {cn})"
-            );
-        }
-    }
-
-    #[test]
-    fn decision_vectors_match_lean_table() {
-        let lean = include_str!("../../../proof/QCore/CallInSubscriptIndex.lean");
-        for &((sr, sc, st, ra, rn, ab, cn), expected) in DECISION_VECTORS {
-            let needle = format!("({sr},  {sc},  {st},  {ra},  {rn},  {ab},  {cn},  .{expected})");
-            // Normalize spacing when comparing with Lean's aligned table.
-            let lean_compact: String = lean.chars().filter(|c| !c.is_whitespace()).collect();
-            let needle_compact: String = needle.chars().filter(|c| !c.is_whitespace()).collect();
-            assert!(
-                lean_compact.contains(&needle_compact),
-                "Lean table missing vector {needle_compact}"
-            );
-        }
+        let vectors = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/call_in_subscript_index.vectors.json"
+        ));
+        let mut harness = vectors.harness();
+        let rows = harness.assert_table(
+            "decide",
+            |row| {
+                decide(
+                    row.bool("scalar_return"),
+                    row.bool("single_direct_subscript_call"),
+                    row.bool("scalar_call"),
+                    row.bool("read_admitted"),
+                    row.bool("return_none"),
+                    row.bool("all_borrowed"),
+                    row.bool("custody_neutral"),
+                )
+                .code()
+                .to_owned()
+            },
+            |row| row.expected_str().to_owned(),
+        );
+        assert_eq!(rows.len(), 8);
+        harness.finish();
     }
 
     #[test]

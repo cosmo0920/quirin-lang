@@ -87,23 +87,6 @@ def decide (scalarReturn singleDirectSubscriptCall scalarCall readAdmitted
   else
     .decline
 
-/-- The decision vectors, row for row with `call_in_subscript_index::DECISION_VECTORS`. -/
-def decisionVectors :
-    List (Bool × Bool × Bool × Bool × Bool × Bool × Bool × Decision) :=
-  [ (true,  true,  true,  true,  true,  true,  true,  .admit)
-  , (false, true,  true,  true,  true,  true,  true,  .decline)
-  , (true,  false, true,  true,  true,  true,  true,  .decline)
-  , (true,  true,  false, true,  true,  true,  true,  .decline)
-  , (true,  true,  true,  false, true,  true,  true,  .decline)
-  , (true,  true,  true,  true,  false, true,  true,  .decline)
-  , (true,  true,  true,  true,  true,  false, true,  .decline)
-  , (true,  true,  true,  true,  true,  true,  false, .decline) ]
-
-theorem decision_vectors_hold :
-    decisionVectors.all
-      (fun (sr, sc, st, ra, rn, ab, cn, r) => decide sr sc st ra rn ab cn == r) = true := by
-  decide
-
 theorem admitted_iff_all_premises (sr sc st ra rn ab cn : Bool) :
     decide sr sc st ra rn ab cn = .admit ↔
       sr = true ∧ sc = true ∧ st = true ∧ ra = true ∧

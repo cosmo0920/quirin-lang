@@ -40,21 +40,28 @@ fn access(code: &str) -> ElementAccess {
 
 #[test]
 fn the_decision_vectors_hold() {
-    for &(no_hop_dot, root, use_, no_union, no_qual, not_addr, expected) in DECISION_VECTORS {
-        assert_eq!(
+    let vectors = crate::decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/own_array_element_place.vectors.json"
+    ));
+    let mut harness = vectors.harness();
+    let rows = harness.assert_table(
+        "decide",
+        |row| {
             decide(
-                no_hop_dot,
-                storage(root),
-                access(use_),
-                no_union,
-                no_qual,
-                not_addr
+                row.bool("no_hop_dot_member"),
+                storage(&kebab(row.str("storage"))),
+                access(&kebab(row.str("access"))),
+                row.bool("no_union"),
+                row.bool("no_volatile_or_atomic"),
+                row.bool("not_address_taken"),
             )
-            .code(),
-            expected,
-            "{no_hop_dot} {root} {use_} {no_union} {no_qual} {not_addr}"
-        );
-    }
+            .code()
+            .to_owned()
+        },
+        |row| kebab(row.expected_str()),
+    );
+    assert_eq!(rows.len(), 16);
+    harness.finish();
 }
 
 #[test]
@@ -100,7 +107,7 @@ fn exhaustive_decision_matches_conjunctive_specification() {
 /// `camelCase` Lean constructor to the Rust kebab-case code.
 fn kebab(name: &str) -> String {
     let mut code = String::new();
-    for character in name.trim().trim_start_matches('.').chars() {
+    for character in name.chars() {
         if character.is_ascii_uppercase() {
             code.push('-');
             code.push(character.to_ascii_lowercase());
@@ -109,46 +116,6 @@ fn kebab(name: &str) -> String {
         }
     }
     code
-}
-
-#[test]
-fn the_lean_decision_vectors_are_the_rust_table() {
-    let lean =
-        include_str!("../../../../proof/QCore/OwnArrayElementPlace.lean").replace("\r\n", "\n");
-    let block = lean
-        .split("def decisionVectors ")
-        .nth(1)
-        .expect("decisionVectors in the Lean model");
-    let block = &block[block.find(":=").expect("definition") + 2..];
-    let block = &block[..block.find(" ]\n").expect("end of list")];
-    let rows = block
-        .lines()
-        .map(|line| line.trim().trim_start_matches(['[', ',']).trim().to_owned())
-        .filter(|line| line.starts_with('('))
-        .map(|row| {
-            let fields = row
-                .trim_start_matches('(')
-                .trim_end_matches(')')
-                .split(',')
-                .map(str::trim)
-                .collect::<Vec<_>>();
-            assert_eq!(fields.len(), 7, "{row}");
-            (
-                fields[0] == "true",
-                kebab(fields[1]),
-                kebab(fields[2]),
-                fields[3] == "true",
-                fields[4] == "true",
-                fields[5] == "true",
-                kebab(fields[6]),
-            )
-        })
-        .collect::<Vec<_>>();
-    let rust = DECISION_VECTORS
-        .iter()
-        .map(|&(m, s, a, u, q, n, d)| (m, s.to_owned(), a.to_owned(), u, q, n, d.to_owned()))
-        .collect::<Vec<_>>();
-    assert_eq!(rows, rust);
 }
 
 #[test]

@@ -13,10 +13,11 @@
 -- limitations under the License.
 
 import QCore.CallInSubscriptIndex
+import QCore.Vectors.CallInSubscriptIndexVectors
 
 /-! Audited companion to K7-CALL-IN-SUBSCRIPT-INDEX. -/
 
-#print axioms QCore.CallInSubscriptIndex.decision_vectors_hold
+#print axioms QCore.Vectors.CallInSubscriptIndexVectors.decide_vectors_hold
 #print axioms QCore.CallInSubscriptIndex.admitted_iff_all_premises
 #print axioms QCore.CallInSubscriptIndex.non_scalar_return_is_refused
 #print axioms QCore.CallInSubscriptIndex.non_single_direct_subscript_call_is_refused

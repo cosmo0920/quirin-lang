@@ -21,6 +21,9 @@
 //! non-scalar returns stay fail-closed, and UAF/null/leak controls are
 //! preserved.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -169,6 +172,11 @@ fn outcome(entry: &str, body: &str) -> (&'static str, Vec<String>) {
         .map(|diagnostic| key(&diagnostic.kind))
         .collect::<Vec<_>>();
     keys.sort();
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{source}"),
+        status,
+        keys.clone(),
+    );
     (status, keys)
 }
 
@@ -401,4 +409,37 @@ fn fail_closed_refusals_keep_unknown() {
          }",
     );
     assert_eq!(status, "Unknown", "indirect call must stay Unknown");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/k7_call_in_subscript_index.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "k7_call_in_subscript_index",
+        "w",
+        "k7_call_in_subscript_index",
+        &verdict_lock::canonical_contracts_sha256(&[("k7_call_in_subscript_index.qv", CONTRACTS)]),
+        &[
+            (
+                "positive_controls_same_unit_and_contracted_subscript_index_calls_are_safe",
+                positive_controls_same_unit_and_contracted_subscript_index_calls_are_safe as fn(),
+            ),
+            (
+                "soundness_controls_uaf_null_and_leak_are_preserved",
+                soundness_controls_uaf_null_and_leak_are_preserved as fn(),
+            ),
+            (
+                "fail_closed_refusals_keep_unknown",
+                fail_closed_refusals_keep_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/k7_call_in_subscript_index.verdicts.lock"
+    ));
 }

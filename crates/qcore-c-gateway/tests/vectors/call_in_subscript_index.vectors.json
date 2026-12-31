@@ -1,0 +1,158 @@
+{
+  "lean_audit": "AuditCallInSubscriptIndex.lean",
+  "lean_module": "QCore.CallInSubscriptIndex",
+  "module": "call_in_subscript_index",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "scalar_return"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "single_direct_subscript_call"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "scalar_call"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "read_admitted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "return_none"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "all_borrowed"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "custody_neutral"
+        }
+      ],
+      "lean_fn": "decide",
+      "lean_output_type": "Decision",
+      "name": "decide",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admit",
+          "id": "every_premise",
+          "input": {
+            "all_borrowed": true,
+            "custody_neutral": true,
+            "read_admitted": true,
+            "return_none": true,
+            "scalar_call": true,
+            "scalar_return": true,
+            "single_direct_subscript_call": true
+          }
+        },
+        {
+          "expected": "decline",
+          "id": "no_scalar_return",
+          "input": {
+            "all_borrowed": true,
+            "custody_neutral": true,
+            "read_admitted": true,
+            "return_none": true,
+            "scalar_call": true,
+            "scalar_return": false,
+            "single_direct_subscript_call": true
+          }
+        },
+        {
+          "expected": "decline",
+          "id": "no_single_direct_subscript_call",
+          "input": {
+            "all_borrowed": true,
+            "custody_neutral": true,
+            "read_admitted": true,
+            "return_none": true,
+            "scalar_call": true,
+            "scalar_return": true,
+            "single_direct_subscript_call": false
+          }
+        },
+        {
+          "expected": "decline",
+          "id": "no_scalar_call",
+          "input": {
+            "all_borrowed": true,
+            "custody_neutral": true,
+            "read_admitted": true,
+            "return_none": true,
+            "scalar_call": false,
+            "scalar_return": true,
+            "single_direct_subscript_call": true
+          }
+        },
+        {
+          "expected": "decline",
+          "id": "no_read_admitted",
+          "input": {
+            "all_borrowed": true,
+            "custody_neutral": true,
+            "read_admitted": false,
+            "return_none": true,
+            "scalar_call": true,
+            "scalar_return": true,
+            "single_direct_subscript_call": true
+          }
+        },
+        {
+          "expected": "decline",
+          "id": "no_return_none",
+          "input": {
+            "all_borrowed": true,
+            "custody_neutral": true,
+            "read_admitted": true,
+            "return_none": false,
+            "scalar_call": true,
+            "scalar_return": true,
+            "single_direct_subscript_call": true
+          }
+        },
+        {
+          "expected": "decline",
+          "id": "no_all_borrowed",
+          "input": {
+            "all_borrowed": false,
+            "custody_neutral": true,
+            "read_admitted": true,
+            "return_none": true,
+            "scalar_call": true,
+            "scalar_return": true,
+            "single_direct_subscript_call": true
+          }
+        },
+        {
+          "expected": "decline",
+          "id": "no_custody_neutral",
+          "input": {
+            "all_borrowed": true,
+            "custody_neutral": false,
+            "read_admitted": true,
+            "return_none": true,
+            "scalar_call": true,
+            "scalar_return": true,
+            "single_direct_subscript_call": true
+          }
+        }
+      ]
+    }
+  ]
+}

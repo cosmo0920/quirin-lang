@@ -55,7 +55,7 @@
 //!
 //! Everything else for a block-scope record array keeps a strict fail-closed
 //! refusal. The Lean model is `QCore.OwnArrayElementPlace`; its vectors are
-//! [`DECISION_VECTORS`].
+//! `tests/vectors/own_array_element_place.vectors.json`.
 
 use serde_json::Value;
 
@@ -173,117 +173,6 @@ pub(crate) fn decide(
         Decision::Admit
     }
 }
-
-/// The decision vectors shared with `proof/QCore/OwnArrayElementPlace.lean`
-/// (`decisionVectors`):
-/// `(no_hop_dot_member, storage, access, no_union, no_volatile_or_atomic, not_address_taken, decision)`.
-#[cfg(test)]
-pub(crate) const DECISION_VECTORS: &[(bool, &str, &str, bool, bool, bool, &str)] = &[
-    (true, "automatic", "scalar-read", true, true, true, "admit"),
-    (
-        true,
-        "block-static",
-        "scalar-read",
-        true,
-        true,
-        true,
-        "admit",
-    ),
-    (
-        false,
-        "block-static",
-        "scalar-read",
-        true,
-        true,
-        true,
-        "shape",
-    ),
-    (
-        true,
-        "parameter",
-        "scalar-read",
-        true,
-        true,
-        true,
-        "storage",
-    ),
-    (
-        true,
-        "other-specified",
-        "scalar-read",
-        true,
-        true,
-        true,
-        "storage",
-    ),
-    (true, "outside", "scalar-read", true, true, true, "storage"),
-    (
-        true,
-        "block-static",
-        "scalar-store",
-        true,
-        true,
-        true,
-        "access",
-    ),
-    (
-        true,
-        "automatic",
-        "scalar-store",
-        true,
-        true,
-        true,
-        "access",
-    ),
-    (true, "block-static", "other", true, true, true, "access"),
-    (true, "automatic", "other", true, true, true, "access"),
-    (
-        true,
-        "block-static",
-        "scalar-read",
-        false,
-        true,
-        true,
-        "union",
-    ),
-    (true, "automatic", "scalar-read", false, true, true, "union"),
-    (
-        true,
-        "block-static",
-        "scalar-read",
-        true,
-        false,
-        true,
-        "qualifier",
-    ),
-    (
-        true,
-        "automatic",
-        "scalar-read",
-        true,
-        false,
-        true,
-        "qualifier",
-    ),
-    (
-        true,
-        "block-static",
-        "scalar-read",
-        true,
-        true,
-        false,
-        "address-taken",
-    ),
-    (
-        true,
-        "automatic",
-        "scalar-read",
-        true,
-        true,
-        false,
-        "address-taken",
-    ),
-];
 
 /// The storage of declaration `decl` (a Clang declaration id) as `function` (a
 /// `FunctionDecl` node) declares it.

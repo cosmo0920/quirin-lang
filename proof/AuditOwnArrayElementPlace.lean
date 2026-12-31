@@ -13,10 +13,11 @@
 -- limitations under the License.
 
 import QCore.OwnArrayElementPlace
+import QCore.Vectors.OwnArrayElementPlaceVectors
 
 /-! Audited companion to K7-OWN-ARRAY-ELEMENT-PLACES. -/
 
-#print axioms QCore.OwnArrayElementPlace.decision_vectors_hold
+#print axioms QCore.Vectors.OwnArrayElementPlaceVectors.decide_vectors_hold
 #print axioms QCore.OwnArrayElementPlace.admitted_iff_own_block_scope_read_only_scalar_struct_unaddressed
 #print axioms QCore.OwnArrayElementPlace.a_hop_or_non_member_shape_is_refused
 #print axioms QCore.OwnArrayElementPlace.storage_outside_own_block_scope_is_refused

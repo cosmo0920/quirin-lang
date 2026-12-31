@@ -1,0 +1,241 @@
+{
+  "lean_audit": "AuditOwnArrayElementPlace.lean",
+  "lean_module": "QCore.OwnArrayElementPlace",
+  "module": "own_array_element_place",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "no_hop_dot_member"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ArrayStorage",
+          "name": "storage"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ElementAccess",
+          "name": "access"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "no_union"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "no_volatile_or_atomic"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "not_address_taken"
+        }
+      ],
+      "lean_fn": "decide",
+      "lean_output_type": "Decision",
+      "name": "decide",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admit",
+          "id": "automatic__scalar_read",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "automatic"
+          }
+        },
+        {
+          "expected": "admit",
+          "id": "block_static__scalar_read",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "blockStatic"
+          }
+        },
+        {
+          "expected": "shape",
+          "id": "block_static__scalar_read__hop",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": false,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "blockStatic"
+          }
+        },
+        {
+          "expected": "storage",
+          "id": "parameter__scalar_read",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "parameter"
+          }
+        },
+        {
+          "expected": "storage",
+          "id": "other_specified__scalar_read",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "otherSpecified"
+          }
+        },
+        {
+          "expected": "storage",
+          "id": "outside__scalar_read",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "outside"
+          }
+        },
+        {
+          "expected": "access",
+          "id": "block_static__scalar_store",
+          "input": {
+            "access": "scalarStore",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "blockStatic"
+          }
+        },
+        {
+          "expected": "access",
+          "id": "automatic__scalar_store",
+          "input": {
+            "access": "scalarStore",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "automatic"
+          }
+        },
+        {
+          "expected": "access",
+          "id": "block_static__other",
+          "input": {
+            "access": "other",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "blockStatic"
+          }
+        },
+        {
+          "expected": "access",
+          "id": "automatic__other",
+          "input": {
+            "access": "other",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "automatic"
+          }
+        },
+        {
+          "expected": "union",
+          "id": "block_static__scalar_read__union",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": false,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "blockStatic"
+          }
+        },
+        {
+          "expected": "union",
+          "id": "automatic__scalar_read__union",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": false,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": true,
+            "storage": "automatic"
+          }
+        },
+        {
+          "expected": "qualifier",
+          "id": "block_static__scalar_read__qualifier",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": false,
+            "not_address_taken": true,
+            "storage": "blockStatic"
+          }
+        },
+        {
+          "expected": "qualifier",
+          "id": "automatic__scalar_read__qualifier",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": false,
+            "not_address_taken": true,
+            "storage": "automatic"
+          }
+        },
+        {
+          "expected": "addressTaken",
+          "id": "block_static__scalar_read__address_taken",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": false,
+            "storage": "blockStatic"
+          }
+        },
+        {
+          "expected": "addressTaken",
+          "id": "automatic__scalar_read__address_taken",
+          "input": {
+            "access": "scalarRead",
+            "no_hop_dot_member": true,
+            "no_union": true,
+            "no_volatile_or_atomic": true,
+            "not_address_taken": false,
+            "storage": "automatic"
+          }
+        }
+      ]
+    }
+  ]
+}
