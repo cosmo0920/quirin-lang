@@ -44,8 +44,9 @@ This module proves that:
 ## What this is not
 
 A model of Clang or of OpenSSL's implementation. Faithful Clang AST extraction
-and contract accuracy are trust boundary 28 premises; `decisionVectors` binds
-the Rust `DECISION_VECTORS` table mechanically.
+and contract accuracy are trust boundary 28 premises; the shared
+decision vectors (`QCore.Vectors.StaticResultPointerStoresVectors`) are generated
+from one JSON file that the Rust tests read.
 -/
 
 namespace QCore.StaticResultPointerStores
@@ -88,26 +89,6 @@ def admitsStaticResultStore
     (oldValueTracked : Bool)
     (constDropped : Bool) : Bool :=
   callKind.isStaticNone && (owner == .untracked) && !oldValueTracked && !constDropped
-
-/-- The decision vectors shared mechanically with Rust's `DECISION_VECTORS`. -/
-def decisionVectors : List (CallContractKind × OwnerClass × Bool × Bool × Bool) := [
-  (.staticNone, .untracked, false, false, true),
-  (.staticNone, .tracked, false, false, false),
-  (.staticNone, .unresolved, false, false, false),
-  (.staticNone, .untracked, true, false, false),
-  (.staticNone, .untracked, false, true, false),
-  (.owned, .untracked, false, false, false),
-  (.derived, .untracked, false, false, false),
-  (.reallocated, .untracked, false, false, false),
-  (.otherReturn, .untracked, false, false, false),
-  (.effectfulParams, .untracked, false, false, false),
-  (.uncontractedOrHeld, .untracked, false, false, false)
-]
-
-theorem decision_vectors_hold :
-    decisionVectors.all (fun (k, o, oldT, cd, expected) =>
-      admitsStaticResultStore k o oldT cd == expected) = true := by
-  decide
 
 /-- Admission holds if and only if the callee is `staticNone`, the owner is
 `untracked`, the old value is untracked, and the base is not const-dropped. -/

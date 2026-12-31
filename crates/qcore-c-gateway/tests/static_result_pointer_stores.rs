@@ -25,6 +25,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::{DECLARATIONS, G, IND, clang_available, contract_sources};
 use qcore_c_gateway::legacy_c::{
@@ -153,13 +155,17 @@ const EVP_MD *static_md_abi_mismatch(void *wrong_type);
 const EVP_MD *uncontracted_md(void);
 "#;
 
-fn extra_contracts() -> ResourceContracts {
+fn contract_texts() -> std::collections::BTreeMap<String, String> {
     let mut sources = contract_sources();
     sources.insert(
         "k3_static_result_pointer_stores.qcore".to_owned(),
         EXTRA_CONTRACTS.to_owned(),
     );
-    load_resource_contract_sources(&sources).expect("fixture contracts load")
+    sources
+}
+
+fn extra_contracts() -> ResourceContracts {
+    load_resource_contract_sources(&contract_texts()).expect("fixture contracts load")
 }
 
 fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummary> {
@@ -170,7 +176,7 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummar
     }
 }
 
-fn run_g(source: &str, function: &str) -> G {
+fn measure(source: &str, function: &str) -> G {
     let text = format!("{DECLARATIONS}\n{TYPES_AND_DECLS}\n{source}\n");
     let contracts = extra_contracts();
     let outcome = analyze_unrestricted_c11(
@@ -214,6 +220,17 @@ fn run_g(source: &str, function: &str) -> G {
         calls: vec![],
         null_premises: vec![],
     }
+}
+
+/// [`measure`], its verdict recorded for the lock.
+fn run_g(source: &str, function: &str) -> G {
+    let run = measure(source, function);
+    verdict_lock::record_running_case(
+        &format!("// function: {function}\n{DECLARATIONS}\n{TYPES_AND_DECLS}\n{source}\n"),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
 }
 
 fn run(source: &str) -> G {
@@ -371,4 +388,52 @@ fn indirect_function_pointer_call_and_body_summary_stay_refused() {
     assert!(callee.safe(), "{callee:?}");
     let caller = run_g(source, "subject");
     assert!(!caller.safe(), "{caller:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/static_result_pointer_stores.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "static_result_pointer_stores",
+        "per-case",
+        "static_result_pointer_stores",
+        &{
+            let sources = contract_texts();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "static_result_calls_into_direct_and_nested_members_are_admitted",
+                static_result_calls_into_direct_and_nested_members_are_admitted as fn(),
+            ),
+            (
+                "owned_derived_reallocated_and_uncontracted_calls_stay_refused",
+                owned_derived_reallocated_and_uncontracted_calls_stay_refused as fn(),
+            ),
+            (
+                "none_returning_callee_with_custody_transfer_on_argument_stays_refused",
+                none_returning_callee_with_custody_transfer_on_argument_stays_refused as fn(),
+            ),
+            (
+                "tracked_or_released_owner_and_released_borrowed_actual_stay_refused",
+                tracked_or_released_owner_and_released_borrowed_actual_stay_refused as fn(),
+            ),
+            (
+                "indirect_function_pointer_call_and_body_summary_stay_refused",
+                indirect_function_pointer_call_and_body_summary_stay_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/static_result_pointer_stores.verdicts.lock"
+    ));
 }

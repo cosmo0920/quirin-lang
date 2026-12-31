@@ -60,7 +60,6 @@
       "contracts": "out_slot_direct_global_store",
       "contracts_sha256": "775993f3d08c21a79649ce4052921cc6da95c4eec90509f93f5c3ba63be5a816",
       "diagnostics": [
-        "unsupported:indirect memory access is outside the resource projection",
         "unsupported:store through `*buf` without an out-parameter contract"
       ],
       "entry": "r",

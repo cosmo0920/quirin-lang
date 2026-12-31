@@ -26,9 +26,8 @@
 //!   helper is `Safe` through the helper's validated summary (the bottom-up
 //!   move the card measures on `rd_kafka_timer_next`);
 //! * **refusing:** a read through a released base is reported, an owned
-//!   object dropped before a scalar return still leaks, and a pointer result,
-//!   a pointer converted to an integer, a value holding an uncontracted call
-//!   or a pointer member stay refused.
+//!   object dropped before a scalar return still leaks, and a pointer result
+//!   or a value holding an uncontracted call stays refused.
 //!
 //! The candidates in these fixtures are fixture findings, not claims about
 //! any upstream body.
@@ -277,14 +276,27 @@ fn every_value_outside_the_walker_keeps_its_refusal() {
         scalar.diagnostics
     );
     assert!(!return_refused(&scalar), "{:?}", scalar.diagnostics);
+    // Card W45-RETURN-BOUND-BASE-POSITIONS reads `h.p` the same way: `.` takes
+    // no dereference and the integer carries no custody. The call still keeps
+    // the body Unknown, and so does an owned pointer stored in the member.
+    for body in [
+        "long a(void) { struct holder h; fill(&h); return (long) h.p; }",
+        "long a(void) { struct holder h; fill(&h); h.p = malloc(8); return (long) h.p; }",
+        "long a(void) { struct holder h; clock_gettime(1, (struct timespec *) &h); \
+         h.p = malloc(8); return (long) h.p; }",
+    ] {
+        let converted = summary(body, "a");
+        assert_ne!(
+            converted.status,
+            AnalysisStatus::Safe,
+            "{body}: {:?}",
+            converted.diagnostics
+        );
+    }
     for (name, body) in [
         (
             "a pointer result",
             "char *a(void) { struct holder h; fill(&h); return h.p; }",
-        ),
-        (
-            "a pointer member converted to an integer",
-            "long a(void) { struct holder h; fill(&h); return (long) h.p; }",
         ),
         (
             "a value holding a call",

@@ -15481,9 +15481,7 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     proposal) (`thread_local_read.rs`: `admitted`, `decide`; the unit
     index's `thread_local_declarations` in `typed_access_path.rs`; one
     `Alias` arm in `legacy_transfer::transfer_base`; the CFG field
-    `thread_local_reads`, asked only where the unit spells `__thread` or
-    `_Thread_local` before the body's end, so a unit with neither needs no
-    Clang AST for it). It completes rule 11h (3) for a copy into a
+    `thread_local_reads`, asked only where the CFG holds an alias node). It completes rule 11h (3) for a copy into a
     local: a static- or thread-duration object's value carries no identity,
     and route G already admitted it handed straight out (`return t;`), but
     a copy (`evl = flb_engine_evl; return evl;`, Fluent Bit's `FLB_TLS_GET`
@@ -15518,8 +15516,17 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     (a release or transfer of the copy, in the body or in a caller of a
     getter that returns it, is never credited and never accused). Where
     withheld, or where the source holds a binding, the alias transfer is
-    the old one. **Do not** read a static (non-thread-local) object, a
-    member of a thread-local record, an array, or a formal destination
+    the old one. (4) **Static-duration objects.** Card STATIC-POINTER-OBJECT-READ, on
+    the user's decision of 2026-12-31 to keep it, reads a file-scope
+    `static`, tentative or `extern` pointer object and a block-scope
+    `static` or `extern` one the same way, under the same conditions,
+    decided per group of objects and copies joined by a copy, so an
+    unrelated static scalar withholds nothing. It is asked wherever the CFG
+    holds an alias node. The value may dangle when a peer that equals the
+    object is released; that is not reported, exactly as for `return g;`
+    and for a thread-local object. `QCore.StaticPointerObjectRead`
+    (`tests/static_pointer_object_read.rs`). **Do not** read a member of a
+    static or thread-local record, an array, or a formal destination
     under this rule, give the value an identity or an owner, or state a
     teardown or a retained-result relation (`pthread_setspecific` /
     `pthread_getspecific`'s relation stays open,

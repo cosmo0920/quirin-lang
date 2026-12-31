@@ -19,6 +19,9 @@
 //! Fixture types avoid plain `long`/`unsigned long` and hosted headers so that
 //! the translation units read identically on Linux (LP64) and Windows (LLP64).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
@@ -108,13 +111,25 @@ fn report(source: &str, functions: &[&str], clauses: &str) -> NullUnitReport {
         .iter()
         .map(|f| (*f).to_owned())
         .collect::<Vec<_>>();
-    analyze_null_c11(
+    let report = analyze_null_c11(
         &unit,
         &functions,
         &ResourceContracts::default(),
         &bounds(clauses),
     )
-    .unwrap_or_else(|error| panic!("fixture rejected: {error}\n{text}"))
+    .unwrap_or_else(|error| panic!("fixture rejected: {error}\n{text}"));
+    for function in &functions {
+        let row = row(&report, function);
+        verdict_lock::record_running_case(
+            &format!("// function: {function}\n{text}"),
+            row.verdict,
+            row.checks
+                .iter()
+                .map(|check| check.outcome.to_string())
+                .collect(),
+        );
+    }
+    report
 }
 
 fn row<'a>(unit: &'a NullUnitReport, name: &str) -> &'a NullFunctionRow {
@@ -381,4 +396,40 @@ int loop_reassigns_member(struct flb_config *config, struct flb_input_plugin *ot
         row(&unit_stable, "loop_reassigns_member").verdict,
         "Unknown"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_member_copy_test_path.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_member_copy_test_path",
+        "per-case",
+        "null_member_copy_test_path",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("scope_only.qv", SCOPE_ONLY),
+            ("stable_and_scope.qv", STABLE_AND_SCOPE),
+        ]),
+        &[
+            (
+                "fluent_bit_loop_tested_copy_discharges_scope_entry_without_stable",
+                fluent_bit_loop_tested_copy_discharges_scope_entry_without_stable as fn(),
+            ),
+            (
+                "fluent_bit_loop_tested_copy_with_stable_member_survives_intervening_call",
+                fluent_bit_loop_tested_copy_with_stable_member_survives_intervening_call as fn(),
+            ),
+            (
+                "fluent_bit_loop_negative_controls_fail_closed",
+                fluent_bit_loop_negative_controls_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_member_copy_test_path.verdicts.lock"
+    ));
 }

@@ -1128,6 +1128,7 @@ import QCore.Vectors.SourceTaskLeasesVectors
 import QCore.Vectors.SourceTaskSharingVectors
 import QCore.Vectors.SourceTaskTraceVectors
 import QCore.Vectors.StatementExpressionsVectors
+import QCore.Vectors.StaticResultPointerStoresVectors
 import QCore.Vectors.StdBufferVectors
 import QCore.Vectors.StructFieldArenaReturnVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors

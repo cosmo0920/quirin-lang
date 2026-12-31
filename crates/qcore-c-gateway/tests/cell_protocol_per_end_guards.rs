@@ -619,8 +619,11 @@ fn the_thread_ends_after_the_gate_refusal_are_read() {
          }",
         "Unknown",
         &[
-            // Guarded non-null member release (`if (thi->evl) mk_event_loop_destroy(thi->evl)`)
-            // is admitted once `thi` is released; `flb_tp_destroy` remains uncontracted.
+            // Card W45-MEMBER-RELEASE-CHAINS: the chain reader does not read the
+            // subscripted member `thi->ch_parent_events[0]`, so no member release
+            // of `thi` is admitted; `flb_tp_destroy` remains uncontracted.
+            "3:release of `thi->evl`, a member of the formal `thi` (member-release-through-formal)",
+            "5:unknown_alias:thi",
             "8:call to uncontracted function `flb_tp_destroy`",
             "9:unknown_alias:thi",
         ],

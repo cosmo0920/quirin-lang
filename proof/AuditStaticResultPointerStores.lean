@@ -13,10 +13,10 @@
 -- limitations under the License.
 
 import QCore.StaticResultPointerStores
+import QCore.Vectors.StaticResultPointerStoresVectors
 
 /-! Audited companion to K3-STATIC-RESULT-POINTER-STORES (gateway rule 10v amended). -/
 
-#print axioms QCore.StaticResultPointerStores.decision_vectors_hold
 #print axioms QCore.StaticResultPointerStores.admitted_iff
 #print axioms QCore.StaticResultPointerStores.owned_call_refuses
 #print axioms QCore.StaticResultPointerStores.derived_call_refuses
@@ -32,3 +32,4 @@ import QCore.StaticResultPointerStores
 #print axioms QCore.StaticResultPointerStores.no_leak_or_lost_obligation
 #print axioms QCore.StaticResultPointerStores.no_alias_introduced
 #print axioms QCore.StaticResultPointerStores.non_static_call_store_refuses
+#print axioms QCore.Vectors.StaticResultPointerStoresVectors.decision_vectors_hold

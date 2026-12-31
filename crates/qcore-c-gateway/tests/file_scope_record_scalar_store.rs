@@ -20,6 +20,9 @@
 //! `typedef unsigned int` for enumerations) so LP64 Linux and LLP64 Windows
 //! read the same contract types.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -100,7 +103,7 @@ fn clang_available() -> bool {
 
 fn analyze(unit: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{unit}");
-    analyze_unrestricted_c11(
+    let result = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
@@ -108,7 +111,23 @@ fn analyze(unit: &str) -> UnrestrictedLegacyResult {
         "subject",
         &contracts(),
     )
-    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    let summary = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
+        UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
+        UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
+    };
+    if let Some(row) = summary.and_then(|summary| summary.functions.get("subject")) {
+        verdict_lock::record_running_case(
+            &source,
+            &format!("{:?}", row.status),
+            row.diagnostics
+                .iter()
+                .map(|diagnostic| format!("{:?}", diagnostic.kind))
+                .collect(),
+        );
+    }
+    result
 }
 
 fn assert_safe(unit: &str) {
@@ -426,4 +445,64 @@ fn uncontracted_call_and_pointer_hops_are_refused() {
              G.next->field = 0;
          }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/file_scope_record_scalar_store.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "file_scope_record_scalar_store",
+        "subject",
+        "file_scope_record_scalar_store",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "file_scope_record_scalar_store.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "file_scope_record_scalar_and_array_element_stores_are_admitted",
+                file_scope_record_scalar_and_array_element_stores_are_admitted as fn(),
+            ),
+            (
+                "block_scope_static_record_scalar_and_array_element_stores_are_admitted",
+                block_scope_static_record_scalar_and_array_element_stores_are_admitted as fn(),
+            ),
+            (
+                "resource_frame_is_preserved_across_static_record_scalar_store",
+                resource_frame_is_preserved_across_static_record_scalar_store as fn(),
+            ),
+            (
+                "subscript_index_dereference_obligation_is_checked",
+                subscript_index_dereference_obligation_is_checked as fn(),
+            ),
+            (
+                "descriptor_value_into_static_record_member_is_refused",
+                descriptor_value_into_static_record_member_is_refused as fn(),
+            ),
+            (
+                "pointer_member_and_tracked_identity_stores_are_refused",
+                pointer_member_and_tracked_identity_stores_are_refused as fn(),
+            ),
+            (
+                "volatile_and_atomic_members_and_roots_are_refused",
+                volatile_and_atomic_members_and_roots_are_refused as fn(),
+            ),
+            (
+                "union_roots_and_union_members_are_refused",
+                union_roots_and_union_members_are_refused as fn(),
+            ),
+            (
+                "uncontracted_call_and_pointer_hops_are_refused",
+                uncontracted_call_and_pointer_hops_are_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/file_scope_record_scalar_store.verdicts.lock"
+    ));
 }

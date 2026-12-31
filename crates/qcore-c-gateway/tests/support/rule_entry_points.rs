@@ -266,7 +266,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         entry_point: "thread_local_read",
         adversarial_case_ids: &[
             "file-scope-scalar-read-into-local",
-            "file-scope-pointer-read-into-local",
+            "file-scope-pointer-copy-released",
             "volatile-member-access",
             "tls-written-before-read",
         ],
@@ -276,7 +276,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         entry_point: "custody_free_copy",
         adversarial_case_ids: &[
             "file-scope-scalar-read-into-local",
-            "file-scope-pointer-read-into-local",
+            "file-scope-pointer-copy-released",
             "cursor-uncontracted-call-arg",
             "cursor-stepped-custody-release",
             "cursor-indirect-fnptr-call-arg",

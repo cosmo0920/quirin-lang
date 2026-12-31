@@ -20,6 +20,9 @@
 //! All fixtures are LLP64-safe: libc callees are declared directly without
 //! hosted headers and no plain `long` appears at any contract position.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -111,7 +114,7 @@ fn analyse(entry: &str, body: &str) -> (AnalysisStatus, Vec<String>) {
         UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
     };
     let status = summary.map_or(AnalysisStatus::Unknown, |s| s.status);
-    let diags = summary
+    let diags: Vec<String> = summary
         .and_then(|s| s.functions.get(entry))
         .map(|f| {
             f.diagnostics
@@ -120,6 +123,7 @@ fn analyse(entry: &str, body: &str) -> (AnalysisStatus, Vec<String>) {
                 .collect()
         })
         .unwrap_or_default();
+    verdict_lock::record_running_case(&source, &format!("{status:?}"), diags.clone());
     (status, diags)
 }
 
@@ -537,4 +541,99 @@ void bad_deep_chain(struct Deep1 *a) {\n\
         AnalysisStatus::Safe,
         "expected refusal, got Safe ({diags:?})"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_release_chains.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_release_chains",
+        "per-case",
+        "member_release_chains",
+        &verdict_lock::canonical_contracts_sha256(&[("member_release_chains.qv", CONTRACTS)]),
+        &[
+            (
+                "positive_chain_cascade_release_inside_if_is_safe",
+                positive_chain_cascade_release_inside_if_is_safe as fn(),
+            ),
+            (
+                "positive_chain_release_with_nullifying_store_is_safe",
+                positive_chain_release_with_nullifying_store_is_safe as fn(),
+            ),
+            (
+                "positive_chain_cascade_release_outer_base_free_is_safe",
+                positive_chain_cascade_release_outer_base_free_is_safe as fn(),
+            ),
+            (
+                "positive_embedded_struct_chain_release_is_safe",
+                positive_embedded_struct_chain_release_is_safe as fn(),
+            ),
+            (
+                "positive_three_hop_chain_cascade_release_is_safe",
+                positive_three_hop_chain_cascade_release_is_safe as fn(),
+            ),
+            (
+                "positive_dominating_early_return_guard_is_safe",
+                positive_dominating_early_return_guard_is_safe as fn(),
+            ),
+            (
+                "positive_guarded_nonnull_chain_release_is_safe",
+                positive_guarded_nonnull_chain_release_is_safe as fn(),
+            ),
+            (
+                "negative_double_free_chain_is_refused",
+                negative_double_free_chain_is_refused as fn(),
+            ),
+            (
+                "negative_use_after_release_leaf_call_is_refused",
+                negative_use_after_release_leaf_call_is_refused as fn(),
+            ),
+            (
+                "negative_use_after_release_leaf_deref_is_refused",
+                negative_use_after_release_leaf_deref_is_refused as fn(),
+            ),
+            (
+                "negative_parent_released_before_child_is_refused",
+                negative_parent_released_before_child_is_refused as fn(),
+            ),
+            (
+                "negative_unguarded_intermediate_link_is_refused",
+                negative_unguarded_intermediate_link_is_refused as fn(),
+            ),
+            (
+                "negative_disjunctive_guard_is_refused",
+                negative_disjunctive_guard_is_refused as fn(),
+            ),
+            (
+                "negative_union_intermediate_link_is_refused",
+                negative_union_intermediate_link_is_refused as fn(),
+            ),
+            (
+                "negative_nonnull_release_without_leaf_null_check_is_refused",
+                negative_nonnull_release_without_leaf_null_check_is_refused as fn(),
+            ),
+            (
+                "negative_aliasing_copy_of_intermediate_is_refused",
+                negative_aliasing_copy_of_intermediate_is_refused as fn(),
+            ),
+            (
+                "negative_dangling_leaf_without_nullify_or_parent_free_is_refused",
+                negative_dangling_leaf_without_nullify_or_parent_free_is_refused as fn(),
+            ),
+            (
+                "negative_volatile_intermediate_link_is_refused",
+                negative_volatile_intermediate_link_is_refused as fn(),
+            ),
+            (
+                "negative_chain_exceeding_depth_limit_is_refused",
+                negative_chain_exceeding_depth_limit_is_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/member_release_chains.verdicts.lock"));
 }

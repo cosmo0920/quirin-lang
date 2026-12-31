@@ -253,27 +253,36 @@ fn rhs_mutation_and_indirect_rhs_shapes_keep_the_lexical_refusal() {
     //
     // Deliberate pin update, card CG02-ELABORATION-CORE (rule 10s): `n++` on
     // the scalar formal `n` is now the elaborator's (a typed write of
-    // `p->state`, then `n` forgotten); `*(&n)` keeps the refusal.
+    // `p->state`, then `n` forgotten).
+    //
+    // Deliberate pin update, card SCALAR-FORMS-ADDRESS-DEREF-PLACE: `*(&n)`
+    // designates `n` itself (C11 6.5.3.2p4) and is read as `n`. Arithmetic
+    // between the two operators, `*(&n + 0)`, keeps the refusal.
     let run = analyze(
         "void subject(int n) { struct record *p = w_fresh(); p->state = n++; w_release(p); }",
         "subject",
     );
     assert_eq!(status(&run, "subject"), AnalysisStatus::Safe);
-    let result = analyze(
+    let same_object = analyze(
         "void subject(int n) { struct record *p = w_fresh(); p->state = *(&n); w_release(p); }",
+        "subject",
+    );
+    assert_eq!(status(&same_object, "subject"), AnalysisStatus::Safe);
+    let result = analyze(
+        "void subject(int n) { struct record *p = w_fresh(); p->state = *(&n + 0); w_release(p); }",
         "subject",
     );
     let diagnostic = diagnostics(&result, "subject");
     assert_eq!(
         status(&result, "subject"),
         AnalysisStatus::Unknown,
-        "*(&n): {diagnostic:?}"
+        "*(&n + 0): {diagnostic:?}"
     );
     assert!(
         diagnostic
             .iter()
             .any(|kind| matches!(kind, LegacyDiagnosticKind::Unsupported { .. })),
-        "*(&n): {diagnostic:?}"
+        "*(&n + 0): {diagnostic:?}"
     );
 }
 

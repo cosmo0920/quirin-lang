@@ -31,6 +31,9 @@
 //! `__SIZE_TYPE__` (no plain `long`/`unsigned long` at contract positions, no
 //! hosted headers) for LP64/LLP64 parity.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -147,7 +150,7 @@ fn analyze(entry: &str, body: &str) -> (AnalysisStatus, Vec<String>) {
         }
     };
     let function = &summary.functions[entry];
-    let diagnostics = function
+    let diagnostics: Vec<String> = function
         .diagnostics
         .iter()
         .map(|d| match &d.kind {
@@ -155,6 +158,11 @@ fn analyze(entry: &str, body: &str) -> (AnalysisStatus, Vec<String>) {
             other => format!("{other:?}"),
         })
         .collect();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", function.status),
+        diagnostics.clone(),
+    );
     (function.status, diagnostics)
 }
 
@@ -474,4 +482,42 @@ fn fail_closed_negative_controls_union_volatile_atomic_fnptr_incomplete_and_cycl
          }",
     );
     assert_eq!(leak_status, AnalysisStatus::Unsafe);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_release_typedef_resolution.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_release_typedef_resolution",
+        "per-case",
+        "member_release_typedef_resolution",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "member_release_typedef_resolution.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "typedef_record_pointer_reads_stores_chains_and_nullable_releases",
+                typedef_record_pointer_reads_stores_chains_and_nullable_releases as fn(),
+            ),
+            (
+                "anonymous_struct_typedef_and_pointer_member_typedef_reads_stores_and_releases",
+                anonymous_struct_typedef_and_pointer_member_typedef_reads_stores_and_releases
+                    as fn(),
+            ),
+            (
+                "fail_closed_negative_controls_union_volatile_atomic_fnptr_incomplete_and_cycles",
+                fail_closed_negative_controls_union_volatile_atomic_fnptr_incomplete_and_cycles
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_release_typedef_resolution.verdicts.lock"
+    ));
 }

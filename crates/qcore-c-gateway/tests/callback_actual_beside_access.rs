@@ -23,6 +23,9 @@
 //! Fixture declarations use `__SIZE_TYPE__` and no plain `long` at contract
 //! positions so they read identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -207,6 +210,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&source, status, keys.clone());
     (status, keys)
 }
 
@@ -409,4 +413,45 @@ fn custody_positions_qualified_members_and_tracked_locals_refuse() {
         "Unknown",
         &["unknown_alias:p"],
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callback_actual_beside_access.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "callback_actual_beside_access",
+        "w",
+        "callback_actual_beside_access",
+        &verdict_lock::canonical_contracts_sha256(&[("callback_beside_access.qv", CONTRACTS_SRC)]),
+        &[
+            (
+                "direct_function_identifier_and_null_beside_member_address_are_safe",
+                direct_function_identifier_and_null_beside_member_address_are_safe as fn(),
+            ),
+            (
+                "function_pointer_member_and_chain_reads_beside_access_are_safe",
+                function_pointer_member_and_chain_reads_beside_access_are_safe as fn(),
+            ),
+            (
+                "uncontracted_callees_keep_refusal",
+                uncontracted_callees_keep_refusal as fn(),
+            ),
+            (
+                "freed_or_null_root_and_unguarded_chain_fail_closed",
+                freed_or_null_root_and_unguarded_chain_fail_closed as fn(),
+            ),
+            (
+                "custody_positions_qualified_members_and_tracked_locals_refuse",
+                custody_positions_qualified_members_and_tracked_locals_refuse as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/callback_actual_beside_access.verdicts.lock"
+    ));
 }

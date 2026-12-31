@@ -51,7 +51,7 @@
 //!    no `const_dropped` base, and every per-hop chain obligation.
 //!
 //! The Lean model is `QCore.StaticResultPointerStores`; its decision vectors
-//! are this module's [`DECISION_VECTORS`].
+//! are single-source in `tests/vectors/pointer_store_static_call.vectors.json`.
 
 use qcore_schemas::contract::{
     ResourceContracts, ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode,
@@ -90,13 +90,13 @@ impl CallContractKind {
     #[cfg(test)]
     pub(crate) fn code(self) -> &'static str {
         match self {
-            Self::StaticNone => "static-none",
+            Self::StaticNone => "staticNone",
             Self::Owned => "owned",
             Self::Derived => "derived",
             Self::Reallocated => "reallocated",
-            Self::OtherReturn => "other-return",
-            Self::EffectfulParams => "effectful-params",
-            Self::UncontractedOrHeld => "uncontracted-or-held",
+            Self::OtherReturn => "otherReturn",
+            Self::EffectfulParams => "effectfulParams",
+            Self::UncontractedOrHeld => "uncontractedOrHeld",
         }
     }
 }
@@ -211,23 +211,6 @@ pub(crate) fn peel_direct_call(mut node: &Value) -> Option<(&Value, &str)> {
     Some((node, name))
 }
 
-/// Decision vectors mechanically bound to
-/// `proof/QCore/StaticResultPointerStores.lean` (`decisionVectors`).
-#[cfg(test)]
-pub(crate) const DECISION_VECTORS: &[(&str, &str, bool, bool, bool)] = &[
-    ("static-none", "untracked", false, false, true),
-    ("static-none", "tracked", false, false, false),
-    ("static-none", "unresolved", false, false, false),
-    ("static-none", "untracked", true, false, false),
-    ("static-none", "untracked", false, true, false),
-    ("owned", "untracked", false, false, false),
-    ("derived", "untracked", false, false, false),
-    ("reallocated", "untracked", false, false, false),
-    ("other-return", "untracked", false, false, false),
-    ("effectful-params", "untracked", false, false, false),
-    ("uncontracted-or-held", "untracked", false, false, false),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -258,68 +241,28 @@ mod tests {
         .unwrap_or_else(|| panic!("unknown owner {code}"))
     }
 
+    /// Single-source vectors: `scripts/gen_decision_vectors.py` generates the
+    /// Lean side (`QCore.Vectors.StaticResultPointerStoresVectors`).
     #[test]
     fn decision_vectors_hold() {
-        for &(kind_code, owner_code, old_tracked, const_dropped, expected) in DECISION_VECTORS {
+        let spec: Value = serde_json::from_str(include_str!(
+            "../tests/vectors/pointer_store_static_call.vectors.json"
+        ))
+        .expect("valid vectors JSON");
+        let vectors = spec["tables"][0]["vectors"].as_array().expect("vectors");
+        assert_eq!(vectors.len(), 11);
+        for vector in vectors {
+            let input = &vector["input"];
             assert_eq!(
                 admits_static_result_store(
-                    call_kind(kind_code),
-                    owner(owner_code),
-                    old_tracked,
-                    const_dropped,
+                    call_kind(input["call_kind"].as_str().expect("call_kind")),
+                    owner(input["owner"].as_str().expect("owner")),
+                    input["old_value_tracked"].as_bool().expect("bool"),
+                    input["const_dropped"].as_bool().expect("bool"),
                 ),
-                expected,
-                "{kind_code} {owner_code} {old_tracked} {const_dropped}"
+                vector["expected"].as_bool().expect("expected"),
+                "{vector}"
             );
-        }
-    }
-
-    #[test]
-    fn lean_vectors_match_rust_table() {
-        let lean = include_str!("../../../proof/QCore/StaticResultPointerStores.lean");
-        let table = lean
-            .split(
-                "def decisionVectors : List (CallContractKind × OwnerClass × Bool × Bool × Bool) := [",
-            )
-            .nth(1)
-            .expect("decisionVectors in StaticResultPointerStores.lean");
-        let table = &table[..table.find("\n]").expect("end of decisionVectors")];
-        let lean_code = |name: &str| -> String {
-            let name = name.trim().trim_start_matches('.');
-            let mut out = String::new();
-            for ch in name.chars() {
-                if ch.is_ascii_uppercase() {
-                    out.push('-');
-                    out.push(ch.to_ascii_lowercase());
-                } else {
-                    out.push(ch);
-                }
-            }
-            out
-        };
-        let rows = table
-            .lines()
-            .filter(|line| line.trim_start().starts_with('('))
-            .map(|line| {
-                let line = line.trim().trim_end_matches(',');
-                let line = &line[1..line.len() - 1];
-                let fields = line.split(',').map(str::trim).collect::<Vec<_>>();
-                (
-                    lean_code(fields[0]),
-                    lean_code(fields[1]),
-                    fields[2] == "true",
-                    fields[3] == "true",
-                    fields[4] == "true",
-                )
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(rows.len(), DECISION_VECTORS.len());
-        for (row, vector) in rows.iter().zip(DECISION_VECTORS) {
-            assert_eq!(row.0, vector.0);
-            assert_eq!(row.1, vector.1);
-            assert_eq!(row.2, vector.2);
-            assert_eq!(row.3, vector.3);
-            assert_eq!(row.4, vector.4);
         }
     }
 }

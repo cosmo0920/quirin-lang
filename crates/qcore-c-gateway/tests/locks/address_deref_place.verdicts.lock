@@ -1,0 +1,249 @@
+{
+  "cases": {
+    "address_deref_in_step_compound_and_sizeof_assignment_is_admitted#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6ca8951970aa76e2e5284f6a26399bc307749c004870fe920b57a1084cf035eb",
+      "verdict": "Safe"
+    },
+    "address_deref_preserves_rhs_pointer_obligations#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "08113e8bdacbe5e68e37a89c8c0fd954b2bb79864179360c169e1e556421c3a8",
+      "verdict": "Safe"
+    },
+    "address_deref_preserves_rhs_pointer_obligations#02": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:r"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "711120cc8713bc89cb2d70ea69e4da65ce865eb92745d95cb6f2b49038a4fc43",
+      "verdict": "Unsafe"
+    },
+    "bare_pointer_dereference_is_not_rewritten#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5d7a50dfaeb2d531f672340e2df11c1626419c64a19a6b4f8de7e107007c0aa3",
+      "verdict": "Unsafe"
+    },
+    "deref_address_of_scalar_local_is_admitted#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0ae159c34e96f57a2f2818fbc51b391cf5f5257f571e45cfbf766e4df2eb261e",
+      "verdict": "Safe"
+    },
+    "nested_deref_address_of_scalar_local_is_admitted#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d6cf19728fd14f767917d916283014be712348adeb1389fbb13c36317a6a49e8",
+      "verdict": "Safe"
+    },
+    "parenthesised_deref_address_of_scalar_local_is_admitted#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bbad36a3d51b1e1f7e9d1f5ce4b44983dda91792524d134dfedb4aab21a6cb48",
+      "verdict": "Safe"
+    },
+    "pointer_arithmetic_inside_deref_is_refused#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8972ba81853c9dc836599dd24ec615c1f58220fe6b4c2357e284640682389523",
+      "verdict": "Unknown"
+    },
+    "pointer_arithmetic_inside_deref_is_refused#02": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "713eea6cb62f53e03b3e96f9a2681bced7109f1bf2beda79bfbf7cdfb2f0956b",
+      "verdict": "Unknown"
+    },
+    "pointer_object_through_address_deref_is_never_a_scalar_store#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unknown_alias:ptr",
+        "unsupported:resource call with a formal embedded in an unmodeled expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "34a0ecb230a2f2063fc30e5abb6fa08233a7d358fd622f25987fc5c37efe7817",
+      "verdict": "Unknown"
+    },
+    "pointer_object_through_address_deref_is_never_a_scalar_store#02": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "88186b3c7b90d07490434a62ff11a462276b51aedf3e01bf376415ddcae3b9d3",
+      "verdict": "Unknown"
+    },
+    "qualifier_only_cast_on_address_deref_is_admitted#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d1d2d75e059a648f5557a30ca258970ff7a4e1e600bd0ffa63eb2ef26ce9be38",
+      "verdict": "Safe"
+    },
+    "static_global_and_shadowed_objects_keep_their_class_refusal#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d89d2f53969e64de08f300ee4037dbcfed1812ba184ef97a812ac9ce4d0dfe50",
+      "verdict": "Unknown"
+    },
+    "static_global_and_shadowed_objects_keep_their_class_refusal#02": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2f0fc30d4493c0fa3f6a79216651653301da3df6deae02b10eb68c526b07d882",
+      "verdict": "Unknown"
+    },
+    "static_global_and_shadowed_objects_keep_their_class_refusal#03": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unknown_alias:k",
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7b0c7d4babfeee21662f249b6a0c95caab41c2c3e51d5bcd20b38a0ba0649784",
+      "verdict": "Unknown"
+    },
+    "type_punning_cast_between_star_and_amp_is_refused#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "699dbae004be8f3802b3a2eb7dcb05c04e0f4b6a8d116347d5abb7bb44f910f7",
+      "verdict": "Unknown"
+    },
+    "type_punning_cast_between_star_and_amp_is_refused#02": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "313bfd9f16b31e7f9b881ef231ac981a777705ebf900554ece8b8f6ae1877684",
+      "verdict": "Unknown"
+    },
+    "type_punning_cast_between_star_and_amp_is_refused#03": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b96015f62cea3419c5395036618b31b89d4dddda724ff29ff0e6a3f665e67cd0",
+      "verdict": "Unknown"
+    },
+    "unparenthesised_star_amp_scalar_local_is_admitted#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9c7b1534d3481aa13b352a8bbd6fcd961f9f3d7d9e7c21921efc3e458a083e9b",
+      "verdict": "Safe"
+    },
+    "volatile_and_const_stripping_casts_are_refused#01": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f3132d037e0ee3197ab021a70ee31dc840da8d744ee941a409ef66e2ee5a6df1",
+      "verdict": "Unknown"
+    },
+    "volatile_and_const_stripping_casts_are_refused#02": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3175e6c9991e74a31b32a9af6000ab9019be7d2684282e77b85cea571b3725a6",
+      "verdict": "Unknown"
+    },
+    "volatile_and_const_stripping_casts_are_refused#03": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d6d951f30e30a0898d0ad5e14637f4857a358b82b6b71a831c41ad137bbaaf10",
+      "verdict": "Unknown"
+    },
+    "volatile_and_const_stripping_casts_are_refused#04": {
+      "contracts": "address_deref_place",
+      "contracts_sha256": "bcd3cb2e94f120d70408c2d74a45135274c610f9b048df6ec0636ef86bddab65",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "061bdcc459ed31d41c5449eb57416964e7bbb6865c923ffb523335371bdbf1c3",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "address_deref_place"
+}

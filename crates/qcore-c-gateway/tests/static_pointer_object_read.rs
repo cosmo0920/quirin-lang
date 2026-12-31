@@ -21,8 +21,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// [`clang_gap::g`], its verdict recorded for the lock.
+fn g(source: &str) -> G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        source,
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 /// Refused, never accused: `Unknown` with no leak, double release or
 /// use-after-release candidate.
@@ -212,4 +225,72 @@ fn shadowed_static_name_is_refused() {
                   { void *g_ctx = q_alloc(); q_free(g_ctx); } c = g_ctx; return c; }";
     let run = g(source);
     assert!(!run.safe(), "{run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/static_pointer_object_read.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "static_pointer_object_read",
+        "subject",
+        "static_pointer_object_read",
+        &{
+            let sources = contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "file_scope_static_pointer_object_copy_is_safe",
+                file_scope_static_pointer_object_copy_is_safe as fn(),
+            ),
+            (
+                "non_static_file_scope_and_extern_pointer_objects_are_safe",
+                non_static_file_scope_and_extern_pointer_objects_are_safe as fn(),
+            ),
+            (
+                "function_local_static_pointer_object_copy_is_safe",
+                function_local_static_pointer_object_copy_is_safe as fn(),
+            ),
+            (
+                "write_to_static_object_is_refused",
+                write_to_static_object_is_refused as fn(),
+            ),
+            (
+                "address_of_static_object_is_refused",
+                address_of_static_object_is_refused as fn(),
+            ),
+            (
+                "member_access_dereference_and_array_are_refused",
+                member_access_dereference_and_array_are_refused as fn(),
+            ),
+            (
+                "formal_destination_is_refused",
+                formal_destination_is_refused as fn(),
+            ),
+            (
+                "volatile_and_atomic_static_pointer_objects_are_refused",
+                volatile_and_atomic_static_pointer_objects_are_refused as fn(),
+            ),
+            (
+                "release_or_custody_use_of_copy_is_refused",
+                release_or_custody_use_of_copy_is_refused as fn(),
+            ),
+            (
+                "shadowed_static_name_is_refused",
+                shadowed_static_name_is_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/static_pointer_object_read.verdicts.lock"
+    ));
 }

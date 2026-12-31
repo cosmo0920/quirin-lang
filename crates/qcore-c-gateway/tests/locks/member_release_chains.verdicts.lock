@@ -1,0 +1,222 @@
+{
+  "cases": {
+    "negative_aliasing_copy_of_intermediate_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L22: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L24: Unsupported { description: \"release of `a->b`, a member of the formal `a` (member-release-through-formal)\" }",
+        "L25: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7c624ed6788caabcee1bc2060f5f0377ebe57a78146943c9b8da88b0be06e7d8",
+      "verdict": "Unknown"
+    },
+    "negative_chain_exceeding_depth_limit_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "25625ea958e85b94c621a12a261c16802fad180a69203f3ab12a55af2be1e4df",
+      "verdict": "Unknown"
+    },
+    "negative_dangling_leaf_without_nullify_or_parent_free_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "98afcdb857880cf3e89b12fa70208ce9371715e2f02aa4e6ebb68217cafc075d",
+      "verdict": "Unknown"
+    },
+    "negative_disjunctive_guard_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L23: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5626c569bf05d9441362149f07b9ee817e91394e77008c96304602e5f2cb0db7",
+      "verdict": "Unknown"
+    },
+    "negative_double_free_chain_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L22: UnknownAlias { variable: \"a->b->c/a->b->c\" }",
+        "L22: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L24: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1c0bb681fff732c43c7ed735efbb81e8f36f89ebb6d9c07b60f00eadb2fbe04f",
+      "verdict": "Unknown"
+    },
+    "negative_nonnull_release_without_leaf_null_check_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L23: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ccd52c4695ad06f12df7382a3a666b6149f8155c03a57e701e7935f5e5bc57b4",
+      "verdict": "Unknown"
+    },
+    "negative_parent_released_before_child_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"release of `a->b`, a member of the formal `a` (member-release-through-formal)\" }",
+        "L22: UnknownAlias { variable: \"a->b/a->b\" }",
+        "L22: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L23: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3812736fd92cca2159bc9ef986356793c4e81137c7f3101636ca21f7c5c3731b",
+      "verdict": "Unknown"
+    },
+    "negative_unguarded_intermediate_link_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L23: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "15d9143684c6cf3614667c7ab68414b909768aabbd16285a79f2ba124c2fe375",
+      "verdict": "Unknown"
+    },
+    "negative_union_intermediate_link_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L23: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fd6331532d76a379b0a32d823992ecce7f6e3074c81feb4674c2d2d7f5f04cd4",
+      "verdict": "Unknown"
+    },
+    "negative_use_after_release_leaf_call_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L22: UnknownAlias { variable: \"a\" }",
+        "L22: UnknownAlias { variable: \"a->b->c/a->b->c\" }",
+        "L24: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "73d057471cfef2ebd4792b35134bbd4de5d746ae7f6482a35547e25406a7dd96",
+      "verdict": "Unknown"
+    },
+    "negative_use_after_release_leaf_deref_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L22: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L23: UnknownAlias { variable: \"a\" }",
+        "L23: UnknownAlias { variable: \"a->b->c/a->b->c\" }",
+        "L25: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2c1e14a9a0320439c455a089a7efd26f34f7bce570e34615c860b2435a9e6820",
+      "verdict": "Unknown"
+    },
+    "negative_volatile_intermediate_link_is_refused#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [
+        "L20: Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }",
+        "L21: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L22: Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "L23: UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "97074ac6e0ad24bb8ca62d7bfa7c846c60be46a1c9926d9e7fc268fc533e63e4",
+      "verdict": "Unknown"
+    },
+    "positive_chain_cascade_release_inside_if_is_safe#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5836aac103879b2d9ab09cf2eeaa8de0c7c1608bc8539e9953736ff9e876b3bd",
+      "verdict": "Safe"
+    },
+    "positive_chain_cascade_release_outer_base_free_is_safe#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3f1c71c9d680261fa0d2d5aaf9e81d1c0bd549e8bd5938b98dfd3e5a45567790",
+      "verdict": "Safe"
+    },
+    "positive_chain_release_with_nullifying_store_is_safe#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7f5383f0a6e46dd163708fdb6b44f205c1b27db20b64389c225e03049c15b752",
+      "verdict": "Safe"
+    },
+    "positive_dominating_early_return_guard_is_safe#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "156ef7a0ed129955c7af2598a989d39f50a43978b3d0966420dfb6a1f1da6e57",
+      "verdict": "Safe"
+    },
+    "positive_embedded_struct_chain_release_is_safe#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7aa34791e70261e66f1d9a9f6c2ae0dc5c85f9fc62a13990ae416bd3cc71f174",
+      "verdict": "Safe"
+    },
+    "positive_guarded_nonnull_chain_release_is_safe#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "20bec2d457c66abdc4c935ffd5f93371af0c9b741b34402dc6eae55f609181e7",
+      "verdict": "Safe"
+    },
+    "positive_three_hop_chain_cascade_release_is_safe#01": {
+      "contracts": "member_release_chains",
+      "contracts_sha256": "a9d6e6e29c29f8f39768b4dd21023cdf4af8fee30051432fbc9abfdb9d29c5c8",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "559674b707c8f19bed2bb5b5eefce95cdca4a425fc9b158cd231d9ffa97e83b2",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_release_chains"
+}

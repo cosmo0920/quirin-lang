@@ -221,14 +221,9 @@ const EXPECTED: &[(&str, &str, &[&str])] = &[
     ("static_local_increment", "Unknown", REFUSED),
     ("block_extern_store", "Unknown", REFUSED),
     ("pointer_global_read", "Unknown", REFUSED),
-    (
-        "file_scope_member_store",
-        "Unknown",
-        &[
-            "unsupported:indirect memory access is outside the resource projection",
-            "unsupported:store through `*buf` without an out-parameter contract",
-        ],
-    ),
+    // Card K6-FILE-SCOPE-RECORD-SCALAR-STORE admits the member store itself;
+    // the bound slot stays poisoned.
+    ("file_scope_member_store", "Unknown", REFUSED),
     (
         "file_scope_array_store",
         "Unknown",

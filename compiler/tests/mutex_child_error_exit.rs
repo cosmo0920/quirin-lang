@@ -23,8 +23,15 @@
 //! - refusing invalid lock-held-on-error-exit, open-invariant-on-error-exit,
 //!   double-unlock, and nested fork/join traces fail-closed.
 
+#[cfg(target_os = "windows")]
+#[path = "../../tests/support/windows_c.rs"]
+mod windows_c;
+
+#[cfg(not(target_os = "windows"))]
 use std::fs;
+#[cfg(not(target_os = "windows"))]
 use std::process::Command;
+#[cfg(not(target_os = "windows"))]
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use qcore_compiler::{CompileOptions, SourceFile, compile_files};
@@ -38,6 +45,7 @@ use qcore_core::mutex_invariant::{
     check_mutex_invariant_program, recheck_mutex_invariant_certificate,
 };
 
+#[cfg(not(target_os = "windows"))]
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn grant(resource: u32, end: u32) -> ShareGrant {
@@ -114,9 +122,21 @@ fn child_error_exit_trace(exit_code: u32) -> MutexInvariantProgram {
     }
 }
 
+/// The Windows runner supplies the thread library and the runtime's DLL path.
+#[cfg(target_os = "windows")]
+fn compile_and_run_expect_exit(source: &str, expected_exit: i32) {
+    let output = windows_c::run(source, None, &[]);
+    assert_eq!(output.status.code(), Some(expected_exit), "{output:?}");
+    assert!(
+        output.stdout.is_empty() && output.stderr.is_empty(),
+        "{output:?}"
+    );
+}
+
 /// Compile `source` under Clang/cc with ASan+UBSan(+LSan on Linux) and run it,
 /// asserting that it exits cleanly with `expected_exit` and zero sanitizer
 /// errors or leaks.
+#[cfg(not(target_os = "windows"))]
 fn compile_and_run_expect_exit(source: &str, expected_exit: i32) {
     let sequence = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let timestamp = std::time::SystemTime::now()

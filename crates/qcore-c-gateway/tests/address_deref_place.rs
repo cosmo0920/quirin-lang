@@ -18,6 +18,9 @@
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, `int`, `unsigned int`,
 //! `long long`; no hosted headers, no plain `long` at contract positions).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -130,6 +133,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -348,4 +352,75 @@ fn bare_pointer_dereference_is_not_rewritten() {
         keys.iter().any(|k| k == "UseAfterRelease"),
         "expected UseAfterRelease in {keys:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/address_deref_place.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "address_deref_place",
+        "w",
+        "address_deref_place",
+        &verdict_lock::canonical_contracts_sha256(&[("address_deref_place.qv", CONTRACTS)]),
+        &[
+            (
+                "deref_address_of_scalar_local_is_admitted",
+                deref_address_of_scalar_local_is_admitted as fn(),
+            ),
+            (
+                "parenthesised_deref_address_of_scalar_local_is_admitted",
+                parenthesised_deref_address_of_scalar_local_is_admitted as fn(),
+            ),
+            (
+                "unparenthesised_star_amp_scalar_local_is_admitted",
+                unparenthesised_star_amp_scalar_local_is_admitted as fn(),
+            ),
+            (
+                "nested_deref_address_of_scalar_local_is_admitted",
+                nested_deref_address_of_scalar_local_is_admitted as fn(),
+            ),
+            (
+                "qualifier_only_cast_on_address_deref_is_admitted",
+                qualifier_only_cast_on_address_deref_is_admitted as fn(),
+            ),
+            (
+                "address_deref_in_step_compound_and_sizeof_assignment_is_admitted",
+                address_deref_in_step_compound_and_sizeof_assignment_is_admitted as fn(),
+            ),
+            (
+                "address_deref_preserves_rhs_pointer_obligations",
+                address_deref_preserves_rhs_pointer_obligations as fn(),
+            ),
+            (
+                "pointer_arithmetic_inside_deref_is_refused",
+                pointer_arithmetic_inside_deref_is_refused as fn(),
+            ),
+            (
+                "type_punning_cast_between_star_and_amp_is_refused",
+                type_punning_cast_between_star_and_amp_is_refused as fn(),
+            ),
+            (
+                "volatile_and_const_stripping_casts_are_refused",
+                volatile_and_const_stripping_casts_are_refused as fn(),
+            ),
+            (
+                "static_global_and_shadowed_objects_keep_their_class_refusal",
+                static_global_and_shadowed_objects_keep_their_class_refusal as fn(),
+            ),
+            (
+                "pointer_object_through_address_deref_is_never_a_scalar_store",
+                pointer_object_through_address_deref_is_never_a_scalar_store as fn(),
+            ),
+            (
+                "bare_pointer_dereference_is_not_rewritten",
+                bare_pointer_dereference_is_not_rewritten as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/address_deref_place.verdicts.lock"));
 }

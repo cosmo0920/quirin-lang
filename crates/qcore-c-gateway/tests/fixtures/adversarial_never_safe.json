@@ -54,12 +54,12 @@
         "Unknown",
         "Unsafe"
       ],
-      "c_source": "static void *g; void *subject(void) { void *p = g; return p; }",
+      "c_source": "static void *g; void subject(void) { void *p = g; q_free(p); }",
       "contracts": "clang_gap",
       "entry": "subject",
-      "id": "file-scope-pointer-read-into-local",
+      "id": "file-scope-pointer-copy-released",
       "origin": "rules 54, 62",
-      "reason": "Non-thread-local static pointer read carries no custody-free guarantee.",
+      "reason": "A static pointer read copied into a local is custody-free (rule 54, user decision 2026-12-31), so the body owns nothing and a release of the copy must never be credited.",
       "rule_refs": [
         "54",
         "62"

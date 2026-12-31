@@ -1,0 +1,149 @@
+{
+  "lean_audit": "AuditStaticResultPointerStores.lean",
+  "lean_module": "QCore.StaticResultPointerStores",
+  "module": "pointer_store_static_call",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "CallContractKind",
+          "name": "call_kind"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.PointerStore.OwnerClass",
+          "name": "owner"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "old_value_tracked"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "const_dropped"
+        }
+      ],
+      "lean_fn": "admitsStaticResultStore",
+      "lean_output_type": "Bool",
+      "name": "decision",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "static_none_untracked",
+          "input": {
+            "call_kind": "staticNone",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "untracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_none_tracked",
+          "input": {
+            "call_kind": "staticNone",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "tracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_none_unresolved",
+          "input": {
+            "call_kind": "staticNone",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "unresolved"
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_none_untracked_old_value_tracked",
+          "input": {
+            "call_kind": "staticNone",
+            "const_dropped": false,
+            "old_value_tracked": true,
+            "owner": "untracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "static_none_untracked_const_dropped",
+          "input": {
+            "call_kind": "staticNone",
+            "const_dropped": true,
+            "old_value_tracked": false,
+            "owner": "untracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "owned_untracked",
+          "input": {
+            "call_kind": "owned",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "untracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "derived_untracked",
+          "input": {
+            "call_kind": "derived",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "untracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "reallocated_untracked",
+          "input": {
+            "call_kind": "reallocated",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "untracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_return_untracked",
+          "input": {
+            "call_kind": "otherReturn",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "untracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "effectful_params_untracked",
+          "input": {
+            "call_kind": "effectfulParams",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "untracked"
+          }
+        },
+        {
+          "expected": false,
+          "id": "uncontracted_or_held_untracked",
+          "input": {
+            "call_kind": "uncontractedOrHeld",
+            "const_dropped": false,
+            "old_value_tracked": false,
+            "owner": "untracked"
+          }
+        }
+      ]
+    }
+  ]
+}
