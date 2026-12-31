@@ -18,7 +18,9 @@ validated run record that is read here, never hand-copied:
         until then the map was hand-maintained commentary this generator
         dropped on every run, so nothing could refuse a stale row.
   * contract clause pin / per-directory counts
-        <- docs/reports/remaining-b00/ledger.json (B00)
+        <- contract/corpus.json canonical roots and providers/*/contract-inventory.lock
+           through scripts/contract_corpus.py (live; card D02-BUCKETS-STALE /
+           D02-B00-LEDGER-SNAPSHOT replaced B00's frozen 59-module snapshot)
   * contract corpus module count      <- contract/corpus.json canonical roots on disk
   * workspace members / crates        <- Cargo.toml, providers/Cargo.toml
   * qcore-schemas Rust API version    <- crates/qcore-schemas/Cargo.toml
@@ -124,8 +126,8 @@ FIELD_OWNERS = {
     "versions.*": (HAND_MAINTAINED, "protocol/evidence/schema prose and the version-cause note"),
     "corpus.contract_modules": (DERIVED, "contract/corpus.json canonical roots on disk"),
     "corpus.contract_modules_pinned_by": (DERIVED, "generator constant"),
-    "corpus.contract_clause_pin": (DERIVED, "docs/reports/remaining-b00/ledger.json"),
-    "corpus.contract_modules_per_directory": (DERIVED, "docs/reports/remaining-b00/ledger.json"),
+    "corpus.contract_clause_pin": (DERIVED, "providers/*/contract-inventory.lock through scripts/contract_corpus.py"),
+    "corpus.contract_modules_per_directory": (DERIVED, "contract/corpus.json canonical roots on disk through scripts/contract_corpus.py"),
     "corpus.libevent_submodule_pin": (DERIVED, "docs/reports/remaining-b00/ledger.json"),
     "corpus.*": (HAND_MAINTAINED, "measured audit figures (cycle19_raw_units and the configured "
                  "audits) whose measurement lives in the card report named beside them"),
@@ -284,6 +286,20 @@ b00 = read_json("docs/reports/remaining-b00/ledger.json")
 
 # ---------------------------------------------------------------- derived counts
 contract_modules = len(contract_corpus.sources(ROOT))
+try:
+    contract_modules_per_directory = contract_corpus.modules_per_directory(ROOT)
+    contract_corpus.verify_modules_per_directory(
+        contract_modules_per_directory, contract_modules
+    )
+    contract_clause_pin = contract_corpus.clause_pin_summary(ROOT)
+except ValueError as error:
+    sys.exit(f"failed to derive live corpus tally/pin: {error}")
+if contract_clause_pin["locked_modules"] != contract_modules:
+    sys.exit(
+        f"contract-inventory.lock covers {contract_clause_pin['locked_modules']} modules "
+        f"but contract/corpus.json on disk has {contract_modules}; refusing to publish "
+        "a mismatched corpus pin (D02-B00-LEDGER-SNAPSHOT)"
+    )
 lean_audit_files = sorted(p.name for p in (ROOT / "proof").glob("Audit*.lean"))
 if "lean_audits" in GATE_CHECKED and GATE_CHECKED["lean_audits"] != len(lean_audit_files):
     sys.exit(
@@ -702,6 +718,7 @@ matrix = {
             "ct_inventory": "docs/reevaluation/ct_manifest.json",
             "checkpoint_and_corpus_reconciliation": "docs/reports/remaining-b00/ledger.json",
             "contract_corpus": "contract/corpus.json canonical roots on disk",
+            "contract_inventory_locks": "providers/*/contract-inventory.lock (via providers/contract-load-path.json)",
             "workspace_membership": "Cargo.toml, providers/Cargo.toml",
             "schema_version": "crates/qcore-schemas/Cargo.toml",
             "provider_package_versions": "providers/*/provider-template.json",
@@ -714,13 +731,13 @@ matrix = {
     "requirements": requirements,
     "ct_conformance": ct_section,
     "corpus": {
-        # The measured audit figures are carried; the four facts read from the
-        # tree and the B00 ledger are recomputed over them.
+        # The measured audit figures are carried; the live corpus counts/pins
+        # and the pinned libevent submodule revision are recomputed over them.
         **carried_corpus,
         "contract_modules": contract_modules,
         "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
-        "contract_clause_pin": b00["contract_corpus"]["clause_pin_table"],
-        "contract_modules_per_directory": b00["contract_corpus"]["per_directory"],
+        "contract_clause_pin": contract_clause_pin,
+        "contract_modules_per_directory": contract_modules_per_directory,
         "libevent_submodule_pin": b00["submodule"]["declared_pin_sha"],
     },
     "workspace": {

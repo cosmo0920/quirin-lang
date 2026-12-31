@@ -191,6 +191,131 @@ def sources(repository, tracked=None):
     return dict(sorted(result.items()))
 
 
+def verify_modules_per_directory(per_directory, expected_total):
+    """Fail-closed sum check for `corpus.contract_modules_per_directory`
+    (card D02-BUCKETS-STALE, residual D02-B00-LEDGER-SNAPSHOT).
+
+    Every directory entry must map a non-empty string to a non-negative int
+    (excluding bool), and the sum of per-directory counts must equal
+    `expected_total` (the live `corpus.contract_modules` count). Raises
+    ValueError on any mismatch rather than publishing a stale snapshot beside
+    a live total.
+    """
+    if not isinstance(per_directory, dict) or not per_directory:
+        raise ValueError("contract_modules_per_directory must be a non-empty mapping")
+    if isinstance(expected_total, bool) or not isinstance(expected_total, int) or expected_total < 0:
+        raise ValueError(f"invalid expected contract_modules total: {expected_total!r}")
+    running = 0
+    for directory, count in per_directory.items():
+        if not isinstance(directory, str) or not directory:
+            raise ValueError(f"invalid contract directory key: {directory!r}")
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ValueError(f"invalid module count for directory {directory!r}: {count!r}")
+        running += count
+    if running != expected_total:
+        raise ValueError(
+            f"contract_modules_per_directory sums to {running} against "
+            f"contract_modules = {expected_total}; refusing stale or mismatched tally "
+            "(D02-B00-LEDGER-SNAPSHOT)"
+        )
+    return running
+
+
+def modules_per_directory(repository, tracked=None):
+    """Live per-directory count of canonical contract modules on disk.
+
+    Each logical path from `sources(repository, tracked)` is bucketed by its
+    top-level directory (or `.` if directly under a root), sorted by directory
+    name, and verified fail-closed to sum to `len(sources)`.
+    """
+    corpus_sources = sources(repository, tracked)
+    counts = {}
+    for logical in corpus_sources:
+        directory = logical.split("/", 1)[0] if "/" in logical else "."
+        counts[directory] = counts.get(directory, 0) + 1
+    ordered = dict(sorted(counts.items()))
+    verify_modules_per_directory(ordered, len(corpus_sources))
+    return ordered
+
+
+def clause_pin_summary(repository, tracked=None):
+    """Live clause-pin summary derived from provider `contract-inventory.lock`
+    files named by `providers/contract-load-path.json` (card D02-BUCKETS-STALE,
+    residual D02-B00-LEDGER-SNAPSHOT).
+
+    Replaces B00's frozen 59-module `clause_pin_table` snapshot. Cross-checks
+    every lockfile's schema, crate identity, per-file declaration/clause counts,
+    and exact logical-module set equality against `sources(repository, tracked)`;
+    raises ValueError on any discrepancy.
+    """
+    repository = Path(repository).resolve()
+    corpus_sources = sources(repository, tracked)
+    load_path_file = repository / "providers/contract-load-path.json"
+    if not load_path_file.is_file():
+        raise ValueError(f"missing load-path manifest: {load_path_file}")
+    records = json.loads(load_path_file.read_text(encoding="utf-8"))["crates"]
+    locked_files = {}
+    locked_crates = 0
+    files_carrying_extern = 0
+    extern_function_entries = 0
+    total_pinned_clauses = 0
+    for record in records:
+        name = record["name"]
+        lock_file = (load_path_file.parent / record["contracts"]).parent / "contract-inventory.lock"
+        if not lock_file.is_file():
+            raise ValueError(f"missing contract inventory lock: {lock_file}")
+        lock = json.loads(lock_file.read_text(encoding="utf-8"))
+        if lock.get("schema_version") != LOCK_SCHEMA or lock.get("crate") != name:
+            raise ValueError(f"{lock_file}: not a schema {LOCK_SCHEMA} lock of {name}")
+        locked_crates += 1
+        for logical, entry in lock["files"].items():
+            if logical in locked_files:
+                raise ValueError(f"{logical} is locked by both {locked_files[logical]} and {name}")
+            locked_files[logical] = name
+            declarations = entry["declarations"]
+            if entry["declaration_count"] != len(declarations):
+                raise ValueError(
+                    f"{name}:{logical}: declaration_count ({entry['declaration_count']}) "
+                    f"!= len(declarations) ({len(declarations)})"
+                )
+            clause_sum = sum(d["clauses"] for d in declarations)
+            if entry["clause_count"] != clause_sum:
+                raise ValueError(
+                    f"{name}:{logical}: clause_count ({entry['clause_count']}) "
+                    f"!= sum(clauses) ({clause_sum})"
+                )
+            if declarations:
+                files_carrying_extern += 1
+            extern_function_entries += len(declarations)
+            total_pinned_clauses += clause_sum
+    if set(locked_files) != set(corpus_sources):
+        missing = sorted(set(corpus_sources) - set(locked_files))
+        extra = sorted(set(locked_files) - set(corpus_sources))
+        raise ValueError(
+            f"contract-inventory.lock module set ({len(locked_files)}) disagrees with "
+            f"canonical corpus sources ({len(corpus_sources)}): "
+            f"missing_from_locks={missing[:5]}, extra_in_locks={extra[:5]}"
+        )
+    locked_modules = len(locked_files)
+    without_extern = locked_modules - files_carrying_extern
+    return {
+        "source": "providers/*/contract-inventory.lock (schema 2, checked by compiler/tests/qcore_contract_corpus.rs)",
+        "lock_schema_version": LOCK_SCHEMA,
+        "locked_crates": locked_crates,
+        "locked_modules": locked_modules,
+        "files_carrying_extern_contracts": files_carrying_extern,
+        "extern_function_entries": extern_function_entries,
+        "total_pinned_clauses": total_pinned_clauses,
+        "note": (
+            f"derived live from {locked_crates} provider contract-inventory.lock files "
+            f"covering all {locked_modules} canonical contract modules; "
+            f"{files_carrying_extern} modules declare extern functions "
+            f"({extern_function_entries} entries, {total_pinned_clauses} pinned clauses) and "
+            f"{without_extern} modules declare no extern functions"
+        ),
+    }
+
+
 LIBC_CRATE = "providers/quirin-provider-libc"
 LIBC_NAMES = LIBC_CRATE + "/libc-names.txt"
 # Hand-maintained Win32 OS API names the libc crate owns beside the generated

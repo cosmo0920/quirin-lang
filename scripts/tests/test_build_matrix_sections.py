@@ -42,6 +42,9 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+import contract_corpus  # noqa: E402
+
 GENERATOR = ROOT / "docs/reports/remaining-d02/build_matrix.py"
 COMMITTED = ROOT / "docs/reviews/r0_3/acceptance_matrix.json"
 
@@ -392,6 +395,30 @@ class BuildMatrixSections(unittest.TestCase):
                     for path in (ROOT / "contract" / directory).rglob("*"))
                 for directory in json.loads((ROOT / "contract/corpus.json").read_text())["roots"]),
         )
+        self.assertEqual(
+            produced["corpus"]["contract_modules_per_directory"],
+            contract_corpus.modules_per_directory(ROOT),
+        )
+        self.assertEqual(
+            sum(produced["corpus"]["contract_modules_per_directory"].values()),
+            produced["corpus"]["contract_modules"],
+        )
+        self.assertEqual(
+            produced["corpus"]["contract_clause_pin"],
+            contract_corpus.clause_pin_summary(ROOT),
+        )
+        self.assertEqual(
+            produced["corpus"]["contract_clause_pin"]["locked_modules"],
+            produced["corpus"]["contract_modules"],
+        )
+        # D02-B00-LEDGER-SNAPSHOT: produced output must never publish B00's
+        # frozen 59-module snapshot beside the live contract_modules count.
+        self.assertNotEqual(
+            sum(produced["corpus"]["contract_modules_per_directory"].values()),
+            59,
+        )
+        self.assertNotIn("const", produced["corpus"]["contract_clause_pin"])
+        self.assertNotIn("all 59 modules", produced["corpus"]["contract_clause_pin"]["note"])
         self.assertEqual(
             produced["validation"]["lean_audit_files"],
             sorted(path.name for path in (ROOT / "proof").glob("Audit*.lean")),
@@ -840,6 +867,29 @@ def check_committed_unverified_spec_items(matrix):
         )
 
 
+def check_corpus_module_tally(matrix):
+    """Verify `corpus.contract_modules_per_directory` and `corpus.contract_clause_pin`
+    against `corpus.contract_modules` (card D02-BUCKETS-STALE, residual
+    D02-B00-LEDGER-SNAPSHOT). Fails closed on any stale snapshot or sum mismatch."""
+    corpus = matrix["corpus"]
+    live_total = corpus["contract_modules"]
+    per_dir = corpus["contract_modules_per_directory"]
+    try:
+        contract_corpus.verify_modules_per_directory(per_dir, live_total)
+    except ValueError as error:
+        raise AssertionError(
+            f"{error}; regenerate through {GENERATOR.relative_to(ROOT)}"
+        ) from error
+    clause_pin = corpus["contract_clause_pin"]
+    if not isinstance(clause_pin, dict) or clause_pin.get("locked_modules") != live_total:
+        raise AssertionError(
+            f"corpus.contract_clause_pin.locked_modules is "
+            f"{clause_pin.get('locked_modules') if isinstance(clause_pin, dict) else None!r} "
+            f"against corpus.contract_modules = {live_total}; "
+            f"regenerate through {GENERATOR.relative_to(ROOT)}"
+        )
+
+
 class CommittedMatrixIsSelfConsistent(unittest.TestCase):
     """Card STABILITY-REEVAL-1 (wave 34) and card D02-DIMENSIONS-FOLLOWUP-COUNT.
 
@@ -882,6 +932,14 @@ class CommittedMatrixIsSelfConsistent(unittest.TestCase):
     def test_committed_unverified_spec_items_matches_derivation(self):
         committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
         check_committed_unverified_spec_items(committed)
+
+    def test_committed_corpus_module_tally_on_landing_gate(self):
+        """On landing gates (`QUIRIN_LANDING_GATE=1`), the committed matrix must
+        satisfy the live per-directory sum and lock-coverage invariants."""
+        if os.environ.get(LANDING_GATE_ENV) != "1":
+            return
+        committed = json.loads(COMMITTED.read_text(encoding="utf-8"))
+        check_corpus_module_tally(committed)
 
     def test_the_committed_matrix_keeps_the_generators_byte_format(self):
         """The second half of the same defect: a hand edit in another format
@@ -1002,6 +1060,128 @@ class CommittedMatrixDerivedDimensionMutationSelfTests(unittest.TestCase):
         with self.assertRaises(AssertionError) as ctx:
             check_committed_unverified_spec_items(mutated)
         self.assertIn("unverified_spec_items", str(ctx.exception))
+
+
+class CorpusModuleTallyFailClosedTests(unittest.TestCase):
+    """Card D02-BUCKETS-STALE (residual D02-B00-LEDGER-SNAPSHOT): live derivation
+    and fail-closed refusal for `corpus.contract_modules_per_directory` and
+    `corpus.contract_clause_pin`."""
+
+    B00_FROZEN_59 = {
+        "cfl": 2,
+        "chunkio": 40,
+        "cmetrics": 1,
+        "fluent_bit": 3,
+        "language": 1,
+        "libc": 1,
+        "library": 2,
+        "librdkafka": 4,
+        "monkey": 5,
+    }
+
+    def test_generated_matrix_passes_corpus_module_tally_check(self):
+        with tempfile.TemporaryDirectory(prefix="qcore-matrix-") as scratch:
+            produced = generate_ok(self, pathlib.Path(scratch) / "out.json")
+        check_corpus_module_tally(produced)
+
+    def test_verify_modules_per_directory_refuses_stale_b00_snapshot(self):
+        live_total = len(contract_corpus.sources(ROOT))
+        self.assertEqual(sum(self.B00_FROZEN_59.values()), 59)
+        for stale_live_total in (247, live_total):
+            with self.subTest(live_total=stale_live_total):
+                with self.assertRaises(ValueError) as ctx:
+                    contract_corpus.verify_modules_per_directory(
+                        self.B00_FROZEN_59, stale_live_total
+                    )
+                self.assertIn("59", str(ctx.exception))
+                self.assertIn(str(stale_live_total), str(ctx.exception))
+
+    def test_verify_modules_per_directory_refuses_off_by_one_and_invalid_values(self):
+        live_per_dir = contract_corpus.modules_per_directory(ROOT)
+        live_total = sum(live_per_dir.values())
+        self.assertEqual(
+            contract_corpus.verify_modules_per_directory(live_per_dir, live_total),
+            live_total,
+        )
+        with self.assertRaises(ValueError):
+            contract_corpus.verify_modules_per_directory(live_per_dir, live_total + 1)
+        with self.assertRaises(ValueError):
+            contract_corpus.verify_modules_per_directory(live_per_dir, live_total - 1)
+        with self.assertRaises(ValueError):
+            contract_corpus.verify_modules_per_directory({}, 0)
+        with self.assertRaises(ValueError):
+            contract_corpus.verify_modules_per_directory({"chunkio": -1}, -1)
+        with self.assertRaises(ValueError):
+            contract_corpus.verify_modules_per_directory({"chunkio": True}, 1)
+
+    def test_corpus_module_tally_mutation_refuses_stale_snapshot_and_lock_mismatch(self):
+        with tempfile.TemporaryDirectory(prefix="qcore-matrix-") as scratch:
+            produced = generate_ok(self, pathlib.Path(scratch) / "out.json")
+        stale_dirs = copy.deepcopy(produced)
+        stale_dirs["corpus"]["contract_modules_per_directory"] = dict(self.B00_FROZEN_59)
+        with self.assertRaises(AssertionError) as ctx:
+            check_corpus_module_tally(stale_dirs)
+        self.assertIn("D02-B00-LEDGER-SNAPSHOT", str(ctx.exception))
+
+        stale_pin = copy.deepcopy(produced)
+        stale_pin["corpus"]["contract_clause_pin"]["locked_modules"] = 59
+        with self.assertRaises(AssertionError) as ctx:
+            check_corpus_module_tally(stale_pin)
+        self.assertIn("locked_modules", str(ctx.exception))
+
+    def test_clause_pin_summary_refuses_stale_lockfile_missing_a_module(self):
+        """A synthetic repo where a provider lockfile omits a live contract
+        module must be refused fail-closed."""
+        with tempfile.TemporaryDirectory(prefix="qcore-lock-stale-") as scratch:
+            repo = pathlib.Path(scratch)
+            (repo / "contract").mkdir(parents=True)
+            (repo / "providers/demo-provider/contracts/demo").mkdir(parents=True)
+            (repo / "providers/demo-provider/contracts/demo/a.qv").write_text(
+                "extern fn a();\n", encoding="utf-8"
+            )
+            (repo / "providers/demo-provider/contracts/demo/b.qv").write_text(
+                "extern fn b();\n", encoding="utf-8"
+            )
+            (repo / "contract/corpus.json").write_text(
+                json.dumps({
+                    "schema_version": 2,
+                    "load_path": "../providers/contract-load-path.json",
+                    "roots": ["../providers/demo-provider/contracts"],
+                }),
+                encoding="utf-8",
+            )
+            (repo / "providers/contract-load-path.json").write_text(
+                json.dumps({
+                    "schema_version": 1,
+                    "crates": [{
+                        "name": "demo-provider",
+                        "contracts": "demo-provider/contracts",
+                        "resource_view": [],
+                    }],
+                }),
+                encoding="utf-8",
+            )
+            # Lockfile only records a.qv, omitting b.qv -> must refuse.
+            (repo / "providers/demo-provider/contract-inventory.lock").write_text(
+                json.dumps({
+                    "schema_version": 2,
+                    "crate": "demo-provider",
+                    "contracts": "demo-provider/contracts",
+                    "resource_view": [],
+                    "files": {
+                        "demo/a.qv": {
+                            "declaration_count": 1,
+                            "clause_count": 2,
+                            "declarations": [{"name": "a", "clauses": 2}],
+                            "other_declarations": [],
+                        }
+                    },
+                }),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError) as ctx:
+                contract_corpus.clause_pin_summary(repo)
+            self.assertIn("disagrees with canonical corpus sources", str(ctx.exception))
 
 
 if __name__ == "__main__":
