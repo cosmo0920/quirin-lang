@@ -191,6 +191,25 @@ struct RecordInfo {
     /// Unions, anonymous aggregates, pointer/array/qualified members and
     /// unresolved typedefs are absent by construction.
     record_fields: BTreeMap<String, String>,
+    /// Card **W44-CHAIN-SUBSCRIPT**: fixed-size, single-dimension, unqualified
+    /// array-of-record members (`struct TAG m[N];` or agreeing struct typedef
+    /// `T_t m[N];`), mapped to `TAG`. Used by [`crate::indirect_chain_access`]
+    /// to step into an embedded struct array element without a pointer
+    /// dereference. Unions, flexible arrays, multi-dimensional arrays,
+    /// `volatile`/`_Atomic` members and unresolved typedefs are absent by
+    /// construction.
+    record_array_fields: BTreeMap<String, String>,
+    /// Card **W44-CHAIN-SUBSCRIPT**: fixed-size, single-dimension, unqualified
+    /// array-of-record-pointer members (`struct TAG *m[N];` or `T_t *m[N];`),
+    /// mapped to `TAG`. Used by [`crate::indirect_chain_access`] for
+    /// `a->b[i]->c` chains; the `->` after `[i]` carries a pointer link
+    /// obligation.
+    record_pointer_array_fields: BTreeMap<String, String>,
+    /// Card **W44-CHAIN-SUBSCRIPT**: fixed-size, single-dimension, unqualified
+    /// scalar array members (`int m[N];`, `char m[N];`, etc.). Used by
+    /// [`crate::indirect_chain_access`] for terminal `a->b[i]` scalar reads and
+    /// writes as a same-object step.
+    scalar_array_fields: BTreeSet<String>,
     /// Members declared with *exactly one* `*` over a specifier list this
     /// reader resolves to a `struct` tag or to an arithmetic/enumeration type,
     /// with no array modifier and no rejecting qualifier. Such a member holds
@@ -294,6 +313,9 @@ struct RecordMembers {
     borrowable_fields: BTreeSet<String>,
     record_pointer_fields: BTreeMap<String, String>,
     record_fields: BTreeMap<String, String>,
+    record_array_fields: BTreeMap<String, String>,
+    record_pointer_array_fields: BTreeMap<String, String>,
+    scalar_array_fields: BTreeSet<String>,
     single_pointer_fields: BTreeSet<String>,
     defined_alias_pointer_fields: BTreeSet<String>,
     void_pointer_fields: BTreeSet<String>,
@@ -372,6 +394,12 @@ pub(crate) struct FunctionTypes {
     /// `SCALAR name [ N ]` — and `None` for a name declared more than once with
     /// different answers. A side table: no [`DeclaredType`] answer changes.
     elements: BTreeMap<String, Option<ScalarElement>>,
+    /// Card **W44-CHAIN-SUBSCRIPT**: single-dimension, unqualified
+    /// array-of-record locals and formals (`struct TAG a[N]` / `T_t a[N]`),
+    /// distinguishing automatic locals (same-object) from formals (C11
+    /// 6.7.6.3p7 pointer decay), with `None` on conflicting redeclaration.
+    /// A side table: no [`DeclaredType`] answer changes.
+    record_arrays: BTreeMap<String, Option<RecordArrayKind>>,
     /// Card **FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS**: the parameter list
     /// carries a function-pointer formal, which the reader now reads as an
     /// `Opaque` name instead of refusing the function. Rule 5g's
@@ -664,7 +692,12 @@ pub(crate) fn record_body_refusal<'a>(body: &[&'a str]) -> Option<&'a str> {
         })
 }
 
-fn matching_close(texts: &[&str], open_index: usize, open: &str, close: &str) -> Option<usize> {
+pub(crate) fn matching_close(
+    texts: &[&str],
+    open_index: usize,
+    open: &str,
+    close: &str,
+) -> Option<usize> {
     let mut depth = 0usize;
     for (index, text) in texts.iter().enumerate().skip(open_index) {
         if *text == open {
@@ -1033,6 +1066,9 @@ impl TypedAccessModel {
                 entry.borrowable_fields.clear();
                 entry.record_pointer_fields.clear();
                 entry.record_fields.clear();
+                entry.record_array_fields.clear();
+                entry.record_pointer_array_fields.clear();
+                entry.scalar_array_fields.clear();
                 entry.single_pointer_fields.clear();
                 entry.defined_alias_pointer_fields.clear();
                 entry.void_pointer_fields.clear();
@@ -1064,6 +1100,9 @@ impl TypedAccessModel {
                 entry.borrowable_fields = members.borrowable_fields;
                 entry.record_pointer_fields = members.record_pointer_fields;
                 entry.record_fields = members.record_fields;
+                entry.record_array_fields = members.record_array_fields;
+                entry.record_pointer_array_fields = members.record_pointer_array_fields;
+                entry.scalar_array_fields = members.scalar_array_fields;
                 entry.single_pointer_fields = members.single_pointer_fields;
                 entry.defined_alias_pointer_fields = members.defined_alias_pointer_fields;
                 entry.void_pointer_fields = members.void_pointer_fields;
@@ -1104,6 +1143,9 @@ impl TypedAccessModel {
         let mut borrowable_fields = BTreeSet::new();
         let mut record_pointer_fields = BTreeMap::new();
         let mut record_fields = BTreeMap::new();
+        let mut record_array_fields = BTreeMap::new();
+        let mut record_pointer_array_fields = BTreeMap::new();
+        let mut scalar_array_fields = BTreeSet::new();
         let mut single_pointer_fields = BTreeSet::new();
         let mut defined_alias_pointer_fields = BTreeSet::new();
         let mut void_pointer_fields = BTreeSet::new();
@@ -1144,6 +1186,29 @@ impl TypedAccessModel {
             for declarator in declarators {
                 let name = declarator.name?;
                 if declarator.array {
+                    // Card W44-CHAIN-SUBSCRIPT: record fixed-size,
+                    // single-dimension, unqualified array members for scalar
+                    // arrays (`int m[N]`), embedded struct arrays (`struct T
+                    // m[N]`), and struct-pointer arrays (`struct T *m[N]`).
+                    // Flexible arrays (`m[]`), multi-dimensional arrays,
+                    // unions, `volatile`/`_Atomic`, and unresolved typedefs
+                    // stay absent.
+                    if declarator.fixed_array && !qualified && declarator.dimensions == 1 {
+                        if declarator.stars == 0 {
+                            if scalar_specifiers {
+                                scalar_array_fields.insert(name);
+                            } else if let DeclaredType::Record(embedded) =
+                                self.classify_specifiers(&specifiers, 0)
+                            {
+                                record_array_fields.insert(name, embedded);
+                            }
+                        } else if declarator.stars == 1
+                            && let DeclaredType::Record(pointee) =
+                                self.classify_specifiers(&specifiers, 0)
+                        {
+                            record_pointer_array_fields.insert(name, pointee);
+                        }
+                    }
                     continue;
                 }
                 // O04-B09B10: a member with no `*` is a sub-object of this
@@ -1271,6 +1336,9 @@ impl TypedAccessModel {
             borrowable_fields,
             record_pointer_fields,
             record_fields,
+            record_array_fields,
+            record_pointer_array_fields,
+            scalar_array_fields,
             single_pointer_fields,
             defined_alias_pointer_fields,
             void_pointer_fields,
@@ -2250,6 +2318,41 @@ impl TypedAccessModel {
             .and_then(|record| record.record_fields.get(field))
             .map(String::as_str)
     }
+
+    /// Card **W44-CHAIN-SUBSCRIPT**: the element struct tag of `tag`'s
+    /// fixed-size, single-dimension, unqualified embedded record-array member
+    /// `field` (`struct T field[N]` or agreeing struct typedef `T_t field[N]`).
+    /// The element record itself is checked by the chain walker on re-entry.
+    pub(crate) fn record_array_field(&self, tag: &str, field: &str) -> Option<&str> {
+        self.records
+            .get(tag)
+            .filter(|record| record.complete && !record.union_tag && record.definitions == 1)
+            .and_then(|record| record.record_array_fields.get(field))
+            .map(String::as_str)
+    }
+
+    /// Card **W44-CHAIN-SUBSCRIPT**: the pointee struct tag of `tag`'s
+    /// fixed-size, single-dimension, unqualified record-pointer-array member
+    /// `field` (`struct T *field[N]` or `T_t *field[N]`).
+    pub(crate) fn record_pointer_array_field(&self, tag: &str, field: &str) -> Option<&str> {
+        self.records
+            .get(tag)
+            .filter(|record| record.complete && !record.union_tag && record.definitions == 1)
+            .and_then(|record| record.record_pointer_array_fields.get(field))
+            .map(String::as_str)
+    }
+
+    /// Card **W44-CHAIN-SUBSCRIPT**: whether `tag`'s single complete non-union
+    /// definition declares `field` as a fixed-size, single-dimension,
+    /// unqualified scalar array member (`int field[N]`, `char field[N]`, etc.).
+    pub(crate) fn scalar_array_field(&self, tag: &str, field: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            record.complete
+                && !record.union_tag
+                && record.definitions == 1
+                && record.scalar_array_fields.contains(field)
+        })
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -2257,6 +2360,10 @@ struct Declarator {
     name: Option<String>,
     stars: usize,
     array: bool,
+    /// Card **W44-CHAIN-SUBSCRIPT**: whether every `[ ... ]` group in this
+    /// declarator carried a non-empty bound (excludes flexible array members
+    /// `m[]` from struct array-field tables).
+    fixed_array: bool,
     /// Card **W43-INDIRECT-ACCESS-GENERAL**: how many trailing `[ … ]` groups
     /// the declarator carries. Read only by [`scalar_element`].
     dimensions: usize,
@@ -2286,9 +2393,13 @@ fn split_declarator<'a>(group: &[&'a str]) -> Option<(Vec<&'a str>, Declarator)>
 fn read_declarator(group: &[&str]) -> Option<Declarator> {
     let mut rest = group;
     let mut array = false;
+    let mut fixed_array = true;
     let mut dimensions = 0usize;
     while rest.last() == Some(&"]") {
         let open = rest.iter().rposition(|text| *text == "[")?;
+        if open + 1 == rest.len() - 1 {
+            fixed_array = false;
+        }
         rest = &rest[..open];
         array = true;
         dimensions += 1;
@@ -2298,6 +2409,7 @@ fn read_declarator(group: &[&str]) -> Option<Declarator> {
     }
     let mut declarator = Declarator {
         array,
+        fixed_array: array && fixed_array,
         dimensions,
         ..Declarator::default()
     };
@@ -2426,6 +2538,7 @@ impl FunctionTypes {
         let function_pointer_formals = parameters.contains(&"(");
         let mut variables = BTreeMap::new();
         let mut elements = BTreeMap::new();
+        let mut record_arrays = BTreeMap::new();
         let mut pointed = PointedNames::new();
         let mut census = DeclCensus::default();
         if !read_parameters(
@@ -2433,20 +2546,22 @@ impl FunctionTypes {
             parameters,
             &mut variables,
             &mut elements,
+            &mut record_arrays,
             &mut pointed,
             &mut census,
         ) {
-            return Self::build(None, bound, BTreeMap::new(), false, census);
+            return Self::build(None, bound, BTreeMap::new(), BTreeMap::new(), false, census);
         }
         if !read_locals(
             model,
             body,
             &mut variables,
             &mut elements,
+            &mut record_arrays,
             &mut pointed,
             &mut census,
         ) {
-            return Self::build(None, bound, BTreeMap::new(), false, census);
+            return Self::build(None, bound, BTreeMap::new(), BTreeMap::new(), false, census);
         }
         Self {
             pointed,
@@ -2454,6 +2569,7 @@ impl FunctionTypes {
                 Some(variables),
                 bound,
                 elements,
+                record_arrays,
                 function_pointer_formals,
                 census,
             )
@@ -2467,6 +2583,7 @@ impl FunctionTypes {
         variables: Option<BTreeMap<String, DeclaredType>>,
         bound: BTreeSet<String>,
         elements: BTreeMap<String, Option<ScalarElement>>,
+        record_arrays: BTreeMap<String, Option<RecordArrayKind>>,
         function_pointer_formals: bool,
         census: DeclCensus,
     ) -> Self {
@@ -2474,6 +2591,7 @@ impl FunctionTypes {
             variables,
             bound,
             elements,
+            record_arrays,
             function_pointer_formals,
             pointed: PointedNames::new(),
             #[cfg(feature = "indirect-census")]
@@ -2499,6 +2617,14 @@ impl FunctionTypes {
     pub(crate) fn scalar_element(&self, name: &str) -> Option<ScalarElement> {
         self.variables.as_ref()?;
         self.elements.get(name).copied().flatten()
+    }
+
+    /// Card **W44-CHAIN-SUBSCRIPT**: the record-array declaration of `name`,
+    /// when `name` is declared consistently as a single-dimension unqualified
+    /// array of a named `struct` (`struct T name[N]` or `T_t name[N]`).
+    pub(crate) fn record_array_element(&self, name: &str) -> Option<&RecordArrayKind> {
+        self.variables.as_ref()?;
+        self.record_arrays.get(name)?.as_ref()
     }
 
     /// Whether `name` is a declared scalar variable of this function.
@@ -2723,6 +2849,55 @@ pub(crate) enum PointerKind {
     Record,
 }
 
+/// Card **W44-CHAIN-SUBSCRIPT**: a single-dimension, unqualified array of a
+/// named `struct` declared as a local or formal.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RecordArrayKind {
+    /// Automatic local `struct T a[N]`: same-object sub-object array.
+    Local(String),
+    /// Formal parameter `struct T a[N]` / `struct T a[]`: decays to
+    /// `struct T *a` (C11 6.7.6.3p7), so indexing dereferences `a`.
+    Formal(String),
+}
+
+/// The [`RecordArrayKind`] one declarator gives its name, if any.
+fn record_array_element_of(
+    model: &TypedAccessModel,
+    specifiers: &[&str],
+    declarator: &Declarator,
+    formal: bool,
+) -> Option<RecordArrayKind> {
+    if declarator.stars != 0 || declarator.dimensions != 1 {
+        return None;
+    }
+    let DeclaredType::Record(tag) = model.classify_specifiers(specifiers, 0) else {
+        return None;
+    };
+    Some(if formal {
+        RecordArrayKind::Formal(tag)
+    } else {
+        RecordArrayKind::Local(tag)
+    })
+}
+
+/// Record one declaration's record-array answer, retiring the name on a
+/// conflicting redeclaration in an inner scope.
+fn record_record_array(
+    record_arrays: &mut BTreeMap<String, Option<RecordArrayKind>>,
+    name: &str,
+    kind: Option<RecordArrayKind>,
+) {
+    match record_arrays.get(name) {
+        Some(existing) if *existing != kind => {
+            record_arrays.insert(name.to_owned(), None);
+        }
+        Some(_) => {}
+        None => {
+            record_arrays.insert(name.to_owned(), kind);
+        }
+    }
+}
+
 /// The [`ScalarElement`] one declarator gives its name, if any. `volatile` and
 /// `_Atomic` specifier lists are never `Scalar`, so neither is ever an element.
 fn scalar_element(
@@ -2790,6 +2965,7 @@ fn read_parameters(
     parameters: &[&str],
     variables: &mut BTreeMap<String, DeclaredType>,
     elements: &mut BTreeMap<String, Option<ScalarElement>>,
+    record_arrays: &mut BTreeMap<String, Option<RecordArrayKind>>,
     pointed: &mut PointedNames,
     census: &mut DeclCensus,
 ) -> bool {
@@ -2839,6 +3015,7 @@ fn read_parameters(
                 Some(crate::indirect_census::OpaqueCause::FunctionPointerDeclarator)
             );
             record_element(elements, name, None);
+            record_record_array(record_arrays, name, None);
             record_variable(variables, name.to_owned(), DeclaredType::Opaque, census);
             continue;
         }
@@ -2854,6 +3031,7 @@ fn read_parameters(
         // its pointer spelling.
         let element = scalar_element(model, &specifiers, &declarator)
             .or_else(|| model.pointer_typedef_formal_element(&specifiers, &declarator));
+        let rec_array = record_array_element_of(model, &specifiers, &declarator, true);
         let Some(name) = declarator.name else {
             continue;
         };
@@ -2881,6 +3059,7 @@ fn read_parameters(
         };
         note_name_opaque!(census, name, note);
         record_element(elements, &name, element);
+        record_record_array(record_arrays, &name, rec_array);
         record_variable(variables, name, kind, census);
     }
     true
@@ -2892,6 +3071,7 @@ fn read_locals(
     body: &[&str],
     variables: &mut BTreeMap<String, DeclaredType>,
     elements: &mut BTreeMap<String, Option<ScalarElement>>,
+    record_arrays: &mut BTreeMap<String, Option<RecordArrayKind>>,
     pointed: &mut PointedNames,
     census: &mut DeclCensus,
 ) -> bool {
@@ -2918,7 +3098,14 @@ fn read_locals(
             );
             return false;
         };
-        if !read_declaration(model, &body[start..end], variables, elements, census) {
+        if !read_declaration(
+            model,
+            &body[start..end],
+            variables,
+            elements,
+            record_arrays,
+            census,
+        ) {
             return false;
         }
         model
@@ -2958,6 +3145,7 @@ pub(crate) fn unique_local_names(model: &TypedAccessModel, body: &[&str]) -> BTr
             &body[start..end],
             &mut names,
             &mut BTreeMap::new(),
+            &mut BTreeMap::new(),
             &mut DeclCensus::default(),
         ) {
             return BTreeSet::new();
@@ -2978,6 +3166,7 @@ fn read_declaration(
     declaration: &[&str],
     variables: &mut BTreeMap<String, DeclaredType>,
     elements: &mut BTreeMap<String, Option<ScalarElement>>,
+    record_arrays: &mut BTreeMap<String, Option<RecordArrayKind>>,
     census: &mut DeclCensus,
 ) -> bool {
     // Initializers are dropped before the declarator is read: an initializer
@@ -3031,6 +3220,7 @@ fn read_declaration(
         // reads as its pointer spelling.
         let element = scalar_element(model, &specifiers, &declarator)
             .or_else(|| model.pointer_typedef_formal_element(&specifiers, &declarator));
+        let rec_array = record_array_element_of(model, &specifiers, &declarator, false);
         let Some(name) = declarator.name else {
             continue;
         };
@@ -3058,6 +3248,7 @@ fn read_declaration(
         };
         note_name_opaque!(census, name, note);
         record_element(elements, &name, element);
+        record_record_array(record_arrays, &name, rec_array);
         record_variable(variables, name, kind, census);
     }
     true
@@ -3103,6 +3294,7 @@ fn file_scope_names(model: &TypedAccessModel, texts: &[&str]) -> BTreeSet<String
             model,
             &texts[start..end],
             &mut found,
+            &mut BTreeMap::new(),
             &mut BTreeMap::new(),
             &mut DeclCensus::default(),
         ) {

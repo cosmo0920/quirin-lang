@@ -108,7 +108,8 @@ use std::collections::BTreeSet;
 
 use crate::borrowed_actual::UntrackedBases;
 use crate::typed_field_access::{
-    DeclaredType, FunctionTypes, TypedAccessModel, TypedScalarPlan, is_name,
+    DeclaredType, FunctionTypes, RecordArrayKind, TypedAccessModel, TypedScalarPlan, is_name,
+    is_scalar_value_expression, matching_close,
 };
 
 /// Maximum number of member selections in one admitted chain: card O04-ARMS's
@@ -266,37 +267,103 @@ impl ParsedChain {
     }
 }
 
+/// The parsed root of a chain-shaped access at `index`.
+struct ParsedRoot {
+    root: String,
+    dereferenced: bool,
+    tag: String,
+    first_field: usize,
+    initial_selections: usize,
+    root_subscripted: bool,
+}
+
 /// The root of a chain-shaped access at `index`: its name, whether it is
-/// dereferenced, its record tag, and the index of the first member.
+/// dereferenced, its record tag, the index of the first member, and whether
+/// the root carried a `[scalar_index]` subscript (card W44-CHAIN-SUBSCRIPT).
 fn parse_root(
     texts: &[&str],
     index: usize,
+    model: &TypedAccessModel,
     types: &FunctionTypes,
-) -> Result<(String, bool, String, usize), ChainRefusal> {
+) -> Result<ParsedRoot, ChainRefusal> {
     let at = |offset: usize| texts.get(index + offset).copied();
-    let (root, dereferenced, first_field) = if at(0) == Some("(")
+    if at(0) == Some("(")
         && at(1) == Some("*")
         && at(2).is_some_and(is_name)
         && at(3) == Some(")")
         && at(4) == Some(".")
     {
-        (at(2).unwrap_or_default(), true, index + 5)
-    } else if let Some(name) = at(0).filter(|text| is_name(text)) {
-        match (at(1), at(2)) {
-            (Some("-"), Some(">")) => (name, true, index + 3),
-            (Some("."), _) => (name, false, index + 2),
-            _ => return Err(ChainRefusal::NotAChain),
-        }
-    } else {
+        let root = at(2).unwrap_or_default();
+        let tag = match types.declared_type(root) {
+            Some(DeclaredType::RecordPointer(tag)) => tag.clone(),
+            Some(_) => return Err(ChainRefusal::RootUntyped),
+            None => return Err(ChainRefusal::RootUndeclared),
+        };
+        return Ok(ParsedRoot {
+            root: root.to_owned(),
+            dereferenced: true,
+            tag,
+            first_field: index + 5,
+            initial_selections: 0,
+            root_subscripted: false,
+        });
+    }
+    let Some(name) = at(0).filter(|text| is_name(text)) else {
         return Err(ChainRefusal::NotAChain);
     };
-    let tag = match (types.declared_type(root), dereferenced) {
+    // Card W44-CHAIN-SUBSCRIPT: `a[index].f` where `a` is `struct T *a` or
+    // `struct T a[N]` (local or formal) and `index` is a pure scalar-only
+    // expression.
+    if at(1) == Some("[") {
+        let Some(close) = matching_close(texts, index + 1, "[", "]") else {
+            return Err(ChainRefusal::NotAChain);
+        };
+        if texts.get(close + 1) != Some(&".") {
+            return Err(ChainRefusal::NotAChain);
+        }
+        let (tag, dereferenced) = match types.declared_type(name) {
+            Some(DeclaredType::RecordPointer(tag)) => (tag.clone(), true),
+            _ => match types.record_array_element(name) {
+                Some(RecordArrayKind::Formal(tag)) => (tag.clone(), true),
+                Some(RecordArrayKind::Local(tag)) => (tag.clone(), false),
+                None if types.declared_type(name).is_some() => {
+                    return Err(ChainRefusal::RootUntyped);
+                }
+                None => return Err(ChainRefusal::RootUndeclared),
+            },
+        };
+        let subscript = &texts[index + 2..close];
+        if !is_scalar_value_expression(subscript, model, types) {
+            return Err(ChainRefusal::Subscript);
+        }
+        return Ok(ParsedRoot {
+            root: name.to_owned(),
+            dereferenced,
+            tag,
+            first_field: close + 2,
+            initial_selections: 1,
+            root_subscripted: true,
+        });
+    }
+    let (dereferenced, first_field) = match (at(1), at(2)) {
+        (Some("-"), Some(">")) => (true, index + 3),
+        (Some("."), _) => (false, index + 2),
+        _ => return Err(ChainRefusal::NotAChain),
+    };
+    let tag = match (types.declared_type(name), dereferenced) {
         (Some(DeclaredType::RecordPointer(tag)), true) => tag.clone(),
         (Some(DeclaredType::Record(tag)), false) => tag.clone(),
         (Some(_), _) => return Err(ChainRefusal::RootUntyped),
         (None, _) => return Err(ChainRefusal::RootUndeclared),
     };
-    Ok((root.to_owned(), dereferenced, tag, first_field))
+    Ok(ParsedRoot {
+        root: name.to_owned(),
+        dereferenced,
+        tag,
+        first_field,
+        initial_selections: 0,
+        root_subscripted: false,
+    })
 }
 
 /// Parse one member chain of two or more selections starting at `index`.
@@ -312,10 +379,21 @@ pub(crate) fn parse_chain(
     model: &TypedAccessModel,
     types: &FunctionTypes,
 ) -> Result<ParsedChain, ChainRefusal> {
-    let (root, dereferenced_root, mut tag, mut field_index) = parse_root(texts, index, types)?;
+    let ParsedRoot {
+        root,
+        dereferenced: dereferenced_root,
+        mut tag,
+        first_field: mut field_index,
+        initial_selections,
+        root_subscripted,
+    } = parse_root(texts, index, model, types)?;
     let mut links: Vec<String> = Vec::new();
-    let mut segment = String::new();
-    let mut selections = 0usize;
+    let mut segment = if root_subscripted {
+        "[]".to_owned()
+    } else {
+        String::new()
+    };
+    let mut selections = initial_selections;
     loop {
         let field = texts
             .get(field_index)
@@ -370,7 +448,107 @@ pub(crate) fn parse_chain(
                 field_index = after + 1;
                 continue;
             }
-            Some("[") => return Err(ChainRefusal::Subscript),
+            // Card W44-CHAIN-SUBSCRIPT: `[index]` on a member, with `index` a
+            // pure scalar-only expression (no calls, no writes, no derefs, no
+            // nested subscripts; bounds unchecked).
+            // - Embedded scalar array (`int b[N]`): terminal same-object step.
+            // - Embedded struct array (`struct T b[N]`): same-object step (`.`).
+            // - Record pointer (`struct T *b`): pointer dereference step (`.`),
+            //   pushing `segment` into `links` just like `->`.
+            // - Record pointer array (`struct T *b[N]`): selects pointer element
+            //   then dereferences via `->`, pushing `segment[]` into `links`.
+            Some("[") => {
+                if !model.record_definition_is_complete(&tag) {
+                    return Err(ChainRefusal::IncompleteRecord);
+                }
+                let close = matching_close(texts, after, "[", "]").ok_or(ChainRefusal::Malformed)?;
+                let subscript = &texts[after + 1..close];
+                if !is_scalar_value_expression(subscript, model, types) {
+                    return Err(ChainRefusal::Subscript);
+                }
+                selections += 1;
+                if selections > CHAIN_SELECTION_LIMIT {
+                    return Err(ChainRefusal::DepthLimit);
+                }
+                let next_after = close + 1;
+                let next_arrow =
+                    texts.get(next_after) == Some(&"-") && texts.get(next_after + 1) == Some(&">");
+                let next_dot = texts.get(next_after) == Some(&".");
+                if model.scalar_array_field(&tag, field) {
+                    if texts.get(next_after) == Some(&"(") {
+                        return Err(ChainRefusal::Call);
+                    }
+                    if next_arrow || next_dot || texts.get(next_after) == Some(&"[") {
+                        return Err(ChainRefusal::Subscript);
+                    }
+                    segment.push_str("[]");
+                    return Ok(ParsedChain {
+                        end: next_after,
+                        root,
+                        dereferenced_root,
+                        links,
+                        member: segment,
+                        member_kind: MemberKind::Scalar,
+                        selections,
+                    });
+                }
+                if let Some(embedded) = model.record_array_field(&tag, field) {
+                    if next_dot {
+                        if selections >= CHAIN_SELECTION_LIMIT {
+                            return Err(ChainRefusal::DepthLimit);
+                        }
+                        segment.push_str("[]");
+                        tag = embedded.to_owned();
+                        field_index = next_after + 1;
+                        continue;
+                    }
+                    if next_arrow {
+                        return Err(ChainRefusal::NonPointerLink);
+                    }
+                    if texts.get(next_after) == Some(&"(") {
+                        return Err(ChainRefusal::Call);
+                    }
+                    return Err(ChainRefusal::Subscript);
+                }
+                if let Some(pointee) = model.record_pointer_field(&tag, field) {
+                    if next_dot {
+                        if selections >= CHAIN_SELECTION_LIMIT {
+                            return Err(ChainRefusal::DepthLimit);
+                        }
+                        links.push(std::mem::take(&mut segment));
+                        tag = pointee.to_owned();
+                        field_index = next_after + 1;
+                        continue;
+                    }
+                    if next_arrow {
+                        return Err(ChainRefusal::NonPointerLink);
+                    }
+                    if texts.get(next_after) == Some(&"(") {
+                        return Err(ChainRefusal::Call);
+                    }
+                    return Err(ChainRefusal::Subscript);
+                }
+                if let Some(pointee) = model.record_pointer_array_field(&tag, field) {
+                    if next_arrow {
+                        if selections >= CHAIN_SELECTION_LIMIT {
+                            return Err(ChainRefusal::DepthLimit);
+                        }
+                        segment.push_str("[]");
+                        links.push(std::mem::take(&mut segment));
+                        tag = pointee.to_owned();
+                        field_index = next_after + 2;
+                        continue;
+                    }
+                    if next_dot {
+                        return Err(ChainRefusal::DotLink);
+                    }
+                    if texts.get(next_after) == Some(&"(") {
+                        return Err(ChainRefusal::Call);
+                    }
+                    return Err(ChainRefusal::Subscript);
+                }
+                return Err(ChainRefusal::Subscript);
+            }
             Some("(") => return Err(ChainRefusal::Call),
             _ => {}
         }
@@ -769,8 +947,9 @@ mod tests {
             // A pointer-valued final member: a member-link question.
             "p -> b -> c -> s = 0",
             "p -> b -> text = 0",
-            // A subscript, a call.
-            "p -> b [ 0 ] . k = 1",
+            // Mutating/call subscripts, a call.
+            "p -> b [ x ++ ] . k = 1",
+            "p -> b [ f ( ) ] . k = 1",
             // Pointer with `.` and embedded non-pointer with `->` refuse.
             "p -> b . k = 1",
             "p -> b -> inner -> n = 1",
@@ -1132,5 +1311,127 @@ mod tests {
             parse_chain(&texts("a -> m -> k"), 0, &model, &types),
             Err(ChainRefusal::NonPointerLink)
         );
+    }
+
+    #[test]
+    fn subscript_chain_steps_and_fail_closed_controls() {
+        const SUB: &str = "\
+            struct leaf { int n; }; \
+            typedef struct leaf leaf_t; \
+            struct outer { \
+                leaf_t items[4]; \
+                struct leaf *ptr; \
+                struct leaf *ptrs[4]; \
+                int nums[4]; \
+            }; \
+            union u_sub { int x; }; \
+            struct fwd; \
+            struct dup { int x; }; struct dup { int x; }; \
+            struct bad_sub { \
+                union u_sub u[2]; \
+                struct fwd f[2]; \
+                struct dup d[2]; \
+                volatile struct leaf v[2]; \
+                struct leaf flex[]; \
+                struct leaf mat[2][2]; \
+            };";
+        let model = TypedAccessModel::read(&texts(SUB));
+        let params = texts(
+            "struct leaf * lp , struct leaf farr [ 4 ] , struct outer * a , \
+             struct outer s , struct bad_sub * bad , union u_sub * up , int i , int * ip",
+        );
+        let body = texts("struct leaf larr [ 4 ] ; int y ; y = 0 ;");
+        let types = FunctionTypes::read(&model, &params, &body, &BTreeSet::new());
+        let bases = crate::borrowed_actual::untracked_bases(
+            &body,
+            &BTreeSet::new(),
+            &ResourceContracts::default(),
+            &BTreeSet::new(),
+            &model,
+            &types,
+        );
+
+        // `lp[i].n = 1`: pointer root -> dereferenced_root = true, 0 links.
+        let plan = chain_statement(&texts("lp [ i ] . n = 1"), &model, &types, &bases)
+            .expect("lp[i].n = 1 is admitted");
+        assert_eq!(plan.plan.bases, vec!["lp".to_owned()]);
+        assert!(plan.chains[0].dereferenced_root);
+        assert!(plan.chains[0].links.is_empty());
+
+        // `farr[0].n = 1`: formal array root decays to pointer -> dereferenced_root = true.
+        let plan = chain_statement(&texts("farr [ 0 ] . n = 1"), &model, &types, &bases)
+            .expect("farr[0].n = 1 is admitted");
+        assert_eq!(plan.plan.bases, vec!["farr".to_owned()]);
+        assert!(plan.chains[0].dereferenced_root);
+
+        // `larr[0].n = 1`: local array root -> same-object (dereferenced_root = false).
+        let plan = chain_statement(&texts("larr [ 0 ] . n = 1"), &model, &types, &bases)
+            .expect("larr[0].n = 1 is admitted");
+        assert!(plan.plan.bases.is_empty());
+        assert!(!plan.chains[0].dereferenced_root);
+
+        // `a->items[i].n = 1`: embedded struct array -> same-object step (0 links).
+        let plan = chain_statement(&texts("a -> items [ i ] . n = 1"), &model, &types, &bases)
+            .expect("a->items[i].n = 1 is admitted");
+        assert_eq!(plan.plan.bases, vec!["a".to_owned()]);
+        assert!(plan.chains[0].links.is_empty());
+        assert_eq!(plan.chains[0].member, "items[].n");
+
+        // `a->ptr[i].n = 1`: pointer member -> dereference step (`links = ["ptr"]`).
+        let plan = chain_statement(&texts("a -> ptr [ i ] . n = 1"), &model, &types, &bases)
+            .expect("a->ptr[i].n = 1 is admitted");
+        assert_eq!(plan.chains[0].links, vec!["ptr".to_owned()]);
+        assert_eq!(plan.chains[0].prefix(1), "a->ptr");
+
+        // `a->ptrs[i]->n = 1`: pointer-array member -> dereference step (`links = ["ptrs[]"]`).
+        let plan = chain_statement(&texts("a -> ptrs [ i ] -> n = 1"), &model, &types, &bases)
+            .expect("a->ptrs[i]->n = 1 is admitted");
+        assert_eq!(plan.chains[0].links, vec!["ptrs[]".to_owned()]);
+        assert_eq!(plan.chains[0].prefix(1), "a->ptrs[]");
+
+        // `a->nums[i] = 1`: scalar array member -> terminal same-object step (0 links).
+        let plan = chain_statement(&texts("a -> nums [ i ] = 1"), &model, &types, &bases)
+            .expect("a->nums[i] = 1 is admitted");
+        assert_eq!(plan.plan.bases, vec!["a".to_owned()]);
+        assert!(plan.chains[0].links.is_empty());
+        assert_eq!(plan.chains[0].member, "nums[]");
+
+        // `s.items[i].n = 1`: record value + embedded struct array -> 0 derefs.
+        let plan = chain_statement(&texts("s . items [ i ] . n = 1"), &model, &types, &bases)
+            .expect("s.items[i].n = 1 is admitted");
+        assert!(plan.plan.bases.is_empty());
+        assert!(!plan.chains[0].dereferenced_root);
+
+        // Condition `a->items[i].n > 0` and `lp[i].n > 0`.
+        assert!(
+            chain_condition(&texts("a -> items [ i ] . n > 0"), &model, &types, &bases).is_some()
+        );
+        assert!(chain_condition(&texts("lp [ i ] . n > 0"), &model, &types, &bases).is_some());
+
+        // Fail-closed controls: non-scalar/mutating/call/nested indices,
+        // unions, incomplete/ambiguous structs, volatile, flexible/multi-dim arrays.
+        for refused in [
+            "lp [ i ++ ] . n = 1",
+            "lp [ ++ i ] . n = 1",
+            "lp [ i = 0 ] . n = 1",
+            "lp [ f ( ) ] . n = 1",
+            "lp [ ip ] . n = 1",
+            "lp [ * ip ] . n = 1",
+            "lp [ ip [ 0 ] ] . n = 1",
+            "a -> items [ i ++ ] . n = 1",
+            "a -> items [ f ( ) ] . n = 1",
+            "up [ i ] . x = 1",
+            "bad -> u [ i ] . x = 1",
+            "bad -> f [ i ] . x = 1",
+            "bad -> d [ i ] . x = 1",
+            "bad -> v [ i ] . n = 1",
+            "bad -> flex [ i ] . n = 1",
+            "bad -> mat [ i ] . n = 1",
+        ] {
+            assert!(
+                chain_statement(&texts(refused), &model, &types, &bases).is_none(),
+                "`{refused}` must fail closed"
+            );
+        }
     }
 }
