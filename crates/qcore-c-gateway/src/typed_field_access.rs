@@ -303,6 +303,17 @@ enum TypedefTarget {
     /// definition read: a member of such a type is not a pointer whatever its
     /// body holds.
     Aggregate(String),
+    /// Card **W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS**: an anonymous
+    /// defining `struct` typedef (`typedef struct { … } NAME;`), keyed by its
+    /// synthetic non-identifier record key (`@anon:<NAME>`) in
+    /// [`TypedAccessModel::records`]. Unions and enums remain `Aggregate`.
+    AnonymousStruct(String),
+}
+
+/// Synthetic record key for an anonymous `typedef struct { … } NAME;`.
+/// Leading `@` guarantees it never collides with any C identifier tag.
+fn anon_struct_key(name: &str) -> String {
+    format!("@anon:{name}")
 }
 
 /// The member classifications one readable record body yields.
@@ -544,6 +555,7 @@ fn struct_head(resolved: Option<&TypedefTarget>) -> Option<String> {
         TypedefTarget::Aggregate(head) => {
             crate::typedef_aggregate_base::struct_tag_of_head(head).map(ToOwned::to_owned)
         }
+        TypedefTarget::AnonymousStruct(_) => None,
     }
 }
 // --- AG1-INDIRECT-MEMBER-ACCESS (rule 61) hook: end ---
@@ -584,6 +596,13 @@ fn read_aggregate_definition(slice: &[&str]) -> Option<TypedefTarget> {
     // which is the last token of the slice.
     if matching_close(slice, open, "{", "}")? + 2 != slice.len() {
         return None;
+    }
+    if keyword == "struct" && open == 1 {
+        let name = *slice.last()?;
+        if !is_name(name) {
+            return None;
+        }
+        return Some(TypedefTarget::AnonymousStruct(anon_struct_key(name)));
     }
     Some(TypedefTarget::Aggregate(head))
 }
@@ -940,6 +959,7 @@ impl TypedAccessModel {
                         head.split(' ').next(),
                         Some("struct") | Some("union") | Some("enum")
                     ),
+                    Some(Some(TypedefTarget::AnonymousStruct(_))) => true,
                     Some(Some(TypedefTarget::Specifiers(target))) => {
                         let target = target.iter().map(String::as_str).collect::<Vec<_>>();
                         self.is_non_pointer_object(&target, depth + 1)
@@ -1041,6 +1061,23 @@ impl TypedAccessModel {
     fn read_records(&mut self, texts: &[&str]) {
         for index in 0..texts.len() {
             let tag_kind = texts[index];
+            if tag_kind == "typedef" {
+                let Some(end) = statement_end(texts, index) else {
+                    continue;
+                };
+                let slice = &texts[index + 1..end];
+                if slice.first() == Some(&"struct")
+                    && slice.get(1) == Some(&"{")
+                    && let Some(close) = matching_close(slice, 1, "{", "}")
+                    && close + 2 == slice.len()
+                    && is_name(slice[close + 1])
+                {
+                    let key = anon_struct_key(slice[close + 1]);
+                    let body = slice[2..close].to_vec();
+                    self.record_struct_definition(&key, false, &body);
+                }
+                continue;
+            }
             if tag_kind != "struct" && tag_kind != "union" {
                 continue;
             }
@@ -1053,67 +1090,71 @@ impl TypedAccessModel {
             let Some(close) = matching_close(texts, index + 2, "{", "}") else {
                 continue;
             };
-            let entry = self.records.entry(tag.to_owned()).or_default();
-            entry.definitions += 1;
-            if tag_kind == "union" {
-                entry.union_tag = true;
-            }
-            if entry.definitions > 1 {
-                // The tag is ambiguous in this translation unit; refuse it.
-                entry.complete = false;
-                entry.scalar_fields.clear();
-                entry.integer_fields.clear();
-                entry.borrowable_fields.clear();
-                entry.record_pointer_fields.clear();
-                entry.record_fields.clear();
-                entry.record_array_fields.clear();
-                entry.record_pointer_array_fields.clear();
-                entry.scalar_array_fields.clear();
-                entry.single_pointer_fields.clear();
-                entry.defined_alias_pointer_fields.clear();
-                entry.void_pointer_fields.clear();
-                entry.non_pointer_fields.clear();
-                entry.function_pointer_members = false;
-                entry.function_pointer_fields.clear();
-                entry.inline_aggregate = None;
-                entry.named_union_members.clear();
-                entry.union_body = None;
-                continue;
-            }
             let body = texts[index + 3..close].to_vec();
-            if entry.union_tag {
-                let parsed_union = self.read_union_body(&body);
-                let entry = self.records.entry(tag.to_owned()).or_default();
-                entry.union_body = parsed_union;
-                continue;
-            }
-            // Card C-GATEWAY-INDIRECT-CENSUS-2: measurement only, compiled out
-            // with the feature off, and taken before the reading rather than
-            // after, so a refused body is seen at all.
-            #[cfg(feature = "indirect-census")]
-            crate::indirect_census::record_body(tag, &body);
-            if let Some(members) = self.read_record_body(&body) {
-                let entry = self.records.entry(tag.to_owned()).or_default();
-                entry.complete = true;
-                entry.scalar_fields = members.scalar_fields;
-                entry.integer_fields = members.integer_fields;
-                entry.borrowable_fields = members.borrowable_fields;
-                entry.record_pointer_fields = members.record_pointer_fields;
-                entry.record_fields = members.record_fields;
-                entry.record_array_fields = members.record_array_fields;
-                entry.record_pointer_array_fields = members.record_pointer_array_fields;
-                entry.scalar_array_fields = members.scalar_array_fields;
-                entry.single_pointer_fields = members.single_pointer_fields;
-                entry.defined_alias_pointer_fields = members.defined_alias_pointer_fields;
-                entry.void_pointer_fields = members.void_pointer_fields;
-                entry.non_pointer_fields = members.non_pointer_fields;
-                entry.function_pointer_members = members.function_pointer_members;
-                entry.function_pointer_fields = members.function_pointer_fields;
-                entry.named_union_members = members.named_union_members;
-            } else if let Some(inline_record) = self.read_inline_aggregate_record(&body) {
-                let entry = self.records.entry(tag.to_owned()).or_default();
-                entry.inline_aggregate = Some(inline_record);
-            }
+            self.record_struct_definition(tag, tag_kind == "union", &body);
+        }
+    }
+
+    fn record_struct_definition(&mut self, tag: &str, is_union: bool, body: &[&str]) {
+        let entry = self.records.entry(tag.to_owned()).or_default();
+        entry.definitions += 1;
+        if is_union {
+            entry.union_tag = true;
+        }
+        if entry.definitions > 1 {
+            // The tag is ambiguous in this translation unit; refuse it.
+            entry.complete = false;
+            entry.scalar_fields.clear();
+            entry.integer_fields.clear();
+            entry.borrowable_fields.clear();
+            entry.record_pointer_fields.clear();
+            entry.record_fields.clear();
+            entry.record_array_fields.clear();
+            entry.record_pointer_array_fields.clear();
+            entry.scalar_array_fields.clear();
+            entry.single_pointer_fields.clear();
+            entry.defined_alias_pointer_fields.clear();
+            entry.void_pointer_fields.clear();
+            entry.non_pointer_fields.clear();
+            entry.function_pointer_members = false;
+            entry.function_pointer_fields.clear();
+            entry.inline_aggregate = None;
+            entry.named_union_members.clear();
+            entry.union_body = None;
+            return;
+        }
+        if entry.union_tag {
+            let parsed_union = self.read_union_body(body);
+            let entry = self.records.entry(tag.to_owned()).or_default();
+            entry.union_body = parsed_union;
+            return;
+        }
+        // Card C-GATEWAY-INDIRECT-CENSUS-2: measurement only, compiled out
+        // with the feature off, and taken before the reading rather than
+        // after, so a refused body is seen at all.
+        #[cfg(feature = "indirect-census")]
+        crate::indirect_census::record_body(tag, body);
+        if let Some(members) = self.read_record_body(body) {
+            let entry = self.records.entry(tag.to_owned()).or_default();
+            entry.complete = true;
+            entry.scalar_fields = members.scalar_fields;
+            entry.integer_fields = members.integer_fields;
+            entry.borrowable_fields = members.borrowable_fields;
+            entry.record_pointer_fields = members.record_pointer_fields;
+            entry.record_fields = members.record_fields;
+            entry.record_array_fields = members.record_array_fields;
+            entry.record_pointer_array_fields = members.record_pointer_array_fields;
+            entry.scalar_array_fields = members.scalar_array_fields;
+            entry.single_pointer_fields = members.single_pointer_fields;
+            entry.defined_alias_pointer_fields = members.defined_alias_pointer_fields;
+            entry.void_pointer_fields = members.void_pointer_fields;
+            entry.non_pointer_fields = members.non_pointer_fields;
+            entry.function_pointer_members = members.function_pointer_members;
+            entry.function_pointer_fields = members.function_pointer_fields;
+            entry.named_union_members = members.named_union_members;
+        } else if let Some(inline_record) = self.read_inline_aggregate_record(body) {
+            let entry = self.records.entry(tag.to_owned()).or_default();
+            entry.inline_aggregate = Some(inline_record);
         }
     }
 
@@ -1201,6 +1242,10 @@ impl TypedAccessModel {
                                 self.classify_specifiers(&specifiers, 0)
                             {
                                 record_array_fields.insert(name, embedded);
+                            } else if let Some(pointee) =
+                                self.pointer_typedef_member_record_tag(&specifiers)
+                            {
+                                record_pointer_array_fields.insert(name, pointee);
                             }
                         } else if declarator.stars == 1
                             && let DeclaredType::Record(pointee) =
@@ -1265,14 +1310,20 @@ impl TypedAccessModel {
                     function_pointer_fields.insert(name);
                     continue;
                 }
-                // CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) hook: a
-                // member spelled through a pointer typedef every declaration
-                // of which is `typedef SPEC * A;` is `SPEC * NAME`.
+                // CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) /
+                // W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS hook: a member
+                // spelled through a pointer typedef every declaration of which
+                // is `typedef SPEC * A;` is `SPEC * NAME`.
                 if declarator.stars == 0
                     && !qualified
                     && let Some(pointee) = self.pointer_typedef_member_pointee(&specifiers)
                 {
                     if crate::pointer_typedef_member::single_pointer_member(true, true, pointee) {
+                        if let Some(record_tag) =
+                            self.pointer_typedef_member_record_tag(&specifiers)
+                        {
+                            record_pointer_fields.insert(name.clone(), record_tag);
+                        }
                         single_pointer_fields.insert(name.clone());
                         borrowable_fields.insert(name);
                     }
@@ -1848,24 +1899,20 @@ impl TypedAccessModel {
         }
     }
 
-    /// Rule 68 / AG1-POINTER-TYPEDEF-MEMBER: the pointee class of a member's
-    /// specifier list that is exactly one name every typedef declaration of
-    /// which is `typedef SPEC * A;` with one `SPEC` (directly or through an
-    /// agreeing non-pointer typedef chain up to `TYPEDEF_DEPTH_LIMIT`); `None`
-    /// when the list is anything else (the member is then classified exactly
-    /// as before).
-    fn pointer_typedef_member_pointee(
-        &self,
+    /// Card **W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS**: chase a single-token
+    /// alias through `self.typedefs` (up to `TYPEDEF_DEPTH_LIMIT`) to find an
+    /// agreeing single-pointer typedef in `self.pointer_typedefs`, returning its
+    /// pointee specifier list and the chain depth consumed.
+    ///
+    /// Refuses rejecting qualifiers (`volatile`, `_Atomic`) anywhere in the
+    /// chain, disagreeing typedefs, non-single-pointer typedefs, and chains
+    /// exceeding `TYPEDEF_DEPTH_LIMIT` (including cycles).
+    fn resolve_pointer_typedef_target<'a>(
+        &'a self,
         specifiers: &[&str],
-    ) -> Option<crate::pointer_typedef_member::Pointee> {
-        self.pointer_typedef_member_pointee_depth(specifiers, 0)
-    }
-
-    fn pointer_typedef_member_pointee_depth(
-        &self,
-        specifiers: &[&str],
+        ignore_qualifiers: bool,
         depth: usize,
-    ) -> Option<crate::pointer_typedef_member::Pointee> {
+    ) -> Option<(&'a [String], usize)> {
         if depth >= TYPEDEF_DEPTH_LIMIT {
             return None;
         }
@@ -1875,41 +1922,74 @@ impl TypedAccessModel {
         {
             return None;
         }
-        let core = specifiers
-            .iter()
-            .copied()
-            .filter(|text| !IGNORED_SPECIFIERS.contains(text))
-            .collect::<Vec<_>>();
+        let core: Vec<&str> = if ignore_qualifiers {
+            specifiers
+                .iter()
+                .copied()
+                .filter(|text| !IGNORED_SPECIFIERS.contains(text))
+                .collect()
+        } else {
+            specifiers.to_vec()
+        };
         let [alias] = core.as_slice() else {
             return None;
         };
+        if !is_name(alias) {
+            return None;
+        }
         if let Some(Some(target)) = self.pointer_typedefs.get(*alias) {
-            let target = target.iter().map(String::as_str).collect::<Vec<_>>();
-            return Some(
-                if matches!(
-                    self.classify_specifiers(&target, 1),
-                    DeclaredType::Record(_) | DeclaredType::Scalar
-                ) || self.is_defining_enum_alias(&target, 1)
-                {
-                    crate::pointer_typedef_member::Pointee::Resolved
-                } else {
-                    crate::pointer_typedef_member::Pointee::Other
-                },
-            );
+            return Some((target.as_slice(), depth));
         }
         if let Some(Some(TypedefTarget::Specifiers(next))) = self.typedefs.get(*alias) {
             let next = next.iter().map(String::as_str).collect::<Vec<_>>();
-            return self.pointer_typedef_member_pointee_depth(&next, depth + 1);
+            return self.resolve_pointer_typedef_target(&next, ignore_qualifiers, depth + 1);
         }
         None
+    }
+
+    /// Rule 68 / AG1-POINTER-TYPEDEF-MEMBER / W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS:
+    /// the pointee class of a member's specifier list that is exactly one name
+    /// every typedef declaration of which is `typedef SPEC * A;` with one
+    /// `SPEC` (directly or through an agreeing non-pointer typedef chain up to
+    /// `TYPEDEF_DEPTH_LIMIT`); `None` when the list is anything else.
+    fn pointer_typedef_member_pointee(
+        &self,
+        specifiers: &[&str],
+    ) -> Option<crate::pointer_typedef_member::Pointee> {
+        let (target, used_depth) = self.resolve_pointer_typedef_target(specifiers, true, 0)?;
+        let target = target.iter().map(String::as_str).collect::<Vec<_>>();
+        Some(
+            if matches!(
+                self.classify_specifiers(&target, used_depth + 1),
+                DeclaredType::Record(_) | DeclaredType::Scalar
+            ) || self.is_defining_enum_alias(&target, used_depth + 1)
+            {
+                crate::pointer_typedef_member::Pointee::Resolved
+            } else {
+                crate::pointer_typedef_member::Pointee::Other
+            },
+        )
+    }
+
+    /// Card **W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS**: the `struct` record
+    /// key when a member's specifier list resolves through a pointer-typedef
+    /// chain to a single pointer to a `struct` (tagged or anonymous).
+    fn pointer_typedef_member_record_tag(&self, specifiers: &[&str]) -> Option<String> {
+        let (target, used_depth) = self.resolve_pointer_typedef_target(specifiers, true, 0)?;
+        let target = target.iter().map(String::as_str).collect::<Vec<_>>();
+        match self.classify_specifiers(&target, used_depth + 1) {
+            DeclaredType::Record(tag) => Some(tag),
+            _ => None,
+        }
     }
     // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) / AG1-POINTER-TYPEDEF-MEMBER hooks: end ---
 
     // --- FQ-22 / K4-TYPEDEF-POINTER-LOCAL-ELEMENT (rule 68a) hook: begin ---
     /// Rule 68a: the scalar element of a formal or block-scope local declared
     /// exactly `A NAME` (the specifier list is the alias alone, no `*`, no
-    /// array) where every typedef declaration of `A` is `typedef SPEC * A;`
-    /// with `SPEC` a scalar: the element `SPEC * NAME` has. `None` otherwise.
+    /// array) where `A` resolves (directly or through agreeing typedef chains
+    /// within `TYPEDEF_DEPTH_LIMIT`) to `typedef SPEC * A;` with `SPEC` a
+    /// scalar: the element `SPEC * NAME` has. `None` otherwise.
     fn pointer_typedef_formal_element(
         &self,
         specifiers: &[&str],
@@ -1919,29 +1999,27 @@ impl TypedAccessModel {
             && declarator.dimensions == 0
             && !declarator.array
             && specifiers.len() == 1;
-        let target = specifiers
-            .first()
-            .and_then(|alias| self.pointer_typedefs.get(*alias))
-            .and_then(Option::as_ref);
-        let scalar_pointee = target.is_some_and(|target| {
+        let resolved = self.resolve_pointer_typedef_target(specifiers, false, 0);
+        let scalar_pointee = resolved.is_some_and(|(target, used_depth)| {
             let target = target.iter().map(String::as_str).collect::<Vec<_>>();
-            self.classify_specifiers(&target, 1) == DeclaredType::Scalar
+            self.classify_specifiers(&target, used_depth + 1) == DeclaredType::Scalar
         });
         crate::pointer_typedef_formal::formal_scalar_element(
-            target.is_some(),
+            resolved.is_some(),
             plain_formal,
             scalar_pointee,
         )
         .then_some(ScalarElement::Pointer)
     }
 
-    /// Rule 68a extension (`K4-TYPEDEF-POINTER-LOCAL-ELEMENT`): the declared
-    /// type of a formal or block-scope local declared exactly `A NAME` (the
-    /// specifier list is the alias alone, no `*`, no array) where every
-    /// typedef declaration of `A` is `typedef SPEC * A;` with `SPEC` resolving
-    /// to `DeclaredType::Record(tag)`: `DeclaredType::RecordPointer(tag)`,
-    /// matching `struct TAG * NAME`. `None` otherwise (the declaration keeps
-    /// `DeclaredType::Opaque`).
+    /// Rule 68a extension (`K4-TYPEDEF-POINTER-LOCAL-ELEMENT` /
+    /// `W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS`): the declared type of a
+    /// formal or block-scope local declared exactly `A NAME` (the specifier
+    /// list is the alias alone, no `*`, no array) where `A` resolves (directly
+    /// or through agreeing typedef chains within `TYPEDEF_DEPTH_LIMIT`) to
+    /// `typedef SPEC * A;` with `SPEC` resolving to `DeclaredType::Record(tag)`:
+    /// `DeclaredType::RecordPointer(tag)`, matching `struct TAG * NAME`.
+    /// `None` otherwise (the declaration keeps `DeclaredType::Opaque`).
     fn pointer_typedef_record_pointer(
         &self,
         specifiers: &[&str],
@@ -1950,19 +2028,16 @@ impl TypedAccessModel {
         array: bool,
     ) -> Option<DeclaredType> {
         let plain_decl = stars == 0 && dimensions == 0 && !array && specifiers.len() == 1;
-        let target = specifiers
-            .first()
-            .and_then(|alias| self.pointer_typedefs.get(*alias))
-            .and_then(Option::as_ref);
-        let record_tag = target.and_then(|target| {
+        let resolved = self.resolve_pointer_typedef_target(specifiers, false, 0);
+        let record_tag = resolved.and_then(|(target, used_depth)| {
             let target = target.iter().map(String::as_str).collect::<Vec<_>>();
-            match self.classify_specifiers(&target, 1) {
+            match self.classify_specifiers(&target, used_depth + 1) {
                 DeclaredType::Record(tag) => Some(tag),
                 _ => None,
             }
         });
         if crate::pointer_typedef_formal::alias_record_pointer(
-            target.is_some(),
+            resolved.is_some(),
             plain_decl,
             record_tag.is_some(),
         ) {
@@ -2048,6 +2123,9 @@ impl TypedAccessModel {
                             DeclaredType::Opaque
                         }
                     }
+                    Some(Some(TypedefTarget::AnonymousStruct(key))) => {
+                        DeclaredType::Record(key.clone())
+                    }
                     Some(None) => {
                         note_opaque!(
                             note,
@@ -2110,6 +2188,16 @@ impl TypedAccessModel {
             return DeclaredType::Opaque;
         }
         match (self.classify_specifiers_noting(specifiers, 0, note), stars) {
+            (DeclaredType::Opaque, 0) => {
+                if let Some(record_ptr) =
+                    self.pointer_typedef_record_pointer(specifiers, 0, 0, false)
+                {
+                    *note = OpaqueNote::default();
+                    record_ptr
+                } else {
+                    DeclaredType::Opaque
+                }
+            }
             (kind, 0) => kind,
             (DeclaredType::Record(tag), 1) => DeclaredType::RecordPointer(tag),
             // The specifier list was refused; `note` already carries that
@@ -2288,6 +2376,7 @@ impl TypedAccessModel {
                         _ => None,
                     }
                 }
+                Some(TypedefTarget::AnonymousStruct(key)) => Some(key.clone()),
                 None => None,
             },
             _ => None,
@@ -4445,6 +4534,7 @@ impl TypedAccessModel {
                         head.split(' ').next(),
                         Some("struct") | Some("union") | Some("enum")
                     ),
+                    Some(Some(TypedefTarget::AnonymousStruct(_))) => true,
                     // AG1-INDIRECT-MEMBER-ACCESS (rule 61) hook: a name whose
                     // every typedef declaration names one struct (a forward
                     // and a defining declaration the table above cannot
@@ -4875,7 +4965,10 @@ mod tests {
         assert!(model.single_pointer_field("r", "s"));
         assert!(model.borrowable_field("r", "s"));
         assert!(model.single_pointer_field("r", "q"));
-        assert!(model.record_pointer_field("r", "q").is_none());
+        // Card W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS: a record-pointer
+        // typedef member (`typedef struct q * qp; qp q;`) also populates
+        // `record_pointer_fields` so chains can step through it.
+        assert_eq!(model.record_pointer_field("r", "q"), Some("q"));
         for field in ["h", "f", "t", "d", "ps", "v", "arr"] {
             assert!(!model.single_pointer_field("r", field), "{field}");
             assert!(!model.scalar_field("r", field), "{field}");
@@ -4924,8 +5017,10 @@ mod tests {
              } ;",
         );
         // Admitted single-pointer members: direct & chained pointer typedefs,
-        // pointer typedef to defining-typedef enum, and pointers to untagged,
-        // tagged, const, and chained defining-typedef enums.
+        // pointer typedef to defining-typedef enum, pointers to untagged,
+        // tagged, const, and chained defining-typedef enums, and (card
+        // W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS) pointers to anonymous
+        // defining-typedef structs (`anon_s_t * s_ptr`).
         for field in [
             "name",
             "alias_name",
@@ -4934,6 +5029,7 @@ mod tests {
             "ntypes",
             "atypes",
             "ptypes",
+            "s_ptr",
         ] {
             assert!(model.single_pointer_field("r", field), "{field}");
             assert!(model.borrowable_field("r", field), "{field}");
@@ -4941,8 +5037,8 @@ mod tests {
         }
         // Refused fail-closed: pointer-to-pointer, non-pointer enum value,
         // volatile (on member or in typedef chain), array, pointer-to-pointer
-        // typedef, disagreeing typedef, cyclic typedef, function-pointer
-        // typedef, and defining-typedef struct (stays in rule 68b only).
+        // typedef, disagreeing typedef, cyclic typedef, and function-pointer
+        // typedef.
         for field in [
             "p_types",
             "val_ack",
@@ -4957,7 +5053,6 @@ mod tests {
             "c_val",
             "cb",
             "p_cb",
-            "s_ptr",
         ] {
             assert!(!model.single_pointer_field("r", field), "{field}");
         }
@@ -5277,12 +5372,18 @@ mod tests {
             DeclaredType::RecordPointer("def_item".into())
         );
 
-        // Fail-closed: union, anonymous struct, volatile, disagreeing, cyclic,
-        // unknown, and pointer typedefs stay `Opaque`.
+        // Card W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS: anonymous defining
+        // struct typedefs resolve to their synthetic `@anon:<name>` record key.
+        assert_eq!(
+            m.declared_type(&["anon_t"], 1, false),
+            DeclaredType::RecordPointer("@anon:anon_t".into())
+        );
+
+        // Fail-closed: union, volatile, disagreeing, cyclic, unknown, and
+        // starred pointer typedefs (`ptr_t *`) stay `Opaque`.
         for refused in [
             "u_fwd_t",
             "u_def_t",
-            "anon_t",
             "vol_alias_t",
             "disagree_t",
             "cyc_a",

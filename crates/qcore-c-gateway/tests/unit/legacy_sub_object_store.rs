@@ -125,7 +125,11 @@ fn every_other_destination_keeps_its_refusal() {
         ("l [ i ] . count", "subscript-of-object"),
         ("( & arr ) -> count", "address-of-pointer"),
         ("arr . count", "selector-mismatch"),
-        ("td -> count", "root-untyped"),
+        // Deliberate pin update (W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS):
+        // anonymous `typedef struct { ... } anon;` now resolves `td` as a
+        // typed record pointer, so `td -> count` is refused on the missing
+        // member rather than as an untyped root.
+        ("td -> count", "member"),
         ("recs [ i ++ ] . count", "subscript-index"),
         ("recs [ i ] -> count", "selector-mismatch"),
         ("p -> count +", "chain"),
