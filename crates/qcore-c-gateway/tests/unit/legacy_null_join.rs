@@ -296,3 +296,99 @@ fn the_flag_withholds_only_the_premise() {
         ..AbstractPointer::default()
     }));
 }
+
+#[test]
+fn value_guard_correlated_loop_preserves_and_invalidates_fail_closed() {
+    let guard = ValueGuardKey {
+        base: "map".to_owned(),
+        field: Some("type".to_owned()),
+        constant: "2".to_owned(),
+    };
+    let branches = BTreeMap::from([(10usize, (guard.clone(), true))]);
+
+    // 1. First `if (map->type == 2)`: then-arm loads `p` under active guard;
+    //    else-arm holds `p = 0` under negated guard.
+    let mut then_arm = path("pathRead");
+    then_arm.active_value_guards.insert(guard.clone());
+    then_arm
+        .value_guard_correlated
+        .insert(("p".to_owned(), guard.clone()));
+
+    let mut else_arm = path("nullConst");
+    else_arm.negated_value_guards.insert(guard.clone());
+
+    let mut after_first_if = then_arm.clone();
+    after_first_if.join(&else_arm, &BTreeSet::new());
+    assert!(refuses_premise(&after_first_if, "p"));
+    assert!(!premised(&after_first_if, "p"));
+    assert!(
+        after_first_if
+            .value_guard_correlated
+            .contains(&("p".to_owned(), guard.clone()))
+    );
+
+    // 2. Second `if (map->type == 2)`: entering true edge (edge 0) clears
+    //    `p` from `null_on_path` and records `(p, guard)` in `guard_cleared_null`.
+    let mut guarded = after_first_if.clone();
+    refine_value_guard_edge(10, 0, &branches, &mut guarded);
+    assert!(!refuses_premise(&guarded, "p"));
+    assert!(premised(&guarded, "p"));
+    assert!(
+        guarded
+            .guard_cleared_null
+            .contains(&("p".to_owned(), guard.clone()))
+    );
+
+    // 3. Loop iteration that writes neither `p` nor `map`/`map->type` preserves
+    //    the cleared premise across the loop-head join.
+    let mut body_out = guarded.clone();
+    let noop = LegacyInstruction::NoOp;
+    transfer_value_guards(
+        &noop,
+        &guarded.active_value_guards,
+        &guarded.negated_value_guards,
+        &guarded.value_guard_correlated,
+        &guarded.guard_cleared_null,
+        &mut body_out,
+    );
+    let mut loop_head = guarded.clone();
+    loop_head.join(&body_out, &BTreeSet::new());
+    assert!(!refuses_premise(&loop_head, "p"));
+    assert!(premised(&loop_head, "p"));
+
+    // 4. Loop body writing `map` (guard base) invalidates the guard and
+    //    re-inserts `p` into `null_on_path` fail-closed.
+    let mut after_write_map = guarded.clone();
+    let write_map = LegacyInstruction::Clear {
+        destination: "map".to_owned(),
+    };
+    transfer_value_guards(
+        &write_map,
+        &guarded.active_value_guards,
+        &guarded.negated_value_guards,
+        &guarded.value_guard_correlated,
+        &guarded.guard_cleared_null,
+        &mut after_write_map,
+    );
+    assert!(refuses_premise(&after_write_map, "p"));
+    assert!(!premised(&after_write_map, "p"));
+    assert!(after_write_map.guard_cleared_null.is_empty());
+
+    // 5. Loop body rebinding `p` invalidates `guard_cleared_null` and
+    //    re-inserts `p` into `null_on_path` fail-closed.
+    let mut after_write_p = guarded.clone();
+    let write_p = LegacyInstruction::Clear {
+        destination: "p".to_owned(),
+    };
+    transfer_value_guards(
+        &write_p,
+        &guarded.active_value_guards,
+        &guarded.negated_value_guards,
+        &guarded.value_guard_correlated,
+        &guarded.guard_cleared_null,
+        &mut after_write_p,
+    );
+    assert!(refuses_premise(&after_write_p, "p"));
+    assert!(!premised(&after_write_p, "p"));
+    assert!(after_write_p.guard_cleared_null.is_empty());
+}

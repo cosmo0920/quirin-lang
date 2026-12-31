@@ -527,6 +527,24 @@ pub(super) struct AbstractState {
     /// `guard`, already proved non-null, or definitely null while `guard` is
     /// known null). Narrowed on a non-null test of `guard` ([`null_join_route`]).
     pub(super) null_correlated: BTreeSet<(String, String)>,
+    /// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: value guards (`map->type == K`
+    /// or `var == K`) known to hold on every path reaching here. Joined by
+    /// intersection; cleared on writes to the guard's base or field.
+    pub(super) active_value_guards: BTreeSet<ValueGuardKey>,
+    /// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: value guards known NOT to
+    /// hold on every path reaching here. Joined by intersection; cleared on
+    /// writes to the guard's base or field.
+    pub(super) negated_value_guards: BTreeSet<ValueGuardKey>,
+    /// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: `(var, guard)` pairs where
+    /// every reaching path either loaded `var` as a target-free pointer under
+    /// `guard`, proved `var` non-null, or held `var` definitely null while
+    /// `guard` was known false.
+    pub(super) value_guard_correlated: BTreeSet<(String, ValueGuardKey)>,
+    /// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: `(var, guard)` pairs whose
+    /// `null_on_path` mark was cleared upon entering `guard`'s true edge. If
+    /// `guard` or `var` is written inside the guarded region (including a loop
+    /// body), `var` is re-inserted into `null_on_path` fail-closed.
+    pub(super) guard_cleared_null: BTreeSet<(String, ValueGuardKey)>,
     /// Card **R130-CFL-ARENA-EXT** (rule 111): the sites an owned-unless call
     /// produced whose arena arm may hold, with the arms in force
     /// ([`super::owned_unless`]). Joined by union; empty in every function
@@ -697,6 +715,14 @@ impl AbstractState {
         self.guarded_nonnull.clear();
         self.guarded_null.clear();
         self.null_correlated.clear();
+        for (var, _) in std::mem::take(&mut self.guard_cleared_null) {
+            if self.pointers.contains_key(&var) {
+                self.null_on_path.insert(var);
+            }
+        }
+        self.active_value_guards.clear();
+        self.negated_value_guards.clear();
+        self.value_guard_correlated.clear();
     }
 
     /// Join an incoming edge's state into this one; returns whether anything
@@ -3446,6 +3472,13 @@ fn analyze_cfg_with_entry_collected(
                 &cfg.scalar_eq_one_branches,
                 &mut edge_output,
             );
+            // Card K5-LOOP-CARRIED-LOADED-DEREFERENCE: value-guard edge refinement.
+            null_join_route::refine_value_guard_edge(
+                node_id,
+                edge,
+                &cfg.value_guard_branches,
+                &mut edge_output,
+            );
             if let Some((source, refinement)) = refine_edge(
                 &node.instruction,
                 edge,
@@ -4512,9 +4545,14 @@ pub(super) fn transfer(
         .flatten();
     let node = stored_back.as_ref().unwrap_or(node);
     container_publication::link_member::before_nested(&node.instruction, &mut state);
-    // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83) + NULL-JOIN-CORRELATED-GUARD.
+    // UNTRACKED-BASE-NULL-JOIN-DISCHARGE hook (rule 83) + NULL-JOIN-CORRELATED-GUARD
+    // + K5-LOOP-CARRIED-LOADED-DEREFERENCE.
     let null_on_path = state.null_on_path.clone();
     let null_correlated = state.null_correlated.clone();
+    let before_active_value_guards = state.active_value_guards.clone();
+    let before_negated_value_guards = state.negated_value_guards.clone();
+    let before_value_guard_correlated = state.value_guard_correlated.clone();
+    let before_guard_cleared_null = state.guard_cleared_null.clone();
     // Binding-status correlation snapshots before transfer.
     let before_pointers = state.pointers.clone();
     let before_resources = state.resources.clone();
@@ -4696,6 +4734,14 @@ pub(super) fn transfer(
         &null_on_path,
         &before_pointers,
         &null_correlated,
+        &mut output,
+    );
+    null_join_route::transfer_value_guards(
+        &node.instruction,
+        &before_active_value_guards,
+        &before_negated_value_guards,
+        &before_value_guard_correlated,
+        &before_guard_cleared_null,
         &mut output,
     );
     released_binding_route::transfer(

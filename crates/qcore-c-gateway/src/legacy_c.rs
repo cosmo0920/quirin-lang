@@ -1905,6 +1905,12 @@ pub struct LegacyCfg {
     /// automatic scalar (`LegacyNodeId -> (scalar_name, true_is_eq_one)`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub scalar_eq_one_branches: BTreeMap<LegacyNodeId, (String, bool)>,
+    /// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: CFG branch nodes whose
+    /// condition is a pure equality/inequality test `base->field == K` or
+    /// `base == K` (or `!=`), mapping `LegacyNodeId -> (guard, true_is_eq)`.
+    /// Empty (and omitted) wherever no such branch occurs.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub value_guard_branches: BTreeMap<LegacyNodeId, (ValueGuardKey, bool)>,
     /// Card **AG1-FORMAL-ARRAY-ELEMENTS-RELEASED**: `ElementRelease` and
     /// guarding `BranchOnElementNull` node IDs admitted over an unrebound
     /// formal pointer array inside a top-level counted loop. Empty (and
@@ -5586,6 +5592,14 @@ fn build_function_cfg_unscoped(
                 &scalars,
                 &is_volatile,
             );
+            cfg.value_guard_branches = collect_value_guard_branches(
+                &cfg,
+                &tokens[body_start + 1..body_end],
+                &parser.frame_protected,
+                &scalars,
+                &all_pointers,
+                &is_volatile,
+            );
         }
     }
     // Card W43-INDEX-TRAVERSAL-FORMAL-COPY: partition declared single-level
@@ -6105,6 +6119,254 @@ fn collect_scalar_eq_one_branches(
             .collect();
         if matching_nodes.len() == 1 {
             out.insert(matching_nodes[0], (name, is_eq));
+        }
+    }
+    out
+}
+
+/// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: a pure equality guard on either
+/// a pointer-member field (`base->field == K`) or a frame-protected scalar
+/// variable (`base == K`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+pub struct ValueGuardKey {
+    /// Base variable name (e.g. `"map"` for `map->type == K`, or `"kind"` for `kind == K`).
+    pub base: String,
+    /// Optional member field name (e.g. `Some("type")` for `map->type == K`, `None` for `kind == K`).
+    pub field: Option<String>,
+    /// Constant spelling (integer literal or read-only enum/constant identifier).
+    pub constant: String,
+}
+
+impl ValueGuardKey {
+    /// Parse `constant` as a signed integer when it is a plain decimal/hex/octal
+    /// integer literal (with optional leading `-` and integer suffixes).
+    pub(super) fn int_value(&self) -> Option<i128> {
+        let (neg, raw) = match self.constant.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, self.constant.as_str()),
+        };
+        let body = raw.trim_end_matches(['u', 'U', 'l', 'L']);
+        if body.is_empty() {
+            return None;
+        }
+        let mag = if let Some(hex) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+            i128::from_str_radix(hex, 16).ok()?
+        } else if body.starts_with('0') && body.len() > 1 {
+            i128::from_str_radix(body, 8).ok()?
+        } else {
+            body.parse::<i128>().ok()?
+        };
+        Some(if neg { -mag } else { mag })
+    }
+}
+
+fn is_guard_ident(text: &str) -> bool {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .is_some_and(|first| first == '_' || first.is_ascii_alphabetic())
+        && chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
+}
+
+fn is_guard_int_literal(text: &str) -> bool {
+    let body = text.trim_end_matches(['u', 'U', 'l', 'L']);
+    if body.is_empty() {
+        return false;
+    }
+    if let Some(hex) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+        return !hex.is_empty() && hex.chars().all(|c| c.is_ascii_hexdigit());
+    }
+    body.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Collect CFG branch nodes whose `if (...)` condition is a pure equality or
+/// inequality test `base->field == K`, `K == base->field`, `base == K`, or
+/// `K == base` (and `!=` counterparts), where `base` is non-volatile (and
+/// frame-protected when `field` is `None`) and `K` is an integer literal or
+/// read-only constant identifier (not written in the function body and not a
+/// local/formal scalar or pointer).
+fn collect_value_guard_branches(
+    cfg: &LegacyCfg,
+    body_tokens: &[Token],
+    frame_protected: &BTreeSet<String>,
+    scalars: &BTreeSet<String>,
+    all_pointers: &BTreeSet<String>,
+    is_volatile: &dyn Fn(&str) -> bool,
+) -> BTreeMap<LegacyNodeId, (ValueGuardKey, bool)> {
+    let body_writes = may_write_token_names(body_tokens);
+    let mut line_ifs: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut line_conds: BTreeMap<usize, (ValueGuardKey, bool)> = BTreeMap::new();
+
+    let parse_subject = |side: &[&str]| -> Option<(String, Option<String>)> {
+        match side {
+            [base, "-", ">", field]
+                if is_guard_ident(base) && is_guard_ident(field) && !is_volatile(base) =>
+            {
+                Some(((*base).to_owned(), Some((*field).to_owned())))
+            }
+            [base]
+                if is_guard_ident(base)
+                    && frame_protected.contains(*base)
+                    && scalars.contains(*base)
+                    && !is_volatile(base) =>
+            {
+                Some(((*base).to_owned(), None))
+            }
+            _ => None,
+        }
+    };
+
+    let parse_constant = |side: &[&str]| -> Option<String> {
+        match side {
+            [lit] if is_guard_int_literal(lit) => Some((*lit).to_owned()),
+            ["-", lit] if is_guard_int_literal(lit) => Some(format!("-{lit}")),
+            [ident]
+                if is_guard_ident(ident)
+                    && !body_writes.contains(*ident)
+                    && !scalars.contains(*ident)
+                    && !all_pointers.contains(*ident)
+                    && !is_volatile(ident) =>
+            {
+                Some((*ident).to_owned())
+            }
+            _ => None,
+        }
+    };
+
+    for (idx, tok) in body_tokens.iter().enumerate() {
+        if tok.text != "if" {
+            continue;
+        }
+        *line_ifs.entry(tok.line).or_insert(0) += 1;
+        let open = idx + 1;
+        if body_tokens.get(open).is_none_or(|t| t.text != "(") {
+            continue;
+        }
+        let Some(close) = matching(body_tokens, open, "(", ")") else {
+            continue;
+        };
+        let mut cond: Vec<&str> = body_tokens[open + 1..close]
+            .iter()
+            .map(|t| t.text.as_str())
+            .collect();
+        while cond.len() >= 2 && cond.first() == Some(&"(") && cond.last() == Some(&")") {
+            let mut depth = 0usize;
+            let mut matched_outer = true;
+            for (pos, &piece) in cond.iter().enumerate() {
+                match piece {
+                    "(" => depth += 1,
+                    ")" => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 && pos + 1 < cond.len() {
+                            matched_outer = false;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if matched_outer {
+                cond = cond[1..cond.len() - 1].to_vec();
+            } else {
+                break;
+            }
+        }
+        let mut op_pos: Option<(usize, bool)> = None;
+        let mut depth = 0usize;
+        let mut ambiguous = false;
+        let mut pos = 0usize;
+        while pos < cond.len() {
+            match cond[pos] {
+                "(" => depth += 1,
+                ")" => depth = depth.saturating_sub(1),
+                "-" if depth == 0 && cond.get(pos + 1) == Some(&">") => {
+                    pos += 2;
+                    continue;
+                }
+                "=" if depth == 0 && cond.get(pos + 1) == Some(&"=") => {
+                    if op_pos.is_some() {
+                        ambiguous = true;
+                        break;
+                    }
+                    op_pos = Some((pos, true));
+                    pos += 2;
+                    continue;
+                }
+                "!" if depth == 0 && cond.get(pos + 1) == Some(&"=") => {
+                    if op_pos.is_some() {
+                        ambiguous = true;
+                        break;
+                    }
+                    op_pos = Some((pos, false));
+                    pos += 2;
+                    continue;
+                }
+                "&" | "|" | "?" | ":" | "," | "<" | ">" | "=" if depth == 0 => {
+                    ambiguous = true;
+                    break;
+                }
+                _ => {}
+            }
+            pos += 1;
+        }
+        let Some((pos, is_eq)) = op_pos else {
+            continue;
+        };
+        if ambiguous {
+            continue;
+        }
+        let lhs = &cond[..pos];
+        let rhs = &cond[pos + 2..];
+        let matched = parse_subject(lhs)
+            .and_then(|(base, field)| {
+                parse_constant(rhs).map(|constant| ValueGuardKey {
+                    base,
+                    field,
+                    constant,
+                })
+            })
+            .or_else(|| {
+                parse_subject(rhs).and_then(|(base, field)| {
+                    parse_constant(lhs).map(|constant| ValueGuardKey {
+                        base,
+                        field,
+                        constant,
+                    })
+                })
+            });
+        if let Some(guard) = matched {
+            line_conds.insert(tok.line, (guard, is_eq));
+        }
+    }
+
+    let mut out = BTreeMap::new();
+    for (line, (guard, is_eq)) in line_conds {
+        if line_ifs.get(&line) != Some(&1) {
+            continue;
+        }
+        let is_field = guard.field.is_some();
+        let matching_nodes: Vec<LegacyNodeId> = cfg
+            .nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(id, node)| {
+                let instr_ok = if is_field {
+                    matches!(
+                        &node.instruction,
+                        LegacyInstruction::IndirectScalarAccess {
+                            destination: None,
+                            frame: None,
+                            ..
+                        }
+                    )
+                } else {
+                    matches!(&node.instruction, LegacyInstruction::NoOp)
+                };
+                (node.line == line && node.successors.len() == 2 && instr_ok).then_some(id)
+            })
+            .collect();
+        if matching_nodes.len() == 1 {
+            out.insert(matching_nodes[0], (guard, is_eq));
         }
     }
     out

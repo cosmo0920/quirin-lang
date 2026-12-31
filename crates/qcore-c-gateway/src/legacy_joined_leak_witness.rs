@@ -330,6 +330,13 @@ impl Replay<'_, '_> {
                     &cfg.scalar_eq_one_branches,
                     &mut edge_output,
                 );
+                // Card K5-LOOP-CARRIED-LOADED-DEREFERENCE: as the work list.
+                super::transfer::null_join_route::refine_value_guard_edge(
+                    node_id,
+                    edge,
+                    &cfg.value_guard_branches,
+                    &mut edge_output,
+                );
                 let refinement = refine_edge(
                     &node.instruction,
                     edge,

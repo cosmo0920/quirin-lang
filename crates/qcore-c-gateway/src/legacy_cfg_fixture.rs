@@ -77,6 +77,7 @@ impl LegacyCfg {
             pass_guarded_sites: Default::default(),
             nonzero_scalar_writes: Default::default(),
             scalar_eq_one_branches: Default::default(),
+            value_guard_branches: Default::default(),
             formal_array_element_releases: Default::default(),
             automatic_collection_arrays: Default::default(),
         }

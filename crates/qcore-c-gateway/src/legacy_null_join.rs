@@ -52,7 +52,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{AbstractPointer, AbstractState, LegacyInstruction};
+use super::{
+    AbstractPointer, AbstractState, Derivation, LegacyInstruction, LegacyNodeId, ValueGuardKey,
+};
 
 /// The null constant's binding: no target, known, possibly null. The shape
 /// [`super::Derivation::join`] already calls definitely null.
@@ -96,6 +98,110 @@ fn correlation_holds_on_side(side: &AbstractState, var: &str, guard: &str) -> bo
     }
 }
 
+/// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: whether `pointer` is a
+/// target-free, unknown loaded pointer (identity or `Derived(Borrowed)`) that
+/// rule 14n / rule 120a may premise when not `null_on_path`.
+fn loaded_target_free(pointer: &AbstractPointer) -> bool {
+    pointer.targets.is_empty()
+        && pointer.unknown
+        && (pointer.derivation.is_identity()
+            || matches!(
+                pointer.derivation,
+                Derivation::Derived {
+                    extent: qcore_schemas::contract::DerivedExtent::Borrowed,
+                    ..
+                }
+            ))
+}
+
+/// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: whether `guard` is known to be
+/// false on `side` (either directly in `negated_value_guards`, or because
+/// `active_value_guards` asserts the same `(base, field)` equals a distinct
+/// integer literal).
+fn value_guard_false_on_side(side: &AbstractState, guard: &ValueGuardKey) -> bool {
+    if side.negated_value_guards.contains(guard) {
+        return true;
+    }
+    if let Some(k) = guard.int_value() {
+        return side.active_value_guards.iter().any(|other| {
+            other.base == guard.base
+                && other.field == guard.field
+                && other.int_value().is_some_and(|ok| ok != k)
+        });
+    }
+    false
+}
+
+/// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: whether `guard ==> var` was not
+/// left at a `definitely_null` constant holds on `side`.
+fn value_guard_correlation_holds_on_side(
+    side: &AbstractState,
+    var: &str,
+    guard: &ValueGuardKey,
+) -> bool {
+    if side
+        .value_guard_correlated
+        .contains(&(var.to_owned(), guard.clone()))
+    {
+        return true;
+    }
+    match side.pointers.get(var) {
+        Some(pointer) if proved_nonnull_target_free(pointer) => true,
+        Some(pointer) if definitely_null(pointer) => value_guard_false_on_side(side, guard),
+        _ => false,
+    }
+}
+
+/// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: conservative check for whether
+/// `instruction` may modify `guard.base` or `guard.base->guard.field`.
+pub(super) fn instruction_may_write_value_guard(
+    instruction: &LegacyInstruction,
+    guard: &ValueGuardKey,
+) -> bool {
+    if super::rebound_names(instruction)
+        .iter()
+        .any(|name| *name == guard.base)
+    {
+        return true;
+    }
+    match instruction {
+        LegacyInstruction::Unknown { .. } => true,
+        LegacyInstruction::Alias { destination, .. } if destination == &guard.base => true,
+        LegacyInstruction::Release { source } | LegacyInstruction::Escape { source }
+            if source == &guard.base =>
+        {
+            true
+        }
+        LegacyInstruction::IndirectScalarAccess {
+            frame: Some(_),
+            bases,
+            chains,
+            ..
+        } if guard.field.is_some() => {
+            bases.iter().any(|b| b == &guard.base) || chains.iter().any(|c| c.root == guard.base)
+        }
+        LegacyInstruction::AggregateStore { place } if guard.field.is_some() => {
+            crate::may_alias::place_root(place) == Some(guard.base.as_str())
+        }
+        LegacyInstruction::PointerStore { store, .. } if guard.field.is_some() => {
+            store.root == guard.base
+                || store.owner.as_ref().is_some_and(|c| c.root == guard.base)
+        }
+        LegacyInstruction::ElementStore { base, .. }
+        | LegacyInstruction::ElementRelease { base, .. }
+            if guard.field.is_some() && base == &guard.base =>
+        {
+            true
+        }
+        LegacyInstruction::ContractCall { arguments, .. } if guard.field.is_some() => {
+            arguments.iter().flatten().any(|arg| {
+                arg == &guard.base || crate::may_alias::place_root(arg) == Some(guard.base.as_str())
+            })
+        }
+        _ => false,
+    }
+}
+
 /// The join hook, run after the pointer join: `before` is the receiving side
 /// as it was, `incoming` the other side, `state` the joined result.
 pub(super) fn join(state: &mut AbstractState, before: &AbstractState, incoming: &AbstractState) {
@@ -128,6 +234,52 @@ pub(super) fn join(state: &mut AbstractState, before: &AbstractState, incoming: 
             }
         }
         state.null_correlated = correlated;
+    }
+
+    // Card K5-LOOP-CARRIED-LOADED-DEREFERENCE: join value-guard facts.
+    if before.active_value_guards.is_empty() || incoming.active_value_guards.is_empty() {
+        state.active_value_guards.clear();
+    } else {
+        state.active_value_guards = before
+            .active_value_guards
+            .intersection(&incoming.active_value_guards)
+            .cloned()
+            .collect();
+    }
+    if before.negated_value_guards.is_empty() || incoming.negated_value_guards.is_empty() {
+        state.negated_value_guards.clear();
+    } else {
+        state.negated_value_guards = before
+            .negated_value_guards
+            .intersection(&incoming.negated_value_guards)
+            .cloned()
+            .collect();
+    }
+    if before.value_guard_correlated.is_empty() && incoming.value_guard_correlated.is_empty() {
+        state.value_guard_correlated.clear();
+    } else {
+        let mut vg_correlated = BTreeSet::new();
+        for pair in before
+            .value_guard_correlated
+            .union(&incoming.value_guard_correlated)
+        {
+            let (var, guard) = pair;
+            if value_guard_correlation_holds_on_side(before, var, guard)
+                && value_guard_correlation_holds_on_side(incoming, var, guard)
+            {
+                vg_correlated.insert(pair.clone());
+            }
+        }
+        state.value_guard_correlated = vg_correlated;
+    }
+    if before.guard_cleared_null.is_empty() || incoming.guard_cleared_null.is_empty() {
+        state.guard_cleared_null.clear();
+    } else {
+        state.guard_cleared_null = before
+            .guard_cleared_null
+            .intersection(&incoming.guard_cleared_null)
+            .cloned()
+            .collect();
     }
 }
 
@@ -214,6 +366,154 @@ pub(super) fn narrow_correlated(state: &mut AbstractState, guard: &str) {
         {
             pointer.may_be_null = false;
         }
+    }
+}
+
+/// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: transfer value-guard facts
+/// across `instruction`. Any write to a guard's base/field or to a
+/// guard-cleared variable invalidates the correlation and re-inserts the
+/// variable into `null_on_path` fail-closed.
+pub(super) fn transfer_value_guards(
+    instruction: &LegacyInstruction,
+    before_active: &BTreeSet<ValueGuardKey>,
+    before_negated: &BTreeSet<ValueGuardKey>,
+    before_correlated: &BTreeSet<(String, ValueGuardKey)>,
+    before_cleared: &BTreeSet<(String, ValueGuardKey)>,
+    output: &mut AbstractState,
+) {
+    if before_active.is_empty()
+        && before_negated.is_empty()
+        && before_correlated.is_empty()
+        && before_cleared.is_empty()
+    {
+        output.active_value_guards.clear();
+        output.negated_value_guards.clear();
+        output.value_guard_correlated.clear();
+        output.guard_cleared_null.clear();
+        return;
+    }
+
+    let mut active = before_active.clone();
+    let mut negated = before_negated.clone();
+    let mut correlated = before_correlated.clone();
+    let mut cleared = before_cleared.clone();
+
+    // 1. Invalidate any guard that this instruction may write.
+    active.retain(|g| !instruction_may_write_value_guard(instruction, g));
+    negated.retain(|g| !instruction_may_write_value_guard(instruction, g));
+    correlated.retain(|(_, g)| !instruction_may_write_value_guard(instruction, g));
+    let mut invalidated_vars: BTreeSet<String> = BTreeSet::new();
+    cleared.retain(|(var, g)| {
+        if instruction_may_write_value_guard(instruction, g) {
+            invalidated_vars.insert(var.clone());
+            false
+        } else {
+            true
+        }
+    });
+
+    // 2. Rebinding a variable drops its correlation; if it was guard-cleared,
+    //    re-poison `null_on_path` fail-closed so loop bodies that rebind the
+    //    local cannot carry the guard-cleared assumption across iterations.
+    let mut rebound: BTreeSet<&str> = super::rebound_names(instruction).into_iter().collect();
+    if let LegacyInstruction::Alias { destination, .. } = instruction {
+        rebound.insert(destination.as_str());
+    }
+    let mut invalidated_cleared: BTreeSet<String> = BTreeSet::new();
+    for &name in &rebound {
+        if cleared.iter().any(|(v, _)| v.as_str() == name) {
+            invalidated_cleared.insert(name.to_owned());
+            invalidated_vars.insert(name.to_owned());
+        }
+        cleared.retain(|(v, _)| v.as_str() != name);
+        correlated.retain(|(v, _)| v.as_str() != name);
+    }
+
+    for var in invalidated_vars {
+        if output.pointers.contains_key(&var) {
+            output.null_on_path.insert(var);
+        }
+    }
+
+    // 3. Establish correlation when a target-free loaded pointer is bound under
+    //    an active value guard (and was not just invalidated from `cleared`).
+    if !active.is_empty()
+        && let LegacyInstruction::IndirectScalarAccess {
+            destination: Some(dest),
+            borrowed_destination: true,
+            ..
+        } = instruction
+        && plain_name(dest)
+        && !invalidated_cleared.contains(dest.as_str())
+        && output.pointers.get(dest).is_some_and(loaded_target_free)
+    {
+        for g in &active {
+            correlated.insert((dest.clone(), g.clone()));
+        }
+    }
+
+    // 4. Carry correlation across direct copies `destination = source`.
+    if let LegacyInstruction::Alias {
+        destination,
+        source,
+    } = instruction
+        && plain_name(destination)
+        && plain_name(source)
+        && destination != source
+        && !invalidated_cleared.contains(destination.as_str())
+        && !output.null_on_path.contains(destination)
+    {
+        for (var, g) in before_correlated {
+            if var == source && !instruction_may_write_value_guard(instruction, g) {
+                correlated.insert((destination.clone(), g.clone()));
+            }
+        }
+    }
+
+    cleared.retain(|(var, _)| output.pointers.contains_key(var));
+    output.active_value_guards = active;
+    output.negated_value_guards = negated;
+    output.value_guard_correlated = correlated;
+    output.guard_cleared_null = cleared;
+}
+
+/// Card **K5-LOOP-CARRIED-LOADED-DEREFERENCE**: refine value-guard facts along
+/// `edge` leaving `node_id`. On the edge where `guard` holds, any correlated
+/// target-free loaded binding has its `null_on_path` cleared (recorded in
+/// `guard_cleared_null` so any later write to `guard` or the variable restores
+/// `null_on_path` fail-closed). Never clears in a widened state or for tracked
+/// bindings.
+pub(crate) fn refine_value_guard_edge(
+    node_id: LegacyNodeId,
+    edge: usize,
+    value_guard_branches: &BTreeMap<LegacyNodeId, (ValueGuardKey, bool)>,
+    state: &mut AbstractState,
+) {
+    let Some((guard, true_is_eq)) = value_guard_branches.get(&node_id) else {
+        return;
+    };
+    let holds = (edge == 0 && *true_is_eq) || (edge == 1 && !*true_is_eq);
+    if holds {
+        state.negated_value_guards.remove(guard);
+        state.active_value_guards.insert(guard.clone());
+        if !state.widened && !state.value_guard_correlated.is_empty() {
+            let vars: Vec<String> = state
+                .value_guard_correlated
+                .iter()
+                .filter(|(_, g)| g == guard)
+                .map(|(var, _)| var.clone())
+                .collect();
+            for var in vars {
+                if state.pointers.get(&var).is_some_and(loaded_target_free)
+                    && state.null_on_path.remove(&var)
+                {
+                    state.guard_cleared_null.insert((var, guard.clone()));
+                }
+            }
+        }
+    } else {
+        state.active_value_guards.remove(guard);
+        state.negated_value_guards.insert(guard.clone());
     }
 }
 
