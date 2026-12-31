@@ -426,8 +426,9 @@ fn a_record_parameter_takes_the_record_by_value_only() {
 }
 
 /// A record of one type where another is taken, a record in arithmetic or a
-/// line, an incomplete construction, a field write under a row without `mut`,
-/// and a throwing function returning a record are refused.
+/// line, an incomplete construction, and a field write under a row without
+/// `mut` are refused. (A throwing function returning a scalar record is
+/// admitted by card `W48-QR-RECORD-THROWS-RESULT`.)
 #[test]
 fn the_scalar_calls_record_boundaries_refuse() {
     let types = "type P { x: i32, y: i32 }\ntype Q { x: i32, y: i32 }\n";
@@ -479,13 +480,16 @@ fn the_scalar_calls_record_boundaries_refuse() {
         // it derives `mut`, and this entry's explicit row lists `io` only.
         "derives `mut`",
     );
-    refused_with(
-        compile(&program(
-            "fn make() -> P effects { throws<ArithmeticError> } {\n    return P { x: 1, y: 2 };\n}\n",
-            "    let v = 1;\n    print dec v;\n",
-        )),
-        "Q020",
-        "W48-QR-RECORD-THROWS-RESULT",
+    // Card `W48-QR-RECORD-THROWS-RESULT` admits a throwing function returning
+    // a scalar record; see `compiler/tests/record_throws_result.rs`.
+    let admitted = compile(&program(
+        "fn make() -> P effects { throws<ArithmeticError> } {\n    return P { x: 1, y: 2 };\n}\n",
+        "    let v = 1;\n    print dec v;\n",
+    ))
+    .unwrap();
+    assert_eq!(
+        admitted.execution_profile,
+        SourceExecutionProfile::ScalarCallsV1
     );
 }
 

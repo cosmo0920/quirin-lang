@@ -104,6 +104,34 @@ fn c_type(checked: &Checked, ty: Type) -> String {
     }
 }
 
+/// A C11 zero initializer for `ty` without `-Wmissing-braces` or
+/// `-Wmissing-field-initializers` warnings: `0` for scalars (preserving
+/// byte-identical scalar output) and designated member initializers for
+/// records (card `W48-QR-RECORD-THROWS-RESULT`).
+fn c_zero_init(checked: &Checked, ty: Type) -> String {
+    match ty {
+        Type::Record(id) => {
+            let Some(record) = checked.program().records.get(id) else {
+                return "{0}".to_owned();
+            };
+            let fields = record
+                .fields
+                .iter()
+                .enumerate()
+                .map(|(field, (_, field_ty))| {
+                    format!(
+                        ".{} = {}",
+                        record_member(checked, id, field),
+                        c_zero_init(checked, *field_ty)
+                    )
+                })
+                .collect::<Vec<_>>();
+            format!("{{ {} }}", fields.join(", "))
+        }
+        Type::Scalar(_) | Type::Unit => "0".to_owned(),
+    }
+}
+
 /// The C tag of record `id` — `source.record.v1`'s own prefix, so a record
 /// name that is a C keyword still emits a compilable struct (card
 /// `W48-QR-USABLE-RECORDS`).
@@ -366,7 +394,11 @@ impl Emitter<'_> {
                     return Some(String::new());
                 }
                 let name = self.fresh();
-                self.line(&format!("{} {name} = 0;", c_type(self.checked, e.ty)));
+                self.line(&format!(
+                    "{} {name} = {};",
+                    c_type(self.checked, e.ty),
+                    c_zero_init(self.checked, e.ty)
+                ));
                 let separator = if args.is_empty() { "" } else { ", " };
                 self.propagate(&format!("q_scalar_fn_{id}({args}{separator}&{name})"));
                 return Some(name);
@@ -466,8 +498,9 @@ impl Emitter<'_> {
         };
         let args = self.arguments(args);
         self.line(&format!(
-            "{} v{value} = 0;",
-            c_type(self.checked, m.call.ty)
+            "{} v{value} = {};",
+            c_type(self.checked, m.call.ty),
+            c_zero_init(self.checked, m.call.ty)
         ));
         let separator = if args.is_empty() { "" } else { ", " };
         self.line(&format!(
@@ -757,7 +790,8 @@ fn target_assertions(checked: &Checked) -> Option<String> {
 }
 
 /// The C signature of function `id`. A throwing function returns its error
-/// tag and writes a scalar value through the trailing `q_result`.
+/// tag and writes a non-`unit` value (scalar or record, card
+/// `W48-QR-RECORD-THROWS-RESULT`) through the trailing `q_result`.
 fn signature(checked: &Checked, id: usize) -> String {
     let f = &checked.typed()[id];
     let mut parameters = f
@@ -767,8 +801,8 @@ fn signature(checked: &Checked, id: usize) -> String {
         .map(|(i, ty)| format!("{} v{i}", c_type(checked, *ty)))
         .collect::<Vec<_>>();
     let result = if f.throws {
-        if let Type::Scalar(ty) = f.result {
-            parameters.push(format!("{} *q_result", st::c_type(ty)));
+        if f.result != Type::Unit {
+            parameters.push(format!("{} *q_result", c_type(checked, f.result)));
         }
         "int".to_owned()
     } else {

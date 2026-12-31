@@ -940,6 +940,15 @@ impl Checked {
                         value.ok_or_else(|| bad(id, "expected a scalar"))?;
                     return self.block(id, &arm.body, frame, budget, out, depth);
                 }
+                // Card `W48-QR-RECORD-THROWS-RESULT`: bind a record `Result::Ok`
+                // payload into the match arm's record slot.
+                (Pattern::Ok(slot), Outcome::Record(leaves)) => {
+                    *frame
+                        .records
+                        .get_mut(slot)
+                        .ok_or_else(|| bad(id, "unbound local"))? = leaves.clone();
+                    return self.block(id, &arm.body, frame, budget, out, depth);
+                }
                 (Pattern::Err(slot), Outcome::Raised(error)) => {
                     *frame
                         .errors
@@ -1319,6 +1328,20 @@ impl Checked {
                         id,
                         "a call that raised `ArithmeticError` was neither propagated nor matched",
                     ))),
+                    Outcome::Value(_) => Err(Stop::Refused(bad(id, "expected a record"))),
+                }
+            }
+            // Card `W48-QR-RECORD-THROWS-RESULT`: `?` on a throwing call that
+            // returns a record propagates `ArithmeticError` or yields the
+            // record's leaves.
+            TKind::Try(call) => {
+                let TKind::Call(f, args) = &call.kind else {
+                    return Err(Stop::Refused(bad(id, "`?` applies to a call")));
+                };
+                let args = self.arguments(id, args, frame, budget, out, depth)?;
+                match self.call(*f, &args, budget, out, depth + 1)? {
+                    Outcome::Record(leaves) => Ok(leaves),
+                    Outcome::Raised(error) => Err(Stop::Raised(error)),
                     Outcome::Value(_) => Err(Stop::Refused(bad(id, "expected a record"))),
                 }
             }
@@ -2015,12 +2038,14 @@ impl FunctionCheck<'_> {
                 "this callee's row declares no `throws<ArithmeticError>`, so it cannot raise and there is no `Result::Err` to match",
             ));
         }
-        let Type::Scalar(_) = f.result else {
+        // Card `W48-QR-RECORD-THROWS-RESULT`: `Result::Ok` binds a scalar or
+        // record value; only a `unit` callee has no value to bind.
+        if f.result == Type::Unit {
             return Err(bad(
                 id,
                 "a `match` binds the callee's value in `Result::Ok { value: NAME }`, and a `unit` callee has none; propagate its error with `?` instead",
             ));
-        };
+        }
         let call = self.elab().call(*callee, args, f.result, 0)?;
         let oks = m
             .arms
@@ -2354,15 +2379,9 @@ pub fn check_for_target(
         if f.parameters.contains(&Type::Unit) {
             return Err(bad(id, "parameters require a scalar type, not unit"));
         }
-        // Card `W48-QR-USABLE-RECORDS`: a throwing function returns its value
-        // through a scalar out-parameter, and a record result there is not a
-        // shape this revision emits (`W48-QR-RECORD-THROWS-RESULT`).
-        if f.throws && f.result.record().is_some() {
-            return Err(bad(
-                id,
-                "a function whose row permits `throws<ArithmeticError>` returns a scalar or `unit` on this route; a record result there is `W48-QR-RECORD-THROWS-RESULT`",
-            ));
-        }
+        // Card `W48-QR-RECORD-THROWS-RESULT`: a throwing function may return a
+        // scalar, `unit`, or a declared scalar record (via a struct
+        // out-parameter in C and a record slot in `Result::Ok` / `?`).
         for ty in f.parameters.iter().chain([&f.result]) {
             if let Type::Record(record) = ty
                 && program.records.get(*record).is_none()
