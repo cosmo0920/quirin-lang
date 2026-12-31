@@ -253,6 +253,10 @@ pub(crate) struct ParsedChain {
     pub(crate) links: Vec<String>,
     pub(crate) member: String,
     pub(crate) member_kind: MemberKind,
+    /// Card **W44-CHAIN-CALL**: whether the final member is a non-pointer,
+    /// non-union, non-volatile, non-atomic sub-object whose address (`&chain`)
+    /// cannot expose a tracked pointer slot.
+    pub(crate) addressable_non_union: bool,
     /// Total member selections (both `->` pointer links and `.` embedded-struct
     /// steps, plus the final member).
     #[cfg_attr(not(feature = "indirect-census"), allow(dead_code))]
@@ -490,6 +494,7 @@ pub(crate) fn parse_chain(
                         links,
                         member: segment,
                         member_kind: MemberKind::Scalar,
+                        addressable_non_union: true,
                         selections,
                     });
                 }
@@ -567,6 +572,9 @@ pub(crate) fn parse_chain(
         } else {
             MemberKind::Other
         };
+        let addressable_non_union = model.scalar_field(&tag, field)
+            || model.record_field(&tag, field).is_some()
+            || model.scalar_array_field(&tag, field);
         return Ok(ParsedChain {
             end: after,
             root,
@@ -574,6 +582,7 @@ pub(crate) fn parse_chain(
             links,
             member: segment,
             member_kind,
+            addressable_non_union,
             selections,
         });
     }

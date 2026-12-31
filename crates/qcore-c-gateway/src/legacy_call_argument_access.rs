@@ -871,6 +871,28 @@ fn alias_member_read(
     Some(read)
 }
 
+/// Card **W44-CHAIN-CALL**: pure admission predicate for a bounded member-chain
+/// actual at a `Borrowed` parameter of a non-withheld contracted callee,
+/// mirroring `QCore.ChainCallActuals.admitsChainCallActual`.
+pub(super) const fn admits_chain_call_actual(
+    position: Position,
+    withheld_callee: bool,
+    chain_valid: bool,
+) -> bool {
+    matches!(position, Position::Borrowed) && !withheld_callee && chain_valid
+}
+
+/// Card **W44-CHAIN-CALL**: pure admission predicate for a custody-free scalar
+/// member-chain destination of a `ResourceReturnMode::None` contracted call,
+/// mirroring `QCore.ChainCallActuals.admitsChainScalarDestination`.
+pub(super) const fn admits_chain_scalar_destination(
+    contracted_non_withheld: bool,
+    return_none: bool,
+    destination_is_scalar_chain: bool,
+) -> bool {
+    contracted_non_withheld && return_none && destination_is_scalar_chain
+}
+
 /// Card **K1-FUNCTION-POINTER-ACTUAL-BESIDE-ACCESS**: pure admission predicate
 /// mirroring `QCore.CallbackActualBesideAccess.admitsFunctionPointerMember`.
 pub(super) const fn admits_function_pointer_actual(
@@ -1613,11 +1635,16 @@ impl Parser<'_> {
         if let Some(refusal) = self.member_double_release(tokens, instruction) {
             return Some(vec![refusal]);
         }
-        let mut probe = self.probe_call_arguments(tokens, instruction)?;
-        // Card W45-CALLEE-SUMMARY-CASCADE: the object a rule-1 actual releases
-        // is outside the projection, so its position is read as `Borrowed`.
-        super::member_release::rewrite_released_positions(&mut probe.result, &probe.used);
-        Some(self.admitted_read_sequence(&probe.used, probe.result))
+        if let Some(mut probe) = self.probe_call_arguments(tokens, instruction) {
+            // Card W45-CALLEE-SUMMARY-CASCADE: the object a rule-1 actual releases
+            // is outside the projection, so its position is read as `Borrowed`.
+            super::member_release::rewrite_released_positions(&mut probe.result, &probe.used);
+            return Some(self.admitted_read_sequence(&probe.used, probe.result));
+        }
+        // Card W44-CHAIN-CALL: a custody-free scalar member-chain destination
+        // (`a->b.c = f(x)`, `a->b->c = f(x)`, `a->elems[i].field = f(x)`) of a
+        // contracted `ResourceReturnMode::None` call.
+        self.chain_scalar_destination_call(tokens, instruction)
     }
 
     /// The block an admitted call lowers to: the typed read of every base the
@@ -2050,6 +2077,243 @@ impl Parser<'_> {
         Some(read)
     }
 
+    /// Card **W44-CHAIN-CALL**: a bounded scalar/pointer member-chain read
+    /// (`a->b.c`, `a->b->c`, `a->elems[i].field`) or non-pointer sub-object
+    /// address (`&a->b.c`, `&a->elems[i].key`) at a `Borrowed` position of a
+    /// non-withheld contracted callee, with every intermediate pointer link's
+    /// `W44-INDIRECT-CHAIN-ACCESS` obligation preserved in `chains`.
+    fn chain_call_actual_argument(
+        &self,
+        argument: &[&str],
+        position: Position,
+        withheld_callee: bool,
+    ) -> Option<ArgumentRead> {
+        if !self.typed_types.is_readable()
+            || !admits_chain_call_actual(position, withheld_callee, true)
+        {
+            return None;
+        }
+        let unparenthesised = unparenthesise_names(argument, &self.typed_types);
+        let stripped = strip_parentheses(&unparenthesised);
+        let (is_address, chain_tokens) = match stripped {
+            ["&", rest @ ..] if !rest.is_empty() => (true, strip_parentheses(rest)),
+            other => (false, other),
+        };
+        let parsed = crate::indirect_chain_access::parse_chain(
+            chain_tokens,
+            0,
+            &self.typed_model,
+            &self.typed_types,
+        )
+        .ok()?;
+        if parsed.end != chain_tokens.len() {
+            return None;
+        }
+        let pointer_valued = if is_address {
+            if !parsed.addressable_non_union {
+                return None;
+            }
+            false
+        } else {
+            match parsed.member_kind {
+                crate::indirect_chain_access::MemberKind::Scalar => false,
+                crate::indirect_chain_access::MemberKind::Pointer => true,
+                crate::indirect_chain_access::MemberKind::Other => return None,
+            }
+        };
+        let root = parsed.root.clone();
+        let dereferenced_root = parsed.dereferenced_root;
+        let mut chains = vec![crate::indirect_chain_access::AccessChain {
+            root_never_bound: self.typed_bases.never_bound(&parsed.root),
+            root_bound_untracked: false,
+            root_untracked_only: false,
+            root: parsed.root,
+            dereferenced_root,
+            links: parsed.links,
+            member: parsed.member,
+        }];
+        super::bound_untracked_store_address_route::mark_scalar_chains(self, &mut chains);
+        let mut read = ArgumentRead {
+            pointer_valued,
+            chains,
+            ..ArgumentRead::default()
+        };
+        if dereferenced_root {
+            read.add_base(&root, true);
+        }
+        Some(read)
+    }
+
+    /// Card **W44-CHAIN-CALL**: a custody-free scalar member-chain destination
+    /// (`a->b.c = f(x)`, `a->b->c = f(x)`, `a->elems[i].field = f(x)`) of a
+    /// contracted, non-withheld `ResourceReturnMode::None` call. Every
+    /// intermediate link's `W44-INDIRECT-CHAIN-ACCESS` obligation is checked
+    /// before the call (and again after the call so a callee that releases the
+    /// destination's root or link is still accused).
+    fn chain_scalar_destination_call(
+        &mut self,
+        tokens: &[Token],
+        instruction: &LegacyInstruction,
+    ) -> Option<Vec<LegacyInstruction>> {
+        let LegacyInstruction::Unknown { description, .. } = instruction else {
+            return None;
+        };
+        if description != GATE_REFUSAL
+            || super::contains_braces(tokens)
+            || !self.typed_types.is_readable()
+        {
+            return None;
+        }
+        let texts = tokens
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        if !self.descriptor_names.is_empty()
+            && super::descriptor_custody::statement_reads_descriptor(&texts, &self.descriptor_names)
+                .is_some()
+        {
+            return None;
+        }
+        let equal = super::top_level_simple_assignment(&texts)?;
+        let lhs_unparenthesised = unparenthesise_names(&texts[..equal], &self.typed_types);
+        let lhs = strip_parentheses(&lhs_unparenthesised);
+        let parsed = crate::indirect_chain_access::parse_chain(
+            lhs,
+            0,
+            &self.typed_model,
+            &self.typed_types,
+        )
+        .ok()?;
+        let destination_is_scalar_chain = parsed.end == lhs.len()
+            && parsed.member_kind == crate::indirect_chain_access::MemberKind::Scalar;
+        if !destination_is_scalar_chain {
+            return None;
+        }
+        let rhs_tokens = &tokens[equal + 1..];
+        let rhs_texts = &texts[equal + 1..];
+        let (call_index, callee) = find_call(rhs_texts)?;
+        if call_index != 0 {
+            return None;
+        }
+        let spans = call_argument_spans(rhs_texts, call_index)?;
+        let close = spans.last().map_or(call_index + 2, |&(_, end)| end);
+        if close + 1 != rhs_texts.len() || rhs_texts[close] != ")" {
+            return None;
+        }
+        let direct = self.contracts.contract(callee);
+        let withheld = if direct.is_none() {
+            self.contracts.retaining_contract(callee)
+        } else {
+            None
+        };
+        let contract = direct.or_else(|| {
+            self.contracts
+                .lifetime_summary(callee)
+                .map(|summary| &summary.contract)
+        });
+        let contracted_non_withheld = contract.is_some() && withheld.is_none();
+        let return_none = contract.is_some_and(|c| {
+            c.result == qcore_schemas::contract::ResourceReturnMode::None
+        });
+        if !admits_chain_scalar_destination(
+            contracted_non_withheld,
+            return_none,
+            destination_is_scalar_chain,
+        ) {
+            return None;
+        }
+        let callee = callee.to_owned();
+        let saved = self.probe_state();
+        let classified = self.classify_simple(rhs_tokens);
+        let call_seq = match &classified {
+            LegacyInstruction::ContractCall { .. } => vec![classified],
+            LegacyInstruction::Unknown { description, .. } if description == GATE_REFUSAL => {
+                let Some(seq) = self.call_argument_access(rhs_tokens, &classified) else {
+                    self.restore_probe_state(&saved);
+                    return None;
+                };
+                seq
+            }
+            _ => {
+                self.restore_probe_state(&saved);
+                return None;
+            }
+        };
+        let valid_call = matches!(
+            call_seq.last(),
+            Some(LegacyInstruction::ContractCall {
+                function,
+                destination: None,
+                contract,
+                nested,
+                ..
+            }) if *function == callee
+                && nested.is_empty()
+                && contract.result == qcore_schemas::contract::ResourceReturnMode::None
+        );
+        if !valid_call {
+            self.restore_probe_state(&saved);
+            return None;
+        }
+        let root = parsed.root.clone();
+        let dereferenced_root = parsed.dereferenced_root;
+        let mut dest_chains = vec![crate::indirect_chain_access::AccessChain {
+            root_never_bound: self.typed_bases.never_bound(&parsed.root),
+            root_bound_untracked: false,
+            root_untracked_only: false,
+            root: parsed.root,
+            dereferenced_root,
+            links: parsed.links,
+            member: parsed.member,
+        }];
+        super::bound_untracked_store_address_route::mark_scalar_chains(self, &mut dest_chains);
+        let bases = if dereferenced_root {
+            vec![root]
+        } else {
+            Vec::new()
+        };
+        let alias_reads = bases
+            .iter()
+            .filter_map(|base| self.read_alias(Some(base)))
+            .collect();
+        let dest_access = LegacyInstruction::IndirectScalarAccess {
+            typed_alternative: None,
+            alias_reads,
+            bases,
+            destination: None,
+            frame: None,
+            chains: dest_chains,
+            borrowed_destination: false,
+            readback: None,
+        };
+        let mut lhs_names = Vec::new();
+        for (index, text) in lhs.iter().enumerate() {
+            let member = index >= 1
+                && (lhs[index - 1] == "."
+                    || (lhs[index - 1] == ">" && index >= 2 && lhs[index - 2] == "-"));
+            if is_name(text)
+                && !member
+                && lhs.get(index + 1) != Some(&"(")
+                && !self.typed_model.is_enum_constant(text)
+                && !lhs_names.iter().any(|known| known == text)
+            {
+                lhs_names.push((*text).to_owned());
+            }
+        }
+        let mut sequence = Vec::with_capacity(call_seq.len() + 3);
+        sequence.push(dest_access.clone());
+        if !lhs_names.is_empty() {
+            sequence.push(LegacyInstruction::ArgumentReads {
+                names: lhs_names,
+                pointer_bases: Vec::new(),
+                pointer_places: Vec::new(),
+            });
+        }
+        sequence.extend(call_seq);
+        sequence.push(dest_access);
+        Some(sequence)
+    }
+
     /// Card **K1-FUNCTION-POINTER-ACTUAL-BESIDE-ACCESS**: a typed
     /// function-pointer member or chain read (`x->cmp`, `s.cmp`,
     /// `x->conf->cmp`, `rktp->rktp_rkt->rkt_conf.msg_order_cmp`) at an
@@ -2232,6 +2496,14 @@ impl Parser<'_> {
                                 position,
                                 withheld.is_some(),
                             )
+                        })
+                        // Card W44-CHAIN-CALL: a bounded scalar/pointer
+                        // member-chain read or non-pointer sub-object address
+                        // at a `Borrowed` position of a non-withheld contracted
+                        // callee, carrying every intermediate link's
+                        // `W44-INDIRECT-CHAIN-ACCESS` obligation.
+                        .or_else(|| {
+                            self.chain_call_actual_argument(argument, position, withheld.is_some())
                         })
                         // Card MK-EVENT-CELL-ARRAY-SLOTS (rule 38a): a
                         // constant-index integer element, asked last and
@@ -2528,7 +2800,10 @@ impl Parser<'_> {
                             argument,
                             lines[start],
                             Position::Borrowed,
-                        )?
+                        )
+                        .or_else(|| {
+                            self.chain_call_actual_argument(argument, Position::Borrowed, false)
+                        })?
                     }
                 }
             };
