@@ -67,8 +67,8 @@ use serde_json::{Value, json};
 
 use super::{LegacyInstruction, Parser, RefusedWrites, Statement, Token};
 use crate::atomic_source_route::{
-    self, AtomicRouteRefusal, Operation, RoutedAtomic, atomic_node_name, classify_builtin,
-    classify_qualified,
+    self, AtomicRouteRefusal, Operation, RecordKindIndex, RoutedAtomic, atomic_node_name,
+    classify_builtin_with, classify_qualified_with,
 };
 use crate::typed_access_path::{StatementIndex, StatementPlan, is_pointer, record_row, strip};
 use crate::typed_c_ast::{children, kind};
@@ -410,7 +410,9 @@ impl Parser<'_> {
         site: &Site<'n>,
         never_bound: &dyn Fn(&str) -> bool,
     ) -> Result<(RoutedAtomic<'n>, Vec<LegacyInstruction>), AtomicRouteRefusal> {
-        let routed = classify_builtin(site.atomic, &atomic_source_route::consume_only)?;
+        let records = RecordKindIndex::from_field_facts(&index.fields);
+        let routed =
+            classify_builtin_with(site.atomic, &atomic_source_route::consume_only, &records)?;
         let mut instructions = self.lower_routed(index, &routed, never_bound)?;
         if let Some(destination) = &site.destination {
             // Card CG28: a read-modify-write's old value and a
@@ -500,7 +502,8 @@ impl Parser<'_> {
             ) {
                 return None;
             }
-            let answer = classify_qualified(bare)?;
+            let records = RecordKindIndex::from_field_facts(&index.fields);
+            let answer = classify_qualified_with(bare, &records)?;
             answer.and_then(|routed| {
                 let instructions = self.lower_qualified_store(&index, &routed, &never_bound)?;
                 Ok((routed, instructions))

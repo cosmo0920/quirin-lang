@@ -377,17 +377,8 @@ fn g1_mixed_size_union_char_pointer_and_bitfield_controls_refuse() {
         );
     }
 
-    // Fail-closed boundary: a member reached through a typedef name whose
-    // type Clang does not desugar to `struct` (here a typedef of an anonymous
-    // struct) cannot be told from a union arm on the node alone, so it is
-    // refused, never routed (precision follow-up
-    // G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION).
-    parse_atomics(
-        "typedef struct { _Atomic int a; } S; int subject(S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
-    );
-
     // Positive control: a direct non-bitfield member of a named `struct` is
-    // still routed to a represented event (no over-refusal of struct members).
+    // routed to a represented event (no over-refusal of struct members).
     {
         let source = "struct S { _Atomic int a; int b; }; int subject(struct S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }";
         let unit = C11TranslationUnit {
@@ -402,4 +393,136 @@ fn g1_mixed_size_union_char_pointer_and_bitfield_controls_refuse() {
         let routed = results[0].as_ref().expect("direct struct member routed");
         assert!(routed.event_kind(1, 0).is_some());
     }
+}
+
+/// Card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION: end-to-end Clang AST controls
+/// verifying that typedef-named `struct` bases (anonymous struct typedefs,
+/// tagged struct typedefs, chained typedefs, `const`-qualified pointers,
+/// typedef pointers, nested structs, and qualified `_Atomic` forms) resolve
+/// to `struct` and are admitted, while typedef unions, chained typedef unions,
+/// nested union/struct combinations, pointer casts, and unresolved bases
+/// (without TU context) remain refused as `MixedSizeOrOverlapping`.
+#[test]
+fn g1_typedef_record_member_precision_controls() {
+    if !clang_atomic_ast_available() {
+        return;
+    }
+    use qcore_c_gateway::atomic_source_route::{
+        AtomicRouteRefusal, RecordKindIndex, atomic_nodes, atomic_nodes_with, consume_only,
+    };
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, validate_unrestricted_c11};
+    use qcore_c_gateway::typed_c_ast::translation_unit_ast;
+
+    let parse_tu = |source: &str| {
+        let unit = C11TranslationUnit {
+            source,
+            ..Default::default()
+        };
+        let preprocessed = validate_unrestricted_c11(&unit).expect("valid C11 fixture");
+        translation_unit_ast(&preprocessed, &unit).expect("Clang AST")
+    };
+
+    // 1. Positive controls: typedef-named struct atomic members are admitted
+    // and produce represented `MemoryEventKind`s.
+    for source in [
+        "typedef struct { _Atomic int a; } S; int subject(S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
+        "typedef struct { _Atomic int a; } S; typedef S S2; int subject(const S2 *s) { return __c11_atomic_load(&s->a, __ATOMIC_ACQUIRE); }",
+        "typedef struct { _Atomic int a; } S; typedef S *SPtr; void subject(SPtr s) { __c11_atomic_store(&s->a, 1, __ATOMIC_RELEASE); }",
+        "struct tag { _Atomic int a; }; typedef struct tag TagS; int subject(TagS *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
+        "typedef struct SelfS { _Atomic int a; } SelfS; int subject(SelfS *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
+        "typedef struct { _Atomic int a; } S; int subject(S s) { return __c11_atomic_load(&s.a, __ATOMIC_SEQ_CST); }",
+        "typedef struct { _Atomic int a; } S; int subject(S *s) { return s->a; }",
+        "typedef struct { _Atomic int a; } S; void subject(S *s) { s->a = 1; }",
+        "typedef struct { struct { _Atomic int a; int b; } inner; } OuterS; int subject(OuterS *s) { return __c11_atomic_load(&s->inner.a, __ATOMIC_SEQ_CST); }",
+    ] {
+        let ast = parse_tu(source);
+        let mut results = Vec::new();
+        atomic_nodes(&ast, &consume_only, &mut results);
+        assert_eq!(
+            results.len(),
+            1,
+            "expected one atomic node in positive control: {source}"
+        );
+        let routed = results[0]
+            .as_ref()
+            .unwrap_or_else(|e| panic!("typedef struct member must be admitted: {source}: {e:?}"));
+        assert!(
+            routed.event(1, routed.shape_values()).is_some(),
+            "routed typedef struct member must map to a represented event: {source}"
+        );
+    }
+
+    // 2. Negative controls: typedef unions, chained typedef unions, nested
+    // anonymous union/struct combinations, and mixed-size / pointer casts stay
+    // strictly refused as `MixedSizeOrOverlapping`.
+    for source in [
+        "typedef union { _Atomic int a; char b; } U; int subject(U *u) { return __c11_atomic_load(&u->a, __ATOMIC_SEQ_CST); }",
+        "typedef union { _Atomic int a; char b; } U; typedef U U2; int subject(const U2 *u) { return __c11_atomic_load(&u->a, __ATOMIC_SEQ_CST); }",
+        "typedef union { _Atomic int a; char b; } U; typedef U *UPtr; void subject(UPtr u) { __c11_atomic_store(&u->a, 1, __ATOMIC_RELEASE); }",
+        "typedef union { _Atomic int a; char b; } U; int subject(U *u) { return u->a; }",
+        "typedef struct { union { _Atomic int a; char b; }; } SAnonU; int subject(SAnonU *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }",
+        "typedef union { struct { _Atomic int a; int b; }; char c; } UAnonS; int subject(UAnonS *u) { return __c11_atomic_load(&u->a, __ATOMIC_SEQ_CST); }",
+        "typedef struct { _Atomic int a; } S; int subject(S *s) { return __atomic_load_n((char *)&s->a, __ATOMIC_RELAXED); }",
+        "typedef struct { _Atomic int a; } S; int subject(void *p) { return __c11_atomic_load(&((S *)p)->a, __ATOMIC_SEQ_CST); }",
+    ] {
+        let ast = parse_tu(source);
+        let mut results = Vec::new();
+        atomic_nodes(&ast, &consume_only, &mut results);
+        assert!(
+            !results.is_empty(),
+            "expected at least one atomic node in negative control: {source}"
+        );
+        for item in &results {
+            assert!(
+                matches!(item, Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_))),
+                "expected MixedSizeOrOverlapping refusal, got {item:?} for: {source}"
+            );
+        }
+    }
+
+    // 3. Unresolved-base fail-closed control: when `atomic_nodes_with` is
+    // given an empty `RecordKindIndex` (no TU declarations), a typedef-named
+    // anonymous struct base cannot be distinguished from a union and stays
+    // refused as `MixedSizeOrOverlapping`.
+    {
+        let source = "typedef struct { _Atomic int a; } S; int subject(S *s) { return __c11_atomic_load(&s->a, __ATOMIC_SEQ_CST); }";
+        let ast = parse_tu(source);
+        let mut results = Vec::new();
+        atomic_nodes_with(
+            &ast,
+            &consume_only,
+            &RecordKindIndex::default(),
+            &mut results,
+        );
+        assert_eq!(results.len(), 1);
+        assert!(matches!(
+            results[0],
+            Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_))
+        ));
+    }
+
+    // 4. Route G parity: typedef union qualified `_Atomic` store is refused
+    // with the named mixed-size refusal, while typedef struct is resolved to
+    // `struct` (not misclassified as a union arm; it reaches `UnsupportedShape`
+    // in `lower_qualified_store`, matching `struct S *s`).
+    let union_g = g(
+        "typedef union { _Atomic int a; char b; } U; typedef U U2; void subject(U2 *u) { u->a = 1; }",
+    );
+    assert!(
+        union_g.unknown()
+            && union_g.unsupported.iter().any(|u| u
+                .contains("mixed-size and overlapping accesses are outside the weak-memory model")),
+        "{union_g:?}"
+    );
+    let struct_g = g("typedef struct { _Atomic int a; } S; void subject(S *s) { s->a = 1; }");
+    assert!(
+        struct_g.unknown()
+            && struct_g
+                .unsupported
+                .iter()
+                .any(|u| u.contains("has an operand shape the atomic route does not read"))
+            && !struct_g.unsupported.iter().any(|u| u
+                .contains("mixed-size and overlapping accesses are outside the weak-memory model")),
+        "{struct_g:?}"
+    );
 }

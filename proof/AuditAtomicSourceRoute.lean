@@ -52,7 +52,13 @@ by CG28-WEAK-MEMORY-EVENTS (rule 11t). -/
 #print axioms QCore.AtomicSourceRoute.pointer_cast_refused
 #print axioms QCore.AtomicSourceRoute.non_direct_object_never_routed
 #print axioms QCore.AtomicSourceRoute.routed_with_object_is_direct
+#print axioms QCore.AtomicSourceRoute.resolved_struct_direct_member_admitted
+#print axioms QCore.AtomicSourceRoute.union_member_refused
+#print axioms QCore.AtomicSourceRoute.unresolved_record_member_refused
+#print axioms QCore.AtomicSourceRoute.bitfield_member_refused
+#print axioms QCore.AtomicSourceRoute.member_routed_only_if_resolved_struct_and_direct_base
 #print axioms QCore.AtomicSourceRoute.route_vectors_hold
 #print axioms QCore.AtomicSourceRoute.cas_vectors_hold
 #print axioms QCore.AtomicSourceRoute.order_vectors_hold
 #print axioms QCore.AtomicSourceRoute.object_shape_vectors_hold
+#print axioms QCore.AtomicSourceRoute.member_record_vectors_hold

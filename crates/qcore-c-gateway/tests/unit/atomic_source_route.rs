@@ -812,3 +812,226 @@ fn g1_lean_object_shape_vectors_match_classify_builtin() {
         Some(Ok(routed)) if routed.operation == Operation::Load
     ));
 }
+
+/// Card G1-WM-TYPEDEF-RECORD-MEMBER-PRECISION: `memberRecordVectors` in
+/// `QCore.AtomicSourceRoute` match `classify_member_shape`,
+/// `classify_object_shape_with` and `classify_builtin_with`, while
+/// `RecordKindIndex` resolves chained typedefs / `FieldDecl` owners and fails
+/// closed on unions, unresolved, conflicting, and cyclic typedefs.
+#[test]
+fn g1_lean_member_record_vectors_match_classify_builtin_with() {
+    let rows = block(
+        "def memberRecordVectors :\n    List (String × Option Int × Bool × RecordKind × ObjectAccessShape × Outcome) := [",
+    )
+    .lines()
+    .filter(|line| line.trim_start().starts_with('('))
+    .map(str::to_owned)
+    .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 7);
+
+    let tu = json!({
+        "kind": "TranslationUnitDecl",
+        "inner": [
+            {
+                "id": "0x100",
+                "kind": "RecordDecl",
+                "tagUsed": "struct",
+                "completeDefinition": true,
+                "inner": [
+                    {"id": "0x101", "kind": "FieldDecl", "name": "a", "type": {"qualType": "_Atomic(int)"}}
+                ]
+            },
+            {
+                "id": "0x102",
+                "kind": "TypedefDecl",
+                "name": "S",
+                "type": {"desugaredQualType": "S", "qualType": "struct S"},
+                "inner": [{
+                    "kind": "ElaboratedType",
+                    "ownedTagDecl": {"id": "0x100", "kind": "RecordDecl", "name": ""},
+                    "inner": [{"kind": "RecordType", "decl": {"id": "0x100", "kind": "RecordDecl", "name": ""}}]
+                }]
+            },
+            {
+                "id": "0x103",
+                "kind": "TypedefDecl",
+                "name": "S2",
+                "type": {"qualType": "S"}
+            },
+            {
+                "id": "0x200",
+                "kind": "RecordDecl",
+                "tagUsed": "union",
+                "completeDefinition": true,
+                "inner": [
+                    {"id": "0x201", "kind": "FieldDecl", "name": "a", "type": {"qualType": "_Atomic(int)"}}
+                ]
+            },
+            {
+                "id": "0x202",
+                "kind": "TypedefDecl",
+                "name": "U",
+                "type": {"desugaredQualType": "U", "qualType": "union U"},
+                "inner": [{
+                    "kind": "ElaboratedType",
+                    "ownedTagDecl": {"id": "0x200", "kind": "RecordDecl", "name": ""},
+                    "inner": [{"kind": "RecordType", "decl": {"id": "0x200", "kind": "RecordDecl", "name": ""}}]
+                }]
+            },
+            {
+                "id": "0x203",
+                "kind": "TypedefDecl",
+                "name": "U2",
+                "type": {"qualType": "U"}
+            },
+            // Cyclic and conflicting typedefs must fail closed to Unresolved.
+            {"id": "0x301", "kind": "TypedefDecl", "name": "CycA", "type": {"qualType": "CycB"}},
+            {"id": "0x302", "kind": "TypedefDecl", "name": "CycB", "type": {"qualType": "CycA"}},
+            {"id": "0x303", "kind": "TypedefDecl", "name": "ConflictT", "type": {"qualType": "struct S"}},
+            {"id": "0x304", "kind": "TypedefDecl", "name": "ConflictT", "type": {"qualType": "union U"}}
+        ]
+    });
+    let records = RecordKindIndex::from_ast(&tu);
+    assert_eq!(records.resolve_type("const S2 * const"), RecordKind::Struct);
+    assert_eq!(records.resolve_type("S2 * restrict"), RecordKind::Struct);
+    assert_eq!(records.resolve_type("const U2 *"), RecordKind::Union);
+    assert_eq!(records.resolve_type("CycA *"), RecordKind::Unresolved);
+    assert_eq!(records.resolve_type("ConflictT *"), RecordKind::Unresolved);
+    assert_eq!(records.resolve_type("MissingT *"), RecordKind::Unresolved);
+
+    let parse_record_kind = |text: &str| match text.trim() {
+        ".structRecord" => RecordKind::Struct,
+        ".unionRecord" => RecordKind::Union,
+        ".unresolved" => RecordKind::Unresolved,
+        other => panic!("unmapped Lean record kind {other}"),
+    };
+    let parse_shape = |text: &str| match text.trim() {
+        ".direct" => ObjectAccessShape::Direct,
+        ".unionArm" => ObjectAccessShape::UnionArm,
+        ".bitfield" => ObjectAccessShape::Bitfield,
+        ".pointerCast" => ObjectAccessShape::PointerCast,
+        other => panic!("unmapped Lean object shape {other}"),
+    };
+    let base_for =
+        |rk: RecordKind, base_shape: ObjectAccessShape| -> (Value, Option<&'static str>) {
+            let base_ty = match rk {
+                RecordKind::Struct => "const S2 *",
+                RecordKind::Union => "U2 *",
+                RecordKind::Unresolved => "MissingT *",
+            };
+            let field_id = match rk {
+                RecordKind::Struct => Some("0x101"),
+                RecordKind::Union => Some("0x201"),
+                RecordKind::Unresolved => None,
+            };
+            let base_expr = match base_shape {
+                ObjectAccessShape::Direct => json!({
+                    "kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                    "type": {"qualType": base_ty},
+                    "inner": [{"kind": "DeclRefExpr", "type": {"qualType": base_ty},
+                        "referencedDecl": {"kind": "ParmVarDecl", "name": "p"}}]
+                }),
+                ObjectAccessShape::UnionArm => json!({
+                    "kind": "MemberExpr", "name": "inner", "isArrow": true,
+                    "type": {"qualType": base_ty},
+                    "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                        "type": {"qualType": "U2 *"},
+                        "inner": [{"kind": "DeclRefExpr", "type": {"qualType": "U2 *"},
+                            "referencedDecl": {"kind": "ParmVarDecl", "name": "u"}}]}]
+                }),
+                ObjectAccessShape::PointerCast => json!({
+                    "kind": "CStyleCastExpr", "castKind": "BitCast",
+                    "type": {"qualType": base_ty},
+                    "inner": [pointer_operand("p")]
+                }),
+                ObjectAccessShape::Bitfield => unreachable!(),
+            };
+            (base_expr, field_id)
+        };
+
+    for row in &rows {
+        let name = quoted(row)[0];
+        let rest = row.split_once("\", ").unwrap().1;
+        let fields = rest.splitn(5, ", ").collect::<Vec<_>>();
+        let order = match fields[0].trim() {
+            "none" => None,
+            some => Some(some.trim_start_matches("some ").parse::<i64>().unwrap()),
+        };
+        let is_bitfield = match fields[1].trim() {
+            "true" => true,
+            "false" => false,
+            other => panic!("unmapped Lean bool {other}"),
+        };
+        let rk = parse_record_kind(fields[2]);
+        let base_shape = parse_shape(fields[3]);
+        let outcome = tuple_tail(fields[4]);
+
+        let (base_expr, field_id) = base_for(rk, base_shape);
+        let mut member = json!({
+            "kind": "MemberExpr",
+            "name": "a",
+            "isArrow": true,
+            "isBitfield": is_bitfield,
+            "type": {"qualType": "_Atomic(int)"},
+            "inner": [base_expr]
+        });
+        if let Some(id) = field_id {
+            member["referencedMemberDecl"] = json!(id);
+        }
+        let obj = json!({
+            "kind": "UnaryOperator",
+            "opcode": "&",
+            "type": {"qualType": "_Atomic(int) *"},
+            "inner": [member]
+        });
+        let expected_shape = classify_member_shape(is_bitfield, rk, base_shape);
+        assert_eq!(
+            classify_object_shape_with(&obj, &records),
+            expected_shape,
+            "{row}"
+        );
+        let mut node = atomic_expr(name, order);
+        node["inner"][0] = obj;
+        let answer = classify_builtin_with(&node, &|_| None, &records)
+            .map(|routed| (routed.operation, routed.order));
+        check_outcome(answer, outcome);
+    }
+
+    // Qualified `_Atomic` load through typedef struct is admitted with `records`,
+    // while typedef union and unresolved typedef stay refused.
+    let qualified_load = |base_ty: &str, field_id: Option<&str>| {
+        let mut member = json!({
+            "kind": "MemberExpr", "name": "a", "isArrow": true,
+            "type": {"qualType": "_Atomic(int)"},
+            "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                "type": {"qualType": base_ty},
+                "inner": [{"kind": "DeclRefExpr", "type": {"qualType": base_ty},
+                    "referencedDecl": {"kind": "ParmVarDecl", "name": "p"}}]}]
+        });
+        if let Some(id) = field_id {
+            member["referencedMemberDecl"] = json!(id);
+        }
+        json!({"kind": "ImplicitCastExpr", "castKind": "AtomicToNonAtomic",
+            "type": {"qualType": "int"},
+            "inner": [{"kind": "ImplicitCastExpr", "castKind": "LValueToRValue",
+                "type": {"qualType": "_Atomic(int)"},
+                "inner": [member]}]})
+    };
+    assert!(matches!(
+        classify_qualified_with(&qualified_load("const S2 *", Some("0x101")), &records),
+        Some(Ok(routed)) if routed.operation == Operation::Load
+    ));
+    assert!(matches!(
+        classify_qualified_with(&qualified_load("U2 *", Some("0x201")), &records),
+        Some(Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_)))
+    ));
+    assert!(matches!(
+        classify_qualified_with(&qualified_load("MissingT *", None), &records),
+        Some(Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_)))
+    ));
+    // Without TU records, a typedef-named base still fails closed.
+    assert!(matches!(
+        classify_qualified(&qualified_load("S *", None)),
+        Some(Err(AtomicRouteRefusal::MixedSizeOrOverlapping(_)))
+    ));
+}
