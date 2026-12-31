@@ -213,6 +213,10 @@ pub enum Statement {
     /// `W48-QR-TYPED-ERROR-CONTINUING-ARMS`): at least one arm falls through
     /// (`End::Continue`), and arm-local bindings do not escape after the match.
     Match(Box<Match>),
+    /// `match e { ArithmeticError::Overflow => ... }` followed by continuation
+    /// statements (card `W48-QR-ERROR-VARIANT-INSPECTION`): exhaustive dispatch
+    /// on a caught `ArithmeticError` binding with at least one continuing arm.
+    MatchError(Box<MatchError>),
 }
 /// What `raise` raises (card `W48-QR-SCALAR-TYPES-R2`): the error an
 /// enclosing `Result::Err { error: NAME }` arm bound (its error slot), or an
@@ -243,14 +247,31 @@ pub struct Match {
     pub call: Expr,
     pub arms: Vec<Arm>,
 }
+/// One arm of a `match` on a caught `ArithmeticError` binding (card
+/// `W48-QR-ERROR-VARIANT-INSPECTION`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ErrorArm {
+    pub variant: ArithmeticError,
+    pub body: Block,
+}
+/// `match e { ArithmeticError::Overflow => … ArithmeticError::DivisionByZero => … ArithmeticError::OutOfRange => … }`
+/// (card `W48-QR-ERROR-VARIANT-INSPECTION`): exhaustive dispatch on a caught
+/// `ArithmeticError` error slot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MatchError {
+    pub error: usize,
+    pub arms: Vec<ErrorArm>,
+}
 /// How a block ends. A top-level function body ends in `Return`, `Raise` or a
-/// terminating `Match`; a `match` arm that falls through to continuation
-/// statements ends in `Continue` (card `W48-QR-TYPED-ERROR-CONTINUING-ARMS`).
+/// terminating `Match`/`MatchError`; a `match` arm that falls through to
+/// continuation statements ends in `Continue` (card
+/// `W48-QR-TYPED-ERROR-CONTINUING-ARMS`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum End {
     Return(Option<Expr>),
     Raise(Raise),
     Match(Box<Match>),
+    MatchError(Box<MatchError>),
     Continue,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -412,6 +433,9 @@ pub enum TStatement {
     /// at least one arm falls through to the following statements, with arm-local
     /// bindings closed after the match.
     Match(Box<TMatch>),
+    /// A continuing `match` on a caught `ArithmeticError` binding (card
+    /// `W48-QR-ERROR-VARIANT-INSPECTION`).
+    MatchError(Box<TMatchError>),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TMatch {
@@ -424,11 +448,27 @@ pub struct TArm {
     pub pattern: Pattern,
     pub body: TBlock,
 }
+/// Checked exhaustive `match` on a caught `ArithmeticError` error slot (card
+/// `W48-QR-ERROR-VARIANT-INSPECTION`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TMatchError {
+    pub error: usize,
+    pub overflow: TBlock,
+    pub division_by_zero: TBlock,
+    pub out_of_range: TBlock,
+}
+impl TMatchError {
+    #[must_use]
+    pub fn arms(&self) -> [&TBlock; 3] {
+        [&self.overflow, &self.division_by_zero, &self.out_of_range]
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TEnd {
     Return(Option<TExpr>),
     Raise(Raise),
     Match(Box<TMatch>),
+    MatchError(Box<TMatchError>),
     Continue,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -912,6 +952,28 @@ impl Checked {
         }
         Err(bad(id, "a match needs an Ok arm and an Err arm"))
     }
+    fn eval_match_error(
+        &self,
+        id: usize,
+        m: &TMatchError,
+        frame: &mut Frame,
+        budget: &mut usize,
+        out: &mut Output,
+        depth: usize,
+    ) -> Result<Flow, Refusal> {
+        let error = frame
+            .errors
+            .get(m.error)
+            .copied()
+            .flatten()
+            .ok_or_else(|| bad(id, "unbound error"))?;
+        let body = match error {
+            ArithmeticError::Overflow => &m.overflow,
+            ArithmeticError::DivisionByZero => &m.division_by_zero,
+            ArithmeticError::OutOfRange => &m.out_of_range,
+        };
+        self.block(id, body, frame, budget, out, depth)
+    }
     fn block(
         &self,
         id: usize,
@@ -955,6 +1017,7 @@ impl Checked {
                 .map(|error| Flow::Done(Outcome::Raised(error)))
                 .ok_or_else(|| bad(id, "unbound error")),
             TEnd::Match(m) => self.eval_match(id, m, frame, budget, out, depth),
+            TEnd::MatchError(m) => self.eval_match_error(id, m, frame, budget, out, depth),
         }
     }
     fn statement(
@@ -1045,6 +1108,13 @@ impl Checked {
             TStatement::Match(m) => {
                 return self
                     .eval_match(id, m, frame, budget, out, depth)
+                    .map_err(Stop::Refused);
+            }
+            // Card `W48-QR-ERROR-VARIANT-INSPECTION`: dispatch on the caught
+            // `ArithmeticError` variant; propagate `Flow::Done` or fall through.
+            TStatement::MatchError(m) => {
+                return self
+                    .eval_match_error(id, m, frame, budget, out, depth)
                     .map_err(Stop::Refused);
             }
         }
@@ -1812,12 +1882,14 @@ fn block_uses_target(b: &TBlock) -> bool {
         TStatement::Match(m) => {
             expr_uses_target(&m.call) || m.arms.iter().any(|arm| block_uses_target(&arm.body))
         }
+        TStatement::MatchError(m) => m.arms().into_iter().any(block_uses_target),
     }) || match &b.end {
         TEnd::Return(e) => e.as_ref().is_some_and(expr_uses_target),
         TEnd::Raise(_) | TEnd::Continue => false,
         TEnd::Match(m) => {
             expr_uses_target(&m.call) || m.arms.iter().any(|arm| block_uses_target(&arm.body))
         }
+        TEnd::MatchError(m) => m.arms().into_iter().any(block_uses_target),
     }
 }
 
@@ -1845,12 +1917,14 @@ fn block_uses_float(b: &TBlock) -> bool {
         TStatement::Match(m) => {
             expr_uses_float(&m.call) || m.arms.iter().any(|arm| block_uses_float(&arm.body))
         }
+        TStatement::MatchError(m) => m.arms().into_iter().any(block_uses_float),
     }) || match &b.end {
         TEnd::Return(e) => e.as_ref().is_some_and(expr_uses_float),
         TEnd::Raise(_) | TEnd::Continue => false,
         TEnd::Match(m) => {
             expr_uses_float(&m.call) || m.arms.iter().any(|arm| block_uses_float(&arm.body))
         }
+        TEnd::MatchError(m) => m.arms().into_iter().any(block_uses_float),
     }
 }
 
@@ -1866,6 +1940,7 @@ pub fn block_can_fallthrough(b: &Block) -> bool {
         End::Continue => true,
         End::Return(_) | End::Raise(_) => false,
         End::Match(m) => m.arms.iter().any(|arm| block_can_fallthrough(&arm.body)),
+        End::MatchError(m) => m.arms.iter().any(|arm| block_can_fallthrough(&arm.body)),
     }
 }
 
@@ -1874,6 +1949,7 @@ fn tblock_can_fallthrough(b: &TBlock) -> bool {
         TEnd::Continue => true,
         TEnd::Return(_) | TEnd::Raise(_) => false,
         TEnd::Match(m) => m.arms.iter().any(|arm| tblock_can_fallthrough(&arm.body)),
+        TEnd::MatchError(m) => m.arms().into_iter().any(tblock_can_fallthrough),
     }
 }
 
@@ -1988,6 +2064,73 @@ impl FunctionCheck<'_> {
             });
         }
         Ok(TMatch { call, arms })
+    }
+    fn check_match_error(
+        &mut self,
+        m: &MatchError,
+        allow_continue: bool,
+    ) -> Result<TMatchError, Refusal> {
+        let id = self.id;
+        *self.widened = true;
+        if m.error >= self.error_slots || self.closed_errors.contains(&m.error) {
+            return Err(bad(id, "unbound error"));
+        }
+        let mut overflow = None;
+        let mut division_by_zero = None;
+        let mut out_of_range = None;
+        for arm in &m.arms {
+            let slot = match arm.variant {
+                ArithmeticError::Overflow => &mut overflow,
+                ArithmeticError::DivisionByZero => &mut division_by_zero,
+                ArithmeticError::OutOfRange => &mut out_of_range,
+            };
+            if slot.is_some() {
+                return Err(bad(
+                    id,
+                    &format!(
+                        "duplicate `{}` arm in `match`; each `ArithmeticError` variant must appear exactly once",
+                        arm.variant
+                    ),
+                ));
+            }
+            let arm_locals_start = self.locals.len();
+            let arm_errors_start = self.error_slots;
+            let body = self.block(&arm.body, allow_continue)?;
+            self.closed_locals
+                .extend(arm_locals_start..self.locals.len());
+            self.closed_errors
+                .extend(arm_errors_start..self.error_slots);
+            match arm.variant {
+                ArithmeticError::Overflow => overflow = Some(body),
+                ArithmeticError::DivisionByZero => division_by_zero = Some(body),
+                ArithmeticError::OutOfRange => out_of_range = Some(body),
+            }
+        }
+        let mut missing = Vec::new();
+        if overflow.is_none() {
+            missing.push("`ArithmeticError::Overflow`");
+        }
+        if division_by_zero.is_none() {
+            missing.push("`ArithmeticError::DivisionByZero`");
+        }
+        if out_of_range.is_none() {
+            missing.push("`ArithmeticError::OutOfRange`");
+        }
+        if !missing.is_empty() {
+            return Err(bad(
+                id,
+                &format!(
+                    "non-exhaustive `match` on `ArithmeticError`: missing {}; all three variants (`Overflow`, `DivisionByZero`, `OutOfRange`) must be handled",
+                    missing.join(", ")
+                ),
+            ));
+        }
+        Ok(TMatchError {
+            error: m.error,
+            overflow: overflow.expect("checked above"),
+            division_by_zero: division_by_zero.expect("checked above"),
+            out_of_range: out_of_range.expect("checked above"),
+        })
     }
     fn statement(&mut self, s: &Statement) -> Result<TStatement, Refusal> {
         let id = self.id;
@@ -2110,7 +2253,41 @@ impl FunctionCheck<'_> {
                 }
                 TStatement::Match(Box::new(tmatch))
             }
+            // Card `W48-QR-ERROR-VARIANT-INSPECTION`: exhaustive match on a
+            // caught `ArithmeticError` binding with at least one continuing arm.
+            Statement::MatchError(m) => {
+                let tmatch = self.check_match_error(m, true)?;
+                if !tmatch.arms().into_iter().any(tblock_can_fallthrough) {
+                    return Err(bad(
+                        id,
+                        "statements after a `match` whose arms all terminate are unreachable",
+                    ));
+                }
+                TStatement::MatchError(Box::new(tmatch))
+            }
         })
+    }
+    fn eval_match_error(
+        &self,
+        id: usize,
+        m: &TMatchError,
+        frame: &mut Frame,
+        budget: &mut usize,
+        out: &mut Output,
+        depth: usize,
+    ) -> Result<Flow, Refusal> {
+        let error = frame
+            .errors
+            .get(m.error)
+            .copied()
+            .flatten()
+            .ok_or_else(|| bad(id, "unbound error"))?;
+        let body = match error {
+            ArithmeticError::Overflow => &m.overflow,
+            ArithmeticError::DivisionByZero => &m.division_by_zero,
+            ArithmeticError::OutOfRange => &m.out_of_range,
+        };
+        self.block(id, body, frame, budget, out, depth)
     }
     fn block(&mut self, b: &Block, allow_continue: bool) -> Result<TBlock, Refusal> {
         let id = self.id;
@@ -2152,6 +2329,9 @@ impl FunctionCheck<'_> {
                 TEnd::Raise(*raise)
             }
             End::Match(m) => TEnd::Match(Box::new(self.check_match(m, allow_continue, false)?)),
+            End::MatchError(m) => {
+                TEnd::MatchError(Box::new(self.check_match_error(m, allow_continue)?))
+            }
         };
         Ok(TBlock { statements, end })
     }
@@ -2617,6 +2797,13 @@ fn block_size(b: &Block) -> usize {
                     .map(|arm| block_size(&arm.body))
                     .sum::<usize>()
             }
+            Statement::MatchError(m) => {
+                1 + m
+                    .arms
+                    .iter()
+                    .map(|arm| block_size(&arm.body))
+                    .sum::<usize>()
+            }
             _ => 1,
         })
         .sum();
@@ -2624,6 +2811,7 @@ fn block_size(b: &Block) -> usize {
         + 1
         + match &b.end {
             End::Match(m) => m.arms.iter().map(|arm| block_size(&arm.body)).sum(),
+            End::MatchError(m) => m.arms.iter().map(|arm| block_size(&arm.body)).sum(),
             _ => 0,
         }
 }

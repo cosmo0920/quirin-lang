@@ -47,7 +47,7 @@
 use crate::c_program::{self, Fragment, Section};
 use crate::scalar_calls::{
     ArithmeticError, Checked, Line, Pattern, Raise, Refusal, TBlock, TEnd, TExpr, TKind, TMatch,
-    TStatement, Type,
+    TMatchError, TStatement, Type,
 };
 use crate::scalar_types::{self as st, Op, ScalarType};
 use crate::{io_emit, std_io::Rendering, std_io::Stream};
@@ -446,6 +446,9 @@ impl Emitter<'_> {
             // Card `W48-QR-TYPED-ERROR-CONTINUING-ARMS`: emit the `if`/`else`
             // and let falling-through arms proceed to the continuation.
             TStatement::Match(m) => self.emit_match(m),
+            // Card `W48-QR-ERROR-VARIANT-INSPECTION`: emit exhaustive tag
+            // dispatch and let falling-through arms proceed to the continuation.
+            TStatement::MatchError(m) => self.emit_match_error(m),
         }
     }
     fn emit_match(&mut self, m: &TMatch) {
@@ -476,6 +479,32 @@ impl Emitter<'_> {
         self.nested(&err.body);
         self.line("}");
     }
+    fn emit_match_error(&mut self, m: &TMatchError) {
+        self.line(&format!(
+            "if (e{} == {}) {{ /* {} */",
+            m.error,
+            ArithmeticError::Overflow.tag(),
+            ArithmeticError::Overflow
+        ));
+        self.nested(&m.overflow);
+        self.line(&format!(
+            "}} else if (e{} == {}) {{ /* {} */",
+            m.error,
+            ArithmeticError::DivisionByZero.tag(),
+            ArithmeticError::DivisionByZero
+        ));
+        self.nested(&m.division_by_zero);
+        self.line(&format!(
+            "}} else if (e{} == {}) {{ /* {} */",
+            m.error,
+            ArithmeticError::OutOfRange.tag(),
+            ArithmeticError::OutOfRange
+        ));
+        self.nested(&m.out_of_range);
+        self.line("} else {");
+        self.line("    exit(86);");
+        self.line("}");
+    }
     fn block(&mut self, b: &TBlock) {
         for s in &b.statements {
             self.statement(s);
@@ -502,6 +531,7 @@ impl Emitter<'_> {
                 self.line(&format!("return {}; /* {error} */", error.tag()));
             }
             TEnd::Match(m) => self.emit_match(m),
+            TEnd::MatchError(m) => self.emit_match_error(m),
         }
     }
     fn nested(&mut self, b: &TBlock) {

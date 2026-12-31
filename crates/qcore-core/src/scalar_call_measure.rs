@@ -183,6 +183,11 @@ fn block_exprs<'a>(b: &'a TBlock, visit: &mut impl FnMut(&'a TExpr)) {
                     block_exprs(&arm.body, visit);
                 }
             }
+            TStatement::MatchError(m) => {
+                for arm in m.arms() {
+                    block_exprs(arm, visit);
+                }
+            }
             _ => {
                 if let Some(e) = statement_expr(s) {
                     visit(e);
@@ -199,6 +204,11 @@ fn block_exprs<'a>(b: &'a TBlock, visit: &mut impl FnMut(&'a TExpr)) {
                 block_exprs(&arm.body, visit);
             }
         }
+        TEnd::MatchError(m) => {
+            for arm in m.arms() {
+                block_exprs(arm, visit);
+            }
+        }
     }
 }
 fn statement_expr(s: &TStatement) -> Option<&TExpr> {
@@ -208,7 +218,7 @@ fn statement_expr(s: &TStatement) -> Option<&TExpr> {
         | TStatement::Print(e)
         | TStatement::Line(_, e)
         | TStatement::Write(_, _, e) => Some(e),
-        TStatement::Flush | TStatement::Match(_) => None,
+        TStatement::Flush | TStatement::Match(_) | TStatement::MatchError(_) => None,
     }
 }
 /// The arguments of every call of `id` in `e`, nested ones included.
@@ -285,6 +295,12 @@ impl Walk<'_> {
                 }
                 continue;
             }
+            if let TStatement::MatchError(m) = s {
+                for arm in m.arms() {
+                    self.block(arm, interval);
+                }
+                continue;
+            }
             let Some(e) = statement_expr(s) else { continue };
             self.expr(e, interval);
             // Only a whole-expression `g(n)?`: the next statement runs only
@@ -305,6 +321,11 @@ impl Walk<'_> {
                         Pattern::Err(_) => interval,
                     };
                     self.block(&arm.body, inside);
+                }
+            }
+            TEnd::MatchError(m) => {
+                for arm in m.arms() {
+                    self.block(arm, interval);
                 }
             }
         }

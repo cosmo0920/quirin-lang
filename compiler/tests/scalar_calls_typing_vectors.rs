@@ -610,11 +610,13 @@ fn has_a_spelling(block: &Block) -> bool {
         Statement::Line(_, e) => matches!(e, Expr::Literal(_) | Expr::Local(_)),
         Statement::Evaluate(e) => !matches!(e, Expr::Neg(_) | Expr::Float(_)),
         Statement::Match(m) => m.arms.iter().all(|arm| has_a_spelling(&arm.body)),
+        Statement::MatchError(m) => m.arms.iter().all(|arm| has_a_spelling(&arm.body)),
         _ => true,
     };
     block.statements.iter().all(spelled)
         && match &block.end {
             End::Match(m) => m.arms.iter().all(|arm| has_a_spelling(&arm.body)),
+            End::MatchError(m) => m.arms.iter().all(|arm| has_a_spelling(&arm.body)),
             _ => true,
         }
 }
@@ -623,10 +625,12 @@ fn prints(block: &Block) -> bool {
     let shows = |s: &Statement| match s {
         Statement::Print(_) | Statement::Line(..) | Statement::Flush => true,
         Statement::Match(m) => m.arms.iter().any(|arm| prints(&arm.body)),
+        Statement::MatchError(m) => m.arms.iter().any(|arm| prints(&arm.body)),
         _ => false,
     };
     block.statements.iter().any(shows)
         || matches!(&block.end, End::Match(m) if m.arms.iter().any(|arm| prints(&arm.body)))
+        || matches!(&block.end, End::MatchError(m) if m.arms.iter().any(|arm| prints(&arm.body)))
 }
 
 fn line_text(line: Line, e: &Expr) -> String {
@@ -675,6 +679,13 @@ fn block_text(block: &Block, slot: &mut usize) -> String {
                 });
                 out += &format!("match {} {{ {}}} ", text(&m.call), arms.collect::<String>());
             }
+            Statement::MatchError(m) => {
+                let arms = m
+                    .arms
+                    .iter()
+                    .map(|arm| format!("{} => {} ", arm.variant, block_text(&arm.body, slot)));
+                out += &format!("match e{} {{ {}}} ", m.error, arms.collect::<String>());
+            }
         }
     }
     out += &match &block.end {
@@ -695,6 +706,13 @@ fn block_text(block: &Block, slot: &mut usize) -> String {
                 format!("{pattern} => {} ", block_text(&arm.body, slot))
             });
             format!("match {} {{ {}}} ", text(&m.call), arms.collect::<String>())
+        }
+        End::MatchError(m) => {
+            let arms = m
+                .arms
+                .iter()
+                .map(|arm| format!("{} => {} ", arm.variant, block_text(&arm.body, slot)));
+            format!("match e{} {{ {}}} ", m.error, arms.collect::<String>())
         }
     };
     out + "}"

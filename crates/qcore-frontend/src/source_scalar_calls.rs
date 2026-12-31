@@ -16,8 +16,8 @@
 use crate::frontend::{DeclarationKind, SemanticPass, SourceDiagnostic, SourceProgram};
 use crate::lexer::{Span, Symbol, Token, TokenKind};
 use qcore_core::scalar_calls::{
-    self as ir, ArithmeticError, Arm, Block, End, Expr, FloatEffect, Function, Line, Match, Op,
-    Pattern, Program, Raise, RecordDecl, Statement, Type,
+    self as ir, ArithmeticError, Arm, Block, End, ErrorArm, Expr, FloatEffect, Function, Line,
+    Match, MatchError, Op, Pattern, Program, Raise, RecordDecl, Statement, Type,
 };
 use qcore_core::scalar_types::Cmp;
 use qcore_core::std_io::{StdIoEvent, StdIoOperand};
@@ -487,29 +487,68 @@ impl Reader<'_> {
                 }
                 Some("match") => {
                     self.at += 1;
-                    let m = self.match_statement(depth)?;
-                    if self.peek(Symbol::RightBrace) {
-                        if !allow_continue
-                            && m.arms
-                                .iter()
-                                .any(|arm| ir::block_can_fallthrough(&arm.body))
-                        {
+                    let is_bare_ident = self
+                        .tokens
+                        .get(self.at)
+                        .and_then(|t| word(t))
+                        .is_some()
+                        && self
+                            .tokens
+                            .get(self.at + 1)
+                            .is_some_and(|t| symbol(t, Symbol::LeftBrace));
+                    if is_bare_ident {
+                        let name = self.name()?;
+                        let error_slot = if let Some(&slot) = self.errors.get(&name) {
+                            slot
+                        } else if self.locals.contains_key(&name) {
+                            return Err(self.bad(&format!(
+                                "`match` on `{name}` requires a caught `ArithmeticError` binding from an enclosing `Result::Err {{ error: ... }}` arm, not a scalar or record local"
+                            )));
+                        } else {
+                            return Err(self.bad(&format!(
+                                "`match` scrutinee `{name}` is not a call or a caught `ArithmeticError` binding"
+                            )));
+                        };
+                        let m = self.match_error_statement(error_slot, depth)?;
+                        let any_fallthrough = m
+                            .arms
+                            .iter()
+                            .any(|arm| ir::block_can_fallthrough(&arm.body));
+                        if self.peek(Symbol::RightBrace) {
+                            if !allow_continue && any_fallthrough {
+                                return Err(self.bad(
+                                    "a `match` arm falls through without a following terminator; a final explicit return or raise is required",
+                                ));
+                            }
+                            break End::MatchError(Box::new(m));
+                        }
+                        if !any_fallthrough {
                             return Err(self.bad(
-                                "a `match` arm falls through without a following terminator; a final explicit return or raise is required",
+                                "statements after a `match` whose arms all terminate are unreachable",
                             ));
                         }
-                        break End::Match(Box::new(m));
+                        statements.push(Statement::MatchError(Box::new(m)));
+                    } else {
+                        let m = self.match_statement(depth)?;
+                        let any_fallthrough = m
+                            .arms
+                            .iter()
+                            .any(|arm| ir::block_can_fallthrough(&arm.body));
+                        if self.peek(Symbol::RightBrace) {
+                            if !allow_continue && any_fallthrough {
+                                return Err(self.bad(
+                                    "a `match` arm falls through without a following terminator; a final explicit return or raise is required",
+                                ));
+                            }
+                            break End::Match(Box::new(m));
+                        }
+                        if !any_fallthrough {
+                            return Err(self.bad(
+                                "statements after a `match` whose arms all terminate are unreachable",
+                            ));
+                        }
+                        statements.push(Statement::Match(Box::new(m)));
                     }
-                    if !m
-                        .arms
-                        .iter()
-                        .any(|arm| ir::block_can_fallthrough(&arm.body))
-                    {
-                        return Err(self.bad(
-                            "statements after a `match` whose arms all terminate are unreachable",
-                        ));
-                    }
-                    statements.push(Statement::Match(Box::new(m)));
                 }
                 Some("print")
                     if self
@@ -672,6 +711,64 @@ impl Reader<'_> {
             );
         }
         Ok(Match { call, arms })
+    }
+    /// `match e { ArithmeticError::Overflow => BLOCK ArithmeticError::DivisionByZero => BLOCK ArithmeticError::OutOfRange => BLOCK }`
+    /// (card `W48-QR-ERROR-VARIANT-INSPECTION`): exhaustive dispatch on a caught
+    /// `ArithmeticError` error slot, arms in any order, each arm's bindings
+    /// scoped to that arm only.
+    fn match_error_statement(
+        &mut self,
+        error: usize,
+        depth: usize,
+    ) -> Result<MatchError, SourceDiagnostic> {
+        self.need(Symbol::LeftBrace)?;
+        let mut arms = Vec::new();
+        let mut seen = [false; 3];
+        while !self.peek(Symbol::RightBrace) {
+            let type_name = self.name()?;
+            if type_name != ArithmeticError::NAME {
+                return Err(self.bad(
+                    "an `ArithmeticError` match arm must name `ArithmeticError::Overflow`, `ArithmeticError::DivisionByZero`, or `ArithmeticError::OutOfRange`",
+                ));
+            }
+            self.need(Symbol::ColonColon)?;
+            let variant_name = self.name()?;
+            let variant = ArithmeticError::parse_variant(&variant_name).ok_or_else(|| {
+                self.bad(&format!(
+                    "unknown `ArithmeticError` variant `{variant_name}`; `ArithmeticError`'s variants are `Overflow`, `DivisionByZero` and `OutOfRange`"
+                ))
+            })?;
+            let idx = (variant.tag() - 1) as usize;
+            if seen[idx] {
+                return Err(self.bad(&format!(
+                    "duplicate `{variant}` arm in `match`; each `ArithmeticError` variant must appear exactly once"
+                )));
+            }
+            seen[idx] = true;
+            self.need(Symbol::FatArrow)?;
+            let (saved_locals, saved_errors) = (self.locals.clone(), self.errors.clone());
+            let body = self.block(depth + 1, true)?;
+            self.locals = saved_locals;
+            self.errors = saved_errors;
+            arms.push(ErrorArm { variant, body });
+        }
+        self.need(Symbol::RightBrace)?;
+        let missing: Vec<&str> = ArithmeticError::ALL
+            .iter()
+            .filter(|v| !seen[(v.tag() - 1) as usize])
+            .map(|v| v.variant())
+            .collect();
+        if !missing.is_empty() {
+            return Err(self.bad(&format!(
+                "non-exhaustive `match` on `ArithmeticError`: missing {}; all three variants (`Overflow`, `DivisionByZero`, `OutOfRange`) must be handled",
+                missing
+                    .iter()
+                    .map(|v| format!("`ArithmeticError::{v}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )));
+        }
+        Ok(MatchError { error, arms })
     }
     /// A `source.std-io.v1` line statement, read by that route's own reader
     /// over this statement's span, so a line one route admits and the other
