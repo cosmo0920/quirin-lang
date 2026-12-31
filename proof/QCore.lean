@@ -601,6 +601,7 @@ import QCore.PointerPlaceIdentity
 import QCore.PointerPlaceLink
 import QCore.PointerPlaceSummary
 import QCore.PointerQualifierReader
+import QCore.PointerReturnReadOnlyCallee
 import QCore.PointerStore
 import QCore.PointerStoreDerived
 import QCore.PointerStoreSelfOrNeutral
@@ -630,6 +631,7 @@ import QCore.PublicationCustody
 import QCore.PublicationNestedStoreReader
 import QCore.PublishedResult
 import QCore.QrlibLinkage
+import QCore.QrlibStaticReferences
 import QCore.Quant
 import QCore.QuantCondition
 import QCore.QuantEffect
@@ -847,6 +849,7 @@ import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
 import QCore.Taint
 import QCore.TaskExecution
+import QCore.TaskLeafShareBounds
 import QCore.TaskLeaseDiscipline
 import QCore.TaskLedger
 import QCore.TaskLedgerAcceptance
@@ -857,7 +860,9 @@ import QCore.TaskMutexEmission
 import QCore.TaskMutexInterleaving
 import QCore.TaskMutexShare
 import QCore.TaskMutexShareSource
+import QCore.TaskRecordByteAccess
 import QCore.TaskRecordCaptures
+import QCore.TaskRecordF02
 import QCore.TaskTraceEmittedEvents
 import QCore.TaskTraceFailureMonitor
 import QCore.TaskTraceFailures
@@ -940,6 +945,7 @@ import QCore.VariadicConditions
 import QCore.VariadicNested
 import QCore.VariadicNestedSiblings
 import QCore.VariadicTailActuals
+import QCore.VariadicTailTrackedRead
 import QCore.Variadics
 import QCore.Vectors.ArrayRefinementVectors
 import QCore.Vectors.AxisDeclarationCasesVectors

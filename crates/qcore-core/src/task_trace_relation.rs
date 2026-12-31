@@ -666,9 +666,7 @@ fn record_leaf_outcome(
         | TaskOutcome::Error(_)
         | TaskOutcome::ErrorWithBuffer { .. }
         | TaskOutcome::Record(_)
-        | TaskOutcome::JoinAborted { .. } => {
-            Err(ReferenceTraceError::UnsupportedOutcome { index })
-        }
+        | TaskOutcome::JoinAborted { .. } => Err(ReferenceTraceError::UnsupportedOutcome { index }),
     }
 }
 
@@ -700,9 +698,7 @@ fn outcome(value: &TaskOutcome, index: usize) -> Result<ObservedOutcome, Referen
             .map(|leaf| record_leaf_outcome(leaf, index))
             .collect::<Result<Vec<_>, _>>()
             .map(ObservedOutcome::Record),
-        TaskOutcome::JoinAborted { .. } => {
-            Err(ReferenceTraceError::UnsupportedOutcome { index })
-        }
+        TaskOutcome::JoinAborted { .. } => Err(ReferenceTraceError::UnsupportedOutcome { index }),
     }
 }
 

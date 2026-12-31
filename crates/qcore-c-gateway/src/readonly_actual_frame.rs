@@ -273,10 +273,8 @@ impl<'a> PureExprParser<'a> {
         if !self.log_or() {
             return false;
         }
-        if self.eat("?") {
-            if !self.expr() || !self.eat(":") || !self.ternary() {
-                return false;
-            }
+        if self.eat("?") && (!self.expr() || !self.eat(":") || !self.ternary()) {
+            return false;
         }
         true
     }
@@ -369,12 +367,9 @@ impl<'a> PureExprParser<'a> {
                 if !self.shift() {
                     return false;
                 }
-            } else if self.peek() == Some("<") && self.words.get(self.pos + 1) != Some(&"<") {
-                self.pos += 1;
-                if !self.shift() {
-                    return false;
-                }
-            } else if self.peek() == Some(">") && self.words.get(self.pos + 1) != Some(&">") {
+            } else if (self.peek() == Some("<") && self.words.get(self.pos + 1) != Some(&"<"))
+                || (self.peek() == Some(">") && self.words.get(self.pos + 1) != Some(&">"))
+            {
                 self.pos += 1;
                 if !self.shift() {
                     return false;
@@ -409,18 +404,13 @@ impl<'a> PureExprParser<'a> {
             return false;
         }
         loop {
-            if self.peek() == Some("+")
-                && !matches!(self.words.get(self.pos + 1), Some(&"+") | Some(&"="))
-            {
-                self.pos += 1;
-                if !self.multiplicative() {
-                    return false;
-                }
-            } else if self.peek() == Some("-")
-                && !matches!(
-                    self.words.get(self.pos + 1),
-                    Some(&"-") | Some(&"=") | Some(&">")
-                )
+            if (self.peek() == Some("+")
+                && !matches!(self.words.get(self.pos + 1), Some(&"+") | Some(&"=")))
+                || (self.peek() == Some("-")
+                    && !matches!(
+                        self.words.get(self.pos + 1),
+                        Some(&"-") | Some(&"=") | Some(&">")
+                    ))
             {
                 self.pos += 1;
                 if !self.multiplicative() {
@@ -694,13 +684,13 @@ fn framed_actual<'a>(
         return None;
     }
     let mut cursor = at + 6;
-    if !is_user_ident(*words.get(cursor)?) {
+    if !is_user_ident(words.get(cursor)?) {
         return None;
     }
     cursor += 1;
     while words.get(cursor) == Some(&".") {
         cursor += 1;
-        if !is_user_ident(*words.get(cursor)?) {
+        if !is_user_ident(words.get(cursor)?) {
             return None;
         }
         cursor += 1;
