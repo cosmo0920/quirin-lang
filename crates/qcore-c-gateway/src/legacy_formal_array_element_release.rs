@@ -56,10 +56,11 @@ pub(super) fn settle(cfg: &mut LegacyCfg, parser: &Parser<'_>) {
                 true_is_null,
                 ..
             } => {
-                guards_by_base
-                    .entry(base.clone())
-                    .or_default()
-                    .push((id, index.clone(), *true_is_null));
+                guards_by_base.entry(base.clone()).or_default().push((
+                    id,
+                    index.clone(),
+                    *true_is_null,
+                ));
             }
             LegacyInstruction::CountedLoopHeader { index, .. } => {
                 counted_headers.push((id, index.clone()));
@@ -152,20 +153,25 @@ pub(super) fn settle(cfg: &mut LegacyCfg, parser: &Parser<'_>) {
         let guards = guards_by_base.get(base).map(Vec::as_slice).unwrap_or(&[]);
         let (null_guard_valid, admitted_guard_id) = match (guards, &matching_loop, index_name) {
             ([], _, _) => (true, None),
-            ([(guard_id, guard_index, true_is_null)], Some(loop_shape), Some(idx_name))
-                if matches!(guard_index, IndexSpelling::Name(name) if name == idx_name) =>
-            {
+            (
+                [(guard_id, IndexSpelling::Name(name), true_is_null)],
+                Some(loop_shape),
+                Some(idx_name),
+            ) if name == idx_name => {
                 let null_edge = usize::from(!*true_is_null);
-                let valid = adj[*guard_id].get(null_edge).copied().is_some_and(|null_succ| {
-                    null_guard_valid_in_loop(
-                        &adj,
-                        cfg.entry,
-                        *release_id,
-                        *guard_id,
-                        null_succ,
-                        loop_shape,
-                    )
-                });
+                let valid = adj[*guard_id]
+                    .get(null_edge)
+                    .copied()
+                    .is_some_and(|null_succ| {
+                        null_guard_valid_in_loop(
+                            &adj,
+                            cfg.entry,
+                            *release_id,
+                            *guard_id,
+                            null_succ,
+                            loop_shape,
+                        )
+                    });
                 (valid, valid.then_some(*guard_id))
             }
             _ => (false, None),
@@ -182,8 +188,11 @@ pub(super) fn settle(cfg: &mut LegacyCfg, parser: &Parser<'_>) {
 
         if admitted(premises) {
             result.release_nodes.insert(*release_id);
+            cfg.nodes[*release_id].source_reads.clear();
+            cfg.nodes[*release_id].source_releases.clear();
             if let Some(guard_id) = admitted_guard_id {
                 result.null_branch_nodes.insert(guard_id);
+                cfg.nodes[guard_id].source_reads.clear();
             }
         }
     }

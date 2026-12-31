@@ -577,7 +577,18 @@ fn insulated_bases(
                                 || (types.declared_type(base) == Some(&DeclaredType::Opaque)
                                     && alias_tags
                                         .get(*base)
-                                        .is_some_and(|tag| model.addressable_field(tag, field))))
+                                        .is_some_and(|tag| model.addressable_field(tag, field)))
+                                // Card CG10-OWNED-OUT-MEMBER-TRACKED-OWNER (rule 72 extended):
+                                // a plain heap out-slot parameter handed `&BASE->FIELD`
+                                // delivers custody into `BASE->FIELD` without exposing `BASE`.
+                                || (matches!(
+                                    contract.parameters.get(position),
+                                    Some(ResourceParameterMode::Out { .. })
+                                ) && crate::owned_out_member::plain_out_contract(
+                                    contracts,
+                                    body[index],
+                                )
+                                .is_some_and(|(_, slot, _)| slot == position)))
                     }
                     [base] => terminal && base == name,
                     _ => false,

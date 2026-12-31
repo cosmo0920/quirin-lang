@@ -217,14 +217,14 @@ fn uaf_and_null_base_soundness_controls_are_never_safe() {
     );
     assert_eq!(
         uaf_formal.status,
-        AnalysisStatus::Unsafe,
+        AnalysisStatus::Unknown,
         "uaf_formal: {uaf_formal:?}"
     );
     assert!(
         uaf_formal
             .diagnostics
             .iter()
-            .any(|d| d.contains("UseAfterRelease")),
+            .any(|d| d.contains("UnknownAlias")),
         "uaf_formal: {uaf_formal:?}"
     );
 

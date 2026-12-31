@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1011
+  "named_followups": 1004
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -14085,32 +14085,11 @@
    "recorded_by": "CG25-THREAD-KEY-AUTOMATIC-REVISIT"
   },
   {
-   "id": "AG1-POINTER-TYPEDEF-MEMBER",
-   "title": "A member declared through a pointer typedef (`cfl_sds_t name;`) or as a pointer to a defining-typedef enum is in no aggregate-store member class",
-   "why": "The lexical reader records a pointer typedef unresolved, so a member spelled through one is in none of O04-B08's member classes and `ins_scope->name = cfl_sds_create(name)` stays refused on an acquired local (ctr_instrumentation_scope_create; AG1 probe s6). C11 6.7.8p3 makes the member exactly `char *`. 19 + 9 census leaf groups of owned-result stores into local members have a member type with no `*` in Clang's spelling. The same holds for a pointer to an enum defined by a typedef (`rd_kafka_share_internal_acknowledgement_type *types;`), which keeps `rd_kafka_share_ack_batch_entry_new` Unknown after rule 61 (its only leaf, `entry->types = rd_calloc(…)`). DISCHARGE: read a typedef whose every declaration is exactly `T *` over a resolved scalar or struct specifier as a single-pointer member for B08 only (as rule 61 reads the base), with Lean parity and fixtures. AMENDED (CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3): the pointer-typedef half is discharged by gateway rule 68 (a member `A NAME;` where every typedef declaration of `A` is `typedef SPEC * A;` with one `SPEC` resolving to a scalar or a struct joins the single-pointer and borrowable member classes; QCore.PointerTypedefMember): 14 cmetrics/ctraces rows re-attributed (28 access leaves removed; 35 more rows lose unresolved-identity leaves), no status move; `ctr_instrumentation_scope_create`'s stores are read and the row is re-attributed to `unresolved resource identity ins_scope`. Open: a pointer to a defining-typedef enum (`rd_kafka_share_internal_acknowledgement_type *types;`, rd_kafka_share_ack_batch_entry_new), which is not a pointer typedef.",
-   "source": "docs/reports/archive/gateway-and-clang/ag1-indirect-member-access/README.md, docs/reports/archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r3/README.md",
-   "recorded_by": "AG1-INDIRECT-MEMBER-ACCESS"
-  },
-  {
-   "id": "AG1-FORMAL-ARRAY-ELEMENTS-RELEASED",
-   "title": "`for (i = 0; i < cnt; i++) X_destroy(arr[i]);` over a formal array stays refused (12 sole-blocker rows)",
-   "why": "AG1-INDIRECT-MEMBER-ACCESS census on the 046accf6 current run: the librdkafka `*_destroy_array` helpers (rd_kafka_AclBinding_destroy_array, rd_kafka_NewTopic_destroy_array, rd_kafka_DeleteGroup_destroy_array, … 12 rows) release every element of a caller's array and keep the array; rule 5k excludes an element release by design and rule 38j's member effect reads no loop. DISCHARGE: a stated elements-released effect over a formal array and its count (a summary the caller applies to its array's elements), a decision for the user since no existing mode states it. K1-CALL-ACTUAL-ACCESS (round 34, base 3ca85c7a6; re-census of the user's 2026-11-24 current run, 1,173 Safe / 3,750 Unknown / 11 Unsafe rows): the 12 `*_destroy_array` helpers are still among the rows K1 frees alone; unchanged by rule 75.",
-   "source": "docs/reports/archive/gateway-and-clang/ag1-indirect-member-access/README.md, docs/reports/archive/wave-48/k1-call-actual-access/README.md",
-   "recorded_by": "AG1-INDIRECT-MEMBER-ACCESS"
-  },
-  {
    "id": "AG2-STATIC-OBJECT-COPY",
    "title": "A copy of a file-scope object into a local reports the object as an unresolved identity",
    "why": "Measured by AG2-UNRESOLVED-ALIAS (sub-shape S7, the user's 2026-11-18 current run: 123 primary leaves on 183 Unknown rows, one row alone, `rd_kafka_global_cnt_get`'s `r = rd_kafka_global_cnt;`; the lexical class also holds lower-case enumerators such as lz4's `byPtr`, which rule 62 already reads). Rule 54 reads thread-local objects only and says not to read a static object under it; rule 11h (3) says a static object's value carries no identity. A scalar static (an `int` counter) is custody-free, but a static pointer object may be released or replaced through its copy elsewhere in the run, so admitting either needs the user's decision on rule 54's boundary and, for pointers, a cross-function account of the object's writes. K5-LOCAL-ORIGIN-ALIASES: two more rows of the user's 2026-11-24 current run are blocked alone by a file-scope array's decay walked by a cursor (`for (prop = rd_kafka_properties; prop->name; prop++)` in rd_kafka_conf_prop_find and rd_kafka_anyconf_warn_deprecated). An array's decay is its own static address, never a heap pointer, but rule 77 keeps rule 54's and rule 62's boundary (no file-scope object read) and the cursor is stepped, so it is left to this decision.",
    "source": "docs/reports/archive/gateway-and-clang/ag2-unresolved-alias/README.md, docs/reports/archive/wave-48/k5-local-origin-aliases/README.md",
    "recorded_by": "AG2-UNRESOLVED-ALIAS"
-  },
-  {
-   "id": "AG3-RETURN-MEMBER-ADDRESS-DERIVED",
-   "title": "A returned member address `&p->f` needs a derived result, not None",
-   "why": "Registered by AG3-CONDITION-RETURN-CALLS. `return &p->f;` and `return &p->a[i];` (rd_kafka_conf, rd_kafka_MemberDescription_assignment, rd_kafka_TopicDescription_topic_id, mk_plugin_time_now_human, mk_sched_next_target, rd_kafka_mock_partition_find: 6 AG3-only rows of the user's current run) return an interior address of a formal's object. Published as a result that carries nothing it would let a caller release p and keep using the result unaccused (W45's reason). DISCHARGE: lower the return as a pointer step derived from p (extent Interior or Borrowed, rule 12y) so the derived-summary route (W43-RESULT-ALIAS-RETURNED) validates `Derived { parameter, extent }`, with fixtures for a caller that releases p before using the result, and Lean parity. K5-LOCAL-ORIGIN-ALIASES: the same interior address held in a local blocks two rows alone in the user's 2026-11-24 current run: mk_vhost_fdt_chain_lookup (`hc = &ht->chain[i]; ... return hc;`) and snappy's append (`iov = &s->iov[s->curvec]; ... iov++;`). Rule 77 admits loads only and withholds a local written an address. K6-DIRECT-POSITION-ACCESS (round 37, base 5087f9295; re-census of the user's 2026-11-24 current run, 1,173 Safe / 3,750 Unknown / 11 Unsafe rows): 6 of the rows bundle K6 frees alone are this shape (rd_kafka_conf, rd_kafka_MemberDescription_assignment, rd_kafka_TopicDescription_topic_id, rd_kafka_UserScramCredentialsDescription_scramcredentialinfo, rd_kafka_mock_partition_find, and mk_plugin_time_now_human, whose leaf moved line); none admitted.",
-   "source": "docs/reports/archive/gateway-and-clang/ag3-condition-return-calls/README.md, docs/reports/archive/wave-48/k5-local-origin-aliases/README.md, docs/reports/archive/wave-48/k6-direct-position-access/README.md",
-   "recorded_by": "AG3-CONDITION-RETURN-CALLS"
   },
   {
    "id": "AG3-CONDITION-LEAF-READS-CONNECTIVES",
@@ -14174,13 +14153,6 @@
    "why": "Rule 74b keeps the W4 parameter reader's refusal where the body spells `f(...)` or `(*f)(...)`: the call is an invocation of a caller-chosen function (the callback shape, contract spec C04.19), and consumers resolve a call by its spelling. 30 functions on the opt-in route (comparator drivers, queue servers) stay unsummarised. DISCHARGE: such calls lowered as a callback invocation of the formal (no contract inferred for the caller-chosen function) with Lean parity, or recorded per row.",
    "source": "docs/reports/archive/gateway-and-clang/cg10-small-bundle/README.md",
    "recorded_by": "CG10-SMALL-BUNDLE"
-  },
-  {
-   "id": "CG10-OWNED-OUT-MEMBER-TRACKED-OWNER",
-   "title": "Rule 72's tracked-owner case: an out slot handed a member of a record this frame allocated keeps the refusal",
-   "why": "Gateway rule 72 admits a delivery only into an untracked owner (a caller-supplied object). A slot of a record this frame allocated (R = alloc(); f(&R->m)) is the field-link model's assignment case: the delivered custody would be linked under the owner (O04-B08), its release ending the record and an unreleased one a leak. It keeps the gate's refusal: every declared out-slot callee rule 72 reads is a C04.13 disposition, whose unwritten class cannot be one field store without a decided class, and no production declaration has a plain heap out slot, so the case has no consumer or measure. Pinned: tests/owned_out_member_slot.rs and the K03 controls. DISCHARGE: a consumer (a plain heap out slot, or a decided class at the call) with the field link created at the call, Lean parity and a measured arbiter.",
-   "source": "docs/reports/archive/gateway-and-clang/cg10-owned-out-parameter-member-slot/README.md",
-   "recorded_by": "CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT"
   },
   {
    "id": "CG10-OOM-DECLARATIONS-UNVALIDATED",
@@ -14347,13 +14319,6 @@
    "recorded_by": "K5-LOCAL-ORIGIN-ALIASES"
   },
   {
-   "id": "K7-UNION-MEMBER-ADDRESS-ACTUAL",
-   "title": "A union member's address handed to a same-unit callee (`LZ4_prepareTable(&ctx->internal_donotuse, …)`) stays refused: 2 sole-blocker rows",
-   "why": "Registered by K7-RESIDUAL-CAUSES. LZ4_resetStream_fast and LZ4_createHC (user's 2026-11-24 current run) pass `&P->internal_donotuse` (a member of `union LZ4_stream_u`, the same address as `P`, C11 6.7.2.1p16) to LZ4_prepareTable (Safe) and LZ4HC_init_internal (itself Unknown). DISCHARGE: an interior address actual at a formal whose summary or contract borrows it, with rule 10w's punning check on the union; the two cast spellings (LZ4_compressHC2_*) stay CAST-FORMALIZATION (a).",
-   "source": "docs/reports/archive/wave-48/k7-residual-causes/README.md",
-   "recorded_by": "K7-RESIDUAL-CAUSES"
-  },
-  {
    "id": "MEMBER-EFFECT-STORES-CALLER-HALF",
    "title": "The caller half of the member-effect store: a summary stating a hand-off into a formal's member, read at the call",
    "why": "Rule 38k (MEMBER-EFFECT-STORES body half) admits a body that hands an owned value into a member of its formal's object under the stated premise `mes_caller_slot` and withholds its summary, so every call of it stays refused (uncontracted). DISCHARGE: a summary form stating the hand-off (the member path and the custody it takes), read only by the direct-call route: a tracked parent gains a field link in CG11's owned-field model, an untracked member's old value is established custody-free at the call site (fail closed otherwise), so the premise is discharged rather than stated; a formal parent cascades. Lean parity; measured.",
@@ -14436,13 +14401,6 @@
    "why": "K6 re-census of the 2026-11-24 current run: clear_unit_test_data (14 leaves, three of them an array-member element `G.v[0] = 0`) and unit_test_telemetry_decoded_int64 (rdkafka_telemetry_decode.c) are freed alone by stores into `static struct ... unit_test_data`. A read of such a member and a condition on it are decided at the base (rule 11h (3)); the store is refused because rule 12j says not to read a file-scope root. Rule 11h (4) refuses a tracked identity stored into static storage, so a scalar store of `#value` with `#carries_identity(#value) == FALSE` changes no binding. DISCHARGE: a user decision whether rule 12j's storage boundary is lifted for scalar stores under rule 11h (3)-(4), then fixtures (a descriptor value, a pointer member, an element), Lean parity and a measured re-pin.",
    "source": "docs/reports/archive/wave-48/k6-direct-position-access/README.md",
    "recorded_by": "K6-DIRECT-POSITION-ACCESS"
-  },
-  {
-   "id": "CONNECT-PUBLICATION-CONSUMES-CHAINS",
-   "title": "`land.py publish` and `evaluation_profiles.py check --history` do not yet read `quirin-measure-chain/1`",
-   "why": "QUIRIN-AUDIT-CONNECT delivered the chained record but did not wire its consumers: the publication step still compares one record against one baseline and cannot join routes measured at different baselines. DISCHARGE: `land.py publish` accepts a joined chain whose last side is the published tip (refusing a refused or incomplete chain and an unattributed new Safe), and `evaluation_profiles.py check --history` reads per-row histories from it; with tests.",
-   "source": "docs/reports/archive/language-and-tooling/quirin-audit-connect/README.md",
-   "recorded_by": "QUIRIN-AUDIT-CONNECT"
   },
   {
    "id": "CONNECT-COMPOSE-CURRENT-DIGESTS",
@@ -14807,13 +14765,6 @@
    "why": "Card FQ-14 (source reading of the pinned ctr_encode_opentelemetry.c, not witnessed): set_scope_spans stores set_spans' NULL with n_spans = span_count, set_resource_spans stores set_scope_spans' NULL with n_scope_spans nonzero, and create_export_service_request stores set_resource_spans' NULL with n_resource_spans nonzero; the packer and destroy_* then read element 0 of NULL. set_resource_spans does not check initialize_resource_spans before writing rs[0], and ctr_encode_opentelemetry_create does not check req. All on allocation-failure paths. DISCHARGE: the null rows of these functions measured for the hazard (or the reason the null walk cannot see it recorded), and a native check of ctr_encode_opentelemetry_create under the FQ-14 injection before any claim beyond this record.",
    "source": "docs/reports/fq-14-otel-proto-phase-b1-caller-prediction/README.md",
    "recorded_by": "FQ-14-OTEL-PROTO-PHASE-B1-CALLER-PREDICTION"
-  },
-  {
-   "id": "RK-MOCK-NESTED-RETURN-MEMBER-ACTUAL",
-   "title": "The librdkafka mock API's `return rd_kafka_op_err_destroy(rd_kafka_op_req(mcluster->ops, rko, -1));` stays refused by the lexical gate's indirect-access refusal although every callee is declared",
-   "why": "Measured by FQ-16 on opt-in current at Fluent Bit 046accf6 (base b5b08dea4, tip f01e19909): with rd_kafka_op_err_destroy declared, the eight rows blocked by this return alone (rd_kafka_mock_broker_add, _decommission, _remove_from_metadata, _set_down, _set_rtt, _set_up, rd_kafka_mock_set_apiversion, rd_kafka_mock_telemetry_set_push_interval) keep exactly `indirect memory access is outside the resource projection` at the return, as at base. The inner call's first actual `mcluster->ops` reads memory at a Borrowed formal (`destq`); the lexical gate refuses the statement first, and rule 10y is consulted only after the classifier's nested-call refusals, while rule 12k re-attributes only an uncontracted callee. Both callees carry rk_plugin_callback_closure, so a discharged row is at best Pending. DISCHARGE: read a Borrowed member-path actual inside a nested whole-call return (rule 10y's plain/bound reading after the gate's refusal, or W44's Borrowed reading inside the nested call), with Lean parity and positive and negative controls, then measure these eight rows.",
-   "source": "docs/reports/fq-16-rk-op-err-destroy-contract/README.md",
-   "recorded_by": "FQ-16"
   },
   {
    "id": "RK-OP-DESTROY-FORMAL-IDENTITY",

@@ -4328,6 +4328,7 @@ pub(super) fn transfer(
     let before_pending_conditional_releases = state.pending_conditional_releases.clone();
     let mut output = transfer_dispatch(
         function,
+        node_id,
         node,
         state,
         acquisition_lines,
@@ -4729,8 +4730,10 @@ pub(super) fn transfer(
     output
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn transfer_dispatch(
     function: &str,
+    node_id: usize,
     node: &LegacyCfgNode,
     state: AbstractState,
     acquisition_lines: &BTreeMap<usize, usize>,
@@ -4787,6 +4790,7 @@ pub(super) fn transfer_dispatch(
             // The read's own lowering, dispatched in full.
             None => transfer_dispatch(
                 function,
+                node_id,
                 &with_instruction(node, fallback),
                 state,
                 acquisition_lines,
@@ -4867,6 +4871,7 @@ pub(super) fn transfer_dispatch(
                  diagnostics: &mut BTreeSet<LegacyDiagnostic>| {
                     transfer_dispatch(
                         function,
+                        node_id,
                         node,
                         state,
                         acquisition_lines,
@@ -4944,7 +4949,9 @@ pub(super) fn transfer_dispatch(
                 // admission of releasing elements of a never-bound formal
                 // pointer array in a top-level counted loop.
                 if crate::formal_array_element_release::runtime_admitted(
-                    context.formal_array_element_releases.admits_release(node_id),
+                    context
+                        .formal_array_element_releases
+                        .admits_release(node_id),
                     !state.pointers.contains_key(array),
                 ) {
                     return state;

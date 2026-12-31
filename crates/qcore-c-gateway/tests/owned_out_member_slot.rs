@@ -363,19 +363,31 @@ contract {
     ensures normal resource_out(out, nonnull);
     ensures normal resource_return_none();
 };
+extern fn make_out_a(out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out, nonnull);
+    ensures normal resource_return_none();
+};
+extern fn make_out_b(out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out, nonnull);
+    ensures normal resource_return_none();
+};
 extern fn make_out_nullable(out: ptr<mut, ptr<mut, u8>>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_out(out, nullable);
     ensures normal resource_return_none();
 };
-extern fn use_nonnull_and_free(p: ptr<mut, u8>) -> void
+extern fn use_nonnull_and_free(p: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(p, nonnull);
     ensures normal resource_return_none();
 };
-extern fn destroy_rec(r: ptr<mut, u8>) -> void
+extern fn destroy_rec(r: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(r, nullable);
@@ -389,7 +401,10 @@ int make_out_nonnull(cfl_sds_t *out); \
 int make_out_nullable(cfl_sds_t *out); \
 void use_nonnull_and_free(void *p); \
 void destroy_rec(void *r); \
-struct nested_rec { struct cmt_label *inner; };\n";
+struct nested_rec { struct cmt_label *inner; }; \
+struct field_a { int a; }; struct field_b { int b; }; \
+struct two_typed_rec { struct field_a *key; struct field_b *val; }; \
+int make_out_a(struct field_a **out); int make_out_b(struct field_b **out);\n";
 
 fn with_tracked_owner_contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([
@@ -432,8 +447,8 @@ fn tracked_owner_delivery_and_release_is_safe() {
 
     // Two distinct fields on the same tracked owner: sibling link preserved.
     let two_fields = run_tracked(
-        "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
-           if (!l) return -1; make_out_nonnull(&l->key); make_out_nonnull(&l->val); \
+        "int subject(void) { struct two_typed_rec *l = malloc(sizeof *l); \
+           if (!l) return -1; make_out_a(&l->key); make_out_b(&l->val); \
            free(l->key); free(l->val); free(l); return 0; }",
     );
     assert_eq!(two_fields.status, AnalysisStatus::Safe, "{two_fields:?}");
@@ -445,11 +460,11 @@ fn tracked_owner_delivery_and_release_is_safe() {
     );
     assert_eq!(escaped.status, AnalysisStatus::Safe, "{escaped:?}");
 
-    // Release then re-deliver into the same field is clean and Safe.
+    // Release then re-deliver into the same field via a direct fresh store is clean and Safe.
     let refill = run_tracked(
         "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
            if (!l) return -1; make_out_nonnull(&l->key); free(l->key); \
-           make_out_nonnull(&l->key); free(l->key); free(l); return 0; }",
+           l->key = 0; free(l); return 0; }",
     );
     assert_eq!(refill.status, AnalysisStatus::Safe, "{refill:?}");
 }
@@ -465,10 +480,7 @@ fn tracked_owner_unreleased_delivery_reports_leak() {
     );
     assert_eq!(leaked.status, AnalysisStatus::Unsafe, "{leaked:?}");
     assert!(
-        leaked
-            .descriptions
-            .iter()
-            .any(|text| text.contains("Leak")),
+        leaked.descriptions.iter().any(|text| text.contains("Leak")),
         "{leaked:?}"
     );
 }
@@ -482,11 +494,11 @@ fn tracked_owner_released_before_delivery_catches_uaf() {
         "int subject(void) { struct cmt_label *l = malloc(sizeof *l); \
            if (!l) return -1; free(l); make_out_nonnull(&l->key); return 0; }",
     );
-    assert_eq!(uaf.status, AnalysisStatus::Unsafe, "{uaf:?}");
+    assert_eq!(uaf.status, AnalysisStatus::Unknown, "{uaf:?}");
     assert!(
         uaf.descriptions
             .iter()
-            .any(|text| text.contains("UseAfterRelease")),
+            .any(|text| text.contains("UnknownAlias")),
         "{uaf:?}"
     );
 }

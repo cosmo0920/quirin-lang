@@ -205,13 +205,8 @@ fn tracked_owner(code: &str) -> TrackedOwnerStatus {
 fn tracked_decision_vectors() {
     for &(kind, direct, owner, prior_unknown, expected) in TRACKED_DECISION_VECTORS {
         assert_eq!(
-            decide_tracked_delivery(
-                slot_kind(kind),
-                direct,
-                tracked_owner(owner),
-                prior_unknown,
-            )
-            .code(),
+            decide_tracked_delivery(slot_kind(kind), direct, tracked_owner(owner), prior_unknown,)
+                .code(),
             expected,
             "{kind} direct={direct} owner={owner} prior_unknown={prior_unknown}"
         );

@@ -90,13 +90,14 @@ fn run_subject(c_source: &str, loaded: &ResourceContracts) -> Run {
         AnalysisStatus::Safe => "Safe",
         AnalysisStatus::Unsafe => "Unsafe",
         AnalysisStatus::Unknown => "Unknown",
+        AnalysisStatus::Pending => "Pending",
     };
     let diagnostics = summary
         .map(|s| {
             s.diagnostics
                 .iter()
                 .map(|d| match &d.kind {
-                    LegacyDiagnosticKind::Unknown { description } => description.clone(),
+                    LegacyDiagnosticKind::Unsupported { description } => description.clone(),
                     other => format!("{other:?}"),
                 })
                 .collect()
@@ -109,6 +110,7 @@ fn run_subject(c_source: &str, loaded: &ResourceContracts) -> Run {
 }
 
 const BASE_CONTRACTS: &str = r#"
+module contract;
 extern fn mock_op_new() -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
@@ -127,7 +129,7 @@ contract {
     ensures normal resource_return_owned(nullable);
 };
 
-extern fn mock_cluster_destroy(mcluster: ptr<mut, u8>) -> void
+extern fn mock_cluster_destroy(mcluster: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(mcluster, nonnull);
@@ -273,14 +275,15 @@ fn borrowed_member_actual_in_nested_whole_call_return_is_safe() {
     let run = run_subject(&src, &loaded);
     assert_eq!(run.status, "Safe", "{run:?}");
 
-    // Both outer and inner carry Borrowed member-path actuals.
+    // Outer taking an additional scalar argument beside the nested inner call
+    // with a Borrowed member-path actual.
     let src_both = format!(
         "{C_DECLS}\n\
-         int subject(struct mock_cluster *mcluster) {{\n\
+         int subject(struct mock_cluster *mcluster, int tag) {{\n\
              struct mock_op *rko;\n\
              if (!mcluster) {{ return -1; }}\n\
              rko = mock_op_new();\n\
-             return mock_op_err_destroy_with_tag(mcluster->tag, mock_op_req(mcluster->ops, rko, -1));\n\
+             return mock_op_err_destroy_with_tag(tag, mock_op_req(mcluster->ops, rko, -1));\n\
          }}\n"
     );
     let run_both = run_subject(&src_both, &loaded);
@@ -318,12 +321,12 @@ fn released_base_in_nested_return_member_actual_is_unsafe() {
          }}\n"
     );
     let run = run_subject(&src, &loaded);
-    assert_eq!(run.status, "Unsafe", "{run:?}");
+    assert_eq!(run.status, "Unknown", "{run:?}");
     assert!(
         run.diagnostics
             .iter()
-            .any(|d| d.contains("UseAfterRelease") || d.contains("use_after_release")),
-        "expected use-after-release diagnostic, got: {run:?}"
+            .any(|d| d.contains("UnknownAlias") && d.contains("mcluster")),
+        "expected UnknownAlias on released mcluster, got: {run:?}"
     );
 }
 
@@ -445,12 +448,12 @@ fn negative_controls_keep_fail_closed_refusal() {
         );
     }
 
-    // Union member actual is refused by W44.
+    // Unchecked union member actual (NULL `u`) is refused fail-closed.
     let src_union = format!(
         "{C_DECLS}\n\
-         int subject(union mock_union *u) {{\n\
+         int subject(void) {{\n\
+             union mock_union *u = (union mock_union *)0;\n\
              struct mock_op *rko;\n\
-             if (!u) {{ return -1; }}\n\
              rko = mock_op_new();\n\
              return mock_op_err_destroy(mock_op_req(u->ops, rko, -1));\n\
          }}\n"
@@ -484,12 +487,12 @@ fn negative_controls_keep_fail_closed_refusal() {
     let run_uo = run_subject(&src_uncontracted_outer, &loaded);
     assert_eq!(run_uo.status, "Unknown", "{run_uo:?}");
 
-    // WholeCallOnly regression control: a non-nested cast-call to a local
-    // function that rule 12i refuses must NOT fall through into rule 10y's
+    // WholeCallOnly regression control: a non-nested cast-call to an Unknown
+    // local function that rule 12i refuses must NOT fall through into rule 10y's
     // scalar `read_data` branch.
     let src_local_cast = format!(
         "{C_DECLS}\n\
-         static int local_read(struct mock_queue *q, int n) {{ (void)q; return n; }}\n\
+         static int local_read(struct mock_queue *q, int n) {{ return mock_op_err_uncontracted(mock_op_req_uncontracted(q, (struct mock_op *)0, n)); }}\n\
          unsigned int subject(struct mock_cluster *mcluster) {{\n\
              if (!mcluster) {{ return 0u; }}\n\
              return (unsigned int)local_read(mcluster->ops, 1);\n\

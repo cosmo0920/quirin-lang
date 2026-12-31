@@ -980,6 +980,7 @@ mod tests {
             };
             let output = transfer::transfer_dispatch(
                 "subject",
+                0,
                 &node,
                 state.clone(),
                 &BTreeMap::new(),

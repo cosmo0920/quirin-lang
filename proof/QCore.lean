@@ -311,6 +311,7 @@ import QCore.FloatTypes
 import QCore.Flow
 import QCore.ForgetMarkedUse
 import QCore.ForgetPublishedJoin
+import QCore.FormalArrayElementRelease
 import QCore.FormalBindingEnvironments
 import QCore.FormalCallbackRegistryDelegation
 import QCore.FragmentCacheSoundness
@@ -714,6 +715,7 @@ import QCore.ReturnStrictMemberNull
 import QCore.ReturnTernary
 import QCore.ReviewHoldStanding
 import QCore.RkLogCallerFrame
+import QCore.RkMockNestedReturnMemberActual
 import QCore.RouteSelection
 import QCore.RuntimeImports
 import QCore.ScalarAccessorCondition
@@ -892,6 +894,7 @@ import QCore.UninitLocalPointerAlias
 import QCore.UninitStoreThroughAddress
 import QCore.UnionArmLayout
 import QCore.UnionBitfieldPlace
+import QCore.UnionMemberAddressActual
 import QCore.UnmapWrapper
 import QCore.UnparenthesisedLogicalAndSeed
 import QCore.UnsanctionedStoreSink

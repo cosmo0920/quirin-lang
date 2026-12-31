@@ -131,10 +131,7 @@ fn strip_outer_implicit_actual(mut node: &Value) -> Option<&Value> {
                     node = children(node).first()?;
                 }
                 Some("BitCast")
-                    if matches!(
-                        qual(node).map(str::trim),
-                        Some("void *" | "const void *")
-                    ) =>
+                    if matches!(qual(node).map(str::trim), Some("void *" | "const void *")) =>
                 {
                     node = children(node).first()?;
                 }
@@ -191,12 +188,8 @@ fn union_pointee_type(base_type: &str) -> Option<String> {
     if pointee.contains('*') {
         return None;
     }
-    let pointee = pointee
-        .strip_prefix("const ")
-        .unwrap_or(pointee)
-        .strip_suffix(" const")
-        .unwrap_or(pointee)
-        .trim();
+    let pointee = pointee.strip_prefix("const ").unwrap_or(pointee);
+    let pointee = pointee.strip_suffix(" const").unwrap_or(pointee).trim();
     (!pointee.is_empty()).then(|| pointee.to_owned())
 }
 

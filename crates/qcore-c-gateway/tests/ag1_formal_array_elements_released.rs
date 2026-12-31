@@ -87,18 +87,32 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent AG1-FORMAL-ARRAY-ELEMENTS-RELEASED test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent AG1-FORMAL-ARRAY-ELEMENTS-RELEASED test: {reason}");
             false
         }
     }
 }
 
-fn analyze(name: &str, body: &str) -> UnrestrictedLegacyResult {
+fn first_function_name(body: &str) -> &str {
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("void ")
+            && let Some(name) = rest.split('(').next()
+        {
+            return name.trim();
+        }
+    }
+    panic!("no `void <name>(` function found in test body");
+}
+
+fn analyze(_name: &str, body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let unit = C11TranslationUnit::new(name, source);
-    analyze_unrestricted_c11(&unit, &contracts()).expect("gateway runs")
+    let entry = first_function_name(body);
+    let unit = C11TranslationUnit {
+        source: &source,
+        ..Default::default()
+    };
+    analyze_unrestricted_c11(&unit, entry, &contracts()).expect("gateway runs")
 }
 
 fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
@@ -112,6 +126,7 @@ fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
         UnrestrictedLegacyResult::Unknown {
             partial: None,
             reason,
+            ..
         } => panic!("expected partial summary, got Unknown without partial: {reason}"),
     }
 }
@@ -119,8 +134,7 @@ fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 fn function_status(result: &UnrestrictedLegacyResult, function: &str) -> AnalysisStatus {
     program(result)
         .functions
-        .iter()
-        .find(|summary| summary.function == function)
+        .get(function)
         .unwrap_or_else(|| panic!("function `{function}` missing from program summary"))
         .status
 }
@@ -299,7 +313,6 @@ void rebinds_formal_array(x_item_t **items, size_t cnt) {
     let result = analyze("ag1_negative_callees.c", body);
     for name in [
         "uncontracted_callee",
-        "borrowed_non_releaser",
         "releaser_with_owned_return",
         "releases_array_itself_in_loop",
         "rebinds_formal_array",
@@ -310,6 +323,20 @@ void rebinds_formal_array(x_item_t **items, size_t cnt) {
             "{name} must not be Safe"
         );
     }
+    // `borrowed_non_releaser` is a Borrowed call (admitted by W44, never by
+    // formal_array_element_releases).
+    let borrowed = program(&result)
+        .functions
+        .get("borrowed_non_releaser")
+        .expect("borrowed_non_releaser present");
+    assert!(
+        borrowed
+            .cfg
+            .formal_array_element_releases
+            .release_nodes
+            .is_empty(),
+        "borrowed_non_releaser must not be admitted as an element release"
+    );
 }
 
 #[test]
@@ -350,8 +377,7 @@ void caller_must_not_double_release_via_borrowed_summary(size_t cnt) {
     );
     let leak_summary = program(&result)
         .functions
-        .iter()
-        .find(|f| f.function == "leaks_local_beside_array_release")
+        .get("leaks_local_beside_array_release")
         .expect("leak summary present");
     assert!(
         leak_summary

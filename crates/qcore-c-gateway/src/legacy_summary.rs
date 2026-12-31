@@ -2355,7 +2355,10 @@ pub(crate) fn observations_match_class(
     // of an unrebound formal pointer array tells no caller its formal was
     // merely borrowed (withholds plain summary publication).
     if crate::formal_array_element_release::summary_withheld(
-        summary.cfg.formal_array_element_releases.withholds_summary(),
+        summary
+            .cfg
+            .formal_array_element_releases
+            .withholds_summary(),
     ) {
         return false;
     }

@@ -5581,9 +5581,6 @@ fn build_function_cfg_unscoped(
     // Card R135-2 (rule 118): lazily settle bound-untracked root eligibility
     // for `ScalarMemberStore` and `ContractCall::aggregate_addresses` nodes.
     bound_untracked_store_address_route::settle(&mut cfg, &parser);
-    // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: settle admitted formal-array
-    // element releases and optional null guards inside top-level counted loops.
-    formal_array_element_release_route::settle(&mut cfg, &parser);
     // Card CB-3 (rule 74aa): the admitted pointer-member stores of a pointer
     // this body never binds, which withhold every derived summary.
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
@@ -5615,6 +5612,11 @@ fn build_function_cfg_unscoped(
         contracts,
         matching(tokens, body_start, "{", "}").map(|end| &tokens[body_start + 1..end]),
     );
+    // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: settle admitted formal-array
+    // element releases and optional null guards inside top-level counted loops
+    // after `source_record_reads::settle` so admitted distinct-index loop
+    // releases clear their self-peer `items[i]/items[i]` read.
+    formal_array_element_release_route::settle(&mut cfg, &parser);
     // Card CG25-VOID-CAST-GUARD-ESCAPE (rule 11v (6)), asked last, over the
     // finished CFG: every mention of a tracked object, whichever route
     // lowered it, is its declarator, a `sizeof` operand or a custody actual
