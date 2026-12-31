@@ -1324,7 +1324,9 @@ impl Elab<'_> {
     }
     fn width(&self, ty: ScalarType) -> Result<(), Refusal> {
         match ty.bits(self.target) {
-            Err(st::WidthError::NoRecordedTarget) => Err(self.bad(NO_TARGET)),
+            Err(st::WidthError::NoRecordedTarget | st::WidthError::UnknownDataModel) => {
+                Err(self.bad(NO_TARGET))
+            }
             _ => Ok(()),
         }
     }

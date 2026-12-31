@@ -330,11 +330,12 @@ impl Decider {
         ty: ScalarType,
         target: Option<&RecordedTarget>,
     ) -> Result<(i128, i128), ValueRefusal> {
-        if ty.is_target_width() {
-            if target.is_none() {
-                return Err(ValueRefusal::NoRecordedTarget { ty });
-            }
+        if ty.is_platform_width() {
+            let range = ty
+                .range(target)
+                .map_err(|_| ValueRefusal::NoRecordedTarget { ty })?;
             self.used_target = true;
+            return Ok(range);
         }
         Ok(ty.range(target).expect("a width is known here"))
     }

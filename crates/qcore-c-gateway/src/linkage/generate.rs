@@ -213,6 +213,8 @@ fn abi_of_scalar(scalar: ScalarType) -> AbiType {
         AbiType::Usize,
         AbiType::F32,
         AbiType::F64,
+        AbiType::CLong,
+        AbiType::CULong,
     ]
     .into_iter()
     .find(|abi| abi.scalar() == Some(scalar))

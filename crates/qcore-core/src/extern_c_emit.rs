@@ -580,6 +580,22 @@ pub fn scalar_fragments(
             format!("\n{}", crate::scalar_floats::c_environment()),
         ));
     }
+    // Card `W48-QRLIB-LONG-SPELLING`: a program using `c_long`/`c_ulong`
+    // includes `<limits.h>` and asserts the recorded target's `long` width.
+    if uses_c_long(program) {
+        fragments.push(Fragment::new(
+            Section::Includes,
+            "extern.c-long.includes",
+            "#include <limits.h>\n",
+        ));
+        if let Some(long_asserts) = target.and_then(st::c_long_assertions) {
+            fragments.push(Fragment::new(
+                Section::Prelude,
+                "extern.c-long.assertions",
+                format!("\n{long_asserts}"),
+            ));
+        }
+    }
     if !computes {
         return Ok(fragments);
     }
@@ -610,6 +626,20 @@ pub fn scalar_fragments(
         ));
     }
     Ok(fragments)
+}
+
+/// Whether a program uses `c_long` or `c_ulong` in any callee signature (card
+/// `W48-QRLIB-LONG-SPELLING`).
+#[must_use]
+pub fn uses_c_long(program: &ExternProgram) -> bool {
+    let is_long = |abi: AbiType| abi.scalar().is_some_and(ScalarType::is_c_long);
+    program.callees.values().any(|callee| {
+        is_long(callee.result_abi)
+            || callee
+                .parameters
+                .iter()
+                .any(|parameter| matches!(parameter, CallParameter::Data(abi) if is_long(*abi)))
+    })
 }
 
 /// Whether a program holds a float value anywhere (card

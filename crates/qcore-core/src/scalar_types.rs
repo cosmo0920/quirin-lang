@@ -64,11 +64,25 @@ pub enum ScalarType {
     F32,
     /// IEEE 754 binary64, on the same terms as [`ScalarType::F32`].
     F64,
+    /// C `long` (card `W48-QRLIB-LONG-SPELLING`): 64-bit signed on LP64
+    /// (Linux/macOS x86_64/aarch64), 32-bit signed on LLP64 (64-bit Windows)
+    /// and ILP32. Not in [`ALL`] and not read by [`ScalarType::parse`] or
+    /// [`ScalarType::parse_admitting_floats`]: a position admits `c_long` only
+    /// by reading its types with [`ScalarType::parse_admitting_c_long`]. Width
+    /// is projected solely from a [`RecordedTarget`] (fail-closed without one).
+    CLong,
+    /// C `unsigned long`, on the same terms as [`ScalarType::CLong`].
+    CULong,
 }
 
 /// The two float types (card `W48-QR-FLOATING-POINT`), in the order the
 /// grammar lists them after the integer table.
 pub const FLOATS: [ScalarType; 2] = [ScalarType::F32, ScalarType::F64];
+
+/// The two C `long` types (card `W48-QRLIB-LONG-SPELLING`): `c_long` and
+/// `c_ulong`, whose width depends on the recorded target's C data model
+/// (64-bit on LP64, 32-bit on LLP64 and ILP32).
+pub const C_LONG: [ScalarType; 2] = [ScalarType::CLong, ScalarType::CULong];
 
 /// Every type of the table, in the order the grammar lists them.
 pub const ALL: [ScalarType; 11] = [
@@ -104,6 +118,38 @@ impl PointerWidth {
     }
 }
 
+/// The C data model that determines `long` / `unsigned long` width (card
+/// `W48-QRLIB-LONG-SPELLING`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CDataModel {
+    /// 64-bit pointers, 64-bit `long` (Linux, macOS, BSDs on 64-bit).
+    Lp64,
+    /// 64-bit pointers, 32-bit `long` (64-bit Windows).
+    Llp64,
+    /// 32-bit pointers, 32-bit `long`.
+    Ilp32,
+}
+
+impl CDataModel {
+    /// Width of C `long` / `unsigned long` in bits under this data model.
+    #[must_use]
+    pub const fn long_bits(self) -> u32 {
+        match self {
+            Self::Lp64 => 64,
+            Self::Llp64 | Self::Ilp32 => 32,
+        }
+    }
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Lp64 => "lp64",
+            Self::Llp64 => "llp64",
+            Self::Ilp32 => "ilp32",
+        }
+    }
+}
+
 /// The builder's record of the target a program is checked for, on the
 /// P-RECORDED-COMPILER discipline: the builder states the target triple, the
 /// compiler that will build the emitted C and the pointer width it has, and a
@@ -118,6 +164,62 @@ pub struct RecordedTarget {
     pub pointer_width: PointerWidth,
     pub triple: String,
     pub compiler: String,
+}
+
+impl RecordedTarget {
+    /// The C data model implied by this recorded target's pointer width and
+    /// triple (card `W48-QRLIB-LONG-SPELLING`), or `None` when the triple does
+    /// not identify a recognized LP64, LLP64 or ILP32 platform (fail-closed:
+    /// never guess `long` width).
+    #[must_use]
+    pub fn c_data_model(&self) -> Option<CDataModel> {
+        let triple = self.triple.to_ascii_lowercase();
+        let is_windows = triple.contains("-windows")
+            || triple.contains("-win32")
+            || triple.contains("-mingw")
+            || triple.contains("-msvc");
+        let is_lp64_unix = triple.contains("-linux")
+            || triple.contains("-apple-")
+            || triple.contains("-darwin")
+            || triple.contains("-freebsd")
+            || triple.contains("-netbsd")
+            || triple.contains("-openbsd")
+            || triple.contains("-dragonfly")
+            || triple.contains("-solaris")
+            || triple.contains("-illumos")
+            || triple.contains("-android")
+            || triple.contains("-fuchsia")
+            || triple.contains("-haiku")
+            || triple.contains("-redox");
+        match self.pointer_width {
+            PointerWidth::W64 => {
+                if is_windows {
+                    Some(CDataModel::Llp64)
+                } else if is_lp64_unix {
+                    Some(CDataModel::Lp64)
+                } else {
+                    None
+                }
+            }
+            PointerWidth::W32 => {
+                let is_known_32 = is_windows
+                    || is_lp64_unix
+                    || triple.contains("-wasm")
+                    || triple.contains("-eabi")
+                    || triple.contains("-elf")
+                    || triple.contains("-gnu")
+                    || triple.contains("-musl");
+                is_known_32.then_some(CDataModel::Ilp32)
+            }
+        }
+    }
+
+    /// Width of C `long` / `unsigned long` in bits for this recorded target,
+    /// or `None` if the target's C data model is unrecognized (fail-closed).
+    #[must_use]
+    pub fn long_bits(&self) -> Option<u32> {
+        self.c_data_model().map(CDataModel::long_bits)
+    }
 }
 
 /// The first line of a recorded-target file.
@@ -199,8 +301,11 @@ pub enum WidthError {
     /// `bool` is not an integer, and neither is a float: neither has an
     /// integer width or range.
     NotAnInteger,
-    /// `isize`/`usize` without a recorded target.
+    /// `isize`/`usize` or `c_long`/`c_ulong` without a recorded target.
     NoRecordedTarget,
+    /// `c_long`/`c_ulong` on a recorded target whose triple does not name a
+    /// recognized C data model (LP64, LLP64 or ILP32).
+    UnknownDataModel,
 }
 
 impl ScalarType {
@@ -213,6 +318,14 @@ impl ScalarType {
     /// for a position that admits every rule floats bring.
     pub fn parse_admitting_floats(name: &str) -> Option<Self> {
         Self::parse(name).or_else(|| FLOATS.into_iter().find(|ty| ty.name() == name))
+    }
+
+    /// The whole table with floats and `c_long`/`c_ulong` (card
+    /// `W48-QRLIB-LONG-SPELLING`), for FFI/contract positions that project C
+    /// `long`/`unsigned long` per the recorded target's data model.
+    pub fn parse_admitting_c_long(name: &str) -> Option<Self> {
+        Self::parse_admitting_floats(name)
+            .or_else(|| C_LONG.into_iter().find(|ty| ty.name() == name))
     }
 
     pub fn name(self) -> &'static str {
@@ -230,6 +343,8 @@ impl ScalarType {
             Self::Usize => "usize",
             Self::F32 => "f32",
             Self::F64 => "f64",
+            Self::CLong => "c_long",
+            Self::CULong => "c_ulong",
         }
     }
 
@@ -245,17 +360,31 @@ impl ScalarType {
     pub fn is_signed(self) -> bool {
         matches!(
             self,
-            Self::I8 | Self::I16 | Self::I32 | Self::I64 | Self::Isize
+            Self::I8 | Self::I16 | Self::I32 | Self::I64 | Self::Isize | Self::CLong
         )
     }
 
-    /// Whether the type's width is the recorded target's.
+    /// Whether the type's width is the recorded target's pointer width
+    /// (`isize`/`usize`).
     pub fn is_target_width(self) -> bool {
         matches!(self, Self::Isize | Self::Usize)
     }
 
-    /// The width in bits, which for `isize`/`usize` only the recorded target
-    /// can supply.
+    /// Whether the type is `c_long` or `c_ulong` (card
+    /// `W48-QRLIB-LONG-SPELLING`), whose width comes from the recorded
+    /// target's C data model (64-bit on LP64, 32-bit on LLP64/ILP32).
+    pub fn is_c_long(self) -> bool {
+        matches!(self, Self::CLong | Self::CULong)
+    }
+
+    /// Whether the type's width depends on a [`RecordedTarget`] (either
+    /// pointer width or C data model).
+    pub fn is_platform_width(self) -> bool {
+        self.is_target_width() || self.is_c_long()
+    }
+
+    /// The width in bits, which for `isize`/`usize` and `c_long`/`c_ulong`
+    /// only the recorded target can supply.
     pub fn bits(self, target: Option<&RecordedTarget>) -> Result<u32, WidthError> {
         Ok(match self {
             Self::Bool | Self::F32 | Self::F64 => return Err(WidthError::NotAnInteger),
@@ -267,6 +396,10 @@ impl ScalarType {
                 .ok_or(WidthError::NoRecordedTarget)?
                 .pointer_width
                 .bits(),
+            Self::CLong | Self::CULong => target
+                .ok_or(WidthError::NoRecordedTarget)?
+                .long_bits()
+                .ok_or(WidthError::UnknownDataModel)?,
         })
     }
 
@@ -617,8 +750,14 @@ pub fn conversion_is_total(
     // from a float to an integer never is. A target-width side still needs
     // its recorded width.
     if let Some(total) = crate::scalar_floats::conversion_is_total(from, to) {
-        if (from.is_target_width() || to.is_target_width()) && target.is_none() {
+        if (from.is_platform_width() || to.is_platform_width()) && target.is_none() {
             return Err(WidthError::NoRecordedTarget);
+        }
+        if from.is_c_long() {
+            from.bits(target)?;
+        }
+        if to.is_c_long() {
+            to.bits(target)?;
         }
         return Ok(total);
     }
@@ -644,7 +783,12 @@ pub fn convert(
         if from == ScalarType::Bool || to == ScalarType::Bool {
             return None;
         }
-        if (from.is_target_width() || to.is_target_width()) && target.is_none() {
+        if (from.is_platform_width() || to.is_platform_width()) && target.is_none() {
+            return None;
+        }
+        if (from.is_c_long() && from.bits(target).is_err())
+            || (to.is_c_long() && to.bits(target).is_err())
+        {
             return None;
         }
         return crate::scalar_floats::convert(from, to, value, target).ok();
@@ -799,11 +943,13 @@ pub fn c_type(ty: ScalarType) -> &'static str {
         ScalarType::Usize => "size_t",
         ScalarType::F32 => "float",
         ScalarType::F64 => "double",
+        ScalarType::CLong => "long",
+        ScalarType::CULong => "unsigned long",
     }
 }
 
-/// The `<stdint.h>` limit macros of an integer type, `(MIN, MAX)`; an
-/// unsigned type's minimum is spelled `0`.
+/// The `<stdint.h>` / `<limits.h>` limit macros of an integer type,
+/// `(MIN, MAX)`; an unsigned type's minimum is spelled `0`.
 pub fn c_limits(ty: ScalarType) -> (&'static str, &'static str) {
     match ty {
         ScalarType::Bool => ("false", "true"),
@@ -820,6 +966,8 @@ pub fn c_limits(ty: ScalarType) -> (&'static str, &'static str) {
         // Never read for a float: no float operation tests a limit.
         ScalarType::F32 => ("-FLT_MAX", "FLT_MAX"),
         ScalarType::F64 => ("-DBL_MAX", "DBL_MAX"),
+        ScalarType::CLong => ("LONG_MIN", "LONG_MAX"),
+        ScalarType::CULong => ("0", "ULONG_MAX"),
     }
 }
 
@@ -884,6 +1032,8 @@ pub fn c_rendering(
         (false, ScalarType::U64) => ("%\" PRIu64 \"".into(), e.to_owned()),
         (false, ScalarType::Isize) => ("%td".into(), e.to_owned()),
         (false, ScalarType::Usize) => ("%zu".into(), e.to_owned()),
+        (false, ScalarType::CLong) => ("%ld".into(), e.to_owned()),
+        (false, ScalarType::CULong) => ("%lu".into(), e.to_owned()),
         (true, ScalarType::I8 | ScalarType::U8) => {
             ("0x%02X".into(), format!("(unsigned int)(uint8_t)({e})"))
         }
@@ -902,6 +1052,12 @@ pub fn c_rendering(
             format!("0x%0{}zX", ty.bits(target).ok()? / 4),
             format!("(size_t)({e})"),
         ),
+        // The width is the recorded target's C data model's `long` width,
+        // discharged at build time by `c_long_assertions`.
+        (true, ScalarType::CLong | ScalarType::CULong) => (
+            format!("0x%0{}lX", ty.bits(target).ok()? / 4),
+            format!("(unsigned long)({e})"),
+        ),
         (_, ScalarType::F32 | ScalarType::F64) => return None,
     })
 }
@@ -917,6 +1073,18 @@ pub fn c_target_assertions(target: &RecordedTarget) -> String {
     format!(
         "_Static_assert(SIZE_MAX == UINT{bits}_MAX, \"usize is the recorded target's {bits}-bit size_t\");\n_Static_assert(PTRDIFF_MAX == INT{bits}_MAX && PTRDIFF_MIN == INT{bits}_MIN, \"isize is the recorded target's {bits}-bit ptrdiff_t\");\n"
     )
+}
+
+/// The `_Static_assert`s that bind an emitted program to the recorded
+/// target's `long` / `unsigned long` width (card `W48-QRLIB-LONG-SPELLING`):
+/// requires `<limits.h>` and `<stdint.h>`. Returns `None` when the target's C
+/// data model is unrecognized (fail-closed).
+#[must_use]
+pub fn c_long_assertions(target: &RecordedTarget) -> Option<String> {
+    let bits = target.long_bits()?;
+    Some(format!(
+        "_Static_assert(LONG_MAX == INT{bits}_MAX && LONG_MIN == INT{bits}_MIN, \"c_long is the recorded target's {bits}-bit long\");\n_Static_assert(ULONG_MAX == UINT{bits}_MAX, \"c_ulong is the recorded target's {bits}-bit unsigned long\");\n"
+    ))
 }
 
 /// The C test, over an operand named `v` of type `from`, that is true exactly

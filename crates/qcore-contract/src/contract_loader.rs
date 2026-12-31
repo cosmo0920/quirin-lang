@@ -449,6 +449,7 @@ use qcore_schemas::contract::{
 /// outside [`POINTER_ABI_TYPES`] stay refused as parameter types.
 pub const SCALAR_ABI_TYPES: &[&str] = &[
     "bool", "i8", "i16", "i32", "i64", "isize", "u8", "u16", "u32", "u64", "usize", "f32", "f64",
+    "c_long", "c_ulong",
 ];
 
 /// Opaque C ABI pointer projections. These are the custody-bearing types.
@@ -6244,9 +6245,9 @@ fn ffi_abi_type(source: &str, result: bool) -> Result<qcore_core::ffi::CAbiType,
     let kinds: Vec<&TokenKind> = tokens.iter().map(|token| &token.kind).collect();
     match kinds.as_slice() {
         [TokenKind::Word(word)] if result && word == "unit" => Ok(CAbiType::Unit),
-        // Card `W48-QR-FLOATING-POINT`: `f32`/`f64` are in the `#c_ffi` type
-        // table too, a C `float`/`double`.
-        [TokenKind::Word(word)] => ScalarType::parse_admitting_floats(word)
+        // Card `W48-QR-FLOATING-POINT` + `W48-QRLIB-LONG-SPELLING`: `f32`/`f64`
+        // and `c_long`/`c_ulong` are in the `#c_ffi` type table too.
+        [TokenKind::Word(word)] => ScalarType::parse_admitting_c_long(word)
             .map(CAbiType::Scalar)
             .ok_or_else(refuse),
         [TokenKind::Word(_), TokenKind::StringLiteral(_)] => c_struct(0).map(CAbiType::Struct),

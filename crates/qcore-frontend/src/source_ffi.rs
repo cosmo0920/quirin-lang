@@ -270,7 +270,7 @@ fn imported_struct(
                     ),
                 ));
             };
-            let Some(element) = ScalarType::parse_admitting_floats(elem_word) else {
+            let Some(element) = ScalarType::parse_admitting_c_long(elem_word) else {
                 return Err(diagnostic(
                     "Q063",
                     SemanticPass::NativeLibrary,
@@ -328,7 +328,7 @@ fn imported_struct(
                 cursor + 7,
             )
         } else if let Some(type_word) = word(&tokens, cursor + 2) {
-            if let Some(scalar) = ScalarType::parse_admitting_floats(type_word) {
+            if let Some(scalar) = ScalarType::parse_admitting_c_long(type_word) {
                 // Card `W48-QR-FLOATING-POINT`: `f32`/`f64` fields, a C `float`/`double`.
                 (ImportedFieldType::Scalar(scalar), cursor + 3)
             } else if type_word == "ptr" && symbol(&tokens, cursor + 3, Symbol::Less) {
@@ -424,7 +424,7 @@ pub fn ffi_type(source: &str, records: &[String]) -> Option<FfiType> {
             let name = word(0)?;
             if name == "unit" {
                 Some(FfiType::Unit)
-            } else if let Some(scalar) = ScalarType::parse_admitting_floats(name) {
+            } else if let Some(scalar) = ScalarType::parse_admitting_c_long(name) {
                 Some(FfiType::Scalar(scalar))
             } else {
                 records

@@ -8123,6 +8123,8 @@ fn resolve_ffi_links(
                         qcore_core::extern_call::AbiType::Usize,
                         qcore_core::extern_call::AbiType::F32,
                         qcore_core::extern_call::AbiType::F64,
+                        qcore_core::extern_call::AbiType::CLong,
+                        qcore_core::extern_call::AbiType::CULong,
                     ]
                     .into_iter()
                     .find(|abi| abi.scalar() == Some(*scalar))?,

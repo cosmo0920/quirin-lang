@@ -161,7 +161,9 @@ pub fn summary_evidence(
             }
             let (_, maximum) = ty.range(target).map_err(|error| match error {
                 WidthError::NotAnInteger => SummaryBoundRefusal::NotAnInteger { ty },
-                WidthError::NoRecordedTarget => SummaryBoundRefusal::TargetWidth { ty },
+                WidthError::NoRecordedTarget | WidthError::UnknownDataModel => {
+                    SummaryBoundRefusal::TargetWidth { ty }
+                }
             })?;
             // Every integer type's maximum is positive and fits `u64`: a
             // recorded target is 32 or 64 bits wide.

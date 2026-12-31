@@ -234,6 +234,14 @@ impl ListedFieldType {
     }
 
     #[must_use]
+    pub fn is_c_long(&self) -> bool {
+        match self {
+            Self::Scalar(ty) | Self::ScalarArray { element: ty, .. } => ty.is_c_long(),
+            Self::NestedStruct { .. } => false,
+        }
+    }
+
+    #[must_use]
     pub fn to_imported(&self) -> ImportedFieldType {
         match self {
             Self::Scalar(ty) => ImportedFieldType::Scalar(*ty),
@@ -1533,6 +1541,38 @@ pub fn check_ffi_program(program: &FfiProgram) -> Result<FfiCertificate, Vec<Ffi
         called: BTreeSet::new(),
         writes: Vec::new(),
     };
+    // Card `W48-QRLIB-LONG-SPELLING`: `c_long`/`c_ulong` width comes from the
+    // recorded target's C data model; refuse fail-closed when unrecognized.
+    let uses_c_long = program
+        .structs
+        .iter()
+        .any(|record| record.listed.iter().any(|field| field.ty.is_c_long()))
+        || program.callees.values().any(|callee| {
+            callee
+                .parameters
+                .iter()
+                .map(|(_, ty)| ty)
+                .chain([&callee.result])
+                .any(|ty| matches!(ty, FfiType::Scalar(scalar) if scalar.is_c_long()))
+        })
+        || program.functions.iter().any(|function| {
+            function
+                .parameters
+                .iter()
+                .map(|(_, ty)| ty)
+                .chain([&function.result])
+                .any(|ty| matches!(ty, FfiType::Scalar(scalar) if scalar.is_c_long()))
+        });
+    if uses_c_long && program.target.long_bits().is_none() {
+        checker.errors.push(error(
+            0,
+            "Q063",
+            format!(
+                "`c_long`/`c_ulong` requires a recorded target with a recognized C data model (LP64, LLP64 or ILP32); `{}` is not recognized",
+                program.target.triple
+            ),
+        ));
+    }
     // The entry ends with exactly one `return;`, and a helper with one
     // `return` of its result.
     let last = program.statements.len().saturating_sub(1);

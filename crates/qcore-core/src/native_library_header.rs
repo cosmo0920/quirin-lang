@@ -2636,7 +2636,13 @@ fn project_arithmetic(core: &[&str], result: bool) -> Option<HeaderProjection> {
             }
         }
         (0, 0, 0, 0, 0, 1, 0, 0 | 1) => integer(&[AbiType::I16], &[AbiType::U16]),
-        (0, 0, 0, 0, 0, 0, 1 | 2, 0 | 1) => integer(
+        // Card `W48-QRLIB-LONG-SPELLING`: `long` / `unsigned long` also admits
+        // `c_long` / `c_ulong`, while `long long` stays fixed-width only.
+        (0, 0, 0, 0, 0, 0, 1, 0 | 1) => integer(
+            &[AbiType::I64, AbiType::Isize, AbiType::CLong],
+            &[AbiType::U64, AbiType::Usize, AbiType::CULong],
+        ),
+        (0, 0, 0, 0, 0, 0, 2, 0 | 1) => integer(
             &[AbiType::I64, AbiType::Isize],
             &[AbiType::U64, AbiType::Usize],
         ),

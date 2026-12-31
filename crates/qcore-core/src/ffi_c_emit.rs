@@ -258,6 +258,31 @@ pub fn emit_ffi_c11(
     if floats {
         includes.push_str("#include <float.h>\n");
     }
+    // Card `W48-QRLIB-LONG-SPELLING`: a file using `c_long`/`c_ulong` includes
+    // `<limits.h>` and asserts the recorded target's `long` width.
+    let uses_c_long = program
+        .structs
+        .iter()
+        .any(|record| record.listed.iter().any(|field| field.ty.is_c_long()))
+        || program.callees.values().any(|callee| {
+            callee
+                .parameters
+                .iter()
+                .map(|(_, ty)| ty)
+                .chain([&callee.result])
+                .any(|ty| matches!(ty, FfiType::Scalar(scalar) if scalar.is_c_long()))
+        })
+        || program.functions.iter().any(|function| {
+            function
+                .parameters
+                .iter()
+                .map(|(_, ty)| ty)
+                .chain([&function.result])
+                .any(|ty| matches!(ty, FfiType::Scalar(scalar) if scalar.is_c_long()))
+        });
+    if uses_c_long {
+        includes.push_str("#include <limits.h>\n");
+    }
     let mut headers = BTreeSet::new();
     for record in &program.structs {
         if record.header.contains(['"', '\\', '\n', '\r']) {
@@ -292,6 +317,11 @@ pub fn emit_ffi_c11(
         });
     if uses_target_width {
         assertions.push_str(&st::c_target_assertions(&program.target));
+    }
+    if uses_c_long {
+        let long_asserts = st::c_long_assertions(&program.target)
+            .ok_or(FfiEmissionRefusal::CertificateDisagrees)?;
+        assertions.push_str(&long_asserts);
     }
     if floats {
         assertions.push_str(&crate::scalar_floats::c_environment());

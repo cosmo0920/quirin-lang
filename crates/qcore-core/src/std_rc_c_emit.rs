@@ -543,6 +543,8 @@ fn c_scalar_type(scalar: ScalarType) -> &'static str {
         ScalarType::Usize => "size_t",
         ScalarType::F32 => "float",
         ScalarType::F64 => "double",
+        ScalarType::CLong => "long",
+        ScalarType::CULong => "unsigned long",
     }
 }
 

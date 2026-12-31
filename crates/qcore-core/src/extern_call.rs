@@ -195,6 +195,11 @@ pub enum AbiType {
     F32,
     /// IEEE binary64, C `double` (card `W48-QR-FLOATING-POINT`).
     F64,
+    /// C `long` (card `W48-QRLIB-LONG-SPELLING`), projected per recorded target
+    /// data model (64-bit on LP64, 32-bit on LLP64/ILP32).
+    CLong,
+    /// C `unsigned long` (card `W48-QRLIB-LONG-SPELLING`), on the same terms.
+    CULong,
     PtrMutU8,
     PtrConstU8,
     PtrMutPtrMutU8,
@@ -219,6 +224,8 @@ impl AbiType {
             "usize" => Self::Usize,
             "f32" => Self::F32,
             "f64" => Self::F64,
+            "c_long" => Self::CLong,
+            "c_ulong" => Self::CULong,
             "ptr<mut,u8>" => Self::PtrMutU8,
             "ptr<const,u8>" => Self::PtrConstU8,
             "ptr<mut,ptr<mut,u8>>" => Self::PtrMutPtrMutU8,
@@ -261,6 +268,8 @@ impl AbiType {
             Self::Usize => ScalarType::Usize,
             Self::F32 => ScalarType::F32,
             Self::F64 => ScalarType::F64,
+            Self::CLong => ScalarType::CLong,
+            Self::CULong => ScalarType::CULong,
             Self::PtrMutU8 | Self::PtrConstU8 | Self::PtrMutPtrMutU8 | Self::Unit => return None,
         })
     }
@@ -283,6 +292,8 @@ impl AbiType {
             Self::Usize => "uintptr_t",
             Self::F32 => "float",
             Self::F64 => "double",
+            Self::CLong => "long",
+            Self::CULong => "unsigned long",
             Self::PtrMutU8 => "uint8_t *",
             Self::PtrConstU8 => "const uint8_t *",
             Self::PtrMutPtrMutU8 => "uint8_t **",
@@ -2112,6 +2123,9 @@ impl ValueTyping {
             Some(ty) => ty,
         };
         let fits = |(low, high): (i128, i128)| low <= literal && literal <= high;
+        if ty.is_c_long() && target.is_none() {
+            return Err(Some(ValueRefusal::NoRecordedTarget { ty }));
+        }
         if target.is_none() && ty.is_target_width() {
             return match PointerWidth::ALL.map(|width| fits(ty.target_width_range(width))) {
                 [true, true] => Ok(()),
@@ -2530,6 +2544,28 @@ pub fn check_extern_program(
                 });
                 break 'event;
             };
+            // Card `W48-QRLIB-LONG-SPELLING`: `c_long`/`c_ulong` width depends
+            // on the recorded target's C data model; refuse fail-closed when
+            // no recorded target (or an unrecognized data model) is supplied.
+            for ty in callee
+                .parameters
+                .iter()
+                .filter_map(|p| match p {
+                    CallParameter::Data(abi) => abi.scalar(),
+                    _ => None,
+                })
+                .chain(callee.result_abi.scalar())
+                .filter(|ty| ty.is_c_long())
+            {
+                if ty.bits(target).is_err() {
+                    diagnostics.push(ExternDiagnostic::Value {
+                        event: index,
+                        refusal: ValueRefusal::NoRecordedTarget { ty },
+                    });
+                } else {
+                    typing.decider.used_target = true;
+                }
+            }
             effects.extend(derived_effects(callee).iter().cloned());
             if call.arguments.len() != callee.parameters.len() {
                 diagnostics.push(ExternDiagnostic::ArgumentArity {

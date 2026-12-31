@@ -1310,6 +1310,9 @@ pub fn parse_c_declaration_type(text: &str) -> Option<AbiType> {
         // and `double`, in both manifest versions.
         AbiType::F32,
         AbiType::F64,
+        // Card `W48-QRLIB-LONG-SPELLING`: `long` and `unsigned long`.
+        AbiType::CLong,
+        AbiType::CULong,
         AbiType::PtrMutU8,
         AbiType::PtrConstU8,
         AbiType::PtrMutPtrMutU8,
