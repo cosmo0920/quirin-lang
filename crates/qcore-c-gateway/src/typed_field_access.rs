@@ -183,6 +183,14 @@ struct RecordInfo {
     /// a multi-star member and a record-valued member are all absent here by
     /// construction, so a chain can never cross one.
     record_pointer_fields: BTreeMap<String, String>,
+    /// Card **W44-CHAIN-NESTED-AGGREGATE**: members declared with no `*`, no
+    /// array modifier and no rejecting qualifier whose specifier list resolves
+    /// to a named `struct` tag (`struct TAG m;` or an agreeing struct typedef
+    /// `T_t m;`), mapped to `TAG`. Used by [`crate::indirect_chain_access`] to
+    /// step across an embedded record sub-object (`.`) without a dereference.
+    /// Unions, anonymous aggregates, pointer/array/qualified members and
+    /// unresolved typedefs are absent by construction.
+    record_fields: BTreeMap<String, String>,
     /// Members declared with *exactly one* `*` over a specifier list this
     /// reader resolves to a `struct` tag or to an arithmetic/enumeration type,
     /// with no array modifier and no rejecting qualifier. Such a member holds
@@ -285,6 +293,7 @@ struct RecordMembers {
     integer_fields: BTreeMap<String, IntegerClass>,
     borrowable_fields: BTreeSet<String>,
     record_pointer_fields: BTreeMap<String, String>,
+    record_fields: BTreeMap<String, String>,
     single_pointer_fields: BTreeSet<String>,
     defined_alias_pointer_fields: BTreeSet<String>,
     void_pointer_fields: BTreeSet<String>,
@@ -1023,6 +1032,7 @@ impl TypedAccessModel {
                 entry.integer_fields.clear();
                 entry.borrowable_fields.clear();
                 entry.record_pointer_fields.clear();
+                entry.record_fields.clear();
                 entry.single_pointer_fields.clear();
                 entry.defined_alias_pointer_fields.clear();
                 entry.void_pointer_fields.clear();
@@ -1053,6 +1063,7 @@ impl TypedAccessModel {
                 entry.integer_fields = members.integer_fields;
                 entry.borrowable_fields = members.borrowable_fields;
                 entry.record_pointer_fields = members.record_pointer_fields;
+                entry.record_fields = members.record_fields;
                 entry.single_pointer_fields = members.single_pointer_fields;
                 entry.defined_alias_pointer_fields = members.defined_alias_pointer_fields;
                 entry.void_pointer_fields = members.void_pointer_fields;
@@ -1092,6 +1103,7 @@ impl TypedAccessModel {
         let mut integer_fields = BTreeMap::new();
         let mut borrowable_fields = BTreeSet::new();
         let mut record_pointer_fields = BTreeMap::new();
+        let mut record_fields = BTreeMap::new();
         let mut single_pointer_fields = BTreeSet::new();
         let mut defined_alias_pointer_fields = BTreeSet::new();
         let mut void_pointer_fields = BTreeSet::new();
@@ -1159,6 +1171,16 @@ impl TypedAccessModel {
                         && is_name(utag)
                     {
                         named_union_members.insert(name.clone(), (*utag).to_owned());
+                    }
+                    // Card W44-CHAIN-NESTED-AGGREGATE: record-valued `struct`
+                    // members (`struct TAG m;` or struct-typedef `T_t m;`, no
+                    // `*`, no array, no `volatile`/`_Atomic`). Unions,
+                    // anonymous aggregates, and unresolved typedefs classify
+                    // `Opaque` and stay absent.
+                    if let DeclaredType::Record(embedded) =
+                        self.classify_specifiers(&specifiers, 0)
+                    {
+                        record_fields.insert(name.clone(), embedded);
                     }
                 }
                 if declarator.stars == 0 && scalar_specifiers {
@@ -1249,6 +1271,7 @@ impl TypedAccessModel {
             integer_fields,
             borrowable_fields,
             record_pointer_fields,
+            record_fields,
             single_pointer_fields,
             defined_alias_pointer_fields,
             void_pointer_fields,
@@ -2209,6 +2232,23 @@ impl TypedAccessModel {
             .get(tag)
             .filter(|record| record.complete && !record.union_tag && record.definitions == 1)
             .and_then(|record| record.record_pointer_fields.get(field))
+            .map(String::as_str)
+    }
+
+    /// Card **W44-CHAIN-NESTED-AGGREGATE**: the record tag of `tag`'s embedded
+    /// `struct` member `field`, when `tag` has a single complete non-union
+    /// definition and `field` is declared with no `*`, no array modifier, and
+    /// no rejecting qualifier as a `struct` (directly or through an agreeing
+    /// struct typedef).
+    ///
+    /// The embedded record itself is **not** checked here: the chain walker
+    /// re-enters this model at the next step, so an incomplete, ambiguous, or
+    /// `union` embedded record refuses there.
+    pub(crate) fn record_field(&self, tag: &str, field: &str) -> Option<&str> {
+        self.records
+            .get(tag)
+            .filter(|record| record.complete && !record.union_tag && record.definitions == 1)
+            .and_then(|record| record.record_fields.get(field))
             .map(String::as_str)
     }
 }

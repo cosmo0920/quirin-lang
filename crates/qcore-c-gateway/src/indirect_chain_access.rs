@@ -187,7 +187,9 @@ pub(crate) enum ChainRefusal {
     UntypedPointerLink,
     /// A `->` follows a member that is not a pointer at all.
     NonPointerLink,
-    /// A `.` after the first selection: a nested aggregate sub-object.
+    /// A `.` after the first selection on a member that is not a record-valued
+    /// `struct` sub-object (e.g. a `union`, `volatile`, pointer, array, or
+    /// unresolved typedef member).
     DotLink,
     /// A subscript on the chain.
     Subscript,
@@ -250,13 +252,17 @@ pub(crate) struct ParsedChain {
     pub(crate) links: Vec<String>,
     pub(crate) member: String,
     pub(crate) member_kind: MemberKind,
+    /// Total member selections (both `->` pointer links and `.` embedded-struct
+    /// steps, plus the final member).
+    #[cfg_attr(not(feature = "indirect-census"), allow(dead_code))]
+    pub(crate) selections: usize,
 }
 
 impl ParsedChain {
     /// The number of member selections.
     #[cfg_attr(not(feature = "indirect-census"), allow(dead_code))]
     pub(crate) fn selections(&self) -> usize {
-        self.links.len() + 1
+        self.selections
     }
 }
 
@@ -308,12 +314,19 @@ pub(crate) fn parse_chain(
 ) -> Result<ParsedChain, ChainRefusal> {
     let (root, dereferenced_root, mut tag, mut field_index) = parse_root(texts, index, types)?;
     let mut links: Vec<String> = Vec::new();
+    let mut segment = String::new();
+    let mut selections = 0usize;
     loop {
         let field = texts
             .get(field_index)
             .copied()
             .filter(|field| is_name(field))
             .ok_or(ChainRefusal::Malformed)?;
+        selections += 1;
+        if !segment.is_empty() {
+            segment.push('.');
+        }
+        segment.push_str(field);
         let after = field_index + 1;
         let arrow = texts.get(after) == Some(&"-") && texts.get(after + 1) == Some(&">");
         if arrow {
@@ -329,8 +342,8 @@ pub(crate) fn parse_chain(
                     ChainRefusal::NonPointerLink
                 });
             };
-            links.push(field.to_owned());
-            if links.len() + 1 > CHAIN_SELECTION_LIMIT {
+            links.push(std::mem::take(&mut segment));
+            if selections >= CHAIN_SELECTION_LIMIT {
                 return Err(ChainRefusal::DepthLimit);
             }
             tag = pointee.to_owned();
@@ -338,14 +351,31 @@ pub(crate) fn parse_chain(
             continue;
         }
         match texts.get(after).copied() {
-            Some(".") => return Err(ChainRefusal::DotLink),
+            // Card W44-CHAIN-NESTED-AGGREGATE: a `.` step through a complete,
+            // unambiguous, non-union embedded `struct` member stays in the same
+            // object (no pointer dereference, so no new entry in `links`),
+            // advances `tag` to the embedded struct, and preserves every `->`
+            // link obligation before and after it.
+            Some(".") => {
+                if !model.record_definition_is_complete(&tag) {
+                    return Err(ChainRefusal::IncompleteRecord);
+                }
+                let Some(embedded) = model.record_field(&tag, field) else {
+                    return Err(ChainRefusal::DotLink);
+                };
+                if selections >= CHAIN_SELECTION_LIMIT {
+                    return Err(ChainRefusal::DepthLimit);
+                }
+                tag = embedded.to_owned();
+                field_index = after + 1;
+                continue;
+            }
             Some("[") => return Err(ChainRefusal::Subscript),
             Some("(") => return Err(ChainRefusal::Call),
             _ => {}
         }
-        // A leading `S .` whose member is followed by `.`/`[`/`(` refused
-        // above; a single selection is the single-selection reader's.
-        if links.is_empty() {
+        // A single selection is the single-selection reader's.
+        if selections < 2 {
             return Err(ChainRefusal::NotAChain);
         }
         if !model.record_definition_is_complete(&tag) {
@@ -363,8 +393,9 @@ pub(crate) fn parse_chain(
             root,
             dereferenced_root,
             links,
-            member: field.to_owned(),
+            member: segment,
             member_kind,
+            selections,
         });
     }
 }
@@ -738,9 +769,11 @@ mod tests {
             // A pointer-valued final member: a member-link question.
             "p -> b -> c -> s = 0",
             "p -> b -> text = 0",
-            // A nested aggregate sub-object, a subscript, a call.
-            "p -> b -> inner . n = 1",
+            // A subscript, a call.
             "p -> b [ 0 ] . k = 1",
+            // Pointer with `.` and embedded non-pointer with `->` refuse.
+            "p -> b . k = 1",
+            "p -> b -> inner -> n = 1",
             // `void *` and a pointer to a scalar are not record-pointer links.
             "p -> b -> v -> n = 1",
             "p -> b -> text -> n = 1",
@@ -994,6 +1027,110 @@ mod tests {
         assert_eq!(
             chain_resolves(&view, &chain(true, &["b"])),
             Err("r->b".to_owned())
+        );
+    }
+
+    #[test]
+    fn nested_aggregate_dot_steps_are_admitted_as_same_object_steps() {
+        const NESTED: &str = "\
+            struct leaf { int n; }; \
+            typedef struct leaf leaf_t; \
+            typedef struct mid_s { leaf_t lf; struct leaf *ptr; int k; } mid_t; \
+            struct outer { mid_t m; struct mid_s *mp; }; \
+            union u_emb { int x; }; \
+            struct fwd; \
+            struct dup { int x; }; struct dup { int x; }; \
+            struct bad_outer { \
+                union u_emb u; \
+                struct fwd f; \
+                struct dup d; \
+                volatile struct leaf v; \
+                struct leaf arr[2]; \
+            };";
+        let model = TypedAccessModel::read(&texts(NESTED));
+        let params = texts("struct outer * a , struct outer s , struct bad_outer * bad , int x");
+        let body = texts("int y ; y = 0 ;");
+        let types = FunctionTypes::read(&model, &params, &body, &BTreeSet::new());
+        let bases = crate::borrowed_actual::untracked_bases(
+            &body,
+            &BTreeSet::new(),
+            &ResourceContracts::default(),
+            &BTreeSet::new(),
+            &model,
+            &types,
+        );
+
+        // `a->m.k = 1`: 1 pointer dereference (`a`), 0 intermediate links.
+        let plan = chain_statement(&texts("a -> m . k = 1"), &model, &types, &bases)
+            .expect("a->m.k = 1 is admitted");
+        assert_eq!(plan.plan.bases, vec!["a".to_owned()]);
+        assert_eq!(plan.chains.len(), 1);
+        assert!(plan.chains[0].dereferenced_root);
+        assert!(plan.chains[0].links.is_empty());
+        assert_eq!(plan.chains[0].member, "m.k");
+
+        // `a->m.lf.n = x`: two `.` steps through struct typedefs, still 0 intermediate links.
+        let plan = chain_statement(&texts("a -> m . lf . n = x"), &model, &types, &bases)
+            .expect("a->m.lf.n = x is admitted");
+        assert_eq!(plan.plan.bases, vec!["a".to_owned()]);
+        assert!(plan.chains[0].links.is_empty());
+        assert_eq!(plan.chains[0].member, "m.lf.n");
+
+        // `s.m.lf.n = 1`: record-object root, 0 dereferences, 0 intermediate links.
+        let plan = chain_statement(&texts("s . m . lf . n = 1"), &model, &types, &bases)
+            .expect("s.m.lf.n = 1 is admitted");
+        assert!(plan.plan.bases.is_empty());
+        assert!(!plan.chains[0].dereferenced_root);
+        assert!(plan.chains[0].links.is_empty());
+        assert_eq!(plan.chains[0].member, "m.lf.n");
+
+        // `a->m.ptr->n = 1`: `.` step followed by `->` link preserves `m.ptr` link obligation.
+        let plan = chain_statement(&texts("a -> m . ptr -> n = 1"), &model, &types, &bases)
+            .expect("a->m.ptr->n = 1 is admitted");
+        assert_eq!(plan.plan.bases, vec!["a".to_owned()]);
+        assert_eq!(plan.chains[0].links, vec!["m.ptr".to_owned()]);
+        assert_eq!(plan.chains[0].member, "n");
+        assert_eq!(plan.chains[0].prefix(1), "a->m.ptr");
+
+        // `a->mp->lf.n = 1`: `->` link followed by `.` step preserves `mp` link obligation.
+        let plan = chain_statement(&texts("a -> mp -> lf . n = 1"), &model, &types, &bases)
+            .expect("a->mp->lf.n = 1 is admitted");
+        assert_eq!(plan.chains[0].links, vec!["mp".to_owned()]);
+        assert_eq!(plan.chains[0].member, "lf.n");
+        assert_eq!(plan.chains[0].prefix(1), "a->mp");
+
+        // Condition `a->m.k > 0`.
+        assert!(chain_condition(&texts("a -> m . k > 0"), &model, &types, &bases).is_some());
+
+        // Fail-closed controls: union, incomplete, ambiguous, volatile, array,
+        // pointer with `.`, embedded struct with `->`, and depth limit.
+        assert_eq!(
+            parse_chain(&texts("bad -> u . x"), 0, &model, &types),
+            Err(ChainRefusal::DotLink)
+        );
+        assert_eq!(
+            parse_chain(&texts("bad -> f . x"), 0, &model, &types),
+            Err(ChainRefusal::IncompleteRecord)
+        );
+        assert_eq!(
+            parse_chain(&texts("bad -> d . x"), 0, &model, &types),
+            Err(ChainRefusal::IncompleteRecord)
+        );
+        assert_eq!(
+            parse_chain(&texts("bad -> v . n"), 0, &model, &types),
+            Err(ChainRefusal::DotLink)
+        );
+        assert_eq!(
+            parse_chain(&texts("bad -> arr . n"), 0, &model, &types),
+            Err(ChainRefusal::DotLink)
+        );
+        assert_eq!(
+            parse_chain(&texts("a -> mp . k"), 0, &model, &types),
+            Err(ChainRefusal::DotLink)
+        );
+        assert_eq!(
+            parse_chain(&texts("a -> m -> k"), 0, &model, &types),
+            Err(ChainRefusal::NonPointerLink)
         );
     }
 }
