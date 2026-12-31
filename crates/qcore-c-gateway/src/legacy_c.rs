@@ -483,6 +483,10 @@ pub(crate) mod sub_object_store;
 // Card CG11-POINTER-VALUED-STORES (rule 10v): the flow of a pointer store.
 #[path = "legacy_pointer_store.rs"]
 mod pointer_store_flow;
+// Card K3-STATIC-RESULT-POINTER-STORES (rule 10v amended): pointer-valued
+// stores of a contracted `ResourceReturnMode::None` call result.
+#[path = "legacy_static_result_pointer_store.rs"]
+mod static_result_pointer_store_route;
 // Card CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT (rule 72): an out slot handed a
 // member path of a caller-supplied object.
 // Card OUT-SLOT-CONDITIONAL-DELIVERY (gateway rule 85).
@@ -9371,6 +9375,21 @@ impl Parser<'_> {
             return statement;
         }
         // MEMBER-EFFECT-STORES hook (rule 38k): end
+        // Card K3-STATIC-RESULT-POINTER-STORES (rule 10v amended): a
+        // pointer-valued store whose RHS is a direct call to a contracted
+        // `ResourceReturnMode::None` callee with borrowed actuals.
+        let before = self.probe_state();
+        let static_result =
+            self.static_result_pointer_store_statement(tokens, line, origin, &instruction);
+        if let Some(statement) = self.unless_a_hidden_place(
+            "static_result_pointer_store_statement",
+            tokens,
+            line,
+            &before,
+            static_result,
+        ) {
+            return statement;
+        }
         // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS (rule 12k). Asked last,
         // only for the gate's refusal: it names the uncontracted callee where
         // the callee decides; the node stays the same refusal with its writes.

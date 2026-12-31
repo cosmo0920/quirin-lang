@@ -530,6 +530,7 @@ impl Parser<'_> {
                 let admitted = matches!(
                     &call,
                     LegacyInstruction::ContractCall {
+                        function,
                         destination: Some(temporary),
                         contract,
                         nested,
@@ -540,16 +541,11 @@ impl Parser<'_> {
                         && nested.is_empty()
                         && aggregate_reads.is_empty()
                         && aggregate_addresses.is_empty()
-                        && contract
-                            .parameters
-                            .iter()
-                            .all(|mode| matches!(mode, ResourceParameterMode::Borrowed))
-                        // Card W45-FB-RETRY-LIFETIME: a container effect
-                        // moves custody despite borrowed modes.
-                        && !contract.has_container_effect()
-                        // An owned result would be a tracked identity stored
-                        // into a record: it keeps the refusal.
-                        && matches!(contract.result, ResourceReturnMode::None)
+                        && crate::pointer_store_static_call::contract_is_static_none(
+                            contract,
+                            function,
+                            self.contracts,
+                        )
                 );
                 if !admitted {
                     self.restore_probe_state(&saved);

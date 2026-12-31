@@ -1354,6 +1354,24 @@ impl StatementIndex {
         Some(reader.plan)
     }
 
+    /// Card K3-STATIC-RESULT-POINTER-STORES (rule 10v amended): read a
+    /// pointer-store statement whose RHS direct call `call_node` has already
+    /// been verified as a custody-free `ResourceReturnMode::None` call.
+    pub(crate) fn statement_with_static_result_call(
+        &self,
+        node: &Value,
+        call_node: &Value,
+        never_bound: impl Fn(&str) -> bool,
+        decisions: Option<&crate::consultation_decisions::Decisions>,
+    ) -> Option<StatementPlan> {
+        let mut reader = self.reader(&never_bound).recording(decisions);
+        reader.pointer_stores = true;
+        reader.pointer_pairs = true;
+        reader.static_result_call = Some(call_node);
+        reader.statement(node)?;
+        Some(reader.plan)
+    }
+
     /// The unique complete Clang statement whose tokens and internal line are
     /// exactly `texts` and `line`, several told apart by `occurrence`. Card
     /// CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 2 (shared item, read out of
@@ -1409,6 +1427,7 @@ impl StatementIndex {
             opaque_calls: Vec::new(),
             unevaluated_queries: false,
             pointer_pairs: false,
+            static_result_call: None,
             plan: StatementPlan {
                 scalar: TypedScalarPlan::default(),
                 chains: Vec::new(),
@@ -1711,6 +1730,10 @@ pub(crate) struct Reader<'a> {
     /// ([`crate::pointer_pair_scalar`]). On at the statement route and at a
     /// call actual only.
     pub(crate) pointer_pairs: bool,
+    /// Card K3-STATIC-RESULT-POINTER-STORES (rule 10v amended): the verified
+    /// custody-free `ResourceReturnMode::None` call node in the RHS of a
+    /// pointer store; `None` everywhere else so every other route refuses calls.
+    pub(crate) static_result_call: Option<&'a Value>,
     fields: &'a BTreeMap<String, Option<FieldFacts>>,
     enums: &'a EnumFacts,
     /// Card CG13 (rule 10w): union and bit-field record facts.

@@ -121,6 +121,8 @@ fn value_class(code: &str) -> ValueClass {
         "same-object-derived" => ValueClass::SameObjectDerived,
         // Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended).
         "self-or-neutral" => ValueClass::SelfOrNeutral,
+        // Card K3-STATIC-RESULT-POINTER-STORES (rule 10v amended).
+        "static-result-call" => ValueClass::StaticResultCall,
         _ => ValueClass::Other,
     }
 }
@@ -298,13 +300,15 @@ pub(super) fn transfer(
     // intermediate-link dereferences (`p->q->n`) refuse fail-closed, and clear
     // the place on a non-null overwrite.
     state.null_member_places.remove(&store.place);
-    let stored_may_be_null = value_class(store.value) == ValueClass::Null
-        || store.name.as_ref().is_some_and(|name| {
-            state
-                .pointers
-                .get(name)
-                .is_some_and(|pointer| pointer.may_be_null)
-        });
+    let stored_may_be_null = matches!(
+        value_class(store.value),
+        ValueClass::Null | ValueClass::StaticResultCall
+    ) || store.name.as_ref().is_some_and(|name| {
+        state
+            .pointers
+            .get(name)
+            .is_some_and(|pointer| pointer.may_be_null)
+    });
     if stored_may_be_null {
         state.null_member_places.insert(store.place.clone());
     }

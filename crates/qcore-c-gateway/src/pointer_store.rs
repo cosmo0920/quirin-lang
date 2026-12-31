@@ -132,6 +132,10 @@ pub(crate) enum ValueClass {
     /// destination's own value or a null constant or string literal, chosen
     /// by a test of the destination ([`crate::pointer_store_self_or_neutral`]).
     SelfOrNeutral,
+    /// Card K3-STATIC-RESULT-POINTER-STORES (rule 10v amended): a direct call
+    /// to a contracted `ResourceReturnMode::None` callee whose actuals are all
+    /// borrowed and custody-free ([`crate::pointer_store_static_call`]).
+    StaticResultCall,
 }
 
 impl ValueClass {
@@ -155,6 +159,7 @@ impl ValueClass {
             Self::SameObjectDerived => "same-object-derived",
             Self::MemberHandoff => crate::member_handoff::HANDOFF,
             Self::SelfOrNeutral => "self-or-neutral",
+            Self::StaticResultCall => "static-result-call",
         }
     }
 
@@ -170,6 +175,7 @@ impl ValueClass {
                 | Self::InteriorAddress
                 | Self::SameObjectDerived
                 | Self::SelfOrNeutral
+                | Self::StaticResultCall
         )
     }
 }
@@ -398,6 +404,7 @@ impl<'de> serde::Deserialize<'de> for PointerStore {
             ValueClass::SameObjectDerived,
             ValueClass::MemberHandoff,
             ValueClass::SelfOrNeutral,
+            ValueClass::StaticResultCall,
         ];
         let value = classes
             .into_iter()
@@ -729,6 +736,15 @@ pub(crate) fn read_store(reader: &mut Reader<'_>, place: &Value, value: &Value) 
     // Card K3-POINTER-VALUED-STORES hook (rule 10v amended): the store's
     // classification, with arithmetic over the destination's own object.
     let (mut reading, derived) = classify_store(place, value, &destination, reader.fields());
+    // Card K3-STATIC-RESULT-POINTER-STORES hook (rule 10v amended): a direct
+    // call already verified as a custody-free `ResourceReturnMode::None` call
+    // with borrowed actuals is admitted as an identity-free neutral value.
+    if let Some(expected_call) = reader.static_result_call
+        && let Some((call_node, _)) = crate::pointer_store_static_call::peel_direct_call(value)
+        && std::ptr::eq(call_node, expected_call)
+    {
+        reading = ValueReading::of(ValueClass::StaticResultCall);
+    }
     // Card CG10-READER-GAPS (rule 71b): `T *` for a function typedef `T` is
     // a function-pointer name, not an object pointer.
     // Only a named formal: the flow decides a function-pointer name by it.

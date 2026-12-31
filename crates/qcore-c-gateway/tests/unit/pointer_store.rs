@@ -38,6 +38,8 @@ fn value(code: &str) -> ValueClass {
         ValueClass::SameObjectDerived,
         // Card K3-SELF-OR-LITERAL-ERRMSG-STORE (rule 10v amended).
         ValueClass::SelfOrNeutral,
+        // Card K3-STATIC-RESULT-POINTER-STORES (rule 10v amended).
+        ValueClass::StaticResultCall,
     ]
     .into_iter()
     .find(|class| class.code() == code)
@@ -86,6 +88,7 @@ fn admitted_exactly_when_neutral_identity_free_and_untracked() {
         "other",
         "same-object-derived",
         "self-or-neutral",
+        "static-result-call",
     ];
     for code in values {
         for carries in [false, true] {
