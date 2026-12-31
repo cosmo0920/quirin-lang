@@ -1576,6 +1576,16 @@ fn infer_live_entry_summary(
     ) {
         return None;
     }
+    if matches!(candidate.result, ResourceReturnMode::Owned { nullable: true }) {
+        infer_null_when_param_null(
+            tokens,
+            function,
+            environment,
+            &parameters,
+            &cfg,
+            &mut candidate,
+        );
+    }
     if candidate
         .parameters
         .iter()
@@ -1743,6 +1753,135 @@ fn has_null_branch_on_formal(cfg: &LegacyCfg, name: &str) -> bool {
             LegacyInstruction::BranchOnNull { source, .. } if source == name
         )
     })
+}
+
+/// Card **W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL**: for a validated
+/// `Owned { nullable: true }` summary, prove which borrowed parameter indices
+/// `k` imply a guaranteed `NULL` return whenever actual argument `k` is
+/// definitely `NULL`.
+///
+/// Fail-closed: parameter `k` is recorded in `candidate.null_when_param_null`
+/// ONLY when running the full intraprocedural analyzer on the derived-return
+/// CFG (where null-constant returns are explicitly distinguished from non-null
+/// `NoOp` returns) with formal `k` seeded as definitely `NULL`:
+/// 1. finishes `Safe` with zero diagnostics and zero lifetime effects;
+/// 2. reaches at least one exit;
+/// 3. every reachable exit returns definitely `NULL` without acquiring or
+///    escaping any local resource site, without caller-visible containment or
+///    pending replacements, without non-null out-slot values, and with all
+///    custody-bearing parameters matching `candidate.parameters`.
+fn infer_null_when_param_null(
+    tokens: &[Token],
+    function: &str,
+    environment: &ResourceContracts,
+    parameters: &[Option<String>],
+    cfg: &LegacyCfg,
+    candidate: &mut ResourceFunctionContract,
+) {
+    if INFERRING_EXIT_CLASS.get()
+        || !matches!(candidate.result, ResourceReturnMode::Owned { nullable: true })
+    {
+        return;
+    }
+    let borrowed_params: Vec<(usize, &str)> = candidate
+        .parameters
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, mode)| {
+            if matches!(mode, ResourceParameterMode::Borrowed) {
+                parameters
+                    .get(idx)
+                    .and_then(|param| param.as_deref())
+                    .map(|name| (idx, name))
+            } else {
+                None
+            }
+        })
+        .collect();
+    if borrowed_params.is_empty() {
+        return;
+    }
+    let may_branch_or_forward = cfg.nodes.iter().any(|node| {
+        matches!(&node.instruction, LegacyInstruction::BranchOnNull { .. })
+            || matches!(
+                &node.instruction,
+                LegacyInstruction::ContractCall { contract, .. }
+                    if !contract.null_when_param_null.is_empty()
+            )
+    });
+    if !may_branch_or_forward {
+        return;
+    }
+    let Ok(null_cfg) = crate::legacy_c::build_derived_return_cfg(tokens, function, environment)
+    else {
+        return;
+    };
+    for (param_idx, param_name) in borrowed_params {
+        let Some(mut entry) = EntryCustody::build(&null_cfg, parameters, candidate) else {
+            continue;
+        };
+        entry.seed_definitely_null_formal(param_name);
+        let (summary, observations) = analyze_cfg_with_entry(null_cfg.clone(), &entry);
+        if summary.status != AnalysisStatus::Safe
+            || !summary.diagnostics.is_empty()
+            || !summary.lifetime_effects.is_empty()
+            || observations.is_empty()
+        {
+            continue;
+        }
+        let all_exits_clean_null = observations.iter().all(|obs| {
+            obs.returned_definitely_null
+                && !obs.acquired_local_site
+                && obs.caller_containment.is_empty()
+                && obs.pending_replacements.is_empty()
+                && obs
+                    .out_slots
+                    .iter()
+                    .all(|slot| matches!(slot, None | Some(OutSlotValue::Null)))
+                && candidate
+                    .parameters
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .all(|(idx, mode)| match mode {
+                        ResourceParameterMode::Borrowed | ResourceParameterMode::Out { .. } => {
+                            obs.parameters.get(idx).copied().flatten().is_none()
+                        }
+                        ResourceParameterMode::Owned { nullable } => {
+                            matches!(
+                                obs.parameters.get(idx).copied().flatten(),
+                                Some(SiteDisposition::Live)
+                            ) || (nullable
+                                && matches!(
+                                    obs.parameters.get(idx).copied().flatten(),
+                                    Some(SiteDisposition::Absent)
+                                ))
+                        }
+                        ResourceParameterMode::Released { nullable } => matches!(
+                            obs.parameters.get(idx).copied().flatten(),
+                            Some(SiteDisposition::Released)
+                        ) || (nullable
+                            && matches!(
+                                obs.parameters.get(idx).copied().flatten(),
+                                Some(SiteDisposition::Absent)
+                            )),
+                        ResourceParameterMode::Consumed { nullable } => matches!(
+                            obs.parameters.get(idx).copied().flatten(),
+                            Some(SiteDisposition::Escaped)
+                        ) || (nullable
+                            && matches!(
+                                obs.parameters.get(idx).copied().flatten(),
+                                Some(SiteDisposition::Absent)
+                            )),
+                        ResourceParameterMode::Stored { .. }
+                        | ResourceParameterMode::Removed { .. }
+                        | ResourceParameterMode::ReleasedIfHeap { .. } => false,
+                    })
+        });
+        if all_exits_clean_null {
+            candidate.null_when_param_null.insert(param_idx);
+        }
+    }
 }
 
 /// Infer only the contained precondition explicitly demanded by a modeled

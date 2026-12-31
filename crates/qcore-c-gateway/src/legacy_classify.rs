@@ -2382,6 +2382,20 @@ impl Parser<'_> {
                         arguments[effect.param_index] = Some("0".to_owned());
                     }
                 }
+                // Card W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL: preserve null
+                // pointer constants at inferred `null_when_param_null` borrowed
+                // positions so transfer can bind the destination as definitely
+                // `NULL` without creating a fresh owned allocation.
+                for &param_index in &contract.null_when_param_null {
+                    if contract.parameters.get(param_index) == Some(&ResourceParameterMode::Borrowed)
+                        && let Some(raw_arg) = raw_arguments
+                            .as_ref()
+                            .and_then(|args| args.get(param_index))
+                        && return_call::is_null_pointer_constant(raw_arg)
+                    {
+                        arguments[param_index] = Some("0".to_owned());
+                    }
+                }
                 // Card U14 / X2 (§C04.19.5 / §C04.30): extract the out-slot
                 // destination name (e.g. `&out_buf` -> `out_buf`) at
                 // `callback_return_outs` out-parameter positions.

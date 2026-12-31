@@ -502,6 +502,16 @@ pub struct ResourceFunctionContract {
     /// byte-identical.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub realloc_reads_before_free: BTreeSet<usize>,
+    /// Card **W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL**: parameter indices `k`
+    /// of an inferred same-unit `Owned { nullable: true }` summary for which
+    /// every reachable exit path with parameter `k` definitely `NULL` returns
+    /// definitely `NULL` without acquiring or escaping any resource. At a
+    /// caller whose actual argument `k` is definitely `NULL`, the call binds
+    /// the destination as definitely `NULL` without creating a fresh owned
+    /// allocation. Omitted when empty so existing serialized contracts remain
+    /// byte-identical.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub null_when_param_null: BTreeSet<usize>,
 }
 
 /// Card **CUSTODY-BREAKAGE-ERRNO-WRITE-SET** (gateway rule 5h): what a
@@ -840,6 +850,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.realloc_reads_before_free.is_empty() {
             debug.field("realloc_reads_before_free", &self.realloc_reads_before_free);
         }
+        if !self.null_when_param_null.is_empty() {
+            debug.field("null_when_param_null", &self.null_when_param_null);
+        }
         debug.finish()
     }
 }
@@ -874,6 +887,7 @@ impl ResourceFunctionContract {
             multi_parent_borrow: None,
             errno_write_set: None,
             realloc_reads_before_free: BTreeSet::new(),
+            null_when_param_null: BTreeSet::new(),
         }
     }
 
@@ -930,6 +944,10 @@ impl ResourceFunctionContract {
         // Card REALLOC-CO-ACTUAL-TOLERANT-CALLEES: no derived summary states
         // reallocation co-actual evaluation/read order.
         projection.realloc_reads_before_free.clear();
+        // Card W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL: inferred argument-
+        // conditional nullness refines an owned-nullable summary without
+        // contradicting a declared contract that omits it.
+        projection.null_when_param_null.clear();
         projection
     }
 
@@ -1072,6 +1090,9 @@ impl ResourceFunctionContract {
 
         let mut realloc_reads_before_free = self.realloc_reads_before_free.clone();
         realloc_reads_before_free.extend(other.realloc_reads_before_free.iter().copied());
+
+        let mut null_when_param_null = self.null_when_param_null.clone();
+        null_when_param_null.extend(other.null_when_param_null.iter().copied());
 
         let mut interior_limited = self.interior_limited.clone();
         for effect in &other.interior_limited {
@@ -1240,6 +1261,7 @@ impl ResourceFunctionContract {
             multi_parent_borrow,
             errno_write_set,
             realloc_reads_before_free,
+            null_when_param_null,
         })
     }
 }
@@ -5060,6 +5082,37 @@ mod contract_union_tests {
         assert!(a_json.contains("realloc_reads_before_free"));
         let roundtrip: ResourceFunctionContract =
             serde_json::from_str(&a_json).expect("tolerant contract deserializes");
+        assert_eq!(roundtrip, a);
+    }
+
+    #[test]
+    fn null_when_param_null_union_serde_and_projection() {
+        let base = ResourceFunctionContract::new(
+            [
+                ResourceParameterMode::Borrowed,
+                ResourceParameterMode::Borrowed,
+            ],
+            ResourceReturnMode::Owned { nullable: true },
+        );
+        let mut a = base.clone();
+        a.null_when_param_null.insert(0);
+        let mut b = base.clone();
+        b.null_when_param_null.insert(1);
+
+        let merged = a
+            .try_union(&b)
+            .expect("compatible null_when_param_null must union");
+        assert!(merged.null_when_param_null.contains(&0));
+        assert!(merged.null_when_param_null.contains(&1));
+        assert!(merged.custody_projection().null_when_param_null.is_empty());
+
+        // Backward-compatible serde: empty set omits the field; non-empty round-trips.
+        let base_json = serde_json::to_string(&base).expect("base contract serializes");
+        assert!(!base_json.contains("null_when_param_null"));
+        let a_json = serde_json::to_string(&a).expect("conditional-null contract serializes");
+        assert!(a_json.contains("null_when_param_null"));
+        let roundtrip: ResourceFunctionContract =
+            serde_json::from_str(&a_json).expect("conditional-null contract deserializes");
         assert_eq!(roundtrip, a);
     }
 }

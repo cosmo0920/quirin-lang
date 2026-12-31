@@ -2057,6 +2057,23 @@ impl EntryCustody {
         self.derived_bases.insert(site, index);
     }
 
+    /// Card **W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL**: seed a borrowed formal
+    /// as definitely `NULL` (`targets = {}`, `unknown = false`,
+    /// `may_be_null = true`) to verify that every exit path with that formal
+    /// equal to `NULL` returns `NULL` without acquiring or escaping any
+    /// resource.
+    pub(crate) fn seed_definitely_null_formal(&mut self, name: &str) {
+        self.state.pointers.insert(
+            name.to_owned(),
+            AbstractPointer {
+                targets: BTreeSet::new(),
+                unknown: false,
+                may_be_null: true,
+                derivation: Derivation::Identity,
+            },
+        );
+    }
+
     /// Sites the caller — not this body — is responsible for discharging at a
     /// given exit: every formal the contract bound, plus whatever each out
     /// slot holds there, because an `Out` contract hands that resource back.
@@ -2135,6 +2152,14 @@ pub(crate) struct ExitObservation {
     /// Card **DETACH-RESULT-WRAPPER-COMPOSITION** (rule 33): the selected
     /// child's disposition at this exit, under a selection entry only.
     pub(crate) selected: Option<SiteDisposition>,
+    /// Card **W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL**: whether this exit
+    /// returns definitely `NULL` (an explicit null pointer constant on a
+    /// derived-return CFG, or a pointer variable proved definitely `NULL`).
+    pub(crate) returned_definitely_null: bool,
+    /// Card **W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL**: whether any locally
+    /// produced resource site (not an entry parameter site) is present in
+    /// `state.resources` at this exit.
+    pub(crate) acquired_local_site: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2374,6 +2399,29 @@ pub(super) fn observe_exit(
     // Card R130-CFL-ARENA-EXT (rule 111 (4)): no summary hands on a result
     // an arena may keep.
     let returned = super::owned_unless::observe_returned(state, returned);
+    let returned_definitely_null = match &node.instruction {
+        LegacyInstruction::EscapeIfOwned { source } if source == return_call::NULL_RETURN_PLACE => {
+            true
+        }
+        LegacyInstruction::ExactFormalReturn { source, parameter } => matches!(
+            exact_formal_return::classify(state, source, *parameter, &entry.derived_bases),
+            exact_formal_return::Flow::Null
+        ),
+        LegacyInstruction::EscapeIfOwned { source } | LegacyInstruction::Escape { source } => {
+            !scalars.contains(source)
+                && state.pointers.get(source).is_some_and(|pointer| {
+                    !pointer.unknown
+                        && pointer.targets.is_empty()
+                        && pointer.may_be_null
+                        && pointer.derivation.is_identity()
+                })
+        }
+        _ => false,
+    };
+    let acquired_local_site = state
+        .resources
+        .keys()
+        .any(|site| !entry.parameter_sites.contains(&Some(*site)));
     let exempt = entry.exempt_sites(state);
     ExitObservation {
         parameters: entry
@@ -2417,6 +2465,8 @@ pub(super) fn observe_exit(
             .selection
             .as_ref()
             .map(|selection| site_disposition(state, selection.phantom)),
+        returned_definitely_null,
+        acquired_local_site,
     }
 }
 
@@ -9534,25 +9584,53 @@ pub(super) fn apply_contract_call(
             }
         }
         ResourceReturnMode::Owned { nullable } => {
-            let (Some(destination), Some(site)) = (destination, sites.next()) else {
-                report_unsupported_contract(function, line, called, diagnostics);
-                finalize_ptr_nullness_handoffs(
-                    function,
-                    line,
-                    called,
-                    None,
-                    contract.result,
-                    &pending_handoff_sites,
-                    state,
-                    diagnostics,
-                );
-                return;
-            };
-            create_resource(state, destination, site, nullable);
-            // Card REFCOUNT-RESOURCE-KIND (rule 13b): a reference-returning
-            // call starts an acquired family.
-            if contract.result_kind == ResourceKind::Reference {
-                reference_route::acquired(state, site);
+            // Card W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL: when an owned-nullable
+            // summary proves that parameter `k == NULL` implies a `NULL` return
+            // without acquiring/escaping any resource, and actual argument `k`
+            // is definitely `NULL`, bind the destination as definitely `NULL`
+            // with no fresh owned allocation. Non-null or unknown/may-be-null
+            // actuals fall through unchanged to ordinary owned/nullable.
+            if nullable
+                && contract
+                    .null_when_param_null
+                    .iter()
+                    .any(|&param_idx| argument_is_definitely_null(state, arguments, param_idx))
+            {
+                let _ = sites.next();
+                if let Some(destination) = destination {
+                    state.pointers.insert(
+                        destination.to_owned(),
+                        AbstractPointer {
+                            targets: BTreeSet::new(),
+                            unknown: false,
+                            may_be_null: true,
+                            derivation: Derivation::Identity,
+                        },
+                    );
+                    state.guarded_nonnull.remove(destination);
+                    state.guarded_null.remove(destination);
+                }
+            } else {
+                let (Some(destination), Some(site)) = (destination, sites.next()) else {
+                    report_unsupported_contract(function, line, called, diagnostics);
+                    finalize_ptr_nullness_handoffs(
+                        function,
+                        line,
+                        called,
+                        None,
+                        contract.result,
+                        &pending_handoff_sites,
+                        state,
+                        diagnostics,
+                    );
+                    return;
+                };
+                create_resource(state, destination, site, nullable);
+                // Card REFCOUNT-RESOURCE-KIND (rule 13b): a reference-returning
+                // call starts an acquired family.
+                if contract.result_kind == ResourceKind::Reference {
+                    reference_route::acquired(state, site);
+                }
             }
         }
         ResourceReturnMode::Reallocated {
@@ -10505,6 +10583,28 @@ pub(super) fn report_kind_violations(
                 kind,
             });
         }
+    }
+}
+
+/// Card **W47-SUMMARY-ARGUMENT-CONDITIONAL-NULL**: whether actual argument
+/// `param_idx` is definitely `NULL` (literal `NULL`/`0`, a definitely-null
+/// pointer state, or a `guarded_null` untracked pointer). Non-null, unknown,
+/// or may-be-null actuals return `false` (fail-closed).
+fn argument_is_definitely_null(
+    state: &AbstractState,
+    arguments: &[Option<String>],
+    param_idx: usize,
+) -> bool {
+    match arguments.get(param_idx).and_then(Option::as_deref) {
+        Some("0") => true,
+        Some(source) if !source.starts_with('&') => {
+            if let Some(pointer) = state.pointers.get(source) {
+                pointer.targets.is_empty() && !pointer.unknown && pointer.may_be_null
+            } else {
+                state.guarded_null.contains(source)
+            }
+        }
+        _ => false,
     }
 }
 

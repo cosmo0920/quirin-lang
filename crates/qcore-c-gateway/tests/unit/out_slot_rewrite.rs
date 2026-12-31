@@ -45,6 +45,8 @@ fn exit(spelling: &str) -> ExitObservation {
         pending_replacements: BTreeMap::new(),
         derived_base_touched: false,
         selected: None,
+        returned_definitely_null: false,
+        acquired_local_site: false,
     }
 }
 
