@@ -113,10 +113,70 @@ fn misplaced_and_malformed_forms_are_refused() {
             "module contract;\nextern fn f() -> unit contract inherit g { requires resource_contract_v1; };\n",
             ExtensionClauses,
         ),
+        // Card W45-REVIEW-INHERIT-OWN-MARKER: non-review clauses and duplicate
+        // review markers after `contract inherit PARENT` are refused fail-closed.
+        (
+            "module contract;\nextern fn f() -> unit contract inherit g requires resource_contract_v1;\n",
+            ExtensionClauses,
+        ),
+        (
+            "module contract;\nextern fn f() -> unit contract inherit g ensures normal resource_return_none();\n",
+            ExtensionClauses,
+        ),
+        (
+            "module contract;\nextern fn f() -> unit contract inherit g quant normal true;\n",
+            ExtensionClauses,
+        ),
+        (
+            "module contract;\nextern fn f() -> unit contract inherit g requires resource_review_pending(\"a\") requires resource_review_pending(\"b\");\n",
+            ExtensionClauses,
+        ),
+        (
+            "module contract;\nextern fn f() -> unit contract inherit g requires resource_review_pending(\"a\") ensures normal resource_return_none();\n",
+            ExtensionClauses,
+        ),
+        (
+            "module contract;\nextern fn f() -> unit contract inherit g requires resource_review_pending(\"a\";\n",
+            Malformed,
+        ),
+        (
+            "module contract;\nextern fn f() -> unit contract inherit g requires resource_review_pending(\"a\")\n",
+            Malformed,
+        ),
     ];
     for (source, kind) in cases {
         assert_eq!(refusal(source).kind, *kind, "{source}");
     }
+}
+
+#[test]
+fn reads_optional_own_review_marker_after_inherit_parent() {
+    let source = "module contract;\n\
+#include \"fixture-libc:libc/heap.qcore\";\n\
+extern fn wrap_free(p: ptr<mut, u8>) -> unit\n\
+contract inherit libc::free requires resource_review_pending(\"wrapper may skip null check\", \"owner\", rewrite_before_acceptance);\n\
+extern fn local_free(p: ptr<mut, u8>) -> unit\n\
+contract inherit wrap_free requires resource_review_pending(\"local review\");\n";
+    let syntax = scan_contract_inclusion(source).unwrap();
+    assert_eq!(syntax.inherits.len(), 2);
+    assert_eq!(syntax.inherits[0].namespace.as_deref(), Some("libc"));
+    assert_eq!(syntax.inherits[0].parent, "free");
+    assert_eq!(
+        syntax.inherits[0].review_marker.as_deref(),
+        Some(
+            "resource_review_pending(\"wrapper may skip null check\", \"owner\", rewrite_before_acceptance)"
+        )
+    );
+    assert_eq!(
+        &source[syntax.inherits[0].span.start..syntax.inherits[0].span.end],
+        "inherit libc::free requires resource_review_pending(\"wrapper may skip null check\", \"owner\", rewrite_before_acceptance)"
+    );
+    assert_eq!(syntax.inherits[1].namespace, None);
+    assert_eq!(syntax.inherits[1].parent, "wrap_free");
+    assert_eq!(
+        syntax.inherits[1].review_marker.as_deref(),
+        Some("resource_review_pending(\"local review\")")
+    );
 }
 
 #[test]

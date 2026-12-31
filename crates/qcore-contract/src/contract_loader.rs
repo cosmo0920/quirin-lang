@@ -2969,7 +2969,11 @@ fn inherited_declarations_agree(elaborated: &Elaborated) -> Result<(), String> {
             || child_loaded.thread_sync != parent_loaded.thread_sync
             || child_loaded.lifecycle != parent_loaded.lifecycle
             || child_loaded.abi != parent_loaded.abi
-            || !review_inherited(&child_loaded.review, &parent_loaded.review)
+            || !review_inherited(
+                &child_loaded.review,
+                &parent_loaded.review,
+                elaborated.own_review_markers.get(child_name),
+            )
             || child_loaded.body_checked != parent_loaded.body_checked
             || child_loaded.relational != parent_loaded.relational
             || child_loaded.retaining != parent_loaded.retaining
@@ -6644,12 +6648,46 @@ fn review_marker(requires: bool, expression: &str) -> Result<Option<ReviewMarker
     }
 }
 
-/// Card W45-CONTRACT-DEFERRED-REVIEW, contract spec §C15: an inherited
-/// declaration carries exactly its parent's review markers. Elaboration copies
-/// the parent's clauses with each parameter renamed by position, so a
-/// clause-level marker's recorded clause text is compared after that renaming
-/// rather than byte for byte; the scope kind, reason, owner and disposition must be equal.
-fn review_inherited(child: &[ReviewDeferral], parent: &[ReviewDeferral]) -> bool {
+/// Card W45-REVIEW-INHERIT-OWN-MARKER: parse a contract-level
+/// `resource_review_pending(...)` expression written after
+/// `contract inherit PARENT`. Refuses malformed, empty-reason, or clause-level
+/// markers fail-closed.
+pub(crate) fn parse_contract_review_marker(expression: &str) -> Result<ReviewDeferral, String> {
+    match review_marker(true, expression)? {
+        Some(ReviewMarker::Contract(deferral)) => Ok(deferral),
+        Some(ReviewMarker::Clause { .. }) | None => Err(format!(
+            "expected a contract-level `{REVIEW_MARKER}(\"REASON\"[, \"OWNER\"][, \
+             {REWRITE_BEFORE_ACCEPTANCE}])` marker, got `{expression}`"
+        )),
+    }
+}
+
+/// Whether a clause expression begins with `resource_review_pending`.
+pub(crate) fn starts_with_review_marker(expression: &str) -> bool {
+    lex(expression).is_ok_and(|tokens| {
+        matches!(
+            tokens.first().map(|token| &token.kind),
+            Some(TokenKind::Word(word)) if word == REVIEW_MARKER
+        )
+    })
+}
+
+/// Card W45-CONTRACT-DEFERRED-REVIEW & W45-REVIEW-INHERIT-OWN-MARKER, contract
+/// spec §C15: an inherited declaration carries its parent's review markers
+/// unchanged, plus (when the child states its own contract-level review marker
+/// after `contract inherit PARENT` and the parent is undeferred) that single
+/// own review marker. When the parent is already deferred, the parent's
+/// deferrals are preserved unchanged (never dropped).
+fn review_inherited(
+    child: &[ReviewDeferral],
+    parent: &[ReviewDeferral],
+    own_marker: Option<&ReviewDeferral>,
+) -> bool {
+    if let Some(marker) = own_marker
+        && parent.is_empty()
+    {
+        return child == std::slice::from_ref(marker);
+    }
     child.len() == parent.len()
         && child.iter().zip(parent).all(|(child, parent)| {
             child.reason == parent.reason

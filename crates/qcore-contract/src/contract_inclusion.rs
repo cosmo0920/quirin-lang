@@ -680,6 +680,10 @@ pub(crate) struct Elaborated {
     /// Card R130-INSTANCE-TRAIT: per declaration binding a trait, how it
     /// resolved.
     pub(crate) trait_bindings: BTreeMap<String, ContractTraitBinding>,
+    /// Card W45-REVIEW-INHERIT-OWN-MARKER: per inheriting declaration carrying
+    /// its own contract-level `requires resource_review_pending(...)` marker,
+    /// the validated deferral.
+    pub(crate) own_review_markers: BTreeMap<String, qcore_schemas::contract::ReviewDeferral>,
 }
 
 impl Elaborated {
@@ -1051,6 +1055,7 @@ impl<'r> Elaborator<'r> {
                 traits: BTreeMap::new(),
                 impls: Vec::new(),
                 trait_bindings: BTreeMap::new(),
+                own_review_markers: BTreeMap::new(),
             });
         }
 
@@ -1169,7 +1174,8 @@ impl<'r> Elaborator<'r> {
             .collect();
 
         // Map each site to its declaration and check the child's shape.
-        let mut sites: BTreeMap<usize, (Option<String>, String)> = BTreeMap::new();
+        let mut sites: BTreeMap<usize, InheritSiteInfo> = BTreeMap::new();
+        let mut own_review_markers = BTreeMap::new();
         for site in &syntax.inherits {
             let index = own_spans
                 .iter()
@@ -1193,7 +1199,23 @@ impl<'r> Elaborator<'r> {
                     ),
                 ));
             }
-            sites.insert(index, (site.namespace.clone(), site.parent.clone()));
+            let own_review_marker = match &site.review_marker {
+                Some(expr) => {
+                    let deferral = crate::contract_loader::parse_contract_review_marker(expr)
+                        .map_err(|message| error(InclusionCode::Qi001, message))?;
+                    own_review_markers.insert(child.name.clone(), deferral.clone());
+                    Some((expr.clone(), deferral))
+                }
+                None => None,
+            };
+            sites.insert(
+                index,
+                InheritSiteInfo {
+                    namespace: site.namespace.clone(),
+                    parent: site.parent.clone(),
+                    own_review_marker,
+                },
+            );
         }
 
         let mut resolution = Resolution {
@@ -1311,6 +1333,7 @@ impl<'r> Elaborator<'r> {
             traits,
             impls,
             trait_bindings,
+            own_review_markers,
         })
     }
 }
@@ -1705,12 +1728,19 @@ fn resolve_uses(
     Ok(insertions)
 }
 
+/// Parsed site metadata for one inheriting declaration in a module.
+struct InheritSiteInfo {
+    namespace: Option<String>,
+    parent: String,
+    own_review_marker: Option<(String, qcore_schemas::contract::ReviewDeferral)>,
+}
+
 /// In-module parent resolution with memoization and a cycle check.
 struct Resolution<'a> {
     key: &'a str,
     identity: &'a ContractModuleIdentity,
     own: &'a [SourceDeclaration],
-    sites: &'a BTreeMap<usize, (Option<String>, String)>,
+    sites: &'a BTreeMap<usize, InheritSiteInfo>,
     direct: &'a BTreeMap<String, Rc<Elaborated>>,
     /// Per own declaration index: its concrete clauses (in its own parameter
     /// names), its chain, and (for an inheriting one) its immediate parent.
@@ -1733,7 +1763,10 @@ impl Resolution<'_> {
             return Ok(());
         }
         let child = &self.own[index];
-        let (namespace, parent_name) = self.sites[&index].clone();
+        let site_info = &self.sites[&index];
+        let namespace = site_info.namespace.clone();
+        let parent_name = site_info.parent.clone();
+        let own_review_marker = site_info.own_review_marker.clone();
         if !self.in_progress.insert(index) {
             return Err(self.error(
                 InclusionCode::Qi011,
@@ -1904,7 +1937,7 @@ impl Resolution<'_> {
             .map_err(|message| self.error(InclusionCode::Qi010, message))?;
         // Card W45-CONTRACT-REVISION-MODE: a revision mode is not inherited;
         // card OPENSSL-PROVIDER-PLUGIN: nor is a library version range.
-        let clauses = rename_clauses(
+        let mut clauses = rename_clauses(
             &parameter_names(parent_declaration),
             &parameter_names(child),
             // Card CONNECT-ADOPT-DECLARED-DEPENDENCIES (G7): nor are a
@@ -1916,6 +1949,19 @@ impl Resolution<'_> {
             ),
         )
         .map_err(|message| self.error(InclusionCode::Qi012, message))?;
+        // Card W45-REVIEW-INHERIT-OWN-MARKER: attach the child's own
+        // contract-level review marker when the parent is undeferred. When the
+        // parent is already deferred, preserve the parent's deferral(s)
+        // unchanged so the child stays deferred without dropping any parent
+        // deferral or emitting a duplicate review marker.
+        if let Some((marker_expr, _)) = &own_review_marker {
+            let parent_already_deferred = clauses
+                .iter()
+                .any(|(_, expr)| crate::contract_loader::starts_with_review_marker(expr));
+            if !parent_already_deferred {
+                clauses.push(("requires".to_owned(), marker_expr.clone()));
+            }
+        }
         let mut chain = vec![ContractInheritanceLink {
             declaration: parent_declaration.name.clone(),
             module: parent_identity,

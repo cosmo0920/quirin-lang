@@ -66,18 +66,24 @@ impl ContractIncludeDirective {
     }
 }
 
-/// One `contract inherit [NAMESPACE::]NAME;` tail.
+/// One `contract inherit [NAMESPACE::]NAME [requires resource_review_pending(...)];` tail.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ContractInheritSite {
     /// The span of the `contract` token.
     pub contract_span: Span,
-    /// From `inherit` through `NAME` (the `;` is not included).
+    /// From `inherit` through `NAME` (or the closing `)` of the optional
+    /// contract-level review marker; the `;` is not included).
     pub span: Span,
     /// The crate namespace qualifying the parent (`libc` in
     /// `inherit libc::memcpy`), or `None` for an own-module parent.
     pub namespace: Option<String>,
     /// The parent declaration's name.
     pub parent: String,
+    /// Card W45-REVIEW-INHERIT-OWN-MARKER: an optional single contract-level
+    /// review marker (`requires resource_review_pending(...)`) written after
+    /// `inherit PARENT`, stored as the `resource_review_pending(...)`
+    /// expression text.
+    pub review_marker: Option<String>,
 }
 
 impl ContractInheritSite {
@@ -406,29 +412,105 @@ pub fn scan_contract_inclusion(
                 } else {
                     (None, first.clone(), index + 2)
                 };
-                if is_symbol(&tokens, last + 1, Symbol::LeftBrace) {
+                let (review_marker, tail_end) = if is_symbol(&tokens, last + 1, Symbol::Semicolon) {
+                    (None, last)
+                } else if is_symbol(&tokens, last + 1, Symbol::LeftBrace) {
                     return Err(ContractInclusionSyntaxError {
                         kind: ContractInclusionSyntaxErrorKind::ExtensionClauses,
                         span: span_at(last + 1),
                         message: "clauses after `contract inherit PARENT` are not admitted in \
-                                  this version; write the whole contract or inherit it unchanged"
+                                  this version; write the whole contract or inherit it unchanged \
+                                  (at most one `requires resource_review_pending(...)` review \
+                                  marker is admitted after `contract inherit PARENT`)"
                             .to_owned(),
                     });
-                }
-                if !is_symbol(&tokens, last + 1, Symbol::Semicolon) {
+                } else if is_word(&tokens, last + 1, "requires") {
+                    if !is_word(&tokens, last + 2, "resource_review_pending") {
+                        return Err(ContractInclusionSyntaxError {
+                            kind: ContractInclusionSyntaxErrorKind::ExtensionClauses,
+                            span: span_at(last + 1),
+                            message: "non-review clauses after `contract inherit PARENT` are not \
+                                      admitted; only a single contract-level \
+                                      `requires resource_review_pending(...)` marker is admitted"
+                                .to_owned(),
+                        });
+                    }
+                    if !is_symbol(&tokens, last + 3, Symbol::LeftParen) {
+                        return Err(malformed(
+                            span_at(last + 3),
+                            "expected `(` after `resource_review_pending`",
+                        ));
+                    }
+                    let mut paren_depth = 0usize;
+                    let mut close = None;
+                    for (offset, token) in tokens[last + 3..].iter().enumerate() {
+                        match token.kind {
+                            TokenKind::Symbol(Symbol::LeftParen) => paren_depth += 1,
+                            TokenKind::Symbol(Symbol::RightParen) => {
+                                paren_depth -= 1;
+                                if paren_depth == 0 {
+                                    close = Some(last + 3 + offset);
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    let Some(close) = close else {
+                        return Err(malformed(
+                            span_at(last + 3),
+                            "unclosed `(` in `resource_review_pending(...)` after `contract inherit`",
+                        ));
+                    };
+                    if is_word(&tokens, close + 1, "requires")
+                        || is_word(&tokens, close + 1, "ensures")
+                        || is_word(&tokens, close + 1, "quant")
+                        || is_symbol(&tokens, close + 1, Symbol::LeftBrace)
+                    {
+                        return Err(ContractInclusionSyntaxError {
+                            kind: ContractInclusionSyntaxErrorKind::ExtensionClauses,
+                            span: span_at(close + 1),
+                            message: "at most one contract-level `requires resource_review_pending(...)` \
+                                      review marker is admitted after `contract inherit PARENT`"
+                                .to_owned(),
+                        });
+                    }
+                    if !is_symbol(&tokens, close + 1, Symbol::Semicolon) {
+                        return Err(malformed(
+                            span_at(close + 1),
+                            "expected `;` after `requires resource_review_pending(...)`",
+                        ));
+                    }
+                    let expr =
+                        source[tokens[last + 2].span.start..tokens[close].span.end].to_owned();
+                    (Some(expr), close)
+                } else if is_word(&tokens, last + 1, "ensures")
+                    || is_word(&tokens, last + 1, "quant")
+                {
+                    return Err(ContractInclusionSyntaxError {
+                        kind: ContractInclusionSyntaxErrorKind::ExtensionClauses,
+                        span: span_at(last + 1),
+                        message: "non-review clauses after `contract inherit PARENT` are not \
+                                  admitted; only a single contract-level \
+                                  `requires resource_review_pending(...)` marker is admitted"
+                            .to_owned(),
+                    });
+                } else {
                     return Err(malformed(
                         span_at(last + 1),
-                        "expected `;` after `contract inherit PARENT`",
+                        "expected `;` or `requires resource_review_pending(...)` after \
+                         `contract inherit PARENT`",
                     ));
-                }
+                };
                 result.inherits.push(ContractInheritSite {
                     contract_span: tokens[index].span,
                     span: Span {
                         start: tokens[index + 1].span.start,
-                        end: tokens[last].span.end,
+                        end: tokens[tail_end].span.end,
                     },
                     namespace,
                     parent,
+                    review_marker,
                 });
             }
             _ => {}

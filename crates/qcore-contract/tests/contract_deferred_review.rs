@@ -667,3 +667,180 @@ fn the_observation_interpreter_refuses_the_marker() {
         .is_err()
     );
 }
+
+// ---------------------------------------------------------------------------
+// Card W45-REVIEW-INHERIT-OWN-MARKER: inheriting declaration's own marker
+// ---------------------------------------------------------------------------
+
+const PARENT_UNDEFERRED: &str = "module contract;
+
+extern fn free(ptr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ptr, nullable);
+    ensures normal resource_return_none();
+};
+";
+
+fn load_inherited_pair(parent: &str, child: &str) -> Result<ResourceContracts, String> {
+    let load_path = ContractLoadPath::new(vec![
+        krate(LIBC, &[], &[("libc/heap.qcore", parent)]),
+        krate(APP, &[LIBC], &[("app/heap.qcore", child)]),
+    ])
+    .unwrap();
+    load_published_resource_contracts(
+        &load_path,
+        &[
+            PublishedModuleRef::new(LIBC, "libc/heap.qcore"),
+            PublishedModuleRef::new(APP, "app/heap.qcore"),
+        ],
+    )
+}
+
+#[test]
+fn child_with_own_review_marker_is_deferred_while_parent_stays_undeferred() {
+    let child = "module contract;
+#include \"quirin-provider-libc:libc/heap.qcore\";
+
+extern fn app_free(p: ptr<mut, u8>) -> unit
+contract inherit libc::free requires resource_review_pending(\"wrapper may differ on NULL\", \"app-owner\", rewrite_before_acceptance);
+";
+    let contracts = load_inherited_pair(PARENT_UNDEFERRED, child).unwrap();
+    // Parent stays in force (undeferred).
+    let parent_contract = contracts
+        .contract("free")
+        .expect("parent must remain undeferred");
+    assert!(!contracts.pending_review().contains_key("free"));
+    // Child is withheld on its own, with its exact own deferral.
+    assert!(contracts.contract("app_free").is_none());
+    let pending = &contracts.pending_review()["app_free"];
+    assert_eq!(pending.trust, ContractTrust::PendingHumanReview);
+    assert_eq!(&pending.contract, parent_contract);
+    assert_eq!(
+        pending.deferrals,
+        vec![ReviewDeferral {
+            scope: ReviewScope::Contract,
+            reason: "wrapper may differ on NULL".into(),
+            owner: Some("app-owner".into()),
+            disposition: ReviewDisposition::MustBeRewrittenBeforeAcceptance,
+        }]
+    );
+    // Evidence replay and agreement check succeed.
+    check_source_assumptions(&contracts).unwrap();
+    let refusal = pending_review_refusal("app_free", &contracts).unwrap();
+    assert!(refusal.contains("wrapper may differ on NULL"), "{refusal}");
+    assert!(pending_review_refusal("free", &contracts).is_none());
+}
+
+#[test]
+fn grandchild_of_child_with_own_marker_inherits_the_deferral() {
+    let child = "module contract;
+#include \"quirin-provider-libc:libc/heap.qcore\";
+
+extern fn app_free(p: ptr<mut, u8>) -> unit
+contract inherit libc::free requires resource_review_pending(\"app_free pending\");
+
+extern fn app_free_v2(q: ptr<mut, u8>) -> unit
+contract inherit app_free;
+";
+    let contracts = load_inherited_pair(PARENT_UNDEFERRED, child).unwrap();
+    assert!(contracts.contract("free").is_some());
+    assert!(contracts.contract("app_free").is_none());
+    assert!(contracts.contract("app_free_v2").is_none());
+    assert_eq!(
+        contracts.pending_review()["app_free_v2"].deferrals,
+        contracts.pending_review()["app_free"].deferrals
+    );
+    check_source_assumptions(&contracts).unwrap();
+}
+
+#[test]
+fn child_with_own_marker_and_deferred_parent_never_drops_parents_deferral() {
+    let child = "module contract;
+#include \"quirin-provider-libc:libc/heap.qcore\";
+
+extern fn app_free(p: ptr<mut, u8>) -> unit
+contract inherit libc::free requires resource_review_pending(\"child extra note\");
+";
+    for parent in [PARENT_WHOLE, PARENT_CLAUSE] {
+        let contracts = load_inherited_pair(parent, child).unwrap();
+        assert!(contracts.contract("free").is_none());
+        assert!(contracts.contract("app_free").is_none());
+        let parent_pending = &contracts.pending_review()["free"];
+        let child_pending = &contracts.pending_review()["app_free"];
+        assert_eq!(
+            child_pending.deferrals.len(),
+            parent_pending.deferrals.len()
+        );
+        assert_eq!(child_pending.contract, parent_pending.contract);
+        assert_eq!(
+            child_pending.deferrals[0].reason,
+            parent_pending.deferrals[0].reason
+        );
+        check_source_assumptions(&contracts).unwrap();
+    }
+}
+
+#[test]
+fn inherit_own_marker_negative_cases_fail_closed() {
+    for (label, tail, expected_code) in [
+        (
+            "non-review requires clause",
+            "requires resource_literal_argument(p, 0);",
+            "QI002",
+        ),
+        (
+            "ensures clause after inherit",
+            "ensures normal resource_released(p, nullable);",
+            "QI002",
+        ),
+        (
+            "duplicate review markers",
+            "requires resource_review_pending(\"one\") requires resource_review_pending(\"two\");",
+            "QI002",
+        ),
+        (
+            "braced review marker",
+            "{ requires resource_review_pending(\"braced\"); };",
+            "QI002",
+        ),
+        (
+            "empty reason",
+            "requires resource_review_pending(\"\");",
+            "QI001",
+        ),
+        (
+            "whitespace-only reason",
+            "requires resource_review_pending(\"   \");",
+            "QI001",
+        ),
+        (
+            "missing reason",
+            "requires resource_review_pending();",
+            "QI001",
+        ),
+        (
+            "malformed non-string reason",
+            "requires resource_review_pending(unverified);",
+            "QI001",
+        ),
+        (
+            "clause-level marker after inherit",
+            "requires resource_review_pending(resource_released(p, nullable), \"why\");",
+            "QI001",
+        ),
+    ] {
+        let child = format!(
+            "module contract;\n\
+             #include \"quirin-provider-libc:libc/heap.qcore\";\n\
+             extern fn app_free(p: ptr<mut, u8>) -> unit\n\
+             contract inherit libc::free {tail}\n"
+        );
+        let err = load_inherited_pair(PARENT_UNDEFERRED, &child)
+            .expect_err(&format!("{label} must be refused"));
+        assert!(
+            err.starts_with(expected_code),
+            "{label}: expected {expected_code}, got: {err}"
+        );
+    }
+}
