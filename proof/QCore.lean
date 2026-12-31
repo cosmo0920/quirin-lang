@@ -16,6 +16,7 @@
 -- A card adds its module under proof/QCore/ and reruns the generator.
 import QCore.AbiEnumConstPointer
 import QCore.AddressArrowPlace
+import QCore.AddressDerefPlace
 import QCore.AdmittedIsolation
 import QCore.AdvancedControl
 import QCore.AggregateComposition
@@ -79,6 +80,7 @@ import QCore.CallResultBaseLoads
 import QCore.CallResultUnionPath
 import QCore.CallResultUse
 import QCore.CallUseAdmission
+import QCore.CallbackActualBesideAccess
 import QCore.CallbackBinding
 import QCore.CallbackBodyValidation
 import QCore.CallbackCandidatePremise
@@ -322,6 +324,7 @@ import QCore.FieldDestructor
 import QCore.FieldInvarianceAcrossCall
 import QCore.FieldLinkJoin
 import QCore.FileClose
+import QCore.FileScopeRecordScalarStore
 import QCore.FilesystemChunkClose
 import QCore.FixedScalarQuery
 import QCore.FlexibleNonnullResult
@@ -467,6 +470,7 @@ import QCore.MemberPrepassRoutes
 import QCore.MemberPrepassSourceLocation
 import QCore.MemberRelease
 import QCore.MemberReleaseCallee
+import QCore.MemberReleaseChains
 import QCore.MemberReleaseTypedMember
 import QCore.MemberReleaseUntypedBase
 import QCore.MemberSlotOutParam
@@ -850,6 +854,8 @@ import QCore.StackCapture
 import QCore.StagedCheckpoints
 import QCore.StatementExpressions
 import QCore.StaticConstantFormal
+import QCore.StaticPointerObjectRead
+import QCore.StaticResultPointerStores
 import QCore.StdBuffer
 import QCore.StdEvent
 import QCore.StdHttp
@@ -940,6 +946,7 @@ import QCore.TypedefAliasActual
 import QCore.TypedefAliasMemberAddress
 import QCore.TypedefChainRoot
 import QCore.TypedefProjection
+import QCore.TypedefResolution
 import QCore.TypedefScalarElement
 import QCore.UncastLaterLowerings
 import QCore.UncastReturnAttribution

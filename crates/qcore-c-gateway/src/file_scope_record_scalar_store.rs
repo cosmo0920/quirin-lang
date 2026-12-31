@@ -241,14 +241,8 @@ mod tests {
                     for no_union in [false, true] {
                         for no_qual in [false, true] {
                             for custody_free in [false, true] {
-                                let d = decide(
-                                    shape,
-                                    storage,
-                                    access,
-                                    no_union,
-                                    no_qual,
-                                    custody_free,
-                                );
+                                let d =
+                                    decide(shape, storage, access, no_union, no_qual, custody_free);
                                 let expected_admit = shape
                                     && matches!(
                                         storage,

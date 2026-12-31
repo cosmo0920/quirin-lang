@@ -580,8 +580,7 @@ fn parse_maximal_chain_at(texts: &[&str], at: usize) -> Option<(ChainPlace, usiz
     loop {
         if texts.get(cursor) == Some(&"-") && texts.get(cursor + 1) == Some(&">") {
             let field = *texts.get(cursor + 2)?;
-            if !is_name(field)
-                || steps.len() >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT
+            if !is_name(field) || steps.len() >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT
             {
                 return None;
             }
@@ -589,8 +588,7 @@ fn parse_maximal_chain_at(texts: &[&str], at: usize) -> Option<(ChainPlace, usiz
             cursor += 3;
         } else if texts.get(cursor) == Some(&".") {
             let field = *texts.get(cursor + 1)?;
-            if !is_name(field)
-                || steps.len() >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT
+            if !is_name(field) || steps.len() >= crate::indirect_chain_access::CHAIN_SELECTION_LIMIT
             {
                 return None;
             }
@@ -1429,7 +1427,8 @@ fn admissible_places(
                     Some(MemberEffect::Characterised {
                         touched, released, ..
                     }) => {
-                        if released.contains(*field) || (*call > release && touched.contains(*field))
+                        if released.contains(*field)
+                            || (*call > release && touched.contains(*field))
                         {
                             withheld = true;
                         }

@@ -1922,12 +1922,9 @@ impl<'a> Reader<'a> {
             let name = named["referencedDecl"]["name"].as_str()?;
             if let Some(function) = self.function {
                 let id = named["referencedDecl"]["id"].as_str()?;
-                if crate::scalar_statement_forms::object_class(
-                    function,
-                    id,
-                    name,
-                    &|node| self.scalar(node),
-                ) != crate::scalar_statement_forms::Destination::ScalarObject
+                if crate::scalar_statement_forms::object_class(function, id, name, &|node| {
+                    self.scalar(node)
+                }) != crate::scalar_statement_forms::Destination::ScalarObject
                 {
                     return None;
                 }
@@ -2094,8 +2091,8 @@ impl<'a> Reader<'a> {
         // memory after it (`seen_hop`, walking from the outermost step in).
         let mut member_steps = Vec::new();
         let mut seen_hop = false;
-        let mut seen_volatile_or_atomic = qual(node)
-            .is_none_or(|t| t.contains("volatile") || t.contains("_Atomic"));
+        let mut seen_volatile_or_atomic =
+            qual(node).is_none_or(|t| t.contains("volatile") || t.contains("_Atomic"));
         // Card CG12-VOID-VIEW-READBACK (rule 11j): a `void *` view may stand
         // only where a pointer is read through (`pointer_operand`), and one
         // over a loaded pointer needs a never-bound root (`load_view`).

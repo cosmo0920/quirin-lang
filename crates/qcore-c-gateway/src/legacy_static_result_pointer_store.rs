@@ -179,16 +179,14 @@ impl Parser<'_> {
             self.restore_probe_state(&saved);
             return None;
         };
-        let Some(
-            store_instruction @ LegacyInstruction::PointerStore {
-                ref store, ..
-            },
-        ) = self.typed_plan_instruction(tokens, plan, instruction)
-        else {
+        let Some(store_instruction) = self.typed_plan_instruction(tokens, plan, instruction) else {
             self.restore_probe_state(&saved);
             return None;
         };
-        if store.value != "static-result-call" {
+        if !matches!(
+            &store_instruction,
+            LegacyInstruction::PointerStore { store, .. } if store.value == "static-result-call"
+        ) {
             self.restore_probe_state(&saved);
             return None;
         }

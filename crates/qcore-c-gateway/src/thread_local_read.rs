@@ -476,8 +476,14 @@ pub(crate) fn admitted(
             if let Some(target) = local
                 && !candidates.contains(&target)
             {
-                edges.entry(name.clone()).or_default().insert(target.clone());
-                edges.entry(target.clone()).or_default().insert(name.clone());
+                edges
+                    .entry(name.clone())
+                    .or_default()
+                    .insert(target.clone());
+                edges
+                    .entry(target.clone())
+                    .or_default()
+                    .insert(name.clone());
                 frontier.push(target);
             }
         }
@@ -497,8 +503,14 @@ pub(crate) fn admitted(
             if let Some(target) = local
                 && !candidates.contains(&target)
             {
-                edges.entry(name.clone()).or_default().insert(target.clone());
-                edges.entry(target.clone()).or_default().insert(name.clone());
+                edges
+                    .entry(name.clone())
+                    .or_default()
+                    .insert(target.clone());
+                edges
+                    .entry(target.clone())
+                    .or_default()
+                    .insert(name.clone());
                 if !copy_admitted.contains_key(&target) {
                     frontier.push(target);
                 }

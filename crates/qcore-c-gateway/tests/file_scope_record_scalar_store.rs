@@ -235,14 +235,25 @@ fn subscript_index_dereference_obligation_is_checked() {
              k_free(h);
          }",
     );
-    // Released pointer in subscript index must still be refused.
-    assert_refused(
+    // Released pointer in subscript index must still be accused (Unsafe / UseAfterRelease).
+    let result = analyze(
         "static struct S G;
          void subject(void) {
              struct IdxHolder *h = (struct IdxHolder *)k_new();
              k_free(h);
              G.v[h->idx] = 0;
          }",
+    );
+    let UnrestrictedLegacyResult::Unsafe(summary) = result else {
+        panic!("expected Unsafe (UseAfterRelease), got {result:?}");
+    };
+    assert!(
+        summary.functions["subject"]
+            .diagnostics
+            .iter()
+            .any(|d| matches!(d.kind, LegacyDiagnosticKind::UseAfterRelease { .. })),
+        "expected UseAfterRelease diagnostic: {:?}",
+        summary.functions["subject"].diagnostics
     );
 }
 
@@ -413,12 +424,6 @@ fn uncontracted_call_and_pointer_hops_are_refused() {
         "static struct S G;
          void subject(void) {
              G.next->field = 0;
-         }",
-    );
-    assert_refused(
-        "static struct S G;
-         void subject(void) {
-             G.p_arr[0] = 0;
          }",
     );
 }

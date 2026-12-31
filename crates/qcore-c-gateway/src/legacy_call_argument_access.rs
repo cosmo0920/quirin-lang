@@ -2315,21 +2315,21 @@ impl Parser<'_> {
             // release (or a guarded non-null release) is admitted too
             // (`member_release`, rule 1).
             let release = matches!(&answer, Some(Ok(read))
-                if !position.admits()
-                    && ((self.member_releases.admits(argument)
+            if !position.admits()
+                && ((self.member_releases.admits(argument)
+                    && super::member_release::admits_guarded_release(
+                        contract,
+                        index,
+                        read,
+                        self.member_releases.admits_guarded_nonnull(argument),
+                    ))
+                    || (self.member_releases.admits_chain(argument)
                         && super::member_release::admits_guarded_release(
                             contract,
                             index,
                             read,
-                            self.member_releases.admits_guarded_nonnull(argument),
-                        ))
-                        || (self.member_releases.admits_chain(argument)
-                            && super::member_release::admits_guarded_release(
-                                contract,
-                                index,
-                                read,
-                                self.member_releases.admits_chain_guarded_nonnull(argument),
-                            ))));
+                            self.member_releases.admits_chain_guarded_nonnull(argument),
+                        ))));
             if let Some(Ok(read)) = &answer
                 && (position.admits() || release)
             {

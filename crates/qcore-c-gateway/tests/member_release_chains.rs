@@ -276,7 +276,11 @@ void bad_double_free(struct A *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -296,7 +300,11 @@ void bad_uaf_call(struct A *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -318,7 +326,11 @@ int bad_uaf_deref(struct A *a) {\n\
     return v;\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -337,7 +349,11 @@ void bad_order(struct A *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -356,7 +372,11 @@ void bad_unguarded(struct A *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -375,7 +395,11 @@ void bad_or_guard(struct A *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -394,7 +418,11 @@ void bad_union(struct UnionA *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -413,7 +441,11 @@ void bad_nonnull(struct A *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -434,7 +466,11 @@ void bad_alias(struct A *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -451,7 +487,11 @@ void bad_dangling(struct A *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -470,7 +510,11 @@ void bad_volatile(struct VolA *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }
 
 #[test]
@@ -488,5 +532,9 @@ void bad_deep_chain(struct Deep1 *a) {\n\
     }\n\
 }\n",
     );
-    assert_ne!(status, AnalysisStatus::Safe, "expected refusal, got Safe ({diags:?})");
+    assert_ne!(
+        status,
+        AnalysisStatus::Safe,
+        "expected refusal, got Safe ({diags:?})"
+    );
 }

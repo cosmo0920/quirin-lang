@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 916
+  "named_followups": 908
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7127,10 +7127,11 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 893,
+  "lean_audits": 900,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
+   "AuditAddressDerefPlace.lean",
    "AuditAdmittedIsolation.lean",
    "AuditAggregateOwnedField.lean",
    "AuditAggregateStore.lean",
@@ -7189,6 +7190,7 @@
    "AuditCallResultBaseLoads.lean",
    "AuditCallResultUnionPath.lean",
    "AuditCallUseAdmission.lean",
+   "AuditCallbackActualBesideAccess.lean",
    "AuditCallbackBodyValidation.lean",
    "AuditCallbackCandidatePremise.lean",
    "AuditCallbackCandidateScope.lean",
@@ -7418,6 +7420,7 @@
    "AuditFfiStructImport.lean",
    "AuditFieldInvarianceAcrossCall.lean",
    "AuditFieldLinkJoin.lean",
+   "AuditFileScopeRecordScalarStore.lean",
    "AuditFixedScalarQuery.lean",
    "AuditFlexibleNonnullResult.lean",
    "AuditFloatNanCanonicalByteView.lean",
@@ -7543,6 +7546,7 @@
    "AuditMemberPrepassSourceLocation.lean",
    "AuditMemberRelease.lean",
    "AuditMemberReleaseCallee.lean",
+   "AuditMemberReleaseChains.lean",
    "AuditMemberReleaseTypedMember.lean",
    "AuditMemberReleaseUntypedBase.lean",
    "AuditMemberSlotOutParam.lean",
@@ -7901,6 +7905,8 @@
    "AuditStagedCheckpoints.lean",
    "AuditStatementExpressions.lean",
    "AuditStaticConstantFormal.lean",
+   "AuditStaticPointerObjectRead.lean",
+   "AuditStaticResultPointerStores.lean",
    "AuditStdBuffer.lean",
    "AuditStdEvent.lean",
    "AuditStdHttp.lean",
@@ -7980,6 +7986,7 @@
    "AuditTypedefAliasMemberAddress.lean",
    "AuditTypedefChainRoot.lean",
    "AuditTypedefProjection.lean",
+   "AuditTypedefResolution.lean",
    "AuditTypedefScalarElement.lean",
    "AuditUncastLaterLowerings.lean",
    "AuditUncastReturnAttribution.lean",
@@ -10031,20 +10038,6 @@
    "title": "110 recognised member releases in 58 functions stay refused by rule 5k's last-use premises (bodies that clear members without releasing the base, releases in loops, copies of the base)",
    "why": "Card W45-CALLEE-SUMMARY-CASCADE admits `B->F` at a Released { nullable } position only under the lexical premises P1-P4 of gateway constraint 5k (the base is a formal never copied; one release of the place and before it only null tests; no loop around it and no goto; the base released afterwards on every path), after its integration review measured that the unrestricted rule certified a double release Safe. Measured against the W44 call-argument census sink at base b160d765 (docs/reports/archive/waves-40-47/w45-callee-summary-cascade/census/residual-releases.json, scripts/residual_releases.py): of 137 statements in reported rows that the lexical gate refused and whose actual is a recognised pointer read at a Released position, 27 are admitted and 110, in 58 functions, stay refused (free 51, rd_free 32, mk_mem_free 14, flb_free 8, cfl_sds_destroy 2, rd_kafkap_str_destroy 2, the non-null ctr_destroy 1). The largest are rd_kafka_group_list_destroy (11, a loop over an array of members), mk_config_free_all (10) and flb_input_chunk_map (8). Clear-style bodies (rd_kafka_metadata_partition_clear, rd_kafka_snappy_free_env) release members without releasing the base, and no summary mode can state what they release. Discharge condition: either a place-level released fact keyed by base identity and member, sound under the fixed point and under aliasing, or a summary form stating the members a body releases through a formal with a caller-side record of it, each with Lean parity and a measured arbiter. AMENDED (MEMBER-ACCESS-PROJECTION, 046accf6 current run): 25 sole-blocker functions release a member or element of a formal parent and keep it (11 members, 12 elements, 2 both); the summary form this entry's discharge names is option 1 of MEMBER-CUSTODY-THROUGH-FORMAL-PARENT, put to the user. AMENDED (MEMBER-EFFECT-SUMMARY): the clear-style bodies are admitted by gateway rule 38j: a body that releases members of a formal it keeps, under rule 5k's P1-P3, states a member effect withheld from the W4 table and read only by the direct-call route, whose caller check is the same premises (Lean QCore.MemberEffectSummary body_sound, cascade_sound). Predicted on the corpus: metric_release_storage, cmt_metric_exp_hist_snapshot_destroy, cmt_opts_exit, free_chunk_header Unknown -> Safe. Still open here: releases inside loops, element releases (`A[i]`), non-null member releases, copies of the base, and typedef-spelled bases (W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS).",
    "source": "docs/reports/archive/waves-40-47/w45-callee-summary-cascade/README.md, docs/reports/archive/gateway-and-clang/member-access-projection/README.md, docs/reports/archive/gateway-and-clang/member-effect-summary/README.md",
-   "recorded_by": "W45-CALLEE-SUMMARY-CASCADE"
-  },
-  {
-   "id": "W45-MEMBER-RELEASE-UNTYPED-DECLARATIONS",
-   "title": "254 member actuals at a Released position are refused by the typed recogniser before rule 5k is consulted (typedef record pointers, typedef pointer members, unread declarations)",
-   "why": "Card W45-CALLEE-SUMMARY-CASCADE's census of the W44 call-argument sink at base b160d765 (docs/reports/archive/waves-40-47/w45-callee-summary-cascade/census/release-positions.json) counts 490 distinct refused actuals at Released positions: 138 recognised pointer reads, and 352 the recogniser refuses: untyped-base 112 (a base declared through a typedef of a record pointer, e.g. `rd_kafka_Node_t *node` in rd_kafka_Node_destroy), unreadable 75 (the function's declarations were not all read), untyped-member 67 (a member declared through a typedef of a pointer, e.g. `cfl_sds_t buf` in ctr_id_destroy and destroy_label), chain 89 (W45-MEMBER-RELEASE-CHAINS), cast 6, other 2, scalar 1. These hold the next destructor bodies of the cascade. Discharge condition: the typed declaration reader resolves typedef names of record pointers and pointer members (TypedAccessModel / FunctionTypes, shared by every typed route, so re-measured across all of them), with Lean parity for any changed premise and a measured arbiter; every newly recognised release still passes rule 5k's premises. AMENDED (MEMBER-ACCESS-PROJECTION, base 96a3efd3b): still open. A probe of the production analysis keeps `free(opts->ns); free(opts);` refused as an indirect access when the member is `typedef char *sds` or the base is `o2_t *` (a typedef of the record pointer), while the struct spelling is Safe under rule 5k: a reading defect (Clang types both) and the next fix after rule 38h. It frees no sole-blocker function of the 046accf6 current run, whose member releases of a formal all keep the parent (MEMBER-CUSTODY-THROUGH-FORMAL-PARENT). AMENDED (MEMBER-EFFECT-COMPONENT-SCOPE): the untyped-member arm is discharged at a `Released { nullable: true }` position of a place rule 5k or rule 38j admitted: there Clang's reading of `B->F` as the `LValueToRValue` value of an object-pointer member of the parameter `B` (no array decay, no function pointer, no `volatile`/`_Atomic`, no `union`) stands in for the lexical reader's (rule 38j amended; Lean QCore.MemberReleaseTypedMember), predicted to move cmt_opts_exit. Still open: the untyped-base arm (a base spelled through a typedef of a record or record pointer: rd_kafka_offset_file_close, rd_kafka_mock_sgrp_record_release and mk_ptr_free are the corpus bodies whose only leaves it holds; the same consultation, asked for `Refusal::UntypedBase` with the base's own Clang type checked, is the recommended next step), unreadable declarations, the untyped member at every other position, and the shared declaration reader's resolution of pointer typedefs for every typed route. AMENDED (MEMBER-RELEASE-UNTYPED-BASE): the untyped-base arm is discharged at a `Released { nullable: true }` position of a place rule 5k or rule 38j admitted: there Clang's reading of `B->F` as the value of an object-pointer member of a complete `struct` (never a `union`'s), over the parameter `B` with no `volatile`/`_Atomic`, stands in for the lexical reader's (rule 38j amended again; Lean QCore.MemberReleaseUntypedBase), predicted to move mk_ptr_free, rd_kafka_mock_sgrp_record_release, rd_kafka_Node_destroy, rd_kafka_mock_error_stack_destroy, rd_kafka_share_ack_batch_entry_destroy and two wrappers. The lexical reader resolves `typedef struct TAG T;`; the untyped bases are typedefs defining the record, record-pointer typedefs and disagreeing typedefs (census: 96 corpus leaves in 57 functions). rd_kafka_offset_file_close was never an untyped base (its fclose release is nonnull). Still open: unreadable declarations, the untyped base and member at every position other than a nullable release of an admitted place (reads, stores, chains), and the shared declaration reader's own resolution of these typedefs for every typed route.",
-   "source": "docs/reports/archive/waves-40-47/w45-callee-summary-cascade/README.md, docs/reports/archive/gateway-and-clang/member-access-projection/README.md, docs/reports/archive/gateway-and-clang/member-effect-component-scope/README.md, docs/reports/archive/gateway-and-clang/member-release-untyped-base/README.md",
-   "recorded_by": "W45-CALLEE-SUMMARY-CASCADE"
-  },
-  {
-   "id": "W45-MEMBER-RELEASE-CHAINS",
-   "title": "89 member-chain actuals (`a->b->c`) at a Released position keep the refusal",
-   "why": "Card W45-CALLEE-SUMMARY-CASCADE's rule 1 admits only the exact `B->F` shape of a formal `B`; 89 distinct refused actuals at Released positions are chains (census/release-positions.json). A chain release needs the last-use premises of gateway constraint 5k for the intermediate place as well as for the released one. Discharge condition: admit a chain actual at a nullable release with every link's W44-INDIRECT-CHAIN-ACCESS obligation and 5k's premises stated for the chain place, with Lean parity and a measured arbiter.",
-   "source": "docs/reports/archive/waves-40-47/w45-callee-summary-cascade/README.md",
    "recorded_by": "W45-CALLEE-SUMMARY-CASCADE"
   },
   {
@@ -12228,13 +12221,6 @@
    "recorded_by": "FB-TEARDOWN-DESTROY-DECLARATIONS"
   },
   {
-   "id": "NULL-MEMBER-COPY-TEST-PATH",
-   "title": "A tested copy of a member does not discharge the member path at a later scope-entry call",
-   "why": "Measured by FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE (binary 91e1d574, tip a642e71f3; custody unchanged on every route; null corpus 1,114 / 1,435 / 2,354 / 18, system 86 / 125 / 243, slice 69 / 121 / 216; stable flb_{input,output,filter,processor}_instance.p and ten nonnull_member_scope(flb_input_instance, p, ins) entries): flb_input_pre_run_all and flb_input_exit_all (slice, both configurations) read `p = ins->p; if (!p) continue;` and then call a scope function with `ins`; rule 14z's caller check reads the path `ins->p`, which the walk does not relate to the tested copy `p`, so each call is a memory-field candidate (4 rows, already Unknown). DISCHARGE: the walk records that a local assigned from a tracked path `V->FIELD` equals it until either is assigned (or, without a stable member, until a call or pointer store), so a test of the copy decides the path; Lean beside QCore.NullMemberScope; re-measured. AMENDED by card FQ-79 (implementation f5ce47ade): the walk part is implemented. null_deref/walk.rs State.copies links a tracked local assigned from a memory path V->FIELD to it (exact until the copy, root or path is assigned; across a call or memory store only for a stable member in force, then resting on stable:TAG.FIELD), and set_value carries a non-null fact of the copy to the path, so rule 14z's caller check reads it; decisions in qcore_core::null_member_scope (copy_link_after, join_copy_links, copy_fact_for_path), vectors null_member_copy.vectors.json (30 rows), Lean QCore.NullMemberCopy beside QCore.NullMemberScope (11 audited theorems), controls in crates/qcore-c-gateway/tests/null_member_invariant_scope.rs. REMAINING: the re-measurement on the slice route (flb_input_pre_run_all, flb_input_exit_all, both configurations), scripted in docs/reports/fq-79-null-member-copy-test-path/scripts/measure.sh against PREDICTION.md, not run because the audit queue did not admit it. DISCHARGE: run it, compare with null_compare.py, and retire.",
-   "source": "docs/reports/archive/contracts-and-premises/fb-plugin-descriptor-nonnull/README.md, docs/reports/fq-79-null-member-copy-test-path/README.md",
-   "recorded_by": "FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE"
-  },
-  {
    "id": "FB-PLUGIN-DESCRIPTOR-RESIDUAL-READERS",
    "title": "Fluent Bit plugin-descriptor reads that the stable member and the ten scope entries leave candidates",
    "why": "Measured by FB-PLUGIN-DESCRIPTOR-NONNULL-SCOPE (binary 91e1d574, tip a642e71f3; custody unchanged on every route; null corpus 1,114 / 1,435 / 2,354 / 18, system 86 / 125 / 243, slice 69 / 121 / 216; stable flb_{input,output,filter,processor}_instance.p and ten nonnull_member_scope(flb_input_instance, p, ins) entries): candidates sourced `...->p` fell system 90 -> 80 (19 functions) and slice 250 -> 224 (71 functions; in_tail's `ctx->ins->p` member bases included). Not declared: two static functions with only `ins->p` candidates (input_instance_channel_events_init, handle_input_event; a declaration names a function run-wide and rule 14v exports nothing from a static definition); every output reader (flb_output_pre_run / flb_output_exit / flb_output_init_all read a list element `ins` from config->outputs, the property checks and flb_output_set_property keep other candidates); member bases (`ctx->ins->p` in sb.c and in_tail, which rule 14y does not keep); and 4 caller rows the entries moved Safe -> Unknown (flb_input_rate_gate_protect, flb_input_test_pause_resume, both configurations) plus new caller candidates in flb_input_pause_all, flb_input_rate_gate_resume, flb_input_chunk_protect and flb_input_chunk_set_limits. DISCHARGE: scope entries on the callers with an instance formal (or NULL-MEMBER-SCOPE-ENTRY-INFERENCE), a reading for list elements of a container whose every element was stored by a constructor that sets p (e.g. a container-element stable fact), and a member-base reading; each measured with every moved row read.",
@@ -13082,13 +13068,6 @@
    "recorded_by": "OUT-SLOT-CALL-WRITE-ALIASING"
   },
   {
-   "id": "SCALAR-FORMS-ADDRESS-DEREF-PLACE",
-   "title": "Read `*(&X)` as the named object X in the typed reader",
-   "why": "SCALAR-STATEMENT-FORMS' census of the user's current run (fluent-bit 046accf6): 96 `unrecognized assignment destination` readings are `*(&TopicsCnt) = (int32_t)_uva - 1`, the store rd_kafka_buf_read_arraycnt's expansion makes through the address of a scalar local. C11 6.5.3.2p3: `*&E` is `E`. The typed reader's path walk refuses a `&` step, so rule 41 refuses the destination (unread-destination). DISCHARGE: the reader reads `*(&X)` (parentheses and qualifier conversions only) as the place X with X's own class, never as a dereference of a pointer value; Lean parity; a measured re-pin. The same expansions also declare `T *_vp = &X;` (899 readings, refused as a pointer destination), so a function moves only with SCALAR-FORMS-LOCAL-ADDRESS-POINTER.",
-   "source": "docs/reports/archive/language-and-tooling/scalar-statement-forms/README.md",
-   "recorded_by": "SCALAR-STATEMENT-FORMS"
-  },
-  {
    "id": "SCALAR-FORMS-LOCAL-ADDRESS-POINTER",
    "title": "A pointer local initialised from the address of a scalar automatic local",
    "why": "SCALAR-STATEMENT-FORMS' census: the largest residue of `unsupported assignment expression` is the pointer declaration `uint64_t *_vp = &_uva;` (899 readings in the rd_kafka_buf_read_* macro expansions of rdkafka_mock_handlers.c, rdkafka_admin.c, rdkafka_request.c, rdkafka_fetcher.c and others), whose pointer only ever designates an automatic scalar of the same frame and is read through once (`*_vp = _v`). Rule 41 refuses every pointer destination by design. DISCHARGE: a named rule that binds such a local to a frame-local scalar place (no identity, no custody, never escaping the frame: no store into memory, no call actual, no return), with the reads and stores through it lowered to the place's own; refusal of every other use; Lean parity; a measured re-pin with the per-function moves of the macro-expanding functions.",
@@ -13362,13 +13341,6 @@
    "id": "THREAD-LOCAL-READ-BORROWED-USES",
    "title": "Rule 54 withholds the reading when a thread-local value is handed to a borrowed actual or read through",
    "why": "Rule 54 admits a thread-local pointer's value only as a copy, an initializer, a return or a null test; a call actual (even a Borrowed position), a member read or dereference through the object or a copy withholds the reading for the whole function, because the body could release, transfer or store through it and the admission does not consult the callee's contract or separate reads from stores. Measured instance: librdkafka's rd_kafka_transport_ssl_cert_verify_cb (rktrans = rd_kafka_curr_transport, then rktrans->rktrans_rkb), which carries 21 other diagnostics. DISCHARGE: admit a Borrowed call position under the callee's contract in force and a member read (not a store) through the value, keeping every release, transfer, Owned position and store refused, with Lean parity, fixtures and a measured statement of the rows it moves.",
-   "source": "docs/reports/archive/language-and-tooling/thread-local-custody-free-read/README.md",
-   "recorded_by": "THREAD-LOCAL-CUSTODY-FREE-READ"
-  },
-  {
-   "id": "STATIC-POINTER-OBJECT-READ",
-   "title": "A copy of a static (not thread-local) pointer object into a local keeps the unresolved-identity refusal",
-   "why": "Rule 11h (3) says a static object's value carries no identity, and route G admits it handed straight out, but a copy into a local (c = g_ctx; return c;) still reports the object and the local as unresolved identities. Rule 54 reads only thread-local objects (THREAD-LOCAL-CUSTODY-FREE-READ's scope); its fixture a_static_object_and_a_formal_destination_keep_the_old_answer pins the static case as refused. DISCHARGE: extend rule 54's admission to static-duration pointer objects with the same per-function conditions (no write, address, member, dereference or call actual in the body), with Lean parity, a census of the rows on corpus, system, slice and current, and a measured statement.",
    "source": "docs/reports/archive/language-and-tooling/thread-local-custody-free-read/README.md",
    "recorded_by": "THREAD-LOCAL-CUSTODY-FREE-READ"
   },
@@ -13757,13 +13729,6 @@
    "recorded_by": "SP10-FORMAL-BINDING-DESCRIPTIONS"
   },
   {
-   "id": "K1-FUNCTION-POINTER-ACTUAL-BESIDE-ACCESS",
-   "title": "A call whose actuals read memory and also hand a function pointer on (a callback, a comparator) keeps the access refusal: 17 of the functions K1 frees alone",
-   "why": "K1 re-census of the 2026-11-24 current run: `rd_list_init(&x->l, 0, rd_free)`, `rd_list_copy_to(&r->p, src, copy_opaque, NULL)`, `rd_kafka_timer_start0(&rk->rk_timers, &rk->rk_eos.pid_tmr, …, cb, rk)` (6 timer starters), `rd_kafka_q_serve_maybe_consume(rk->rk_rep, …, rd_kafka_poll_cb, NULL)`, `rd_kafka_msgq_insert_msgq(&rktp->rktp_msgq, rkmq, rktp->rktp_rkt->rkt_conf.msg_order_cmp)` (a function pointer read through a chain), `rd_map_init(&(map)->rmap, 0, cmp, hash, NULL, destroy)`. Most callees are run-defined and uncontracted. DISCHARGE: callee contracts or validated summaries stating what each callback position does (the callback routes, rule 11p), after which the existing actual readers apply; measured.",
-   "source": "docs/reports/archive/wave-48/k1-call-actual-access/README.md",
-   "recorded_by": "K1-CALL-ACTUAL-ACCESS"
-  },
-  {
    "id": "K1-LOG-MACRO-ACTUALS",
    "title": "Calls of the librdkafka log macros (`rd_kafka_dbg`, `rd_kafka_log`, `rd_rkb_dbg`) with memory-reading actuals: 1,085 sites on 514 Unknown rows, 10 functions K1 frees alone",
    "why": "K1 re-census of the 2026-11-24 current run. The expansion `do { if (__builtin_expect(((rk->rk_conf).debug & X), 0)) rd_kafka_log0(&rk->rk_conf, rk, NULL, 7, X, fac, fmt, …); } while (0)` is read on the probe harness when the callee is a plain Borrowed declaration; rd_kafka_log0's declaration is premised (rk_plugin_callback_closure, rk_log_enqueue_no_event_callback, rk_log_enqueue_forward_not_last), so a caller is at best Pending, and the tail actuals spell `RD_KAFKAP_STR_PR` `?:` expansions and nested calls (`rd_kafka_err2str`). The refusal at each site was not isolated (the unit census was not run). DISCHARGE: a unit census of the call-argument stream at these sites naming each refusal, then the readers or decisions it names; the premises stay the caller frame's.",
@@ -13802,12 +13767,6 @@
    "title": "Pointer arithmetic over a local copy of the destination's own pointer stays refused",
    "why": "K3-POINTER-VALUED-STORES (rule 10v amended) reads `P = Q +/- E` only when `Q` is read directly from the destination's place or object. A local copy (nanopb buf_write `pb_byte_t *dest = (pb_byte_t *) stream->state; ... stream->state = dest + count;`, lz4 LZ4_renormDictT `dictEnd = dict->dictionary + dict->dictSize; dict->dictionary = dictEnd - dict->dictSize;`) keeps the refusal: a write to the place between the copy and the store would leave the copy pointing into an object the owner no longer references. 2 rows freed alone on the 2026-11-24 `current` report. DISCHARGE: a local initialised once from the place, never rebound, with no write to the place (or its object) on any path to the store; Lean parity; measured.",
    "source": "docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md"
-  },
-  {
-   "id": "K3-STATIC-RESULT-POINTER-STORES",
-   "title": "A pointer store of a call whose result has static storage (EVP_sha256()) stays refused",
-   "why": "K3-POINTER-VALUED-STORES census: rd_kafka_sasl_scram_conf_validate stores `EVP_sha1()`, `EVP_sha256()` or `EVP_sha512()` into `rk->rk_conf.sasl.scram_evp`; the only leaves of the row. OpenSSL documents the digest objects as static, but no contract states a result of static storage, and rule 10v never reads a call as identity-free. DISCHARGE: a contract clause for a static (non-owned, never-released) result in the OpenSSL provider, and rule 10v reading a call to such a callee as a neutral value; measured. AMENDED (FT-4 triage, base d861b75a6): EVP_sha256 and EVP_sha512 are now declared in providers/quirin-provider-openssl/contracts/openssl/evp_digest.qv:32,42 with resource_return_none(); EVP_sha1 remains undeclared, and a static-storage result clause plus rule 10v reading remain open.",
-   "source": "docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md, docs/reports/ft-4-followup-triage/README.md"
   },
   {
    "id": "MEMBER-EFFECT-STORES-CALLER-HALF",
@@ -13885,13 +13844,6 @@
    "why": "Registered by K2-NO-TYPED-ACCESS. No contract or table names the bit-count builtins (``call to uncontracted function `__builtin_clz` ``; the elaborator reads a builtin callee as an indirect call, CG22). Their result is undefined at 0. OPEN USER CHOICES: (a) obligation-bearing, call = __builtin_c{l,t}z{,l,ll}(x) ∧ (path ⊢ x ≠ 0) ⇒ custody_neutral(call): admits `log2_floor` (`n == 0 ? -1 : 31 ^ rd_clz(n)`) and not `LZ4_NbCommonBytes` (its `assert(val != 0)` is `((void)0)`); (b) value-only, call = __builtin_c{l,t}z{,l,ll}(x) ⇒ custody_neutral(call): admits both, departing from rule 10s's rule that a node with a C fault case is never custody-neutral; and where the declarations live (not libc). DISCHARGE: the decision, then a table or provider with a Lean model and fixtures, measured. DISCHARGED IN PART by K2-BUILTIN-BIT-COUNTS (user decision 2026-11-28, option (a); gateway rule 94, Lean QCore.BitCountBuiltins, base 287dce8ed): a bit-count call is custody-neutral when every such call of the function reads a stable automatic integer object through widening conversions and a guard on its path proves the operand nonzero on its edge (?: arm, && / || right operand, if branch, block after if (C) return; statement forms on structured flow only); the declarations live in the gateway's builtin table (bit_count_builtins::BUILTINS), not in a provider. Measured on opt-in current: log2_floor Unknown -> Safe (1,209/2/3,586/7 -> 1,210/2/3,585/7). REMAINING: LZ4_NbCommonBytes (lz4.c; assert(val != 0) is ((void)0) under NDEBUG, and its 32-bit arms narrow val with (U32)) and find_lsb_set_non_zero / find_lsb_set_non_zero64 (snappy.c) stay Unknown with their base leaves: the nonzero operand is a caller precondition (their in-unit callers test the value first). Also out of the rule: an object written in the function (a loop clearing the lowest bit), guards beyond the listed forms (x == K with K != 0), and a per-site reading of a body that mixes guarded and unguarded sites (refused as a whole). DISCHARGE: a nonzero-argument precondition carried to callers (a derived or declared x != 0 entry premise checked at every call site, with Lean parity), measured; or a recorded decision that these stay refused. DISCHARGED IN PART by K2-CALLER-NONZERO-PRECONDITION (user decision 2026-11-28, \"Carry it to callers\"; gateway rule 94 amended, Lean QCore.BitCountEntryPremise, base 431700364): a bit-count site refused only for want of a guard whose operand is the function's unwritten formal K (widening conversions only) is admitted under the entry premise bit-count-entry-nonzero:F:K when every invocation of F is a direct call of the unit (internal linkage, no other use of the name); the premise is carried as an ARM obligation into every row reaching F (F's Safe is premise-conditioned, never unconditional), and every call whose actual is not a rule 94 site is refused naming the premise. Measured on opt-in current: find_lsb_set_non_zero and find_lsb_set_non_zero64 Unknown -> Safe conditioned on their premises (1,221/2/3,574/7 -> 1,223/2/3,572/7); system unchanged. REMAINING: LZ4_NbCommonBytes (lz4.c) stays at base: its 32-bit arms narrow val with (U32), which does not keep a nonzero value nonzero; they sit in the else of if (sizeof(val) == 8), dead on LP64, so a constant-false-edge reading would discharge them. find_match_length (snappy.c) stays Unknown: its actual x = LOAD64(s2) ^ LOAD64(s1 + matched) follows a false comparison of the two loads and is tested nowhere (an xor-of-unequal reading over two loads with no intervening write). LZ4_count's loop arm (if (!diff) { ...; continue; }) is not an early exit rule 94 reads (continue/break). Also out of the rule: a premise carried through another formal, a literal nonzero actual (f(8)), an object written in the function, guards beyond the listed forms (x == K, K != 0), a per-site reading of a mixed callee body; a discharging caller still lists the callee's premise (attribution by declaration). DISCHARGE: any of these readings with Lean parity, measured; or a recorded decision that they stay refused. DISCHARGED IN PART by the K2-BUILTIN-BIT-COUNTS remainder card (gateway rule 94 amended, Lean QCore.BitCountBuiltins amended and QCore.BitCountPaths new, base e1b96cd04): constant edges (an integer constant expression evaluated exactly at Clang's target widths decides its edge; a site on the edge never taken is unreachable and admitted), xor after inequality (x = A ^ B nonzero where A != B was proved for stable objects or store-free loads) and continue/break early exits. Measured on opt-in current: LZ4_NbCommonBytes Unknown -> Safe conditioned on bit-count-entry-nonzero:LZ4_NbCommonBytes:0 (1,217/2/3,578/7 -> 1,218/2/3,577/7); LZ4_count and LZ4HC_countPattern discharge it and stay Unknown at ptr += call(...) on a formal. REMAINING: find_match_length (snappy.c) stays Unknown: its xor operands are calls of get_unaligned64 (a memcpy into a local), not stable objects or loads, and its guard is under __builtin_expect, which the guard reader does not strip; reading it needs a pure-reader premise for the callee (or reading the call as a load) and __builtin_expect stripping. Also still out: a premise carried through another formal, a literal nonzero actual (f(8)), an object written in the function, x == K guards (K != 0), a per-site reading of a mixed body. DISCHARGE: any of these readings with Lean parity, measured; or a recorded decision that they stay refused.",
    "source": "docs/reports/archive/wave-48/k2-no-typed-access/README.md, docs/reports/k2-builtin-bit-counts/README.md, docs/reports/k2-caller-nonzero-precondition/README.md, docs/reports/k2-bit-count-remainder/README.md",
    "recorded_by": "K2-NO-TYPED-ACCESS"
-  },
-  {
-   "id": "K6-FILE-SCOPE-RECORD-SCALAR-STORE",
-   "title": "A scalar store into a member of a file-scope or static record object keeps the gate refusal (rule 12j admits automatic storage only)",
-   "why": "K6 re-census of the 2026-11-24 current run: clear_unit_test_data (14 leaves, three of them an array-member element `G.v[0] = 0`) and unit_test_telemetry_decoded_int64 (rdkafka_telemetry_decode.c) are freed alone by stores into `static struct ... unit_test_data`. A read of such a member and a condition on it are decided at the base (rule 11h (3)); the store is refused because rule 12j says not to read a file-scope root. Rule 11h (4) refuses a tracked identity stored into static storage, so a scalar store of `#value` with `#carries_identity(#value) == FALSE` changes no binding. DISCHARGE: a user decision whether rule 12j's storage boundary is lifted for scalar stores under rule 11h (3)-(4), then fixtures (a descriptor value, a pointer member, an element), Lean parity and a measured re-pin.",
-   "source": "docs/reports/archive/wave-48/k6-direct-position-access/README.md",
-   "recorded_by": "K6-DIRECT-POSITION-ACCESS"
   },
   {
    "id": "P0-NULL-SUMMARY-DECLARED-ASSUMPTION",
