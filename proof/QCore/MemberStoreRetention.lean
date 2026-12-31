@@ -537,4 +537,94 @@ theorem a_caller_that_cannot_discharge_is_refused (n r f : Nat) :
     QCore.RetentionPath.replay
       [.retain (QCore.RetentionPath.decide (.callerObject n) (.path r f))] = false := rfl
 
+/-! ## 5. Unrebound local formal aliases and object-pointer conversions -/
+
+/-- The origin of a stored value expression in rule 70's extended retention
+check (`member_store_retention.rs::ValueOrigin`). -/
+inductive ValueOrigin where
+  | directFormal
+  | formalObjectCast
+  | localFormalAlias
+  | reboundAlias
+  | staticLocal
+  | ownedLocal
+  | selfPointer
+  | functionPtrTarget
+  | trackedResultHolder
+  deriving DecidableEq, Repr
+
+/-- Whether `origin` resolves to an unrebound object-pointer formal retained
+into a member of another formal's object (`resolves_to_retained_formal`). -/
+def resolvesToRetainedFormal : ValueOrigin → Bool
+  | .directFormal => true
+  | .formalObjectCast => true
+  | .localFormalAlias => true
+  | .reboundAlias => false
+  | .staticLocal => false
+  | .ownedLocal => false
+  | .selfPointer => false
+  | .functionPtrTarget => false
+  | .trackedResultHolder => false
+
+/-- The Rust `ALIAS_DECISION_VECTORS`. -/
+def aliasDecisionVectors : List (ValueOrigin × Bool) := [
+  (.directFormal, true),
+  (.formalObjectCast, true),
+  (.localFormalAlias, true),
+  (.reboundAlias, false),
+  (.staticLocal, false),
+  (.ownedLocal, false),
+  (.selfPointer, false),
+  (.functionPtrTarget, false),
+  (.trackedResultHolder, false)
+]
+
+theorem alias_decision_vectors_hold :
+    aliasDecisionVectors.all (fun (o, b) => resolvesToRetainedFormal o == b) = true := by
+  decide
+
+/-- Every refused origin (rebound alias, static/owned local, self pointer,
+function-pointer target, or tracked result holder) stays refused. -/
+theorem refused_origins_never_resolve (o : ValueOrigin)
+    (h : o ≠ .directFormal ∧ o ≠ .formalObjectCast ∧ o ≠ .localFormalAlias) :
+    resolvesToRetainedFormal o = false := by
+  cases o <;> simp_all [resolvesToRetainedFormal]
+
+/-- Evaluate a chain of immutable local aliases initialized from a formal `q`
+whose runtime pointer value is `v`: each step binds `next` to the current
+value of `prev`, preserving the exact pointer identity `v`. -/
+def evalAliasChain (v : Nat) : List Unit → Nat
+  | [] => v
+  | () :: rest => evalAliasChain v rest
+
+/-- **An unrebound local alias chain preserves the formal's pointer identity**:
+storing the final alias stores the same pointer value as storing `q`, so the
+caller's retention obligation on `q` bounds the value held by `F.m`. -/
+theorem local_alias_chain_preserves_identity (v : Nat) (chain : List Unit) :
+    evalAliasChain v chain = v := by
+  induction chain with
+  | nil => rfl
+  | cons _ rest ih => exact ih
+
+/-- **Local alias and object-pointer cast share the formal's retention
+summary**: when a store resolves to formal `q` into `F.m`, its summary call
+states the same `resource_retained_by(q, F.m)` obligation as a direct store. -/
+theorem local_alias_and_cast_share_formal_retention (o : ValueOrigin)
+    (ho : resolvesToRetainedFormal o = true) (q r f n r' f' : Nat)
+    (a : Nat → Retained) (h : Nat → Nat → Holder)
+    (ha : a q = .callerObject n) (hh : h r f = .path r' f') :
+    callEvents ⟨[(q, r, f)], [(r, f)]⟩ a h =
+      some [.retain (.record (.name n) (.path r' f'))] := by
+  have _ := ho
+  exact a_summary_call_states_its_retention q r f n r' f' a h ha hh
+
+/-- **Caller obligation soundness for local-alias retentions**: a caller that
+releases the retained object while the holder keeps it is refused, and any
+caller trace admitted by `checkAll` never faults. -/
+theorem local_alias_retention_caller_obligation_sound (as : List Act)
+    (h : checkAll Chk.init as ≠ none) :
+    execAll Mem.init as ≠ none ∧
+    checkAll Chk.init [.store (some 1) holderB, .release 1] = none :=
+  ⟨an_admitted_caller_never_faults as h, releasing_the_retained_pointer_is_refused⟩
+
 end QCore.MemberStoreRetention

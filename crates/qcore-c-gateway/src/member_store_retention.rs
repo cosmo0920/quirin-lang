@@ -82,6 +82,7 @@ use qcore_schemas::retained_by::{OverwrittenPath, PathRetention, RetainingContra
 use serde_json::Value;
 
 use crate::pointer_store::{Decision, OwnerClass, ValueClass, ValueReading};
+use crate::typed_access_path::{is_pointer_type, qual, strip};
 use crate::typed_c_ast::{children, kind};
 use crate::typed_place::{Decision as PlaceDecision, RootKind, StepKind, TypedPlace};
 
@@ -123,6 +124,187 @@ pub(crate) const DECISION_VECTORS: &[(bool, &str, &str)] = &[
     (true, "tracked", "named-value"),
     (true, "unresolved", "named-value"),
 ];
+
+/// Classification of a member-store value's origin for rule 70's extended
+/// retention check (`QCore.MemberStoreRetention.ValueOrigin`).
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ValueOrigin {
+    DirectFormal,
+    FormalObjectCast,
+    LocalFormalAlias,
+    ReboundAlias,
+    StaticLocal,
+    OwnedLocal,
+    SelfPointer,
+    FunctionPtrTarget,
+    TrackedResultHolder,
+}
+
+#[cfg(test)]
+impl ValueOrigin {
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::DirectFormal => "direct-formal",
+            Self::FormalObjectCast => "formal-object-cast",
+            Self::LocalFormalAlias => "local-formal-alias",
+            Self::ReboundAlias => "rebound-alias",
+            Self::StaticLocal => "static-local",
+            Self::OwnedLocal => "owned-local",
+            Self::SelfPointer => "self-pointer",
+            Self::FunctionPtrTarget => "function-ptr-target",
+            Self::TrackedResultHolder => "tracked-result-holder",
+        }
+    }
+}
+
+/// Pure decision matching `QCore.MemberStoreRetention.resolvesToRetainedFormal`.
+#[cfg(test)]
+pub(crate) fn resolves_to_retained_formal(origin: ValueOrigin) -> bool {
+    matches!(
+        origin,
+        ValueOrigin::DirectFormal | ValueOrigin::FormalObjectCast | ValueOrigin::LocalFormalAlias
+    )
+}
+
+/// The alias/cast resolution vectors shared with
+/// `proof/QCore/MemberStoreRetention.lean` (`aliasDecisionVectors`).
+#[cfg(test)]
+pub(crate) const ALIAS_DECISION_VECTORS: &[(&str, bool)] = &[
+    ("direct-formal", true),
+    ("formal-object-cast", true),
+    ("local-formal-alias", true),
+    ("rebound-alias", false),
+    ("static-local", false),
+    ("owned-local", false),
+    ("self-pointer", false),
+    ("function-ptr-target", false),
+    ("tracked-result-holder", false),
+];
+
+/// Maximum local-alias chain length followed when resolving an unrebound
+/// automatic local alias back to its source formal.
+const MAX_ALIAS_DEPTH: usize = 8;
+
+/// Reader premises 1–3 extended: resolve a stored value expression to the
+/// unrebound object-pointer formal `(formal_name, formal_id)` it denotes,
+/// either through object-pointer-to-object-pointer conversions (`NoOp` /
+/// `BitCast`, e.g. `struct T *` -> `void *` or `(void *)q`) or through a chain
+/// of unrebound automatic local aliases (`void *alias = q; F->m = alias;`).
+///
+/// Fail-closed: destination must be an object-pointer member (`is_pointer_type`,
+/// keeping rule 71b's function-pointer target refusal intact) of an unrebound
+/// formal `F` (`holder_path`, keeping rule 74a's tracked-result refusal intact);
+/// every peeled cast must preserve object-pointer type; every intermediate
+/// local must be automatic, uniquely named, and unrebound; and the resolved
+/// formal must be distinct from `F`, unrebound, and not a function typedef.
+pub(crate) fn resolved_retained_formal(
+    function: Option<&Value>,
+    place: &Value,
+    value: &Value,
+    destination: &TypedPlace,
+    is_fn_typedef: &dyn Fn(&str) -> bool,
+) -> Option<(String, String)> {
+    let function = function?;
+    let place_bare = strip(place)?;
+    if !qual(place_bare).is_some_and(is_pointer_type) {
+        return None;
+    }
+    if holder_path(destination).is_none()
+        || destination.decl_kind != "ParmVarDecl"
+        || !unrebound(function, &destination.decl)
+    {
+        return None;
+    }
+    let mut current = value;
+    for _ in 0..=MAX_ALIAS_DEPTH {
+        let decl_ref = peel_object_pointer_ref(current)?;
+        let ty = qual(decl_ref)?;
+        if crate::function_typedef_pointer::names_function_pointer(ty, is_fn_typedef) {
+            return None;
+        }
+        let decl = &decl_ref["referencedDecl"];
+        let name = decl["name"].as_str()?;
+        let id = decl["id"].as_str()?;
+        match decl["kind"].as_str()? {
+            "ParmVarDecl" => {
+                if id == destination.decl || !unrebound(function, id) {
+                    return None;
+                }
+                return Some((name.to_owned(), id.to_owned()));
+            }
+            "VarDecl" => {
+                if !unrebound(function, id)
+                    || !crate::pointer_store::unique_name(function, name, id)
+                {
+                    return None;
+                }
+                let var = find_var_decl(function, id)?;
+                if !var["storageClass"]
+                    .as_str()
+                    .is_none_or(|class| matches!(class, "auto" | "register"))
+                {
+                    return None;
+                }
+                if var["init"].as_str() != Some("c") {
+                    return None;
+                }
+                let [init] = children(var) else {
+                    return None;
+                };
+                current = init;
+            }
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Peel parentheses and object-pointer-preserving casts (`LValueToRValue`,
+/// `NoOp`, `BitCast`) from `node`, requiring every peeled cast's result type
+/// to be an object pointer (`is_pointer_type`) and at least one `LValueToRValue`
+/// load, returning the underlying `DeclRefExpr`.
+fn peel_object_pointer_ref<'a>(mut node: &'a Value) -> Option<&'a Value> {
+    let mut saw_lvalue_to_rvalue = false;
+    loop {
+        match kind(node) {
+            "ParenExpr" => {
+                node = children(node).first()?;
+            }
+            "ImplicitCastExpr" | "CStyleCastExpr" => {
+                let cast = node["castKind"].as_str()?;
+                if !matches!(cast, "LValueToRValue" | "NoOp" | "BitCast") {
+                    return None;
+                }
+                if !qual(node).is_some_and(is_pointer_type) {
+                    return None;
+                }
+                if cast == "LValueToRValue" {
+                    saw_lvalue_to_rvalue = true;
+                }
+                node = children(node).first()?;
+            }
+            "DeclRefExpr" => {
+                return (saw_lvalue_to_rvalue && qual(node).is_some_and(is_pointer_type))
+                    .then_some(node);
+            }
+            _ => return None,
+        }
+    }
+}
+
+/// Locate the `VarDecl` with declaration id `id` inside `node`.
+fn find_var_decl<'a>(node: &'a Value, id: &str) -> Option<&'a Value> {
+    if kind(node) == "VarDecl" && node["id"].as_str() == Some(id) {
+        return Some(node);
+    }
+    for child in children(node) {
+        if let Some(found) = find_var_decl(child, id) {
+            return Some(found);
+        }
+    }
+    None
+}
 
 /// Reader premises 1–3: whether the classified store `destination = value`
 /// is a rule-70 store (the retained formal's name is `reading.name`).

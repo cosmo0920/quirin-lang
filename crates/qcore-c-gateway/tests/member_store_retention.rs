@@ -306,3 +306,106 @@ void subject(void) { struct S local; local.p = q_alloc(); init_s(&local); q_free
         assert!(!run.safe(), "{non_const_callee}: {run:?}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// Card CG10-MEMBER-STORE-RETAINED-BY: unrebound local formal aliases and
+// object-pointer-to-object-pointer conversions
+// ---------------------------------------------------------------------------
+
+const KEEP_ALIAS: &str = "\
+struct Tag { int id; };\n\
+void keep_alias(struct S *s, void *q) { void *alias = q; s->p = alias; }\n\
+void keep_chain(struct S *s, struct Tag *q) { struct Tag *a = q; void *b = a; s->p = b; }\n\
+void keep_cast(struct S *s, struct Tag *q) { s->p = q; }\n";
+
+#[test]
+fn local_alias_and_object_pointer_cast_of_formal_are_read_as_retention() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // Unrebound local alias of a formal stored into a formal's member.
+        "void subject(struct S *s, void *q) { void *alias = q; s->p = alias; }",
+        "void subject(struct S *s, void *q) { void *alias = q; s->in.p = alias; }",
+        // Two-hop unrebound local alias chain.
+        "void subject(struct S *s, void *q) { void *a = q; void *b = a; s->p = b; }",
+        // Object-pointer-to-object-pointer implicit/explicit BitCast (`struct T *` -> `void *`).
+        "struct T { int x; }; void subject(struct S *s, struct T *q) { s->p = q; }",
+        "struct T { int x; }; void subject(struct S *s, struct T *q) { s->p = (void *)q; }",
+        "struct T { int x; }; void subject(struct S *s, struct T *q) { struct T *a = q; s->p = a; }",
+    ] {
+        let run = run(body);
+        assert!(run.safe(), "{body}: {run:?}");
+    }
+}
+
+#[test]
+fn local_alias_retention_summary_enforces_caller_obligations() {
+    if !clang_available() {
+        return;
+    }
+    // Static / null actuals at the caller's own formal path discharge (`Safe`).
+    for caller in [
+        "void subject(struct S *s) { keep_alias(s, \"tag\"); }",
+        "void subject(struct S *s) { keep_alias(s, 0); }",
+        "void subject(struct S *s) { keep_chain(s, 0); }",
+        "void subject(struct S *s) { keep_cast(s, 0); }",
+    ] {
+        let source = format!("{KEEP_ALIAS}{caller}");
+        let run = run_function(&source, "subject");
+        assert!(run.safe(), "{caller}: {run:?}");
+    }
+    // Caller's own formal retained via local-alias setter outlives the frame.
+    let undecided =
+        format!("{KEEP_ALIAS}void subject(struct S *s, void *q) {{ keep_alias(s, q); }}");
+    let run = run_function(&undecided, "subject");
+    assert!(!run.safe() && run.has("retention-undecided"), "{run:?}");
+
+    // Caller releases a tracked object while the holder keeps it.
+    let released = format!(
+        "{KEEP_ALIAS}void subject(struct S *s) {{ void *q = q_alloc(); if (q == 0) return; keep_alias(s, q); q_free(q); }}"
+    );
+    let run = run_function(&released, "subject");
+    assert!(
+        !run.safe() && run.has("retention-released-while-held"),
+        "{run:?}"
+    );
+
+    // Caller's tracked allocation as holder stays refused (`retention-undecided`).
+    let tracked_holder = format!(
+        "{KEEP_ALIAS}void subject(void) {{ struct S *s = q_alloc(); if (s == 0) return; keep_alias(s, \"x\"); q_free(s); }}"
+    );
+    let run = run_function(&tracked_holder, "subject");
+    assert!(!run.safe() && run.has("retention-undecided"), "{run:?}");
+}
+
+#[test]
+fn local_alias_retention_negative_controls_stay_fail_closed() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // Rebound local alias or address-taken local alias.
+        "void subject(struct S *s, void *q) { void *a = q; a = 0; s->p = a; }",
+        "void subject(struct S *s, void *q) { void *a = q; void **pa = &a; s->p = a; q_observe(pa); }",
+        // Rebound source formal.
+        "void subject(struct S *s, void *q) { void *a = q; q = 0; s->p = a; }",
+        // Static local variable (not automatic).
+        "void subject(struct S *s) { static void *a = 0; s->p = a; }",
+        // Local alias of the holder root itself (`s`) is not a distinct formal.
+        "void subject(struct S *s) { struct S *a = s; s->p = a; }",
+        // Body releases the aliased formal (takes custody).
+        "void subject(struct S *s, void *q) { void *a = q; s->p = a; q_free(a); }",
+        // Owned local stored without hand-off (used after store).
+        "void subject(struct S *s) { void *a = q_alloc(); s->p = a; q_free(a); }",
+        // Integer-to-pointer cast into local alias.
+        "void subject(struct S *s, __SIZE_TYPE__ n) { void *a = (void *)n; s->p = a; }",
+        // Rule 74a: formal stored into tracked result (`pmi->member = member; return pmi;`).
+        "struct Pmi { void *member; }; struct Pmi *subject(void *member) { struct Pmi *pmi = q_alloc(); if (pmi == 0) return 0; pmi->member = member; return pmi; }",
+        // Rule 71b: object pointer stored into function-pointer member (`cio_set_log_callback`).
+        "struct Cio { struct { int (*log_cb)(struct Cio *, int); } options; }; void subject(struct Cio *ctx, void (*log_cb)) { ctx->options.log_cb = log_cb; }",
+    ] {
+        let run = run(body);
+        assert!(!run.safe(), "{body}: {run:?}");
+    }
+}

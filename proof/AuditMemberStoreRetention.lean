@@ -42,3 +42,8 @@ holders keep pointers. -/
 #print axioms QCore.MemberStoreRetention.the_refused_trace_faults_when_the_holder_reads
 #print axioms QCore.MemberStoreRetention.a_reset_before_the_release_discharges_it
 #print axioms QCore.MemberStoreRetention.a_caller_that_cannot_discharge_is_refused
+#print axioms QCore.MemberStoreRetention.alias_decision_vectors_hold
+#print axioms QCore.MemberStoreRetention.refused_origins_never_resolve
+#print axioms QCore.MemberStoreRetention.local_alias_chain_preserves_identity
+#print axioms QCore.MemberStoreRetention.local_alias_and_cast_share_formal_retention
+#print axioms QCore.MemberStoreRetention.local_alias_retention_caller_obligation_sound
