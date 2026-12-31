@@ -569,6 +569,9 @@ mod function_pointer_member_test;
 mod typedef_alias_actual;
 // Card FQ-21 (K1-TYPEDEF-ROOT-BOUND-MEMBER-ADDRESS, rule 61b).
 mod typedef_alias_member_address;
+// Card K7-UNION-MEMBER-ADDRESS-ACTUAL: union member interior address `&P->m`
+// at a Borrowed formal under rule 10w's punning check.
+mod union_member_address_actual;
 // Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 3 (rule 68).
 mod pointer_typedef_member;
 // Card FQ-22 (K4-TYPEDEF-POINTER-FORMAL-ARITHMETIC, rule 68a).

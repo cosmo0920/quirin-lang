@@ -133,6 +133,18 @@ impl crate::typed_access_path::Reader<'_> {
         }
         let mut place = children(node).first()?;
         if handed_to_a_callee {
+            // Card K7-UNION-MEMBER-ADDRESS-ACTUAL: union member address actuals
+            // are decided by `union_member_address_actual`, which enforces rule
+            // 10w's punning check and sibling custody-free check.
+            if kind(place) == "MemberExpr"
+                && place["referencedMemberDecl"]
+                    .as_str()
+                    .and_then(|id| self.fields().get(id))
+                    .and_then(Option::as_ref)
+                    .is_some_and(|field| field.union_owner)
+            {
+                return None;
+            }
             // O04-B09B10's shape: `& BASE -> FIELD` (or `.`) exactly, a member
             // and never a parenthesized place, since the callee may write
             // through it. Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 2

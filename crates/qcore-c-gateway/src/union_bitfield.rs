@@ -275,6 +275,11 @@ pub(crate) struct RecordFacts {
     pub(crate) union_owner: BTreeMap<String, String>,
     /// Union `RecordDecl` ids none of whose members can hold a pointer.
     pub(crate) custody_free: BTreeSet<String>,
+    /// Card K7-UNION-MEMBER-ADDRESS-ACTUAL: union `RecordDecl` id → the set of
+    /// member `FieldDecl` ids in that union that are not custody-free (a
+    /// missing `FieldDecl` id records `""` so [`Self::siblings_custody_free`]
+    /// fails closed).
+    pub(crate) union_custody_bearing_members: BTreeMap<String, BTreeSet<String>>,
     /// A bit-field's `FieldDecl` id → its storage unit; `None` when the width
     /// is unread or the owner is a union.
     pub(crate) units: BTreeMap<String, Option<BitfieldUnit>>,
@@ -365,8 +370,12 @@ impl RecordFacts {
                     );
                 }
             }
-            if custody_free(record) {
+            let bearing = custody_bearing_members(record);
+            if bearing.is_empty() {
                 self.custody_free.insert(id.to_owned());
+            } else {
+                self.union_custody_bearing_members
+                    .insert(id.to_owned(), bearing);
             }
         }
         let mut run: Vec<String> = Vec::new();
@@ -430,6 +439,14 @@ impl RecordFacts {
             },
         }
     }
+
+    /// Card K7-UNION-MEMBER-ADDRESS-ACTUAL: whether every sibling member of
+    /// `record` (every member other than `member`) is custody-free.
+    pub(crate) fn siblings_custody_free(&self, record: &str, member: &str) -> bool {
+        self.union_custody_bearing_members
+            .get(record)
+            .is_none_or(|bearing| bearing.iter().all(|id| !id.is_empty() && id == member))
+    }
 }
 
 /// The width Clang gives a bit-field (its `ConstantExpr` value).
@@ -447,36 +464,47 @@ fn bitfield_width(field: &Value) -> Option<u64> {
 /// builtin scalar, an enumeration or an array of them, or a record defined
 /// inline right before it whose members are all such.
 fn custody_free(record: &Value) -> bool {
+    custody_bearing_members(record).is_empty()
+}
+
+/// The `FieldDecl` ids of members of `record` that are not custody-free
+/// (records `""` if a non-custody-free `FieldDecl` has no id, so callers fail
+/// closed).
+fn custody_bearing_members(record: &Value) -> BTreeSet<String> {
+    let mut bearing = BTreeSet::new();
     let mut previous: Option<&Value> = None;
     for child in children(record) {
         match kind(child) {
             "RecordDecl" => previous = Some(child),
             "FieldDecl" => {
-                let Some(ty) = qual(child) else {
-                    return false;
-                };
-                let inline = previous.take().filter(|nested| {
-                    nested["completeDefinition"].as_bool() == Some(true)
-                        && (ty.contains("(anonymous")
-                            || ty.contains("(unnamed")
-                            || nested["name"].as_str().is_some_and(|name| {
-                                !name.is_empty()
-                                    && (ty == format!("struct {name}")
-                                        || ty == format!("union {name}"))
-                            }))
-                });
-                if let Some(nested) = inline {
-                    if !custody_free(nested) {
-                        return false;
+                let is_free = match qual(child) {
+                    None => false,
+                    Some(ty) => {
+                        let inline = previous.take().filter(|nested| {
+                            nested["completeDefinition"].as_bool() == Some(true)
+                                && (ty.contains("(anonymous")
+                                    || ty.contains("(unnamed")
+                                    || nested["name"].as_str().is_some_and(|name| {
+                                        !name.is_empty()
+                                            && (ty == format!("struct {name}")
+                                                || ty == format!("union {name}"))
+                                    }))
+                        });
+                        if let Some(nested) = inline {
+                            custody_free(nested)
+                        } else {
+                            scalar_type(ty)
+                        }
                     }
-                } else if !scalar_type(ty) {
-                    return false;
+                };
+                if !is_free {
+                    bearing.insert(child["id"].as_str().unwrap_or("").to_owned());
                 }
             }
             _ => previous = None,
         }
     }
-    true
+    bearing
 }
 
 /// A builtin arithmetic type, an `enum TAG`, or an array of either.

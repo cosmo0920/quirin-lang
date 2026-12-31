@@ -1804,6 +1804,36 @@ impl Parser<'_> {
         })
     }
 
+    /// Card **K7-UNION-MEMBER-ADDRESS-ACTUAL**: `&P->member` on a pointer to a
+    /// complete `union` at a `Borrowed` formal, under rule 10w's union punning
+    /// and sibling custody-free checks.
+    fn union_member_address_argument(
+        &self,
+        callee: &str,
+        index: usize,
+        arity: usize,
+        argument: &[&str],
+        line: usize,
+        position: Position,
+    ) -> Option<ArgumentRead> {
+        if position != Position::Borrowed {
+            return None;
+        }
+        let positions = self.typed_positions_index()?;
+        let actual = positions.argument_node(callee, index, arity, argument, line)?;
+        let base = crate::union_member_address_actual::extract_union_member_address_base(
+            positions,
+            actual,
+            position == Position::Borrowed,
+        )?;
+        let mut read = ArgumentRead {
+            pointer_valued: true,
+            ..ArgumentRead::default()
+        };
+        read.add_base(&base, true);
+        Some(read)
+    }
+
     /// The candidate actuals of one refused statement. Also returns, for the
     /// census, every actual of the first call with its position and recogniser
     /// answer. `None` when the statement carries no call.
@@ -1931,6 +1961,19 @@ impl Parser<'_> {
                         // the address of a static-duration object.
                         .or_else(|| {
                             self.static_address_argument(callee, index, argument, lines[start])
+                        })
+                        // Card K7-UNION-MEMBER-ADDRESS-ACTUAL: `&P->member` on
+                        // a union pointer at a `Borrowed` formal, under rule
+                        // 10w's punning and sibling custody-free checks.
+                        .or_else(|| {
+                            self.union_member_address_argument(
+                                callee,
+                                index,
+                                arity,
+                                argument,
+                                lines[start],
+                                position,
+                            )
                         })
                         // Card MK-EVENT-CELL-ARRAY-SLOTS (rule 38a): a
                         // constant-index integer element, asked last and
@@ -2173,7 +2216,7 @@ impl Parser<'_> {
                 Err(_) => {
                     // Rule 12q: a consultation that records nothing keeps no
                     // parity decisions.
-                    let typed = self.typed_positions_index().and_then(|positions| {
+                    if let Some(typed) = self.typed_positions_index().and_then(|positions| {
                         positions.argument(
                             callee,
                             index,
@@ -2183,13 +2226,23 @@ impl Parser<'_> {
                             |name| self.position_never_bound(name),
                             None,
                         )
-                    })?;
-                    ArgumentRead {
-                        bases: typed.plan.scalar.bases,
-                        record_bases: typed.plan.scalar.record_bases,
-                        pointer_valued: typed.pointer_valued,
-                        chains: typed.plan.chains,
-                        uncast_operand_tokens: typed.uncast_operand_tokens,
+                    }) {
+                        ArgumentRead {
+                            bases: typed.plan.scalar.bases,
+                            record_bases: typed.plan.scalar.record_bases,
+                            pointer_valued: typed.pointer_valued,
+                            chains: typed.plan.chains,
+                            uncast_operand_tokens: typed.uncast_operand_tokens,
+                        }
+                    } else {
+                        self.union_member_address_argument(
+                            callee,
+                            index,
+                            arity,
+                            argument,
+                            lines[start],
+                            Position::Borrowed,
+                        )?
                     }
                 }
             };
