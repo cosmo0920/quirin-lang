@@ -267,7 +267,9 @@ differs; `QI017` crate neither `quirin-provider-*` nor (card
 `CONTRACT-INHERIT-QCORE-PROVIDER-NAMING`) `qcore-provider-*`, namespace not
 derived, or shared (one remainder under both prefixes included); `QI018` unqualified parent only an included module declares;
 `QI019` namespace names no directly included crate; `QI020` child named like
-its qualified parent.
+its qualified parent; `QI021` child parameter carries the name of a parent
+parameter at a different position (card
+`CONTRACT-INHERIT-PERMUTED-PARAMETER-NAMES`).
 
 <a id="contract-linkage-namespace-ql"></a>
 

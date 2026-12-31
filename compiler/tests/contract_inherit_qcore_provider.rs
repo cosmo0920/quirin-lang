@@ -807,26 +807,73 @@ fn a_child_that_reorders_the_parameters_is_refused() {
     }
 }
 
-/// Binding is by position, so two same-typed parameters whose **names** are
-/// swapped relative to the parent's are not a reordering the loader can see:
-/// the child's first parameter is the base, whatever it is called. The loaded
-/// record keeps base index 0. This is the positional rule C15 states, recorded
-/// here so that nobody reads a parameter name as re-binding the base
-/// (`CONTRACT-INHERIT-PERMUTED-PARAMETER-NAMES`).
+/// Card CONTRACT-INHERIT-PERMUTED-PARAMETER-NAMES: a child whose same-typed
+/// parameters carry the parent's names at different positions is refused
+/// (`QI021`) rather than silently bound by position.
 #[test]
-fn swapped_parameter_names_do_not_move_the_base() {
+fn swapped_parameter_names_are_refused() {
     let module = "module contract;\n\
 #include \"quirin-provider-libc:libc/string.qv\";\n\
 extern fn app_search(needle: ptr<const, u8>, haystack: ptr<const, u8>) -> ptr<mut, u8> contract inherit libc::strstr;\n";
-    let loaded = load_alias(module).unwrap();
-    let child = loaded.contract("app_search").unwrap();
-    assert_eq!(Some(child), loaded.contract("strstr"));
-    assert!(matches!(
-        child.result,
-        ResourceReturnMode::Derived { parameter: 0, .. }
-    ));
-    let text = &loaded.source_assumptions()[&format!("{APP}:{ALIAS_MODULE}")];
-    assert!(text.contains("resource_return_interior(needle, nullable)"));
+    let error = refused(module, "QI021");
+    assert!(error.contains("needle"), "{error}");
+}
+
+/// Card CONTRACT-INHERIT-PERMUTED-PARAMETER-NAMES: a cyclic 3-parameter
+/// permutation of same-typed parameter names is refused (`QI021`), while fresh
+/// renamed parameter names (`s` -> `str`, `n` -> `len`) and identical names at
+/// the same positions remain admitted.
+#[test]
+fn cyclic_permuted_parameter_names_refused_and_fresh_or_same_position_admitted() {
+    // Cyclic 3-parameter permutation on same-typed own parent.
+    let cyclic = "module contract;\n\
+extern fn base_tri(a: ptr<const, u8>, b: ptr<const, u8>, c: ptr<const, u8>) -> ptr<mut, u8> contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(a);\n\
+    ensures normal resource_borrowed(b);\n\
+    ensures normal resource_borrowed(c);\n\
+    ensures normal resource_return_interior(a, nullable);\n\
+};\n\
+extern fn child_tri(b: ptr<const, u8>, c: ptr<const, u8>, a: ptr<const, u8>) -> ptr<mut, u8> contract inherit base_tri;\n";
+    let error = refused(cyclic, "QI021");
+    assert!(error.contains("`b`"), "{error}");
+
+    // Fresh renamed parameter names (`s` -> `str`, `n` -> `len`) remain admitted.
+    let fresh = "module contract;\n\
+#include \"quirin-provider-libc:libc/string.qv\";\n\
+extern fn app_strndup(str: ptr<const, u8>, len: usize) -> ptr<mut, u8> contract inherit libc::strndup;\n";
+    let loaded = load_alias(fresh).expect("fresh parameter names must remain admitted");
+    assert_eq!(loaded.contract("app_strndup"), loaded.contract("strndup"));
+
+    // Same parameter names at the same positions remain admitted.
+    let same_pos = "module contract;\n\
+#include \"quirin-provider-libc:libc/string.qv\";\n\
+extern fn app_search(haystack: ptr<const, u8>, needle: ptr<const, u8>) -> ptr<mut, u8> contract inherit libc::strstr;\n";
+    let loaded =
+        load_alias(same_pos).expect("same parameter names at same positions must remain admitted");
+    assert_eq!(loaded.contract("app_search"), loaded.contract("strstr"));
+}
+
+/// Card CONTRACT-INHERIT-PERMUTED-PARAMETER-NAMES: every existing inheriting
+/// declaration across all crates on the real load path elaborates cleanly under
+/// the non-permutation guard.
+#[test]
+fn all_existing_inheriting_declarations_on_the_tree_elaborate_cleanly() {
+    let manifest = real_load_path();
+    let mut inherited_count = 0usize;
+    for krate in manifest.load_path.crates() {
+        for module in krate.modules.keys() {
+            let elaborated = elaborate_contract_module(&manifest.load_path, &krate.name, module)
+                .unwrap_or_else(|e| panic!("{}:{module}: {e}", krate.name));
+            if let Some(evidence) = elaborated.evidence {
+                inherited_count += evidence.inherited.len();
+            }
+        }
+    }
+    assert!(
+        inherited_count >= 11,
+        "expected existing inheriting declarations on the load path, found {inherited_count}"
+    );
 }
 
 /// The predicates' second argument is a word (`nonnull`, `nullable`) that is

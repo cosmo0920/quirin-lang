@@ -1078,6 +1078,134 @@ fn qi020_a_child_named_like_its_qualified_parent_is_refused() {
 }
 
 #[test]
+fn qi021_permuted_parameter_names_are_refused() {
+    let search_parent = "module contract;\n\
+        extern fn strstr(haystack: ptr<const, u8>, needle: ptr<const, u8>) -> ptr<mut, u8> contract {\n\
+            requires resource_contract_v1;\n\
+            ensures normal resource_borrowed(haystack);\n\
+            ensures normal resource_borrowed(needle);\n\
+            ensures normal resource_return_interior(haystack, nullable);\n};\n\
+        extern fn strndup(s: ptr<const, u8>, n: usize) -> ptr<mut, u8> contract {\n\
+            requires resource_contract_v1;\n\
+            ensures normal resource_borrowed(s);\n\
+            ensures normal resource_borrowed(n);\n\
+            ensures normal resource_return_owned(nullable);\n};\n";
+    let search_mod = "quirin-provider-libc:libc/search.qv";
+
+    // Swapped same-typed parameters on a 2-parameter parent (`strstr(haystack, needle)`).
+    let error = assert_code(
+        with_child(
+            &child(
+                &[search_mod],
+                "extern fn app_search(needle: ptr<const, u8>, haystack: ptr<const, u8>) -> ptr<mut, u8> contract inherit libc::strstr;\n",
+            ),
+            &[("libc/search.qv", search_parent)],
+        ),
+        "QI021",
+    );
+    assert!(error.contains("needle"), "{error}");
+
+    // Partial move: only one child parameter reuses a parent parameter's name at another index.
+    let error = assert_code(
+        with_child(
+            &child(
+                &[search_mod],
+                "extern fn app_search_partial(needle: ptr<const, u8>, fresh: ptr<const, u8>) -> ptr<mut, u8> contract inherit libc::strstr;\n",
+            ),
+            &[("libc/search.qv", search_parent)],
+        ),
+        "QI021",
+    );
+    assert!(error.contains("needle"), "{error}");
+
+    // Cyclic 3-parameter permutation of same-typed parameters.
+    let tri_parent = "module contract;\n\
+        extern fn tri(a: ptr<const, u8>, b: ptr<const, u8>, c: ptr<const, u8>) -> ptr<mut, u8> contract {\n\
+            requires resource_contract_v1;\n\
+            ensures normal resource_borrowed(a);\n\
+            ensures normal resource_borrowed(b);\n\
+            ensures normal resource_borrowed(c);\n\
+            ensures normal resource_return_interior(a, nullable);\n};\n";
+    let error = assert_code(
+        with_child(
+            &child(
+                &["quirin-provider-libc:libc/tri.qv"],
+                "extern fn app_tri(b: ptr<const, u8>, c: ptr<const, u8>, a: ptr<const, u8>) -> ptr<mut, u8> contract inherit libc::tri;\n",
+            ),
+            &[("libc/tri.qv", tri_parent)],
+        ),
+        "QI021",
+    );
+    assert!(error.contains("`b`"), "{error}");
+
+    // Fresh renamed parameters (`s` -> `str`, `n` -> `len`) remain admitted.
+    let loaded = with_child(
+        &child(
+            &[search_mod],
+            "extern fn app_strndup(str: ptr<const, u8>, len: usize) -> ptr<mut, u8> contract inherit libc::strndup;\n",
+        ),
+        &[("libc/search.qv", search_parent)],
+    )
+    .expect("fresh renamed parameter names must remain admitted");
+    let app_strndup = loaded.contract("app_strndup").expect("app_strndup loaded");
+    assert_eq!(
+        app_strndup.result,
+        qcore_schemas::contract::ResourceReturnMode::Owned { nullable: true }
+    );
+
+    // Same parameter names at the same positions remain admitted.
+    let loaded = with_child(
+        &child(
+            &[search_mod],
+            "extern fn app_strstr(haystack: ptr<const, u8>, needle: ptr<const, u8>) -> ptr<mut, u8> contract inherit libc::strstr;\n",
+        ),
+        &[("libc/search.qv", search_parent)],
+    )
+    .expect("same parameter names at the same positions must remain admitted");
+    let app_strstr = loaded.contract("app_strstr").expect("app_strstr loaded");
+    assert_eq!(
+        app_strstr.result,
+        qcore_schemas::contract::ResourceReturnMode::Derived {
+            parameter: 0,
+            extent: qcore_schemas::contract::DerivedExtent::Interior,
+            nullable: true,
+            const_dropped: true,
+        }
+    );
+}
+
+#[test]
+fn qi021_all_existing_inheriting_declarations_on_real_load_path_elaborate_cleanly() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let manifest = qcore_contract::load_path_manifest::load_contract_load_path_manifest(
+        &repo.join("providers/contract-load-path.json"),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    let mut inherited_count = 0usize;
+    for krate in manifest.load_path.crates() {
+        for module in krate.modules.keys() {
+            let elaborated = qcore_contract::contract_inclusion::elaborate_contract_module(
+                &manifest.load_path,
+                &krate.name,
+                module,
+            )
+            .unwrap_or_else(|e| panic!("{}:{module}: {e}", krate.name));
+            if let Some(evidence) = elaborated.evidence {
+                inherited_count += evidence.inherited.len();
+            }
+        }
+    }
+    assert!(
+        inherited_count >= 11,
+        "expected existing inheriting declarations on the load path, found {inherited_count}"
+    );
+}
+
+#[test]
 fn a_refused_module_leaves_no_partial_environment() {
     // One good and one refused selection: nothing is returned.
     let mut crates = fixture_crates();

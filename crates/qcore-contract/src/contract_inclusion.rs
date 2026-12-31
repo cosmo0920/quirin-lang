@@ -158,6 +158,9 @@ pub enum InclusionCode {
     Qi019,
     /// An inheriting declaration named like its qualified parent.
     Qi020,
+    /// Card CONTRACT-INHERIT-PERMUTED-PARAMETER-NAMES: a child parameter whose
+    /// name matches a parent parameter at a different position.
+    Qi021,
     /// Card CONNECT-ADOPT-DECLARED-DEPENDENCIES: a `linkage_contract_v1`
     /// refusal the elaborator meets (a module-level link import), in its own
     /// loader-owned `QL` namespace.
@@ -191,6 +194,7 @@ impl InclusionCode {
             Self::Qi018 => "QI018",
             Self::Qi019 => "QI019",
             Self::Qi020 => "QI020",
+            Self::Qi021 => "QI021",
             Self::Linkage(code) => code.as_str(),
             Self::Trait(code) => code.as_str(),
         }
@@ -900,6 +904,32 @@ fn signatures_agree(child: &SourceDeclaration, parent: &SourceDeclaration) -> Re
                 .as_ref()
                 .map_or("", |r| r.source.as_str())
         ));
+    }
+    Ok(())
+}
+
+/// Card CONTRACT-INHERIT-PERMUTED-PARAMETER-NAMES: refuse a child parameter
+/// whose name matches a parent parameter at a different position (`i != j`).
+/// Keeping a parent parameter's name at the same position (`i == j`) and
+/// renaming to a fresh name (not occurring in `parent_parameters`) remain
+/// admitted.
+fn check_no_permuted_parameter_names(
+    child_name: &str,
+    parent_name: &str,
+    parent_parameters: &[String],
+    child_parameters: &[String],
+) -> Result<(), String> {
+    for (child_index, child_param) in child_parameters.iter().enumerate() {
+        for (parent_index, parent_param) in parent_parameters.iter().enumerate() {
+            if child_param == parent_param && child_index != parent_index {
+                return Err(format!(
+                    "parameter {} (`{child_param}`) of `{child_name}` carries the name of \
+                     parameter {} of its parent `{parent_name}`",
+                    child_index + 1,
+                    parent_index + 1
+                ));
+            }
+        }
     }
     Ok(())
 }
@@ -1935,11 +1965,20 @@ impl Resolution<'_> {
             };
         signatures_agree(child, parent_declaration)
             .map_err(|message| self.error(InclusionCode::Qi010, message))?;
+        let parent_params = parameter_names(parent_declaration);
+        let child_params = parameter_names(child);
+        check_no_permuted_parameter_names(
+            &child.name,
+            &parent_declaration.name,
+            &parent_params,
+            &child_params,
+        )
+        .map_err(|message| self.error(InclusionCode::Qi021, message))?;
         // Card W45-CONTRACT-REVISION-MODE: a revision mode is not inherited;
         // card OPENSSL-PROVIDER-PLUGIN: nor is a library version range.
         let mut clauses = rename_clauses(
-            &parameter_names(parent_declaration),
-            &parameter_names(child),
+            &parent_params,
+            &child_params,
             // Card CONNECT-ADOPT-DECLARED-DEPENDENCIES (G7): nor are a
             // parent's links and marker; the directive is the child's link.
             &crate::contract_dependency::strip_linkage(
