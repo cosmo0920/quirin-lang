@@ -2577,6 +2577,17 @@ pub fn check_source_assumptions(contracts: &ResourceContracts) -> Result<(), Str
             ));
         }
     }
+    for name in contracts.evaluated_pins() {
+        let explicitly_pinned = contracts
+            .declared_revisions()
+            .get(name)
+            .is_some_and(|d| d.mode == qcore_schemas::contract_revision::RevisionMode::Pinned);
+        if !explicitly_pinned || contracts.pin_mismatch().contains_key(name) {
+            return Err(format!(
+                "`{name}` is marked pin-evaluated without an active pinned revision declaration"
+            ));
+        }
+    }
     if !contracts.inferred_lifetimes().is_empty() {
         return Err("inferred lifetime effects require independent same-unit derivation, not contract input assumptions".into());
     }

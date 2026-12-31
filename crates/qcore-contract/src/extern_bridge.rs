@@ -151,6 +151,20 @@ pub fn pending_review_refusal(name: &str, contracts: &ResourceContracts) -> Opti
     ))
 }
 
+/// Card W45-REVISION-PIN-ROUTES: the refusal for a callee whose declared
+/// contract carries a `pinned` revision mode whose pin has not been evaluated
+/// against an audited source on this route.
+#[must_use]
+pub fn unevaluated_pin_refusal(name: &str, contracts: &ResourceContracts) -> Option<String> {
+    if !contracts.is_unevaluated_pin(name) {
+        return None;
+    }
+    Some(format!(
+        "`{name}`'s declared contract carries a pinned revision mode whose pin has not been \
+         evaluated against an audited source on this route (unevaluated-pin), so it admits no call"
+    ))
+}
+
 /// Join one loaded contract with its declared signature into the model's typed
 /// view. Every failure names the exact spelling that is not in the C04 ABI
 /// projection; nothing is approximated.

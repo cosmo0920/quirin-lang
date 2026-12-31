@@ -5822,6 +5822,18 @@ fn admit_extern_callees(
             ));
             continue;
         }
+        if let Some(message) =
+            qcore_contract::extern_bridge::unevaluated_pin_refusal(name, contracts)
+        {
+            diagnostics.push(map_raw_diagnostic(
+                "Q023",
+                SemanticPass::ExternCall,
+                *span,
+                message,
+                ranges,
+            ));
+            continue;
+        }
         let (Some(contract), Some(signature)) = (contracts.contract(name), signatures.get(name))
         else {
             // Card W45-CONTRACT-DEFERRED-REVIEW: a declaration awaiting human
@@ -8497,6 +8509,18 @@ fn compile_ffi_source(
                             | FfiType::MutRecordPointer(_)
                     )
                 });
+            if let Some(message) =
+                qcore_contract::extern_bridge::unevaluated_pin_refusal(name, &contracts)
+            {
+                errors.push(map_raw_diagnostic(
+                    "Q023",
+                    SemanticPass::ExternCall,
+                    span,
+                    message,
+                    ranges,
+                ));
+                continue;
+            }
             if let Some(contract) = marked.get(name) {
                 let expected = |ty: &FfiType| -> Option<CAbiType> {
                     Some(match ty {

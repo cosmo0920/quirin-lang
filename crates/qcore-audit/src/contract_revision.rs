@@ -1580,6 +1580,10 @@ pub fn apply_pins_probing_with_mode(
                     detail.clone(),
                 )?;
             }
+        } else if base {
+            contracts.mark_pin_evaluated(&key.function);
+        } else {
+            contracts.mark_platform_pin_evaluated(&key);
         }
         evaluation.outcomes.push(PinOutcome {
             key,

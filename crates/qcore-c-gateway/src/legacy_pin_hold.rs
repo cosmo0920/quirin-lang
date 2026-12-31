@@ -99,10 +99,26 @@ pub fn dependency_hold_description(callee: &str) -> String {
     )
 }
 
+/// Card W45-REVISION-PIN-ROUTES: the refusal a call site carries when its
+/// callee's contract carries a pinned revision mode whose pin was never
+/// evaluated against an audited source on this route (`unevaluated-pin`).
+/// It is **not** a [`held_call`]: no human re-pin resolves an unevaluated
+/// route, so the call is `Unknown` (fail-closed), never `Pending` or `Safe`.
+#[must_use]
+pub fn unevaluated_pin_hold_description(callee: &str) -> String {
+    format!(
+        "call to `{callee}` whose pinned contract has not been evaluated against an audited \
+         source on this route (unevaluated-pin)"
+    )
+}
+
 /// The description a held call site of `callee` carries, by the reason its
 /// declaration is withheld for.
 #[must_use]
 pub fn hold_description_for(callee: &str, contracts: &ResourceContracts) -> String {
+    if contracts.is_unevaluated_pin(callee) {
+        return unevaluated_pin_hold_description(callee);
+    }
     match contracts.pin_mismatch().get(callee) {
         Some(withheld)
             if withheld.reason.is_dependency() && !withheld.reason.is_human_resolvable() =>
@@ -127,15 +143,17 @@ pub fn held_call(description: &str) -> Option<&str> {
         ))
 }
 
-/// Rewrite every call site of a withheld pinned callee so that the rest of the
-/// analyzer sees an uncontracted, *named* callee. `None` means the stream is
-/// unchanged.
+/// Rewrite every call site of a withheld pinned callee (or an unevaluated
+/// pinned callee on a route that never ran `apply_pins`) so that the rest of
+/// the analyzer sees an uncontracted, *named* callee. `None` means the stream
+/// is unchanged.
 pub(crate) fn hold_call_sites(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<Vec<Token>> {
     let withheld = contracts.pin_mismatch();
-    if withheld.is_empty() {
+    let unevaluated = contracts.unevaluated_pins();
+    if withheld.is_empty() && unevaluated.is_empty() {
         return None;
     }
     let mut rewritten: Option<Vec<Token>> = None;
@@ -143,7 +161,10 @@ pub(crate) fn hold_call_sites(
         if tokens.get(index + 1).is_none_or(|token| token.text != "(") {
             continue;
         }
-        if !withheld.contains_key(&tokens[index].text) || !is_call_position(tokens, index) {
+        let name = &tokens[index].text;
+        if (!withheld.contains_key(name) && !unevaluated.contains(name))
+            || !is_call_position(tokens, index)
+        {
             continue;
         }
         let target = rewritten.get_or_insert_with(|| tokens.to_vec());

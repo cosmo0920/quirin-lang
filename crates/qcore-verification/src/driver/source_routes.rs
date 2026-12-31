@@ -161,6 +161,11 @@ fn compile_quant_variant(input: &RouteInput<'_>) -> Result<CompiledModule, Vec<F
             .iter()
             .find(|d| &d.value.name == name)
             .map_or(first, |d| d.span);
+        if let Some(message) =
+            qcore_contract::extern_bridge::unevaluated_pin_refusal(name, &contracts)
+        {
+            return Err(diagnostic("Q023", SemanticPass::ExternCall, span, message));
+        }
         let Some(selected) = contracts.relational_contract(name) else {
             return Err(diagnostic(
                 "Q023",

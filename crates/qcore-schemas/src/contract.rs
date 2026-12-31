@@ -1823,6 +1823,13 @@ pub struct ResourceContracts {
     /// and disjoint from `functions`. Omitted when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pin_mismatch: BTreeMap<String, crate::contract_revision::PinMismatch>,
+    /// Card W45-REVISION-PIN-ROUTES: declarations carrying an explicit
+    /// `pinned` revision marker whose pin was evaluated and matched against an
+    /// audited source by `qcore_audit::contract_revision::apply_pins`. Omitted
+    /// when empty, so every environment without one serializes byte for byte
+    /// as it did before the card.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    evaluated_pins: BTreeSet<String>,
     /// Card OPENSSL-PROVIDER-PLUGIN: the library version range of every
     /// declaration that states one (`resource_library_version`), keyed by
     /// function name. Omitted when empty, so every environment without one
@@ -1985,6 +1992,7 @@ pub struct RestrictedEnvironment {
     pending_review: BTreeMap<String, PendingHumanReview>,
     revision: BTreeMap<String, crate::contract_revision::DeclaredRevision>,
     pin_mismatch: BTreeMap<String, crate::contract_revision::PinMismatch>,
+    evaluated_pins: BTreeSet<String>,
     library_version: BTreeMap<String, crate::library_version::LibraryVersionBound>,
     contract_dependency: BTreeMap<String, Vec<crate::connect::DeclaredDependency>>,
     refuted_by_body: crate::contract_refutation::RefutationTable,
@@ -2044,6 +2052,7 @@ impl RestrictedEnvironment {
             pending_review,
             revision,
             pin_mismatch,
+            evaluated_pins,
             library_version,
             contract_dependency,
             refuted_by_body,
@@ -2135,6 +2144,7 @@ impl RestrictedEnvironment {
                 && self.pending_review.get(name) == pending_review.get(name)
                 && self.revision.get(name) == revision.get(name)
                 && self.pin_mismatch.get(name) == pin_mismatch.get(name)
+                && self.evaluated_pins.contains(name) == evaluated_pins.contains(name)
                 && self.library_version.get(name) == library_version.get(name)
                 && self.contract_dependency.get(name) == contract_dependency.get(name)
                 && self.refuted_by_body.get(name) == refuted_by_body.get(name)
@@ -2380,6 +2390,10 @@ pub struct PlatformScopedContract {
     /// says nothing about the default declaration or another variant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub withheld: Option<Box<crate::contract_revision::PinMismatch>>,
+    /// Card W45-REVISION-PIN-ROUTES: whether this variant's explicit `pinned`
+    /// revision marker was evaluated and matched against an audited source.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pin_evaluated: bool,
     /// Card PLATFORM-ONLY-DECLARATION-SCOPE: the return-code disposition the
     /// declaration states (`contract` is then its first class and never an
     /// entry of the function map).
@@ -2406,6 +2420,7 @@ impl PlatformScopedContract {
             contract,
             revision,
             withheld: None,
+            pin_evaluated: false,
             relational: None,
             retaining: None,
             written: Vec::new(),
@@ -2464,7 +2479,11 @@ impl std::fmt::Debug for ResourceContracts {
             .field("inclusion_evidence", &self.inclusion_evidence)
             .field("pending_review", &self.pending_review)
             .field("revision", &self.revision)
-            .field("pin_mismatch", &self.pin_mismatch)
+            .field("pin_mismatch", &self.pin_mismatch);
+        if !self.evaluated_pins.is_empty() {
+            formatter.field("evaluated_pins", &self.evaluated_pins);
+        }
+        formatter
             .field("library_version", &self.library_version)
             .field("contract_dependency", &self.contract_dependency)
             .field("refuted_by_body", &self.refuted_by_body)
@@ -2581,6 +2600,7 @@ impl ResourceContracts {
         {
             return Err(format!("`{key}` is flexible and has no pin to mismatch"));
         }
+        variant.pin_evaluated = false;
         variant.withheld = Some(Box::new(crate::contract_revision::PinMismatch {
             module,
             contract: variant.contract.clone(),
@@ -2660,9 +2680,15 @@ impl ResourceContracts {
                     match &only.revision {
                         Some(revision) => {
                             copy.revision.insert(name.clone(), revision.clone());
+                            if only.pin_evaluated {
+                                copy.evaluated_pins.insert(name.clone());
+                            } else {
+                                copy.evaluated_pins.remove(name);
+                            }
                         }
                         None => {
                             copy.revision.remove(name);
+                            copy.evaluated_pins.remove(name);
                         }
                     }
                 }
@@ -2700,6 +2726,7 @@ impl ResourceContracts {
     fn remove_declaration(&mut self, name: &str) {
         self.functions.remove(name);
         self.pin_mismatch.remove(name);
+        self.evaluated_pins.remove(name);
         self.relational.remove(name);
         self.retaining.remove(name);
         self.guarded_retaining.remove(name);
@@ -2741,6 +2768,7 @@ impl ResourceContracts {
             pending_review,
             revision,
             pin_mismatch,
+            evaluated_pins,
             library_version,
             contract_dependency,
             refuted_by_body,
@@ -2776,6 +2804,7 @@ impl ResourceContracts {
             && *pending_review == other.pending_review
             && *revision == other.revision
             && *pin_mismatch == other.pin_mismatch
+            && *evaluated_pins == other.evaluated_pins
             && *library_version == other.library_version
             && *contract_dependency == other.contract_dependency
             && *refuted_by_body == other.refuted_by_body
@@ -2969,6 +2998,7 @@ impl ResourceContracts {
             pending_review,
             revision,
             pin_mismatch,
+            evaluated_pins,
             library_version,
             contract_dependency,
             refuted_by_body,
@@ -3016,6 +3046,11 @@ impl ResourceContracts {
             pending_review: pick(pending_review, &names),
             revision: pick(revision, &names),
             pin_mismatch: pick(pin_mismatch, &names),
+            evaluated_pins: names
+                .iter()
+                .filter(|name| evaluated_pins.contains(*name))
+                .cloned()
+                .collect(),
             library_version: pick(library_version, &names),
             contract_dependency: pick(contract_dependency, &names),
             refuted_by_body: pick(refuted_by_body, &names),
@@ -3088,6 +3123,7 @@ impl ResourceContracts {
             pending_review,
             revision,
             pin_mismatch,
+            evaluated_pins,
             library_version,
             contract_dependency,
             refuted_by_body,
@@ -3179,6 +3215,9 @@ impl ResourceContracts {
                 tables["written_on_return"] =
                     serde_json::to_value(written).map_err(|error| error.to_string())?;
             }
+            if evaluated_pins.contains(name) {
+                tables["evaluated_pins"] = serde_json::Value::Bool(true);
+            }
             // Card QUIRIN-AUDIT-CONNECT: a name with declared dependencies
             // adds its entry; every other name hashes exactly as before.
             if let Some(dependencies) = contract_dependency.get(name) {
@@ -3239,6 +3278,7 @@ impl ResourceContracts {
             pending_review,
             revision,
             pin_mismatch,
+            evaluated_pins,
             library_version,
             contract_dependency,
             refuted_by_body,
@@ -3271,6 +3311,7 @@ impl ResourceContracts {
             || pending_review.contains_key(name)
             || revision.contains_key(name)
             || pin_mismatch.contains_key(name)
+            || evaluated_pins.contains(name)
             || library_version.contains_key(name)
             || contract_dependency.contains_key(name)
             || refuted_by_body.contains_key(name)
@@ -3312,6 +3353,7 @@ impl ResourceContracts {
             pending_review: BTreeMap::new(),
             revision: BTreeMap::new(),
             pin_mismatch: BTreeMap::new(),
+            evaluated_pins: BTreeSet::new(),
             library_version: BTreeMap::new(),
             contract_dependency: BTreeMap::new(),
             refuted_by_body: BTreeMap::new(),
@@ -3872,6 +3914,13 @@ impl ResourceContracts {
     /// human-resolvable mismatch and publish `Pending` instead of `Unknown`.
     pub fn carry_pin_mismatch(&mut self, from: &Self) {
         self.pin_mismatch = from.pin_mismatch().clone();
+        for (name, declared) in from.declared_revisions() {
+            if declared.mode == crate::contract_revision::RevisionMode::Pinned
+                && !from.evaluated_pins().contains(name)
+            {
+                self.revision.insert(name.clone(), declared.clone());
+            }
+        }
     }
 
     /// Preserve the separately validated cross-unit import channel when a
@@ -4020,6 +4069,81 @@ impl ResourceContracts {
         &self.pin_mismatch
     }
 
+    /// Card W45-REVISION-PIN-ROUTES: declarations carrying an explicit
+    /// `pinned` revision marker whose pin was evaluated and matched against an
+    /// audited source.
+    #[must_use]
+    pub fn evaluated_pins(&self) -> &BTreeSet<String> {
+        self.lookups.whole("evaluated_pins");
+        &self.evaluated_pins
+    }
+
+    /// Card W45-REVISION-PIN-ROUTES: record that `name`'s explicit `pinned`
+    /// revision marker was evaluated and matched against the audited source.
+    /// A declaration without an explicit `pinned` marker is untouched so
+    /// environments without one remain byte-identical.
+    pub fn mark_pin_evaluated(&mut self, name: &str) {
+        if self
+            .revision
+            .get(name)
+            .is_some_and(|declared| declared.mode == crate::contract_revision::RevisionMode::Pinned)
+        {
+            self.evaluated_pins.insert(name.to_owned());
+        }
+    }
+
+    /// Card W45-REVISION-PIN-ROUTES: record that the platform-scoped
+    /// declaration `key`'s explicit `pinned` revision marker was evaluated and
+    /// matched against the audited source.
+    pub fn mark_platform_pin_evaluated(&mut self, key: &DeclarationKey) {
+        if let Some(variant) = self
+            .platform_functions
+            .get_mut(&key.function)
+            .into_iter()
+            .flatten()
+            .find(|variant| variant.scope.canonical() == key.scope && variant.withheld.is_none())
+            && variant
+                .revision
+                .as_ref()
+                .is_some_and(|d| d.mode == crate::contract_revision::RevisionMode::Pinned)
+        {
+            variant.pin_evaluated = true;
+        }
+    }
+
+    /// Card W45-REVISION-PIN-ROUTES: whether `name` carries an explicit
+    /// `pinned` revision marker that has not been evaluated against an audited
+    /// source on this route (and has not already been withheld as a pin
+    /// mismatch).
+    #[must_use]
+    pub fn is_unevaluated_pin(&self, name: &str) -> bool {
+        let unevaluated = self
+            .revision
+            .get(name)
+            .is_some_and(|declared| declared.mode == crate::contract_revision::RevisionMode::Pinned)
+            && !self.evaluated_pins.contains(name)
+            && !self.pin_mismatch.contains_key(name);
+        self.lookups.name(name, unevaluated);
+        unevaluated
+    }
+
+    /// Card W45-REVISION-PIN-ROUTES: all declarations carrying an explicit
+    /// `pinned` revision marker that have not been evaluated against an
+    /// audited source (and are not already withheld as pin mismatches).
+    #[must_use]
+    pub fn unevaluated_pins(&self) -> BTreeSet<String> {
+        self.lookups.whole("evaluated_pins");
+        self.revision
+            .iter()
+            .filter(|(name, declared)| {
+                declared.mode == crate::contract_revision::RevisionMode::Pinned
+                    && !self.evaluated_pins.contains(name.as_str())
+                    && !self.pin_mismatch.contains_key(name.as_str())
+            })
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
     /// Withhold one pinned declaration of the function map because its pin
     /// does not match: the contract leaves `functions` and is recorded under
     /// [`Self::pin_mismatch`] with its module, reason and detail.
@@ -4074,6 +4198,7 @@ impl ResourceContracts {
         } else {
             return Err(format!("`{name}` is not a contract in force"));
         };
+        self.evaluated_pins.remove(name);
         self.pin_mismatch.insert(
             name.to_owned(),
             crate::contract_revision::PinMismatch {
