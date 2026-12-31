@@ -121,6 +121,10 @@ mod call_instantiation;
 // subscript index in a scalar `return`; the G hook is in
 // `legacy_call_in_subscript_index.rs`.
 mod call_in_subscript_index;
+// Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: fail-closed admission of releasing
+// elements of an unrebound formal pointer array in a top-level counted loop;
+// the G hook is in `legacy_formal_array_element_release.rs`.
+pub(crate) mod formal_array_element_release;
 mod scalar_accessor_condition;
 mod scalar_accessor_return;
 mod scalar_read_identity;

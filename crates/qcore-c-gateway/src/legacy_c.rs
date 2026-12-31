@@ -696,6 +696,11 @@ mod scalar_return_value;
 #[path = "legacy_call_in_subscript_index.rs"]
 mod call_in_subscript_index_route;
 
+// Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: fail-closed admission of releasing
+// elements of an unrebound formal pointer array in a top-level counted loop.
+#[path = "legacy_formal_array_element_release.rs"]
+mod formal_array_element_release_route;
+
 // FQ-18 (follow-up AG3-ERRNO-RETURN): an external zero-argument scalar
 // accessor's dereference as a whole scalar `return` value (rule 10u).
 #[path = "legacy_scalar_accessor_return.rs"]
@@ -1839,6 +1844,16 @@ pub struct LegacyCfg {
     /// automatic scalar (`LegacyNodeId -> (scalar_name, true_is_eq_one)`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub scalar_eq_one_branches: BTreeMap<LegacyNodeId, (String, bool)>,
+    /// Card **AG1-FORMAL-ARRAY-ELEMENTS-RELEASED**: `ElementRelease` and
+    /// guarding `BranchOnElementNull` node IDs admitted over an unrebound
+    /// formal pointer array inside a top-level counted loop. Empty (and
+    /// omitted) wherever the reading is withheld. Derived from source.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::formal_array_element_release::FormalArrayElementReleases::is_empty"
+    )]
+    pub formal_array_element_releases:
+        crate::formal_array_element_release::FormalArrayElementReleases,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -5566,6 +5581,9 @@ fn build_function_cfg_unscoped(
     // Card R135-2 (rule 118): lazily settle bound-untracked root eligibility
     // for `ScalarMemberStore` and `ContractCall::aggregate_addresses` nodes.
     bound_untracked_store_address_route::settle(&mut cfg, &parser);
+    // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: settle admitted formal-array
+    // element releases and optional null guards inside top-level counted loops.
+    formal_array_element_release_route::settle(&mut cfg, &parser);
     // Card CB-3 (rule 74aa): the admitted pointer-member stores of a pointer
     // this body never binds, which withhold every derived summary.
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {

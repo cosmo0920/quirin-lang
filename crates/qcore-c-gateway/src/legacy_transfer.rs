@@ -2952,6 +2952,10 @@ pub(super) struct TransferContext<'a> {
     /// false edge drops ([`correlated_guard_route::prunes`]); empty
     /// elsewhere.
     pub(super) correlated_prunes: BTreeMap<LegacyNodeId, BTreeSet<usize>>,
+    /// Card **AG1-FORMAL-ARRAY-ELEMENTS-RELEASED**: admitted formal-array
+    /// element release and guarding null-branch node IDs.
+    pub(super) formal_array_element_releases:
+        crate::formal_array_element_release::FormalArrayElementReleases,
 }
 
 /// The kind of `site` under `kinds`: heap unless recorded otherwise.
@@ -3195,6 +3199,7 @@ fn analyze_cfg_with_entry_collected(
         helper_adoptions: cfg.helper_adoptions.clone(),
         bound_untracked_roots: cfg.bound_untracked_roots.clone(),
         correlated_prunes: BTreeMap::new(),
+        formal_array_element_releases: cfg.formal_array_element_releases.clone(),
     };
     // Card CB-2 (rule 11qc): G6 on the finished CFG, the caller's sites
     // excluded.
@@ -4929,6 +4934,15 @@ pub(super) fn transfer_dispatch(
             ..
         } => {
             let Some(owner) = context.collection_owners().owner(&state, array) else {
+                // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: fail-closed
+                // admission of releasing elements of a never-bound formal
+                // pointer array in a top-level counted loop.
+                if crate::formal_array_element_release::runtime_admitted(
+                    context.formal_array_element_releases.admits_release(node_id),
+                    !state.pointers.contains_key(array),
+                ) {
+                    return state;
+                }
                 return base(&with_instruction(node, fallback), state, diagnostics);
             };
             let mut state = state;
@@ -4965,6 +4979,16 @@ pub(super) fn transfer_dispatch(
             ..
         } => {
             let Some(owner) = context.collection_owners().owner(&state, array) else {
+                // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: optional null guard
+                // on `arr[i]` before an admitted formal-array element release.
+                if crate::formal_array_element_release::runtime_admitted(
+                    context
+                        .formal_array_element_releases
+                        .admits_null_branch(node_id),
+                    !state.pointers.contains_key(array),
+                ) {
+                    return state;
+                }
                 return base(&with_instruction(node, fallback), state, diagnostics);
             };
             let mut state = state;

@@ -2351,6 +2351,14 @@ pub(crate) fn observations_match_class(
     ) {
         return false;
     }
+    // Card AG1-FORMAL-ARRAY-ELEMENTS-RELEASED: a body that releases elements
+    // of an unrebound formal pointer array tells no caller its formal was
+    // merely borrowed (withholds plain summary publication).
+    if crate::formal_array_element_release::summary_withheld(
+        summary.cfg.formal_array_element_releases.withholds_summary(),
+    ) {
+        return false;
+    }
     // Card CG11-POINTER-VALUED-STORES (rule 10v): a body that overwrote a slot
     // of an untracked object tells no caller its formal was borrowed.
     // Card CG10-MEMBER-STORE-RETAINED-BY (rule 70): except while rule 70
