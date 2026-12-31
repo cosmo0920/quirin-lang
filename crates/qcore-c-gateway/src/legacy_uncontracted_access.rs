@@ -179,6 +179,7 @@ impl Parser<'_> {
         form: &str,
         instruction: &LegacyInstruction,
     ) -> Option<String> {
+        let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
         let LegacyInstruction::Unknown { description, .. } = instruction else {
             return None;
         };
@@ -223,8 +224,14 @@ impl Parser<'_> {
         };
         self.record_uncontracted_access(tokens, line, form, callee, answer);
         match answer {
-            "attributed" => Some(expected),
-            "attributed-member" => member,
+            "attributed" => {
+                consultations.commit();
+                Some(expected)
+            }
+            "attributed-member" => {
+                consultations.commit();
+                member
+            }
             _ => None,
         }
     }

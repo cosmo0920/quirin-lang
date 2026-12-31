@@ -350,9 +350,9 @@ fn contracts_route_bundled_include_wins_over_system_headers() {
     .unwrap();
     succeeded(&fixture.quirin(&["contracts", "--config", "cfg-bundled/contracts.json"]));
     let cfg_verdict = status(&fixture.json("cfg-bundled/report.json"));
-    let cfg_record = fixture.json("cfg-bundled/report.contracts.json")["contract_revision"]
-        ["library_versions"]
-        .clone();
+    let cfg_record =
+        fixture.json("cfg-bundled/report.contracts.json")["contract_revision"]["library_versions"]
+            .clone();
     assert_eq!(cfg_verdict, "Safe", "{cfg_record}");
     assert_eq!(declaration(&cfg_record)["in_force"], true, "{cfg_record}");
     assert_eq!(

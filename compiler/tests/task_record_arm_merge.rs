@@ -71,6 +71,14 @@ fn refused_with(source: &str, code: &str, needles: &[&str]) {
     );
 }
 
+fn user_lines(projected_stdout: &str) -> String {
+    projected_stdout
+        .lines()
+        .filter(|line| !line.starts_with("QCORE_"))
+        .map(|line| format!("{line}\n"))
+        .collect()
+}
+
 fn reference_projections(module: &CompiledModule, spawn_outcomes: Vec<bool>) -> (String, String) {
     let composed = module.checked.as_composed_tasks().unwrap();
     execute_with_source_lines(
@@ -102,10 +110,8 @@ fn reference_return_i32(module: &CompiledModule, spawn_outcomes: Vec<bool>) -> i
         },
     )
     .unwrap();
-    match report.entry_outcome {
-        qcore_core::task_execution::TaskOutcome::Value(
-            qcore_core::task_execution::ScalarValue::I32(value),
-        ) => value,
+    match report.root_outcome {
+        qcore_core::scoped_tasks::TaskOutcome::I32(value) => value,
         other => panic!("expected i32 return, got {other:?}"),
     }
 }
@@ -145,7 +151,11 @@ struct NativeRun {
 }
 
 #[cfg(target_os = "linux")]
-fn build_and_run_native(c: &str, flags: &[&str], prelude: Option<&str>) -> Result<NativeRun, String> {
+fn build_and_run_native(
+    c: &str,
+    flags: &[&str],
+    prelude: Option<&str>,
+) -> Result<NativeRun, String> {
     let dir = std::env::temp_dir().join(format!(
         "qcore-task-record-arm-merge-{}-{}",
         std::process::id(),
@@ -202,8 +212,9 @@ fn verify_both_arms_native(module: &CompiledModule, label: &str) {
     ];
     for (arm, (expected_stdout, expected_stderr), prelude) in cases {
         for (build_name, flags) in SANITIZER_BUILDS {
-            let run = build_and_run_native(c, flags, prelude)
-                .unwrap_or_else(|err| panic!("{label} [{arm}] [{build_name}] compile failed:\n{err}"));
+            let run = build_and_run_native(c, flags, prelude).unwrap_or_else(|err| {
+                panic!("{label} [{arm}] [{build_name}] compile failed:\n{err}")
+            });
             assert_eq!(
                 run.status,
                 Some(0),
@@ -211,7 +222,8 @@ fn verify_both_arms_native(module: &CompiledModule, label: &str) {
                 run.stderr
             );
             assert_eq!(
-                run.stdout, expected_stdout,
+                run.stdout,
+                user_lines(&expected_stdout),
                 "{label} [{arm}] [{build_name}] stdout mismatch"
             );
             assert_eq!(
@@ -233,7 +245,7 @@ fn scalar_field_written_on_one_arm_merges_and_runs_both_arms() {
          fn worker(x: i32) -> i32 {{\n\
              return x;\n\
          }}\n\
-         fn main() -> i32 effects {{ spawn, join, may_block, mut, io, throws<IoError> }} {{\n\
+         fn main() -> i32 effects {{ spawn, join, may_block, mut, io }} {{\n\
              let init_b: u16 = 5;\n\
              let c = Counter {{ a: 10, b: init_b }};\n\
              thread scope s {{\n\
@@ -248,20 +260,20 @@ fn scalar_field_written_on_one_arm_merges_and_runs_both_arms() {
                  }}\n\
                  let after_a = c.a;\n\
                  let after_b = c.b;\n\
-                 let line = fmt_line(\"a={{}} b={{}}\", after_a, after_b);\n\
-                 io_write_stdout(line)?;\n\
+                 print dec after_a;\n\
+                 print dec after_b;\n\
                  return 0;\n\
              }}\n\
          }}\n"
     );
     let module = admitted(&source);
     assert_eq!(
-        reference_projections(&module, vec![true]),
-        ("a=42 b=5\n".into(), String::new())
+        user_lines(&reference_projections(&module, vec![true]).0),
+        "42\n5\n"
     );
     assert_eq!(
-        reference_projections(&module, vec![false]),
-        ("a=10 b=5\n".into(), String::new())
+        user_lines(&reference_projections(&module, vec![false]).0),
+        "10\n5\n"
     );
     #[cfg(target_os = "linux")]
     verify_both_arms_native(&module, "scalar_field_written_on_one_arm");
@@ -277,7 +289,7 @@ fn scalar_fields_written_differently_on_both_arms_support_post_merge_arithmetic(
          fn worker(x: i32) -> i32 {{\n\
              return x;\n\
          }}\n\
-         fn main() -> i32 effects {{ spawn, join, may_block, mut, io, throws<IoError, ArithmeticError> }} {{\n\
+         fn main() -> i32 effects {{ spawn, join, may_block, mut, io, throws<ArithmeticError> }} {{\n\
              let t0: u16 = 1;\n\
              let p = Pair {{ a: 3, tag: t0 }};\n\
              thread scope s {{\n\
@@ -297,20 +309,20 @@ fn scalar_fields_written_differently_on_both_arms_support_post_merge_arithmetic(
                  let a = p.a;\n\
                  let next = a + 5;\n\
                  let tag = p.tag;\n\
-                 let line = fmt_line(\"next={{}} tag={{}}\", next, tag);\n\
-                 io_write_stdout(line)?;\n\
+                 print dec next;\n\
+                 print dec tag;\n\
                  return 0;\n\
              }}\n\
          }}\n"
     );
     let module = admitted(&source);
     assert_eq!(
-        reference_projections(&module, vec![true]),
-        ("next=105 tag=7\n".into(), String::new())
+        user_lines(&reference_projections(&module, vec![true]).0),
+        "105\n7\n"
     );
     assert_eq!(
-        reference_projections(&module, vec![false]),
-        ("next=205 tag=9\n".into(), String::new())
+        user_lines(&reference_projections(&module, vec![false]).0),
+        "205\n9\n"
     );
     #[cfg(target_os = "linux")]
     verify_both_arms_native(&module, "scalar_fields_written_differently_on_both_arms");
@@ -328,7 +340,7 @@ fn nested_scalar_record_field_modified_on_one_arm_merges_cleanly() {
          fn worker(v: i32) -> i32 {{\n\
              return v;\n\
          }}\n\
-         fn main() -> i32 effects {{ spawn, join, may_block, mut, io, throws<IoError> }} {{\n\
+         fn main() -> i32 effects {{ spawn, join, may_block, mut, io }} {{\n\
              let y0: u8 = 4;\n\
              let inn = Inner {{ x: 11, y: y0 }};\n\
              let o = Outer {{ tag: 1, inner: inn }};\n\
@@ -345,20 +357,20 @@ fn nested_scalar_record_field_modified_on_one_arm_merges_cleanly() {
                  let copied = o.inner;\n\
                  let x = copied.x;\n\
                  let y = copied.y;\n\
-                 let line = fmt_line(\"x={{}} y={{}}\", x, y);\n\
-                 io_write_stdout(line)?;\n\
+                 print dec x;\n\
+                 print dec y;\n\
                  return 0;\n\
              }}\n\
          }}\n"
     );
     let module = admitted(&source);
     assert_eq!(
-        reference_projections(&module, vec![true]),
-        ("x=77 y=4\n".into(), String::new())
+        user_lines(&reference_projections(&module, vec![true]).0),
+        "77\n4\n"
     );
     assert_eq!(
-        reference_projections(&module, vec![false]),
-        ("x=11 y=4\n".into(), String::new())
+        user_lines(&reference_projections(&module, vec![false]).0),
+        "11\n4\n"
     );
     #[cfg(target_os = "linux")]
     verify_both_arms_native(&module, "nested_scalar_record_field_modified_on_one_arm");
@@ -375,7 +387,7 @@ fn mixed_scalar_and_owned_record_merges_scalar_and_drops_owned_cleanly() {
          fn reader(v: i32) -> i32 {{\n\
              return v;\n\
          }}\n\
-         fn main() -> i32 effects {{ alloc, throws<AllocError, IoError>, spawn, join, may_block, mut, io }} {{\n\
+         fn main() -> i32 effects {{ alloc, throws<AllocError>, spawn, join, may_block, mut, io }} {{\n\
              let seed: u8 = 9;\n\
              let b = qcore_buffer_new(seed)?;\n\
              let p = Pair {{ a: 12, buf: b }};\n\
@@ -392,20 +404,20 @@ fn mixed_scalar_and_owned_record_merges_scalar_and_drops_owned_cleanly() {
                  let a = p.a;\n\
                  let v = qcore_buffer_read(p.buf);\n\
                  drop p;\n\
-                 let line = fmt_line(\"a={{}} v={{}}\", a, v);\n\
-                 io_write_stdout(line)?;\n\
+                 print dec a;\n\
+                 print dec v;\n\
                  return 0;\n\
              }}\n\
          }}\n"
     );
     let module = admitted(&source);
     assert_eq!(
-        reference_projections(&module, vec![true]),
-        ("a=88 v=9\n".into(), String::new())
+        user_lines(&reference_projections(&module, vec![true]).0),
+        "88\n9\n"
     );
     assert_eq!(
-        reference_projections(&module, vec![false]),
-        ("a=12 v=9\n".into(), String::new())
+        user_lines(&reference_projections(&module, vec![false]).0),
+        "12\n9\n"
     );
     #[cfg(target_os = "linux")]
     verify_both_arms_native(&module, "mixed_scalar_and_owned_record");

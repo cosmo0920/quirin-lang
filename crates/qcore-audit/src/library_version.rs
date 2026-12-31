@@ -959,7 +959,10 @@ mod tests {
         let empty = include_configurations(&ProbeDatabases::ExplicitFlags(Vec::new()));
         assert_eq!(empty.source, DEFAULT_SEARCH_PATH);
         assert_eq!(empty.sets, Ok(vec![Vec::new()]));
-        assert_eq!(ProbeDatabases::explicit_flags(Vec::new()), ProbeDatabases::None);
+        assert_eq!(
+            ProbeDatabases::explicit_flags(Vec::new()),
+            ProbeDatabases::None
+        );
 
         // Separate and joined include/define flags are preserved in order.
         let valid = include_configurations(&ProbeDatabases::explicit_flags(vec![
@@ -999,11 +1002,16 @@ mod tests {
             vec!["-I".to_owned()],
             vec!["-isystem".to_owned()],
             vec!["-D".to_owned()],
-            vec!["-I".to_owned(), "/opt/bundled".to_owned(), "--sysroot=/s".to_owned()],
+            vec![
+                "-I".to_owned(),
+                "/opt/bundled".to_owned(),
+                "--sysroot=/s".to_owned(),
+            ],
             vec!["-nostdinc".to_owned()],
             vec!["-Wunknown".to_owned()],
         ] {
-            let configurations = include_configurations(&ProbeDatabases::ExplicitFlags(bad.clone()));
+            let configurations =
+                include_configurations(&ProbeDatabases::ExplicitFlags(bad.clone()));
             assert!(configurations.sets.is_err(), "{bad:?}");
             assert_eq!(
                 probe_under(&source, &configurations).unwrap_err().0,

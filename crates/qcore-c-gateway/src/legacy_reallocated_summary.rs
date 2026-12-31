@@ -81,6 +81,19 @@ pub(crate) fn infer_reallocated_wrapper(
     function: &str,
     environment: &ResourceContracts,
 ) -> Option<ResourceFunctionContract> {
+    let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
+    let result = infer_reallocated_wrapper_inner(tokens, function, environment);
+    if result.is_some() {
+        consultations.commit();
+    }
+    result
+}
+
+fn infer_reallocated_wrapper_inner(
+    tokens: &[Token],
+    function: &str,
+    environment: &ResourceContracts,
+) -> Option<ResourceFunctionContract> {
     if !body_calls_reallocated_result(tokens, function, environment) {
         return None;
     }

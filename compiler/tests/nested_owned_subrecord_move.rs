@@ -54,7 +54,7 @@ fn refusal(source: &str) -> (Vec<String>, String) {
 
 fn module(declaration: &str, body: &str) -> String {
     format!(
-        "#import std.buffer;\n#import std.fmt;\n#import std.io;\n\n{declaration}\n\nfn main() -> unit \
+        "#import std.buffer;\n#import std.string;\n#import std.fmt;\n#import std.io;\n\n{declaration}\n\nfn main() -> unit \
          effects {{ io, alloc, mut }} {{\n{body}    return;\n}}\n"
     )
 }
@@ -89,7 +89,7 @@ fn owning_subrecord_move_out_checks_emits_c_and_runs_natively() {
         "    let b = bytes(4);\n    b[0] = 17;\n    b[3] = 42;\n    let i = Inner { tag: 5, \
          body: b };\n    let o = Outer { id: 9, inner: i };\n    let j = o.inner;\n    let id = \
          o.id;\n    drop o;\n    let tag = j.tag;\n    let v0 = j.body[0];\n    let v3 = \
-         j.body[3];\n    j.body[1] = 88;\n    let v1 = j.body[1];\n    let n = len(j.body);\n    \
+         j.body[3];\n    j.body[1] = 88;\n    let v1 = j.body[1];\n    let n = extent(j.body);\n    \
          id |> print dec;\n    tag |> print dec;\n    v0 |> print dec;\n    v1 |> print dec;\n    \
          v3 |> print dec;\n    n |> print dec;\n    drop j;\n",
     );
@@ -252,7 +252,7 @@ fn use_after_move_out_and_leak_refuse_at_q054() {
     for follow_up in [
         "    let v = o.inner.body[0];\n    v |> print dec;\n",
         "    o.inner.body[0] = 1;\n",
-        "    let n = len(o.inner.body);\n    n |> print dec;\n",
+        "    let n = extent(o.inner.body);\n    n |> print dec;\n",
         "    let taken = o.inner.body;\n    drop taken;\n",
         "    drop o.inner.body;\n",
     ] {

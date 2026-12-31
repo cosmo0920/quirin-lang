@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 932
+  "named_followups": 924
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7127,7 +7127,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 888,
+  "lean_audits": 891,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7272,6 +7272,7 @@
    "AuditContractDeferredReview.lean",
    "AuditContractDependencies.lean",
    "AuditContractInherit.lean",
+   "AuditContractInheritPermutedParams.lean",
    "AuditContractLifecycle.lean",
    "AuditContractRevisionMode.lean",
    "AuditContractSupersession.lean",
@@ -7410,6 +7411,7 @@
    "AuditExternValueBranches.lean",
    "AuditF02TypedPayloads.lean",
    "AuditFfiHeaderBuildIdentity.lean",
+   "AuditFfiLayoutAttributes.lean",
    "AuditFfiMutPointer.lean",
    "AuditFfiNestedAndArrayFields.lean",
    "AuditFfiStructImport.lean",
@@ -7572,6 +7574,7 @@
    "AuditNestedCallEffects.lean",
    "AuditNestedClosureSpawn.lean",
    "AuditNestedObsReordering.lean",
+   "AuditNestedOwnedSubrecordMove.lean",
    "AuditNestedTaskWorkers.lean",
    "AuditNeutralExpressionPosition.lean",
    "AuditNeutralFrameRecursion.lean",
@@ -9490,13 +9493,6 @@
    "recorded_by": "CONTRACT-INHERIT-ADOPTION"
   },
   {
-   "id": "CONTRACT-INHERIT-PERMUTED-PARAMETER-NAMES",
-   "title": "A child whose same-typed parameters carry the parent's names in another order is admitted, and binds by position",
-   "why": "Card CONTRACT-INHERIT-QCORE-PROVIDER-NAMING tested inheritance from derived-result parents (CONTRACT-INHERIT-ALIAS-RESULT-PARENTS). A child that reorders its parameters so that a type moves is refused (QI010), but when the moved parameters have one type the reordering is invisible to the signature check: `extern fn app_search(needle: ptr<const, u8>, haystack: ptr<const, u8>) -> ptr<mut, u8> contract inherit libc::strstr;` is admitted, and its elaborated clause is `resource_return_interior(needle, nullable)` with base index 0, exactly the parent's record (compiler/tests/contract_inherit_qcore_provider.rs, swapped_parameter_names_do_not_move_the_base). That is the positional rule C15 states, and it is sound for the declaration as written; but a C wrapper that really swaps its arguments before calling strstr would receive a wrong trusted assumption, and a reader could take the child's parameter names as re-binding the base. The rename check refuses only capture (a child name equal to a non-parameter word), not a child name equal to a parent parameter at a different position. None of the 13 inheriting declarations on the tree has such a name (flb_*, rd_* and mk_* keep the parent's order; rd_strdup/rd_strndup rename s/n to str/len). Discharge: either refuse a child parameter named like a parent parameter at another position (a C15 change with a code, a negative control, a Lean statement over rename_clauses, and a census of the inheriting declarations), or record that the positional rule alone is the intended contract and close this entry with that decision.",
-   "source": "docs/reports/archive/contracts-and-premises/contract-inherit-qcore-provider-naming/README.md",
-   "recorded_by": "CONTRACT-INHERIT-QCORE-PROVIDER-NAMING"
-  },
-  {
    "id": "CONTRACT-VIEW-CHUNK-CLOSE-BACKEND-COVERAGE",
    "recorded_by": "CONTRACT-VIEW-PROJECTION-CHECK",
    "source": "docs/reports/contract-view-projection-check/README.md",
@@ -11160,13 +11156,6 @@
    "recorded_by": "CG06-VALUE-CONNECTIVES-AND-CONDITIONAL"
   },
   {
-   "id": "W48-QR-FFI-LAYOUT-ATTRIBUTES",
-   "title": "Packed, aligned and bit-field structs are refused rather than read",
-   "why": "Found by W48-QR-C-STRUCT-IMPORT: the layout reader refuses any attribute on the record or a member (`PackedAttr`, `AlignedAttr`, `#pragma pack`'s `MaxFieldAlignmentAttr`), any bit-field, flexible array member or anonymous member (`Q063`), although Clang's record layout states their offsets. Size S–M. DISCHARGE: read the stated layouts (bit positions for bit-fields, the reported offsets for packed members) with a proof that a listed read of a misaligned member is well-defined in the emitted C, or keep the refusals with the reason recorded.",
-   "source": "docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md",
-   "recorded_by": "W48-QR-C-STRUCT-IMPORT"
-  },
-  {
    "id": "W48-QR-FFI-ROUTE-SCOPE",
    "title": "`source.ffi.v1` admits one flat entry and no other route's statements",
    "why": "Found by W48-QR-C-STRUCT-IMPORT: an FFI file is selected before every route and admits imported structs, extern declarations and one executable entry of constructions, field reads, calls and lines; a second function, a record passed between `.qr` functions, a library-mode FFI module, a value statement, a branch, a loop, a buffer or a task in an FFI file each refuse (`Q026`), and a C result renders only under a declared outcome (`Q043`). Size L, shared with cards 2–4. DISCHARGE: compose the FFI trust mark with the routes cards 2–4 widen (records across calls, task record captures, closures), each composition carrying the unsafe-FFI assumption on every result it publishes. Amended by W48-QR-USABLE-RECORDS: W48-QR-USABLE-RECORDS discharges the records part: `.qr` helper functions in an FFI file take and return imported structs by value and are checked at every call (the call graph acyclic, at most 16 deep, every helper reached from the entry), listed fields are written and records copied, and a function in a file of the bundle that does not itself import `std.ffi.unsafe` refuses (`Q032`), every result still under the unsafe-FFI assumption. Still refused: a library-mode FFI module, a value statement, a branch, a loop, a buffer or a task in an FFI file, and a nested imported struct (`W48-QR-FFI-NESTED-AND-ARRAY-FIELDS`). Remaining size M; cards 3–4 compose the rest. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES composes records with the scoped-task route, not with an FFI file: a task in an FFI file still refuses (`Q026`), so an imported C struct is not yet a worker value, registered as `W48-QR-TASK-FFI-STRUCT-WORKER`. Remaining size unchanged (M).",
@@ -11179,27 +11168,6 @@
    "why": "Found by W48-QR-USABLE-RECORDS: records of scalars cross calls by value on `source.scalar-calls.v1`, which has no buffer vocabulary, and the buffer route that owns records with `bytes` fields models its entry only; a record type holding `bytes` anywhere refuses on the scalar-calls route by name (`Q020`), and a module with a buffer and a second function stays on the buffer route's entry-only refusal (`Q051`). `source.resource-calls.v1` has `own<bytes>`/`borrow<bytes>`/`lend<bytes>` but its own byte representation (`qcore_bytes { data, len }`) and no record events. Size L. DISCHARGE: `own<R>`/`borrow<R>` record parameters and `move`/`borrow` arguments on `source.resource-calls.v1` following C04 custody — an IR move of a whole aggregate (its leaves re-keyed, as `ComposeNested` does), per-leaf extent obligations, the flattened record events checked by the buffer checker — with Lean parity for custody conservation across the call and native runs under ASan/LSan. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES moves a record that owns across a spawn and a `join` on the scoped-task route as its leaves (the ledger's per-leaf custody, a record result carried as one completion outcome and unpacked into leaf slots); the representation would carry over to a `.qr` call, but `source.resource-calls.v1`'s own byte representation and statement set still hold no record. Size unchanged (L).",
    "source": "docs/reports/w48-qr-usable-records/README.md",
    "recorded_by": "W48-QR-USABLE-RECORDS"
-  },
-  {
-   "id": "W48-QR-NESTED-OWNED-SUBRECORD-MOVE",
-   "title": "A whole sub-record that owns a buffer is read field by field only",
-   "why": "Found by W48-QR-USABLE-RECORDS: `let j = o.inner;` copies a sub-record of scalars, and refuses by name (`Q051`) when `inner` holds an owned field anywhere below, since that would move an aggregate out of another and the IR has `MoveOut` for one leaf only. Size S–M. DISCHARGE: an IR `MoveOutRecord` re-keying every leaf under the path to the new binding and leaving holes, with the whole-record drop tolerating them, and Lean parity. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES refuses the same shape on the scoped-task route by the same name: a whole read `let j = r.inner;` and a whole `move r.inner` capture of a sub-record that owns (`Q600`); a sub-record of scalars is read and captured by `copy`.",
-   "source": "docs/reports/w48-qr-usable-records/README.md",
-   "recorded_by": "W48-QR-USABLE-RECORDS"
-  },
-  {
-   "id": "W48-QR-RECORD-THROWS-RESULT",
-   "title": "A function that may raise `ArithmeticError` cannot return a record",
-   "why": "Found by W48-QR-USABLE-RECORDS: a throwing function returns its value through a scalar out-parameter in the emitted C, so a record result there refuses by name (`Q020`), and no `match` can bind a record `Result::Ok`. Size S. DISCHARGE: a struct out-parameter and a record slot in the `Ok` arm, checked and emitted, with a native run.",
-   "source": "docs/reports/w48-qr-usable-records/README.md",
-   "recorded_by": "W48-QR-USABLE-RECORDS"
-  },
-  {
-   "id": "W48-QR-TASK-RECORD-ARM-MERGE",
-   "title": "A record changed on one continuing `match` arm is unusable after the match",
-   "why": "Found by W48-QR-TASK-RECORD-CAPTURES: the scoped-task lowering represents a record as leaf slots and a field write as a fresh slot (slots are single-assignment), so after a `match` whose continuing arms leave a record in different states — a field written on one arm, moved whole on one, a creation that moved it succeeding on one — the lowering has no join of the two slot maps and marks the record unsettled: every later use refuses (`Q600`). Arms that return, and arms that agree, are unaffected. Size S. DISCHARGE: a join of leaf slot maps at a continuation (a fresh slot per disagreeing scalar leaf, bound on each arm before its `Goto`), with the owned leaves still decided per path by the checker.",
-   "source": "docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md",
-   "recorded_by": "W48-QR-TASK-RECORD-CAPTURES"
   },
   {
    "id": "W48-QR-TASK-FFI-STRUCT-WORKER",
@@ -12118,13 +12086,6 @@
    "recorded_by": "ROUTE-SELECTION-ORDER-RESTATED"
   },
   {
-   "id": "GAPO-DECLINED-PROBE-CONSULTATIONS",
-   "title": "A declined classification probe's contract lookups stay in rule 13f's consultation log (and its parity rows stay written), so a verdict row may list a dependency its decision did not use",
-   "why": "Recorded by GAPO-RETURN-CORRECTNESS (base 1a399e6a1). Rule 15x restores every parser field a declined probe moved; ResourceContracts::contract notes each lookup in the thread's consultation log (VERDICT-CONTRACT-DEPENDENCIES, rule 13f), which is not parser state, so a W4/B01/W45-K or fallback probe that declined still adds its callee to the row's dependency set. The direction is conservative (a Safe may be reported as resting on one more declaration, never on fewer), but the set is then not exactly the decision's premises. Size not measured: no stream tells a declined probe's lookup from a kept one's. DISCHARGE: a consultation scope opened around each probe and dropped on decline (with a measurement of the rows whose dependency set shrinks), or a recorded decision that the over-approximation stands.",
-   "source": "docs/reports/archive/language-and-tooling/gapo-return-correctness/README.md",
-   "recorded_by": "GAPO-RETURN-CORRECTNESS"
-  },
-  {
    "id": "HOST-PRE-SPAWN-PROTOCOL-RECORD-NAMES-LIMITS",
    "title": "Three pre-spawn failures inside run_process are recorded as a post-spawn Protocol outcome with the planned limits, although nothing was spawned",
    "why": "Recorded by QUOTA-PROCS-DESCRIPTOR-DUP-FAIL-OPEN (base e0b92ece6) while auditing the quota path. crates/qcore-verifier-host/src/lib.rs run_process returns ProviderFailure::Protocol before command.spawn() in three places: a non-executable entrypoint (unreachable: ProcessProvider::build refuses it), an rlimit kind linux_rlimit_resource cannot map (unreachable: enforced_limits places kinds from the same table), and 'provider timeout exceeds clock range' (reachable: limits.timeout_ms is a nonzero u64, so a manifest near u64::MAX overflows Instant + Duration). verify_process then records outcome Protocol with enforced Some(limits), the shape of an execution that ran, where an identity refusal at the same point records RefusedByIdentity with enforced None. Not fail-open: no child exists, the call is an error (Unknown, QP006), and since QUOTA-PROCS-DESCRIPTOR-DUP-FAIL-OPEN no quota observation is recorded for it. Evidence shape only. Size: three sites, one reachable. DISCHARGE: classify a failure before spawn as a pre-spawn refusal with enforced None (or validate the timeout against the clock range in enforced_limits), with a test driving the reachable site, or a recorded decision that the shape stands. PROVIDER-LAUNCH-ISOLATION now records enforcement only after successful spawn. A failed exec and an excessive admission deadline are covered. The pre-spawn Protocol classification on other profiles remains open.",
@@ -12144,13 +12105,6 @@
    "why": "Recorded by HOST-REQUEST-READ-BY-DETACHED-DESCENDANT (base b565f79ab). On Linux the host decides a successful exit only as the request pipe's last holder: it observes the other holders through a write end opened via /proc/self/fd/<probe> and POLLERR, waits for them up to the deadline, and refuses a pipe still held then (RequestHeldByDescendant). Off Linux /dev/fd is a dup, the probe is the read end itself, and no mechanism was found that tells the host's read end from another process's. By the user's decision (\"keep previous macOS\") the host decides there exactly as before the card, on the bytes left unread at the direct child's exit (Holders::CountOnly; Lean off_linux_decides_on_the_count_at_the_decision). So for the one shape, a descendant that inherited the request pipe, put both outputs elsewhere and reads on its own schedule, the outcome (accepted or RequestUnconsumed) still depends on whether its reads land before that moment (off_linux_a_late_reader_still_depends_on_the_schedule). Neither branch is a wrong Safe: the response is still checked. Never executed (no macOS host). Size: that shape off Linux; the card's census found no provider or fixture with it. DISCHARGE: an off-Linux holder check (for example a socket-pair request transport, whose peer close the host can observe), measured on a macOS host.",
    "source": "docs/reports/archive/language-and-tooling/host-request-detached-descendant/README.md",
    "recorded_by": "HOST-REQUEST-READ-BY-DETACHED-DESCENDANT"
-  },
-  {
-   "id": "PROVIDER-PACKAGE-PY-WRITES-EXECUTABLE-IN-PROCESS",
-   "title": "providers/package.py build copies each provider executable with shutil.copyfile in the packaging process and then executes it",
-   "why": "Recorded by PLUGIN-PACKAGE-BUILD-WRITES-EXECUTABLE-IN-PROCESS (base b565f79ab, rebased onto 5ee141946), found by its census, not observed failing. providers/package.py build (lines 412-413 at the base) writes each package's provider with shutil.copyfile, sets 0o755, and verify() executes it (--verify-package, --contract-manifest) right after. If any other thread of the packaging process forked while that write descriptor was open, the forked child would hold a duplicate until its exec and the execve would fail with ETXTBSY (the mechanism EXECUTION-QUOTA-LOAD-INDEPENDENCE measured; the Rust SDK's counterpart was repaired by PLUGIN-PACKAGE-BUILD-WRITES-EXECUTABLE-IN-PROCESS). It cannot meet the race today: the script imports no threading module and every subprocess.run is sequential on its one thread, and nothing imports build() into a threaded program. Size: one function, five packages. DISCHARGE: build installs the executable without the packaging process holding a write descriptor on it (an out-of-process writer, as package::build does), or a documented single-threaded contract on build that its callers are checked against, or a recorded argument that no multi-threaded caller can exist.",
-   "source": "docs/reports/archive/language-and-tooling/plugin-package-build-write/README.md",
-   "recorded_by": "PLUGIN-PACKAGE-BUILD-WRITES-EXECUTABLE-IN-PROCESS"
   },
   {
    "id": "PREPARE-COPY-KEEPS-EXECUTABLE-MODE-IN-PROCESS",
@@ -13555,13 +13509,6 @@
    "why": "W44-LEAK-PIN-AUDIT's refused hand-on rule fires on Unsupported only. Rule 5l (5) (a call refused before its effects on an unresolved member-address or bound-read aggregate) and rule 5l (6) (CURRENT-CONTEXT-NEW-TRIAGE: a B08 field store refused on its owner) close two branches that report UnknownAlias and return before the instruction's effect, leaving what the instruction handed on live and accusable. No census lists the other branches of legacy_transfer.rs that report UnknownAlias and return early, nor says for each whether its effect is withheld (a hand-on gap) or still applies (most UnknownAlias report a read whose effect still applies; rule 5l (5) forbids widening the rule to every UnknownAlias). DISCHARGE: census every such branch with a fixture per class, extend rule 5l's hand-on to each branch that withholds an effect, with Lean parity, and measure.",
    "source": "docs/reports/archive/language-and-tooling/current-context-new-triage/README.md",
    "recorded_by": "CURRENT-CONTEXT-NEW-TRIAGE"
-  },
-  {
-   "id": "LIBRARY-VERSION-PROBE-CONTRACTS-ROUTE-INCLUDES",
-   "title": "The contracts route's probe ignores its own -I directories",
-   "why": "`quirin-audit contracts` analyses with the user's -I/-D flags but has no compile database, so rule 53's probe uses Clang's default search path there even when an -I names a bundled copy of the library. DISCHARGE: the contracts route hands its own include flags to the probe (a ProbeDatabases variant of explicit flags), with a test where a bundled -I wins over the system headers.",
-   "source": "docs/reports/archive/language-and-tooling/library-version-probe-route-database/README.md",
-   "recorded_by": "LIBRARY-VERSION-PROBE-ROUTE-DATABASE"
   },
   {
    "id": "LIBRARY-VERSION-PROBE-UNIT-SCOPE",

@@ -176,6 +176,19 @@ pub(crate) fn infer_derived_result_summary(
     function: &str,
     environment: &ResourceContracts,
 ) -> Result<ResourceFunctionContract, DerivedRefusal> {
+    let consultations = qcore_schemas::contract_consultation::ConsultationScope::enter();
+    let result = infer_derived_result_summary_inner(tokens, function, environment);
+    if result.is_ok() {
+        consultations.commit();
+    }
+    result
+}
+
+fn infer_derived_result_summary_inner(
+    tokens: &[Token],
+    function: &str,
+    environment: &ResourceContracts,
+) -> Result<ResourceFunctionContract, DerivedRefusal> {
     if !body_calls_derived_result(tokens, function, environment) {
         return Err(DerivedRefusal::NotCandidate);
     }

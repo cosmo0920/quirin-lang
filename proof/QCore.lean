@@ -174,6 +174,7 @@ import QCore.ContractBundle
 import QCore.ContractDeferredReview
 import QCore.ContractDependencies
 import QCore.ContractInherit
+import QCore.ContractInheritPermutedParams
 import QCore.ContractLifecycle
 import QCore.ContractRevisionMode
 import QCore.ContractSupersession
@@ -312,6 +313,7 @@ import QCore.ExternValueBranches
 import QCore.ExternalIntegration
 import QCore.F02TypedPayloads
 import QCore.FfiHeaderBuildIdentity
+import QCore.FfiLayoutAttributes
 import QCore.FfiMutPointer
 import QCore.FfiNestedAndArrayFields
 import QCore.FfiStructImport
@@ -503,6 +505,7 @@ import QCore.NestedCallEffects
 import QCore.NestedCleanup
 import QCore.NestedClosureSpawn
 import QCore.NestedObsReordering
+import QCore.NestedOwnedSubrecordMove
 import QCore.NestedTaskWorkers
 import QCore.NeutralExpressionPosition
 import QCore.NeutralFrameRecursion

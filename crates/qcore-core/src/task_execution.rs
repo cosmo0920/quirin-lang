@@ -1784,9 +1784,7 @@ fn check_function(
                         value: operand,
                     } => {
                         let is_join = join_slots.contains(slot);
-                        let known = (!is_join)
-                            .then(|| state.known_number(operand))
-                            .flatten();
+                        let known = (!is_join).then(|| state.known_number(operand)).flatten();
                         let value = state.take(operand)?;
                         if is_join && !matches!(value, AbstractValue::Scalar(_)) {
                             return Err(format!("join slot {slot} requires a copy scalar"));

@@ -252,7 +252,12 @@ fn packed_struct_reads_writes_and_ffi_calls_clean_under_asan_ubsan() {
         "contracts/qr_packed.qv".to_owned(),
         PACKED_CONTRACT_QV.to_owned(),
     )]);
-    let archive = qrlib::static_library(&scratch.0, "qr_packed", &[lib_c_path.clone()], &[&scratch.0]);
+    let archive = qrlib::static_library(
+        &scratch.0,
+        "qr_packed",
+        &[lib_c_path.clone()],
+        &[&scratch.0],
+    );
     let library = qrlib::manifest(
         "qr_packed",
         qcore_core::native_library::LinkageKind::Static,
@@ -263,9 +268,11 @@ fn packed_struct_reads_writes_and_ffi_calls_clean_under_asan_ubsan() {
     );
 
     let source = r#"#import std.ffi.unsafe;
+#import std.extern;
 #import std.io;
+#import std.fmt;
 
-extern library "qr_packed";
+extern library qr_packed;
 
 struct! {
     type PackedFrame = c"struct qr_packed_frame" from "qr_packed.h";
@@ -338,7 +345,9 @@ fn main() -> unit effects { io, mut } {
         "packed writes must use byte-level memcpy:\n{c}"
     );
     assert!(
-        c.contains("memcpy(&v_s, (const unsigned char *) &r_f + offsetof(struct qr_packed_frame, seq)"),
+        c.contains(
+            "memcpy(&v_s, (const unsigned char *) &r_f + offsetof(struct qr_packed_frame, seq)"
+        ),
         "packed reads must use byte-level memcpy:\n{c}"
     );
     assert!(
@@ -381,6 +390,7 @@ fn pragma_pack_struct_reads_and_writes_clean_under_asan_ubsan() {
     let scratch = Scratch::new("pragma_pack", "qr_pragma_pack.h", PRAGMA_PACK_HEADER);
     let source = r#"#import std.ffi.unsafe;
 #import std.io;
+#import std.fmt;
 
 struct! {
     type Pkt = c"struct qr_pragma_pkt" from "qr_pragma_pack.h";
@@ -433,7 +443,9 @@ fn main() -> unit effects { io, mut } {
         "{c}"
     );
     assert!(
-        c.contains("memcpy(&v_l, (const unsigned char *) &r_p + offsetof(struct qr_pragma_pkt, length)"),
+        c.contains(
+            "memcpy(&v_l, (const unsigned char *) &r_p + offsetof(struct qr_pragma_pkt, length)"
+        ),
         "{c}"
     );
 
@@ -475,6 +487,7 @@ fn aligned_struct_and_member_read_offsets_and_align_clean_under_asan_ubsan() {
     let scratch = Scratch::new("aligned", "qr_aligned.h", ALIGNED_HEADER);
     let source = r#"#import std.ffi.unsafe;
 #import std.io;
+#import std.fmt;
 
 struct! {
     type AlignedRec = c"struct qr_aligned_record" from "qr_aligned.h";

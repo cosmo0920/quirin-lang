@@ -22,9 +22,8 @@ use std::collections::BTreeSet;
 
 use qcore_c_gateway::contract_dependencies::{Recording, row_dependencies};
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, C11TranslationUnit, ResourceApiKind, ResourceContracts,
-    ResourceFunctionContract, ResourceParameterMode, ResourceReturnMode, UnrestrictedLegacyResult,
-    analyze_legacy_c_translation_unit, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    AnalysisStatus, ResourceApiKind, ResourceContracts, ResourceFunctionContract,
+    ResourceParameterMode, ResourceReturnMode, analyze_legacy_c_translation_unit,
 };
 use qcore_schemas::contract_consultation::{
     self, ConsultationScope, StateRead, note_null_premise, note_relied, note_state_read,
@@ -32,11 +31,6 @@ use qcore_schemas::contract_consultation::{
 use qcore_schemas::relational_post::{
     ExitClass, RelationOp, RelationalContract, RelationalOrigin, ReturnRelation,
 };
-
-#[path = "support/clang_gap.rs"]
-mod clang_gap;
-
-use clang_gap::clang_available;
 
 #[test]
 fn nested_consultation_scopes_commit_and_rollback() {
@@ -132,15 +126,23 @@ fn nested_consultation_scopes_commit_and_rollback() {
 
 #[test]
 fn declined_return_probe_omits_probed_callee_and_keeps_committed_dependencies() {
-    // `__SIZE_TYPE__` keeps the declaration width identical across LP64 and LLP64.
+    // `return ({ if (step(p) == 0) { } 0; });` enters the `statement_expression_return`
+    // ReturnFallback probe (rule 11g) via `unless_a_hidden_place`, which
+    // consults the minted relational class `qcore_relational_class__0__step`
+    // and then declines when `step(p)` refuses `p` at the `Out` slot. Before
+    // `GAPO-DECLINED-PROBE-CONSULTATIONS`, both `legacy_statement_expression.rs`
+    // (which only restored `next_site`/`element_lowerings`/`cursor`) and
+    // `unless_a_hidden_place` (which returned early on `None` without restoring
+    // `before`) left the minted class in `subject`'s consultation log.
     let unit = "\
 void *q_alloc(void);\n\
 void q_free(void *p);\n\
-void *q_realloc(void *p, __SIZE_TYPE__ n);\n\
-void *subject(__SIZE_TYPE__ n) {\n\
-    void *p = q_alloc();\n\
-    if (!p) return 0;\n\
-    return q_realloc(p, n);\n\
+int step(void **p);\n\
+int subject(void **p) {\n\
+    void *q = q_alloc();\n\
+    if (!q) return 0;\n\
+    q_free(q);\n\
+    return ({ if (step(p) == 0) { } 0; });\n\
 }\n\
 void safe_peer(void) {\n\
     void *p = q_alloc();\n\
@@ -157,31 +159,43 @@ void safe_peer(void) {\n\
             ..ResourceFunctionContract::default()
         },
     );
-    contracts.insert_contract(
-        "q_realloc",
-        ResourceFunctionContract {
-            parameters: vec![
-                ResourceParameterMode::Borrowed,
-                ResourceParameterMode::Borrowed,
+    contracts.insert_relational(
+        "step",
+        RelationalContract {
+            origin: RelationalOrigin::Declared,
+            withdrawn: None,
+            classes: vec![
+                ExitClass {
+                    relation: ReturnRelation::new(RelationOp::Eq, 0),
+                    contract: ResourceFunctionContract::new(
+                        [ResourceParameterMode::Out { nullable: false }],
+                        ResourceReturnMode::None,
+                    ),
+                },
+                ExitClass {
+                    relation: ReturnRelation::new(RelationOp::Ne, 0),
+                    contract: ResourceFunctionContract::new(
+                        [ResourceParameterMode::Borrowed],
+                        ResourceReturnMode::None,
+                    ),
+                },
             ],
-            result: ResourceReturnMode::Reallocated {
-                parameter: 0,
-                nullable: true,
-            },
-            ..ResourceFunctionContract::default()
         },
     );
 
-    let unrecorded = analyze_legacy_c_translation_unit(unit, "subject", &contracts)
-        .expect("the unit analyses");
+    let unrecorded =
+        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
     let recording = Recording::start();
-    let recorded = analyze_legacy_c_translation_unit(unit, "subject", &contracts)
-        .expect("the unit analyses");
+    let recorded =
+        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
     let record = recording.finish();
 
     assert_eq!(unrecorded, recorded);
     // Fail-closed: the refused return keeps `subject` Unknown; `safe_peer` is Safe.
-    assert_eq!(recorded.functions["subject"].status, AnalysisStatus::Unknown);
+    assert_eq!(
+        recorded.functions["subject"].status,
+        AnalysisStatus::Unknown
+    );
     assert_eq!(recorded.functions["safe_peer"].status, AnalysisStatus::Safe);
 
     let dependencies = row_dependencies(&record, &recorded, &contracts);
@@ -191,19 +205,26 @@ void safe_peer(void) {\n\
         "committed acquisition must remain in dependencies: {subject_deps:?}"
     );
     assert!(
-        !subject_deps.declarations.contains("q_realloc"),
-        "declined return probe must not pollute dependencies: {subject_deps:?}"
+        subject_deps.declarations.contains("q_free"),
+        "committed release must remain in dependencies: {subject_deps:?}"
     );
     let subject_log = &record.functions["subject"];
     assert!(
-        !subject_log.found.contains("q_realloc"),
-        "declined return probe must not remain in consultation log: {subject_log:?}"
+        !subject_log
+            .found
+            .contains("qcore_relational_class__0__step"),
+        "declined return probe must not leave minted class in consultation log: {subject_log:?}"
+    );
+    assert!(
+        !subject_log
+            .found
+            .contains("qcore_relational_class__1__step"),
+        "declined return probe must not leave minted class in consultation log: {subject_log:?}"
     );
 
     let peer_deps = &dependencies["safe_peer"];
     assert!(peer_deps.declarations.contains("q_alloc"), "{peer_deps:?}");
     assert!(peer_deps.declarations.contains("q_free"), "{peer_deps:?}");
-    assert!(!peer_deps.declarations.contains("q_realloc"), "{peer_deps:?}");
 }
 
 #[test]
@@ -232,6 +253,7 @@ void subject(void **p) {\n\
         "step",
         RelationalContract {
             origin: RelationalOrigin::Declared,
+            withdrawn: None,
             classes: vec![
                 ExitClass {
                     relation: ReturnRelation::new(RelationOp::Eq, 0),
@@ -251,53 +273,62 @@ void subject(void **p) {\n\
         },
     );
 
-    let unrecorded = analyze_legacy_c_translation_unit(unit, "subject", &contracts)
-        .expect("the unit analyses");
+    let unrecorded =
+        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
     let recording = Recording::start();
-    let recorded = analyze_legacy_c_translation_unit(unit, "subject", &contracts)
-        .expect("the unit analyses");
+    let recorded =
+        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
     let record = recording.finish();
 
     assert_eq!(unrecorded, recorded);
-    assert_eq!(recorded.functions["subject"].status, AnalysisStatus::Unknown);
+    assert_eq!(
+        recorded.functions["subject"].status,
+        AnalysisStatus::Unknown
+    );
 
     let subject_log = &record.functions["subject"];
     assert!(
-        !subject_log.found.contains("qcore_relational_class__0__step"),
+        !subject_log
+            .found
+            .contains("qcore_relational_class__0__step"),
         "declined relational probe must not leave minted class in log: {subject_log:?}"
     );
     assert!(
-        !subject_log.found.contains("qcore_relational_class__1__step"),
+        !subject_log
+            .found
+            .contains("qcore_relational_class__1__step"),
         "declined relational probe must not leave minted class in log: {subject_log:?}"
     );
 
     let dependencies = row_dependencies(&record, &recorded, &contracts);
     let subject_deps = &dependencies["subject"];
-    assert!(subject_deps.declarations.contains("q_alloc"), "{subject_deps:?}");
-    assert!(subject_deps.declarations.contains("q_free"), "{subject_deps:?}");
+    assert!(
+        subject_deps.declarations.contains("q_alloc"),
+        "{subject_deps:?}"
+    );
+    assert!(
+        subject_deps.declarations.contains("q_free"),
+        "{subject_deps:?}"
+    );
 }
 
 #[test]
-fn declined_aggregate_literal_fallback_omits_probed_callee_and_stays_unknown() {
-    if !clang_available() {
-        return;
-    }
-    // `consume_agg` takes a custody-consuming formal, so `aggregate_statement`
-    // consults `contracts.contract("consume_agg")` and then declines the
-    // compound-literal actual (`LiteralUse::CustodyTaking` is refused). The
-    // declined probe must not leave `consume_agg` in `subject`'s dependency
-    // set, while the committed `q_alloc`/`q_free` calls stay recorded and
-    // `subject` remains `Unknown`.
+fn declined_statement_expression_fallback_omits_probed_minted_class_and_stays_unknown() {
+    // `int x = ({ if (step(p) == 0) { } 0; });` exercises the
+    // `statement_expression_statement` StatementFallback probe (rule 11g) via
+    // `unless_a_hidden_place`. On decline, the minted relational class lookup
+    // must be rolled back from `subject`'s consultation log while committed
+    // `q_alloc`/`q_free` dependencies stay and `subject` remains `Unknown`.
     let unit = "\
-struct Box { int v; };\n\
 void *q_alloc(void);\n\
 void q_free(void *p);\n\
-void consume_agg(struct Box b);\n\
-void subject(void) {\n\
-    void *p = q_alloc();\n\
-    if (!p) return;\n\
-    q_free(p);\n\
-    consume_agg((struct Box){ .v = 1 });\n\
+int step(void **p);\n\
+void subject(void **p) {\n\
+    void *q = q_alloc();\n\
+    if (!q) return;\n\
+    q_free(q);\n\
+    int x = ({ if (step(p) == 0) { } 0; });\n\
+    (void)x;\n\
 }\n\
 void safe_peer(void) {\n\
     void *p = q_alloc();\n\
@@ -305,10 +336,7 @@ void safe_peer(void) {\n\
     q_free(p);\n\
 }\n";
 
-    let mut contracts = ResourceContracts::new([
-        ("q_free", ResourceApiKind::Release),
-        ("consume_agg", ResourceApiKind::Release),
-    ]);
+    let mut contracts = ResourceContracts::new([("q_free", ResourceApiKind::Release)]);
     contracts.insert_contract(
         "q_alloc",
         ResourceFunctionContract {
@@ -317,35 +345,45 @@ void safe_peer(void) {\n\
             ..ResourceFunctionContract::default()
         },
     );
-
-    let recording = Recording::start();
-    let outcome = analyze_unrestricted_c11(
-        &C11TranslationUnit {
-            source: unit,
-            ..Default::default()
+    contracts.insert_relational(
+        "step",
+        RelationalContract {
+            origin: RelationalOrigin::Declared,
+            withdrawn: None,
+            classes: vec![
+                ExitClass {
+                    relation: ReturnRelation::new(RelationOp::Eq, 0),
+                    contract: ResourceFunctionContract::new(
+                        [ResourceParameterMode::Out { nullable: false }],
+                        ResourceReturnMode::None,
+                    ),
+                },
+                ExitClass {
+                    relation: ReturnRelation::new(RelationOp::Ne, 0),
+                    contract: ResourceFunctionContract::new(
+                        [ResourceParameterMode::Borrowed],
+                        ResourceReturnMode::None,
+                    ),
+                },
+            ],
         },
-        "subject",
-        &contracts,
-    )
-    .expect("fixture accepted by Clang");
+    );
+
+    let unrecorded =
+        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
+    let recording = Recording::start();
+    let recorded =
+        analyze_legacy_c_translation_unit(unit, "subject", &contracts).expect("the unit analyses");
     let record = recording.finish();
 
-    let summary = match &outcome {
-        UnrestrictedLegacyResult::Safe(certificate) => {
-            check_legacy_safety_certificate(certificate).expect("Safe certificate rechecks");
-            &certificate.summary
-        }
-        UnrestrictedLegacyResult::Unsafe(summary) => summary,
-        UnrestrictedLegacyResult::Unknown { partial, .. } => {
-            partial.as_ref().expect("partial summary present")
-        }
-    };
+    assert_eq!(unrecorded, recorded);
+    assert_eq!(
+        recorded.functions["subject"].status,
+        AnalysisStatus::Unknown
+    );
+    assert_eq!(recorded.functions["safe_peer"].status, AnalysisStatus::Safe);
 
-    // Fail-closed: the refused compound-literal call must remain Unknown.
-    assert_eq!(summary.functions["subject"].status, AnalysisStatus::Unknown);
-    assert_eq!(summary.functions["safe_peer"].status, AnalysisStatus::Safe);
-
-    let dependencies = row_dependencies(&record, summary, &contracts);
+    let dependencies = row_dependencies(&record, &recorded, &contracts);
     let subject_deps = &dependencies["subject"];
     assert!(
         subject_deps.declarations.contains("q_alloc"),
@@ -356,12 +394,17 @@ void safe_peer(void) {\n\
         "{subject_deps:?}"
     );
     assert!(
-        !subject_deps.declarations.contains("consume_agg"),
-        "declined aggregate fallback must not pollute dependencies: {subject_deps:?}"
+        !record.functions["subject"]
+            .found
+            .contains("qcore_relational_class__0__step"),
+        "declined statement-expression fallback must not leave minted class in log: {:?}",
+        record.functions["subject"]
     );
     assert!(
-        !record.functions["subject"].found.contains("consume_agg"),
-        "declined aggregate fallback must not remain in consultation log: {:?}",
+        !record.functions["subject"]
+            .found
+            .contains("qcore_relational_class__1__step"),
+        "declined statement-expression fallback must not leave minted class in log: {:?}",
         record.functions["subject"]
     );
 }
