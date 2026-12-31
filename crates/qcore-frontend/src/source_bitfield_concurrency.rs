@@ -207,7 +207,21 @@ fn declared_effects(
     source: &SourceProgram,
     declaration: &crate::frontend::Located<crate::frontend::SourceDeclaration>,
 ) -> Option<BTreeSet<String>> {
-    let tokens = tokens_for(source, declaration.span);
+    let header_start = source
+        .closure(&declaration.value.name)
+        .map_or(declaration.span.start, |closure| closure.lifted.start);
+    let body_start = declaration
+        .value
+        .body
+        .as_ref()
+        .map_or(declaration.span.end, |body| body.span.start);
+    let tokens = tokens_for(
+        source,
+        Span {
+            start: header_start,
+            end: body_start,
+        },
+    );
     let effects = tokens
         .iter()
         .position(|token| word(Some(token), "effects"))?;
@@ -237,8 +251,14 @@ fn validate_worker(source: &SourceProgram, worker_name: &str) -> Result<(), Sour
             format!("field-writing worker `{worker_name}` is not declared"),
         ));
     };
-    if worker.value.parameters.len() != 1
-        || worker.value.parameters[0].type_source.trim() != "i32"
+    let is_closure = source.closure(worker_name).is_some();
+    let valid_parameter = worker.value.parameters.len() == 1
+        && if is_closure {
+            worker.value.parameters[0].type_source.trim().is_empty()
+        } else {
+            worker.value.parameters[0].type_source.trim() == "i32"
+        };
+    if !valid_parameter
         || worker
             .value
             .result_type

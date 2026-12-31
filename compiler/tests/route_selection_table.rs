@@ -144,16 +144,39 @@ fn a_closure_on_the_ffi_route_meets_that_entry_rule() {
     assert!(text.contains("W48-QR-TASK-FFI-STRUCT-WORKER"), "{text}");
 }
 
-/// The field-footprint entry's rule: a layout record and a field-write
-/// capture select it ahead of the task entries, and a closure beside them is
-/// refused by that entry's residual.
+/// The field-footprint entry's rule (card `W48-QR-CLOSURE-ROUTES`): a layout
+/// record and a field-write capture select `source.bitfield-concurrency.v1`
+/// ahead of the task entries, and closures are hosted there — a non-field-write
+/// closure beside a field write reaches the route's own fail-closed lowering
+/// rather than a driver-level closure refusal.
 #[test]
 fn a_closure_on_the_field_footprint_route_meets_that_entry_rule() {
     let text = refusal(
         "#import std.concurrency;\nconcurrency checked;\n\ntype Pair {\n    left: field<0, 4>,\n    right: field<4, 4>\n}\n\nfn writer(value: i32) -> unit effects { mut } {\n    write value;\n    return;\n}\n\nfn main() -> unit effects { throws<SpawnError>, spawn, join, mut, may_block } {\n    let pair = Pair;\n    let x = 42;\n    thread scope workers {\n        let left = spawn workers writer(write pair.left)?;\n        let c = spawn workers |copy x| -> i32 { return x; }?;\n        let left_done = join move left?;\n        let c_done = join move c?;\n    }\n    return;\n}\n",
     );
     assert!(text.contains("Q600"), "{text}");
-    assert!(text.contains("W48-QR-CLOSURE-ROUTES"), "{text}");
+    assert!(!text.contains("W48-QR-CLOSURE-ROUTES"), "{text}");
+    assert!(
+        text.contains(
+            "each layout-writing spawn must carry exactly one `write OBJECT.FIELD` capture"
+        ),
+        "{text}"
+    );
+}
+
+/// Disjoint field-writing closures on `source.bitfield-concurrency.v1` are
+/// hosted by that entry and admitted on `BitfieldConcurrencyV1`.
+#[test]
+fn field_writing_closures_on_the_field_footprint_route_are_hosted() {
+    let module = compile(
+        "#import std.concurrency;\nconcurrency checked;\n\ntype Pair {\n    left: field<0, 4>,\n    right: field<4, 4>\n}\n\nfn main() -> unit effects { spawn, join, mut } {\n    let pair = Pair;\n    thread scope workers {\n        let left = spawn workers |write pair.left| -> unit effects { mut } {\n            write left;\n            return;\n        }?;\n        let right = spawn workers |write pair.right| -> unit effects { mut } {\n            write right;\n            return;\n        }?;\n        let left_done = join move left?;\n        let right_done = join move right?;\n    }\n    return;\n}\n",
+    )
+    .unwrap_or_else(|diagnostics| panic!("{}", text(&diagnostics)));
+    assert_eq!(module.mode, SourceModuleMode::Executable);
+    assert_eq!(
+        format!("{:?}", module.execution_profile),
+        "BitfieldConcurrencyV1"
+    );
 }
 
 /// A closure on a task entry is hosted: the selected entry's rule lets it

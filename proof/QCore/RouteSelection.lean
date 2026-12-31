@@ -576,7 +576,7 @@ same rows are pinned by `source_routes::tests`. -/
 def driverTable : List (String × Bool × Bool) :=
   [("source.quant-variant.v1", true, false),
    ("source.ffi.v1", true, false),
-   ("source.bitfield-concurrency.v1", true, false),
+   ("source.bitfield-concurrency.v1", true, true),
    ("source.epoch.tasks.v1", true, false),
    ("source.epoch.bound.v1", true, false),
    ("source.task-mutex.v1", true, false),
@@ -629,10 +629,13 @@ theorem driver_table_reads_contracts_only_on_sequential :
     ∀ row ∈ driverTable, row.2.1 = false → row.1 = "the sequential cleanup route" := by
   decide
 
-/-- Only the two scoped-task routes host closures. -/
+/-- Only the field-footprint route (`W48-QR-CLOSURE-ROUTES`) and the two
+scoped-task routes host closures. -/
 theorem driver_table_hosts_closures_only_on_task_routes :
     ∀ row ∈ driverTable, row.2.2 = true →
-      row.1 = "source.std-io-tasks.v1" ∨ row.1 = "the scoped-task route" := by
+      row.1 = "source.bitfield-concurrency.v1" ∨
+        row.1 = "source.std-io-tasks.v1" ∨
+        row.1 = "the scoped-task route" := by
   decide
 
 /-- **The driver lowers a contract module only on the sequential route**,
@@ -647,11 +650,14 @@ theorem driver_contract_lowered_only_on_sequential {α : Type} (sel : Nat → α
   rw [hname]
   exact driver_table_reads_contracts_only_on_sequential row hrow (hsource ▸ hfalse)
 
-/-- **The driver lowers a closure only on the two scoped-task routes.** -/
+/-- **The driver lowers a closure only on the field-footprint route and the
+two scoped-task routes.** -/
 theorem driver_closure_lowered_only_on_task_routes {α : Type} (sel : Nat → α → Bool)
     (contract : Bool) (m : α) (e : Entry α)
     (h : dispatch (driverEntries sel) contract true m = .lowered e) :
-    e.name = "source.std-io-tasks.v1" ∨ e.name = "the scoped-task route" := by
+    e.name = "source.bitfield-concurrency.v1" ∨
+      e.name = "source.std-io-tasks.v1" ∨
+      e.name = "the scoped-task route" := by
   have hhosts := closure_lowered_only_on_hosting _ contract m e h
   have hmem := choose_mem (lowered_is_chosen _ contract true m e h)
   rcases mem_entriesFrom sel 0 driverTable e hmem with ⟨row, hrow, hname, _, hclosure⟩

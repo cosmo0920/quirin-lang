@@ -79,14 +79,17 @@ impl Selection {
 }
 
 /// What a module spelling a closure meets on a route (card
-/// `W48-QR-CLOSURES`): a closure is lifted into a hidden worker that the two
+/// `W48-QR-CLOSURES`, extended by `W48-QR-CLOSURE-ROUTES`): a closure is
+/// lifted into a hidden worker that the field-footprint route and the two
 /// scoped-task routes lower, and every other route would meet a worker it
 /// does not model, so a module spelling a closure and selecting any other
 /// route is refused (`Q600`), naming the route's residual, before that route
 /// reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ClosureRule {
-    /// One of the two scoped-task routes, which lower the hidden worker.
+    /// A route that lowers the lifted closure's hidden worker
+    /// (`source.bitfield-concurrency.v1`, `source.std-io-tasks.v1`, or
+    /// `the scoped-task route`).
     Hosts,
     /// Any other route: the closure is refused with this message.
     Refuses(&'static str),
@@ -95,9 +98,6 @@ pub(super) enum ClosureRule {
 const CLOSURE_ON_FFI: &str = "a closure on the FFI route: `source.ffi.v1` hosts no task, so a \
      closure — and an imported struct it would capture — stays refused \
      (W48-QR-TASK-FFI-STRUCT-WORKER)";
-const CLOSURE_ON_FIELD_FOOTPRINT: &str = "a closure on the field-footprint route: \
-     `source.bitfield-concurrency.v1` decides named workers' field captures only \
-     (W48-QR-CLOSURE-ROUTES)";
 const CLOSURE_ON_EPOCH: &str = "a closure on an epoch route: an epoch task's worker is a named \
      function the epoch ledger reads by name, and a closure's hidden worker is not lowered there \
      yet (W48-QR-CLOSURE-EPOCH)";
@@ -433,7 +433,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 25] = [
             )
         },
         source_only: true,
-        closure: ClosureRule::Refuses(CLOSURE_ON_FIELD_FOOTPRINT),
+        closure: ClosureRule::Hosts,
         records: RecordRule::Reads,
     },
     // Selected before the pure epoch route: a module carrying both an epoch
@@ -1068,9 +1068,10 @@ mod tests {
         assert!(others.iter().all(|route| route.source_only));
     }
 
-    /// The closure refusal's order: the first eight entries carry the
-    /// refusals the closure if-chain named, the two scoped-task routes host
-    /// closures, and every later entry refuses with the general message.
+    /// The closure refusal's order: `source.bitfield-concurrency.v1` (card
+    /// `W48-QR-CLOSURE-ROUTES`) and the two scoped-task routes host closures,
+    /// the remaining early entries carry their named residual refusals, and
+    /// every later entry refuses with the general message.
     #[test]
     fn closure_rules_follow_the_table() {
         let hosts = SOURCE_ROUTES
@@ -1078,7 +1079,7 @@ mod tests {
             .map(|route| route.closure == ClosureRule::Hosts)
             .collect::<Vec<_>>();
         let expected = (0..SOURCE_ROUTES.len())
-            .map(|index| index == 7 || index == 8)
+            .map(|index| index == 2 || index == 7 || index == 8)
             .collect::<Vec<_>>();
         assert_eq!(hosts, expected);
         assert!(
