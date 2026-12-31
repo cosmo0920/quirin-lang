@@ -135,6 +135,7 @@ import QCore.CleanupReplayAgreement
 import QCore.CleanupTaskComposition
 import QCore.CleanupVocabulary
 import QCore.ClosedVtableDispatch
+import QCore.ClosureFieldFootprint
 import QCore.ClosureRefusalOrder
 import QCore.Closures
 import QCore.CmetricsApiContracts
@@ -316,6 +317,7 @@ import QCore.FileClose
 import QCore.FilesystemChunkClose
 import QCore.FixedScalarQuery
 import QCore.FlexibleNonnullResult
+import QCore.FloatNanCanonicalByteView
 import QCore.FloatPayloads
 import QCore.FloatText
 import QCore.FloatTypes
@@ -630,6 +632,7 @@ import QCore.PtrNullnessHandoff
 import QCore.PublicationCustody
 import QCore.PublicationNestedStoreReader
 import QCore.PublishedResult
+import QCore.QrlibHeaderDeclarations
 import QCore.QrlibLinkage
 import QCore.QrlibStaticReferences
 import QCore.Quant
@@ -671,6 +674,7 @@ import QCore.RefusedStoreHandOn
 import QCore.RefusedTestAccusation
 import QCore.RefusedWrites
 import QCore.RefutedContractWithdrawal
+import QCore.RefutedHoldUnitReason
 import QCore.RegionCreditJoins
 import QCore.RegionJoinsDuties
 import QCore.RegionJoinsLoan
@@ -737,6 +741,8 @@ import QCore.ReturnStrictMemberNull
 import QCore.ReturnTernary
 import QCore.ReviewHoldCrossUnitRefutation
 import QCore.ReviewHoldStanding
+import QCore.ReviewInheritOwnMarker
+import QCore.RevisionCompareIdentity
 import QCore.RkLogCallerFrame
 import QCore.RkMockNestedReturnMemberActual
 import QCore.RouteSelection
@@ -862,6 +868,7 @@ import QCore.TaskMutexShare
 import QCore.TaskMutexShareSource
 import QCore.TaskRecordByteAccess
 import QCore.TaskRecordCaptures
+import QCore.TaskRecordEpoch
 import QCore.TaskRecordF02
 import QCore.TaskTraceEmittedEvents
 import QCore.TaskTraceFailureMonitor

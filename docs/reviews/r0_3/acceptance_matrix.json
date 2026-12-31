@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 955
+  "named_followups": 947
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7127,7 +7127,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 867,
+  "lean_audits": 874,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7236,6 +7236,7 @@
    "AuditCleanupReplayAgreement.lean",
    "AuditCleanupVocabulary.lean",
    "AuditClosedVtableDispatch.lean",
+   "AuditClosureFieldFootprint.lean",
    "AuditClosureRefusalOrder.lean",
    "AuditClosures.lean",
    "AuditCmetricsApiContracts.lean",
@@ -7411,6 +7412,7 @@
    "AuditFieldLinkJoin.lean",
    "AuditFixedScalarQuery.lean",
    "AuditFlexibleNonnullResult.lean",
+   "AuditFloatNanCanonicalByteView.lean",
    "AuditFloatPayloads.lean",
    "AuditFloatTypes.lean",
    "AuditForgetMarkedUse.lean",
@@ -7696,6 +7698,7 @@
    "AuditPublicationCustody.lean",
    "AuditPublicationNestedStoreReader.lean",
    "AuditPublishedResult.lean",
+   "AuditQrlibHeaderDeclarations.lean",
    "AuditQrlibLinkage.lean",
    "AuditQrlibStaticReferences.lean",
    "AuditQuantCondition.lean",
@@ -7733,6 +7736,7 @@
    "AuditRefusedTestAccusation.lean",
    "AuditRefusedWrites.lean",
    "AuditRefutedContractWithdrawal.lean",
+   "AuditRefutedHoldUnitReason.lean",
    "AuditRegionCreditJoins.lean",
    "AuditRegionJoinsDuties.lean",
    "AuditRegionJoinsLoan.lean",
@@ -7797,6 +7801,8 @@
    "AuditReturnTernary.lean",
    "AuditReviewHoldCrossUnitRefutation.lean",
    "AuditReviewHoldStanding.lean",
+   "AuditReviewInheritOwnMarker.lean",
+   "AuditRevisionCompareIdentity.lean",
    "AuditRkLogCallerFrame.lean",
    "AuditRkMockNestedReturnMemberActual.lean",
    "AuditRouteSelection.lean",
@@ -7910,6 +7916,7 @@
    "AuditTaskMutexShareSource.lean",
    "AuditTaskRecordByteAccess.lean",
    "AuditTaskRecordCaptures.lean",
+   "AuditTaskRecordEpoch.lean",
    "AuditTaskRecordF02.lean",
    "AuditTaskTraceEmittedEvents.lean",
    "AuditTaskTraceFailures.lean",
@@ -10134,23 +10141,9 @@
    "recorded_by": "W45-CONTRACT-DEFERRED-REVIEW"
   },
   {
-   "id": "W45-REVIEW-CONFIG-ROUTE-SECTION",
-   "title": "The configured `quirin-audit CONFIG.json` route does not yet publish the pending-review section",
-   "why": "Card W45-CONTRACT-DEFERRED-REVIEW publishes `pending_human_review` and its console tally on `quirin-audit current`, `quirin-audit contracts` and the corpus arbiter, as its brief named; the configured route (`crates/qcore-audit/src/lib.rs`, the `.assumptions.json` sidecar) was left alone because a concurrent card was editing that file. Its unit rows already carry the `awaiting-human-review` reason code, since the gateway's unit reason carries it. DISCHARGE: add `qcore_audit::pending_review::section` to that route's assumptions sidecar and its tally to its console, with a configured-route test.",
-   "source": "docs/reports/archive/waves-40-47/w45-contract-deferred-review/README.md",
-   "recorded_by": "W45-CONTRACT-DEFERRED-REVIEW"
-  },
-  {
    "id": "W45-REVIEW-HELD-DIAGNOSTIC-CATEGORY",
    "title": "A held call is published under the diagnostic category `unsupported`",
    "why": "The gateway refuses a held call through the existing unmodelled-statement channel, so `diagnostics.json` lists it under `category: unsupported` and counts it in `diagnostic_counts.unsupported`, exactly as it lists a withdrawn declaration (LOADER-ABI, LOADER-ABI-MODES). The unit reason counts held calls apart and the unit `reason_code` is `awaiting-human-review`, but the per-diagnostic category does not say so. No corpus unit carries one today. DISCHARGE: a dedicated `LegacyDiagnosticKind` for a held call with its own report category, which moves the verdict-bearing artifact's schema and so needs a deliberate re-pin of the archived baseline; the withdrawn-declaration refusals could move with it.",
-   "source": "docs/reports/archive/waves-40-47/w45-contract-deferred-review/README.md",
-   "recorded_by": "W45-CONTRACT-DEFERRED-REVIEW"
-  },
-  {
-   "id": "W45-REVIEW-INHERIT-OWN-MARKER",
-   "title": "An inheriting declaration cannot be deferred on its own",
-   "why": "Contract inheritance (C15) admits no clause after `contract inherit PARENT;`, so a child inherits exactly its parent's markers: a deferred parent defers every child, but a child of an undeferred parent can be deferred only by writing its contract out by hand with a marker. DISCHARGE: admit exactly one contract-level review marker after `inherit PARENT` (e.g. `contract inherit PARENT requires resource_review_pending(\"REASON\");`), elaborated as a marker on the inherited contract, with the inherited-declaration agreement check comparing everything but that marker, the C15 and G05a grammar updated, and Lean parity for the propagation rule.",
    "source": "docs/reports/archive/waves-40-47/w45-contract-deferred-review/README.md",
    "recorded_by": "W45-CONTRACT-DEFERRED-REVIEW"
   },
@@ -10263,13 +10256,6 @@
    "id": "W45-REVISION-HOLD-REPORTING",
    "title": "A call held for a pin mismatch is counted as a recorded refusal and listed under the diagnostic category `unsupported`",
    "why": "As for a pending review (W45-REVIEW-HELD-CALL-SITE-COUNT, W45-REVIEW-HELD-DIAGNOSTIC-CATEGORY), the `contract_revision` section's held counts are recorded held-call refusals, a lower bound on textual call sites, and `diagnostics.json` lists a held call under `category: unsupported`; the unit `reason_code` is `contract-pin-mismatch`. DISCHARGE: discharged together with those two residuals, the pin hold counted and categorised by the same mechanism.",
-   "source": "docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md",
-   "recorded_by": "W45-CONTRACT-REVISION-MODE"
-  },
-  {
-   "id": "W45-REVISION-COMPARE-MATCHED-IDENTITY",
-   "title": "`quirin-audit compare` does not report a pinned contract moving between reviewed identities",
-   "why": "Since the integration review of W45-CONTRACT-REVISION-MODE a pinned lock entry holds several reviewed identities, and each run's `contract_revision` section records the one a contract in force matched (`matched_reviewed_at`). `quirin-audit compare` compares contracts by mode, status and text digest only, so a contract in force at both runs through different identities (`ctr_destroy` in the pilot, through the 66910c10 identity at 864c3d97 and the 046accf6 identity at 046accf6) is not listed as changed. DISCHARGE: `compare` lists each contract in force whose matched identity differs between the runs, with both identities' revisions, and a test pins it on a two-revision fixture.",
    "source": "docs/reports/archive/waves-40-47/w45-contract-revision-mode/README.md",
    "recorded_by": "W45-CONTRACT-REVISION-MODE"
   },
@@ -10396,13 +10382,6 @@
    "id": "W45-UNCHECKED-DECLARATIONS-TRUSTED",
    "title": "A declaration its analysed body neither establishes nor refutes is still applied as a trusted premise",
    "why": "C06.4 withdraws only refuted declarations; an unchecked one (an undecided clause, a body that does not validate) keeps constraint 4's and 8's trusted reading, deliberately: making `resource_body_checked` the default would withdraw every cross-unit application and, on the pinned corpus, at least 22 of the 24 declarations with an analysed main-source body, on no evidence (`docs/reports/archive/waves-40-47/w45-refuted-contract-withdrawal/artifacts/body-checked-default-census.json`). In the Fluent Bit slice the unchecked premises include `flb_task_retry_destroy` (neutral clause undecided in `src/flb_task.c`) and `flb_output_thread_pool_flush` (no analysed body). Size: 22 corpus declarations (lower bound). DISCHARGE: per declaration, either its body establishes it (validated W4 summary equal to it, every clause held) or it moves behind `resource_body_checked`; or a report status that names every Safe resting on an unchecked declaration of an audited body. AMENDED (W45-SR5-SOUNDNESS): inside the defining unit a declared resource_user_neutral() is no longer applied unverified: call_effect verifies it against the body (DECLARED-NEUTRAL-UNVERIFIED-AT-CALL, discharged); the slice at 046accf6 is leaf-identical. Open as before: every cross-unit application, and every other unchecked declaration.",
-   "source": "docs/reports/archive/waves-40-47/w45-refuted-contract-withdrawal/README.md",
-   "recorded_by": "W45-REFUTED-CONTRACT-WITHDRAWAL"
-  },
-  {
-   "id": "W45-REFUTED-HOLD-UNIT-REASON",
-   "title": "A unit whose only open leaves are refuted-contract holds is classed unsupported-syntax at unit level",
-   "why": "The held call's statement classifies as `stale-evidence` (`ReasonCategory::classify`, rule added by W45-REFUTED-CONTRACT-WITHDRAWAL), but the unit reason is the projection summary, which counts the hold among `unsupported`, as it already counts constraint 8's mode withdrawal; review and pin holds have their own summary components. Size: 0 units in the pinned corpus and the Fluent Bit slice (every unit with a hold has other refusals). DISCHARGE: a summary component for refuted and mode-withdrawn holds, classed ahead of the source categories, with the reason-code corpus and the L21.1 table updated.",
    "source": "docs/reports/archive/waves-40-47/w45-refuted-contract-withdrawal/README.md",
    "recorded_by": "W45-REFUTED-CONTRACT-WITHDRAWAL"
   },
@@ -11293,13 +11272,6 @@
    "recorded_by": "W48-QR-TASK-RECORD-CAPTURES"
   },
   {
-   "id": "W48-QR-TASK-RECORD-EPOCH",
-   "title": "A record type in a composed epoch module is refused",
-   "why": "Found by W48-QR-TASK-RECORD-CAPTURES: `source.epoch.tasks.v1` runs the whole scoped-task route on its task half and then derives the epoch's capture and retained-result shape per argument and per owned Buffer result; no card has measured what a record's leaves and a record result mean against the epoch's allocation axis, so a record declaration in such a module refuses by name (`Q500`) before the task half is compiled. Size M. DISCHARGE: the epoch's derived shape over a record's leaf captures and a record result's owned leaves, with the credit and recovery plan re-derived and Lean parity with `QCore.ScalarEpochTasks`.",
-   "source": "docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md",
-   "recorded_by": "W48-QR-TASK-RECORD-CAPTURES"
-  },
-  {
    "id": "W48-QR-TASK-FFI-STRUCT-WORKER",
    "title": "An imported C struct is not a task worker value",
    "why": "Registered by W48-QR-TASK-RECORD-CAPTURES from its stretch item: an imported struct (`struct!`, `source.ffi.v1`) as a worker parameter or result needs the FFI route to host tasks, which it does not (`W48-QR-FFI-ROUTE-SCOPE`: a task in an FFI file refuses, `Q026`), and the FFI file-wide unsafe assumption must travel with every result the worker's creator publishes (`AssumedVerdict`). Size L. DISCHARGE: a composition of `source.ffi.v1` with the scoped-task route in which an imported struct's listed fields are leaves (opaque members never crossing as values), every published result carrying the unsafe-FFI assumption, with native runs against a real C library and Lean parity with `QCore.FfiStructImport`. Amended by W48-QR-CLOSURES: W48-QR-CLOSURES refuses a closure in an FFI file by name at the driver (`Q600`, naming this entry) before `source.ffi.v1` reads it, so a closure capturing an imported struct stays refused until the FFI route hosts tasks; landing this lifts the closure form with the named one, since a closure is lifted into a named worker. Remaining size unchanged (L).",
@@ -11342,13 +11314,6 @@
    "recorded_by": "W48-QR-CLOSURES"
   },
   {
-   "id": "W48-QR-CLOSURE-ROUTES",
-   "title": "Closures are not lowered on the field-footprint route",
-   "why": "Found by W48-QR-CLOSURES. `source.bitfield-concurrency.v1` is selected before the task route and reads named workers' `write OBJECT.FIELD` captures against an explicit layout; a closure there is refused at `Q600` by name at the driver rather than handed to a route that reads no hidden worker. Size S. DISCHARGE: the route reading a closure's capture list as its spawn's (the lift already gives the capture list and the hidden worker), with its `DisjointFootprintsV1` certificate unchanged and a twin-identity row.",
-   "source": "docs/reports/archive/wave-48/w48-qr-closures/README.md",
-   "recorded_by": "W48-QR-CLOSURES"
-  },
-  {
    "id": "W48-QR-FLOAT-MSVC-NATIVE",
    "title": "The float emission is built natively with Clang on Linux only",
    "why": "Found by W48-QR-FLOATING-POINT. The emitted float C — the `_Static_assert`s on `<float.h>` and `FLT_EVAL_METHOD`, the `#pragma STDC FP_CONTRACT OFF` guarded to Clang, the compound-literal renderer buffers `(char[48]){0}`, the union compound literal spelling a NaN or an infinity, the hexadecimal float constants — is built and run here with Clang 21 on x86-64 Linux only. MSVC (`/fp:strict`, its C11 mode's compound literals) and Apple Clang on arm64 (where contraction is FMA by default and the build premise `-ffp-contract=off` matters most) are unmeasured. Size S. DISCHARGE: the card's native boundary table, renderer sample and extern/FFI/task rows built and run on Windows/MSVC and macOS/arm64, each platform against its own reference. Amended by W48-QR-FLOAT-BUFFER-PAYLOADS: the buffer-route and composed-string-route float emission (the float environment and renderers in their preludes), the float payload runtime (`qcore_buffer_bits_f32`/`_f64` by `memcpy`, the sink's float payload branch) and `protected f32`/`f64` are likewise built and run with Clang on x86-64 Linux only.",
@@ -11363,13 +11328,6 @@
    "recorded_by": "W48-QR-FLOAT-IEEE-LEAN-MODEL"
   },
   {
-   "id": "W48-QR-FLOAT-NAN-BYTE-VIEW",
-   "title": "A byte view of a NaN payload is not determined",
-   "why": "Found by W48-QR-FLOAT-BUFFER-PAYLOADS, measured: the same task-route `0.0 / 0.0` stored into a `Buffer<f32>`/`Buffer<f64>` is x86-64's sign-set default NaN when divided at run time (the Rust reference, a `-O0` build) and the sign-clear quiet NaN when Clang folds it (`-O2`), so the owner's byte read of the payload's top byte differs between the reference and a native run in the sign bit (4 of 126 native payload runs). The card states it as specification §L14.7 limitation 16 (a NaN's sign and payload bits in a byte view are not specified, per the brief) and its native rows admit exactly that one-bit difference at that one line. Canonicalising a NaN at every typed payload write (reference and C both storing the one NaN pattern) would make the byte view determined without a user decision, since NaN bits are unspecified. Size S. DISCHARGE: typed float payload writes and allocations canonicalise NaN in the reference and the emitted C, the native rows compared byte for byte with no tolerance, and the limitation narrowed to NaNs built by byte writes.",
-   "source": "docs/reports/archive/wave-48/w48-qr-float-buffer-payloads/README.md",
-   "recorded_by": "W48-QR-FLOAT-BUFFER-PAYLOADS"
-  },
-  {
    "id": "W48-QRLIB-WINDOWS-RUN",
    "title": "The Windows linkage rows are wired into `msvc-core` and not yet read",
    "why": "Found by W48-QRLIB-LINKAGE. `cargo test -p qcore-c-gateway --lib linkage::` and `cargo test -p qcore-compiler --test qrlib_linkage` run in the `windows-2022` `msvc-core` job: the COFF/PE readers from bytes, an MSVC static `.lib` built by `cl.exe`/`lib.exe` and one `ntdll.dll` function (the first of `RtlNtStatusToDosError`, `RtlNtStatusToDosErrorNoTeb` that `ntdll.lib` imports by name and `System32\\ntdll.dll` exports by name, not as a forwarder), each generated into a `.qrlib`, checked, emitted and linked with `cl.exe` through `run_msvc_with_libraries`. The card ran on Linux only; the emitted FFI C has never been compiled by `cl.exe` (`/W4 /WX`). Size S. DISCHARGE: the job green on a push at or after the card, the chosen ntdll function named from its log, or each failure fixed.",
@@ -11380,13 +11338,6 @@
    "id": "W48-QRLIB-V1-RETIREMENT",
    "title": "The extern routes still accept a hand-written v1 `.qrlib`",
    "why": "Found by W48-QRLIB-LINKAGE. User decision 1 makes the `.qrlib` generated on every build and never hand-written; the card applied it to the FFI route (a v1 manifest refuses there, `Q065`) and kept the v1 grammar loading for the §G02d.1/§G02d.2/§G02d.3 extern routes, whose tests and fixtures (`native_library*.rs`, `unsafe_linkage.rs`, `examples/unsafe-linkage`) state manifests over artifacts the tests never build, so every existing program keeps its bytes. Retiring v1 there means building each artifact, generating its manifest, and refusing v1 on every route. Size M. DISCHARGE: the extern routes admitting only generated manifests, their fixtures rebuilt through `quirin qrlib generate`, and the fixture freeze attributing every move.",
-   "source": "docs/reports/archive/wave-48/w48-qrlib-linkage/README.md",
-   "recorded_by": "W48-QRLIB-LINKAGE"
-  },
-  {
-   "id": "W48-QRLIB-HEADER-DECLARATIONS",
-   "title": "A manifest header without a `struct!` is digested, not read",
-   "why": "Found by W48-QRLIB-LINKAGE. On the FFI route a manifest header is compared with the `struct!` read (by digest) for every struct a callee carries; a header bound for scalar-only callees (e.g. `math.h`) is only digested, and the emitted C declares each callee from its contract, so a mismatching declaration is caught only where the compiler knows a builtin's signature. The bounded header reader of §G02d.2 cannot read a system header. Size M. DISCHARGE: the generator reading each bound function's declaration from the header with the recorded compiler's typed AST (the `ffi_layout` transport) and refusing one the contract's C signature disagrees with.",
    "source": "docs/reports/archive/wave-48/w48-qrlib-linkage/README.md",
    "recorded_by": "W48-QRLIB-LINKAGE"
   },
