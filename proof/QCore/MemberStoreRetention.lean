@@ -537,4 +537,262 @@ theorem a_caller_that_cannot_discharge_is_refused (n r f : Nat) :
     QCore.RetentionPath.replay
       [.retain (QCore.RetentionPath.decide (.callerObject n) (.path r f))] = false := rfl
 
+/-! ## 5. Unrebound local formal aliases and object-pointer casts -/
+
+/-- Pointer type classification for rule 70's RHS value resolution: only
+object pointers participate in retention alias/cast resolution. -/
+inductive PtrKind where
+  | object
+  | function
+  | integer
+  | other
+  deriving DecidableEq, Repr
+
+/-- Cast kinds relevant to rule 70's RHS value resolution: only `bitCast` and
+`noOp` between object pointers preserve pointer identity. -/
+inductive CastKind where
+  | bitCast
+  | noOp
+  | integralToPointer
+  | pointerToIntegral
+  | other
+  deriving DecidableEq, Repr
+
+/-- RHS expression forms inspected by `member_store_retention::resolve_retained_formal`. -/
+inductive RhsExpr where
+  | formal (idx : Nat) (ty : PtrKind)
+  | localVar (id : Nat) (ty : PtrKind)
+  | cast (ck : CastKind) (dstTy : PtrKind) (inner : RhsExpr)
+  | other
+  deriving DecidableEq, Repr
+
+/-- A local variable declaration in the function body. -/
+structure LocalDecl where
+  id : Nat
+  ty : PtrKind
+  isAutomatic : Bool
+  unrebound : Bool
+  uniqueName : Bool
+  init : Option RhsExpr
+  deriving DecidableEq, Repr
+
+abbrev LocalEnv := List LocalDecl
+
+/-- Fuel-bounded formal resolution through object-pointer casts and unrebound
+automatic local aliases (`member_store_retention::resolve_retained_formal`). -/
+def resolveFormal (env : LocalEnv) : Nat → Nat → (Nat → Bool) → RhsExpr → Option Nat
+  | 0, _, _, _ => none
+  | fuel + 1, destFormal, formalUnrebound, .cast ck dstTy inner =>
+      if (ck == .bitCast || ck == .noOp) && dstTy == .object then
+        resolveFormal env fuel destFormal formalUnrebound inner
+      else none
+  | _ + 1, destFormal, formalUnrebound, .formal idx ty =>
+      if ty == .object && idx != destFormal && formalUnrebound idx then
+        some idx
+      else none
+  | fuel + 1, destFormal, formalUnrebound, .localVar id ty =>
+      if ty != .object then none
+      else
+        match env.find? (fun d => d.id == id) with
+        | some d =>
+            if d.isAutomatic && d.unrebound && d.uniqueName && d.ty == .object then
+              match d.init with
+              | some initExpr => resolveFormal env fuel destFormal formalUnrebound initExpr
+              | none => none
+            else none
+        | none => none
+  | _ + 1, _, _, .other => none
+
+/-- Concrete runtime evaluation of an object-pointer RHS expression under
+formal values `fval` and local values `lval`. Non-object-pointer casts and
+non-object-pointer references evaluate to `none` (outside the object-pointer
+value-preservation model). -/
+def evalRhs (fval lval : Nat → Option Nat) : RhsExpr → Option (Option Nat)
+  | .formal idx .object => some (fval idx)
+  | .localVar id .object => some (lval id)
+  | .cast ck .object inner =>
+      if ck == .bitCast || ck == .noOp then evalRhs fval lval inner else none
+  | _ => none
+
+/-- Soundness of an unrebound automatic local environment: every unrebound,
+unique-named automatic object-pointer local with initializer `initExpr` holds
+at the store site the exact value of `initExpr`. -/
+def EnvSound (env : LocalEnv) (fval lval : Nat → Option Nat) : Prop :=
+  ∀ d ∈ env,
+    d.isAutomatic = true →
+    d.unrebound = true →
+    d.uniqueName = true →
+    d.ty = .object →
+    ∀ initExpr, d.init = some initExpr →
+      evalRhs fval lval initExpr = some (lval d.id)
+
+/-- **Alias and object-pointer cast resolution preserves runtime pointer
+identity**: whenever `resolveFormal` resolves an RHS expression `e` to formal
+`q` under a sound local environment, `e` evaluates to the exact same pointer
+value `fval q` as `q` itself. -/
+theorem resolveFormal_preserves_value (env : LocalEnv) (fval lval : Nat → Option Nat)
+    (hs : EnvSound env fval lval) (destFormal : Nat) (formalUnrebound : Nat → Bool) :
+    ∀ (fuel : Nat) (e : RhsExpr) (q : Nat),
+      resolveFormal env fuel destFormal formalUnrebound e = some q →
+      evalRhs fval lval e = some (fval q) := by
+  intro fuel
+  induction fuel with
+  | zero =>
+      intro e q h
+      simp [resolveFormal] at h
+  | succ fuel ih =>
+      intro e q h
+      cases e with
+      | formal idx ty =>
+          simp only [resolveFormal] at h
+          cases ty with
+          | object =>
+              simp only [beq_self_eq_true, Bool.true_and, Bool.and_eq_true, bne_iff_ne] at h
+              split at h
+              · cases h; rfl
+              · cases h
+          | function => simp at h
+          | integer => simp at h
+          | other => simp at h
+      | cast ck dstTy inner =>
+          simp only [resolveFormal] at h
+          cases dstTy with
+          | object =>
+              simp only [beq_self_eq_true, Bool.and_true] at h
+              split at h
+              · rename_i hck
+                simp [evalRhs, hck, ih inner q h]
+              · cases h
+          | function => simp at h
+          | integer => simp at h
+          | other => simp at h
+      | localVar id ty =>
+          simp only [resolveFormal] at h
+          cases ty with
+          | object =>
+              simp only [bne_self_eq_false, Bool.false_eq_true, ite_false] at h
+              cases hfind : env.find? (fun d => d.id == id) with
+              | none => rw [hfind] at h; cases h
+              | some d =>
+                  rw [hfind] at h
+                  simp only at h
+                  have hmem := List.mem_of_find?_eq_some hfind
+                  have hid : d.id = id := by
+                    have := List.find?_some hfind
+                    simpa using this
+                  split at h
+                  · rename_i hd
+                    simp only [Bool.and_eq_true, beq_iff_eq] at hd
+                    obtain ⟨⟨⟨hauto, hunreb⟩, huniq⟩, hty⟩ := hd
+                    cases hinit : d.init with
+                    | none => rw [hinit] at h; cases h
+                    | some initExpr =>
+                        rw [hinit] at h
+                        simp only at h
+                        have heval_init := ih initExpr q h
+                        have hloc := hs d hmem hauto hunreb huniq hty initExpr hinit
+                        rw [hloc] at heval_init
+                        injection heval_init with heq
+                        simp [evalRhs, ← hid, heq]
+                  · cases h
+          | function => simp at h
+          | integer => simp at h
+          | other => simp at h
+      | other =>
+          simp [resolveFormal] at h
+
+/-- **Soundness of storing a resolved local alias or object-pointer cast**:
+if `e` resolves to formal `q` and the checker admits storing `fval q` into
+holder `b`, then evaluating `e` and storing its concrete value into `b`
+succeeds without fault and preserves the memory invariant `Inv`. -/
+theorem resolved_store_sound (env : LocalEnv) (fval lval : Nat → Option Nat)
+    (hs : EnvSound env fval lval) (fuel destFormal : Nat) (formalUnrebound : Nat → Bool)
+    (e : RhsExpr) (q : Nat) (hres : resolveFormal env fuel destFormal formalUnrebound e = some q)
+    (c c' : Chk) (m : Mem) (b : HeldBy) (hi : Inv c m)
+    (hc : check c (.store (fval q) b) = some c') :
+    ∃ v m', evalRhs fval lval e = some v ∧ exec m (.store v b) = some m' ∧ Inv c' m' := by
+  have heval := resolveFormal_preserves_value env fval lval hs destFormal formalUnrebound fuel e q hres
+  obtain ⟨m', hexec, hi'⟩ := step_sound c c' m (.store (fval q) b) hi hc
+  exact ⟨fval q, m', heval, hexec, hi'⟩
+
+/-- **A resolved alias or cast store states the underlying formal's retention**:
+the derived summary records `q` at `(destFormal, field)`, so a caller handing
+its own object at `q` and its own formal's path at `(destFormal, field)` gets
+the exact retention record for `q`. -/
+theorem resolved_summary_states_formal_retention (env : LocalEnv) (fuel destFormal field q : Nat)
+    (formalUnrebound : Nat → Bool) (e : RhsExpr)
+    (hres : resolveFormal env fuel destFormal formalUnrebound e = some q)
+    (n r' f' : Nat) (a : Nat → Retained) (h : Nat → Nat → Holder)
+    (ha : a q = .callerObject n) (hh : h destFormal field = .path r' f') :
+    (resolveFormal env fuel destFormal formalUnrebound e).map
+      (fun r => callEvents ⟨[(r, destFormal, field)], [(destFormal, field)]⟩ a h) =
+      some (some [.retain (.record (.name n) (.path r' f'))]) := by
+  rw [hres]
+  simp [a_summary_call_states_its_retention q destFormal field n r' f' a h ha hh]
+
+/-- Positive control: an unrebound automatic local alias `void *alias = q; s->p = alias;`
+resolves to formal `q`. -/
+theorem unrebound_local_alias_resolves_to_formal (q destFormal aliasId : Nat)
+    (hne : q ≠ destFormal) :
+    resolveFormal
+      [⟨aliasId, .object, true, true, true, some (.formal q .object)⟩]
+      2 destFormal (fun _ => true) (.localVar aliasId .object) = some q := by
+  simp [resolveFormal, hne]
+
+/-- Positive control: an object-pointer `BitCast` of a formal or of an unrebound
+local alias resolves to formal `q`. -/
+theorem object_pointer_cast_resolves_to_formal (q destFormal aliasId : Nat)
+    (hne : q ≠ destFormal) :
+    resolveFormal [] 2 destFormal (fun _ => true) (.cast .bitCast .object (.formal q .object)) =
+      some q ∧
+    resolveFormal
+      [⟨aliasId, .object, true, true, true, some (.formal q .object)⟩]
+      3 destFormal (fun _ => true) (.cast .bitCast .object (.localVar aliasId .object)) =
+      some q := by
+  simp [resolveFormal, hne]
+
+/-- Fail-closed: a rebound local alias is refused. -/
+theorem rebound_local_alias_refused (q destFormal aliasId : Nat) (fuel : Nat) :
+    resolveFormal
+      [⟨aliasId, .object, true, false, true, some (.formal q .object)⟩]
+      fuel destFormal (fun _ => true) (.localVar aliasId .object) = none := by
+  cases fuel <;> simp [resolveFormal]
+
+/-- Fail-closed: a local holding a non-formal value (e.g. an allocation or null)
+is refused. -/
+theorem non_formal_local_refused (destFormal aliasId : Nat) (fuel : Nat) :
+    resolveFormal
+      [⟨aliasId, .object, true, true, true, some .other⟩]
+      fuel destFormal (fun _ => true) (.localVar aliasId .object) = none := by
+  cases fuel with
+  | zero => rfl
+  | succ n => cases n <;> simp [resolveFormal]
+
+/-- Fail-closed: pointer-to-integer and integer-to-pointer casts are refused. -/
+theorem integer_cast_refused (env : LocalEnv) (fuel destFormal : Nat)
+    (formalUnrebound : Nat → Bool) (inner : RhsExpr) :
+    resolveFormal env fuel destFormal formalUnrebound (.cast .integralToPointer .object inner) =
+      none ∧
+    resolveFormal env fuel destFormal formalUnrebound (.cast .pointerToIntegral .integer inner) =
+      none := by
+  cases fuel <;> simp [resolveFormal]
+
+/-- Fail-closed: casting a function-pointer formal to an object pointer is refused. -/
+theorem function_pointer_cast_refused (env : LocalEnv) (fuel destFormal q : Nat)
+    (formalUnrebound : Nat → Bool) :
+    resolveFormal env fuel destFormal formalUnrebound (.cast .bitCast .object (.formal q .function)) =
+      none := by
+  cases fuel with
+  | zero => rfl
+  | succ n => cases n <;> simp [resolveFormal]
+
+/-- Fail-closed: an alias of the destination's own root formal is refused. -/
+theorem self_alias_refused (destFormal aliasId : Nat) (fuel : Nat) :
+    resolveFormal
+      [⟨aliasId, .object, true, true, true, some (.formal destFormal .object)⟩]
+      fuel destFormal (fun _ => true) (.localVar aliasId .object) = none := by
+  cases fuel with
+  | zero => rfl
+  | succ n => cases n <;> simp [resolveFormal]
+
 end QCore.MemberStoreRetention

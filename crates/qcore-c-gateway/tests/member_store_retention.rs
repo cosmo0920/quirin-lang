@@ -195,6 +195,102 @@ fn a_body_whose_stores_are_all_rule_10v_publishes_no_summary() {
 }
 
 // ---------------------------------------------------------------------------
+// Unrebound local formal aliases and object-pointer casts (rule 70 extended)
+// ---------------------------------------------------------------------------
+
+const KEEP_ALIAS: &str = "void keep_alias(struct S *s, void *q) { void *alias = q; s->p = alias; }\n";
+const KEEP_CAST: &str = "void keep_cast(struct S *s, struct I *q) { s->p = (void *) q; }\n";
+const KEEP_ALIAS_CAST: &str =
+    "void keep_alias_cast(struct S *s, struct I *q) { struct I *alias = q; s->p = (void *) alias; }\n";
+
+#[test]
+fn unrebound_local_alias_and_object_pointer_casts_are_read_as_retention() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // Unrebound local alias of a formal (`W43-INDEX-TRAVERSAL-FORMAL-COPY`).
+        "void subject(struct S *s, void *q) { void *alias = q; s->p = alias; }",
+        // Transitive unrebound local alias chain.
+        "void subject(struct S *s, void *q) { void *a = q; void *b = a; s->p = b; }",
+        // Explicit object-pointer casts of a formal (`struct I *` -> `void *`, `void *` -> `struct C *`).
+        "void subject(struct S *s, struct I *q) { s->p = (void *) q; }",
+        "void subject(struct C *c, void *q) { c->next = (struct C *) q; }",
+        // Implicit object-pointer conversion (`struct I *` -> `void *`).
+        "void subject(struct S *s, struct I *q) { s->p = q; }",
+        // Object-pointer cast of an unrebound local alias of a formal.
+        "void subject(struct S *s, struct I *q) { struct I *alias = q; s->p = (void *) alias; }",
+        "void subject(struct C *c, void *q) { void *alias = q; c->next = (struct C *) alias; }",
+    ] {
+        let run = run(body);
+        assert!(run.safe(), "{body}: {run:?}");
+    }
+}
+
+#[test]
+fn local_alias_and_cast_retention_summaries_discharge_and_refuse_releasing_callers() {
+    if !clang_available() {
+        return;
+    }
+    // Callers handing a static or null value to their own formal's path discharge.
+    for caller in [
+        "void subject(struct S *s) { keep_alias(s, \"x\"); }",
+        "void subject(struct S *s) { keep_alias(s, 0); }",
+        "void subject(struct S *s) { keep_cast(s, 0); }",
+        "void subject(struct S *s) { keep_alias_cast(s, 0); }",
+    ] {
+        let source = format!("{KEEP_ALIAS}{KEEP_CAST}{KEEP_ALIAS_CAST}{caller}");
+        let run = run_function(&source, "subject");
+        assert!(run.safe(), "{caller}: {run:?}");
+    }
+    // Releasing-caller counterexample: a tracked object released while the
+    // holder retains it through the alias or cast summary must be refused.
+    for caller in [
+        "void subject(struct S *s) { void *q = q_alloc(); if (q == 0) return; keep_alias(s, q); q_free(q); }",
+        "void subject(struct S *s) { struct I *q = q_alloc(); if (q == 0) return; keep_cast(s, q); q_free(q); }",
+        "void subject(struct S *s) { struct I *q = q_alloc(); if (q == 0) return; keep_alias_cast(s, q); q_free(q); }",
+    ] {
+        let source = format!("{KEEP_ALIAS}{KEEP_CAST}{KEEP_ALIAS_CAST}{caller}");
+        let run = run_function(&source, "subject");
+        assert!(!run.safe(), "{caller}: {run:?}");
+        assert!(run.has("retention-released-while-held"), "{caller}: {run:?}");
+    }
+}
+
+#[test]
+fn rebound_alias_non_formal_local_and_integer_casts_fail_closed() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // Rebound local alias (overwritten before store).
+        "void subject(struct S *s, void *q, void *r) { void *alias = q; alias = r; s->p = alias; }",
+        "void subject(struct S *s, void *q) { void *alias = q; alias = 0; s->p = alias; }",
+        // Uninitialized local assigned later (not an unrebound initializer alias).
+        "void subject(struct S *s, void *q) { void *alias; alias = q; s->p = alias; }",
+        // Address-taken local alias.
+        "void subject(struct S *s, void *q) { void *alias = q; void **a = &alias; s->p = alias; q_observe(a); }",
+        // Underlying formal rebound after alias initialization.
+        "void subject(struct S *s, void *q, void *r) { void *alias = q; q = r; s->p = alias; }",
+        // Local holding body's own allocation, used after store.
+        "void subject(struct S *s) { void *alias = q_alloc(); s->p = (void *) alias; q_free(alias); }",
+        // Body takes custody of the retained formal or its alias.
+        "void subject(struct S *s, void *q) { void *alias = q; s->p = alias; q_free(q); }",
+        "void subject(struct S *s, void *q) { void *alias = q; s->p = alias; q_free(alias); }",
+        // Pointer-to-integer-to-pointer cast (LLP64-safe `__SIZE_TYPE__`).
+        "void subject(struct S *s, void *q) { s->p = (void *)(__SIZE_TYPE__) q; }",
+        "void subject(struct S *s, __SIZE_TYPE__ n) { s->p = (void *) n; }",
+        // Cast of a function pointer to `void *` is not an object-pointer cast.
+        "void subject(struct S *s, void (*cb)(void)) { s->p = (void *) cb; }",
+        // Cast of the destination's own root formal.
+        "void subject(struct S *s) { struct S *alias = s; s->p = (void *) alias; }",
+    ] {
+        let run = run(body);
+        assert!(!run.safe(), "{body}: {run:?}");
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Card R134-4 (rule 116): neutral struct initialiser summaries
 // ---------------------------------------------------------------------------
 

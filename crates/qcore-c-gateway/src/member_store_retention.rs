@@ -125,26 +125,135 @@ pub(crate) const DECISION_VECTORS: &[(bool, &str, &str)] = &[
 ];
 
 /// Reader premises 1–3: whether the classified store `destination = value`
-/// is a rule-70 store (the retained formal's name is `reading.name`).
-pub(crate) fn retained_formal(
+/// is a rule-70 store, returning the retained formal's `(name, decl_id)`.
+///
+/// Admits a direct unrebound object-pointer formal `q`, an object-pointer cast
+/// (`BitCast` / `NoOp`) of `q`, or an unrebound automatic local alias chain
+/// initialized from `q` (with optional object-pointer casts at the initializer
+/// or at the store). Fails closed on rebound or address-taken locals/formals,
+/// non-automatic or non-formal-initialized locals, shadowed names, integer
+/// casts, function-pointer casts, and stores of the destination's own root.
+pub(crate) fn resolve_retained_formal(
     function: Option<&Value>,
     destination: &TypedPlace,
+    value: &Value,
     reading: &ValueReading<'_>,
-) -> bool {
-    let Some(function) = function else {
-        return false;
-    };
-    if reading.class != ValueClass::FormalPointer {
-        return false;
+    is_function_typedef: &dyn Fn(&str) -> bool,
+) -> Option<(String, String)> {
+    let function = function?;
+    if !matches!(
+        reading.class,
+        ValueClass::FormalPointer | ValueClass::LocalPointer | ValueClass::Other
+    ) {
+        return None;
     }
-    let Some((_, value_id)) = &reading.name else {
-        return false;
-    };
-    holder_path(destination).is_some()
-        && destination.decl_kind == "ParmVarDecl"
-        && *value_id != destination.decl
-        && unrebound(function, &destination.decl)
-        && unrebound(function, value_id)
+    if holder_path(destination).is_none()
+        || destination.decl_kind != "ParmVarDecl"
+        || !unrebound(function, &destination.decl)
+    {
+        return None;
+    }
+    let first = peel_object_pointer_ref(value, is_function_typedef)?;
+    let mut decl_kind = first["referencedDecl"]["kind"].as_str()?.to_owned();
+    let mut decl_name = first["referencedDecl"]["name"].as_str()?.to_owned();
+    let mut decl_id = first["referencedDecl"]["id"].as_str()?.to_owned();
+    let mut visited = std::collections::BTreeSet::new();
+    loop {
+        match decl_kind.as_str() {
+            "ParmVarDecl" => {
+                if decl_id == destination.decl
+                    || !unrebound(function, &decl_id)
+                    || !crate::pointer_store::unique_name(function, &decl_name, &decl_id)
+                {
+                    return None;
+                }
+                return Some((decl_name, decl_id));
+            }
+            "VarDecl" => {
+                if !visited.insert(decl_id.clone())
+                    || !unrebound(function, &decl_id)
+                    || !crate::pointer_store::unique_name(function, &decl_name, &decl_id)
+                {
+                    return None;
+                }
+                let var_decl = find_var_decl(function, &decl_id)?;
+                if !var_decl["storageClass"].is_null()
+                    || var_decl["init"].as_str() != Some("c")
+                    || !crate::typed_access_path::qual(var_decl)
+                        .is_some_and(|ty| is_object_pointer_type(ty, is_function_typedef))
+                {
+                    return None;
+                }
+                let init_children: Vec<&Value> = children(var_decl)
+                    .iter()
+                    .filter(|child| !kind(child).ends_with("Attr"))
+                    .collect();
+                let [init_expr] = init_children.as_slice() else {
+                    return None;
+                };
+                let next = peel_object_pointer_ref(*init_expr, is_function_typedef)?;
+                decl_kind = next["referencedDecl"]["kind"].as_str()?.to_owned();
+                decl_name = next["referencedDecl"]["name"].as_str()?.to_owned();
+                decl_id = next["referencedDecl"]["id"].as_str()?.to_owned();
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn is_object_pointer_type(ty: &str, is_function_typedef: &dyn Fn(&str) -> bool) -> bool {
+    crate::typed_access_path::is_pointer_type(ty)
+        && !crate::function_typedef_pointer::names_function_pointer(ty, is_function_typedef)
+}
+
+/// Peel parentheses, `LValueToRValue`, and object-pointer `BitCast`/`NoOp`
+/// casts down to a `DeclRefExpr` of object-pointer type. Refuses integer
+/// casts (`IntegralToPointer`, `PointerToIntegral`), function pointers, and
+/// any non-identifier expression.
+fn peel_object_pointer_ref<'a>(
+    mut node: &'a Value,
+    is_function_typedef: &dyn Fn(&str) -> bool,
+) -> Option<&'a Value> {
+    let mut saw_lvalue_to_rvalue = false;
+    loop {
+        match kind(node) {
+            "ParenExpr" => {
+                node = children(node).first()?;
+            }
+            "ImplicitCastExpr" | "CStyleCastExpr" => {
+                let cast = node["castKind"].as_str()?;
+                let ty = crate::typed_access_path::qual(node)?;
+                if !is_object_pointer_type(ty, is_function_typedef) {
+                    return None;
+                }
+                match cast {
+                    "LValueToRValue" => {
+                        saw_lvalue_to_rvalue = true;
+                    }
+                    "BitCast" | "NoOp" => {}
+                    _ => return None,
+                }
+                node = children(node).first()?;
+            }
+            "DeclRefExpr" if saw_lvalue_to_rvalue => {
+                let ty = crate::typed_access_path::qual(node)?;
+                return is_object_pointer_type(ty, is_function_typedef).then_some(node);
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn find_var_decl<'a>(node: &'a Value, id: &str) -> Option<&'a Value> {
+    if kind(node) == "VarDecl" && node["id"].as_str() == Some(id) {
+        return Some(node);
+    }
+    for child in children(node) {
+        if let Some(found) = find_var_decl(child, id) {
+            return Some(found);
+        }
+    }
+    None
 }
 
 /// Premise 1: `F->m[.n…]`, a formal's pointee reached through no pointer but

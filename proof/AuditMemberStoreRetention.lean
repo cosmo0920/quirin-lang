@@ -42,3 +42,13 @@ holders keep pointers. -/
 #print axioms QCore.MemberStoreRetention.the_refused_trace_faults_when_the_holder_reads
 #print axioms QCore.MemberStoreRetention.a_reset_before_the_release_discharges_it
 #print axioms QCore.MemberStoreRetention.a_caller_that_cannot_discharge_is_refused
+#print axioms QCore.MemberStoreRetention.resolveFormal_preserves_value
+#print axioms QCore.MemberStoreRetention.resolved_store_sound
+#print axioms QCore.MemberStoreRetention.resolved_summary_states_formal_retention
+#print axioms QCore.MemberStoreRetention.unrebound_local_alias_resolves_to_formal
+#print axioms QCore.MemberStoreRetention.object_pointer_cast_resolves_to_formal
+#print axioms QCore.MemberStoreRetention.rebound_local_alias_refused
+#print axioms QCore.MemberStoreRetention.non_formal_local_refused
+#print axioms QCore.MemberStoreRetention.integer_cast_refused
+#print axioms QCore.MemberStoreRetention.function_pointer_cast_refused
+#print axioms QCore.MemberStoreRetention.self_alias_refused
