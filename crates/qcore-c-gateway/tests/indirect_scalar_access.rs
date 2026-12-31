@@ -58,6 +58,10 @@ extern fn x_chr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>\n\
 contract { requires resource_contract_v1; ensures normal resource_borrowed(s);\n\
            ensures normal resource_borrowed(c);\n\
            ensures normal resource_return_interior(s, nullable); };\n\
+extern fn x_chr_mut(s: ptr<mut, u8>, c: i32) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(s);\n\
+           ensures normal resource_borrowed(c);\n\
+           ensures normal resource_return_interior(s, nullable); };\n\
 extern fn x_record() -> ptr<mut, u8>\n\
 contract { requires resource_contract_v1; ensures normal resource_return_owned(nonnull); };\n\
 extern fn x_record_free(r: ptr<mut, u8>) -> unit\n\
@@ -70,6 +74,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n
 const DECLARATIONS: &str = "\
 char *x_alloc(__SIZE_TYPE__ n); char *x_fresh(__SIZE_TYPE__ n); void x_free(void *p); \
 __SIZE_TYPE__ x_len(const char *s); char *x_chr(const char *s, int c); \
+char *x_chr_mut(char *s, int c); \
 struct x_rec { int count; unsigned long total; struct x_rec *next; }; \
 struct x_rec *x_record(void); void x_record_free(struct x_rec *r); \
 void x_note(void *p); \
@@ -275,9 +280,21 @@ fn a_member_store_through_a_released_record_is_a_violation_candidate() {
 
 #[test]
 fn a_guarded_derived_pointer_over_a_callers_string_certifies() {
+    // Deliberate pin update, card W43-RESULT-ALIAS-CONST-WRITE: `x_chr` takes
+    // `ptr<const, u8>` and returns `ptr<mut, u8>` (`const_dropped: true`), so
+    // writing through its result refuses fail-closed (`Unknown`, never `Safe`);
+    // a mutable-input derived pointer (`x_chr_mut`, `const_dropped: false`)
+    // still certifies.
     expect(
-        "the strchr scanner: `*p = '\\0'` after a null test",
+        "the strchr scanner: `*p = '\\0'` through a const-dropped derived result refuses",
         "void w(char *line) { char *p; p = x_chr(line, 58); if (p == 0) { return; } \
+         *p = '\\0'; }",
+        "Unknown",
+        &["unknown_alias:p"],
+    );
+    expect(
+        "mutable-in derived pointer: `*p = '\\0'` after a null test certifies",
+        "void w(char *line) { char *p; p = x_chr_mut(line, 58); if (p == 0) { return; } \
          *p = '\\0'; }",
         "Safe",
         &[],
@@ -296,9 +313,19 @@ fn an_unguarded_derived_pointer_is_refused() {
 
 #[test]
 fn a_derived_pointer_into_a_live_allocation_certifies() {
+    // Deliberate pin update, card W43-RESULT-ALIAS-CONST-WRITE: writing through
+    // `x_chr` (`const_dropped: true`) refuses fail-closed, while writing through
+    // `x_chr_mut` (`const_dropped: false`) certifies.
     expect(
-        "strchr into this body's own buffer, then freed after the store",
+        "const-dropped strchr into this body's own buffer refuses `*p = 0`",
         "void w(void) { char *b; char *p; b = x_fresh(8); p = x_chr(b, 58); \
+         if (p) { *p = 0; } x_free(b); }",
+        "Unknown",
+        &["unknown_alias:p"],
+    );
+    expect(
+        "mutable-in derived pointer into this body's own buffer certifies",
+        "void w(void) { char *b; char *p; b = x_fresh(8); p = x_chr_mut(b, 58); \
          if (p) { *p = 0; } x_free(b); }",
         "Safe",
         &[],

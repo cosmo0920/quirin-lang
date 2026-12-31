@@ -3383,3 +3383,153 @@ fn token_step_adjacency_other_readers_unit() {
         ))
     );
 }
+
+/// Card W43-RESULT-ALIAS-CONST-WRITE: unit tests for `const_dropped` write
+/// refusal helpers (`Derivation::is_const_dropped`, `base_is_const_dropped`,
+/// `scalar_member_store_base_resolves`, and `sub_object_store::call_runs`).
+#[test]
+fn const_dropped_write_refusal_unit() {
+    assert!(!Derivation::Identity.is_const_dropped());
+    assert!(!Derivation::Mixed.is_const_dropped());
+    for extent in [
+        DerivedExtent::Exact,
+        DerivedExtent::Interior,
+        DerivedExtent::Borrowed,
+    ] {
+        assert!(
+            !Derivation::Derived {
+                extent,
+                const_dropped: false,
+                nullable: false,
+                stepped: Stepped::No,
+            }
+            .is_const_dropped()
+        );
+        assert!(
+            Derivation::Derived {
+                extent,
+                const_dropped: true,
+                nullable: false,
+                stepped: Stepped::No,
+            }
+            .is_const_dropped()
+        );
+    }
+
+    let mut state = AbstractState::default();
+    state.resources.insert(1, LIVE);
+    state.resources.insert(2, LIVE);
+    state.pointers.insert(
+        "id_p".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            unknown: false,
+            may_be_null: false,
+            derivation: Derivation::Identity,
+        },
+    );
+    state.pointers.insert(
+        "mut_borrowed".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            unknown: false,
+            may_be_null: false,
+            derivation: Derivation::Derived {
+                extent: DerivedExtent::Borrowed,
+                const_dropped: false,
+                nullable: false,
+                stepped: Stepped::No,
+            },
+        },
+    );
+    state.pointers.insert(
+        "const_borrowed".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([1]),
+            unknown: false,
+            may_be_null: false,
+            derivation: Derivation::Derived {
+                extent: DerivedExtent::Borrowed,
+                const_dropped: true,
+                nullable: false,
+                stepped: Stepped::No,
+            },
+        },
+    );
+    state.pointers.insert(
+        "const_interior".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([2]),
+            unknown: false,
+            may_be_null: false,
+            derivation: Derivation::Derived {
+                extent: DerivedExtent::Interior,
+                const_dropped: true,
+                nullable: true,
+                stepped: Stepped::No,
+            },
+        },
+    );
+    state.pointers.insert(
+        "mut_exact".to_owned(),
+        AbstractPointer {
+            targets: BTreeSet::from([2]),
+            unknown: false,
+            may_be_null: false,
+            derivation: Derivation::Derived {
+                extent: DerivedExtent::Exact,
+                const_dropped: false,
+                nullable: false,
+                stepped: Stepped::No,
+            },
+        },
+    );
+
+    assert!(!base_is_const_dropped(&state, "unbound"));
+    assert!(!base_is_const_dropped(&state, "id_p"));
+    assert!(!base_is_const_dropped(&state, "mut_borrowed"));
+    assert!(!base_is_const_dropped(&state, "mut_exact"));
+    assert!(base_is_const_dropped(&state, "const_borrowed"));
+    assert!(base_is_const_dropped(&state, "const_interior"));
+
+    // ScalarMemberStore base resolution refuses const_dropped even for Borrowed.
+    assert!(scalar_member_store_base_resolves(&state, "id_p"));
+    assert!(scalar_member_store_base_resolves(&state, "mut_borrowed"));
+    assert!(!scalar_member_store_base_resolves(&state, "const_borrowed"));
+    assert!(!scalar_member_store_base_resolves(&state, "const_interior"));
+
+    // SubObjectStore refuses a const_dropped destination base, admits a
+    // non-const-dropped destination base, and still admits reading from a
+    // const_dropped value base.
+    let make_sub_object_store = |dest_base: &str, value_bases: Vec<String>| {
+        LegacyInstruction::SubObjectStore {
+            destination: sub_object_store::Destination {
+                base: Some(dest_base.to_owned()),
+                place: format!("{dest_base}->flag"),
+                member: sub_object_store::MemberKind::Scalar,
+            },
+            value: sub_object_store::StoredValue::Scalar {
+                bases: value_bases.clone(),
+            },
+            value_bases,
+            alias_read: None,
+            fallback: Box::new(LegacyInstruction::NoOp),
+        }
+    };
+    assert!(!sub_object_store::call_runs(
+        &make_sub_object_store("const_interior", Vec::new()),
+        &state
+    ));
+    assert!(!sub_object_store::call_runs(
+        &make_sub_object_store("const_borrowed", Vec::new()),
+        &state
+    ));
+    assert!(sub_object_store::call_runs(
+        &make_sub_object_store("mut_exact", Vec::new()),
+        &state
+    ));
+    assert!(sub_object_store::call_runs(
+        &make_sub_object_store("id_p", vec!["const_interior".to_owned()]),
+        &state
+    ));
+}

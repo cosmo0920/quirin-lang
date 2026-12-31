@@ -534,7 +534,8 @@ fn bases_resolve(
     state: &super::AbstractState,
 ) -> bool {
     destination.base.as_ref().is_none_or(|pointer_base| {
-        super::indirect_scalar_base_resolves(state, pointer_base)
+        !super::base_is_const_dropped(state, pointer_base)
+            && super::indirect_scalar_base_resolves(state, pointer_base)
             && !(destination.member == MemberKind::Pointer
                 && state
                     .pointers

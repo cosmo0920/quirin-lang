@@ -272,6 +272,18 @@ pub(super) fn transfer(
     {
         decision = Decision::OwnedField;
     }
+    // Card W43-RESULT-ALIAS-CONST-WRITE: a pointer store through a
+    // `const_dropped` derived base may modify read-only/const storage
+    // (C11 6.7.3p6) and must refuse fail-closed via `fallback` (`Unknown`,
+    // never `Safe`).
+    if decision == Decision::Admit
+        && (super::base_is_const_dropped(&state, &store.root)
+            || store.owner.as_ref().is_some_and(|chain| {
+                chain.dereferenced_root && super::base_is_const_dropped(&state, &chain.root)
+            }))
+    {
+        decision = Decision::UnresolvedOwner;
+    }
     crate::pointer_store::record_flow(function, node.line, store, owner, decision);
     if decision != Decision::Admit {
         return base(&super::with_instruction(node, fallback), state, diagnostics);

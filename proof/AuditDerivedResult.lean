@@ -82,3 +82,13 @@ candidate is never a validated upstream defect. -/
 #print axioms QCore.DerivedResult.an_identity_null_test_would_have_hidden_it
 #print axioms QCore.DerivedResult.the_exact_alias_witness
 #print axioms QCore.DerivedResult.scanning_an_untracked_string_is_safe
+
+-- Card W43-RESULT-ALIAS-CONST-WRITE: refusing writes through const-dropped pointers.
+#print axioms QCore.DerivedResult.writing_through_const_dropped_is_refused
+#print axioms QCore.DerivedResult.writing_changes_no_status
+#print axioms QCore.DerivedResult.writing_through_non_const_dropped_live_is_admitted
+#print axioms QCore.DerivedResult.reading_through_const_dropped_live_is_admitted
+#print axioms QCore.DerivedResult.writing_through_rederived_const_dropped_is_refused
+#print axioms QCore.DerivedResult.the_const_dropped_write_witness
+#print axioms QCore.DerivedResult.the_const_dropped_untracked_write_witness
+#print axioms QCore.DerivedResult.the_non_const_dropped_write_witness

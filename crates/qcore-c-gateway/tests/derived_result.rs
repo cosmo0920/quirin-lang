@@ -673,3 +673,125 @@ fn a_derived_pointer_is_never_delivered_through_an_out_slot() {
         assert_ne!(status, "Safe", "{body}: {keys:?}");
     }
 }
+
+// -- Card W43-RESULT-ALIAS-CONST-WRITE: const-dropped write refusal ----------
+
+#[test]
+fn const_dropped_derived_writes_refuse_fail_closed() {
+    if !clang_available() {
+        return;
+    }
+    let mut sources = BTreeMap::from([(
+        "derived_result_generic.qcore".to_owned(),
+        CONTRACTS.to_owned(),
+    )]);
+    sources.insert(
+        "d_box_find.qcore".to_owned(),
+        "module contract;\n\
+         extern fn d_box_find(b: ptr<const, u8>) -> ptr<mut, u8>\n\
+         contract {\n\
+             requires resource_contract_v1;\n\
+             ensures normal resource_borrowed(b);\n\
+             ensures normal resource_return_interior(b, nullable);\n\
+         };\n"
+            .to_owned(),
+    );
+    let box_contracts =
+        load_resource_contract_sources(&sources).expect("the d_box_find contract loads");
+
+    // 1. Direct `*p = 'x'` through a const-dropped derived result refuses fail-closed.
+    expect(
+        "`*p = 'x'` through const-dropped `d_chr` over caller string",
+        "void w(const char *s) { char *p; p = d_chr(s, 58); if (p) { *p = 'x'; } }",
+        "Unknown",
+        &["unknown_alias:p"],
+    );
+    expect(
+        "`*p = 'x'` through const-dropped `d_chr` over live allocation",
+        "void w(void) { char *b; char *p; b = d_alloc(8); p = d_chr(b, 58); \
+         if (p) { *p = 'x'; } d_free(b); }",
+        "Unknown",
+        &["unknown_alias:p"],
+    );
+
+    // 2. Subscript write `p[0] = 'x'` through a const-dropped derived result refuses.
+    expect(
+        "`p[0] = 'x'` through const-dropped `d_chr` over caller string",
+        "void w(const char *s) { char *p; p = d_chr(s, 58); if (p) { p[0] = 'x'; } }",
+        "Unknown",
+        &["unknown_alias:p"],
+    );
+
+    // 3. Member write `p->flag = 1` and pointer-member write `p->item = 0`
+    // through a const-dropped derived struct pointer refuse fail-closed.
+    let (member_status, member_keys) = outcome_with(
+        "struct d_box *d_box_find(const struct d_box *b); \
+         void w(const struct d_box *src) { struct d_box *p; p = d_box_find(src); \
+         if (p) { p->flag = 1; } }",
+        &box_contracts,
+    );
+    assert_eq!(
+        (member_status, member_keys.as_slice()),
+        ("Unknown", &["unknown_alias:p".to_owned()][..]),
+        "p->flag = 1 through const-dropped derived result must refuse"
+    );
+
+    let (ptr_member_status, ptr_member_keys) = outcome_with(
+        "struct d_box *d_box_find(const struct d_box *b); \
+         void w(const struct d_box *src) { struct d_box *p; p = d_box_find(src); \
+         if (p) { p->item = 0; } }",
+        &box_contracts,
+    );
+    assert_eq!(
+        ptr_member_status, "Unknown",
+        "p->item = 0 through const-dropped derived result must refuse: {ptr_member_keys:?}"
+    );
+
+    // 4. Re-derivation preserves `const_dropped`, so writing through the
+    // re-derived pointer also refuses fail-closed.
+    expect(
+        "`*q = 'x'` after re-deriving `q = d_copy(p, ...)` from const-dropped `p`",
+        "void w(const char *s) { char *p; char *q; p = d_chr(s, 58); \
+         if (p) { q = d_copy(p, s, 1); *q = 'x'; } }",
+        "Unknown",
+        &["unknown_alias:q"],
+    );
+
+    // 5. Positive controls: read-only `*p`, `p[0]`, and `p->flag` through a
+    // const-dropped derived result remain `Safe`.
+    expect(
+        "read-only `*p` through const-dropped `d_chr` remains Safe",
+        "int w(const char *s) { char *p; int c = 0; p = d_chr(s, 58); \
+         if (p) { c = *p; } return c; }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "read-only `p[0]` through const-dropped `d_chr` remains Safe",
+        "int w(const char *s) { char *p; int c = 0; p = d_chr(s, 58); \
+         if (p) { c = p[0]; } return c; }",
+        "Safe",
+        &[],
+    );
+    let (read_member_status, read_member_keys) = outcome_with(
+        "struct d_box *d_box_find(const struct d_box *b); \
+         int w(const struct d_box *src) { struct d_box *p; int v = 0; p = d_box_find(src); \
+         if (p) { v = p->flag; } return v; }",
+        &box_contracts,
+    );
+    assert_eq!(
+        (read_member_status, read_member_keys.as_slice()),
+        ("Safe", &[][..]),
+        "read-only p->flag through const-dropped derived result must remain Safe"
+    );
+
+    // 6. Positive control: writing `*p = 'x'` and `p[0] = 'y'` through a
+    // non-const-dropped derived pointer (`d_copy`) remains `Safe`.
+    expect(
+        "writes through non-const-dropped `d_copy` remain Safe",
+        "void w(const char *s) { char *b; char *p; b = d_alloc(8); p = d_copy(b, s, 1); \
+         *p = 'x'; p[0] = 'y'; d_free(b); }",
+        "Safe",
+        &[],
+    );
+}

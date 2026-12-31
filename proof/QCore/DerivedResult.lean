@@ -117,7 +117,16 @@ inductive Instruction where
   | nullTest (x : Nat) (isNull : Bool)
   /-- `*out = x` through a sanctioned out slot. -/
   | deliver (x : Nat)
+  /-- Card **W43-RESULT-ALIAS-CONST-WRITE**: write through `x` (`*x = v`,
+  `x[i] = v`, `x->f = v`). -/
+  | write (x : Nat)
   deriving DecidableEq, Repr
+
+/-- Card **W43-RESULT-ALIAS-CONST-WRITE**: whether a binding's derivation chain
+dropped a `const` qualifier. -/
+def isConstDropped : Derivation → Bool
+  | .derived _ true => true
+  | _ => false
 
 def update {β : Type} (f : Nat → β) (a : Nat) (b : β) : Nat → β :=
   fun x => if x = a then b else f x
@@ -171,6 +180,13 @@ def transferBase (s : State) : Instruction → State
       match s.binding x with
       | some ⟨some site, _⟩ => { s with delivered := site :: s.delivered }
       | _ => s
+  | .write x =>
+      match s.binding x with
+      | some ⟨some site, _⟩ =>
+          if s.status site = some .released then
+            { s with diagnostics := .unknown :: s.diagnostics }
+          else s
+      | _ => s
 
 /-- The transfer after this card. -/
 def transfer (s : State) : Instruction → State
@@ -215,6 +231,22 @@ def transfer (s : State) : Instruction → State
       | some ⟨_, .derived _ _⟩ | some ⟨_, .mixed⟩ =>
           { s with diagnostics := .unknown :: s.diagnostics }
       | _ => transferBase s (.deliver x)
+  | .write x =>
+      match s.binding x with
+      | some ⟨some site, .derived _ true⟩ =>
+          if s.status site = some .released then
+            { s with diagnostics := .useAfterRelease site :: .unknown :: s.diagnostics }
+          else
+            { s with diagnostics := .unknown :: s.diagnostics }
+      | some ⟨none, .derived _ true⟩ =>
+          { s with diagnostics := .unknown :: s.diagnostics }
+      | some ⟨_, .mixed⟩ =>
+          { s with diagnostics := .unknown :: s.diagnostics }
+      | some ⟨some site, .derived _ false⟩ =>
+          if s.status site = some .released then
+            { s with diagnostics := .useAfterRelease site :: s.diagnostics }
+          else s
+      | _ => transferBase s (.write x)
   | i => transferBase s i
 
 def run (program : List Instruction) : State :=
@@ -443,6 +475,15 @@ theorem identity_bindings_are_unaffected (s : State) (i : Instruction)
           simp only at this
           subst this
           simp [transfer, hb]
+  | write x =>
+      cases hb : s.binding x with
+      | none => simp [transfer, hb]
+      | some b =>
+          have := hid x b hb
+          obtain ⟨t, d⟩ := b
+          simp only at this
+          subst this
+          cases t <;> simp [transfer, hb]
 
 /-! ### The join -/
 
@@ -537,6 +578,97 @@ theorem the_exact_alias_witness :
 /-- Scanning a string the body does not own certifies. -/
 theorem scanning_an_untracked_string_is_safe :
     classify (close (run [.derive 1 0 .interior true, .nullTest 1 false, .use 1]) []) = .safe := by
+  decide
+
+/-! ### Card W43-RESULT-ALIAS-CONST-WRITE: refusing writes through `const`-dropped pointers -/
+
+/-- Writing through any `const`-dropped derived pointer records `.unknown`
+(fail-closed refusal) and never yields `.safe`. -/
+theorem writing_through_const_dropped_is_refused (s : State) (x : Nat) (t : Option Nat)
+    (e : Extent) (hb : s.binding x = some ⟨t, .derived e true⟩) :
+    .unknown ∈ (transfer s (.write x)).diagnostics
+      ∧ classify (transfer s (.write x)).diagnostics ≠ .safe := by
+  have hmem : .unknown ∈ (transfer s (.write x)).diagnostics := by
+    cases t with
+    | none => simp [transfer, hb]
+    | some site =>
+        simp only [transfer, hb]
+        split <;> simp
+  exact ⟨hmem, a_refusal_is_never_safe _ hmem⟩
+
+/-- Writing through a pointer never mutates resource status. -/
+theorem writing_changes_no_status (s : State) (x : Nat) :
+    (transfer s (.write x)).status = s.status := by
+  cases hb : s.binding x with
+  | none => simp [transfer, transferBase, hb]
+  | some b =>
+      obtain ⟨t, d⟩ := b
+      cases d with
+      | identity =>
+          cases t with
+          | none => simp [transfer, transferBase, hb]
+          | some site =>
+              simp only [transfer, transferBase, hb]
+              split <;> rfl
+      | derived e c =>
+          cases t with
+          | none =>
+              cases c <;> simp [transfer, transferBase, hb]
+          | some site =>
+              cases c <;> simp only [transfer, hb] <;> split <;> rfl
+      | mixed =>
+          cases t <;> simp [transfer, hb]
+
+/-- Writing through a non-`const`-dropped derived pointer to a live site is
+admitted without adding diagnostics. -/
+theorem writing_through_non_const_dropped_live_is_admitted (s : State) (x site : Nat)
+    (e : Extent) (hb : s.binding x = some ⟨some site, .derived e false⟩)
+    (hl : s.status site = some .live) :
+    transfer s (.write x) = s := by
+  simp [transfer, hb, hl]
+
+/-- Read-only use of a `const`-dropped derived pointer to a live site remains
+admitted without adding diagnostics. -/
+theorem reading_through_const_dropped_live_is_admitted (s : State) (x site : Nat)
+    (e : Extent) (hb : s.binding x = some ⟨some site, .derived e true⟩)
+    (hl : s.status site = some .live) :
+    transfer s (.use x) = s := by
+  simp [transfer, hb, hl]
+
+/-- Re-deriving from a `const`-dropped pointer and writing through the result is
+still refused fail-closed (`classify ... ≠ .safe`). -/
+theorem writing_through_rederived_const_dropped_is_refused (s : State) (x y : Nat)
+    (t : Option Nat) (e e' : Extent) (c : Bool)
+    (hb : s.binding x = some ⟨t, .derived e true⟩) :
+    classify (transfer (transfer s (.derive y x e' c)) (.write y)).diagnostics ≠ .safe := by
+  obtain ⟨e'', hder⟩ := const_dropped_survives_derivation e e' c
+  have hbind : (transfer s (.derive y x e' c)).binding y = some ⟨t, .derived e'' true⟩ := by
+    simp [transfer, update, hb, hder]
+  exact (writing_through_const_dropped_is_refused _ y t e'' hbind).2
+
+/-- `b = alloc(); p = strchr(b, c); *p = 'x'; free(b);` — refused (`indeterminate`). -/
+def writeThroughConstDroppedTracked : List Instruction :=
+  [.acquire 0 0, .derive 1 0 .interior true, .write 1, .release 0]
+
+theorem the_const_dropped_write_witness :
+    classify (close (run writeThroughConstDroppedTracked) [0]) = .indeterminate := by
+  decide
+
+/-- `p = strchr(s, c); if (p) { *p = 'x'; }` — refused (`indeterminate`). -/
+def writeThroughConstDroppedUntracked : List Instruction :=
+  [.derive 1 0 .interior true, .nullTest 1 false, .write 1]
+
+theorem the_const_dropped_untracked_write_witness :
+    classify (close (run writeThroughConstDroppedUntracked) []) = .indeterminate := by
+  decide
+
+/-- `b = alloc(); p = memcpy(b, ...); *p = 'x'; free(b);` — non-`const`-dropped
+write certifies (`safe`). -/
+def writeThroughNonConstDroppedTracked : List Instruction :=
+  [.acquire 0 0, .derive 1 0 .exact false, .write 1, .release 0]
+
+theorem the_non_const_dropped_write_witness :
+    classify (close (run writeThroughNonConstDroppedTracked) [0]) = .safe := by
   decide
 
 end QCore.DerivedResult

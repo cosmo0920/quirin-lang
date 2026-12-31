@@ -118,6 +118,19 @@ impl Derivation {
         matches!(self, Self::Identity)
     }
 
+    /// Card **W43-RESULT-ALIAS-CONST-WRITE**: whether this binding's
+    /// derivation chain dropped a `const` qualifier (e.g. `strchr` returning
+    /// `char *` from `const char *`).
+    pub(super) const fn is_const_dropped(self) -> bool {
+        matches!(
+            self,
+            Self::Derived {
+                const_dropped: true,
+                ..
+            }
+        )
+    }
+
     /// Card **W43-INDEX-TRAVERSAL**: the derivation of `P ± E` over a binding
     /// of this derivation. Always interior; a mixed base stays mixed.
     pub(super) fn step(self, forward: bool) -> Self {
@@ -6007,12 +6020,13 @@ pub(super) fn transfer_base(
     // retained the lexical refusal; this is the flow-sensitive refusal for the
     // one typed shape the classifier lowered explicitly.
     if let LegacyInstruction::ScalarMemberStore { base, .. } = &node.instruction
-        && !scalar_member_store_base_resolves(&state, base)
-        && !bound_untracked_store_address_route::scalar_member_store_admitted(
-            &state,
-            base,
-            context.bound_untracked_roots.contains(base),
-        )
+        && (base_is_const_dropped(&state, base)
+            || (!scalar_member_store_base_resolves(&state, base)
+                && !bound_untracked_store_address_route::scalar_member_store_admitted(
+                    &state,
+                    base,
+                    context.bound_untracked_roots.contains(base),
+                )))
     {
         diagnostics.insert(LegacyDiagnostic {
             function: function.to_owned(),
@@ -6145,13 +6159,21 @@ pub(super) fn transfer_base(
             // (`frame.is_some()`), but a read-only access (`frame.is_none()`,
             // e.g. passing `*output` to `memcpy(*output, src, len)`) is valid
             // once `*output` itself resolves as a live non-null pointer.
-            let resolves = if sanctioned {
-                frame.is_none()
-                    && null_premise_route::base_resolves(function, node.line, read_state, &slot)
-            } else {
-                null_premise_route::base_resolves(function, node.line, read_state, base)
-                    || (frame.is_none() && context.traversal.custody_free.is_const_cursor(base))
-            };
+            // Card W43-RESULT-ALIAS-CONST-WRITE: a write through a pointer
+            // (`frame.is_some()`) whose derivation chain dropped `const` may
+            // modify read-only/const storage (C11 6.7.3p6) and must refuse
+            // fail-closed (`Unknown`, never `Safe`); read-only accesses
+            // (`frame.is_none()`) remain admitted.
+            let const_dropped_write = frame.is_some() && base_is_const_dropped(read_state, base);
+            let resolves = !const_dropped_write
+                && if sanctioned {
+                    frame.is_none()
+                        && null_premise_route::base_resolves(function, node.line, read_state, &slot)
+                } else {
+                    null_premise_route::base_resolves(function, node.line, read_state, base)
+                        || (frame.is_none()
+                            && context.traversal.custody_free.is_const_cursor(base))
+                };
             if !resolves {
                 read_failed = true;
                 diagnostics.insert(LegacyDiagnostic {
@@ -7641,6 +7663,17 @@ pub(super) fn resolved_aggregate_owner(
     (state.resources.get(&site) == Some(&LIVE)).then_some(site)
 }
 
+/// Card **W43-RESULT-ALIAS-CONST-WRITE**: whether `base` is bound to a derived
+/// pointer whose derivation chain dropped `const`. Writing through such a
+/// pointer may modify read-only/`const` storage (C11 6.7.3p6) and must be
+/// refused fail-closed (`Unknown`, never `Safe`).
+pub(super) fn base_is_const_dropped(state: &AbstractState, base: &str) -> bool {
+    state
+        .pointers
+        .get(base)
+        .is_some_and(|pointer| pointer.derivation.is_const_dropped())
+}
+
 /// Whether a scalar member-store base denotes one identity that is safe to
 /// dereference at this point.  Caller provenance is immaterial: unlike an
 /// aggregate link store, this instruction neither creates nor transfers an
@@ -7653,10 +7686,12 @@ pub(super) fn scalar_member_store_base_resolves(state: &AbstractState, base: &st
     // Card SLOT-MOVE-AND-INTERIOR-BORROW (rule 12y): a store through a
     // non-null borrow is a write to its parent, admitted where the parent is
     // the caller's object (no target) or one live identity.
+    // Card W43-RESULT-ALIAS-CONST-WRITE: refuse when `const_dropped` is true.
     if matches!(
         pointer.derivation,
         Derivation::Derived {
             extent: DerivedExtent::Borrowed,
+            const_dropped: false,
             ..
         }
     ) && !pointer.may_be_null
