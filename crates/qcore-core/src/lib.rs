@@ -207,11 +207,11 @@ pub use mutex_condvar_wait::{
     recheck_condvar_wait_certificate,
 };
 pub use mutex_invariant::{
-    AdmittedGuardLocalJoin, BorrowId, CertificateRecheckError, DerivedSyncEdge, FactId, GuardId,
-    IdentityKind, InvariantId, InvariantPhase, InvariantTransition, InvariantWitness,
-    MutexInvariantCertificate, MutexInvariantDiagnostic, MutexInvariantEvent,
-    MutexInvariantProgram, ShareGrant, SyncWitness, TryLockKind, UnsupportedSynchronization,
-    check_mutex_invariant_program, recheck_mutex_invariant_certificate,
+    AdmittedChildErrorExit, AdmittedGuardLocalJoin, BorrowId, CertificateRecheckError,
+    DerivedSyncEdge, FactId, GuardId, IdentityKind, InvariantId, InvariantPhase,
+    InvariantTransition, InvariantWitness, MutexInvariantCertificate, MutexInvariantDiagnostic,
+    MutexInvariantEvent, MutexInvariantProgram, ShareGrant, SyncWitness, TryLockKind,
+    UnsupportedSynchronization, check_mutex_invariant_program, recheck_mutex_invariant_certificate,
 };
 pub use mutex_trylock_branch::{
     TryLockBranchCertificate, TryLockBranchPoint, TryLockBranchProgram, TryLockBranchRecheckError,

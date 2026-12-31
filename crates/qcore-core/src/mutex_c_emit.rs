@@ -58,9 +58,9 @@ use std::fmt::Write;
 
 use crate::c_program::{self, Fragment, Section};
 use crate::mutex_invariant::{
-    AccessFootprint, AccessKind, AdmittedProtectionGrowth, ConcurrencyProfile, GuardId,
-    InvariantId, MutexId, MutexInvariantCertificate, MutexInvariantEvent, MutexInvariantProgram,
-    SharedResourceId, TaskId,
+    AccessFootprint, AccessKind, AdmittedChildErrorExit, AdmittedProtectionGrowth,
+    ConcurrencyProfile, GuardId, InvariantId, MutexId, MutexInvariantCertificate,
+    MutexInvariantEvent, MutexInvariantProgram, SharedResourceId, TaskId,
 };
 
 /// One line of the execution observation. The reference interpreter and the
@@ -198,9 +198,12 @@ fn event_task(event: &MutexInvariantEvent) -> Option<TaskId> {
 ///   order rather than some other interleaving of it.
 /// * **One root.** Every event outside a child segment belongs to the task the
 ///   first `Spawn` names as parent.
-/// * **No typed-error exit in a child.** The model gives a child's exit status
-///   no meaning at the join, so rendering one would invent semantics
-///   (`MUTEX-SHARE-CROSS-EMISSION-CHILD-ERROR-EXIT`).
+/// * **Child typed-error exit (`MUTEX-SHARE-CROSS-EMISSION-CHILD-ERROR-EXIT`).**
+///   A child segment may carry a [`MutexInvariantEvent::ErrorExit`] whose guard
+///   is released cleanly before the join; the child function returns its exit
+///   status and the parent propagates/records it at `thrd_join`. Any
+///   unadmitted error exit (one not matched by the certificate's
+///   `child_error_exits`) is refused fail-closed at emission and interpretation.
 /// * **No `GuardLocalJoin`, `TransferCustody` or `RegisterWaiter`**, anywhere —
 ///   the pre-existing exclusions of [`is_single_task_trace`], unmoved.
 #[must_use]
@@ -220,12 +223,11 @@ pub fn classify_trace(program: &MutexInvariantProgram) -> TraceShape {
                 }
                 let mut cursor = index + 1;
                 let end = loop {
-                    // A malformed segment — unmatched, nested, interleaved with
-                    // its parent's events, or carrying a typed-error exit — is
-                    // reported at its **`Spawn`**, which is the event whose
-                    // rendering the backend cannot construct. Reporting the
-                    // offending member instead would name an event that is
-                    // perfectly renderable on its own.
+                    // A malformed segment — unmatched, nested, or interleaved
+                    // with its parent's events — is reported at its **`Spawn`**,
+                    // which is the event whose rendering the backend cannot
+                    // construct. Reporting the offending member instead would
+                    // name an event that is perfectly renderable on its own.
                     let Some(event) = events.get(cursor) else {
                         return TraceShape::Outside { event: index };
                     };
@@ -234,12 +236,9 @@ pub fn classify_trace(program: &MutexInvariantProgram) -> TraceShape {
                             parent: joined_parent,
                             child: joined_child,
                         } if joined_parent == parent && joined_child == child => break cursor,
-                        // A nested spawn, a mismatched join, a guard-local
-                        // join, a custody transfer, a registered waiter, or a
-                        // typed-error exit inside the child.
+                        // A nested spawn or a mismatched join inside the child.
                         MutexInvariantEvent::Spawn { .. }
-                        | MutexInvariantEvent::Join { .. }
-                        | MutexInvariantEvent::ErrorExit { .. } => {
+                        | MutexInvariantEvent::Join { .. } => {
                             return TraceShape::Outside { event: index };
                         }
                         other => {
@@ -372,6 +371,45 @@ fn admitted_growth(
     }
 }
 
+/// Decide whether `segment` carries an admitted child typed-error exit — card
+/// `MUTEX-SHARE-CROSS-EMISSION-CHILD-ERROR-EXIT`.
+///
+/// If the child segment contains no `ErrorExit`, returns `Ok(None)`. If it
+/// contains one or more `ErrorExit` events, every one must name a guard minted
+/// earlier in the trace, and the final exit status must match an
+/// [`AdmittedChildErrorExit`] on `certificate` at `segment.join`. An unadmitted
+/// child error exit is refused fail-closed at `segment.spawn`.
+fn admitted_child_error_exit(
+    program: &MutexInvariantProgram,
+    certificate: &MutexInvariantCertificate,
+    segment: &ChildSegment,
+) -> Result<Option<u32>, MutexEmissionRefusal> {
+    let mut exit_status: Option<u32> = None;
+    for index in (segment.spawn + 1)..segment.join {
+        if let MutexInvariantEvent::ErrorExit { guard, exit, .. } = &program.events[index] {
+            holding_mutex(program, index, *guard)
+                .map_err(|_| MutexEmissionRefusal::UnsupportedEvent { event: segment.spawn })?;
+            exit_status = Some(*exit);
+        }
+    }
+    let Some(exit) = exit_status else {
+        return Ok(None);
+    };
+    let expected = AdmittedChildErrorExit {
+        event: segment.join,
+        parent: segment.parent,
+        child: segment.child,
+        exit,
+    };
+    if certificate.child_error_exits.contains(&expected) {
+        Ok(Some(exit))
+    } else {
+        Err(MutexEmissionRefusal::UnsupportedEvent {
+            event: segment.spawn,
+        })
+    }
+}
+
 /// The payload type of each typed protected resource (card
 /// `W48-QR-SCALAR-TYPES-R6`, `protected TYPE`). A resource absent from it is a
 /// `protected N` byte region, exactly as before the card.
@@ -409,8 +447,19 @@ pub fn interpret_typed_mutex_program(
         return Err(MutexEmissionRefusal::UncheckedProfile);
     }
     let extents = resource_extents(program)?;
-    if let TraceShape::Outside { event } = classify_trace(program) {
-        return Err(MutexEmissionRefusal::UnsupportedEvent { event });
+    let mut child_exits = BTreeMap::<usize, u32>::new();
+    match classify_trace(program) {
+        TraceShape::SingleTask => {}
+        TraceShape::ForkJoin { children } => {
+            for segment in &children {
+                if let Some(exit) = admitted_child_error_exit(program, certificate, segment)? {
+                    child_exits.insert(segment.join, exit);
+                }
+            }
+        }
+        TraceShape::Outside { event } => {
+            return Err(MutexEmissionRefusal::UnsupportedEvent { event });
+        }
     }
     let mut bytes: BTreeMap<SharedResourceId, Vec<u8>> = extents
         .iter()
@@ -432,7 +481,11 @@ pub fn interpret_typed_mutex_program(
                 trace.push(format!("spawn {parent} {child}"));
             }
             MutexInvariantEvent::Join { parent, child } => {
-                trace.push(format!("join {parent} {child}"));
+                if let Some(exit) = child_exits.get(&index) {
+                    trace.push(format!("join {parent} {child} exit {exit}"));
+                } else {
+                    trace.push(format!("join {parent} {child}"));
+                }
             }
             MutexInvariantEvent::CreateMutex { mutex, .. } => {
                 trace.push(format!("create {mutex}"));
@@ -835,7 +888,10 @@ fn emit_fork_join(
     }
     // One function per child, in trace order, each carrying exactly the events
     // the classification assigned to it.
+    let mut child_exits = BTreeMap::<usize, Option<u32>>::new();
     for segment in children {
+        let child_exit = admitted_child_error_exit(program, certificate, segment)?;
+        child_exits.insert(segment.spawn, child_exit);
         let mut body = String::new();
         for index in (segment.spawn + 1)..segment.join {
             render_event(
@@ -848,13 +904,23 @@ fn emit_fork_join(
                 payloads,
             )?;
         }
-        writeln!(
-            file_scope,
-            "\nstatic int {name}(void *qcore_task_arg)\n{{\n    \
-             (void)qcore_task_arg;\n{body}    return 0;\n}}",
-            name = child_function(segment.child)
-        )
-        .unwrap();
+        if child_exit.is_some() {
+            writeln!(
+                file_scope,
+                "\nstatic int {name}(void *qcore_task_arg)\n{{\n    \
+                 (void)qcore_task_arg;\n    int qcore_exit = 0;\n{body}    return qcore_exit;\n}}",
+                name = child_function(segment.child)
+            )
+            .unwrap();
+        } else {
+            writeln!(
+                file_scope,
+                "\nstatic int {name}(void *qcore_task_arg)\n{{\n    \
+                 (void)qcore_task_arg;\n{body}    return 0;\n}}",
+                name = child_function(segment.child)
+            )
+            .unwrap();
+        }
     }
 
     let mut source = String::new();
@@ -885,14 +951,25 @@ fn emit_fork_join(
                 name = child_function(child)
             )
             .unwrap();
-            writeln!(
-                source,
-                "    {{ int qcore_task_result_{child} = 0;\n      \
-                 if (thrd_join(qcore_thread_{child}, &qcore_task_result_{child}) != thrd_success) qcore_fail(\"thrd_join\");\n      \
-                 if (qcore_task_result_{child} != 0) qcore_fail(\"child task\"); }}\n    \
-                 qcore_diagnostic_log(QCORE_LOG_DEBUG, QCORE_DIAG_TASK_JOIN, {parent}, {child}, INT64_C(0), (const char *)0);"
-            )
-            .unwrap();
+            if child_exits.get(&segment.spawn).copied().flatten().is_some() {
+                writeln!(
+                    source,
+                    "    {{ int qcore_task_result_{child} = 0;\n      \
+                     if (thrd_join(qcore_thread_{child}, &qcore_task_result_{child}) != thrd_success) qcore_fail(\"thrd_join\");\n      \
+                     if (qcore_task_result_{child} != 0) qcore_exit = qcore_task_result_{child};\n      \
+                     qcore_diagnostic_log(QCORE_LOG_DEBUG, QCORE_DIAG_TASK_JOIN, {parent}, {child}, (int64_t)qcore_task_result_{child}, (const char *)0); }}"
+                )
+                .unwrap();
+            } else {
+                writeln!(
+                    source,
+                    "    {{ int qcore_task_result_{child} = 0;\n      \
+                     if (thrd_join(qcore_thread_{child}, &qcore_task_result_{child}) != thrd_success) qcore_fail(\"thrd_join\");\n      \
+                     if (qcore_task_result_{child} != 0) qcore_fail(\"child task\"); }}\n    \
+                     qcore_diagnostic_log(QCORE_LOG_DEBUG, QCORE_DIAG_TASK_JOIN, {parent}, {child}, INT64_C(0), (const char *)0);"
+                )
+                .unwrap();
+            }
             index = segment.join + 1;
             continue;
         }

@@ -544,6 +544,24 @@ pub struct AdmittedGuardLocalJoin {
     pub quiet_subtree: Vec<TaskId>,
 }
 
+/// One child typed-error exit observed at its join point — card
+/// `MUTEX-SHARE-CROSS-EMISSION-CHILD-ERROR-EXIT`.
+///
+/// A child task that exits a critical section via
+/// [`MutexInvariantEvent::ErrorExit`] must have released every guard it held
+/// (with its invariant closed and no escaping borrows) before its parent joins
+/// it. At the matching [`MutexInvariantEvent::Join`], the checker records the
+/// child's exit status here so the join point gives the child's error exit a
+/// well-defined meaning while preserving mutex invariants and custody
+/// conservation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct AdmittedChildErrorExit {
+    pub event: usize,
+    pub parent: TaskId,
+    pub child: TaskId,
+    pub exit: u32,
+}
+
 /// One admitted protection growth, named on the certificate so a reader can see
 /// exactly which generation grew, when, under which section, over what, and
 /// which declared predicate identity the growth replaced. A certificate with an
@@ -869,6 +887,10 @@ pub struct MutexInvariantCertificate {
     /// guard-local rule. Empty unless the trace used
     /// [`MutexInvariantEvent::GuardLocalJoin`] *and* every condition held.
     pub admitted_guard_local_joins: Vec<AdmittedGuardLocalJoin>,
+    /// Child typed-error exits observed at their matching joins — card
+    /// `MUTEX-SHARE-CROSS-EMISSION-CHILD-ERROR-EXIT`. Empty unless a joined
+    /// child executed an admitted [`MutexInvariantEvent::ErrorExit`].
+    pub child_error_exits: Vec<AdmittedChildErrorExit>,
     /// Protected-shape growths admitted by `§ Protection growth`. Empty unless
     /// the trace used [`MutexInvariantEvent::GrowProtection`] *and* every
     /// condition held; a reader must not read an empty vector as "growth was
@@ -1343,6 +1365,8 @@ pub fn check_mutex_invariant_program(
     let mut spawn_guards = BTreeMap::<TaskId, BTreeSet<GuardId>>::new();
     let mut mutex_keyed = BTreeSet::<TaskId>::new();
     let mut guard_local_joins = Vec::<AdmittedGuardLocalJoin>::new();
+    let mut task_error_exits = BTreeMap::<TaskId, u32>::new();
+    let mut child_error_exits = Vec::<AdmittedChildErrorExit>::new();
     let mut protection_growths = Vec::<AdmittedProtectionGrowth>::new();
 
     for (index, event) in program.events.iter().enumerate() {
@@ -1401,6 +1425,14 @@ pub fn check_mutex_invariant_program(
                             child: *child,
                         });
                         break 'event;
+                    }
+                    if let Some(&exit) = task_error_exits.get(child) {
+                        child_error_exits.push(AdmittedChildErrorExit {
+                            event: index,
+                            parent: *parent,
+                            child: *child,
+                            exit,
+                        });
                     }
                     joined.insert(*child);
                     joiner_of.insert(*child, *parent);
@@ -2054,6 +2086,9 @@ pub fn check_mutex_invariant_program(
                         to: InvariantPhase::Absent,
                         witness: None,
                     });
+                    if let MutexInvariantEvent::ErrorExit { exit, .. } = event {
+                        task_error_exits.insert(*task, *exit);
+                    }
                 }
                 MutexInvariantEvent::OpenInvariant { task, guard } => {
                     if !require_active(&clocks, &active, index, *task, &mut diagnostics) {
@@ -2771,6 +2806,7 @@ pub fn check_mutex_invariant_program(
             admitted_invariant_transitions: transitions,
             derived_sync_edges: sync_edges,
             admitted_guard_local_joins: guard_local_joins,
+            child_error_exits,
             admitted_protection_growths: protection_growths,
             declared_lock_ranks: program.lock_ranks.clone(),
         })
@@ -2847,6 +2883,10 @@ pub fn recheck_mutex_invariant_certificate(
             mismatch(
                 "admitted_guard_local_joins",
                 derived.admitted_guard_local_joins != certificate.admitted_guard_local_joins,
+            );
+            mismatch(
+                "child_error_exits",
+                derived.child_error_exits != certificate.child_error_exits,
             );
             mismatch(
                 "admitted_protection_growths",

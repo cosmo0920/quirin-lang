@@ -1075,22 +1075,6 @@ fn every_way_out_of_the_fork_join_shape_is_refused_at_its_own_event() {
         1,
     ));
 
-    let mut error_exit = base.clone();
-    error_exit.events.insert(
-        6,
-        MutexInvariantEvent::ErrorExit {
-            task: 1,
-            guard: 1,
-            exit: 3,
-        },
-    );
-    cases.push((
-        "a typed-error exit inside a child, whose status the model gives no \
-         meaning at the join",
-        error_exit,
-        1,
-    ));
-
     let mut guard_local = base.clone();
     guard_local.events[7] = MutexInvariantEvent::GuardLocalJoin {
         parent: 0,
@@ -1176,6 +1160,32 @@ fn every_way_out_of_the_fork_join_shape_is_refused_at_its_own_event() {
             "{description}: reference execution"
         );
     }
+}
+
+#[test]
+fn an_unadmitted_child_error_exit_is_refused_by_emission_and_reference() {
+    use crate::mutex_c_emit::{
+        MutexEmissionRefusal, emit_mutex_c11, interpret_mutex_program,
+    };
+
+    let base = fork_join_trace();
+    let base_cert = check_mutex_invariant_program(&base).unwrap();
+    let mut with_error_exit = base;
+    with_error_exit.events[6] = MutexInvariantEvent::ErrorExit {
+        task: 1,
+        guard: 1,
+        exit: 3,
+    };
+    // Supplying a certificate that did not admit this child's error exit must
+    // fail closed in both emission and reference interpretation.
+    assert_eq!(
+        emit_mutex_c11(&with_error_exit, &base_cert),
+        Err(MutexEmissionRefusal::UnsupportedEvent { event: 1 })
+    );
+    assert_eq!(
+        interpret_mutex_program(&with_error_exit, &base_cert),
+        Err(MutexEmissionRefusal::UnsupportedEvent { event: 1 })
+    );
 }
 
 // ---------------------------------------------------------------------------
