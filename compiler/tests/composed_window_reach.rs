@@ -947,6 +947,7 @@ fn shape_key(event: &BufferEvent) -> &'static str {
             ..
         } => "FieldWrite.literal",
         BufferEvent::CopyBind { .. } => "CopyBind",
+        BufferEvent::MoveBind { .. } => "MoveBind",
         BufferEvent::Return => "Return",
     }
 }
@@ -1064,6 +1065,10 @@ fn sample(key: &str, name: &str) -> BufferEvent {
         },
         "CopyBind" => BufferEvent::CopyBind {
             binding: "c".to_owned(),
+            source: n(),
+        },
+        "MoveBind" => BufferEvent::MoveBind {
+            binding: "m".to_owned(),
             source: n(),
         },
         "Return" => BufferEvent::Return,

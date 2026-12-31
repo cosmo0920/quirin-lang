@@ -738,7 +738,9 @@ pub fn buffer_event_statement(
         | BufferEvent::FieldExtent { .. }
         | BufferEvent::FieldRelease { .. }
         // Card `W48-QR-USABLE-RECORDS`: a field write likewise.
-        | BufferEvent::FieldWrite { .. } => {
+        | BufferEvent::FieldWrite { .. }
+        // Card `W48-QR-RECORD-WHOLE-MOVE`: a whole-record move likewise.
+        | BufferEvent::MoveBind { .. } => {
             return Err(BufferEmissionRefusal::UnemittableRecord { event: index });
         }
         // **Refused, not skipped** — see [`BufferEmissionRefusal::UnemittableLend`].
@@ -1367,6 +1369,44 @@ fn emit_event_sequence(
                 let type_name = records.bound[from].clone();
                 let emitted = record_binding_name(binding);
                 records.bound.insert(binding.clone(), type_name.clone());
+                let _ = writeln!(
+                    source,
+                    "{indent}struct {} {emitted} = {};",
+                    record_type_tag(&type_name),
+                    record_binding_name(from)
+                );
+            }
+            // Card `W48-QR-RECORD-WHOLE-MOVE`: whole-record move of a record
+            // that owns. Emits one C struct value assignment and transfers
+            // live owned-leaf custody and field extents from `from` to
+            // `binding`, removing `from` from `records.live_fields` so `from`
+            // is never freed.
+            BufferEvent::MoveBind {
+                binding,
+                source: from,
+            } => {
+                let Some(type_name) = records.bound.get(from).cloned() else {
+                    return Err(BufferEmissionRefusal::Unbound {
+                        event: index,
+                        name: from.clone(),
+                    });
+                };
+                let emitted = record_binding_name(binding);
+                records.bound.insert(binding.clone(), type_name.clone());
+                if let Some(live) = records.live_fields.remove(from) {
+                    for leaf in &live {
+                        if let Some(extent) = records
+                            .field_extents
+                            .get(&(from.clone(), leaf.clone()))
+                            .copied()
+                        {
+                            records
+                                .field_extents
+                                .insert((binding.clone(), leaf.clone()), extent);
+                        }
+                    }
+                    records.live_fields.insert(binding.clone(), live);
+                }
                 let _ = writeln!(
                     source,
                     "{indent}struct {} {emitted} = {};",

@@ -2828,6 +2828,17 @@ impl<'a> Builder<'a> {
                 self.construct_record(rhs, span, &ty)?,
             )));
         }
+        // Card `W48-QR-RECORD-WHOLE-MOVE`: `let [mut] NAME = move RECORD;`
+        // moves a whole record that owns to the new binding and marks the
+        // source moved.
+        if rhs.len() == 2
+            && word(rhs.first(), "move")
+            && let Some(source) = name(rhs.get(1))
+            && matches!(self.lookup(source, span), Ok((_, ValueType::Record(_))))
+        {
+            let source = source.to_owned();
+            return self.record_move(&source, span).map(Some);
+        }
         let Some((root, path, after)) = records::token_path(rhs, 0) else {
             return Ok(None);
         };

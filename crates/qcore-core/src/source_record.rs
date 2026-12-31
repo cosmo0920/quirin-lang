@@ -670,6 +670,10 @@ pub enum RecordRefusal {
     /// another, which this revision does not spell; its fields are read one by
     /// one (`W48-QR-NESTED-OWNED-SUBRECORD-MOVE`).
     SubRecordOwns { path: String, declared: String },
+    /// A whole-record move (`let NAME = move SOURCE;`, card
+    /// `W48-QR-RECORD-WHOLE-MOVE`) naming a value that is not a record with an
+    /// owned field — a scalar or a record of scalars has no custody to move.
+    MoveRequiresOwningRecord { name: String },
 }
 
 impl RecordRefusal {
@@ -721,7 +725,8 @@ impl RecordRefusal {
             // no fields, and a record field given something else, are the
             // same condition.
             | Self::PathThroughNonRecord { .. }
-            | Self::FieldTakesARecord { .. } => "Q052",
+            | Self::FieldTakesARecord { .. }
+            | Self::MoveRequiresOwningRecord { .. } => "Q052",
             // Card `W48-QR-SCALAR-TYPES-R3`: a literal outside its field's
             // type is the band's **range** condition, widened.
             Self::FieldLiteralOutOfRange { .. } => "Q053",
@@ -936,6 +941,11 @@ impl fmt::Display for RecordRefusal {
                 f,
                 "`{name}.{field}` is a `{type_name}` field declared `{declared}`, not a buffer; a \
                  store, a load, an extent read and a release name a field declared `bytes`"
+            ),
+            Self::MoveRequiresOwningRecord { name } => write!(
+                f,
+                "`{name}` is not a record with an owned field; `let NAME = move {name};` moves a \
+                 record that owns a buffer — copy a plain value with `let NAME = {name};` instead"
             ),
         }
     }

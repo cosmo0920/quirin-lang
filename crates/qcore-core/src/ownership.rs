@@ -436,6 +436,17 @@ pub enum OwnershipOp {
     /// of a record that was dropped or moved is a use after drop or move, like
     /// every other access to it.
     AccessRecord(String),
+    /// **The whole-record move rule** (card `W48-QR-RECORD-WHOLE-MOVE`): move
+    /// a live aggregate `from` whole to a fresh binding `to`. Every leaf of
+    /// `from` moves to `to` keeping its state (live `Owned(r)` re-keyed in the
+    /// ledger to `to.<leaf>`, hole `Moved`/`Dropped` stays a hole), every
+    /// source leaf and `from` itself become [`Binding::Moved`], and `to`
+    /// becomes [`Binding::Aggregate`] with the same leaf list. Every
+    /// precondition is checked before any mutation.
+    MoveRecord {
+        from: String,
+        to: String,
+    },
     /// **The lexical-scope rule** (card `LOOP-SUMMARY-IN-ARM`). Run the body,
     /// then forget the names it bound. Each must have been released or moved:
     /// one that still holds a resource is refused
@@ -607,6 +618,7 @@ impl OwnershipState {
             OwnershipOp::ComposeNested { owner, parts } => self.compose_parts(owner, parts),
             OwnershipOp::RefillField { from, into } => self.refill(from, into),
             OwnershipOp::AccessRecord(base) => self.access_record(base),
+            OwnershipOp::MoveRecord { from, to } => self.move_record(from, to),
             OwnershipOp::Scope(body) => self.scope(body),
         }
     }
@@ -833,6 +845,54 @@ impl OwnershipState {
                 Err(OwnershipError::NotAnAggregate(base.to_owned()))
             }
         }
+    }
+
+    /// **The whole-record move rule** (card `W48-QR-RECORD-WHOLE-MOVE`): see
+    /// [`OwnershipOp::MoveRecord`]. Every precondition is checked before any
+    /// binding moves, so a refused move changes nothing.
+    fn move_record(&mut self, from: &str, to: &str) -> Result<(), OwnershipError> {
+        let dest = Place::name(to);
+        if self.bindings.contains_key(&dest) {
+            return Err(OwnershipError::BindingAlreadyExists(to.into()));
+        }
+        let leaves = match self.binding(&Place::name(from))? {
+            Binding::Aggregate { fields } => fields.clone(),
+            Binding::Moved => return Err(OwnershipError::UseAfterMove(from.into())),
+            Binding::Dropped => return Err(OwnershipError::UseAfterDrop(from.into())),
+            Binding::Borrowed { .. } => return Err(OwnershipError::MoveOfBorrow(from.into())),
+            Binding::Owned(_) => return Err(OwnershipError::NotAnAggregate(from.into())),
+        };
+        let mut moves: Vec<(Vec<String>, Place, Binding)> = Vec::with_capacity(leaves.len());
+        for leaf in &leaves {
+            let place = Place::Field(FieldPath::nested(from.to_owned(), leaf.clone()));
+            let binding = self
+                .bindings
+                .get(&place)
+                .cloned()
+                .ok_or(OwnershipError::LedgerInvariantViolation)?;
+            if let Binding::Owned(resource) = binding
+                && self.has_any_borrow(resource)
+            {
+                return Err(OwnershipError::MoveWhileBorrowed(place.spelling()));
+            }
+            moves.push((leaf.clone(), place, binding));
+        }
+        for (leaf, source, binding) in &moves {
+            let target = Place::Field(FieldPath::nested(to.to_owned(), leaf.clone()));
+            if let Binding::Owned(resource) = binding {
+                let entry = self
+                    .ledger
+                    .get_mut(resource)
+                    .ok_or(OwnershipError::LedgerInvariantViolation)?;
+                entry.owner = target.clone();
+            }
+            self.bindings.insert(source.clone(), Binding::Moved);
+            self.bindings.insert(target, binding.clone());
+        }
+        self.bindings.insert(Place::name(from), Binding::Moved);
+        self.bindings
+            .insert(dest, Binding::Aggregate { fields: leaves });
+        Ok(())
     }
 
     fn read(&self, place: &Place) -> Result<(), OwnershipError> {

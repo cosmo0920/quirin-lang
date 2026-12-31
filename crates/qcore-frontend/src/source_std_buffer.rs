@@ -725,6 +725,21 @@ fn lower_let(
             None => {}
         }
     }
+    // Card `W48-QR-RECORD-WHOLE-MOVE`: `let NAME = move SOURCE ;` — the
+    // whole-record move of a record that owns. Tried before `CopyBind` (which
+    // takes a single bare word at index 3); `move` is already a reserved source
+    // word, so no binding can be named `move`, and this claims no other form's
+    // shape. Deliberately not a `buffer_use`, for `CopyBind`'s reason.
+    if word(window, 3) == Some("move")
+        && let Some(source) = word(window, 4)
+        && symbol(window, 5, Symbol::Semicolon)
+        && window.len() == 6
+    {
+        return Some(BufferEvent::MoveBind {
+            binding: binding.to_owned(),
+            source: source.to_owned(),
+        });
+    }
     // `let NAME = NAME ;` — **the copy bind** (card `OWNED-FIELD-ROUTE-REACH`,
     // wave 41).
     //
@@ -1612,7 +1627,8 @@ impl LoweringConstants {
             // rather than by that card's own; a bound spelled through a copy
             // is refused by name, in the same direction as a bound read out of
             // a byte (`AGGREGATE-BOUND-FROM-FIELD`'s shape at a copy).
-            | BufferEvent::CopyBind { .. } => {}
+            | BufferEvent::CopyBind { .. }
+            | BufferEvent::MoveBind { .. } => {}
             // Card `W48-QR-SCALAR-TYPES-R3` left a conversion out of this tier
             // (`W48-QR-TYPES-LOOP-BOUNDS`). Card `W48-QR-SCALAR-TYPES-R5`
             // admits it, and **not** by a second rule: the conversion of a

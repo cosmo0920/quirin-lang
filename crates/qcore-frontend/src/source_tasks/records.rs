@@ -850,7 +850,8 @@ impl Builder<'_> {
     }
 
     /// `let NAME = RECORD ;` — a copy of a record of scalars. A record that
-    /// owns has no whole-record move spelling (W48-QR-RECORD-WHOLE-MOVE).
+    /// owns must be moved explicitly with `let NAME = move RECORD;`
+    /// (`W48-QR-RECORD-WHOLE-MOVE`).
     pub(super) fn record_copy(
         &mut self,
         source: &str,
@@ -866,15 +867,64 @@ impl Builder<'_> {
                 span,
                 SemanticPass::Concurrency,
                 format!(
-                    "`{source}` owns a Buffer, so binding it whole to another name would move \
-                     it, and a record has no whole-record move spelling on this route \
-                     (W48-QR-RECORD-WHOLE-MOVE)"
+                    "`{source}` owns a Buffer, so binding it whole to another name requires an \
+                     explicit move: `let NAME = move {source};`"
                 ),
             ));
         }
         let leaves = self.copy_leaves(&record.leaves, span)?;
         Ok(ValueType::Record(RecordValue {
             ty: record.ty,
+            leaves,
+            state: RecordState::Live,
+        }))
+    }
+
+    /// `let [mut] NAME = move RECORD ;` — whole-record move of a record that
+    /// owns (card `W48-QR-RECORD-WHOLE-MOVE`). Moves every owned leaf to a
+    /// fresh slot, copies every scalar leaf, and marks `source` moved so any
+    /// later use of `source` or its fields refuses as use-after-move.
+    pub(super) fn record_move(
+        &mut self,
+        source: &str,
+        span: Span,
+    ) -> Result<ValueType, SourceDiagnostic> {
+        let (_, mut record) = self.live_record(source, span)?;
+        let owns = record
+            .leaves
+            .iter()
+            .any(|leaf| matches!(leaf.kind, Scalar::OwnedBuffer(_)));
+        if !owns {
+            return Err(failure(
+                span,
+                SemanticPass::Concurrency,
+                format!(
+                    "`{source}` is a record of scalars, which binds by copy: `let NAME = \
+                     {source};` — a `move` has no custody to carry"
+                ),
+            ));
+        }
+        let mut leaves = Vec::with_capacity(record.leaves.len());
+        for leaf in &record.leaves {
+            let slot = self.temporary(span)?;
+            let operand = if matches!(leaf.kind, Scalar::OwnedBuffer(_)) {
+                ScalarOperand::Move(leaf.slot)
+            } else {
+                ScalarOperand::Slot(leaf.slot)
+            };
+            self.bind_leaf_value(slot, operand, span);
+            self.copy_known(leaf.slot, slot);
+            leaves.push(LeafSlot {
+                path: leaf.path.clone(),
+                slot,
+                kind: leaf.kind,
+            });
+        }
+        let ty = record.ty.clone();
+        record.state = RecordState::Moved;
+        self.rebind_record(source, record);
+        Ok(ValueType::Record(RecordValue {
+            ty,
             leaves,
             state: RecordState::Live,
         }))

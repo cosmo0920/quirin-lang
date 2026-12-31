@@ -1024,6 +1024,7 @@ pub fn derived_effects(program: &StringProgram) -> EffectRow {
                 // route lowers none (`buffer_use` does not claim the shape),
                 // so the arm is total rather than reachable.
                 | BufferEvent::CopyBind { .. }
+                | BufferEvent::MoveBind { .. }
                 | BufferEvent::Line(StdIoEvent::Return)
                 | BufferEvent::Return,
             )
@@ -1237,6 +1238,7 @@ fn view_uses_at_any_depth(event: &StringEvent) -> Vec<&str> {
             // `let t = s;` keeps the `Q068` it always had. Listed rather than
             // omitted so the exhaustive match stays the tripwire it is.
             | BufferEvent::CopyBind { .. }
+            | BufferEvent::MoveBind { .. }
             // Card `W48-QR-SCALAR-TYPES-R3`: a conversion names no view, and
             // this route lowers none; listed for the tripwire.
             | BufferEvent::Convert { .. }
@@ -1857,7 +1859,8 @@ pub fn check_string_program_for_target(
                     // lowers none, so the arm is total rather than reachable,
                     // and it is written in the refusing direction (an
                     // unresolvable index is not provably disjoint).
-                    BufferEvent::CopyBind { binding, .. } => {
+                    BufferEvent::CopyBind { binding, .. }
+                    | BufferEvent::MoveBind { binding, .. } => {
                         env.remove(binding);
                     }
                     // Card `W48-QR-SCALAR-TYPES-R3`: a conversion's binding

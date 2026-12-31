@@ -560,6 +560,14 @@ pub enum BufferEvent {
     /// on every route. It is read by `lower_let` alone, so `let t = s;` on the
     /// composed string route keeps the `Q068` it always had.
     CopyBind { binding: String, source: String },
+    /// **The whole-record move** (card `W48-QR-RECORD-WHOLE-MOVE`): `let NAME =
+    /// move SOURCE;`. Moves a record that owns whole from `source` to
+    /// `binding`, re-keying every owned leaf in the ownership ledger
+    /// ([`OwnershipOp::MoveRecord`]) and marking `source` and all of its leaves
+    /// moved so any subsequent use of `source` or `source.field` refuses at
+    /// `Q054`. `let NAME = SOURCE;` without `move` keeps its `CopyOfOwned`
+    /// refusal.
+    MoveBind { binding: String, source: String },
     /// The entry's return. Exactly one, last.
     Return,
 }
@@ -1268,6 +1276,7 @@ pub fn derived_effects(program: &BufferProgram) -> EffectRow {
                 // nothing, for the conversion's reason.
                 | BufferEvent::Compute { .. }
                 | BufferEvent::CopyBind { .. }
+                | BufferEvent::MoveBind { .. }
                 | BufferEvent::Lend { .. }
                 | BufferEvent::Load { .. }
                 | BufferEvent::Extent { .. }
@@ -1655,6 +1664,24 @@ pub fn custody_operations_with_gates(
                         self.operations
                             .push(OwnershipOp::Copy(Self::owner(renames, source)));
                     }
+                    // Card `W48-QR-RECORD-WHOLE-MOVE`: `let g = move f;` moves
+                    // a whole aggregate in the ownership IR, re-keying every
+                    // leaf from `f` to `g` and marking `f` and its leaves
+                    // moved. `f` remains in `self.composed` so any later use
+                    // of `f` or `f.field` still reaches the IR and refuses as
+                    // `UseAfterMove`. A plain buffer at `source` also reaches
+                    // `MoveRecord`, which refuses as `NotAnAggregate` (`Q054`).
+                    BufferEvent::MoveBind { binding, source }
+                        if self.composed.contains_key(source) || self.names(source) =>
+                    {
+                        self.operations.push(OwnershipOp::MoveRecord {
+                            from: Self::owner(renames, source),
+                            to: binding.clone(),
+                        });
+                        if let Some(type_name) = self.composed.get(source).cloned() {
+                            self.composed.insert(binding.clone(), type_name);
+                        }
+                    }
                     BufferEvent::Repeat {
                         variable,
                         count,
@@ -1731,6 +1758,7 @@ pub fn custody_operations_with_gates(
                     | BufferEvent::Convert { .. }
                     | BufferEvent::Compute { .. }
                     | BufferEvent::CopyBind { .. }
+                    | BufferEvent::MoveBind { .. }
                     | BufferEvent::Line(_)
                     | BufferEvent::Return => {}
                 }
@@ -1838,7 +1866,9 @@ fn custody_names_at_any_depth<'a>(event: &'a BufferEvent, into: &mut Vec<WindowN
         // classified key space by the integrator at the wave-41 merge: a copy
         // bind names a plain binding, never a field path, so it is a
         // `WindowName::Binding` and the two cards' rules compose unchanged.
-        BufferEvent::CopyBind { source, .. } => into.push(WindowName::Binding(source.as_str())),
+        BufferEvent::CopyBind { source, .. } | BufferEvent::MoveBind { source, .. } => {
+            into.push(WindowName::Binding(source.as_str()))
+        }
         // Card `W48-QR-SCALAR-TYPES-R3`: a conversion of a name **names its
         // source**, so it is a use of that name, pushed in the refusing
         // direction for the copy bind's reason: a conversion of a loan is
@@ -2305,6 +2335,17 @@ fn lend_custody_operations(program: &BufferProgram) -> Vec<OwnershipOp> {
                             self.scalars.insert(binding.clone(), value);
                         }
                     }
+                    // Card `W48-QR-RECORD-WHOLE-MOVE`: a whole-record move in
+                    // an entry with a lend asks the IR for any acquired buffer
+                    // or loan (which refuses at `Q054`).
+                    BufferEvent::MoveBind { binding, source } => {
+                        if self.acquired.contains(source) || self.loans.contains_key(source) {
+                            operations.push(OwnershipOp::MoveRecord {
+                                from: source.clone(),
+                                to: binding.clone(),
+                            });
+                        }
+                    }
                 }
                 index += 1;
             }
@@ -2484,6 +2525,7 @@ fn lend_custody_operations(program: &BufferProgram) -> Vec<OwnershipOp> {
                         | BufferEvent::FieldLoad { .. }
                         | BufferEvent::FieldExtent { .. }
                         | BufferEvent::FieldRelease { .. }
+                        | BufferEvent::MoveBind { .. }
                         | BufferEvent::Line(_)
                         | BufferEvent::Return => {}
                     }
@@ -2724,6 +2766,35 @@ impl BufferEvaluation {
                     step.errors.push(BufferError::NotAScalar {
                         event: index,
                         name: source.clone(),
+                    });
+                }
+            }
+            // Card `W48-QR-RECORD-WHOLE-MOVE`: `let g = move f;` transfers the
+            // record value and all of its owned leaves (live or hole) to
+            // `binding`. `source` is left in place so any later use of `source`
+            // or `source.field` surfaces the single true `UseAfterMove` refusal
+            // from the ownership IR (`Q054`). Non-owning values refuse here.
+            BufferEvent::MoveBind { binding, source } => {
+                if let Some(value) = self.records.get(source).cloned() {
+                    if self.owns(&value.type_name) {
+                        if let Some(owned) = self.owned_fields.get(source).cloned() {
+                            self.owned_fields.insert(binding.clone(), owned);
+                        }
+                        self.records.insert(binding.clone(), value);
+                    } else {
+                        step.errors.push(BufferError::Record {
+                            event: index,
+                            refusal: RecordRefusal::MoveRequiresOwningRecord {
+                                name: source.clone(),
+                            },
+                        });
+                    }
+                } else if !self.extents.contains_key(source) && !self.loans.contains_key(source) {
+                    step.errors.push(BufferError::Record {
+                        event: index,
+                        refusal: RecordRefusal::MoveRequiresOwningRecord {
+                            name: source.clone(),
+                        },
                     });
                 }
             }
@@ -4024,7 +4095,8 @@ fn owned_field_event(event: &BufferEvent, types: &BTreeMap<String, RecordType>) 
         BufferEvent::FieldStore { .. }
         | BufferEvent::FieldLoad { .. }
         | BufferEvent::FieldExtent { .. }
-        | BufferEvent::FieldRelease { .. } => true,
+        | BufferEvent::FieldRelease { .. }
+        | BufferEvent::MoveBind { .. } => true,
         _ => false,
     }
 }
@@ -4199,18 +4271,22 @@ pub fn check_buffer_program_for_target(
     // (`OWNED-FIELD-LOOP-BODY`). A field read of an **outer** composed record
     // inside a body is refused for the same reason: the move would recur.
     {
-        let composed_outside: BTreeSet<&str> = program
-            .events
-            .iter()
-            .filter_map(|event| match event {
+        let mut composed_outside: BTreeSet<&str> = BTreeSet::new();
+        for event in &program.events {
+            match event {
                 BufferEvent::Construct {
                     binding, type_name, ..
                 } if source_record::owns(&|name: &str| record_types.get(name), type_name) => {
-                    Some(binding.as_str())
+                    composed_outside.insert(binding.as_str());
                 }
-                _ => None,
-            })
-            .collect();
+                BufferEvent::MoveBind { binding, source }
+                    if composed_outside.contains(source.as_str()) =>
+                {
+                    composed_outside.insert(binding.as_str());
+                }
+                _ => {}
+            }
+        }
         for (position, event) in program.events.iter().enumerate() {
             let BufferEvent::Repeat { body, .. } = event else {
                 continue;
@@ -4664,6 +4740,9 @@ impl BufferRun {
             // stepper, so a copy inside a `for` body is decided by the one
             // implementation a top-level one is.
             | BufferEvent::CopyBind { .. }
+            // Card `W48-QR-RECORD-WHOLE-MOVE`: a whole-record move binds a
+            // record value and reaches the same stepper.
+            | BufferEvent::MoveBind { .. }
             // Card `W48-QR-SCALAR-TYPES-R3`: a conversion binds a value and
             // reaches the same stepper.
             | BufferEvent::Convert { .. }
@@ -4950,6 +5029,7 @@ fn body_bindings(events: &[BufferEvent]) -> BTreeSet<String> {
                 // Card `OWNED-FIELD-ROUTE-REACH`: a copy bind binds a name,
                 // and it is body-local exactly as every other binding is.
                 | BufferEvent::CopyBind { binding, .. }
+                | BufferEvent::MoveBind { binding, .. }
                 // Card `W48-QR-SCALAR-TYPES-R3`: so does a conversion.
                 | BufferEvent::Convert { binding, .. }
                 // Card `W48-QR-SCALAR-TYPES-R5`: and a value statement.

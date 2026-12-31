@@ -277,7 +277,7 @@ fn buffer_consumers(event: &BufferEvent, consumed: &mut BTreeMap<String, bool>) 
         // the source is consumed — marked here for the reason the record arms
         // above are, though this route lowers no copy bind at all
         // (`buffer_use` does not claim the shape).
-        BufferEvent::CopyBind { source, .. } => {
+        BufferEvent::CopyBind { source, .. } | BufferEvent::MoveBind { source, .. } => {
             consumed.insert(source.clone(), true);
         }
         BufferEvent::Line(_) | BufferEvent::Return => {}

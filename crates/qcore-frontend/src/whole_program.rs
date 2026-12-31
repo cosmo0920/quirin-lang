@@ -744,7 +744,8 @@ fn collect_ownership_identities(operations: &[OwnershipOp], result: &mut BTreeSe
             // and the live-record check likewise introduce no identity.
             | OwnershipOp::ComposeNested { .. }
             | OwnershipOp::RefillField { .. }
-            | OwnershipOp::AccessRecord(_) => {}
+            | OwnershipOp::AccessRecord(_)
+            | OwnershipOp::MoveRecord { .. } => {}
         }
     }
 }

@@ -1122,3 +1122,100 @@ fn a_scalar_field_is_accessed_only_while_its_record_is_live() {
     .unwrap_err();
     assert_eq!(error, OwnershipError::UseAfterMove("i".into()));
 }
+
+/// **The whole-record move rule** (card `W48-QR-RECORD-WHOLE-MOVE`): moving an
+/// aggregate whole re-keys every leaf from `from` to `to`, preserves holes,
+/// marks `from` and every leaf of `from` moved, and keeps the live footprint
+/// unchanged.
+#[test]
+fn move_record_rekeys_leaves_and_marks_source_moved() {
+    // Full record moved whole, accessed through `g`, then dropped through `g`.
+    let state = check_ownership(&[
+        acquire(1, "b1", 4),
+        acquire(2, "b2", 8),
+        compose("f", &[("head", "b1"), ("body", "b2")]),
+        OwnershipOp::MoveRecord {
+            from: "f".into(),
+            to: "g".into(),
+        },
+        OwnershipOp::AccessRecord("g".into()),
+        OwnershipOp::ReadField(path("g", "head")),
+        OwnershipOp::WriteField(path("g", "body")),
+        OwnershipOp::Drop("g".into()),
+    ])
+    .unwrap();
+    assert_eq!(state.live(), &Footprint::zero());
+
+    // Partial hole preserved across whole-record move: `drop g` tolerates the
+    // hole and releases only the still-live leaf.
+    let state = check_ownership(&[
+        acquire(1, "b1", 4),
+        acquire(2, "b2", 8),
+        compose("f", &[("head", "b1"), ("body", "b2")]),
+        OwnershipOp::MoveOut {
+            from: path("f", "head"),
+            to: "out".into(),
+        },
+        OwnershipOp::MoveRecord {
+            from: "f".into(),
+            to: "g".into(),
+        },
+        OwnershipOp::Drop("out".into()),
+        OwnershipOp::Drop("g".into()),
+    ])
+    .unwrap();
+    assert_eq!(state.live(), &Footprint::zero());
+
+    // Every subsequent use of moved source `f` or `f.buf` refuses fail-closed.
+    for follow_up in [
+        OwnershipOp::AccessRecord("f".into()),
+        OwnershipOp::ReadField(path("f", "buf")),
+        OwnershipOp::WriteField(path("f", "buf")),
+        OwnershipOp::MoveOut {
+            from: path("f", "buf"),
+            to: "x".into(),
+        },
+        OwnershipOp::DropField(path("f", "buf")),
+        OwnershipOp::Drop("f".into()),
+        OwnershipOp::MoveRecord {
+            from: "f".into(),
+            to: "h".into(),
+        },
+        OwnershipOp::Copy("f".into()),
+    ] {
+        let mut ops = vec![
+            acquire(1, "b", 4),
+            compose("f", &[("buf", "b")]),
+            OwnershipOp::MoveRecord {
+                from: "f".into(),
+                to: "g".into(),
+            },
+        ];
+        ops.push(follow_up.clone());
+        let error = execute_ownership(&ops).unwrap_err();
+        assert!(
+            matches!(error, OwnershipError::UseAfterMove(_)),
+            "expected UseAfterMove for {follow_up:?}, got {error:?}"
+        );
+    }
+
+    // Moving a plain owner (not an aggregate) refuses at NotAnAggregate.
+    let error = execute_ownership(&[
+        acquire(1, "b", 4),
+        OwnershipOp::MoveRecord {
+            from: "b".into(),
+            to: "g".into(),
+        },
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::NotAnAggregate("b".into()));
+
+    // Copy of an owning record without move still refuses at CopyOfOwned.
+    let error = execute_ownership(&[
+        acquire(1, "b", 4),
+        compose("f", &[("buf", "b")]),
+        OwnershipOp::Copy("f".into()),
+    ])
+    .unwrap_err();
+    assert_eq!(error, OwnershipError::CopyOfOwned("f".into()));
+}
