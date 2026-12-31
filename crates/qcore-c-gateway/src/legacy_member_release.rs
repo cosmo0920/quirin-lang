@@ -776,26 +776,19 @@ fn borrows_only_its_parameter(contract: Option<&ResourceFunctionContract>) -> bo
 
 /// Whether the token position `release_at` (the `B` of `B -> F` inside a call)
 /// sits directly inside the proven-non-null `then` branch of
-/// `if (B->F) { ... }` / `if (B->F != NULL) { ... }` / `if (NULL != B->F) { ... }`.
-fn is_guarded_nonnull_then(texts: &[&str], release_at: usize, base: &str, field: &str) -> bool {
-    let is_positive_test = |cond: &[&str]| -> bool {
-        let cond = strip_parentheses(cond);
-        if cond == [base, "-", ">", field] {
-            return true;
-        }
-        if let Some(split) = comparison(cond)
-            && cond.get(split..split + 2) == Some(&["!", "="])
-        {
-            let (left, right) = (
-                strip_parentheses(&cond[..split]),
-                strip_parentheses(&cond[split + 2..]),
-            );
-            return (left == [base, "-", ">", field] && is_null_constant(right))
-                || (right == [base, "-", ">", field] && is_null_constant(left));
-        }
-        false
-    };
-    for at in 0..release_at {
+/// `if (B->F) { ... }` / `if (B->F != NULL) { ... }` / `if (NULL != B->F) { ... }`
+/// (or a conjunction containing one), with the `if` starting at or after
+/// `min_if_at` and its guarded body ending at or before `max_end`.
+fn is_guarded_nonnull_then_within(
+    texts: &[&str],
+    release_at: usize,
+    base: &str,
+    field: &str,
+    min_if_at: usize,
+    max_end: usize,
+) -> bool {
+    let place = [base, "-", ">", field];
+    for at in min_if_at..release_at {
         if texts[at] != "if" || texts.get(at + 1) != Some(&"(") {
             continue;
         }
@@ -805,12 +798,13 @@ fn is_guarded_nonnull_then(texts: &[&str], release_at: usize, base: &str, field:
         if cond_close >= release_at {
             continue;
         }
-        if !is_positive_test(&texts[at + 2..cond_close]) {
+        if !cond_proves_nonnull(&texts[at + 2..cond_close], &place) {
             continue;
         }
         if texts.get(cond_close + 1) == Some(&"{") {
             if let Some(block_close) = close_of(texts, cond_close + 1, "{", "}")
                 && release_at < block_close
+                && block_close <= max_end
             {
                 return true;
             }
@@ -818,12 +812,80 @@ fn is_guarded_nonnull_then(texts: &[&str], release_at: usize, base: &str, field:
             let stmt_end = (cond_close + 1..texts.len())
                 .find(|&i| texts[i] == ";")
                 .unwrap_or(texts.len());
-            if release_at < stmt_end {
+            if release_at < stmt_end && stmt_end <= max_end {
                 return true;
             }
         }
     }
     false
+}
+
+/// Whether the token position `release_at` (the `B` of `B -> F` inside a call)
+/// sits directly inside the proven-non-null `then` branch of
+/// `if (B->F) { ... }` / `if (B->F != NULL) { ... }` / `if (NULL != B->F) { ... }`.
+fn is_guarded_nonnull_then(texts: &[&str], release_at: usize, base: &str, field: &str) -> bool {
+    is_guarded_nonnull_then_within(texts, release_at, base, field, 0, texts.len())
+}
+
+/// Card **W45-MEMBER-RELEASE-PREMISES**: whether `texts[at..]` is a statement
+/// `B -> F = <null_constant>;`.
+fn is_nullifying_store(texts: &[&str], at: usize) -> bool {
+    if at > 0 && !matches!(texts[at - 1], ";" | "{" | "}") {
+        return false;
+    }
+    if texts.get(at + 4) != Some(&"=") {
+        return false;
+    }
+    let Some(semi) = (at + 5..texts.len()).find(|&i| texts[i] == ";") else {
+        return false;
+    };
+    is_null_constant(&texts[at + 5..semi])
+}
+
+/// Card **W45-MEMBER-RELEASE-PREMISES**: whether the nullifying store at
+/// `nullify_at` executes immediately and unconditionally after the release at
+/// `release` in the same block, with no intervening call or control flow.
+fn immediate_nullify_after(
+    texts: &[&str],
+    depth: &[usize],
+    release: usize,
+    nullify_at: usize,
+) -> bool {
+    let Some(release_stmt_end) = (release..texts.len()).find(|&i| texts[i] == ";") else {
+        return false;
+    };
+    if nullify_at <= release_stmt_end {
+        return false;
+    }
+    if !unconditionally_after_pos(texts, depth, release, nullify_at) {
+        return false;
+    }
+    if depth[nullify_at] != depth[release]
+        || !depth[release_stmt_end + 1..=nullify_at]
+            .iter()
+            .all(|&d| d == depth[release])
+    {
+        return false;
+    }
+    !texts[release_stmt_end + 1..nullify_at].iter().any(|t| {
+        matches!(
+            *t,
+            "(" | "if"
+                | "else"
+                | "for"
+                | "while"
+                | "do"
+                | "switch"
+                | "return"
+                | "break"
+                | "continue"
+                | "goto"
+                | "case"
+                | "default"
+                | "{"
+                | "}"
+        )
+    })
 }
 
 /// Whether `contract` releases its only parameter.
@@ -1352,34 +1414,53 @@ fn admissible_places(
                     })
                 })
             });
-            let is_nullifying_store = |at: usize| -> bool {
-                if texts.get(at + 4) != Some(&"=") {
-                    return false;
+            // Card W45-MEMBER-RELEASE-PREMISES: allow a single nullifying store
+            // `B->F = NULL;` after `release` (and optional null tests strictly
+            // after an immediate nullifying store); any other use of `B->F`
+            // (including any use between `release` and `B->F = NULL;`) refuses.
+            let mut nullifying_store = None::<usize>;
+            let mut p2_ok = true;
+            for &at in occurrences {
+                if at == release || (at < release && is_null_test(texts, at, 4)) {
+                    continue;
                 }
-                let Some(semi) = (at + 5..texts.len()).find(|&i| texts[i] == ";") else {
-                    return false;
-                };
-                is_null_constant(&texts[at + 5..semi])
-            };
-            let mut nullifying_stores = 0usize;
-            let p2_ok = occurrences.iter().all(|at| {
-                if *at == release || (*at < release && is_null_test(texts, *at, 4)) {
-                    true
-                } else if declared_interior_release && *at > release && is_nullifying_store(*at) {
-                    nullifying_stores += 1;
-                    nullifying_stores == 1
-                } else {
-                    false
+                if at > release && is_nullifying_store(texts, at) && nullifying_store.is_none() {
+                    nullifying_store = Some(at);
+                    continue;
                 }
-            });
+                if let Some(null_at) = nullifying_store
+                    && at > null_at
+                    && immediate_nullify_after(texts, &depth, release, null_at)
+                    && is_null_test(texts, at, 4)
+                {
+                    continue;
+                }
+                p2_ok = false;
+                break;
+            }
             if !p2_ok {
                 continue; // P2: another use of the place
             }
-            if loops
+            let nullified_immediately = nullifying_store
+                .is_some_and(|null_at| immediate_nullify_after(texts, &depth, release, null_at));
+            // P3: outside loops, or (card W45-MEMBER-RELEASE-PREMISES) an
+            // idempotent NULL-guarded clear inside the innermost enclosing loop:
+            // `if (B->F) { free(B->F); B->F = NULL; }` so a second iteration
+            // sees `B->F == NULL` and cannot double-free.
+            let innermost_loop = loops
                 .iter()
-                .any(|(start, end)| *start < release && release < *end)
-            {
-                continue; // P3
+                .copied()
+                .filter(|(start, end)| *start < release && release < *end)
+                .max_by_key(|(start, _)| *start);
+            if let Some((loop_start, loop_end)) = innermost_loop {
+                let idempotent_loop_clear = nullified_immediately
+                    && nullifying_store.is_some_and(|null_at| null_at < loop_end)
+                    && is_guarded_nonnull_then_within(
+                        texts, release, base, field, loop_start, loop_end,
+                    );
+                if !idempotent_loop_clear {
+                    continue; // P3: loop release without in-loop NULL guard + immediate clear
+                }
             }
             let unconditionally_after = |call: usize| {
                 unconditionally_after_pos(texts, &depth, release, call)
@@ -1389,10 +1470,8 @@ fn admissible_places(
                 .iter()
                 .any(|call| unconditionally_after(*call));
             let interior_nullified_after = declared_interior_release
-                && occurrences.iter().any(|at| {
-                    *at > release
-                        && unconditionally_after_pos(texts, &depth, release, *at)
-                        && is_nullifying_store(*at)
+                && nullifying_store.is_some_and(|at| {
+                    unconditionally_after_pos(texts, &depth, release, at)
                 });
             // Card W45-SR5-SOUNDNESS: every `R(B)` of the body, before or
             // after the release, is read for what `R` does to `B->F`. A
@@ -1436,7 +1515,7 @@ fn admissible_places(
                     None | Some(MemberEffect::Unknown) => withheld = true,
                 }
             }
-            if (released_after || interior_nullified_after) && !withheld {
+            if (released_after || nullified_immediately || interior_nullified_after) && !withheld {
                 admitted.insert((base.clone(), (*field).to_owned()));
                 if is_nonnull_guarded {
                     guarded_nonnull.insert((base.clone(), (*field).to_owned()));

@@ -718,3 +718,96 @@ fn carried_link_survives_member_release_and_disjoint_helper() {
         "helper touching _head must kill carried link"
     );
 }
+
+#[test]
+fn w45_member_release_premises_positives_certify() {
+    let cases: &[(&str, &str)] = &[
+        (
+            "member clear without base release",
+            "void subject(struct node *n) { q_nullable_free(n->buf); n->buf = 0; }\n",
+        ),
+        (
+            "guarded nullable clear without base release",
+            "void subject(struct node *n) { if (n->buf) { q_nullable_free(n->buf); n->buf = 0; } }\n",
+        ),
+        (
+            "guarded nonnull clear without base release",
+            "void subject(struct node *n) { if (n->buf != ((void *)0)) { q_free(n->buf); n->buf = ((void *)0); } }\n",
+        ),
+        (
+            "multiple cleared members without base release",
+            "void subject(struct node *n) { if (n->buf) { q_nullable_free(n->buf); n->buf = 0; } \
+             if (n->next) { q_free(n->next); n->next = 0; } }\n",
+        ),
+        (
+            "for-loop null-guarded clear",
+            "void subject(struct node *n, int k) { int i; for (i = 0; i < k; i++) { \
+             if (n->buf) { q_nullable_free(n->buf); n->buf = 0; } } }\n",
+        ),
+        (
+            "for-loop null-guarded nonnull clear",
+            "void subject(struct node *n, int k) { int i; for (i = 0; i < k; i++) { \
+             if (n->buf != ((void *)0)) { q_free(n->buf); n->buf = 0; } } }\n",
+        ),
+        (
+            "while-loop null-guarded clear",
+            "void subject(struct node *n, int k) { while (k > 0) { \
+             if (n->buf) { q_nullable_free(n->buf); n->buf = 0; } k--; } }\n",
+        ),
+    ];
+    for (reason, body) in cases {
+        let summary = analyze(body);
+        assert_eq!(
+            status(&summary, "subject"),
+            AnalysisStatus::Safe,
+            "{reason}: {:?}",
+            summary.functions["subject"].diagnostics
+        );
+    }
+}
+
+#[test]
+fn w45_member_release_premises_negatives_stay_refused() {
+    let cases: &[(&str, &str)] = &[
+        (
+            "dangling nonnull member without nullify or base release",
+            "void subject(struct node *n) { if (n->buf) { q_free(n->buf); } }\n",
+        ),
+        (
+            "loop release without nullify",
+            "void subject(struct node *n, int k) { int i; for (i = 0; i < k; i++) { \
+             if (n->buf) { q_nullable_free(n->buf); } } }\n",
+        ),
+        (
+            "loop release with nullify outside loop",
+            "void subject(struct node *n, int k) { int i; for (i = 0; i < k; i++) { \
+             if (n->buf) { q_nullable_free(n->buf); } } n->buf = 0; }\n",
+        ),
+        (
+            "loop release without in-loop null guard",
+            "void subject(struct node *n, int k) { int i; for (i = 0; i < k; i++) { \
+             q_nullable_free(n->buf); n->buf = 0; } }\n",
+        ),
+        (
+            "use after release before nullify",
+            "void subject(struct node *n) { q_nullable_free(n->buf); q_peek(n->buf); n->buf = 0; }\n",
+        ),
+        (
+            "intervening call before nullify",
+            "void subject(struct node *n) { if (n->buf) { q_free(n->buf); q_peek(n); n->buf = 0; } }\n",
+        ),
+        (
+            "double release with nullify",
+            "void subject(struct node *n) { q_nullable_free(n->buf); q_nullable_free(n->buf); n->buf = 0; }\n",
+        ),
+    ];
+    for (reason, body) in cases {
+        let summary = analyze(body);
+        assert_ne!(
+            status(&summary, "subject"),
+            AnalysisStatus::Safe,
+            "{reason}: {:?}",
+            summary.functions["subject"].diagnostics
+        );
+    }
+}
