@@ -85,7 +85,9 @@ pub const CHAIN_FILE: &str = "chain.json";
 
 /// Usage text.
 pub const USAGE: &str = "usage: quirin-audit --output OUT measure chain \
-(--step RECORD[#BEFORE->AFTER[~]] | --runs BEFORE_DIR AFTER_DIR)... [--declared N=FILE]... \
+(--step RECORD[#BEFORE->AFTER[~]] | --runs BEFORE_DIR AFTER_DIR)... \
+[--checkpoint RECORD[#BEFORE->AFTER[~]]]... \
+[--declared N=FILE]... \
 [--attribute N=RECORD[#BEFORE->AFTER[~]]]...\ntwo or more steps, in chain order";
 
 /// One step as given.
@@ -102,10 +104,43 @@ pub enum StepSpec {
     Runs { before: String, after: String },
 }
 
+/// One unjoined figure/row checkpoint record (`--checkpoint RECORD[#BEFORE->AFTER[~]]`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckpointSpec {
+    pub path: String,
+    pub comparison: Option<String>,
+    pub reversed: bool,
+}
+
+/// How a figure checkpoint's before/after totals align with a step's totals.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckpointAnchor {
+    /// Checkpoint `before` totals equal step `before` totals.
+    Before,
+    /// Checkpoint `after` totals equal step `after` totals.
+    After,
+    /// Both `before` and `after` totals equal the step's `before` and `after` totals.
+    Both,
+}
+
+impl CheckpointAnchor {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Before => "before",
+            Self::After => "after",
+            Self::Both => "both",
+        }
+    }
+}
+
 /// The parsed flags of `measure chain`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChainOptions {
     pub steps: Vec<StepSpec>,
+    /// Unjoined figure/row checkpoint records (`--checkpoint`), never bridging
+    /// `--step` links.
+    pub checkpoints: Vec<CheckpointSpec>,
     /// `(step number, 1-based; prediction file)`, any number per step.
     pub declared: Vec<(usize, String)>,
     /// `(step number; a card's own native-comparison record[#LABEL])`: the
@@ -199,6 +234,20 @@ pub fn parse(arguments: &[String]) -> Result<ChainOptions, String> {
                 let (before, after) = (value(1)?, value(2)?);
                 options.steps.push(StepSpec::Runs { before, after });
                 index += 3;
+            }
+            "--checkpoint" => {
+                let text = value(1)?;
+                let (path, comparison, reversed) = parse_record_selector("--checkpoint", &text)?;
+                let spec = CheckpointSpec {
+                    path,
+                    comparison,
+                    reversed,
+                };
+                if options.checkpoints.contains(&spec) {
+                    return Err(format!("--checkpoint {text} is given twice"));
+                }
+                options.checkpoints.push(spec);
+                index += 2;
             }
             "--declared" | "--attribute" => {
                 let text = value(1)?;
@@ -1401,16 +1450,292 @@ fn dependency_changes(before: &Value, after: &Value) -> (Value, BTreeSet<String>
     (json!(changes), names)
 }
 
+fn normalized_function_totals(entry: &Value, side: &str) -> Option<BTreeMap<String, i64>> {
+    let map = entry["totals"][side]["function_status"].as_object()?;
+    if map.is_empty() {
+        return None;
+    }
+    let mut out = BTreeMap::new();
+    for (status, count) in map {
+        let n = count.as_i64()?;
+        if n != 0 {
+            out.insert(status.clone(), n);
+        }
+    }
+    Some(out)
+}
+
+/// Attempt to place an unjoined `checkpoint` onto `step` for `route`.
+///
+/// Placement is fail-closed: both records must compare `route`, carry
+/// recorded equal `inputs` for both sides of `route`, carry recorded
+/// `totals.{before,after}.function_status`, and match at least one endpoint's
+/// figure totals (`before`, `after`, or `both`). Checkpoints never bridge a
+/// broken `--step` link.
+fn match_checkpoint_route(
+    step: &Step,
+    checkpoint: &Step,
+    route: &str,
+) -> Result<(CheckpointAnchor, BTreeMap<String, i64>, BTreeMap<String, i64>), &'static str> {
+    let (Some(step_entry), Some(cp_entry)) =
+        (step.routes.get(route), checkpoint.routes.get(route))
+    else {
+        return Err("route-not-compared");
+    };
+    let (Some(s_before_in), Some(s_after_in)) =
+        (step.before.inputs.get(route), step.after.inputs.get(route))
+    else {
+        return Err("unrecorded-step-inputs");
+    };
+    if s_before_in.is_null() || s_after_in.is_null() {
+        return Err("unrecorded-step-inputs");
+    }
+    let (Some(c_before_in), Some(c_after_in)) = (
+        checkpoint.before.inputs.get(route),
+        checkpoint.after.inputs.get(route),
+    ) else {
+        return Err("unrecorded-checkpoint-inputs");
+    };
+    if c_before_in.is_null() || c_after_in.is_null() {
+        return Err("unrecorded-checkpoint-inputs");
+    }
+    if c_before_in != s_before_in || c_after_in != s_after_in {
+        return Err("inputs-differ");
+    }
+    let (Some(s_before_tot), Some(s_after_tot)) = (
+        normalized_function_totals(step_entry, "before"),
+        normalized_function_totals(step_entry, "after"),
+    ) else {
+        return Err("unrecorded-step-totals");
+    };
+    let (Some(c_before_tot), Some(c_after_tot)) = (
+        normalized_function_totals(cp_entry, "before"),
+        normalized_function_totals(cp_entry, "after"),
+    ) else {
+        return Err("unrecorded-checkpoint-totals");
+    };
+    let anchor = match (c_before_tot == s_before_tot, c_after_tot == s_after_tot) {
+        (true, true) => CheckpointAnchor::Both,
+        (true, false) => CheckpointAnchor::Before,
+        (false, true) => CheckpointAnchor::After,
+        (false, false) => return Err("totals-do-not-match"),
+    };
+    Ok((anchor, c_before_tot, c_after_tot))
+}
+
+#[derive(Default)]
+struct CancellationAccumulator {
+    step_listed: bool,
+    step_verdicts: Option<(String, String)>,
+    inferred_ends: BTreeSet<String>,
+    checkpoint_verdicts: BTreeSet<String>,
+    any_cancelled: bool,
+    observations: Vec<(usize, String, CheckpointAnchor, String, String)>,
+}
+
+/// Evaluate unjoined figure checkpoints against `steps` without touching
+/// `steps`, `links`, `segments`, or `status` (card
+/// `CONNECT-CHAIN-FIGURE-CHECKPOINTS`).
+fn evaluate_checkpoints(steps: &[Step], checkpoints: &[Step]) -> (Vec<Value>, Vec<Value>) {
+    let mut checkpoint_records = Vec::new();
+    let mut cancellations: BTreeMap<(usize, String, Kind, String), CancellationAccumulator> =
+        BTreeMap::new();
+
+    for checkpoint in checkpoints {
+        let mut placements = Vec::new();
+        let mut unplaced_reasons = Vec::new();
+        let routes: BTreeSet<&String> = checkpoint.routes.keys().collect();
+
+        for step in steps {
+            for route in &routes {
+                if !step.routes.contains_key(*route) {
+                    continue;
+                }
+                match match_checkpoint_route(step, checkpoint, route) {
+                    Ok((anchor, before_tot, after_tot)) => {
+                        let step_events = events(&step.routes[*route]);
+                        let cp_events = events(&checkpoint.routes[*route]);
+                        let mut observed_rows = Vec::new();
+                        for ((kind, key), cp_event) in cp_events {
+                            let (Some(cb), Some(ca)) = (&cp_event.before, &cp_event.after) else {
+                                continue;
+                            };
+                            let step_ends = step_events.get(&(kind, key.clone())).and_then(|e| {
+                                Some((e.before.clone()?, e.after.clone()?))
+                            });
+                            let mut divergent = BTreeSet::new();
+                            let mut inferred_end: Option<&str> = None;
+                            let cancelled;
+                            if let Some((ref sb, ref sa)) = step_ends {
+                                for verdict in [cb, ca] {
+                                    if verdict != sb && verdict != sa {
+                                        divergent.insert(verdict.clone());
+                                    }
+                                }
+                                cancelled = sb == sa && !divergent.is_empty();
+                            } else if cb != ca {
+                                match anchor {
+                                    CheckpointAnchor::Before | CheckpointAnchor::Both => {
+                                        divergent.insert(ca.clone());
+                                        inferred_end = Some(cb.as_str());
+                                    }
+                                    CheckpointAnchor::After => {
+                                        divergent.insert(cb.clone());
+                                        inferred_end = Some(ca.as_str());
+                                    }
+                                }
+                                cancelled = true;
+                            } else {
+                                cancelled = false;
+                            }
+                            if divergent.is_empty() {
+                                continue;
+                            }
+                            observed_rows.push(json!({
+                                "row": key,
+                                "property": row_property(kind, &key),
+                                "kind": if kind == Kind::Unit { "unit" } else { "function" },
+                                "checkpoint_verdicts": [cb, ca],
+                                "step_verdicts": step_ends.as_ref().map(|(sb, sa)| json!([sb, sa])),
+                                "divergent_verdicts": divergent.iter().collect::<Vec<_>>(),
+                                "cancelled": cancelled,
+                            }));
+                            let acc = cancellations
+                                .entry((step.number, (*route).clone(), kind, key))
+                                .or_default();
+                            if let Some(ends) = step_ends {
+                                acc.step_listed = true;
+                                acc.step_verdicts = Some(ends);
+                            } else if let Some(end) = inferred_end {
+                                acc.inferred_ends.insert(end.to_owned());
+                            }
+                            acc.checkpoint_verdicts.extend(divergent);
+                            acc.any_cancelled |= cancelled;
+                            acc.observations.push((
+                                checkpoint.number,
+                                checkpoint.comparison.clone(),
+                                anchor,
+                                cb.clone(),
+                                ca.clone(),
+                            ));
+                        }
+                        placements.push(json!({
+                            "step": step.number,
+                            "route": route,
+                            "anchor": anchor.as_str(),
+                            "totals": {
+                                "before": before_tot,
+                                "after": after_tot,
+                            },
+                            "observed_rows": observed_rows,
+                        }));
+                    }
+                    Err(reason) => {
+                        unplaced_reasons.push(json!({
+                            "step": step.number,
+                            "route": route,
+                            "reason": reason,
+                        }));
+                    }
+                }
+            }
+        }
+
+        let placed = !placements.is_empty();
+        checkpoint_records.push(json!({
+            "checkpoint": checkpoint.number,
+            "source": checkpoint.source,
+            "tool": checkpoint.tool,
+            "comparison": checkpoint.comparison,
+            "before": checkpoint.before.to_json(),
+            "after": checkpoint.after.to_json(),
+            "placed": placed,
+            "placements": placements,
+            "unplaced_reasons": if placed { Vec::new() } else { unplaced_reasons },
+        }));
+    }
+
+    let cancellation_records: Vec<Value> = cancellations
+        .into_iter()
+        .map(|((step_number, route, kind, key), acc)| {
+            let effective_ends = if acc.step_listed {
+                acc.step_verdicts
+            } else if acc.inferred_ends.len() == 1 {
+                let end = acc.inferred_ends.iter().next().cloned().unwrap_or_default();
+                Some((end.clone(), end))
+            } else {
+                None
+            };
+            let complete_cancellation_pair = match &effective_ends {
+                Some((eb, ea)) if eb == ea => acc.checkpoint_verdicts.iter().any(|mid| {
+                    acc.observations
+                        .iter()
+                        .any(|(_, _, _, cb, ca)| cb == eb && ca == mid)
+                        && acc
+                            .observations
+                            .iter()
+                            .any(|(_, _, _, cb, ca)| cb == mid && ca == ea)
+                }),
+                _ => false,
+            };
+            let cancelled = match &effective_ends {
+                Some((eb, ea)) => eb == ea && acc.any_cancelled,
+                None => false,
+            };
+            json!({
+                "step": step_number,
+                "route": route,
+                "row": key,
+                "property": row_property(kind, &key),
+                "kind": if kind == Kind::Unit { "unit" } else { "function" },
+                "step_verdicts": effective_ends.map(|(eb, ea)| json!([eb, ea])),
+                "step_listed": acc.step_listed,
+                "checkpoint_verdicts": acc.checkpoint_verdicts.into_iter().collect::<Vec<_>>(),
+                "cancelled": cancelled,
+                "complete_cancellation_pair": complete_cancellation_pair,
+                "observed_in_checkpoints": acc.observations.into_iter().map(|(cp, comp, anchor, cb, ca)| {
+                    json!({
+                        "checkpoint": cp,
+                        "comparison": comp,
+                        "anchor": anchor.as_str(),
+                        "verdicts": [cb, ca],
+                    })
+                }).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+
+    (checkpoint_records, cancellation_records)
+}
+
 /// Build the chained record of `steps` with the attribution sources given.
 ///
 /// # Errors
 ///
 /// An unreadable or malformed prediction file.
-#[allow(clippy::too_many_lines)]
 pub fn chain(
     steps: &[Step],
     predictions: &[(usize, PathBuf)],
     measurements: &[(usize, Step)],
+) -> Result<Value, String> {
+    chain_with_checkpoints(steps, predictions, measurements, &[])
+}
+
+/// Build the chained record of `steps` with the attribution sources and
+/// optional unjoined figure checkpoints given.
+///
+/// Checkpoints are evaluated separately from `steps`: they never participate
+/// in `links`, `segments`, or `status`, and never bridge a refused link.
+///
+/// # Errors
+///
+/// An unreadable or malformed prediction file.
+#[allow(clippy::too_many_lines)]
+pub fn chain_with_checkpoints(
+    steps: &[Step],
+    predictions: &[(usize, PathBuf)],
+    measurements: &[(usize, Step)],
+    checkpoints: &[Step],
 ) -> Result<Value, String> {
     let mut attributions: BTreeMap<usize, Vec<Attribution>> = BTreeMap::new();
     for (number, card) in measurements {
@@ -1863,6 +2188,7 @@ pub fn chain(
             "routes": route_records,
         }));
     }
+    let (checkpoint_records, intra_step_cancellations) = evaluate_checkpoints(steps, checkpoints);
     let status = if !links_joined {
         "refused"
     } else if every_route_complete {
@@ -1892,6 +2218,8 @@ pub fn chain(
         })).collect::<Vec<_>>(),
         "links": links,
         "segments": segment_records,
+        "checkpoints": checkpoint_records,
+        "intra_step_cancellations": intra_step_cancellations,
         "unattributed_moves": unattributed_moves,
         "unattributed_new_safe": unattributed_new_safe,
         "formulas": qcore_schemas::connect::FORMULAS.iter()
@@ -1951,7 +2279,22 @@ pub fn answer(request: &Request, arguments: &[String]) -> Result<Response, Strin
         let step = if reversed { reverse_step(step) } else { step };
         measurements.push((*number, step));
     }
-    let record = chain(&steps, &predictions, &measurements)?;
+    let mut checkpoints = Vec::new();
+    for (position, spec) in options.checkpoints.iter().enumerate() {
+        let number = position + 1;
+        let step = load_record_step(
+            number,
+            &request.resolve_argument(&spec.path),
+            spec.comparison.as_deref(),
+        )?;
+        let step = if spec.reversed {
+            reverse_step(step)
+        } else {
+            step
+        };
+        checkpoints.push(step);
+    }
+    let record = chain_with_checkpoints(&steps, &predictions, &measurements, &checkpoints)?;
     let path = output.join(CHAIN_FILE);
     write_json(&path, &record)?;
     let mut response = Response::completed();
@@ -2237,5 +2580,251 @@ mod tests {
         assert_eq!(rev2.routes, step.routes);
         assert_eq!(rev2.source, step.source);
         assert_eq!(rev2.declared, Value::Null);
+    }
+
+    #[test]
+    fn parse_supports_checkpoint_selectors_and_refuses_malformed_or_duplicate() {
+        let parsed = parse(&[
+            "--step".into(),
+            "s1.json".into(),
+            "--step".into(),
+            "s2.json".into(),
+            "--checkpoint".into(),
+            "cp1.json".into(),
+            "--checkpoint".into(),
+            "cp2.json#a->b".into(),
+            "--checkpoint".into(),
+            "cp3.json#a->b~".into(),
+            "--checkpoint".into(),
+            "cp4.json~".into(),
+        ])
+        .expect("valid checkpoint selectors");
+        assert_eq!(
+            parsed.checkpoints,
+            vec![
+                CheckpointSpec {
+                    path: "cp1.json".into(),
+                    comparison: None,
+                    reversed: false,
+                },
+                CheckpointSpec {
+                    path: "cp2.json".into(),
+                    comparison: Some("a->b".into()),
+                    reversed: false,
+                },
+                CheckpointSpec {
+                    path: "cp3.json".into(),
+                    comparison: Some("a->b".into()),
+                    reversed: true,
+                },
+                CheckpointSpec {
+                    path: "cp4.json".into(),
+                    comparison: None,
+                    reversed: true,
+                },
+            ]
+        );
+
+        // Checkpoints never substitute for the two required `--step` arguments.
+        assert!(
+            parse(&[
+                "--step".into(),
+                "s1.json".into(),
+                "--checkpoint".into(),
+                "cp1.json".into(),
+            ])
+            .is_err()
+        );
+
+        // Duplicate checkpoint is refused.
+        assert!(
+            parse(&[
+                "--step".into(),
+                "s1.json".into(),
+                "--step".into(),
+                "s2.json".into(),
+                "--checkpoint".into(),
+                "cp1.json".into(),
+                "--checkpoint".into(),
+                "cp1.json".into(),
+            ])
+            .unwrap_err()
+            .contains("given twice")
+        );
+
+        // Malformed checkpoint selectors and missing value are refused.
+        assert!(
+            parse(&[
+                "--step".into(),
+                "s1.json".into(),
+                "--step".into(),
+                "s2.json".into(),
+                "--checkpoint".into(),
+            ])
+            .is_err()
+        );
+        for bad in [
+            "cp.json#a->b~~",
+            "cp.json~~",
+            "cp.json#",
+            "cp.json#badlabel",
+            "#a->b",
+            "~",
+            "cp.json#->b",
+            "cp.json#a->",
+        ] {
+            assert!(
+                parse(&[
+                    "--step".into(),
+                    "s1.json".into(),
+                    "--step".into(),
+                    "s2.json".into(),
+                    "--checkpoint".into(),
+                    bad.into(),
+                ])
+                .is_err(),
+                "expected refusal for malformed checkpoint `{bad}`"
+            );
+        }
+    }
+
+    #[test]
+    fn evaluate_checkpoints_places_matching_figures_and_surfaces_cancellations() {
+        let mk_id = |name: &str, rev: &str, db: Option<&str>| Identity {
+            name: name.into(),
+            revision: json!(rev),
+            build_commit: json!(rev),
+            analyzer: json!(format!("bin-{rev}")),
+            bundles: json!({"c": rev}),
+            inputs: db.map_or_else(BTreeMap::new, |d| {
+                BTreeMap::from([("corpus".into(), json!({"route_digest": "r1", "db": d}))])
+            }),
+            link_resolution: json!(false),
+            rules_off: Value::Null,
+            dependency_graph: Value::Null,
+        };
+        let mk_step = |number: usize,
+                       before: Identity,
+                       after: Identity,
+                       totals_before: Value,
+                       totals_after: Value,
+                       moves: Vec<Value>| Step {
+            number,
+            source: json!({"kind": "record", "path": format!("s{number}.json"), "sha256": "s"}),
+            tool: json!({"sha256": "tool"}),
+            comparison: "base->tip".into(),
+            before,
+            after,
+            routes: BTreeMap::from([(
+                "corpus".into(),
+                json!({
+                    "status": "complete",
+                    "totals": {
+                        "before": {"function_status": totals_before},
+                        "after": {"function_status": totals_after},
+                    },
+                    "moves": moves,
+                    "content_changes": [],
+                    "unmatched": [],
+                    "unit_moves": [],
+                    "unit_field_differences": {},
+                    "unmatched_units": [],
+                    "conflicts": {"before": [], "after": []},
+                }),
+            )]),
+            declared: Value::Null,
+        };
+
+        let row_f = "lib::a.c::unit#0::resource-custody.v1::lib::f#0";
+        let row_g = "lib::a.c::unit#0::resource-custody.v1::lib::g#0";
+
+        let step1 = mk_step(
+            1,
+            mk_id("base", "r1", Some("d1")),
+            mk_id("tip", "r2", Some("d1")),
+            json!({"Safe": 1, "Unknown": 2, "Pending": 0}),
+            json!({"Safe": 1, "Unknown": 2}),
+            vec![],
+        );
+        let step2 = mk_step(
+            2,
+            mk_id("base", "r2", Some("d1")),
+            mk_id("tip", "r3", Some("d1")),
+            json!({"Safe": 1, "Unknown": 2}),
+            json!({"Safe": 2, "Unknown": 1}),
+            vec![json!({"row": row_g, "status": ["Unknown", "Safe"]})],
+        );
+
+        // Checkpoint 1 (different rev/analyzer, equal inputs, matches step 1 before):
+        // moves `f: Unknown -> Safe`.
+        let cp1 = mk_step(
+            1,
+            mk_id("base", "other-1", Some("d1")),
+            mk_id("tip", "other-2", Some("d1")),
+            json!({"Safe": 1, "Unknown": 2}),
+            json!({"Safe": 2, "Unknown": 1}),
+            vec![json!({"row": row_f, "status": ["Unknown", "Safe"]})],
+        );
+        // Checkpoint 2 (different rev/analyzer, equal inputs, matches step 1 after):
+        // moves `f: Safe -> Unknown`.
+        let cp2 = mk_step(
+            2,
+            mk_id("base", "other-3", Some("d1")),
+            mk_id("tip", "other-4", Some("d1")),
+            json!({"Safe": 2, "Unknown": 1}),
+            json!({"Safe": 1, "Unknown": 2}),
+            vec![json!({"row": row_f, "status": ["Safe", "Unknown"]})],
+        );
+        // Checkpoint 3: differing inputs -> unplaced (`inputs-differ`).
+        let cp_bad_inputs = mk_step(
+            3,
+            mk_id("base", "other-5", Some("d9")),
+            mk_id("tip", "other-6", Some("d9")),
+            json!({"Safe": 1, "Unknown": 2}),
+            json!({"Safe": 2, "Unknown": 1}),
+            vec![json!({"row": row_f, "status": ["Unknown", "Safe"]})],
+        );
+        // Checkpoint 4: unrecorded totals -> unplaced (`unrecorded-checkpoint-totals`).
+        let cp_no_totals = mk_step(
+            4,
+            mk_id("base", "other-7", Some("d1")),
+            mk_id("tip", "other-8", Some("d1")),
+            Value::Null,
+            Value::Null,
+            vec![json!({"row": row_f, "status": ["Unknown", "Safe"]})],
+        );
+
+        let (cps, cancels) =
+            evaluate_checkpoints(&[step1, step2], &[cp1, cp2, cp_bad_inputs, cp_no_totals]);
+        assert_eq!(cps.len(), 4);
+        assert_eq!(cps[0]["placed"], true);
+        assert_eq!(cps[0]["placements"][0]["step"], 1);
+        assert_eq!(cps[0]["placements"][0]["anchor"], "before");
+        assert_eq!(cps[1]["placed"], true);
+        assert_eq!(cps[1]["placements"][0]["step"], 1);
+        assert_eq!(cps[1]["placements"][0]["anchor"], "after");
+        assert_eq!(cps[2]["placed"], false);
+        assert_eq!(cps[2]["unplaced_reasons"][0]["reason"], "inputs-differ");
+        assert_eq!(cps[3]["placed"], false);
+        assert_eq!(
+            cps[3]["unplaced_reasons"][0]["reason"],
+            "unrecorded-checkpoint-totals"
+        );
+
+        // `f` is surfaced on step 1 as a complete intra-step cancellation pair
+        // (`Unknown -> Safe` and `Safe -> Unknown`).
+        let f_cancel = cancels
+            .iter()
+            .find(|c| c["step"] == 1 && c["row"] == row_f)
+            .expect("intra-step cancellation for f on step 1");
+        assert_eq!(f_cancel["step_listed"], false);
+        assert_eq!(f_cancel["step_verdicts"], json!(["Unknown", "Unknown"]));
+        assert_eq!(f_cancel["checkpoint_verdicts"], json!(["Safe"]));
+        assert_eq!(f_cancel["cancelled"], true);
+        assert_eq!(f_cancel["complete_cancellation_pair"], true);
+        assert_eq!(
+            f_cancel["observed_in_checkpoints"].as_array().unwrap().len(),
+            2
+        );
     }
 }

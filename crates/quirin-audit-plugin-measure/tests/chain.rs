@@ -1373,3 +1373,260 @@ fn reversed_step_refuses_differing_tip_and_matches_direct_comparison() {
         direct_rev
     );
 }
+
+#[test]
+fn figure_checkpoints_surface_intra_step_cancellations_without_bridging() {
+    let directory = scratch("chain-figure-checkpoints");
+
+    // Step 1 (`r1 -> r2`): net zero move on custody totals `{Safe: 1, Unknown: 3}`,
+    // so `purge` and `destroy_all` (which moved Unknown -> Safe and back inside
+    // step 1) are invisible to step 1 alone.
+    let mut step1_entry = entry(&[], &[]);
+    step1_entry["totals"] = json!({
+        "before": {"function_status": {"Safe": 1, "Unknown": 3}},
+        "after": {"function_status": {"Safe": 1, "Unknown": 3}},
+    });
+    let mut step2_entry = entry(&[], &[]);
+    step2_entry["totals"] = json!({
+        "before": {"function_status": {"Safe": 1, "Unknown": 3}},
+        "after": {"function_status": {"Safe": 2, "Unknown": 2}},
+    });
+    step2_entry["moves"] = json!([
+        {"row": row("kept"), "status": ["Unknown", "Safe"],
+         "leaves_added": [], "leaves_removed": [], "other_fields_changed": []}
+    ]);
+    let chain = [
+        Step {
+            before: R1,
+            after: R2,
+            entry: step1_entry,
+            declared: None,
+        },
+        Step {
+            before: R2,
+            after: R3,
+            entry: step2_entry,
+            declared: Some(declared("step2/PREDICTION.md", &[])),
+        },
+    ];
+
+    // Two unjoined landing records measured on DIFFERENT revisions, bundles,
+    // and analyzer binaries (would refuse `link`), but with EQUAL inputs `d1`:
+    // - cp1 (`before` matches step 1 before): moves `purge` and `destroy_all` Unknown -> Safe.
+    // - cp2 (`after` matches step 1 after): moves `purge` and `destroy_all` Safe -> Unknown.
+    let mut cp1_entry = entry(
+        &[("purge", "Unknown", "Safe"), ("destroy_all", "Unknown", "Safe")],
+        &[],
+    );
+    cp1_entry["totals"] = json!({
+        "before": {"function_status": {"Safe": 1, "Unknown": 3}},
+        "after": {"function_status": {"Safe": 3, "Unknown": 1}},
+    });
+    let cp1_path = write(
+        &directory,
+        "cp1.json",
+        &record(&Step {
+            before: ("other-a", "cb-a", "d1"),
+            after: ("other-b", "cb-b", "d1"),
+            entry: cp1_entry,
+            declared: None,
+        }),
+    );
+
+    let mut cp2_entry = entry(
+        &[("purge", "Safe", "Unknown"), ("destroy_all", "Safe", "Unknown")],
+        &[],
+    );
+    cp2_entry["totals"] = json!({
+        "before": {"function_status": {"Safe": 3, "Unknown": 1}},
+        "after": {"function_status": {"Safe": 1, "Unknown": 3}},
+    });
+    let cp2_path = write(
+        &directory,
+        "cp2.json",
+        &record(&Step {
+            before: ("other-c", "cb-c", "d1"),
+            after: ("other-d", "cb-d", "d1"),
+            entry: cp2_entry,
+            declared: None,
+        }),
+    );
+
+    // An unplaced checkpoint with differing inputs (`d9`) must not be placed.
+    let mut bad_inputs_entry = entry(&[("spurious", "Unknown", "Safe")], &[]);
+    bad_inputs_entry["totals"] = json!({
+        "before": {"function_status": {"Safe": 1, "Unknown": 3}},
+        "after": {"function_status": {"Safe": 2, "Unknown": 2}},
+    });
+    let cp_bad_inputs = write(
+        &directory,
+        "cp-bad-inputs.json",
+        &record(&Step {
+            before: ("other-e", "cb-e", "d9"),
+            after: ("other-f", "cb-f", "d9"),
+            entry: bad_inputs_entry,
+            declared: None,
+        }),
+    );
+
+    let mut args = steps(&directory, &chain);
+    args.extend([
+        "--checkpoint".into(),
+        cp1_path.display().to_string(),
+        "--checkpoint".into(),
+        cp2_path.display().to_string(),
+        "--checkpoint".into(),
+        cp_bad_inputs.display().to_string(),
+    ]);
+    let (completed, chained) = run(&directory, args);
+    assert!(completed, "{chained:#}");
+    assert_eq!(chained["status"], "complete");
+    assert_eq!(chained["steps"].as_array().unwrap().len(), 2);
+    assert_eq!(chained["links"].as_array().unwrap().len(), 1);
+    assert_eq!(chained["links"][0]["joined"], true);
+
+    let cps = chained["checkpoints"].as_array().unwrap();
+    assert_eq!(cps.len(), 3);
+    assert_eq!(cps[0]["placed"], true);
+    assert_eq!(cps[0]["placements"][0]["step"], 1);
+    assert_eq!(cps[0]["placements"][0]["anchor"], "before");
+    assert_eq!(cps[1]["placed"], true);
+    assert_eq!(cps[1]["placements"][0]["step"], 1);
+    assert_eq!(cps[1]["placements"][0]["anchor"], "after");
+    assert_eq!(cps[2]["placed"], false);
+    assert_eq!(cps[2]["unplaced_reasons"][0]["reason"], "inputs-differ");
+
+    let cancels = chained["intra_step_cancellations"].as_array().unwrap();
+    for fn_name in ["purge", "destroy_all"] {
+        let entry = cancels
+            .iter()
+            .find(|c| c["step"] == 1 && c["row"] == json!(row(fn_name)))
+            .unwrap_or_else(|| {
+                panic!("expected intra-step cancellation for {fn_name}: {cancels:#?}")
+            });
+        assert_eq!(entry["step_listed"], false);
+        assert_eq!(entry["step_verdicts"], json!(["Unknown", "Unknown"]));
+        assert_eq!(entry["checkpoint_verdicts"], json!(["Safe"]));
+        assert_eq!(entry["cancelled"], true);
+        assert_eq!(entry["complete_cancellation_pair"], true);
+        assert_eq!(
+            entry["observed_in_checkpoints"].as_array().unwrap().len(),
+            2
+        );
+    }
+    assert!(
+        !cancels
+            .iter()
+            .any(|c| c["row"] == json!(row("spurious"))),
+        "unplaced checkpoint must never surface cancellations"
+    );
+}
+
+#[test]
+fn figure_checkpoints_never_bridge_a_broken_step_link() {
+    let directory = scratch("chain-checkpoints-no-bridge");
+
+    let mut step1_entry = entry(&[("f", "Unknown", "Safe")], &[]);
+    step1_entry["totals"] = json!({
+        "before": {"function_status": {"Safe": 1, "Unknown": 2}},
+        "after": {"function_status": {"Safe": 2, "Unknown": 1}},
+    });
+    let mut step2_entry = entry(&[("f", "Safe", "Unknown")], &[]);
+    step2_entry["totals"] = json!({
+        "before": {"function_status": {"Safe": 2, "Unknown": 1}},
+        "after": {"function_status": {"Safe": 1, "Unknown": 2}},
+    });
+    // Broken link between step 1 (`r2`) and step 2 (`rX`).
+    let chain = [
+        Step {
+            before: R1,
+            after: R2,
+            entry: step1_entry,
+            declared: Some(declared("c/PREDICTION.md", &[])),
+        },
+        Step {
+            before: ("rX", "c2", "d1"),
+            after: R3,
+            entry: step2_entry,
+            declared: Some(declared("c/PREDICTION.md", &[])),
+        },
+    ];
+
+    // Even a checkpoint whose sides literally span `r2 -> rX` with matching
+    // inputs and totals MUST NOT bridge the broken link.
+    let mut bridge_entry = entry(&[], &[]);
+    bridge_entry["totals"] = json!({
+        "before": {"function_status": {"Safe": 2, "Unknown": 1}},
+        "after": {"function_status": {"Safe": 2, "Unknown": 1}},
+    });
+    let cp_path = write(
+        &directory,
+        "bridge-attempt.json",
+        &record(&Step {
+            before: R2,
+            after: ("rX", "c2", "d1"),
+            entry: bridge_entry,
+            declared: None,
+        }),
+    );
+
+    let mut args = steps(&directory, &chain);
+    args.extend(["--checkpoint".into(), cp_path.display().to_string()]);
+    let (completed, refused) = run(&directory, args);
+    assert!(!completed, "broken link must remain failed");
+    assert_eq!(refused["status"], "refused");
+    assert!(
+        refused_formulas(&refused, 0).contains(&"cx_refuse_revision".to_owned()),
+        "{:?}",
+        refused_formulas(&refused, 0)
+    );
+    assert_eq!(refused["segments"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn malformed_or_unreadable_checkpoint_refuses_fail_closed() {
+    let directory = scratch("chain-checkpoint-refusal");
+    let chain = [
+        Step {
+            before: R1,
+            after: R2,
+            entry: entry(&[], &[]),
+            declared: None,
+        },
+        Step {
+            before: R2,
+            after: R3,
+            entry: entry(&[], &[]),
+            declared: None,
+        },
+    ];
+
+    let bad_json = directory.join("not-json.json");
+    std::fs::write(&bad_json, "{not valid json").unwrap();
+    let wrong_schema = write(
+        &directory,
+        "wrong-schema.json",
+        &json!({"schema": "other-schema/1"}),
+    );
+    let missing = directory.join("does-not-exist.json");
+
+    for (label, arg) in [
+        ("missing", missing.display().to_string()),
+        ("bad-json", bad_json.display().to_string()),
+        ("wrong-schema", wrong_schema.display().to_string()),
+        ("malformed-selector", format!("{}#badlabel", wrong_schema.display())),
+    ] {
+        let output = directory.join(format!("out-{label}"));
+        std::fs::create_dir_all(&output).unwrap();
+        let mut all = vec!["chain".to_owned()];
+        all.extend(steps(&directory, &chain));
+        all.extend(["--checkpoint".into(), arg]);
+        let request = Request::new("measure", all, &directory, &output.canonicalize().unwrap());
+        let invocation = invoke(Path::new(PLUGIN), &request).unwrap();
+        let reason = support::failure(&invocation);
+        assert!(
+            !reason.is_empty(),
+            "expected fail-closed refusal for {label}"
+        );
+    }
+}
