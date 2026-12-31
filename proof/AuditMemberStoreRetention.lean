@@ -52,3 +52,5 @@ holders keep pointers. -/
 #print axioms QCore.MemberStoreRetention.integer_cast_refused
 #print axioms QCore.MemberStoreRetention.function_pointer_cast_refused
 #print axioms QCore.MemberStoreRetention.self_alias_refused
+#print axioms QCore.MemberStoreRetention.an_admitted_copy_is_every_write
+#print axioms QCore.MemberStoreRetention.a_null_joined_copy_is_refused

@@ -1374,14 +1374,10 @@ pub enum StepOffset {
 pub struct TraversalNames {
     pub scalars: BTreeSet<String>,
     pub pointers: BTreeSet<String>,
-    /// Card **W43-INDEX-TRAVERSAL-FORMAL-COPY**: declared single-level formal
-    /// pointer parameters whose unbound copy into a local pointer (`pointers`)
-    /// leaves the local unbound (excluding any formal whose copy reaches a
-    /// return escape). W4 summary derivation uses its own explicit copy-origin
-    /// signal (`legacy_summary::bind_unresolved_formals`) rather than relying
-    /// on copy-site unresolved-alias diagnostics.
+    /// Card **CG10-MEMBER-STORE-RETAINED-BY** (rule 70): the `(copy, source)`
+    /// pairs [`retained_formal_copies`] admits.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub formal_pointers: BTreeSet<String>,
+    pub retained_copies: BTreeSet<(String, String)>,
     // AG2-UNRESOLVED-ALIAS hook (rule 62): begin
     #[serde(
         default,
@@ -5602,7 +5598,7 @@ fn build_function_cfg_unscoped(
             &parser.caller_formals,
         );
     }
-    let (scalars, all_pointers) = parser.typed_types.traversal_names();
+    let (scalars, mut pointers) = parser.typed_types.traversal_names();
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
         let facts = storage_duration_route::mentions_volatile(tokens, body_start)
             .then(|| parser.storage_facts().map(|(_, facts)| facts));
@@ -5637,64 +5633,13 @@ fn build_function_cfg_unscoped(
             );
         }
     }
-    // Card W43-INDEX-TRAVERSAL-FORMAL-COPY: partition declared single-level
-    // pointer names into local pointers (`pointers`) and formal pointer
-    // parameters (`formal_pointers`). Copying an unbound formal pointer into
-    // a local pointer leaves the local unbound rather than emitting a
-    // copy-site unresolved-alias report, unless a copy/step of the formal
-    // reaches a return escape (`EscapeIfOwned` / `Escape`). W4 summary
-    // derivation uses its own explicit copy-origin signal
-    // (`legacy_summary::bind_unresolved_formals`) to bind formals when a copy
-    // meets a custody position.
-    let mut pointers = BTreeSet::new();
-    let mut formal_pointers = BTreeSet::new();
-    for name in all_pointers {
-        if parser.formal_parameters.contains(&name) {
-            formal_pointers.insert(name);
-        } else {
-            pointers.insert(name);
-        }
-    }
-    // Card CG10-MEMBER-STORE-RETAINED-BY: an unrebound local alias of a
-    // `void *` or other opaque object-pointer formal feeding a rule-70
-    // `RetainedFormal` store (`void *alias = q; s->p = alias;`) is not in
-    // `traversal_names()` (which excludes `void *`). Admit the formal and its
-    // local alias chain for `Alias` copy-through (never `PointerStep`), still
-    // subject to `formal_copy_returned_locals` below.
-    {
-        let mut retained_sources: BTreeSet<String> = BTreeSet::new();
-        for node in &cfg.nodes {
-            if let LegacyInstruction::PointerStore { store, .. } = &node.instruction
-                && store.value == crate::member_store_retention::RETAINED
-                && let Some(formal) = store.name.as_deref()
-                && parser.formal_parameters.contains(formal)
-            {
-                formal_pointers.insert(formal.to_owned());
-                retained_sources.insert(formal.to_owned());
-            }
-        }
-        if !retained_sources.is_empty() {
-            let mut changed = true;
-            while changed {
-                changed = false;
-                for node in &cfg.nodes {
-                    if let LegacyInstruction::Alias {
-                        destination,
-                        source,
-                    } = &node.instruction
-                        && retained_sources.contains(source)
-                        && !parser.formal_parameters.contains(destination)
-                        && retained_sources.insert(destination.clone())
-                    {
-                        pointers.insert(destination.clone());
-                        changed = true;
-                    }
-                }
-            }
-        }
-    }
-    let returned_formal_copies = formal_copy_returned_locals(&cfg, &formal_pointers);
-    formal_pointers.retain(|formal| !returned_formal_copies.contains(formal));
+    // A copy of an unbound *formal* pointer keeps its unresolved-alias answer:
+    // W4 summary derivation reads exactly that answer as the signal to bind
+    // the formal (`legacy_summary::bind_unresolved_formals`), and a formal it
+    // binds is then seeded, copied and walked as a tracked identity. Only a
+    // local's copy (an automatic array, a never-bound pointer) is unbound.
+    pointers.retain(|name| !parser.formal_parameters.contains(name));
+    let retained_copies = retained_formal_copies(&cfg, &parser.formal_parameters);
     // AG2-UNRESOLVED-ALIAS hook (rule 62): begin
     let custody_free =
         parser.custody_free_copies(&cfg, &scalars, &pointers, own_contract, &parameters);
@@ -5708,7 +5653,7 @@ fn build_function_cfg_unscoped(
     cfg.traversal = TraversalNames {
         scalars,
         pointers,
-        formal_pointers,
+        retained_copies,
         custody_free,
         borrowed_path,
         null_tested,
@@ -5840,63 +5785,60 @@ fn build_function_cfg_unscoped(
     Ok(cfg)
 }
 
-/// Card **W43-INDEX-TRAVERSAL-FORMAL-COPY**: formals whose value may flow
-/// through `Alias` or `PointerStep` chains into a returned place
-/// (`EscapeIfOwned` or `Escape`). Excluding these formals from
-/// `TraversalNames::formal_pointers` ensures returning a copy of a formal
-/// never silently certifies as `ReturnedValue::None` (rule 36 and derived
-/// summaries govern returned formals).
-fn formal_copy_returned_locals(
+/// Card **CG10-MEMBER-STORE-RETAINED-BY** (rule 70): the local copies of a
+/// formal this body stores into a member (`void *alias = q; s->p = alias;`),
+/// as `(copy, source)` pairs, chains included. Copying one while the source is
+/// unbound leaves the copy unbound, without an unresolved-alias report.
+///
+/// A copy is admitted only when its `Alias` is the one instruction that writes
+/// it. A second write could be a null, which joining with the unbound copy
+/// would forget (`p = 0; if (f) p = q; ... p->n`).
+/// Lean: `QCore.MemberStoreRetention.copyAdmitted`.
+fn retained_formal_copies(
     cfg: &LegacyCfg,
-    formal_pointers: &BTreeSet<String>,
-) -> BTreeSet<String> {
-    if formal_pointers.is_empty() {
-        return BTreeSet::new();
+    formals: &BTreeSet<String>,
+) -> BTreeSet<(String, String)> {
+    let mut sources = cfg
+        .nodes
+        .iter()
+        .filter_map(|node| match &node.instruction {
+            LegacyInstruction::PointerStore { store, .. }
+                if store.value == crate::member_store_retention::RETAINED =>
+            {
+                store.name.clone().filter(|name| formals.contains(name))
+            }
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>();
+    let mut copies = BTreeSet::new();
+    if sources.is_empty() {
+        return copies;
     }
-    let mut reverse_edges: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    let mut worklist: Vec<&str> = Vec::new();
+    let mut writers = BTreeMap::<&str, usize>::new();
     for node in &cfg.nodes {
-        match &node.instruction {
-            LegacyInstruction::Alias {
-                destination,
-                source,
-            }
-            | LegacyInstruction::PointerStep {
-                destination,
-                source,
-                ..
-            } => {
-                if destination != source {
-                    reverse_edges
-                        .entry(destination.as_str())
-                        .or_default()
-                        .push(source.as_str());
-                }
-            }
-            LegacyInstruction::EscapeIfOwned { source } | LegacyInstruction::Escape { source } => {
-                worklist.push(source.as_str());
-            }
-            _ => {}
+        for name in rebound_names(&node.instruction) {
+            *writers.entry(name).or_default() += 1;
         }
     }
-    let mut visited = BTreeSet::new();
-    let mut returned = BTreeSet::new();
-    while let Some(name) = worklist.pop() {
-        if !visited.insert(name) {
-            continue;
-        }
-        if formal_pointers.contains(name) {
-            returned.insert(name.to_owned());
-        }
-        if let Some(sources) = reverse_edges.get(name) {
-            for &src in sources {
-                if !visited.contains(src) {
-                    worklist.push(src);
-                }
+    loop {
+        let before = copies.len();
+        for node in &cfg.nodes {
+            if let LegacyInstruction::Alias {
+                destination,
+                source,
+            } = &node.instruction
+                && sources.contains(source)
+                && !formals.contains(destination)
+                && writers.get(destination.as_str()) == Some(&1)
+            {
+                sources.insert(destination.clone());
+                copies.insert((destination.clone(), source.clone()));
             }
         }
+        if copies.len() == before {
+            return copies;
+        }
     }
-    returned
 }
 
 /// Parse a non-zero integer or boolean constant token slice (after stripping

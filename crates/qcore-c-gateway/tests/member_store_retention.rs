@@ -227,6 +227,29 @@ fn unrebound_local_alias_and_object_pointer_casts_are_read_as_retention() {
     }
 }
 
+/// A copy is left unbound only when it is the local's one write: a null on
+/// another path must not be forgotten, and the plain read stays admitted.
+#[test]
+fn a_retained_copy_never_forgets_a_null() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "int subject(struct S *s, struct C *q, int f) { struct C *p = 0; if (f) p = q; \
+         s->p = q; return p->n; }",
+        "int subject(struct S *s, struct C *q, int f) { struct C *a = q; struct C *p = 0; \
+         if (f) p = a; s->p = a; return p->n; }",
+        "int subject(struct S *s, struct C *q, int f) { struct C *p = q; if (f) p = 0; \
+         s->p = q; return p->n; }",
+    ] {
+        let run = run(body);
+        assert!(!run.safe(), "{body}: {run:?}");
+    }
+    let read =
+        run("int subject(struct S *s, struct C *q) { struct C *p = q; s->p = p; return p->n; }");
+    assert!(read.safe(), "{read:?}");
+}
+
 #[test]
 fn local_alias_and_cast_retention_summaries_discharge_and_refuse_releasing_callers() {
     if !clang_available() {

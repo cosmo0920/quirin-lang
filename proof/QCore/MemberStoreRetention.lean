@@ -795,4 +795,35 @@ theorem self_alias_refused (destFormal aliasId : Nat) (fuel : Nat) :
   | zero => rfl
   | succ n => cases n <;> simp [resolveFormal]
 
+/-! ### The copy whose unresolved-alias report is withheld
+
+`legacy_c::retained_formal_copies`: a local copy of the retained formal is left
+unbound without a report only when that copy is the one write of the local. -/
+
+/-- What one write in the body leaves in a local. -/
+inductive LocalWrite where
+  | copyOfFormal
+  | null
+  | other
+  deriving DecidableEq, Repr
+
+/-- The admission: the copy is the local's only write. -/
+def copyAdmitted (writes : List LocalWrite) : Bool :=
+  writes == [.copyOfFormal]
+
+/-- An admitted local holds the formal's value wherever it was written, so
+leaving it unbound at a join forgets no null and no other binding. -/
+theorem an_admitted_copy_is_every_write (writes : List LocalWrite)
+    (h : copyAdmitted writes = true) (w : LocalWrite) (hw : w ∈ writes) :
+    w = .copyOfFormal := by
+  have he : writes = [.copyOfFormal] := by simpa [copyAdmitted] using h
+  simpa [he] using hw
+
+/-- `p = 0; if (f) p = q;` keeps its report. -/
+theorem a_null_joined_copy_is_refused (writes : List LocalWrite)
+    (h : .null ∈ writes) : copyAdmitted writes = false := by
+  cases hc : copyAdmitted writes with
+  | false => rfl
+  | true => cases an_admitted_copy_is_every_write writes hc _ h
+
 end QCore.MemberStoreRetention

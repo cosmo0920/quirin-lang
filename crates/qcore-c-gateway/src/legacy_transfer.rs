@@ -6992,8 +6992,11 @@ pub(super) fn transfer_base(
             && ((context.traversal.scalars.contains(destination)
                 && context.traversal.scalars.contains(source))
                 || (context.traversal.pointers.contains(destination)
-                    && (context.traversal.pointers.contains(source)
-                        || context.traversal.formal_pointers.contains(source)))) =>
+                    && context.traversal.pointers.contains(source))
+                || context
+                    .traversal
+                    .retained_copies
+                    .contains(&(destination.clone(), source.clone()))) =>
         {
             state.pointers.remove(destination);
         }
