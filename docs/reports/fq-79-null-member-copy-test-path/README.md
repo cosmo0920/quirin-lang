@@ -208,3 +208,30 @@ Also run:
 - `apply_amendments.py --check`: exit 0. `check_report_hygiene.py`: pass.
 - LLP64 fixture scan over the diff: 0 counted (one pre-existing uncontracted
   `memset` declaration, not counted).
+
+## Conformance verification
+
+Re-verified on `d6e55bfef`:
+
+- **Dedicated Fluent Bit loop regression** added in
+  `crates/qcore-c-gateway/tests/null_member_copy_test_path.rs` (3 tests,
+  LLP64-safe, `llp64_fixture_scan.py`: 0 counted, 0 found), mirroring
+  `flb_input_pre_run_all` and `flb_input_exit_all` (`for (...) { p = ins->p;
+  if (!p) continue; scope_call(ins); }`) across positive (exact link without
+  `stable`; kept link across an intervening call with `stable`) and negative
+  fail-closed controls (untested copy, overwritten copy before test,
+  intervening call without `stable`, loop body reassigning `ins->p`).
+- **Rust & Lean checks**: `cargo test -p qcore-core --test null_member_scope`
+  (3 passed), `cargo test -p qcore-c-gateway --test null_member_copy_test_path
+  --test null_member_invariant_scope` (3 + 12 passed), `cargo clippy --lib --
+  -D warnings` (exit 0), `cargo fmt --check` (exit 0), and
+  `python3 scripts/gate_lean.py --module QCore.NullMemberCopy --audit
+  AuditNullMemberCopy.lean` (2 targets built, 1 audit / 17 audited theorems
+  passed).
+- **Slice measurement (`scripts/measure.sh`)**: not executed on this host
+  because `measure.sh` references external paths
+  `/home/cosmo/Documents/GitHub/quirin-lang/private/toolchain/env.sh` and
+  `/home/cosmo/Documents/GitHub/quirin-lang/private/live-inputs/private/w47-tail/attempt-1/prep/`
+  (prepared Fluent Bit checkout and `compile_commands.json`), which are not
+  present on this host.
+
