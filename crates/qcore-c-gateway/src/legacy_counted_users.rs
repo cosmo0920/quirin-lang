@@ -275,11 +275,43 @@ enum CallEffect {
     Opaque(String),
 }
 
+/// Card **W47-COUNTED-USER-MEMBER-NAME-MATCH**: the result of matching a
+/// direct counter write's base record type against the counter declaration's
+/// record type(s).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum CounterRecordMatch {
+    /// Both the counter's declared record type(s) and the base's record type
+    /// are resolved and match: the write is a counted-user operation.
+    Matched,
+    /// Both the counter's declared record type(s) and the base's record type
+    /// are resolved and distinct (e.g. `struct flb_tail_file_budget` vs
+    /// `struct flb_task`): ordinary scalar write, not a counted-user operation.
+    Distinct,
+    /// Either the counter's declared record type or the base's record type is
+    /// unresolved (`void *`, complex expression, opaque typedef without Clang,
+    /// or missing C prototype): fail-closed (`Unknown`, never `Safe` and never
+    /// a spurious `Unsafe` accusation).
+    Unresolved,
+}
+
+/// Resolved pointee record types for formals and uniquely declared locals of
+/// one function (`None` = known non-record / `void *` / ambiguous).
+#[derive(Clone, Debug, Default)]
+pub(super) struct BaseRecordTypes {
+    by_name: BTreeMap<String, Option<String>>,
+}
+
 /// The environment one unit's check reads.
 struct Unit<'a> {
     tokens: &'a [Token],
     contracts: &'a ResourceContracts,
     counters: BTreeSet<String>,
+    /// Card W47-COUNTED-USER-MEMBER-NAME-MATCH: top-level `typedef struct/union`
+    /// aliases (`None` when conflicting).
+    typedefs: BTreeMap<String, Option<String>>,
+    /// Card W47-COUNTED-USER-MEMBER-NAME-MATCH: declared C record type(s) for
+    /// each counter member (`None` when unresolved — fail-closed).
+    counter_records: BTreeMap<String, Option<BTreeSet<String>>>,
     premises: literal_premise::LiteralPremises,
     derived: std::cell::RefCell<BTreeMap<String, CallEffect>>,
     /// The declared callees whose bodies this unit defines, and whether their
@@ -412,10 +444,14 @@ fn evaluate_function(
     let restricted =
         literal_premise::restrict_to_declared_literals(tokens, function, contracts, &premises);
     let tokens = restricted.as_deref().unwrap_or(tokens);
+    let typedefs = collect_typedef_records(tokens);
+    let counter_records = declared_counter_records(tokens, contracts, &typedefs);
     let unit = Unit {
         tokens,
         contracts,
         counters,
+        typedefs,
+        counter_records,
         premises,
         derived: std::cell::RefCell::default(),
         verified: std::cell::RefCell::default(),
@@ -442,6 +478,7 @@ impl Unit<'_> {
         let (owned, origins) = unit.fused(body);
         let texts = owned.iter().map(String::as_str).collect::<Vec<_>>();
         let formals = function_parameters(tokens, function).unwrap_or_default();
+        let base_types = unit.base_record_types(function);
         // JUMPED-SHADOW-FORMAL-READINGS hook (rule 86): one declaration each.
         let mut stable = super::formal_declaration::one_declaration_formals(
             function,
@@ -453,6 +490,8 @@ impl Unit<'_> {
             if matches!(texts[index], "++" | "--")
                 && let Some(write) = counter_write(&texts, index, &unit.counters)
                 && write.start == index
+                && unit.match_counter_record(&base_types, &write.member, write.base.as_deref())
+                    != CounterRecordMatch::Distinct
                 && let Some(base) = &write.base
             {
                 stable.remove(base);
@@ -472,13 +511,14 @@ impl Unit<'_> {
                 }
             }
         }
-        let operations = unit.operations(&texts, body.0 + 1, &origins);
+        let operations = unit.operations(&texts, body.0 + 1, &origins, &base_types);
         let unnamed = unit.unnamed_writes(function);
         if own.is_none() && operations.is_empty() && unnamed.is_empty() {
             return None;
         }
         for operation in &operations {
-            if let Some(formal) = &operation.formal
+            if operation.record_match == CounterRecordMatch::Matched
+                && let Some(formal) = &operation.formal
                 && stable.contains(formal)
             {
                 tracked.insert(formal.clone());
@@ -488,9 +528,27 @@ impl Unit<'_> {
         let mut diagnostics = Vec::new();
         let line = |index: usize| unit.tokens.get(index).map_or(0, |token| token.line);
         let function_line = line(body.0);
-        // Unattributed operations are reported once each, whatever is tracked.
+        // Unattributed or unresolved-record-type operations are reported once
+        // each, fail-closed (`Unsupported` -> `Unknown`, never `Unsafe`).
         for operation in &operations {
-            if operation
+            if operation.record_match == CounterRecordMatch::Unresolved {
+                let description = if operation.formal.is_none() {
+                    format!(
+                        "counted-user operation {} on `{}`, which is not a formal this function never rebinds",
+                        operation.what, operation.actual
+                    )
+                } else {
+                    format!(
+                        "counted-user operation {} on `{}` has an unresolved record type",
+                        operation.what, operation.actual
+                    )
+                };
+                diagnostics.push(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line: operation.line,
+                    kind: LegacyDiagnosticKind::Unsupported { description },
+                });
+            } else if operation
                 .formal
                 .as_ref()
                 .is_none_or(|formal| !stable.contains(formal))
@@ -555,6 +613,7 @@ impl Unit<'_> {
                 offset: body.0 + 1,
                 origins: &origins,
                 stable: &stable,
+                base_types: &base_types,
             };
             let mut exits = Vec::new();
             let mut abandoned = None;
@@ -654,6 +713,7 @@ struct Operation {
     what: String,
     actual: String,
     formal: Option<String>,
+    record_match: CounterRecordMatch,
 }
 
 impl Unit<'_> {
@@ -679,17 +739,28 @@ impl Unit<'_> {
 
     /// The counter operations a body spells: declared operations at their
     /// declared positions, exit-clause calls at their clause positions, and
-    /// direct writes to a declared counter member.
-    fn operations(&self, texts: &[&str], offset: usize, origins: &[usize]) -> Vec<Operation> {
+    /// direct writes to a declared counter member (keyed by record type).
+    fn operations(
+        &self,
+        texts: &[&str],
+        offset: usize,
+        origins: &[usize],
+        base_types: &BaseRecordTypes,
+    ) -> Vec<Operation> {
         let mut found = Vec::new();
         for index in 0..texts.len() {
             if let Some(write) = counter_write(texts, index, &self.counters) {
-                found.push(Operation {
-                    line: self.line(offset + origins[write.start]),
-                    what: format!("`{}`", write.spelling),
-                    actual: write.actual,
-                    formal: write.base,
-                });
+                let record_match =
+                    self.match_counter_record(base_types, &write.member, write.base.as_deref());
+                if record_match != CounterRecordMatch::Distinct {
+                    found.push(Operation {
+                        line: self.line(offset + origins[write.start]),
+                        what: format!("`{}`", write.spelling),
+                        actual: write.actual,
+                        formal: write.base,
+                        record_match,
+                    });
+                }
                 continue;
             }
             if !(is_identifier(texts[index]) && texts.get(index + 1) == Some(&"(")) {
@@ -725,10 +796,74 @@ impl Unit<'_> {
                         [name] if is_identifier(name) => Some((*name).to_owned()),
                         _ => None,
                     },
+                    record_match: CounterRecordMatch::Matched,
                 });
             }
         }
         found
+    }
+
+    /// Card **W47-COUNTED-USER-MEMBER-NAME-MATCH**: match a counter write's
+    /// base record type against the counter declaration's record type(s).
+    pub(super) fn match_counter_record(
+        &self,
+        base_types: &BaseRecordTypes,
+        member: &str,
+        base: Option<&str>,
+    ) -> CounterRecordMatch {
+        let Some(Some(expected_records)) = self.counter_records.get(member) else {
+            return CounterRecordMatch::Unresolved;
+        };
+        let Some(base_name) = base else {
+            return CounterRecordMatch::Unresolved;
+        };
+        let Some(Some(base_record)) = base_types.by_name.get(base_name) else {
+            return CounterRecordMatch::Unresolved;
+        };
+        if expected_records.contains(base_record) {
+            CounterRecordMatch::Matched
+        } else {
+            CounterRecordMatch::Distinct
+        }
+    }
+
+    /// Card **W47-COUNTED-USER-MEMBER-NAME-MATCH**: resolve pointee record
+    /// types of `function`'s formals (and uniquely declared locals when Clang's
+    /// AST is available).
+    fn base_record_types(&self, function: &str) -> BaseRecordTypes {
+        let mut by_name = BTreeMap::new();
+        for (index, token) in self.tokens.iter().enumerate() {
+            if token.text != function
+                || self.tokens.get(index + 1).map(|t| t.text.as_str()) != Some("(")
+            {
+                continue;
+            }
+            let Some(close) = matching(self.tokens, index + 1, "(", ")") else {
+                continue;
+            };
+            if self.tokens.get(close + 1).map(|t| t.text.as_str()) != Some("{") {
+                continue;
+            }
+            let param_texts = self.tokens[index + 2..close]
+                .iter()
+                .map(|t| t.text.as_str())
+                .collect::<Vec<_>>();
+            for group in split_parameter_groups(&param_texts) {
+                if let Some(name) = parameter_declarator_name(group) {
+                    let record = extract_pointee_record_from_declarator(group, &self.typedefs);
+                    by_name.insert(name.to_owned(), record);
+                }
+            }
+            break;
+        }
+        if let Some(index) = StatementIndex::read(function) {
+            let mut locals: BTreeMap<String, Option<String>> = BTreeMap::new();
+            collect_ast_record_types(&index.function, &mut by_name, &mut locals);
+            for (name, record) in locals {
+                by_name.entry(name).or_insert(record);
+            }
+        }
+        BaseRecordTypes { by_name }
     }
 
     /// Card UNREAD-MEMBER-SPELLINGS: the uses in `function`'s body that may
@@ -888,6 +1023,7 @@ impl Unit<'_> {
         };
         let (owned, _) = self.fused(body);
         let texts = owned.iter().map(String::as_str).collect::<Vec<_>>();
+        let base_types = self.base_record_types(callee);
         let mut result = self
             .unnamed_writes(callee)
             .first()
@@ -899,11 +1035,23 @@ impl Unit<'_> {
                 break;
             }
             if let Some(write) = counter_write(&texts, index, &self.counters) {
-                result = CallEffect::Opaque(format!(
-                    "`{callee}` writes the counter (`{}`)",
-                    write.spelling
-                ));
-                break;
+                match self.match_counter_record(&base_types, &write.member, write.base.as_deref()) {
+                    CounterRecordMatch::Distinct => {}
+                    CounterRecordMatch::Matched => {
+                        result = CallEffect::Opaque(format!(
+                            "`{callee}` writes the counter (`{}`)",
+                            write.spelling
+                        ));
+                        break;
+                    }
+                    CounterRecordMatch::Unresolved => {
+                        result = CallEffect::Opaque(format!(
+                            "`{callee}` writes `{}` with an unresolved record type",
+                            write.spelling
+                        ));
+                        break;
+                    }
+                }
             }
             if let Some(reason) = opaque_callee(&texts, index) {
                 result = CallEffect::Opaque(format!("`{callee}` {reason}"));
@@ -947,6 +1095,8 @@ struct CounterWrite {
     /// The first token of the write and one past its last.
     start: usize,
     end: usize,
+    /// The counter member name (e.g. `users`).
+    member: String,
     /// The name the counter is reached through, `None` when the base is no one
     /// name: the write is then of an unknown object's counter.
     base: Option<String>,
@@ -970,11 +1120,345 @@ fn counter_write(
     Some(CounterWrite {
         start: write.start,
         end: write.end,
+        member: write.member.to_owned(),
         base: write.base.map(str::to_owned),
         actual: write.base.map_or_else(|| place.join(" "), str::to_owned),
         spelling: place.join(" "),
         reading: reading(write.base.is_some(), write.step),
     })
+}
+
+const RECORD_QUALIFIERS: [&str; 6] = [
+    "const",
+    "volatile",
+    "restrict",
+    "__restrict",
+    "__restrict__",
+    "_Atomic",
+];
+
+const PARAM_SPECIFIERS: [&str; 22] = [
+    "void",
+    "char",
+    "short",
+    "int",
+    "long",
+    "float",
+    "double",
+    "signed",
+    "unsigned",
+    "_Bool",
+    "bool",
+    "const",
+    "volatile",
+    "restrict",
+    "__restrict",
+    "__restrict__",
+    "_Atomic",
+    "register",
+    "struct",
+    "union",
+    "enum",
+    "typedef",
+];
+
+fn split_parameter_groups<'a>(texts: &'a [&'a str]) -> Vec<&'a [&'a str]> {
+    if texts.is_empty() || texts == ["void"] {
+        return Vec::new();
+    }
+    let mut groups = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    for (index, text) in texts.iter().enumerate() {
+        match *text {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            "," if depth == 0 => {
+                groups.push(&texts[start..index]);
+                start = index + 1;
+            }
+            _ => {}
+        }
+    }
+    groups.push(&texts[start..]);
+    groups
+}
+
+fn parameter_declarator_name<'a>(mut group: &'a [&'a str]) -> Option<&'a str> {
+    if group
+        .iter()
+        .any(|text| matches!(*text, "(" | ")" | "{" | "}" | "."))
+    {
+        return None;
+    }
+    while group.last() == Some(&"]") {
+        let open = group.iter().rposition(|text| *text == "[")?;
+        group = &group[..open];
+    }
+    let last = *group.last()?;
+    if !is_identifier(last) || PARAM_SPECIFIERS.contains(&last) || group.len() < 2 {
+        return None;
+    }
+    if matches!(group[group.len() - 2], "struct" | "union" | "enum") {
+        return None;
+    }
+    Some(last)
+}
+
+fn extract_pointee_record_from_declarator(
+    group: &[&str],
+    typedefs: &BTreeMap<String, Option<String>>,
+) -> Option<String> {
+    if group
+        .iter()
+        .any(|text| matches!(*text, "(" | ")" | "[" | "]" | "{" | "}" | "."))
+    {
+        return None;
+    }
+    let mut star_pos = None;
+    for (index, text) in group.iter().enumerate() {
+        if *text == "*" {
+            if star_pos.is_some() {
+                return None;
+            }
+            star_pos = Some(index);
+        }
+    }
+    let star = star_pos?;
+    let before_star = group[..star]
+        .iter()
+        .copied()
+        .filter(|text| !RECORD_QUALIFIERS.contains(text))
+        .collect::<Vec<_>>();
+    match before_star.as_slice() {
+        [kind @ ("struct" | "union"), tag] if is_identifier(tag) => {
+            Some(format!("{kind} {tag}"))
+        }
+        [alias] if is_identifier(alias) => typedefs.get(*alias).and_then(Clone::clone),
+        _ => None,
+    }
+}
+
+fn parse_pointee_record_from_clang_type(ty: &str) -> Option<String> {
+    let mut stars = 0usize;
+    let mut before_star = String::new();
+    for ch in ty.chars() {
+        if ch == '*' {
+            stars += 1;
+        } else if stars == 0 {
+            before_star.push(ch);
+        }
+    }
+    if stars != 1 {
+        return None;
+    }
+    let words = before_star
+        .split_whitespace()
+        .filter(|word| !RECORD_QUALIFIERS.contains(word))
+        .collect::<Vec<_>>();
+    match words.as_slice() {
+        [kind @ ("struct" | "union"), tag] if is_identifier(tag) => {
+            Some(format!("{kind} {tag}"))
+        }
+        _ => None,
+    }
+}
+
+fn collect_typedef_records(tokens: &[Token]) -> BTreeMap<String, Option<String>> {
+    let mut map: BTreeMap<String, Option<String>> = BTreeMap::new();
+    let mut depth = 0usize;
+    let mut index = 0usize;
+    while index < tokens.len() {
+        let text = tokens[index].text.as_str();
+        if text == "{" {
+            depth += 1;
+            index += 1;
+            continue;
+        }
+        if text == "}" {
+            depth = depth.saturating_sub(1);
+            index += 1;
+            continue;
+        }
+        if depth == 0 && text == "typedef" {
+            let kind = tokens.get(index + 1).map(|t| t.text.as_str());
+            let tag = tokens.get(index + 2).map(|t| t.text.as_str());
+            if let (Some(kind @ ("struct" | "union")), Some(tag)) = (kind, tag)
+                && is_identifier(tag)
+            {
+                let after = match tokens.get(index + 3).map(|t| t.text.as_str()) {
+                    Some("{") => matching(tokens, index + 3, "{", "}").map(|close| close + 1),
+                    Some(_) => Some(index + 3),
+                    None => None,
+                };
+                if let Some(after) = after
+                    && let Some(alias) = tokens.get(after).map(|t| t.text.as_str())
+                    && is_identifier(alias)
+                    && tokens.get(after + 1).map(|t| t.text.as_str()) == Some(";")
+                {
+                    let target = format!("{kind} {tag}");
+                    map.entry(alias.to_owned())
+                        .and_modify(|existing| {
+                            if existing.as_deref() != Some(target.as_str()) {
+                                *existing = None;
+                            }
+                        })
+                        .or_insert(Some(target));
+                    index = after + 2;
+                    continue;
+                }
+            }
+        }
+        index += 1;
+    }
+    map
+}
+
+fn declared_parameter_record_type(
+    tokens: &[Token],
+    function: &str,
+    position: usize,
+    typedefs: &BTreeMap<String, Option<String>>,
+) -> Option<Option<String>> {
+    let mut brace_depth = 0usize;
+    let mut found: Option<Option<String>> = None;
+    for index in 0..tokens.len() {
+        let text = tokens[index].text.as_str();
+        if text == "{" {
+            brace_depth += 1;
+            continue;
+        }
+        if text == "}" {
+            brace_depth = brace_depth.saturating_sub(1);
+            continue;
+        }
+        if brace_depth != 0
+            || text != function
+            || tokens.get(index + 1).map(|t| t.text.as_str()) != Some("(")
+        {
+            continue;
+        }
+        if index == 0
+            || matches!(
+                tokens[index - 1].text.as_str(),
+                "=" | "," | "(" | ";" | "{" | "}"
+            )
+        {
+            continue;
+        }
+        let Some(close) = matching(tokens, index + 1, "(", ")") else {
+            continue;
+        };
+        let mut after = close + 1;
+        while tokens.get(after).map(|t| t.text.as_str()) == Some("__attribute__") {
+            let Some(attr_close) = matching(tokens, after + 1, "(", ")") else {
+                break;
+            };
+            after = attr_close + 1;
+        }
+        if !matches!(
+            tokens.get(after).map(|t| t.text.as_str()),
+            Some(";" | "{")
+        ) {
+            continue;
+        }
+        let param_texts = tokens[index + 2..close]
+            .iter()
+            .map(|t| t.text.as_str())
+            .collect::<Vec<_>>();
+        let groups = split_parameter_groups(&param_texts);
+        let record = groups
+            .get(position)
+            .and_then(|group| extract_pointee_record_from_declarator(group, typedefs));
+        match &mut found {
+            None => found = Some(record),
+            Some(existing) => {
+                if *existing != record {
+                    *existing = None;
+                }
+            }
+        }
+    }
+    found
+}
+
+fn declared_counter_records(
+    tokens: &[Token],
+    contracts: &ResourceContracts,
+    typedefs: &BTreeMap<String, Option<String>>,
+) -> BTreeMap<String, Option<BTreeSet<String>>> {
+    let mut per_counter: BTreeMap<String, (BTreeSet<String>, bool)> = BTreeMap::new();
+    for (fn_name, contract) in contracts.functions() {
+        for (&position, operation) in &contract.counted_users.effects {
+            let entry = per_counter.entry(operation.counter.clone()).or_default();
+            if let Some(resolved) =
+                declared_parameter_record_type(tokens, fn_name, position, typedefs)
+            {
+                match resolved {
+                    Some(record) => {
+                        entry.0.insert(record);
+                    }
+                    None => {
+                        entry.1 = true;
+                    }
+                }
+            }
+        }
+    }
+    per_counter
+        .into_iter()
+        .map(|(counter, (records, any_unresolved))| {
+            let resolved = (!any_unresolved && !records.is_empty()).then_some(records);
+            (counter, resolved)
+        })
+        .collect()
+}
+
+fn collect_ast_record_types(
+    node: &serde_json::Value,
+    by_name: &mut BTreeMap<String, Option<String>>,
+    locals: &mut BTreeMap<String, Option<String>>,
+) {
+    let kind = node["kind"].as_str().unwrap_or("");
+    if kind == "ParmVarDecl"
+        && let Some(name) = node["name"].as_str()
+    {
+        let ty = node["type"]["desugaredQualType"]
+            .as_str()
+            .or_else(|| node["type"]["qualType"].as_str());
+        let parsed = ty.and_then(parse_pointee_record_from_clang_type);
+        if parsed.is_some()
+            && by_name
+                .get(name)
+                .is_none_or(std::option::Option::is_none)
+        {
+            by_name.insert(name.to_owned(), parsed);
+        }
+    } else if kind == "VarDecl"
+        && let Some(name) = node["name"].as_str()
+    {
+        let ty = node["type"]["desugaredQualType"]
+            .as_str()
+            .or_else(|| node["type"]["qualType"].as_str());
+        let parsed = ty.and_then(parse_pointee_record_from_clang_type);
+        if by_name.contains_key(name) {
+            by_name.insert(name.to_owned(), None);
+        } else {
+            locals
+                .entry(name.to_owned())
+                .and_modify(|existing| {
+                    if *existing != parsed {
+                        *existing = None;
+                    }
+                })
+                .or_insert(parsed);
+        }
+    }
+    if let Some(inner) = node["inner"].as_array() {
+        for child in inner {
+            collect_ast_record_types(child, by_name, locals);
+        }
+    }
 }
 
 /// Card W45-SR5-SOUNDNESS: the reason an event behind a conditional operator
@@ -1209,6 +1693,7 @@ struct Walker<'a> {
     offset: usize,
     origins: &'a [usize],
     stable: &'a BTreeSet<String>,
+    base_types: &'a BaseRecordTypes,
 }
 
 impl Walker<'_> {
@@ -1275,7 +1760,7 @@ impl Walker<'_> {
             // as it found them is summarized by the identity on the counts,
             // forgetting the values of the names it spells; any other loop is
             // refused with the pre-existing wording, never assumed.
-            Stmt::Loop(range) => match loops::neutral_loop(self.unit, self.texts, *range) {
+            Stmt::Loop(range) => match loops::neutral_loop(self.unit, self.base_types, self.texts, *range) {
                 Ok(names) => states
                     .into_iter()
                     .map(|mut state| {
@@ -1320,7 +1805,13 @@ impl Walker<'_> {
                 let mut skipped = Vec::new();
                 let cond_texts = &self.texts[condition.0..condition.1];
                 let member_cmp = member_comparison(cond_texts);
-                let zero_checked = open_coded_zero_checks(cond_texts, &self.unit.counters);
+                let zero_checked = open_coded_zero_checks(cond_texts, &self.unit.counters)
+                    .into_iter()
+                    .filter(|(formal, counter)| {
+                        self.unit.match_counter_record(self.base_types, counter, Some(formal))
+                            == CounterRecordMatch::Matched
+                    })
+                    .collect::<Vec<_>>();
                 for state in states {
                     for (mut state, _) in self.expression(*condition, state) {
                         for (formal, counter) in &zero_checked {
@@ -1450,16 +1941,25 @@ impl Walker<'_> {
         // Calls and counter writes, innermost and leftmost first.
         let mut events = Vec::new();
         for index in 0..texts.len() {
-            let write = counter_write(texts, index, &self.unit.counters);
-            if write.as_ref().is_some_and(|write| conditional[write.start])
+            let write = counter_write(texts, index, &self.unit.counters).and_then(|write| {
+                let record_match = self.unit.match_counter_record(
+                    self.base_types,
+                    &write.member,
+                    write.base.as_deref(),
+                );
+                (record_match != CounterRecordMatch::Distinct).then_some((write, record_match))
+            });
+            if write
+                .as_ref()
+                .is_some_and(|(write, _)| conditional[write.start])
                 || (conditional[index]
                     && is_identifier(texts[index])
                     && texts.get(index + 1) == Some(&"(")
                     && !KEYWORDS.contains(&texts[index]))
             {
                 events.push((index, Event::Opaque(CONDITIONAL_EVENT.into())));
-            } else if let Some(write) = write {
-                events.push((write.end, Event::Write(write)));
+            } else if let Some((write, record_match)) = write {
+                events.push((write.end, Event::Write(write, record_match)));
             } else if let Some(reason) = opaque_callee(texts, index) {
                 events.push((index, Event::Opaque(reason)));
             } else if is_identifier(texts[index])
@@ -1482,8 +1982,15 @@ impl Walker<'_> {
         };
         for (_, event) in events {
             match event {
-                Event::Write(write) => {
+                Event::Write(write, record_match) => {
                     for state in &mut states {
+                        if record_match != CounterRecordMatch::Matched {
+                            state.undecide_all(&format!(
+                                "a direct counter write `{}` with an unresolved record type",
+                                write.spelling
+                            ));
+                            continue;
+                        }
                         let effect = match write.reading {
                             Reading::Added => Some(UserEffect::Added),
                             Reading::Dropped => Some(UserEffect::Dropped),
@@ -1774,7 +2281,7 @@ impl Walker<'_> {
 
 /// One event of an expression, in evaluation order.
 enum Event {
-    Write(CounterWrite),
+    Write(CounterWrite, CounterRecordMatch),
     Opaque(String),
     Call { callee: usize, close: usize },
 }
@@ -2275,6 +2782,8 @@ mod tests {
                 tokens: &tokens,
                 contracts: &contracts,
                 counters: BTreeSet::new(),
+                typedefs: BTreeMap::new(),
+                counter_records: BTreeMap::new(),
                 premises: literal_premise::LiteralPremises::default(),
                 derived: std::cell::RefCell::new(BTreeMap::new()),
                 verified: std::cell::RefCell::new(BTreeMap::new()),
@@ -2286,12 +2795,14 @@ mod tests {
             let texts = owned.iter().map(String::as_str).collect::<Vec<_>>();
             let inner = (0, texts.len());
             let stable = BTreeSet::new();
+            let base_types = BaseRecordTypes::default();
             let walker = Walker {
                 unit: &unit,
                 offset: body.0,
                 origins: &origins,
                 texts: &texts,
                 stable: &stable,
+                base_types: &base_types,
             };
             let mut state = PathState {
                 counts: BTreeMap::new(),
@@ -2388,5 +2899,75 @@ mod tests {
             vec![("buffer", "users")]
         );
         assert!(open_coded_zero_checks(&words("buffer -> users > 0"), &counters).is_empty());
+    }
+
+    /// Card W47-COUNTED-USER-MEMBER-NAME-MATCH: record-type-keyed counter
+    /// matching distinguishes matching, distinct, and unresolved record types.
+    #[test]
+    fn record_type_keyed_counter_matching() {
+        let source = "\
+            typedef struct flb_task flb_task_t;\n\
+            void flb_task_users_inc(struct flb_task *task);\n\
+            void drop_task(struct flb_task *task) { task->users--; }\n\
+            void drop_budget(struct flb_tail_file_budget *budget) { budget->users--; }\n\
+            void drop_void(void *p) { p->users--; }\n\
+            void drop_typedef(flb_task_t *task) { task->users--; }\n";
+        let tokens = super::super::tokenize(source);
+        let typedefs = collect_typedef_records(&tokens);
+        assert_eq!(
+            typedefs.get("flb_task_t").and_then(Clone::clone).as_deref(),
+            Some("struct flb_task")
+        );
+        assert_eq!(
+            declared_parameter_record_type(&tokens, "flb_task_users_inc", 0, &typedefs),
+            Some(Some("struct flb_task".to_owned()))
+        );
+        assert_eq!(
+            parse_pointee_record_from_clang_type("const struct flb_task *"),
+            Some("struct flb_task".to_owned())
+        );
+        assert_eq!(parse_pointee_record_from_clang_type("void *"), None);
+
+        let contracts = ResourceContracts::default();
+        let unit = Unit {
+            tokens: &tokens,
+            contracts: &contracts,
+            counters: BTreeSet::from(["users".to_owned()]),
+            typedefs,
+            counter_records: BTreeMap::from([(
+                "users".to_owned(),
+                Some(BTreeSet::from(["struct flb_task".to_owned()])),
+            )]),
+            premises: literal_premise::LiteralPremises::default(),
+            derived: std::cell::RefCell::new(BTreeMap::new()),
+            verified: std::cell::RefCell::new(BTreeMap::new()),
+            consulted: std::cell::RefCell::new(BTreeMap::new()),
+            unnamed: std::cell::RefCell::new(BTreeMap::new()),
+        };
+
+        let task_types = unit.base_record_types("drop_task");
+        assert_eq!(
+            unit.match_counter_record(&task_types, "users", Some("task")),
+            CounterRecordMatch::Matched
+        );
+        let typedef_types = unit.base_record_types("drop_typedef");
+        assert_eq!(
+            unit.match_counter_record(&typedef_types, "users", Some("task")),
+            CounterRecordMatch::Matched
+        );
+        let budget_types = unit.base_record_types("drop_budget");
+        assert_eq!(
+            unit.match_counter_record(&budget_types, "users", Some("budget")),
+            CounterRecordMatch::Distinct
+        );
+        let void_types = unit.base_record_types("drop_void");
+        assert_eq!(
+            unit.match_counter_record(&void_types, "users", Some("p")),
+            CounterRecordMatch::Unresolved
+        );
+        assert_eq!(
+            unit.match_counter_record(&task_types, "users", None),
+            CounterRecordMatch::Unresolved
+        );
     }
 }

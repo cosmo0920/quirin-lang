@@ -326,4 +326,112 @@ theorem opaque_routing_after_queries_remains_unknown :
     delta [.neutral, .neutral, .neutral, .neutral, .neutral, .opaque] = none := by
   decide
 
+/-!
+## Record-type-keyed counter matching (card W47-COUNTED-USER-MEMBER-NAME-MATCH)
+
+Rule 10e (`legacy_counted_users.rs`) keys direct counter writes (`B->C`) by
+both the base's record type and the counter member name, rather than by member
+spelling alone. When the base's record type matches the counter declaration's
+record type, the counted-user operation applies as before. When the base's
+record type is known to be a distinct struct (e.g. `struct flb_tail_file_budget`
+vs `struct flb_task`), the write is an ordinary scalar write (`neutral` to the
+declared counter) and never triggers a spurious counted-user refutation or
+pending release-check violation. When either record type is unresolved, the
+write fails closed (`opaque` / `undecided`): never `held` (`Safe`) and never
+spuriously `refuted` (`Unsafe`).
+-/
+
+/-- The result of matching a counter write's base record type against the
+counter declaration's record type. -/
+inductive CounterRecordMatch where
+  | matched
+  | distinct
+  | unresolved
+  deriving DecidableEq, Repr
+
+/-- Match a base's optional resolved record type against a counter declaration's
+optional resolved record type. -/
+def matchCounterRecord (declaredRecord baseRecord : Option String) : CounterRecordMatch :=
+  match declaredRecord, baseRecord with
+  | some declRec, some baseRec =>
+    if declRec = baseRec then .matched else .distinct
+  | _, _ => .unresolved
+
+/-- Interpret a direct counter operation under record-type-keyed matching. -/
+def keyedWriteOp (m : CounterRecordMatch) (op : UOp) : UOp :=
+  match m with
+  | .matched => op
+  | .distinct => .neutral
+  | .unresolved => .opaque
+
+/-- Matching record types classify as `.matched`. -/
+theorem matchCounterRecord_same (r : String) :
+    matchCounterRecord (some r) (some r) = .matched := by
+  simp [matchCounterRecord]
+
+/-- Distinct resolved record types classify as `.distinct`. -/
+theorem matchCounterRecord_distinct (r₁ r₂ : String) (hne : r₁ ≠ r₂) :
+    matchCounterRecord (some r₁) (some r₂) = .distinct := by
+  simp [matchCounterRecord, hne]
+
+/-- An unresolved base record type classifies as `.unresolved` (fail-closed). -/
+theorem matchCounterRecord_unresolved_base (declRec : Option String) :
+    matchCounterRecord declRec none = .unresolved := by
+  cases declRec <;> rfl
+
+/-- An unresolved counter declaration record type classifies as `.unresolved`. -/
+theorem matchCounterRecord_unresolved_declared (baseRec : Option String) :
+    matchCounterRecord none baseRec = .unresolved := by
+  cases baseRec <;> rfl
+
+/-- A matched record type preserves the counted-user operation unchanged,
+retaining every soundness theorem above. -/
+theorem keyedWriteOp_matched_preserves_op (op : UOp) :
+    keyedWriteOp .matched op = op := by
+  rfl
+
+/-- A write on a distinct record type preserves the declared counter's net
+delta. -/
+theorem keyedWriteOp_distinct_preserves_delta (op : UOp) (ops : List UOp) :
+    delta (keyedWriteOp .distinct op :: ops) = delta ops := by
+  simpa [keyedWriteOp] using a_neutral_helper_preserves_delta ops
+
+/-- A decrement on a distinct record type never leaves a pending release-check
+obligation on the declared counter. -/
+theorem keyedWriteOp_distinct_no_spurious_pending (op : UOp) :
+    pending [keyedWriteOp .distinct op] = false := by
+  rfl
+
+/-- A decrement on a distinct record type never triggers a spurious counted-user
+refutation (`Unsafe`). -/
+theorem keyedWriteOp_distinct_no_spurious_refutation (ret : Int) (op : UOp) :
+    clauseVerdict ret 0 [⟨[keyedWriteOp .distinct op], ret⟩] = .held := by
+  simp [clauseVerdict, pathVerdict, keyedWriteOp, delta, stepOf, combine]
+
+/-- An unresolved record type leaves the path's net count unknown (fail-closed). -/
+theorem keyedWriteOp_unresolved_fails_closed_delta (op : UOp)
+    (first second : List UOp) :
+    delta (first ++ keyedWriteOp .unresolved op :: second) = none := by
+  simpa [keyedWriteOp] using an_opaque_call_leaves_the_count_unknown first second
+
+/-- An unresolved record type on a returning path is never `held` (`Safe`). -/
+theorem keyedWriteOp_unresolved_never_held (ret d : Int) (op : UOp)
+    (first second : List UOp) (paths : List Path) :
+    clauseVerdict ret d (⟨first ++ keyedWriteOp .unresolved op :: second, ret⟩ :: paths) ≠ .held := by
+  simpa [keyedWriteOp] using an_opaque_call_is_never_held ret d first second paths
+
+/-- An unresolved record type never triggers a spurious pending release-check
+violation (`Unsafe`). -/
+theorem keyedWriteOp_unresolved_no_spurious_pending (op : UOp) :
+    pending [keyedWriteOp .unresolved op] = false := by
+  rfl
+
+/-- A single-path body with an unresolved record-type write is `undecided`
+(`Unknown`), neither `held` (`Safe`) nor spuriously `refuted` (`Unsafe`). -/
+theorem keyedWriteOp_unresolved_is_undecided (ret d : Int) (op : UOp)
+    (first second : List UOp) :
+    clauseVerdict ret d [⟨first ++ keyedWriteOp .unresolved op :: second, ret⟩] = .undecided := by
+  have hdelta := keyedWriteOp_unresolved_fails_closed_delta op first second
+  simp [clauseVerdict, pathVerdict, hdelta, combine]
+
 end QCore.CountedUsers

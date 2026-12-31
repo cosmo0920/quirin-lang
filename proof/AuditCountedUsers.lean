@@ -71,3 +71,17 @@ correspondence are trust boundary 28's premises, pinned by
 #print axioms QCore.CountedUsers.an_opaque_flush_after_neutral_is_unknown
 #print axioms QCore.CountedUsers.five_routing_queries_preserve_delta
 #print axioms QCore.CountedUsers.opaque_routing_after_queries_remains_unknown
+
+-- W47-COUNTED-USER-MEMBER-NAME-MATCH: record-type-keyed counter matching.
+#print axioms QCore.CountedUsers.matchCounterRecord_same
+#print axioms QCore.CountedUsers.matchCounterRecord_distinct
+#print axioms QCore.CountedUsers.matchCounterRecord_unresolved_base
+#print axioms QCore.CountedUsers.matchCounterRecord_unresolved_declared
+#print axioms QCore.CountedUsers.keyedWriteOp_matched_preserves_op
+#print axioms QCore.CountedUsers.keyedWriteOp_distinct_preserves_delta
+#print axioms QCore.CountedUsers.keyedWriteOp_distinct_no_spurious_pending
+#print axioms QCore.CountedUsers.keyedWriteOp_distinct_no_spurious_refutation
+#print axioms QCore.CountedUsers.keyedWriteOp_unresolved_fails_closed_delta
+#print axioms QCore.CountedUsers.keyedWriteOp_unresolved_never_held
+#print axioms QCore.CountedUsers.keyedWriteOp_unresolved_no_spurious_pending
+#print axioms QCore.CountedUsers.keyedWriteOp_unresolved_is_undecided

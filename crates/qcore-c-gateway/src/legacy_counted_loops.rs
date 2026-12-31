@@ -53,8 +53,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    CallEffect, KEYWORDS, Unit, close_of, counter_write, is_identifier, opaque_callee,
-    statement_end,
+    BaseRecordTypes, CallEffect, CounterRecordMatch, KEYWORDS, Unit, close_of, counter_write,
+    is_identifier, opaque_callee, statement_end,
 };
 
 /// The end (exclusive) of the statement starting at `start`, read through
@@ -105,6 +105,7 @@ pub(super) fn statement_extent(texts: &[&str], start: usize, end: usize) -> Opti
 /// On success, the names the loop spells, whose values it may change.
 pub(super) fn neutral_loop(
     unit: &Unit<'_>,
+    base_types: &BaseRecordTypes,
     texts: &[&str],
     (start, end): (usize, usize),
 ) -> Result<BTreeSet<String>, String> {
@@ -112,7 +113,18 @@ pub(super) fn neutral_loop(
     for index in start..end {
         let text = texts[index];
         if let Some(write) = counter_write(texts, index, &unit.counters) {
-            return Err(format!("writes the counter (`{}`)", write.spelling));
+            match unit.match_counter_record(base_types, &write.member, write.base.as_deref()) {
+                CounterRecordMatch::Distinct => {}
+                CounterRecordMatch::Matched => {
+                    return Err(format!("writes the counter (`{}`)", write.spelling));
+                }
+                CounterRecordMatch::Unresolved => {
+                    return Err(format!(
+                        "writes `{}` with an unresolved record type",
+                        write.spelling
+                    ));
+                }
+            }
         }
         if let Some(reason) = opaque_callee(texts, index) {
             return Err(reason);
