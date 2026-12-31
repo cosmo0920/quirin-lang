@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 969
+  "named_followups": 962
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7127,7 +7127,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 854,
+  "lean_audits": 861,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7186,6 +7186,7 @@
    "AuditCallInSubscriptIndex.lean",
    "AuditCallInstantiation.lean",
    "AuditCallNotDeclarator.lean",
+   "AuditCallResultBaseLoads.lean",
    "AuditCallResultUnionPath.lean",
    "AuditCallUseAdmission.lean",
    "AuditCallbackBodyValidation.lean",
@@ -7235,6 +7236,7 @@
    "AuditCleanupReplayAgreement.lean",
    "AuditCleanupVocabulary.lean",
    "AuditClosedVtableDispatch.lean",
+   "AuditClosureRefusalOrder.lean",
    "AuditClosures.lean",
    "AuditCmetricsApiContracts.lean",
    "AuditCmetricsDefaultSetterConditions.lean",
@@ -7403,6 +7405,7 @@
    "AuditExternCall.lean",
    "AuditExternRouteReviewCategory.lean",
    "AuditFfiMutPointer.lean",
+   "AuditFfiNestedAndArrayFields.lean",
    "AuditFfiStructImport.lean",
    "AuditFieldInvarianceAcrossCall.lean",
    "AuditFieldLinkJoin.lean",
@@ -7498,6 +7501,7 @@
    "AuditLogicalAndOperand.lean",
    "AuditLookupRestrictedReuse.lean",
    "AuditLoopBudget.lean",
+   "AuditLoopCarriedLoadedDeref.lean",
    "AuditLoopInvariants.lean",
    "AuditLoopLifetimeSummary.lean",
    "AuditLoopOwner.lean",
@@ -7715,6 +7719,7 @@
    "AuditRecordAccessObligation.lean",
    "AuditRecordObjectPlace.lean",
    "AuditRecordValueNullMemberDeref.lean",
+   "AuditRecordWholeMove.lean",
    "AuditReferenceBodyValidation.lean",
    "AuditReferenceCount.lean",
    "AuditReferenceResult.lean",
@@ -7811,6 +7816,7 @@
    "AuditScalarFlagCorrelation.lean",
    "AuditScalarGlobalAndMemberAddr.lean",
    "AuditScalarLoopBounds.lean",
+   "AuditScalarMatchContinuation.lean",
    "AuditScalarMemberStore.lean",
    "AuditScalarNoOpAliasRead.lean",
    "AuditScalarObservationContracts.lean",
@@ -7965,6 +7971,7 @@
    "AuditValueConnectives.lean",
    "AuditValueIdentityBinding.lean",
    "AuditValueRefinement.lean",
+   "AuditValueStatementExpressions.lean",
    "AuditVariadicConditions.lean",
    "AuditVariadicNested.lean",
    "AuditVariadicNestedSiblings.lean",
@@ -11062,13 +11069,6 @@
    "recorded_by": "W48-QR-SCALAR-TYPES"
   },
   {
-   "id": "W48-QR-TYPED-ERROR-CONTINUING-ARMS",
-   "title": "Let a match arm on the typed error continue after the match",
-   "why": "W48-QR-SCALAR-TYPES-R2's `match CALL { Result::Ok … Result::Err … }` on source.scalar-calls.v1 is always the last thing its block does: each arm ends in `return`, `raise` or another `match`, so a function body is a tree and no join is modeled. The task profile's arms may continue with outer identities; a scalar arm that falls through (binding a fallback value and continuing) is refused by the grammar. Size: a join of the two arms' local slots in the scalar IR, the checker and the closed evaluator (scalar_calls.rs), C emission of the continuation after an if/else (scalar_calls_c_emit.rs), the parser's block end (source_scalar_calls.rs), Lean for the join; 0 fixtures move. DISCHARGE: an arm that ends without a terminator continues after the match with only outer bindings in scope, checked, evaluated and emitted, with native runs.",
-   "source": "docs/reports/w48-qr-scalar-types-r2/README.md",
-   "recorded_by": "W48-QR-SCALAR-TYPES-R2"
-  },
-  {
    "id": "W48-QR-ERROR-VARIANT-INSPECTION",
    "title": "Let a handler inspect which ArithmeticError variant it caught",
    "why": "W48-QR-SCALAR-TYPES-R2's `Result::Err { error: e }` arm can only re-raise `e` (`raise e;`) or discard it: there is no match on the variant and no rendering of an error, so a program cannot tell Overflow from DivisionByZero from OutOfRange except by propagating it out of the entry (exit 80 + tag). Size: a variant pattern or an error-to-scalar conversion on the scalar route, its evaluation and emission (the C tag is already an int), a std.fmt rendering if one is wanted; 0 fixtures move. DISCHARGE: a handler that branches on or renders the variant, checked, evaluated and emitted, with Lean parity and native runs. Amended by W48-QR-SCALAR-TYPES-R4: W48-QR-SCALAR-TYPES-R4 adds the task route: a creator's `Result::Err { error: e }` arm over a worker's ArithmeticError can re-raise or discard e, not inspect it; the task trace names the variant (QCORE_TASK_RESULT N ERROR ArithmeticError::VARIANT) but no source construct reads it.",
@@ -11096,13 +11096,6 @@
    "why": "Found by CG00-CLANG-GAP-BASELINE's executed controls (corrections to the static gap analysis): in G, `char c = 'a';` binds the character literal as the unresolved identity __qcore_literal__ (E14; CG01 closed only T), a `cleanup` local and a `_BitInt` local are refused through the indirect-access family rather than as an attribute or a type (C11, N14), and an inline asm statement is read as a call to an uncontracted function named `volatile`, `__asm__` or `goto` (C12). Each is fail-closed today (Unknown), so no Safe rests on it; the refusal reason is mislabelled, which misleads census attribution. Pinned by e14_g_reads_literals_except_a_character_initializer, c11_cleanup_attributes_are_refused, n14_bit_precise_integers_are_refused and c12_inline_asm_is_refused_as_a_call. Corpus size by CG00's attribution: C12 6 leaves / 2 functions; the others 0 leaves. DISCHARGE: each form refused under its own named reason (or modelled by its phase-4 card), with the controls updated deliberately. Wording updated (FT-2 triage): E14 (char c = 'a') is now Safe under AG2-UNRESOLVED-ALIAS rule 62 (crates/qcore-c-gateway/tests/clang_gap_phase1.rs:178-181) and N14 (_BitInt) is refused by name under CG30-DIALECTS-FLAGS-TYPES rule 11y (crates/qcore-c-gateway/tests/clang_gap_phase4.rs:691-701, beside the IND refusal); C11 (cleanup attribute) and C12 (inline asm) remain open for named refusal reasons.",
    "source": "docs/reports/archive/gateway-and-clang/cg00-clang-gap-baseline/README.md, docs/reports/ft-2-followup-triage/README.md",
    "recorded_by": "CG00-CLANG-GAP-BASELINE"
-  },
-  {
-   "id": "W48-QR-VALUE-STATEMENT-EXPRESSIONS",
-   "title": "Admit nested expressions in the extern route's value statements",
-   "why": "W48-QR-SCALAR-TYPES-R3's extern value statement performs exactly one operation (`let z = a OP b;`, `a CMP b`, `-a`, `a as T`); a longer computation is a sequence of bindings, each checked on its own. G02s's expression grammar (precedence, parentheses, chained arithmetic) is not admitted there. Size: the scalar route's expression parser and bidirectional typing reused on the extern route's value namespace, the known/run-time split per subexpression, one try-helper call per operation in the emitted C; 0 fixtures move. DISCHARGE: nested expressions over extern values with the same fold, permission and typed-error rules, and native runs. Amended by W48-QR-SCALAR-TYPES-R4: W48-QR-SCALAR-TYPES-R4 gave the task route the same one-operation value statement through the shared reader and decision, so nested expressions, when admitted, apply to both routes at once; on the task route each operation that can raise is its own checked step and error edge. Amended by W48-QR-SCALAR-TYPES-R5: W48-QR-SCALAR-TYPES-R5 gave source.buffer.v1 the same one-operation value statement through the shared reader and decision, so nested expressions, when admitted, apply to three routes at once; on the buffer route every operand is known at check time, so each operation of a nested expression would fold on its own.",
-   "source": "docs/reports/archive/wave-48/w48-qr-scalar-types-r3/README.md",
-   "recorded_by": "W48-QR-SCALAR-TYPES-R3"
   },
   {
    "id": "W48-QR-EXTERN-VALUE-BRANCHES",
@@ -11238,13 +11231,6 @@
    "recorded_by": "CG06-VALUE-CONNECTIVES-AND-CONDITIONAL"
   },
   {
-   "id": "W48-QR-FFI-NESTED-AND-ARRAY-FIELDS",
-   "title": "An imported struct lists §G02t scalar members only",
-   "why": "Found by W48-QR-C-STRUCT-IMPORT: a member whose C type has no §G02t equivalent — a nested struct, an array, a pointer, an enum, a `char`, a `long long` on LP64 — may stay unlisted as opaque bytes but refuses at `Q063` when listed. Size M. DISCHARGE: card 2's nesting (a listed member of an imported struct type, checked recursively against the recorded layout) and fixed-length arrays of §G02t scalars, each with its `offsetof`/`_Generic` assertions.",
-   "source": "docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md",
-   "recorded_by": "W48-QR-C-STRUCT-IMPORT"
-  },
-  {
    "id": "W48-QR-FFI-LAYOUT-ATTRIBUTES",
    "title": "Packed, aligned and bit-field structs are refused rather than read",
    "why": "Found by W48-QR-C-STRUCT-IMPORT: the layout reader refuses any attribute on the record or a member (`PackedAttr`, `AlignedAttr`, `#pragma pack`'s `MaxFieldAlignmentAttr`), any bit-field, flexible array member or anonymous member (`Q063`), although Clang's record layout states their offsets. Size S–M. DISCHARGE: read the stated layouts (bit positions for bit-fields, the reported offsets for packed members) with a proof that a listed read of a misaligned member is well-defined in the emitted C, or keep the refusals with the reason recorded.",
@@ -11276,13 +11262,6 @@
    "id": "W48-QR-OWNED-RECORD-ACROSS-CALL",
    "title": "A record holding an owned `bytes` field does not cross a `.qr` call",
    "why": "Found by W48-QR-USABLE-RECORDS: records of scalars cross calls by value on `source.scalar-calls.v1`, which has no buffer vocabulary, and the buffer route that owns records with `bytes` fields models its entry only; a record type holding `bytes` anywhere refuses on the scalar-calls route by name (`Q020`), and a module with a buffer and a second function stays on the buffer route's entry-only refusal (`Q051`). `source.resource-calls.v1` has `own<bytes>`/`borrow<bytes>`/`lend<bytes>` but its own byte representation (`qcore_bytes { data, len }`) and no record events. Size L. DISCHARGE: `own<R>`/`borrow<R>` record parameters and `move`/`borrow` arguments on `source.resource-calls.v1` following C04 custody — an IR move of a whole aggregate (its leaves re-keyed, as `ComposeNested` does), per-leaf extent obligations, the flattened record events checked by the buffer checker — with Lean parity for custody conservation across the call and native runs under ASan/LSan. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES moves a record that owns across a spawn and a `join` on the scoped-task route as its leaves (the ledger's per-leaf custody, a record result carried as one completion outcome and unpacked into leaf slots); the representation would carry over to a `.qr` call, but `source.resource-calls.v1`'s own byte representation and statement set still hold no record. Size unchanged (L).",
-   "source": "docs/reports/w48-qr-usable-records/README.md",
-   "recorded_by": "W48-QR-USABLE-RECORDS"
-  },
-  {
-   "id": "W48-QR-RECORD-WHOLE-MOVE",
-   "title": "A whole record with an owned field cannot be moved to another binding",
-   "why": "Found by W48-QR-USABLE-RECORDS's survey: `let g = f;` is the copy bind (constraint 15k), and for a record that owns it refuses at `Q054` (`CopyOfOwned`); there is no move spelling, and `let j = o.inner;` of a sub-record that owns refuses by name (`W48-QR-NESTED-OWNED-SUBRECORD-MOVE`). Card 3's task record captures need a move of a whole record. Size S–M. DISCHARGE: a move spelling (for example `let g = move f;`) as an IR move of an aggregate re-keying its leaves, with the use-after-move of the source and a Lean statement. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES moves a record that owns whole across a spawn (`move r`) and a return (`return move r;`) on the scoped-task route; `let q = r;` of one that owns still has no spelling there and refuses by this name (`Q600`).",
    "source": "docs/reports/w48-qr-usable-records/README.md",
    "recorded_by": "W48-QR-USABLE-RECORDS"
   },
@@ -11388,13 +11367,6 @@
    "id": "W48-QR-CLOSURE-ROUTES",
    "title": "Closures are not lowered on the field-footprint route",
    "why": "Found by W48-QR-CLOSURES. `source.bitfield-concurrency.v1` is selected before the task route and reads named workers' `write OBJECT.FIELD` captures against an explicit layout; a closure there is refused at `Q600` by name at the driver rather than handed to a route that reads no hidden worker. Size S. DISCHARGE: the route reading a closure's capture list as its spawn's (the lift already gives the capture list and the hidden worker), with its `DisjointFootprintsV1` certificate unchanged and a twin-identity row.",
-   "source": "docs/reports/archive/wave-48/w48-qr-closures/README.md",
-   "recorded_by": "W48-QR-CLOSURES"
-  },
-  {
-   "id": "W48-QR-CLOSURE-FIRST-REFUSAL-ORDER",
-   "title": "A module refused in both a closure's body and its enclosing function may report the other refusal first",
-   "why": "Found by W48-QR-CLOSURES. A closure's parameter types are decided by lowering its enclosing function to the spawn site first; when that function refuses before the spawn site is reached, its refusal is the module's, while the hand-written twin — whose worker is declared, and lowered, first — would report the worker's own refusal when the body also refuses. The refused set is the same (each program is refused either way) and every admitted program is twin-identical; only which of two refusals a doubly-refused module shows first can differ. Size S. DISCHARGE: decide a closure's parameter types by a pass that reads the environment at the spawn site without stopping at an earlier refusal, so the worker can be lowered first as the twin's is; or record the order as the rule (a closure's types come from its spawn site).",
    "source": "docs/reports/archive/wave-48/w48-qr-closures/README.md",
    "recorded_by": "W48-QR-CLOSURES"
   },
@@ -14119,20 +14091,6 @@
    "title": "A pointer store of a call whose result has static storage (EVP_sha256()) stays refused",
    "why": "K3-POINTER-VALUED-STORES census: rd_kafka_sasl_scram_conf_validate stores `EVP_sha1()`, `EVP_sha256()` or `EVP_sha512()` into `rk->rk_conf.sasl.scram_evp`; the only leaves of the row. OpenSSL documents the digest objects as static, but no contract states a result of static storage, and rule 10v never reads a call as identity-free. DISCHARGE: a contract clause for a static (non-owned, never-released) result in the OpenSSL provider, and rule 10v reading a call to such a callee as a neutral value; measured. AMENDED (FT-4 triage, base d861b75a6): EVP_sha256 and EVP_sha512 are now declared in providers/quirin-provider-openssl/contracts/openssl/evp_digest.qv:32,42 with resource_return_none(); EVP_sha1 remains undeclared, and a static-storage result clause plus rule 10v reading remain open.",
    "source": "docs/reports/archive/wave-48/k3-pointer-valued-stores/README.md, docs/reports/ft-4-followup-triage/README.md"
-  },
-  {
-   "id": "K5-CALL-RESULT-BASE-LOADS",
-   "title": "A local loaded from the member of a call result is not read by rule 77",
-   "why": "Registered by K5-LOCAL-ORIGIN-ALIASES. Rule 77 roots its loads at a formal rule 5b's return premise answers for. fetch_metadata_kvlist_key (`entry_variant = cfl_kvlist_fetch(kvlist, key); ... entry_kvlist = entry_variant->data.as_kvlist; return entry_kvlist;`) and context_get_head (`thctx = local_thread_context(); cur = thctx->contexts; while (cur) ... return cur;`) load from a call result, and each is blocked alone by those leaves in the user's 2026-11-24 current run. DISCHARGE: a root class for a local bound only to a `return_none` or `borrowed_from` result of a contracted callee (or a validated summary), whose loads are untracked by the callee's account rather than P2's premise, with fixtures for a released or owned result and Lean parity.",
-   "source": "docs/reports/archive/wave-48/k5-local-origin-aliases/README.md",
-   "recorded_by": "K5-LOCAL-ORIGIN-ALIASES"
-  },
-  {
-   "id": "K5-LOOP-CARRIED-LOADED-DEREFERENCE",
-   "title": "A loaded local dereferenced in a loop after a correlated branch keeps its alias refusal",
-   "why": "Registered by K5-LOCAL-ORIGIN-ALIASES. pack_header (cmt_encode_msgpack.c) sets `summary = (struct cmt_summary *) map->parent` only under `map->type == CMT_SUMMARY` (NULL otherwise) and dereferences it under the same test in a `for` loop (`index < summary->quantiles_count`, `summary->quantiles[index]`); the dereference before the loop is read, the two inside report `unresolved resource identity summary` (the row is blocked alone in the user's 2026-11-24 current run). It is no null test or return, so rule 77 does not apply. DISCHARGE: find why the loop's reads refuse the premised binding (rule 14n or 11d), and admit them where the per-iteration premise holds, with Lean parity.",
-   "source": "docs/reports/archive/wave-48/k5-local-origin-aliases/README.md",
-   "recorded_by": "K5-LOCAL-ORIGIN-ALIASES"
   },
   {
    "id": "MEMBER-EFFECT-STORES-CALLER-HALF",

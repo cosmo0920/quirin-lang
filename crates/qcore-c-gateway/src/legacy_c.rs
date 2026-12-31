@@ -6194,13 +6194,59 @@ fn collect_value_guard_branches(
     is_volatile: &dyn Fn(&str) -> bool,
 ) -> BTreeMap<LegacyNodeId, (ValueGuardKey, bool)> {
     let body_writes = may_write_token_names(body_tokens);
+    let member_written_in_body = |base: &str, field: &str| -> bool {
+        if body_writes.contains(base) {
+            return true;
+        }
+        let n = body_tokens.len();
+        for i in 0..n {
+            if body_tokens[i].text != base {
+                continue;
+            }
+            if i + 3 < n
+                && body_tokens[i + 1].text == "-"
+                && body_tokens[i + 2].text == ">"
+                && body_tokens[i + 3].text == field
+            {
+                // Address-of or prefix increment/decrement: `&base->field`, `++base->field`, `--base->field`.
+                if i >= 1 && body_tokens[i - 1].text == "&" {
+                    return true;
+                }
+                if i >= 2
+                    && ((body_tokens[i - 2].text == "+" && body_tokens[i - 1].text == "+")
+                        || (body_tokens[i - 2].text == "-" && body_tokens[i - 1].text == "-"))
+                {
+                    return true;
+                }
+                // Assignment, compound assignment, or postfix increment/decrement after `base->field`.
+                if let Some(after) = body_tokens.get(i + 4).map(|t| t.text.as_str()) {
+                    let after2 = body_tokens.get(i + 5).map(|t| t.text.as_str());
+                    let is_assign = (after == "=" && after2 != Some("="))
+                        || (matches!(after, "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^")
+                            && after2 == Some("="))
+                        || (matches!(after, "<" | ">")
+                            && after2 == Some(after)
+                            && body_tokens.get(i + 6).map(|t| t.text.as_str()) == Some("="))
+                        || (after == "+" && after2 == Some("+"))
+                        || (after == "-" && after2 == Some("-"));
+                    if is_assign {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    };
     let mut line_ifs: BTreeMap<usize, usize> = BTreeMap::new();
     let mut line_conds: BTreeMap<usize, (ValueGuardKey, bool)> = BTreeMap::new();
 
     let parse_subject = |side: &[&str]| -> Option<(String, Option<String>)> {
         match side {
             [base, "-", ">", field]
-                if is_guard_ident(base) && is_guard_ident(field) && !is_volatile(base) =>
+                if is_guard_ident(base)
+                    && is_guard_ident(field)
+                    && !is_volatile(base)
+                    && !member_written_in_body(base, field) =>
             {
                 Some(((*base).to_owned(), Some((*field).to_owned())))
             }

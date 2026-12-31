@@ -108,7 +108,7 @@ fn whole_record_move_checks_emits_c_and_runs_natively() {
     assert_eq!(stdout(&compiled), vec!["7", "42", "99"]);
 
     let emitted = compiled
-        .emitted_c
+        .c_source
         .as_deref()
         .expect("buffer route emits C11");
     assert!(
@@ -116,7 +116,7 @@ fn whole_record_move_checks_emits_c_and_runs_natively() {
         "expected C struct move assignment in emitted C:\n{emitted}"
     );
     assert_eq!(
-        emitted.matches("qcore_bytes_drop(").count(),
+        emitted.matches("qcore_bytes_drop(r_").count(),
         1,
         "buffer must be freed exactly once (through `g`, never `f`):\n{emitted}"
     );
@@ -141,7 +141,7 @@ fn nested_owning_record_whole_move_runs_natively() {
     let compiled = compile(&source).expect("nested owning record whole move must be admitted");
     assert_eq!(stdout(&compiled), vec!["5", "11"]);
     let emitted = compiled
-        .emitted_c
+        .c_source
         .as_deref()
         .expect("buffer route emits C11");
     let (native_out, native_err) = run_native(emitted, "nested_whole_move");

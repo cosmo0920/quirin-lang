@@ -1959,9 +1959,10 @@ fn value_statement_expression(
             ValueExpr::Negate(a) => {
                 Expr::Negate(Box::new(lower_expr(records, scalars, event, names, a)?))
             }
-            ValueExpr::Convert(a, to) => {
-                Expr::Convert(Box::new(lower_expr(records, scalars, event, names, a)?), *to)
-            }
+            ValueExpr::Convert(a, to) => Expr::Convert(
+                Box::new(lower_expr(records, scalars, event, names, a)?),
+                *to,
+            ),
         })
     }
     let expr = operation.to_expr();

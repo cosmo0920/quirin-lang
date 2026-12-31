@@ -2609,7 +2609,11 @@ fn block_size(b: &Block) -> usize {
         .iter()
         .map(|s| match s {
             Statement::Match(m) => {
-                1 + m.arms.iter().map(|arm| block_size(&arm.body)).sum::<usize>()
+                1 + m
+                    .arms
+                    .iter()
+                    .map(|arm| block_size(&arm.body))
+                    .sum::<usize>()
             }
             _ => 1,
         })

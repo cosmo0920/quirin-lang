@@ -476,10 +476,12 @@ pub(crate) fn loads_only(function: &Value) -> BorrowedPathLocals {
     read_over(function, None, None)
 }
 
+type CallResultRootCheck<'a> = &'a dyn Fn(&str, &str) -> bool;
+
 fn read_over(
     function: &Value,
     pointer_root: Option<&dyn Fn(&str) -> bool>,
-    call_result_root: Option<&dyn Fn(&str, &str) -> bool>,
+    call_result_root: Option<CallResultRootCheck<'_>>,
 ) -> BorrowedPathLocals {
     let mut visits: Vec<Visit<'_>> = Vec::new();
     visit(function, &mut Vec::new(), &mut visits);

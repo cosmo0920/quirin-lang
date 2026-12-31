@@ -793,7 +793,7 @@ fn the_example_publishes_its_transcript() {
 #[test]
 fn continuing_match_arms_fall_through_and_early_return_correctly() {
     let add = format!("fn add(a: u8, b: u8) -> u8 effects {{ {THROWS} }} {{ return a + b; }}\n");
-    let rec = "record Acc { total: u8 }\n";
+    let rec = "type Acc { total: u8 }\n";
 
     // Both arms fall through, mutating an outer record and continuing after the match.
     let both_fallthrough_ok = format!(
@@ -845,7 +845,8 @@ fn continuing_match_arms_fall_through_and_early_return_correctly() {
                     acc.total = 99;\
                 }}\
             }}\
-            print dec acc.total;\
+            let out_total = acc.total;\
+            print dec out_total;\
             return acc.total;\
         }}\
         fn main() -> unit effects {{ io, mut }} {{\
@@ -1103,7 +1104,8 @@ fn core_checker_enforces_continuing_match_scope_and_termination_fail_closed() {
         },
         false,
     );
-    let err = sc::check(dead_cont).expect_err("dead continuation after terminating match must refuse");
+    let err =
+        sc::check(dead_cont).expect_err("dead continuation after terminating match must refuse");
     assert!(err.message.contains("unreachable"), "{err:?}");
 }
 
@@ -1113,7 +1115,7 @@ fn native_continuing_match_arms_agree_with_closed_evaluator() {
     use native::*;
     use std::process::Command;
     let add = format!("fn add(a: u8, b: u8) -> u8 effects {{ {THROWS} }} {{ return a + b; }}\n");
-    let rec = "record Acc { total: u8 }\n";
+    let rec = "type Acc { total: u8 }\n";
     let programs = [
         // Both arms fall through: Ok path and Err path in one entry.
         format!(
@@ -1147,7 +1149,8 @@ fn native_continuing_match_arms_agree_with_closed_evaluator() {
                             Result::Ok {{ value: w }} => {{ acc.total = w; }}\
                             Result::Err {{ error: e2 }} => {{ return v; }}\
                         }}\
-                        print dec acc.total;\
+                        let out_total = acc.total;\
+            print dec out_total;\
                     }}\
                     Result::Err {{ error: e }} => {{\
                         log warn dec 0;\

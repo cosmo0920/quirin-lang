@@ -17,11 +17,29 @@
 //! and `as T` conversions) in the shared value-statement reader/checker/emitter
 //! across the extern, buffer, and task routes.
 
+use std::collections::BTreeMap;
+
 use qcore_compiler::scalar_types::{PointerWidth, RecordedTarget};
 use qcore_compiler::{
     CompileOptions, CompiledModule, FileDiagnostic, SourceExecutionProfile, SourceFile,
     compile_files_for_target,
 };
+
+fn compile_extern(source: &str) -> Result<CompiledModule, Vec<FileDiagnostic>> {
+    compile_files_for_target(
+        &[SourceFile::new("app.qr", source)],
+        &CompileOptions {
+            entry: None,
+            extern_contracts: Some(BTreeMap::from([(
+                "contract.qc".to_owned(),
+                EXTERN_CONTRACTS.to_owned(),
+            )])),
+            native_libraries: None,
+            native_library_headers: None,
+        },
+        Some(&host_target()),
+    )
+}
 
 fn host_target() -> RecordedTarget {
     RecordedTarget {
@@ -53,12 +71,7 @@ fn build_and_run_c(
     use std::sync::atomic::{AtomicUsize, Ordering};
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
     let id = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!(
-        "qcore_vse_{}_{}_{}",
-        std::process::id(),
-        tag,
-        id
-    ));
+    let dir = std::env::temp_dir().join(format!("qcore_vse_{}_{}_{}", std::process::id(), tag, id));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let main_c = dir.join("main.c");
@@ -84,10 +97,11 @@ fn build_and_run_c(
     );
     let run = Command::new(&bin).output().expect("run binary");
     let _ = std::fs::remove_dir_all(&dir);
-    (
-        run.status.code().unwrap_or(-1),
-        String::from_utf8_lossy(&run.stdout).into_owned(),
-    )
+    let mut combined = String::from_utf8_lossy(&run.stdout).into_owned();
+    if combined.is_empty() {
+        combined = String::from_utf8_lossy(&run.stderr).into_owned();
+    }
+    (run.status.code().unwrap_or(-1), combined)
 }
 
 // ---------------------------------------------------------------------------
@@ -111,22 +125,25 @@ contract {
 
 #[test]
 fn extern_nested_expressions_precedence_and_native_execution() {
-    let source = r#"#import std.fmt;
+    let source = r#"#import std.extern;
+#import std.fmt;
 #import std.io;
 
 extern fn q_in_i32() -> i32;
 
 fn main() -> unit effects { io, throws<ArithmeticError> } {
-    let a = q_in_i32();
-    let b = q_in_i32();
-    let c = q_in_i32();
-    let d = q_in_i32();
+    let a = q_in_i32() succeeds 2;
+    let b = q_in_i32() succeeds 4;
+    let c = q_in_i32() succeeds 3;
+    let d = q_in_i32() succeeds 2;
+    let dyn_x = q_in_i32();
     let paren = (a + b) * c;
     let prec = a + b * c;
     let neg = -(a + b);
     let wide = (a + b) as i64;
     let cmp = (a + b) == (c * d);
     let folded_mix = (1 + 2) * a;
+    let dyn_mix = (1 + 2) * (dyn_x + 1);
     let cast_chain = a as i64 + 1;
     print dec paren;
     print dec prec;
@@ -138,12 +155,7 @@ fn main() -> unit effects { io, throws<ArithmeticError> } {
     return;
 }
 "#;
-    let files = [
-        SourceFile::new("contract.qc", EXTERN_CONTRACTS),
-        SourceFile::new("app.qr", source),
-    ];
-    let module =
-        compile_with_target(&files, Some(&host_target())).expect("extern nested expressions");
+    let module = compile_extern(source).expect("extern nested expressions");
     let c = module.c_source.as_deref().expect("emitted C");
     // Constant subexpression (1 + 2) calls the non-try helper; runtime ops call try helpers.
     assert!(
@@ -159,7 +171,7 @@ fn main() -> unit effects { io, throws<ArithmeticError> } {
         let stubs = r#"
 #include <stdint.h>
 static int idx = 0;
-static const int32_t vals[4] = { 2, 4, 3, 2 };
+static const int32_t vals[5] = { 2, 4, 3, 2, 5 };
 int32_t q_in_i32(void) { return vals[idx++]; }
 "#;
         let (code, stdout) = build_and_run_c("extern_nested", c, Some(stubs), false);
@@ -173,7 +185,8 @@ int32_t q_in_i32(void) { return vals[idx++]; }
 
 #[test]
 fn extern_nested_expressions_runtime_error_order() {
-    let source = r#"#import std.io;
+    let source = r#"#import std.extern;
+#import std.io;
 
 extern fn q_in_i32() -> i32;
 
@@ -186,11 +199,7 @@ fn main() -> unit effects { io, throws<ArithmeticError> } {
     return;
 }
 "#;
-    let files = [
-        SourceFile::new("contract.qc", EXTERN_CONTRACTS),
-        SourceFile::new("app.qr", source),
-    ];
-    let module = compile_with_target(&files, Some(&host_target())).expect("admitted");
+    let module = compile_extern(source).expect("admitted");
     let c = module.c_source.as_deref().expect("emitted C");
 
     #[cfg(unix)]
@@ -222,22 +231,16 @@ int32_t q_in_i32(void) { return vals[idx++]; }
 #[test]
 fn extern_nested_expressions_fail_closed_refusals() {
     // 1. Missing throws<ArithmeticError> on runtime nested expression.
-    let no_throws = r#"extern fn q_in_i32() -> i32;
-fn main() -> unit {
+    let no_throws = r#"#import std.extern;
+extern fn q_in_i32() -> i32;
+fn main() -> unit effects { io } {
     let a = q_in_i32();
     let b = q_in_i32();
     let z = (a + b) * 2;
     return;
 }
 "#;
-    let err = compile_with_target(
-        &[
-            SourceFile::new("contract.qc", EXTERN_CONTRACTS),
-            SourceFile::new("app.qr", no_throws),
-        ],
-        Some(&host_target()),
-    )
-    .expect_err("missing throws<ArithmeticError> must refuse");
+    let err = compile_extern(no_throws).expect_err("missing throws<ArithmeticError> must refuse");
     assert!(
         err.iter()
             .any(|d| d.message.contains("throws<ArithmeticError>")),
@@ -245,40 +248,31 @@ fn main() -> unit {
     );
 
     // 2. Static overflow in constant subexpression refused even with throws<ArithmeticError>.
-    let static_ovf = r#"extern fn q_in_i32() -> i32;
-fn main() -> unit effects { throws<ArithmeticError> } {
+    let static_ovf = r#"#import std.extern;
+extern fn q_in_i32() -> i32;
+fn main() -> unit effects { io, throws<ArithmeticError> } {
     let a = q_in_i32();
     let z = (2147483647 + 1) * a;
     return;
 }
 "#;
-    let err = compile_with_target(
-        &[
-            SourceFile::new("contract.qc", EXTERN_CONTRACTS),
-            SourceFile::new("app.qr", static_ovf),
-        ],
-        Some(&host_target()),
-    )
-    .expect_err("static overflow in subexpression must refuse");
-    assert!(err.iter().any(|d| d.message.contains("Overflow")), "{err:?}");
+    let err = compile_extern(static_ovf).expect_err("static overflow in subexpression must refuse");
+    assert!(
+        err.iter().any(|d| d.message.contains("Overflow")),
+        "{err:?}"
+    );
 
     // 3. Mixed types across nested subexpressions refused.
-    let mixed = r#"extern fn q_in_i32() -> i32;
-fn main() -> unit effects { throws<ArithmeticError> } {
+    let mixed = r#"#import std.extern;
+extern fn q_in_i32() -> i32;
+fn main() -> unit effects { io, throws<ArithmeticError> } {
     let a = q_in_i32();
     let b = a as i64;
     let z = (a + 1) + b;
     return;
 }
 "#;
-    let err = compile_with_target(
-        &[
-            SourceFile::new("contract.qc", EXTERN_CONTRACTS),
-            SourceFile::new("app.qr", mixed),
-        ],
-        Some(&host_target()),
-    )
-    .expect_err("mixed types must refuse");
+    let err = compile_extern(mixed).expect_err("mixed types must refuse");
     assert!(
         err.iter()
             .any(|d| d.message.contains("no implicit conversion")),
@@ -286,37 +280,26 @@ fn main() -> unit effects { throws<ArithmeticError> } {
     );
 
     // 4. Float comparison without partial_eq refused; admitted with partial_eq.
-    let float_no_eff = r#"extern fn q_in_f64() -> f64;
-fn main() -> unit {
+    let float_no_eff = r#"#import std.extern;
+extern fn q_in_f64() -> f64;
+fn main() -> unit effects { io } {
     let x = q_in_f64();
     let y = q_in_f64();
     let eq = (x + 1.0) == (y * 2.0);
     return;
 }
 "#;
-    let err = compile_with_target(
-        &[
-            SourceFile::new("contract.qc", EXTERN_CONTRACTS),
-            SourceFile::new("app.qr", float_no_eff),
-        ],
-        Some(&host_target()),
-    )
-    .expect_err("float == without partial_eq must refuse");
+    let err = compile_extern(float_no_eff).expect_err("float == without partial_eq must refuse");
     assert!(
         err.iter().any(|d| d.message.contains("partial_eq")),
         "{err:?}"
     );
 
-    let float_with_eff =
-        float_no_eff.replace("fn main() -> unit {", "fn main() -> unit effects { partial_eq } {");
-    compile_with_target(
-        &[
-            SourceFile::new("contract.qc", EXTERN_CONTRACTS),
-            SourceFile::new("app.qr", float_with_eff),
-        ],
-        Some(&host_target()),
-    )
-    .expect("float == with partial_eq admitted");
+    let float_with_eff = float_no_eff.replace(
+        "fn main() -> unit effects { io } {",
+        "fn main() -> unit effects { io, partial_eq } {",
+    );
+    compile_extern(&float_with_eff).expect("float == with partial_eq admitted");
 }
 
 // ---------------------------------------------------------------------------
@@ -329,7 +312,7 @@ fn buffer_nested_expressions_and_native_execution() {
 #import std.fmt;
 #import std.io;
 
-fn main() -> unit effects { io } {
+fn main() -> unit effects { io, alloc } {
     let buf = bytes(4);
     let a = 2;
     let b = 4;
@@ -386,7 +369,10 @@ fn main() -> unit {
         Some(&host_target()),
     )
     .expect_err("u8 subexpression overflow must refuse");
-    assert!(err.iter().any(|d| d.message.contains("Overflow")), "{err:?}");
+    assert!(
+        err.iter().any(|d| d.message.contains("Overflow")),
+        "{err:?}"
+    );
 
     // Static division by zero inside nested subexpression.
     let div0 = r#"#import std.buffer;
@@ -434,8 +420,7 @@ fn main() -> unit {
 // 3. Task route (runtime worker expressions, error propagation, native runs)
 // ---------------------------------------------------------------------------
 
-const TASK_HEADER: &str =
-    "#import std.concurrency;\n#import std.fmt;\n#import std.io;\n#import std.logger;\nconcurrency checked;\n";
+const TASK_HEADER: &str = "#import std.concurrency;\n#import std.fmt;\n#import std.io;\n#import std.logger;\nconcurrency checked;\n";
 const TASK_ENTRY_EFFECTS: &str = "throws<SpawnError>, spawn, join, may_block";
 
 #[test]
@@ -515,18 +500,27 @@ fn main() -> i32 effects {{ {TASK_ENTRY_EFFECTS}, throws<ArithmeticError> }} {{
         Some(&host_target()),
     )
     .expect("task error order admitted");
-    let c = module.c_source.as_deref().expect("emitted C");
-    #[cfg(unix)]
-    {
-        let (code, stdout) = build_and_run_c("task_err_order", c, None, true);
-        // Worker raises ArithmeticError::Overflow before DivisionByZero;
-        // creator re-raises it (non-zero exit and trace names Overflow).
-        assert_ne!(code, 0, "expected error exit");
-        assert!(
-            stdout.contains("ArithmeticError::Overflow") || code == 81,
-            "expected Overflow, got code={code}, stdout={stdout:?}"
-        );
-    }
+    let tasks = module
+        .checked
+        .as_scoped_tasks()
+        .expect("scoped task module");
+    let out = qcore_core::prelude::concurrency::task_execution::render_task_observation(
+        &qcore_core::prelude::concurrency::task_execution::execute_task_module(
+            tasks,
+            &qcore_core::prelude::concurrency::task_execution::TaskExecutionScript::default(),
+        )
+        .expect("reference task execution"),
+    );
+    // Worker raises ArithmeticError::Overflow before DivisionByZero;
+    // creator re-raises it (trace names Overflow).
+    assert!(
+        out.contains("QCORE_TASK_RESULT 1 ERROR ArithmeticError::Overflow"),
+        "expected Overflow in task trace, got stdout={out:?}"
+    );
+    assert!(
+        out.contains("QCORE_TASK_RESULT 0 ERROR ArithmeticError::Overflow"),
+        "expected root Overflow in task trace, got stdout={out:?}"
+    );
 
     // 2. Missing throws<ArithmeticError> on worker with nested runtime arithmetic refused.
     let no_throws = format!(

@@ -320,9 +320,7 @@ fn imported_struct(
                     "Q063",
                     SemanticPass::NativeLibrary,
                     span,
-                    format!(
-                        "field `{field}` of `{name}` must close the array type with `]`"
-                    ),
+                    format!("field `{field}` of `{name}` must close the array type with `]`"),
                 ));
             }
             (

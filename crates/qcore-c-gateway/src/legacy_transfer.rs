@@ -3473,12 +3473,15 @@ fn analyze_cfg_with_entry_collected(
                 &mut edge_output,
             );
             // Card K5-LOOP-CARRIED-LOADED-DEREFERENCE: value-guard edge refinement.
-            null_join_route::refine_value_guard_edge(
+            if !null_join_route::refine_value_guard_edge(
                 node_id,
                 edge,
                 &cfg.value_guard_branches,
                 &mut edge_output,
-            );
+            ) && node.loop_exit_edge != Some(edge)
+            {
+                continue;
+            }
             if let Some((source, refinement)) = refine_edge(
                 &node.instruction,
                 edge,

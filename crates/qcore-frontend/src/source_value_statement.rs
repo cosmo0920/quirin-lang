@@ -391,7 +391,7 @@ fn parse<V>(
     };
     if !symbol(tokens.get(parser.at), Symbol::Semicolon) || tokens.len() != parser.at + 1 {
         return Some(Err(
-            "expected `;` at the end of the value expression".to_owned(),
+            "expected `;` at the end of the value expression".to_owned()
         ));
     }
     Some(Ok(expr))

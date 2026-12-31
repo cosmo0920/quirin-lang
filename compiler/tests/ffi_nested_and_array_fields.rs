@@ -118,7 +118,14 @@ fn compile_and_run_c11(c_source: &str, include_dir: &std::path::Path) -> (String
     std::fs::write(&c_path, c_source).unwrap();
     let compiler = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".to_owned());
     let build = std::process::Command::new(compiler)
-        .args(["-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic", "-O2"])
+        .args([
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-pedantic",
+            "-O2",
+        ])
         .arg("-I")
         .arg(include_dir)
         .arg(&c_path)
@@ -225,7 +232,10 @@ fn main() -> unit effects { io } {
     ));
 
     let c = module.c_source.as_deref().expect("emitted C11 source");
-    assert!(c.contains("_Static_assert(sizeof(struct qr_outer) == "), "{c}");
+    assert!(
+        c.contains("_Static_assert(sizeof(struct qr_outer) == "),
+        "{c}"
+    );
     assert!(
         c.contains("_Static_assert(offsetof(struct qr_outer, inner) == 0"),
         "{c}"
@@ -449,7 +459,11 @@ struct! {
 }
 fn main() -> unit { return; }
 "#;
-    refused_with(scratch.compile(ptr_as_scalar), "Q063", "no §G02t equivalent");
+    refused_with(
+        scratch.compile(ptr_as_scalar),
+        "Q063",
+        "no §G02t equivalent",
+    );
 
     let ptr_as_array = r#"#import std.ffi.unsafe;
 struct! {

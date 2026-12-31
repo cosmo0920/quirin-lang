@@ -42,6 +42,8 @@ const EXTRA: &str = "module contract;
 extern fn use_val(v: f64) -> unit
 contract {
     requires resource_contract_v1;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
 };
 ";
 
@@ -86,7 +88,7 @@ fn key(kind: &LegacyDiagnosticKind) -> String {
     match kind {
         LegacyDiagnosticKind::UnknownAlias { variable } => format!("unknown_alias:{variable}"),
         LegacyDiagnosticKind::Leak { .. } => "leak".to_owned(),
-        LegacyDiagnosticKind::UseAfterFree { .. } => "uaf".to_owned(),
+        LegacyDiagnosticKind::UseAfterClose { .. } => "uaf".to_owned(),
         LegacyDiagnosticKind::DoubleRelease { .. } => "double_release".to_owned(),
         LegacyDiagnosticKind::Unsupported { description } => format!("unsupported:{description}"),
         other => format!("{other:?}")

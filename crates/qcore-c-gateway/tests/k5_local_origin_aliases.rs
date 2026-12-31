@@ -404,7 +404,7 @@ fn a_local_written_or_used_otherwise_is_not_read() {
         "int w(struct x_rec *r, int c) { struct x_rec *n = r->next; \
          if (c) { struct x_rec *n = r; if (n) return 2; } if (n) return n->count; return 0; }",
         "Unknown",
-        &["unknown_alias:n", "unknown_alias:r"],
+        &["unknown_alias:n"],
     );
     expect(
         "a file-scope array's decay (AG2's S7 boundary)",

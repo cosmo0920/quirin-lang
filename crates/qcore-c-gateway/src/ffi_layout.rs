@@ -491,8 +491,9 @@ pub fn read_struct_layout(
         let mut elem_nodes = Vec::new();
         let mut elem_stream = serde_json::Deserializer::from_str(&elem_ast).into_iter::<Value>();
         for node in &mut elem_stream {
-            elem_nodes
-                .push(node.map_err(|error| refuse(format!("unsupported Clang AST JSON: {error}")))?);
+            elem_nodes.push(
+                node.map_err(|error| refuse(format!("unsupported Clang AST JSON: {error}")))?,
+            );
         }
         for (field_name, _) in &array_fields {
             let probe_id = elem_probe_name(tag, field_name);

@@ -166,9 +166,43 @@ pub(super) fn instruction_may_write_value_guard(
     }
     match instruction {
         LegacyInstruction::Unknown { .. } => true,
-        LegacyInstruction::Alias { destination, .. } if destination == &guard.base => true,
+        LegacyInstruction::Clear { destination }
+        | LegacyInstruction::Alias { destination, .. }
+        | LegacyInstruction::OpaqueValue { destination, .. }
+        | LegacyInstruction::ForgetScalar { destination }
+        | LegacyInstruction::Acquire { destination, .. }
+        | LegacyInstruction::MoveOut { destination, .. }
+        | LegacyInstruction::InteriorMoveOut { destination, .. }
+        | LegacyInstruction::PointerStep { destination, .. }
+        | LegacyInstruction::VaArgPointer { destination }
+            if destination == &guard.base
+                || (guard.field.is_some()
+                    && crate::may_alias::place_root(destination) == Some(guard.base.as_str())) =>
+        {
+            true
+        }
+        LegacyInstruction::CallbackFormalCall {
+            destination,
+            argument_names,
+            ..
+        } if destination.as_deref().is_some_and(|d| {
+            d == guard.base
+                || (guard.field.is_some()
+                    && crate::may_alias::place_root(d) == Some(guard.base.as_str()))
+        }) || (guard.field.is_some()
+            && argument_names.iter().any(|arg| {
+                arg == &guard.base || crate::may_alias::place_root(arg) == Some(guard.base.as_str())
+            })) =>
+        {
+            true
+        }
         LegacyInstruction::Release { source } | LegacyInstruction::Escape { source }
             if source == &guard.base =>
+        {
+            true
+        }
+        LegacyInstruction::ScalarMemberStore { base, .. }
+            if guard.field.is_some() && base == &guard.base =>
         {
             true
         }
@@ -184,8 +218,7 @@ pub(super) fn instruction_may_write_value_guard(
             crate::may_alias::place_root(place) == Some(guard.base.as_str())
         }
         LegacyInstruction::PointerStore { store, .. } if guard.field.is_some() => {
-            store.root == guard.base
-                || store.owner.as_ref().is_some_and(|c| c.root == guard.base)
+            store.root == guard.base || store.owner.as_ref().is_some_and(|c| c.root == guard.base)
         }
         LegacyInstruction::ElementStore { base, .. }
         | LegacyInstruction::ElementRelease { base, .. }
@@ -246,12 +279,15 @@ pub(super) fn join(state: &mut AbstractState, before: &AbstractState, incoming: 
             .cloned()
             .collect();
     }
-    if before.negated_value_guards.is_empty() || incoming.negated_value_guards.is_empty() {
+    if before.negated_value_guards.is_empty() && incoming.negated_value_guards.is_empty() {
         state.negated_value_guards.clear();
     } else {
         state.negated_value_guards = before
             .negated_value_guards
-            .intersection(&incoming.negated_value_guards)
+            .union(&incoming.negated_value_guards)
+            .filter(|g| {
+                value_guard_false_on_side(before, g) && value_guard_false_on_side(incoming, g)
+            })
             .cloned()
             .collect();
     }
@@ -488,12 +524,15 @@ pub(crate) fn refine_value_guard_edge(
     edge: usize,
     value_guard_branches: &BTreeMap<LegacyNodeId, (ValueGuardKey, bool)>,
     state: &mut AbstractState,
-) {
+) -> bool {
     let Some((guard, true_is_eq)) = value_guard_branches.get(&node_id) else {
-        return;
+        return true;
     };
     let holds = (edge == 0 && *true_is_eq) || (edge == 1 && !*true_is_eq);
     if holds {
+        if !state.widened && value_guard_false_on_side(state, guard) {
+            return false;
+        }
         state.negated_value_guards.remove(guard);
         state.active_value_guards.insert(guard.clone());
         if !state.widened && !state.value_guard_correlated.is_empty() {
@@ -512,9 +551,13 @@ pub(crate) fn refine_value_guard_edge(
             }
         }
     } else {
+        if !state.widened && state.active_value_guards.contains(guard) {
+            return false;
+        }
         state.active_value_guards.remove(guard);
         state.negated_value_guards.insert(guard.clone());
     }
+    true
 }
 
 /// Whether rule 14n's premise must refuse `base` here: some reaching path

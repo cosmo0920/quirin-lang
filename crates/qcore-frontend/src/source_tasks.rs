@@ -1635,24 +1635,24 @@ fn lower(
             .as_ref()
             .is_some_and(|closure| !closure.decided)
     };
-    let apply_discovered =
-        |signatures: &mut BTreeMap<SymbolId, Signature>, discovered: &Discovered| {
-            let decided = std::mem::take(&mut *discovered.borrow_mut());
-            for (worker, shapes) in decided {
-                let signature = signatures
-                    .get_mut(&worker)
-                    .expect("a discovered closure has a signature");
-                if let Some(closure) = &mut signature.closure {
-                    signature.parameters = closure
-                        .binders
-                        .iter()
-                        .zip(shapes)
-                        .map(|((symbol, name), shape)| (*symbol, name.clone(), shape))
-                        .collect();
-                    closure.decided = true;
-                }
+    let apply_discovered = |signatures: &mut BTreeMap<SymbolId, Signature>,
+                            discovered: &Discovered| {
+        let decided = std::mem::take(&mut *discovered.borrow_mut());
+        for (worker, shapes) in decided {
+            let signature = signatures
+                .get_mut(&worker)
+                .expect("a discovered closure has a signature");
+            if let Some(closure) = &mut signature.closure {
+                signature.parameters = closure
+                    .binders
+                    .iter()
+                    .zip(shapes)
+                    .map(|((symbol, name), shape)| (*symbol, name.clone(), shape))
+                    .collect();
+                closure.decided = true;
             }
-        };
+        }
+    };
     if signatures.keys().any(|id| undecided(&signatures, id)) {
         let discovered = Discovered::default();
         let mut probed = BTreeSet::new();

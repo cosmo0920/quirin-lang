@@ -177,5 +177,8 @@ fn the_call_result_root_table_matches_the_lean_vectors() {
             ]
         })
         .collect();
-    assert_eq!(lean_rows_in(CALL_RESULT_LEAN, "callResultRootVectors"), rust);
+    assert_eq!(
+        lean_rows_in(CALL_RESULT_LEAN, "callResultRootVectors"),
+        rust
+    );
 }

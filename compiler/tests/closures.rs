@@ -938,7 +938,7 @@ fn main() -> i32 {ROW} {{\n\
     );
     let twin = format!(
         "{HEAD}\
-fn worker(b: own<Buffer>) -> i32 {{ return true; }}\n\
+fn worker(b: own<Buffer> use one) -> i32 {{ return true; }}\n\
 fn main() -> i32 {ROW} {{\n\
     let b = qcore_buffer_new(7)?;\n\
     thread scope s {{\n\

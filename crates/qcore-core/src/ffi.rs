@@ -698,7 +698,9 @@ pub fn check_layouts(
                 && let Some(&child_idx) = by_name.get(nested.as_str())
             {
                 match state[child_idx] {
-                    State::Unvisited => dfs(child_idx, imports, by_name, state, stack, order, errors),
+                    State::Unvisited => {
+                        dfs(child_idx, imports, by_name, state, stack, order, errors)
+                    }
                     State::Visiting => {
                         if let Some(pos) = stack.iter().position(|&x| x == child_idx) {
                             let mut cycle: Vec<String> = stack[pos..]

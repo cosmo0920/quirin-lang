@@ -75,6 +75,7 @@ import QCore.CallFreeConditionReads
 import QCore.CallInSubscriptIndex
 import QCore.CallInstantiation
 import QCore.CallNotDeclarator
+import QCore.CallResultBaseLoads
 import QCore.CallResultUnionPath
 import QCore.CallResultUse
 import QCore.CallUseAdmission
@@ -134,6 +135,7 @@ import QCore.CleanupReplayAgreement
 import QCore.CleanupTaskComposition
 import QCore.CleanupVocabulary
 import QCore.ClosedVtableDispatch
+import QCore.ClosureRefusalOrder
 import QCore.Closures
 import QCore.CmetricsApiContracts
 import QCore.CmetricsDefaultSetterConditions
@@ -305,6 +307,7 @@ import QCore.ExternCall
 import QCore.ExternRouteReviewCategory
 import QCore.ExternalIntegration
 import QCore.FfiMutPointer
+import QCore.FfiNestedAndArrayFields
 import QCore.FfiStructImport
 import QCore.FieldDestructor
 import QCore.FieldInvarianceAcrossCall
@@ -420,6 +423,7 @@ import QCore.LoggerEffects
 import QCore.LogicalAndOperand
 import QCore.LookupRestrictedReuse
 import QCore.LoopBudget
+import QCore.LoopCarriedLoadedDeref
 import QCore.LoopInvariants
 import QCore.LoopLifetimeSummary
 import QCore.LoopOwner
@@ -652,6 +656,7 @@ import QCore.ReasonCategory
 import QCore.Reclamation
 import QCore.RecordObjectPlace
 import QCore.RecordValueNullMemberDeref
+import QCore.RecordWholeMove
 import QCore.ReferenceBodyValidation
 import QCore.ReferenceCount
 import QCore.ReferenceResult
@@ -753,6 +758,7 @@ import QCore.ScalarEpochTasks
 import QCore.ScalarFlagCorrelation
 import QCore.ScalarGlobalAndMemberAddr
 import QCore.ScalarLoopBounds
+import QCore.ScalarMatchContinuation
 import QCore.ScalarMemberStore
 import QCore.ScalarNoOpAliasRead
 import QCore.ScalarObservationContracts
@@ -929,6 +935,7 @@ import QCore.UserContractWitnessReplay
 import QCore.ValueConnectives
 import QCore.ValueIdentityBinding
 import QCore.ValueRefinement
+import QCore.ValueStatementExpressions
 import QCore.VariadicConditions
 import QCore.VariadicNested
 import QCore.VariadicNestedSiblings
