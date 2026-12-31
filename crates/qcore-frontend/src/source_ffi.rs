@@ -437,9 +437,7 @@ fn value(tokens: &[&Token], cursor: usize) -> Option<(FfiValue, usize)> {
     match tokens.get(cursor).map(|token| &token.kind) {
         // Card `W48-QR-FFI-MUT-POINTER`: `&mut NAME` at a `ptr<mut, T>` call
         // argument position.
-        Some(TokenKind::Symbol(Symbol::Ampersand))
-            if word(tokens, cursor + 1) == Some("mut") =>
-        {
+        Some(TokenKind::Symbol(Symbol::Ampersand)) if word(tokens, cursor + 1) == Some("mut") => {
             let name = word(tokens, cursor + 2)?;
             (!matches!(name, "true" | "false" | "mut"))
                 .then(|| (FfiValue::MutRef(name.to_owned()), cursor + 3))
@@ -772,7 +770,9 @@ fn lower_statement(tokens: &[&Token], records: &[String]) -> Result<FfiStatement
         } else {
             (false, 1)
         };
-        let binding = word(tokens, name_at).ok_or("`let` binds a name")?.to_owned();
+        let binding = word(tokens, name_at)
+            .ok_or("`let` binds a name")?
+            .to_owned();
         let eq_at = name_at + 1;
         let rhs = eq_at + 1;
         if !symbol(tokens, eq_at, Symbol::Equal) {
@@ -783,8 +783,8 @@ fn lower_statement(tokens: &[&Token], records: &[String]) -> Result<FfiStatement
             word(tokens, rhs).filter(|name| records.iter().any(|record| record == name))
             && symbol(tokens, rhs + 1, Symbol::LeftBrace)
         {
-            let (fields, next) =
-                assignments(tokens, rhs + 1).ok_or("a construction is `TYPE { FIELD: VALUE, … }`")?;
+            let (fields, next) = assignments(tokens, rhs + 1)
+                .ok_or("a construction is `TYPE { FIELD: VALUE, … }`")?;
             if !(symbol(tokens, next, Symbol::Semicolon) && next + 1 == tokens.len()) {
                 return Err("a construction ends with `;`".into());
             }

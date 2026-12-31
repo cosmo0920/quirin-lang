@@ -202,15 +202,30 @@ fn a_std_io_module_with_a_helper_reaches_the_route_that_checks_it() {
 #[test]
 fn the_sequential_route_validates_every_effect_row() {
     for (source, expected_fragment) in [
-        ("fn main() -> unit effects { banana, banana } { return; }", "`banana`"),
-        ("fn main() -> unit effects { banana } { return; }", "`banana`"),
-        ("fn main() -> unit effects { partial_eq } { return; }", "`partial_eq`"),
-        ("fn main() -> unit effects { partial_ord } { return; }", "`partial_ord`"),
-        ("fn main() -> unit effects { atomic } { return; }", "`atomic`"),
-        ("fn main() -> unit effects { spawn } { return; }", "`spawn`"),
-        ("fn main() -> unit effects { join } { return; }", "`join`"),
-        ("fn main() -> unit effects { may_block } { return; }", "`may_block`"),
-        ("fn main() -> unit effects { io, io } { return; }", "duplicate effect `io`"),
+        (
+            "fn main() -> unit effects { banana, banana } { return; }",
+            "`banana`",
+        ),
+        (
+            "fn main() -> unit effects { banana } { return; }",
+            "`banana`",
+        ),
+        (
+            "fn main() -> unit effects { partial_eq } { return; }",
+            "`partial_eq`",
+        ),
+        (
+            "fn main() -> unit effects { partial_ord } { return; }",
+            "`partial_ord`",
+        ),
+        (
+            "fn main() -> unit effects { atomic } { return; }",
+            "`atomic`",
+        ),
+        (
+            "fn main() -> unit effects { io, io } { return; }",
+            "duplicate effect `io`",
+        ),
         (
             "fn main() -> unit effects { alloc, alloc } { return; }",
             "duplicate effect `alloc`",

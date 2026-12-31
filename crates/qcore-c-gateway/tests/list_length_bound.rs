@@ -949,9 +949,8 @@ fn cross_unit_external_callee_frames_compose_and_fail_closed() {
     assert_eq!(b.frame_functions, ["check_item"]);
 
     // 2a. Unit B defines helper writing `->next` -> refused `frame-writes-links`.
-    let ext_b_links = extract_unit(
-        "int check_item(struct instance *e) { e->_head.next = 0; return e->id; }\n",
-    );
+    let ext_b_links =
+        extract_unit("int check_item(struct instance *e) { e->_head.next = 0; return e->id; }\n");
     let refused_links = run_unit_a(unit_a_src, &ext_b_links);
     assert_eq!(refused_links.refusal, Some("frame-writes-links"));
     assert!(
@@ -1001,9 +1000,8 @@ fn cross_unit_external_callee_frames_compose_and_fail_closed() {
     let b_chain = chain_ok.bound.expect("transitive clean chain admitted");
     assert_eq!(b_chain.frame_functions, ["check_item", "leaf_score"]);
 
-    let ext_c_dirty = extract_unit(
-        "int leaf_score(struct instance *e) { e->_head.prev = 0; return e->id; }\n",
-    );
+    let ext_c_dirty =
+        extract_unit("int leaf_score(struct instance *e) { e->_head.prev = 0; return e->id; }\n");
     let mut merged_dirty = ext_b_chain.clone();
     merged_dirty.merge(&ext_c_dirty);
     let chain_dirty = run_unit_a(unit_a_src, &merged_dirty);

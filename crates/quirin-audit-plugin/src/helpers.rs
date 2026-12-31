@@ -302,7 +302,10 @@ mod tests {
 
         let search = std::env::join_paths([&dir_a, &dir_a, &dir_b]).unwrap();
         // Skips the directory `a/tool` and finds `b/tool`.
-        assert_eq!(which_in("tool", &search).as_deref(), Some(exec_tool.to_str().unwrap()));
+        assert_eq!(
+            which_in("tool", &search).as_deref(),
+            Some(exec_tool.to_str().unwrap())
+        );
         // Missing entry returns None, as does an empty search path.
         assert_eq!(which_in("no-such-tool-xyz", &search), None);
         assert_eq!(which_in("tool", OsStr::new("")), None);
@@ -328,7 +331,10 @@ mod tests {
         assert_eq!(out, "hello world\n");
 
         let pwd = captured("pwd", &[], Some(&scratch.0)).unwrap();
-        assert_eq!(Path::new(pwd.trim()).canonicalize().unwrap(), scratch.0.canonicalize().unwrap());
+        assert_eq!(
+            Path::new(pwd.trim()).canonicalize().unwrap(),
+            scratch.0.canonicalize().unwrap()
+        );
 
         let error = captured("sh", &["-c", "printf 'boom\\n' >&2; exit 7"], None).unwrap_err();
         assert!(error.contains("failed"), "{error}");
@@ -342,7 +348,10 @@ mod tests {
         let ok_log = scratch.path("ok.log");
         logged(
             "sh",
-            &["-c", "printf 'out=%s\\n' \"$HELPER_VAR\"; printf 'err\\n' >&2"],
+            &[
+                "-c",
+                "printf 'out=%s\\n' \"$HELPER_VAR\"; printf 'err\\n' >&2",
+            ],
             Some(&scratch.0),
             &[("HELPER_VAR", "42")],
             &ok_log,
@@ -387,7 +396,11 @@ mod tests {
     fn logged_normalized_normalizes_newlines_and_reports_nonzero_exit() {
         let scratch = Scratch::new("logged-normalized");
         let ok_log = scratch.path("ok.log");
-        let cmd = vec!["sh".to_owned(), "-c".to_owned(), "printf 'a\\r\\nb\\rc'".to_owned()];
+        let cmd = vec![
+            "sh".to_owned(),
+            "-c".to_owned(),
+            "printf 'a\\r\\nb\\rc'".to_owned(),
+        ];
         logged_normalized(&cmd, &ok_log).unwrap();
         assert_eq!(fs::read_to_string(&ok_log).unwrap(), "a\nb\nc");
 
@@ -398,7 +411,10 @@ mod tests {
             "printf 'bad\\r\\n' >&2; exit 5".to_owned(),
         ];
         let error = logged_normalized(&fail_cmd, &fail_log).unwrap_err();
-        assert_eq!(error, format!("command failed (5); see {}", fail_log.display()));
+        assert_eq!(
+            error,
+            format!("command failed (5); see {}", fail_log.display())
+        );
         assert_eq!(fs::read_to_string(&fail_log).unwrap(), "bad\n");
     }
 }

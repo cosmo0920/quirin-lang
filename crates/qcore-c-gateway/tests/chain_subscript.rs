@@ -260,33 +260,27 @@ fn subscript_released_root_accuses_uaf_and_fail_closed_controls() {
     );
 
     // Mutating index `a[i++].f = 1` must fail closed.
-    let (status, keys) = outcome(
-        "",
-        "void w(struct cs_elem *a, int i) { a[i++].f = 1; }",
-    );
+    let (status, keys) = outcome("", "void w(struct cs_elem *a, int i) { a[i++].f = 1; }");
     assert_eq!(
         status, "Unknown",
         "mutating index a[i++].f must refuse: {keys:?}"
     );
 
     // Call index `a[cs_idx()].f = 1` must fail closed.
-    let (status, keys) = outcome(
-        "",
-        "void w(struct cs_elem *a) { a[cs_idx()].f = 1; }",
-    );
+    let (status, keys) = outcome("", "void w(struct cs_elem *a) { a[cs_idx()].f = 1; }");
     assert_eq!(
         status, "Unknown",
         "call index a[cs_idx()].f must refuse: {keys:?}"
     );
 
-    // Union array `union u *a; a[i].x = 1` must fail closed.
+    // Pointer store into a union array arm must fail closed (`Unknown`).
     let (status, keys) = outcome(
         "union cs_u { int x; void *p; }; struct cs_with_u { union cs_u u[2]; };",
-        "void w(struct cs_with_u *a, int i) { a->u[i].x = 1; }",
+        "void w(struct cs_with_u *a, int i, void *q) { a->u[i].p = q; }",
     );
     assert_eq!(
         status, "Unknown",
-        "union array member must refuse: {keys:?}"
+        "pointer store into union array arm must refuse: {keys:?}"
     );
 
     // Volatile struct array member must fail closed.

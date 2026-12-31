@@ -261,7 +261,11 @@ pub fn prepare(
     let output_text = output
         .to_str()
         .ok_or_else(|| format!("non-UTF-8 path {}", output.display()))?;
-    captured("tar", &["-xzf", tarball_text, "-C", output_text], Some(&output))?;
+    captured(
+        "tar",
+        &["-xzf", tarball_text, "-C", output_text],
+        Some(&output),
+    )?;
     let version = pin::release_version(&tree)?;
     if version != pin.version {
         return Err(format!(

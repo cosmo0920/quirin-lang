@@ -1240,6 +1240,16 @@ pub fn check_source_operators(program: &SourceProgram) -> Result<(), Vec<SourceD
                  expression tier to hold its value anywhere else"
                     .to_owned()
             }
+            // Card W48-QR-FFI-MUT-POINTER: `&mut NAME` in an FFI call argument
+            // list is a mutable struct pointer argument, not bitwise-and.
+            TokenKind::Symbol(Symbol::Ampersand)
+                if matches!(
+                    tokens.get(index + 1).map(|next| &next.kind),
+                    Some(TokenKind::Word(word)) if word == "mut"
+                ) =>
+            {
+                continue;
+            }
             TokenKind::Symbol(Symbol::Ampersand) if !in_condition(token.span) => {
                 "`&` is the bitwise-and operator. It is admitted only inside an `if` \
                  condition, as a parenthesized comparison operand; there is no integer \

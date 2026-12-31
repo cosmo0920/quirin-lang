@@ -22,9 +22,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-pub use quirin_audit_plugin::helpers::{
-    file_digest as digest, logged_normalized as logged, which,
-};
+pub use quirin_audit_plugin::helpers::{file_digest as digest, logged_normalized as logged, which};
 
 pub fn text(path: &Path) -> Result<&str, String> {
     path.to_str()

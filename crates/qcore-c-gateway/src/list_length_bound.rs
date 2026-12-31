@@ -1787,6 +1787,7 @@ fn is_checked_unlink_primitive(callee: &str, summaries: &BTreeMap<String, FrameS
 /// Card **W45-FB-LIST-EXTERNAL-CALLEE-FRAMES**: the cross-unit export status
 /// of an external callee's frame summary.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum ExternalFrameEntry {
     /// Uniquely defined with strong external linkage in one defining unit.
     Unique(FrameSummary),
@@ -1868,10 +1869,7 @@ fn fold_internal_callees(
                 .map(|w| format!("{w} in `{callee}`"));
         }
         if summary.opaque.is_none() {
-            summary.opaque = helper
-                .opaque
-                .as_ref()
-                .map(|w| format!("{w} in `{callee}`"));
+            summary.opaque = helper.opaque.as_ref().map(|w| format!("{w} in `{callee}`"));
         }
         for (field, why) in &helper.written_ptr_fields {
             summary
@@ -1986,9 +1984,7 @@ impl ExternalFrameSummaries {
             state.exported_inline |= !is_inline || storage == "extern";
             for child in children(declaration) {
                 if let Some(reason) = interposable_attr_reason(kind(child)) {
-                    state
-                        .interposable
-                        .get_or_insert_with(|| reason.to_owned());
+                    state.interposable.get_or_insert_with(|| reason.to_owned());
                 }
             }
             if let Some(body) = children(declaration)
@@ -2074,6 +2070,7 @@ pub fn extract_frame_summaries_c11(
     extract_frame_summaries_preprocessed(&preprocessed, unit)
 }
 
+#[cfg(test)]
 fn compose(
     local: &FrameSummary,
     summaries: &BTreeMap<String, FrameSummary>,

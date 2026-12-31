@@ -461,7 +461,8 @@ pub(crate) fn parse_chain(
                 if !model.record_definition_is_complete(&tag) {
                     return Err(ChainRefusal::IncompleteRecord);
                 }
-                let close = matching_close(texts, after, "[", "]").ok_or(ChainRefusal::Malformed)?;
+                let close =
+                    matching_close(texts, after, "[", "]").ok_or(ChainRefusal::Malformed)?;
                 let subscript = &texts[after + 1..close];
                 if !is_scalar_value_expression(subscript, model, types) {
                     return Err(ChainRefusal::Subscript);

@@ -1281,23 +1281,21 @@ impl Checker<'_> {
     ) -> Result<Option<Value>, FfiError> {
         let program = self.program;
         let target = &program.target;
-        let bind = |env: &mut BTreeMap<String, Binding>,
-                    name: &str,
-                    value: Value,
-                    mutable: bool| {
-            if env
-                .insert(name.to_owned(), Binding { value, mutable })
-                .is_some()
-            {
-                Err(error(
-                    index,
-                    "Q026",
-                    format!("`{name}` is bound twice in this function"),
-                ))
-            } else {
-                Ok(())
-            }
-        };
+        let bind =
+            |env: &mut BTreeMap<String, Binding>, name: &str, value: Value, mutable: bool| {
+                if env
+                    .insert(name.to_owned(), Binding { value, mutable })
+                    .is_some()
+                {
+                    Err(error(
+                        index,
+                        "Q026",
+                        format!("`{name}` is bound twice in this function"),
+                    ))
+                } else {
+                    Ok(())
+                }
+            };
         match statement {
             FfiStatement::Construct {
                 binding,
@@ -1313,7 +1311,12 @@ impl Checker<'_> {
                     ));
                 };
                 let values = record_fields(index, checked, fields, env, target, false)?;
-                bind(env, binding, Value::Record(record.clone(), values), *mutable)?;
+                bind(
+                    env,
+                    binding,
+                    Value::Record(record.clone(), values),
+                    *mutable,
+                )?;
                 Ok(None)
             }
             FfiStatement::Read {

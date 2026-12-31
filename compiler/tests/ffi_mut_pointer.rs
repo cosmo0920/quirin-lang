@@ -161,11 +161,7 @@ fn compile_source(label: &str, source: &str) -> Result<CompiledModule, Vec<FileD
     )
 }
 
-fn refused_with(
-    result: Result<CompiledModule, Vec<FileDiagnostic>>,
-    code: &str,
-    needle: &str,
-) {
+fn refused_with(result: Result<CompiledModule, Vec<FileDiagnostic>>, code: &str, needle: &str) {
     let errors = result.expect_err("expected refusal");
     assert!(
         errors
@@ -175,7 +171,8 @@ fn refused_with(
     );
 }
 
-const PRELUDE: &str = r#"#import std.ffi.unsafe;
+const PRELUDE: &str = r#"#import std.extern;
+#import std.ffi.unsafe;
 #import std.fmt;
 #import std.io;
 extern library qr_mut_rec;
@@ -361,11 +358,7 @@ fn main() -> unit effects {{ io }} {{
 }}
 "#
     );
-    refused_with(
-        compile_source("missing_mut_effect", &source),
-        "Q029",
-        "Mut",
-    );
+    refused_with(compile_source("missing_mut_effect", &source), "Q029", "Mut");
 }
 
 #[test]

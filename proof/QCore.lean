@@ -116,6 +116,7 @@ import QCore.CellResultSet
 import QCore.CertificateScope
 import QCore.CflAtomicEffects
 import QCore.ChainNestedAggregate
+import QCore.ChainSubscript
 import QCore.ChainedAccess
 import QCore.ChainedAssignment
 import QCore.ChainedTailActual
@@ -295,6 +296,7 @@ import QCore.EventPayloadBoundary
 import QCore.EventRemovalWrapper
 import QCore.ExactFormalReturn
 import QCore.ExactFormalReturnSwitch
+import QCore.ExactReturnWitnessPrecision
 import QCore.ExecutableModel
 import QCore.ExecutionCoverage
 import QCore.ExitClassLinkPrecondition
@@ -302,6 +304,7 @@ import QCore.ExitResiduals
 import QCore.ExternCall
 import QCore.ExternRouteReviewCategory
 import QCore.ExternalIntegration
+import QCore.FfiMutPointer
 import QCore.FfiStructImport
 import QCore.FieldDestructor
 import QCore.FieldInvarianceAcrossCall
@@ -767,6 +770,7 @@ import QCore.ScalarTypedErrors
 import QCore.ScalarTypes
 import QCore.SchedulerLifetime
 import QCore.ScopedTasks
+import QCore.SequentialEffectRow
 import QCore.SettledLeakJoined
 import QCore.SettledLeakLeafless
 import QCore.ShiftMeasure

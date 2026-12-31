@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 976
+  "named_followups": 969
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7127,7 +7127,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 850,
+  "lean_audits": 854,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7223,6 +7223,7 @@
    "AuditCertificateScope.lean",
    "AuditCflAtomicEffects.lean",
    "AuditChainNestedAggregate.lean",
+   "AuditChainSubscript.lean",
    "AuditChainedAccess.lean",
    "AuditChainedAssignment.lean",
    "AuditChainedTailActual.lean",
@@ -7396,10 +7397,12 @@
    "AuditEventPayloadBoundary.lean",
    "AuditEventRemovalWrapper.lean",
    "AuditExactFormalReturnSwitch.lean",
+   "AuditExactReturnWitnessPrecision.lean",
    "AuditExecutionCoverage.lean",
    "AuditExitClassLinkPrecondition.lean",
    "AuditExternCall.lean",
    "AuditExternRouteReviewCategory.lean",
+   "AuditFfiMutPointer.lean",
    "AuditFfiStructImport.lean",
    "AuditFieldInvarianceAcrossCall.lean",
    "AuditFieldLinkJoin.lean",
@@ -7823,6 +7826,7 @@
    "AuditScalarTypedErrors.lean",
    "AuditScalarTypes.lean",
    "AuditSchedulerLifetime.lean",
+   "AuditSequentialEffectRow.lean",
    "AuditSettledLeakJoined.lean",
    "AuditSettledLeakLeafless.lean",
    "AuditShiftMeasure.lean",
@@ -9718,13 +9722,6 @@
    "recorded_by": "W44-INDIRECT-CHAIN-ACCESS"
   },
   {
-   "id": "W44-CHAIN-SUBSCRIPT",
-   "title": "A member path carrying a subscript stays refused: 296 leaves on 136 Unknown functions, 6 sole-blocked",
-   "why": "`a[i].f`, `a->b[i]` and `a->b[i].c` read through an element whose index this route does not type as a link. Measured at the AFTER census: 296 leaves (163 statement, 133 condition) in 136 Unknown functions, 6 sole-blocked. DISCHARGE: a card that admits an array-of-record element (`struct T a[N]` or `struct T *a` indexed by a scalar-only index) as a link, with the dereference obligation of its base and no bounds claim, measured.",
-   "source": "docs/reports/archive/waves-40-47/w44-indirect-chain-access/README.md",
-   "recorded_by": "W44-INDIRECT-CHAIN-ACCESS"
-  },
-  {
    "id": "W44-CHAIN-INCOMPLETE-RECORD",
    "title": "A member chain through an incomplete, ambiguous or union record stays refused: 195 leaves on 151 Unknown functions, 10 sole-blocked",
    "why": "A record on the chain has no single complete definition the reader read (a bitfield, function-pointer member, nested anonymous aggregate, two definitions, a union), so no link or final member of it can be typed. Measured at the AFTER census: 195 leaves (111 statement, 84 condition) in 151 Unknown functions, 10 sole-blocked. DISCHARGE: a card that narrows the reader's whole-record refusals (for example reading past a bitfield or function-pointer member without typing it), measured across every typed route. AMENDED (W46-ACCESS-PATH-CENSUS): re-measured on the w46-external-callee-contracts baseline by its registering script, run unchanged over this card's census run (classes.json): 224 leaves / 159 / 10; Clang's typed AST of the analysed text types every step, and splits its IND/COND/RET leaves 89 P2 / 91 P3 expressible / 39 refused (union 23, pointer-valued store 9); 5 outside. Every record on these chains is complete to Clang: the refusal is the lexical reader's. AMENDED (CG13-UNION-AND-BITFIELD-PLACES): the union part is absorbed. Rule 10w reads a union-member step in the Clang-typed reader and in the common typed place (scalar reads neutral, pointer reads a borrow unless punned, stores with the refused-write frame, pointer stores refused), so a typed position no longer refuses a chain for a union on it; the lexical reader's whole-record refusal is unchanged and still answers first. The non-union part (bit-field, function-pointer member, nested anonymous aggregate, two definitions) is not re-measured under this entry's own census (its registering script needs the census build); CG13's re-measurement of the union leaves is in CG13-UNION-LEAVES-OTHER-CAUSES. AMENDED (FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS, report docs/reports/archive/contracts-and-premises/fb-loop-chain-blockers/README.md): a chain through a record whose only unparsed members are function-pointer declarators now types its links (flb_input_collector, flb_sched_timer, mk_event, flb_input_plugin on the Fluent Bit routes); bit-field, nested-aggregate and two-definition records are unchanged and keep this entry's DISCHARGE.",
@@ -11241,13 +11238,6 @@
    "recorded_by": "CG06-VALUE-CONNECTIVES-AND-CONDITIONAL"
   },
   {
-   "id": "W48-QR-FFI-MUT-POINTER",
-   "title": "A C function writing into an imported struct (`ptr<mut, STRUCT>`) is refused",
-   "why": "Found by W48-QR-C-STRUCT-IMPORT: `source.ffi.v1` passes an imported struct by value or by `ptr<const, …>` only; a `#c_ffi` declaration naming `ptr<mut, c\"struct TAG\">` rejects its module and a `.qr` declaration naming `ptr<mut, T>` refuses at `Q024`, because the record's listed fields after such a call have no model value and card 0's rendering rule needs one. Size M. DISCHARGE: with card 2's field writes, a declared post-state (`succeeds T { … }` after the call, compared by the emitted C) or an explicit havoc of the listed fields, with the opaque-bytes rule unchanged. Amended by W48-QR-USABLE-RECORDS: W48-QR-USABLE-RECORDS landed the field write (`RECORD.FIELD = VALUE;`, listed fields only, a value of exactly the field's type, deriving `Mut`), which the discharge's declared post-state or havoc can now reuse; `ptr<mut, STRUCT>` itself is unchanged and still refused.",
-   "source": "docs/reports/archive/wave-48/w48-qr-c-struct-import/README.md",
-   "recorded_by": "W48-QR-C-STRUCT-IMPORT"
-  },
-  {
    "id": "W48-QR-FFI-NESTED-AND-ARRAY-FIELDS",
    "title": "An imported struct lists §G02t scalar members only",
    "why": "Found by W48-QR-C-STRUCT-IMPORT: a member whose C type has no §G02t equivalent — a nested struct, an array, a pointer, an enum, a `char`, a `long long` on LP64 — may stay unlisted as opaque bytes but refuses at `Q063` when listed. Size M. DISCHARGE: card 2's nesting (a listed member of an imported struct type, checked recursively against the recorded layout) and fixed-length arrays of §G02t scalars, each with its `offsetof`/`_Generic` assertions.",
@@ -11416,24 +11406,10 @@
    "recorded_by": "W48-QR-FLOATING-POINT"
   },
   {
-   "id": "W48-SEQUENTIAL-UNREAD-EFFECT-NAMES",
-   "title": "The sequential route admits an effect row it never reads",
-   "why": "Found by W48-QR-FLOATING-POINT while pinning its negative controls: `fn main() -> unit effects { banana, banana } { return; }` checks (exit 0) on the sequential cleanup route at the base, so any word, repeated, is admitted in its row — `partial_eq` included, harmless there only because no float reaches that route. The sibling of W48-SEQUENTIAL-UNCHECKED-PARAMETER-TYPES (card W48-QR-SCALAR-TYPES-R2): an annotation admitted unread. Not changed here. Size S. DISCHARGE: the route reading its row against the effects it models, refusing an unknown or repeated name at its own code, with the fixture freeze attributing every movement.",
-   "source": "docs/reports/archive/wave-48/w48-qr-floating-point/README.md",
-   "recorded_by": "W48-QR-FLOATING-POINT"
-  },
-  {
    "id": "W48-QR-FLOAT-RENDER-ROUNDTRIP-PROOF",
    "title": "The `dec` renderer's shortest round-trip property is observed, not proved",
    "why": "Found by W48-QR-FLOAT-IEEE-LEAN-MODEL (item 5 of its brief, the stretch, not reached). The IEEE model (`QCore.Ieee754*`) states the values `f32`/`f64` patterns denote and the rounding of an exact rational to them, but not the Dragon4 shortest-digit search that `scalar_floats::shortest_digits` (Rust's formatting) and the emitted C renderer perform: neither that the `dec` digits read back to the same value (decimal parsing = `round` of the decimal's exact rational, which the model now has) nor that no shorter decimal does is proved, and the emitted renderer's agreement with Rust stays observed on the boundary table and seeded sample (specification §L14.7, limitation 13). Size M. DISCHARGE: a Lean digit search (or a checked characterisation of the shortest digits) proved to read back through `QCore.Ieee754.round` and to be shortest, bound to Rust vectors over the boundary table and powers of two. ADDED by card SCALAR-CALLS-TYPE-SOUNDNESS, fourth slice: this text is also the one form of source.scalar-calls.v1 outside the type soundness theorem. QCore.ScalarCallsTyping.check leaves out a `dec` line of a float (the decision names it `outside`; Rust accepts it), and checkWith true states the checker with those lines let in. DISCHARGE also needs: QCore.ScalarCallsFloats.render gives a float its `dec` text, check becomes checkWith true, checked_program_is_sound is proved again, and the `outside` rows of scalar_calls_floats.vectors.json are decided, with a caught mutation.",
    "source": "docs/reports/archive/wave-48/w48-qr-float-ieee-lean/README.md, docs/reports/scalar-calls-type-soundness-4/README.md",
-   "recorded_by": "W48-QR-FLOAT-IEEE-LEAN-MODEL"
-  },
-  {
-   "id": "W48-QR-FLOAT-TOINT-BOOL-TARGET",
-   "title": "`QCore.FloatTypes.toInt` admits `bool` as a float → integer target; the kernel does not",
-   "why": "Found by W48-QR-FLOAT-IEEE-LEAN-MODEL. The float card's `QCore.FloatTypes.toInt t .bool x` truncates and succeeds when the truncation is 0 or 1 (`fits` gives `bool` the range 0..1), while `scalar_types::convert(F32|F64, Bool, …)` is `None` (a float `as bool` is no conversion). Every float → integer vector either model replays uses an integer target, so no replayed row disagrees; the new model's `QCore.Ieee754.toInt` refuses `.bool` (`toInt_bool`), and `QCore.FloatTypes` was not edited (the card's rule). Size S. DISCHARGE: `QCore.FloatTypes.toInt` refusing `.bool` (its theorems restated for integer targets), or a stated reason the difference is harmless, with a `.bool` row in its vector table.",
-   "source": "docs/reports/archive/wave-48/w48-qr-float-ieee-lean/README.md",
    "recorded_by": "W48-QR-FLOAT-IEEE-LEAN-MODEL"
   },
   {
@@ -12736,12 +12712,6 @@
    "source": "docs/reports/w48-rk-log-caller-frame/README.md"
   },
   {
-   "id": "W48-EXACT-RETURN-WITNESS-PRECISION",
-   "title": "Recover ignored-derived-call NULL witness precision without false infeasibility",
-   "why": "The exact borrowed-formal return controls exposed a NULL witness bug that could turn an unresolved nonnullable-derived base into path-search infeasible. The fail-closed repair cuts unresolved bases and preserves known NULL for an exact alias. Fresh native mk_http_directory_redirect_check consequently loses a provisional allocation-failure finding at memcpy/location and remains Unknown. DISCHARGE: checked generic witness transport for ignored derived results and/or allocation-base splitting, matching audited Lean with no placeholders or project axioms, both ignored-result precision and used-result false-Safe negative controls, and fresh complete resource/NULL/runtime native attribution. Until then retain Unknown; this is neither a C fix nor an upstream defect claim.",
-   "source": "docs/reports/w48-bu-cmt-map-metric-get/README.md"
-  },
-  {
    "id": "PROVIDER-CONFORMANCE-CORE-DEPS-UNGATED",
    "title": "qcore-provider-conformance dev-depends on six core crates, but neither the full gate nor the scoped gate runs the provider suite on a core-only change",
    "why": "cargo metadata (card GATE-ELASTIC): providers/conformance dev-depends on qcore-audit, qcore-c-gateway, qcore-contract, qcore-core, qcore-verification and qcore-verifier-host, and every provider member depends on qcore-schemas. The full standing gate runs the provider gate only when providers/ changes (constraint 18, operations card briefs), and the scoped gate follows it, listing such members in gate.json under provider_members_reached_without_providers_change. A core change can therefore break provider conformance with every gate green until a later providers/ change. DISCHARGE: decide whether a diff reaching a provider member through a core dependency runs the provider gate (scoped gate and landing gate alike), and record the decision in validation.md.",
@@ -13570,13 +13540,6 @@
    "recorded_by": "MEASURE-CONTRACT-ONLY-SIDE-WIRING"
   },
   {
-   "id": "W45-FB-LIST-EXTERNAL-CALLEE-FRAMES",
-   "title": "Check list frames through callees defined in other units",
-   "why": "Rule 48 establishes a frame only from bodies the analysed unit defines, so 21 of the slice's list-length loops refuse `frame-callee-undefined` (Fluent Bit's logger `flb_log_print`, `flb_chunk_route_plugin_matches` in `flb_task.c`, ChunkIO's `cio_chunk_get_content_size`, `flb_input_chunk_destroy`, `__errno_location`, `strstr`, `flb_engine_dispatch`). A declared callee frame is never a substitute. DISCHARGE: frame summaries exported from each callee's defining unit (the cross-unit link map) and composed bottom up, refusing on any unread or interposable callee, with Lean parity, and the slice re-measured.",
-   "source": "docs/reports/archive/waves-40-47/w45-fb-list-finiteness-premise/README.md",
-   "recorded_by": "W45-FB-LIST-FINITENESS-PREMISE"
-  },
-  {
    "id": "SELECTION-TEARDOWN-STORAGE-DRAIN-NOT-EXPORTED",
    "title": "flb_storage_input_destroy is a Safe derived home that rule 4c does not export",
    "why": "Card SELECTION-ROUTES-SPLIT-CALLER-AND-HOME measured the system-teardown route under rule 40 (046accf6): flb_storage_input_destroy (src/flb_storage.c, static configuration) has a Safe row with no diagnostic and its key has one usable configuration, yet the run exports no summary for it (no caller holds it; flb_input_instance_destroy keeps its two `call to uncontracted function` leaves). Rule 4c exports only a requested Safe row with a validated W4 summary, no rule obligation and no linkage-sensitive declaration; which of these fails was not determined (the body drains `&in->chunks` into flb_input_chunk_destroy, frees the member `in->storage` and stores NULL into it). DISCHARGE: name the failing export condition (a gateway fixture of that shape) and either export the summary with its clauses or record why none is stated; then re-measure the system-teardown route.",
@@ -13668,13 +13631,6 @@
    "id": "W48-OPENSSL-DISTRIBUTION-BUILD",
    "title": "The OpenSSL check reads the upstream release, not the distribution build Fluent Bit links",
    "why": "Fluent Bit's CMake finds the distribution's libssl-dev 3.5.5-1ubuntu3.7; the plugin checks the upstream openssl-3.5.5 release configured linux-x86_64 no-asm. Of 142 public headers 116 are identical, 23 differ only in a generated comment, and configuration.h (the distribution's Configure options), fips_names.h and one ssl.h define differ in substance; all 68 bound prototypes agree (artifacts/pin-evidence.json). Every claim names the release and configuration as assumptions. DISCHARGE: prepare the distribution's own source package at that version (pinned by its .dsc and orig/debian tarball digests, its patches applied, its configuration) and show each checked definition identical to, or rechecked in, that build; fail-closed on a version mismatch with the installed package.",
-   "source": "docs/reports/archive/wave-48/w48-openssl-contract-plugin/README.md",
-   "recorded_by": "W48-OPENSSL-CONTRACT-PLUGIN"
-  },
-  {
-   "id": "W48-PLUGIN-SDK-SHARED-HELPERS",
-   "title": "Subcommand plugins repeat process, digest and lookup helpers outside the SDK",
-   "why": "quirin-audit-plugin-libevent (audit.rs), quirin-audit-plugin-measure and quirin-audit-plugin-openssl (lib.rs: logged, captured, which, file_digest) each carry their own copies of running a logged or captured command, resolving a program on PATH and digesting a file; W48-LIBCURL-CONTRACT-PLUGIN adds another in parallel. The brief kept them out of the SDK. DISCHARGE: one SDK module for them with the plugins moved onto it, byte-identical outputs (the libevent preparation's retired-script identity included) and the dependency tests unchanged.",
    "source": "docs/reports/archive/wave-48/w48-openssl-contract-plugin/README.md",
    "recorded_by": "W48-OPENSSL-CONTRACT-PLUGIN"
   },
