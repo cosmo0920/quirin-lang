@@ -18,7 +18,7 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let mut arguments = std::env::args_os().skip(1);
     let Some(path) = arguments.next() else {
-        eprintln!("usage: quirin-audit CONFIG.json");
+        eprintln!("usage: quirin-audit [--jobs N] [--checkpoint-dir DIR [--resume]] CONFIG.json");
         eprintln!("       {}", qcore_audit::current_cli::USAGE);
         eprintln!("       {}", qcore_audit::pinned_cli::USAGE);
         eprintln!("       {}", qcore_audit::prepare::USAGE);
@@ -478,31 +478,76 @@ fn main() -> ExitCode {
         }
         return qcore_audit::subcommand_plugins::main(rest);
     }
-    // Card W44-QUIRIN-AUDIT-PROVIDERS: `quirin-audit [--jobs N] CONFIG.json`
-    // (or `CONFIG.json --jobs N`); the flag takes precedence over the
-    // configuration's `jobs` and over QCORE_AUDIT_JOBS.
-    let mut rest = std::iter::once(path).chain(arguments).collect::<Vec<_>>();
-    let mut jobs = None;
-    if let Some(position) = rest.iter().position(|argument| argument == "--jobs") {
-        let Some(count) = rest.get(position + 1).and_then(|count| count.to_str()) else {
-            eprintln!("--jobs requires a positive integer");
+    // Card W44-QUIRIN-AUDIT-PROVIDERS & W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES:
+    // `quirin-audit [--jobs N] [--checkpoint-dir DIR [--resume]] CONFIG.json`
+    // (flags may appear before or after `CONFIG.json`).
+    let all = std::iter::once(path).chain(arguments).collect::<Vec<_>>();
+    let cwd = match std::env::current_dir() {
+        Ok(cwd) => cwd,
+        Err(error) => {
+            eprintln!("audit rejected: {error}");
             return ExitCode::FAILURE;
-        };
-        match qcore_audit::parallel::resolve_jobs(Some(count)) {
-            Ok(count) => jobs = Some(count),
-            Err(error) => {
-                eprintln!("{error}");
+        }
+    };
+    let mut jobs = None;
+    let mut checkpoint_dir = None;
+    let mut resume = None;
+    let mut positional = Vec::new();
+    let mut index = 0;
+    while index < all.len() {
+        let arg = &all[index];
+        if arg == "--jobs" {
+            let Some(count) = all.get(index + 1).and_then(|count| count.to_str()) else {
+                eprintln!("--jobs requires a positive integer");
+                return ExitCode::FAILURE;
+            };
+            if jobs.is_some() {
+                eprintln!("--jobs is given twice");
                 return ExitCode::FAILURE;
             }
+            match qcore_audit::parallel::resolve_jobs(Some(count)) {
+                Ok(count) => jobs = Some(count),
+                Err(error) => {
+                    eprintln!("{error}");
+                    return ExitCode::FAILURE;
+                }
+            }
+            index += 2;
+        } else if arg == "--checkpoint-dir" {
+            let Some(dir) = all.get(index + 1) else {
+                eprintln!("--checkpoint-dir requires a value");
+                return ExitCode::FAILURE;
+            };
+            if checkpoint_dir.is_some() {
+                eprintln!("--checkpoint-dir is given twice");
+                return ExitCode::FAILURE;
+            }
+            let dir = PathBuf::from(dir);
+            checkpoint_dir = Some(if dir.is_absolute() {
+                dir
+            } else {
+                cwd.join(dir)
+            });
+            index += 2;
+        } else if arg == "--resume" {
+            resume = Some(true);
+            index += 1;
+        } else {
+            positional.push(arg.clone());
+            index += 1;
         }
-        rest.drain(position..=position + 1);
     }
-    if rest.len() != 1 {
-        eprintln!("usage: quirin-audit [--jobs N] CONFIG.json");
+    if positional.len() != 1 {
+        eprintln!("usage: quirin-audit [--jobs N] [--checkpoint-dir DIR [--resume]] CONFIG.json");
         return ExitCode::FAILURE;
     }
-    let path = rest.remove(0);
-    match qcore_audit::run_config_with_jobs(&PathBuf::from(path), jobs) {
+    let path = positional.remove(0);
+    match qcore_audit::run_config_with_cli_options(
+        &PathBuf::from(path),
+        jobs,
+        checkpoint_dir,
+        resume,
+    ) {
         Ok(counts) => {
             println!(
                 "{} units: {} Safe / {} Pending / {} provisional Unsafe / {} Unknown / {} data-only / {} gateway failures",

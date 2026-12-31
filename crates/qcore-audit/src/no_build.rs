@@ -79,7 +79,7 @@ use crate::user_plugins::PluginCheckers;
 pub const USAGE: &str = "usage: quirin-audit contracts [--config FILE] [--source-root DIR] \
 [PATH]... [-I DIR]... [-D NAME[=VALUE]]... [--std c11|gnu99|gnu11|gnu17] [--load-path PATH] \
 [--provider NAME[:MODULE]]... [--contract-manifest PATH] [--quirin-providers-only] \
-[--report PATH] [--jobs N]";
+[--report PATH] [--jobs N] [--checkpoint-dir DIR [--resume]]";
 
 /// The evidence kind every record of this route carries.
 pub const EVIDENCE: &str = "contracts-only-no-build";
@@ -127,6 +127,10 @@ struct NoBuildConfig {
     report: Option<PathBuf>,
     #[serde(default)]
     jobs: Option<usize>,
+    #[serde(default)]
+    checkpoint_dir: Option<PathBuf>,
+    #[serde(default)]
+    resume: Option<bool>,
     /// Named only to be refused with a reason.
     #[serde(default)]
     compile_database: Option<Value>,
@@ -155,6 +159,8 @@ struct Settings {
     quirin_providers_only: Option<bool>,
     report: Option<PathBuf>,
     jobs: Option<usize>,
+    checkpoint_dir: Option<PathBuf>,
+    resume: Option<bool>,
 }
 
 fn parse_command_line(
@@ -186,6 +192,7 @@ fn parse_command_line(
             "--load-path" => set_path(&mut settings.load_path, flag, value)?,
             "--contract-manifest" => set_path(&mut settings.contract_manifest, flag, value)?,
             "--report" => set_path(&mut settings.report, flag, value)?,
+            "--checkpoint-dir" => set_path(&mut settings.checkpoint_dir, flag, value)?,
             "--provider" => providers.push(
                 value
                     .ok_or("--provider requires a provider crate name")?
@@ -211,6 +218,10 @@ fn parse_command_line(
             }
             "--quirin-providers-only" => {
                 settings.quirin_providers_only = Some(true);
+                takes_value = false;
+            }
+            "--resume" => {
+                settings.resume = Some(true);
                 takes_value = false;
             }
             other => {
@@ -305,6 +316,8 @@ fn read_config(path: &Path) -> Result<(Settings, Vec<u8>), String> {
             quirin_providers_only: config.quirin_providers_only,
             report: anchor_all(config.report),
             jobs: config.jobs,
+            checkpoint_dir: anchor_all(config.checkpoint_dir),
+            resume: config.resume,
         },
         bytes,
     ))
@@ -688,6 +701,49 @@ impl UnitProducts {
     pub fn bounds_evidence(&self) -> &[Value] {
         self.report.bounds_evidence()
     }
+
+    pub(crate) fn into_checkpoint_section(
+        self,
+        output: String,
+        started: std::time::Instant,
+    ) -> Result<
+        (
+            crate::route_checkpoints::ContractsUnitSection,
+            crate::route_checkpoints::UnitProvenance,
+        ),
+        String,
+    > {
+        let provenance = crate::route_checkpoints::UnitProvenance {
+            wall_time_ms: started.elapsed().as_millis() as u64,
+            process_peak_rss_kib: crate::checkpoint_run::status_kib("VmHWM:"),
+            plain_preprocessing_elapsed_us: self.counts.plain_preprocessing_elapsed_us,
+            syntax_validation_elapsed_us: self.counts.syntax_validation_elapsed_us,
+            line_marked_preprocessing_elapsed_us: self.counts.line_marked_preprocessing_elapsed_us,
+        };
+        let section = crate::route_checkpoints::ContractsUnitSection {
+            output,
+            fragment: crate::route_checkpoints::StoredFragment::from_report(self.report)?,
+            counts: crate::route_checkpoints::counts_to_record(&self.counts),
+            reason: self.reason.map(str::to_owned),
+            file: crate::checkpoint::BinaryValue::from_json(&self.file)?,
+        };
+        Ok((section, provenance))
+    }
+}
+
+/// One `contracts` unit prepared for fingerprinting and optional evaluation.
+pub(crate) struct PreparedNoBuildUnit {
+    entry: CompileEntry,
+    raw_sha256: Option<String>,
+    functions: Vec<String>,
+    prepared: Result<
+        (
+            PreparedTranslationUnit,
+            crate::compile_db::CompileTaskIdentity,
+        ),
+        (UnitRefusal, &'static str),
+    >,
+    pub(crate) fingerprint: crate::route_checkpoints::ContractsUnitFingerprint,
 }
 
 impl NoBuildAudit {
@@ -921,6 +977,283 @@ impl NoBuildAudit {
     ) {
         self.contracts = crate::refuted_contracts::with_table(&self.loaded_contracts, table);
         self.refuted = table.clone();
+    }
+
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub(crate) fn compiler(&self) -> &ClangIdentity {
+        &self.compiler
+    }
+
+    pub(crate) fn contracts(&self) -> &ResourceContracts {
+        &self.contracts
+    }
+
+    pub(crate) fn pins(&self) -> &crate::contract_revision::PinEvaluation {
+        &self.pins
+    }
+
+    pub(crate) fn refuted_table(&self) -> &qcore_schemas::contract_refutation::RefutationTable {
+        &self.refuted
+    }
+
+    pub(crate) fn dependencies(&self) -> &BTreeMap<String, String> {
+        &self.dependencies
+    }
+
+    pub(crate) fn profile_sha256(&self) -> &str {
+        &self.profile_sha256
+    }
+
+    pub(crate) fn sidecar(&self) -> &Value {
+        &self.sidecar
+    }
+
+    pub(crate) fn member_prepass(&self) -> Option<&crate::member_prepass::Prepass> {
+        self.member_prepass.as_ref()
+    }
+
+    pub(crate) fn sync_prepass(&self) -> Option<&crate::sync_prepass::SyncPrepass> {
+        self.sync_prepass.as_ref()
+    }
+
+    /// Prepare one unit once for checkpoint fingerprinting and (if needed)
+    /// evaluation, so Clang runs at most once per unit.
+    pub(crate) fn prepare_unit(&self, unit: &Unit) -> Result<PreparedNoBuildUnit, String> {
+        let entry = self.entry(unit)?;
+        let compile_record_sha256 = crate::checkpoint::json_sha256(&json!([
+            &entry.file,
+            &entry.directory,
+            &entry.command,
+        ]))?;
+        let bytes =
+            fs::read(&unit.path).map_err(|error| UnitRefusal::environment(error.to_string()));
+        let raw_sha256 = bytes.as_ref().ok().map(|bytes| sha256_hex(bytes));
+        let source = bytes
+            .as_ref()
+            .ok()
+            .and_then(|bytes| std::str::from_utf8(bytes).ok());
+        let functions = source.map(legacy_c_source_functions).unwrap_or_default();
+        let translation_unit =
+            (|| -> Result<C11TranslationUnit<'_>, (UnitRefusal, &'static str)> {
+                bytes
+                    .as_ref()
+                    .map_err(|refusal| (refusal.clone(), "unreadable-source"))?;
+                let source = source
+                    .ok_or_else(|| (UnitRefusal::classified("source is not UTF-8"), "not-utf8"))?;
+                let options = compiler_options(&entry)
+                    .map_err(|error| (UnitRefusal::classified(error), "unsupported-setting"))?;
+                Ok(C11TranslationUnit {
+                    source,
+                    include_paths: options.include_paths,
+                    definitions: options.definitions,
+                    preprocessor_options: options.preprocessor_options,
+                    dialect: options.dialect,
+                    function_scope: LegacyFunctionScope::MainSourceDefinitions,
+                    input: options.input,
+                })
+            })();
+        let (prepared, preprocessed_sha256, preparation) = match translation_unit {
+            Ok(translation_unit) => {
+                let prepared = prepare_translation_unit(&translation_unit);
+                let refusal = classify_preparation(&prepared);
+                let preprocessed_sha256 = prepared
+                    .preprocessed_source()
+                    .ok()
+                    .map(|text| sha256_hex(text.as_bytes()));
+                let preparation = crate::checkpoint::PreparationFacts::of(&prepared);
+                let identity = compile_task_identity(
+                    &entry,
+                    &translation_unit,
+                    match (prepared.preprocessed_source(), &refusal) {
+                        (Ok(source), _) => EffectiveInput::Accepted(source),
+                        (Err(_), Some((_, diagnostic))) => EffectiveInput::Rejected(diagnostic),
+                        (Err(_), None) => unreachable!("a rejected preparation is classified"),
+                    },
+                    &self.compiler,
+                    self.dependencies.clone(),
+                )?;
+                (Ok((prepared, identity)), preprocessed_sha256, preparation)
+            }
+            Err(error) => (
+                Err(error),
+                None,
+                crate::checkpoint::PreparationFacts::NotPrepared,
+            ),
+        };
+        let fingerprint = crate::route_checkpoints::ContractsUnitFingerprint {
+            library: unit.library.clone(),
+            file: unit.file.clone(),
+            path: unit.path.display().to_string(),
+            compile_record_sha256,
+            raw_source_sha256: raw_sha256.clone(),
+            preprocessed_sha256,
+            preparation,
+        };
+        Ok(PreparedNoBuildUnit {
+            entry,
+            raw_sha256,
+            functions,
+            prepared,
+            fingerprint,
+        })
+    }
+
+    /// Evaluate an already-prepared unit (reusing its Clang preparation).
+    pub(crate) fn evaluate_prepared(
+        &self,
+        unit: &Unit,
+        prepared: PreparedNoBuildUnit,
+    ) -> UnitOutcome {
+        let mut output = String::new();
+        let facts = self
+            .member_prepass
+            .as_ref()
+            .map(|prepass| prepass.facts.clone());
+        let sync_facts = self
+            .sync_prepass
+            .as_ref()
+            .map(|prepass| prepass.facts.clone());
+        let result = qcore_c_gateway::member_run_facts::scoped(facts, || {
+            qcore_c_gateway::sync_run_facts::scoped(sync_facts, || {
+                self.evaluate_prepared_into(unit, prepared, &mut output)
+            })
+        });
+        UnitOutcome { output, result }
+    }
+
+    fn evaluate_prepared_into(
+        &self,
+        unit: &Unit,
+        prepared_unit: PreparedNoBuildUnit,
+        output: &mut String,
+    ) -> Result<UnitProducts, String> {
+        use std::fmt::Write as _;
+        let mut report = self.report.fragment();
+        let mut counts = AuditCounts::default();
+        let library = unit.library.as_str();
+        let file = unit.file.as_str();
+        let PreparedNoBuildUnit {
+            entry,
+            raw_sha256,
+            functions,
+            prepared,
+            fingerprint: _,
+        } = prepared_unit;
+        let mut configuration = json!({
+            "file": unit.path, "directory": entry.directory, "command": entry.command,
+            "build": "none", "raw_source_sha256": raw_sha256,
+            "compiler": self.compiler, "dependencies": self.dependencies,
+        });
+        let refused = |refusal: UnitRefusal,
+                       code: &'static str,
+                       counts: &mut AuditCounts,
+                       report: &mut AuditReport,
+                       output: &mut String| {
+            counts.units += 1;
+            counts.unknown_units += 1;
+            counts.source_functions += functions.len();
+            report.record_unknown(library, file, &functions, &refusal);
+            let _ = writeln!(output, "  {library}/{file}: Unknown: {}", refusal.reason());
+            Some(code)
+        };
+        let mut first = None;
+        let reason = match prepared {
+            Ok((prepared, identity)) => {
+                let refusal = classify_preparation(&prepared);
+                configuration["compile_task_identity"] =
+                    serde_json::to_value(&identity).map_err(|error| error.to_string())?;
+                if let Some((code, diagnostic)) = refusal {
+                    let metrics = prepared.metrics();
+                    counts.prepared_units += 1;
+                    counts.preparation_clang_invocations +=
+                        usize::from(metrics.clang_invocations());
+                    counts.plain_preprocessing_elapsed_us += metrics.plain_preprocessing.elapsed_us;
+                    counts.syntax_validation_elapsed_us += metrics.syntax_validation.elapsed_us;
+                    counts.line_marked_preprocessing_elapsed_us +=
+                        metrics.line_marked_preprocessing.elapsed_us;
+                    let text = format!(
+                        "no-build preparation refused ({code}) under the recorded assumptions: {diagnostic}"
+                    );
+                    first = Some(diagnostic);
+                    refused(
+                        UnitRefusal::environment(text),
+                        code,
+                        &mut counts,
+                        &mut report,
+                        output,
+                    )
+                } else {
+                    project_prepared_unit_into(
+                        library,
+                        file,
+                        &prepared,
+                        &self.contracts,
+                        PreparedAuditCertificateContext {
+                            compile_task_identity: &identity,
+                            source_profile_sha256: &self.profile_sha256,
+                        },
+                        &mut report,
+                        &mut counts,
+                        output,
+                    )?;
+                    None
+                }
+            }
+            Err((refusal, code)) => {
+                first = Some(refusal.reason().to_owned());
+                refused(refusal, code, &mut counts, &mut report, output)
+            }
+        };
+        let digest = sha256_hex(
+            serde_json::to_vec(&configuration)
+                .map_err(|error| error.to_string())?
+                .as_slice(),
+        );
+        configuration["inventory_sha256"] = json!(digest);
+        report.record_configuration(configuration);
+        let directory = unit.path.parent().unwrap_or(&self.root);
+        let mut assumptions = self.assumed.unit_record(directory);
+        assumptions["outcome"] = json!(if reason.is_some() {
+            "not-prepared"
+        } else {
+            "analysed"
+        });
+        assumptions["reason"] = json!(reason);
+        assumptions["first_diagnostic"] = json!(first);
+        report.record_assumptions(assumptions.clone());
+        let mut file_record = json!({
+            "library": library, "file": file, "raw_source_sha256": raw_sha256,
+        });
+        for (key, value) in assumptions.as_object().into_iter().flatten() {
+            if key != "verdict_scope" {
+                file_record[key] = value.clone();
+            }
+        }
+        Ok(UnitProducts {
+            report,
+            counts,
+            reason,
+            file: file_record,
+        })
+    }
+
+    pub(crate) fn absorb_restored(
+        &mut self,
+        report: AuditReport,
+        counts: AuditCounts,
+        reason: Option<String>,
+        file: Value,
+    ) -> Result<(), String> {
+        self.report.absorb(report)?;
+        self.counts.absorb(counts);
+        if let Some(reason) = reason {
+            *self.reasons.entry(reason).or_default() += 1;
+        }
+        self.files.push(file);
+        Ok(())
     }
 
     /// Analyse one unit without touching the accumulated state.
@@ -1354,6 +1687,17 @@ fn run(arguments: &[String]) -> Result<bool, String> {
     };
     let jobs = crate::parallel::jobs_with_precedence(command_line.jobs, configuration.jobs)?;
     let effective_jobs = crate::parallel::effective_jobs(jobs);
+    let checkpoint_dir = one(
+        "checkpoint_dir",
+        command_line.checkpoint_dir,
+        configuration.checkpoint_dir,
+    )?;
+    let resume = one("resume", command_line.resume, configuration.resume)?.unwrap_or(false);
+    let checkpoints = match checkpoint_dir {
+        Some(directory) => Some(crate::checkpoint_run::CheckpointOptions { directory, resume }),
+        None if resume => return Err("--resume needs --checkpoint-dir DIR".into()),
+        None => None,
+    };
     let (contracts, contract_source) = choose_contracts(&ContractDeclarations {
         command_line: command_line.providers.as_ref(),
         configuration: configuration.providers.as_ref(),
@@ -1364,7 +1708,7 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         profile_manifest: None,
     })?;
     let (units, selection) = select_units(&root, &sources)?;
-    let failures = run_units(
+    let failures = run_units_with_checkpoints(
         &root,
         &units,
         &selection,
@@ -1372,13 +1716,14 @@ fn run(arguments: &[String]) -> Result<bool, String> {
         assumed.clone(),
         effective_jobs,
         report.as_deref(),
+        checkpoints.as_ref(),
     )?;
     if let Some(report) = &report {
         let argv = ["quirin-audit".to_owned(), "contracts".to_owned()]
             .into_iter()
             .chain(arguments.iter().cloned())
             .collect::<Vec<_>>();
-        let invocation = json!({
+        let mut invocation = json!({
             "schema_version": 1,
             "tool": "quirin-audit contracts",
             "tool_version": env!("CARGO_PKG_VERSION"),
@@ -1411,6 +1756,12 @@ fn run(arguments: &[String]) -> Result<bool, String> {
             "gateway_failures": failures,
             "scope": "invocation provenance of this run; not an input to any verdict. No compilation database, build or source profile was read; every verdict is relative to the recorded assumed configuration and is not equivalent to a build-configured verdict",
         });
+        if let Some(options) = &checkpoints {
+            invocation["checkpoints"] = json!({
+                "directory": options.directory,
+                "resume": options.resume,
+            });
+        }
         crate::current_route::write_invocation(report, &invocation)?;
     }
     Ok(failures)
@@ -1427,6 +1778,29 @@ pub fn run_units(
     jobs: usize,
     report: Option<&Path>,
 ) -> Result<bool, String> {
+    run_units_with_checkpoints(
+        root, units, selection, contracts, assumed, jobs, report, None,
+    )
+}
+
+/// Card **W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES**: [`run_units`], or,
+/// with `checkpoints`, sealing each unit into a `.qo` checkpoint in
+/// `checkpoints.directory`, reusing matching ones on `--resume`, and composing
+/// the report in unit order.
+#[allow(clippy::too_many_arguments)]
+pub fn run_units_with_checkpoints(
+    root: &Path,
+    units: &[Unit],
+    selection: &Value,
+    contracts: &ContractInput,
+    assumed: AssumedConfiguration,
+    jobs: usize,
+    report: Option<&Path>,
+    checkpoints: Option<&crate::checkpoint_run::CheckpointOptions>,
+) -> Result<bool, String> {
+    if checkpoints.is_some() {
+        crate::route_checkpoints::validate_route_environment(true)?;
+    }
     let mut audit = NoBuildAudit::new(root, selection, contracts, assumed)?;
     println!(
         "contracts-only, no build: {} ({} unit(s); no compilation database, build or source profile)",
@@ -1440,6 +1814,11 @@ pub fn run_units(
         audit.assumed.defines.len()
     );
     audit.run_member_prepass(units, jobs)?;
+    if let Some(options) = checkpoints {
+        return crate::route_checkpoints::run_contracts_checkpointed(
+            audit, units, contracts, jobs, report, options,
+        );
+    }
     let dispatch = crate::parallel::heaviest_first(
         &units
             .iter()

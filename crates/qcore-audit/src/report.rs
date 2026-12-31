@@ -764,13 +764,26 @@ impl AuditReport {
     /// restores. Refused for a fragment carrying whole-report data, exactly
     /// as [`Self::absorb`] refuses it.
     pub(crate) fn into_fragment_parts(self) -> Result<FragmentParts, String> {
+        if self.plugin_links.is_some() {
+            return Err(
+                "a checkpointed fragment carries no checker links (no pinned-route binding)".into(),
+            );
+        }
+        self.into_fragment_parts_with_plugins()
+    }
+
+    /// Card W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES: a per-unit
+    /// fragment's contents for routes whose checkpoint identity digests
+    /// `plugin_checks`. Checker links were already folded into the unit rows
+    /// when recorded, and [`Self::absorb`] ignores `plugin_links`.
+    pub(crate) fn into_fragment_parts_with_plugins(self) -> Result<FragmentParts, String> {
         let Self {
             revision: _,
             units,
             diagnostic_counts,
             source_contracts,
             evidence,
-            plugin_links,
+            plugin_links: _,
             bounds,
             bounds_evidence,
             null,
@@ -782,11 +795,6 @@ impl AuditReport {
         } = self;
         if source_contracts.is_some() || evidence.is_some() || member_prepass.is_some() {
             return Err("a per-unit report fragment carries no whole-report data".into());
-        }
-        if plugin_links.is_some() {
-            return Err(
-                "a checkpointed fragment carries no checker links (no pinned-route binding)".into(),
-            );
         }
         // Card W45-FB-ENGINE-PROGRESS-MEASURE: a checkpoint carries no
         // loop-measure rows, so a fragment holding some is refused rather

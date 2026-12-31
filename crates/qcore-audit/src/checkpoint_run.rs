@@ -1121,7 +1121,7 @@ fn warn_stale(directory: &Path, groups: &[Group<'_>]) {
     }
 }
 
-fn analyzer_identity() -> Result<AnalyzerIdentity, String> {
+pub(crate) fn analyzer_identity() -> Result<AnalyzerIdentity, String> {
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
     let binary = fs::read(&executable).map_err(|error| {
         format!(
@@ -1143,7 +1143,7 @@ fn analyzer_identity() -> Result<AnalyzerIdentity, String> {
     })
 }
 
-fn audit_environment(extra_exclude: &[&str]) -> Result<Vec<EnvironmentValue>, String> {
+pub(crate) fn audit_environment(extra_exclude: &[&str]) -> Result<Vec<EnvironmentValue>, String> {
     let mut environment = Vec::new();
     for (name, value) in std::env::vars_os() {
         let Some(name) = name.to_str() else { continue };

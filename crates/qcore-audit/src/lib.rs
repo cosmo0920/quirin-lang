@@ -109,6 +109,7 @@ pub mod sync_prepass;
 pub mod report_components;
 pub mod revision_compare;
 // Card CURRENT-RUN-WORKER-SPIN: per-phase and per-unit progress lines.
+pub mod route_checkpoints;
 pub mod route_progress;
 mod source_audit;
 pub mod source_contract;
@@ -204,6 +205,12 @@ pub struct AuditConfig {
     /// Does not enforce a process/cgroup memory limit.
     #[serde(default)]
     pub memory_budget_mib: Option<usize>,
+    /// Card W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES: optional directory
+    /// for per-unit `.qo` checkpoints; `resume` reuses matching ones.
+    #[serde(default)]
+    pub checkpoint_dir: Option<PathBuf>,
+    #[serde(default)]
+    pub resume: Option<bool>,
 }
 
 /// An explicit, declared narrowing of a multi-target compilation database.
@@ -396,6 +403,33 @@ pub fn run_config(path: &Path) -> Result<AuditCounts, String> {
 /// parallelism capped at 16 ([`parallel::jobs_with_precedence`]); one job is
 /// the sequential loop, and every output is the same at any count.
 pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<AuditCounts, String> {
+    run_config_with_cli_options(path, flag_jobs, None, None)
+}
+
+/// Card **W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES**: [`run_config_with_jobs`]
+/// with explicit [`checkpoint_run::CheckpointOptions`].
+pub fn run_config_with_checkpoints(
+    path: &Path,
+    flag_jobs: Option<usize>,
+    checkpoints: Option<&checkpoint_run::CheckpointOptions>,
+) -> Result<AuditCounts, String> {
+    run_config_with_cli_options(
+        path,
+        flag_jobs,
+        checkpoints.map(|options| options.directory.clone()),
+        checkpoints.and_then(|options| options.resume.then_some(true)),
+    )
+}
+
+/// Card **W45-CHECKPOINT-CONTRACTS-AND-CONFIGURED-ROUTES**: [`run_config_with_jobs`]
+/// with optional CLI `--checkpoint-dir` and `--resume`, merged with any
+/// `checkpoint_dir` / `resume` fields in `CONFIG.json`.
+pub fn run_config_with_cli_options(
+    path: &Path,
+    flag_jobs: Option<usize>,
+    cli_checkpoint_dir: Option<PathBuf>,
+    cli_resume: Option<bool>,
+) -> Result<AuditCounts, String> {
     parallel::reset_admission_trace();
     let path = path.canonicalize().map_err(|error| error.to_string())?;
     let base = path
@@ -409,6 +443,26 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
             "unsupported audit configuration version {}",
             config.schema_version
         ));
+    }
+    let config_checkpoint_dir = config
+        .checkpoint_dir
+        .as_ref()
+        .map(|directory| resolve(base, directory));
+    let checkpoint_dir =
+        current_cli::one("checkpoint_dir", cli_checkpoint_dir, config_checkpoint_dir)?;
+    let resume = current_cli::one("resume", cli_resume, config.resume)?.unwrap_or(false);
+    let checkpoints = match checkpoint_dir {
+        Some(directory) => Some(checkpoint_run::CheckpointOptions { directory, resume }),
+        None if resume => return Err("--resume needs --checkpoint-dir DIR".into()),
+        None => None,
+    };
+    if checkpoints.is_some() {
+        route_checkpoints::validate_route_environment(false)?;
+        if config.source_contracts.is_some() {
+            return Err(
+                "configured checkpoints refuse `source_contracts` (process source-contract packages require retaining prepared units in memory); run without --checkpoint-dir".into(),
+            );
+        }
     }
     let requested_jobs = parallel::jobs_with_precedence(flag_jobs, config.jobs)?;
     let jobs = parallel::budgeted_jobs(requested_jobs, config.memory_budget_mib)?;
@@ -653,7 +707,135 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
     // the fold, one unit at a time, exactly where the loop ran it.
     let retain_units = source_contracts.is_some();
     let mut refuted_table = qcore_schemas::contract_refutation::RefutationTable::new();
-    if let Some(library_table) = &resolved_library_table {
+    let mut checkpoint_records = Vec::new();
+    let database_sha256 = qcore_contract::profile_loader::sha256_hex(database.as_bytes());
+    if let Some(options) = &checkpoints {
+        fs::create_dir_all(&options.directory)
+            .map_err(|error| format!("{}: {error}", options.directory.display()))?;
+        let library_table_record = resolved_library_table
+            .as_ref()
+            .map(providers::ResolvedLibraryProvidersTable::record);
+        let ctx = ConfiguredSliceContext {
+            options,
+            config: &config,
+            checkout: &checkout,
+            revision: &revision,
+            selected_head: selected_head.as_deref(),
+            profile: &profile,
+            compiler: &compiler,
+            database_sha256: &database_sha256,
+            source_profile_sha256: &source_profile_sha256,
+            contract_input: &contract_input,
+            library_table_record: library_table_record.as_ref(),
+            evidence_record: evidence_record.as_ref(),
+            plugin_checks: plugin_checks.as_ref(),
+            jobs: parallel::effective_jobs(jobs),
+        };
+        let mut expected_names = BTreeSet::new();
+        if let Some(library_table) = &resolved_library_table {
+            for (library, entries) in work {
+                contract_dependencies::clear_premises_cache();
+                let slice_providers = library_table.slice_for(library)?;
+                if slice_providers.input.extension() != contract_input.extension() {
+                    return Err("library slice has different user checker obligations".into());
+                }
+                let mut slice_contracts = slice_providers.input.load_for_audit()?;
+                let slice_pins = contract_revision::apply_pins_probing(
+                    &mut slice_contracts,
+                    &contract_revision::ModuleOwners::for_manifest(
+                        slice_providers.input.manifest_path(),
+                        slice_providers.input.manifest_text(),
+                    )?,
+                    &checkout,
+                    &probe_databases,
+                )?;
+                let mut slice_task_dependencies = task_dependencies.clone();
+                slice_task_dependencies.insert(
+                    "resource_contract_manifest".to_owned(),
+                    qcore_contract::profile_loader::sha256_hex(
+                        slice_providers.input.manifest_text().as_bytes(),
+                    ),
+                );
+                let slice_tasks: Vec<(&String, CompileEntry)> =
+                    entries.into_iter().map(|entry| (library, entry)).collect();
+                let base_refutations: qcore_schemas::contract_refutation::RefutationTable =
+                    refuted_table
+                        .iter()
+                        .filter(|(name, _)| {
+                            qcore_c_gateway::contract_dependencies::declared(&slice_contracts, name)
+                        })
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect();
+                let (paths, records, applied) = run_configured_checkpointed_slice(
+                    &ctx,
+                    &slice_tasks,
+                    &slice_contracts,
+                    &slice_pins,
+                    &slice_task_dependencies,
+                    &base_refutations,
+                    &report,
+                )?;
+                for path in &paths {
+                    if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+                        expected_names.insert(name.to_owned());
+                    }
+                }
+                checkpoint_records.extend(records);
+                refuted_table.extend(base_refutations);
+                refuted_table.extend(applied);
+                for ((library, _), path) in slice_tasks.iter().zip(paths.iter()) {
+                    let (stored, provenance) = route_checkpoints::read_configured_unit(path)?;
+                    print!("{}", stored.output);
+                    source_identities
+                        .insert(format!("{library}/{}", stored.file), stored.source_sha256);
+                    compile_tasks.push(stored.compile_task.to_json()?);
+                    report.absorb(stored.fragment.into_report(&revision)?)?;
+                    counts.absorb(route_checkpoints::record_to_counts(
+                        &stored.counts,
+                        &provenance,
+                    )?);
+                }
+                contract_dependencies::clear_premises_cache();
+            }
+        } else {
+            let tasks: Vec<(&String, CompileEntry)> = work
+                .into_iter()
+                .flat_map(|(library, entries)| {
+                    entries.into_iter().map(move |entry| (library, entry))
+                })
+                .collect();
+            let empty = qcore_schemas::contract_refutation::RefutationTable::new();
+            let (paths, records, applied) = run_configured_checkpointed_slice(
+                &ctx,
+                &tasks,
+                &contracts,
+                &pins,
+                &task_dependencies,
+                &empty,
+                &report,
+            )?;
+            for path in &paths {
+                if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+                    expected_names.insert(name.to_owned());
+                }
+            }
+            checkpoint_records.extend(records);
+            refuted_table = applied;
+            for ((library, _), path) in tasks.iter().zip(paths.iter()) {
+                let (stored, provenance) = route_checkpoints::read_configured_unit(path)?;
+                print!("{}", stored.output);
+                source_identities
+                    .insert(format!("{library}/{}", stored.file), stored.source_sha256);
+                compile_tasks.push(stored.compile_task.to_json()?);
+                report.absorb(stored.fragment.into_report(&revision)?)?;
+                counts.absorb(route_checkpoints::record_to_counts(
+                    &stored.counts,
+                    &provenance,
+                )?);
+            }
+        }
+        route_checkpoints::warn_stale_files(&options.directory, &expected_names);
+    } else if let Some(library_table) = &resolved_library_table {
         for (library, entries) in work {
             contract_dependencies::clear_premises_cache();
             let slice_providers = library_table.slice_for(library)?;
@@ -986,46 +1168,73 @@ pub fn run_config_with_jobs(path: &Path, flag_jobs: Option<usize>) -> Result<Aud
     assumptions["refuted_contracts"] = refuted_contracts::section(&refuted_table, &report);
     // Card AUDIT-COMPOSITION: the contract bundle the components rest on.
     report.record_contract_bundle(&contracts);
-    report.write(&report_path)?;
-    fs::write(
-        report_path.with_extension("assumptions.json"),
-        serde_json::to_vec_pretty(&assumptions).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())?;
-    // Card W44-QUIRIN-AUDIT-PROVIDERS: run provenance, kept out of the
-    // assumption sidecar so that sidecar stays the same at every job count.
-    current_route::write_invocation(
-        &report_path,
-        &serde_json::json!({
-            "schema_version": 1,
-            "tool": "quirin-audit",
-            "tool_version": env!("CARGO_PKG_VERSION"),
-            "build_profile": if cfg!(debug_assertions) { "dev" } else { "release" },
-            "configuration": path,
-            "configuration_sha256": qcore_contract::profile_loader::sha256_hex(
-                &fs::read(&path).map_err(|error| error.to_string())?,
-            ),
-            "contracts": {
-                "selection": contract_input
-                    .provider_record()
-                    .map(|record| record["selection"].clone()),
-            },
-            "memory_admission": parallel::take_admission_trace(),
-            "jobs": parallel::jobs_record(requested_jobs, parallel::effective_jobs(jobs),
-                if flag_jobs.is_some() { "command_line" }
-                else if config.jobs.is_some() { "configuration" }
-                else if std::env::var_os(parallel::JOBS_VARIABLE).is_some() { "environment" }
-                else { "default" }, config.memory_budget_mib),
-            "environment": {
-                "QCORE_CLANG": std::env::var("QCORE_CLANG").ok(),
-                "QCORE_AUDIT_JOBS": std::env::var(parallel::JOBS_VARIABLE).ok(),
-                "QCORE_GATEWAY_RULES_OFF": std::env::var(qcore_c_gateway::gateway_rules::RULES_OFF_VARIABLE).ok(),
-            },
-            "gateway_rules_off": qcore_c_gateway::gateway_rules::effective_off(),
-            "clang": compiler,
-            "scope": "invocation provenance of this run; not an input to any verdict",
-        }),
-    )?;
+    let mut invocation = serde_json::json!({
+        "schema_version": 1,
+        "tool": "quirin-audit",
+        "tool_version": env!("CARGO_PKG_VERSION"),
+        "build_profile": if cfg!(debug_assertions) { "dev" } else { "release" },
+        "configuration": path,
+        "configuration_sha256": qcore_contract::profile_loader::sha256_hex(
+            &fs::read(&path).map_err(|error| error.to_string())?,
+        ),
+        "contracts": {
+            "selection": contract_input
+                .provider_record()
+                .map(|record| record["selection"].clone()),
+        },
+        "memory_admission": parallel::take_admission_trace(),
+        "jobs": parallel::jobs_record(requested_jobs, parallel::effective_jobs(jobs),
+            if flag_jobs.is_some() { "command_line" }
+            else if config.jobs.is_some() { "configuration" }
+            else if std::env::var_os(parallel::JOBS_VARIABLE).is_some() { "environment" }
+            else { "default" }, config.memory_budget_mib),
+        "environment": {
+            "QCORE_CLANG": std::env::var("QCORE_CLANG").ok(),
+            "QCORE_AUDIT_JOBS": std::env::var(parallel::JOBS_VARIABLE).ok(),
+            "QCORE_GATEWAY_RULES_OFF": std::env::var(qcore_c_gateway::gateway_rules::RULES_OFF_VARIABLE).ok(),
+        },
+        "gateway_rules_off": qcore_c_gateway::gateway_rules::effective_off(),
+        "clang": compiler,
+        "scope": "invocation provenance of this run; not an input to any verdict",
+    });
+    if let Some(options) = &checkpoints {
+        invocation["checkpoints"] = serde_json::json!({
+            "directory": options.directory,
+            "resume": options.resume,
+        });
+        let run_record_target = options.directory.join(checkpoint_run::RUN_RECORD);
+        let mut staging = checkpoint_run::Staging::default();
+        let staged_report = staging
+            .file(Some(&report_path))?
+            .ok_or("the report has a path")?;
+        let staged_run_record = staging
+            .file(Some(&run_record_target))?
+            .ok_or("the run record has a path")?;
+        report.write(&staged_report)?;
+        fs::write(
+            staged_report.with_extension("assumptions.json"),
+            serde_json::to_vec_pretty(&assumptions).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+        current_route::write_invocation(&staged_report, &invocation)?;
+        route_checkpoints::write_run_record(
+            &staged_run_record,
+            "configured",
+            parallel::effective_jobs(jobs),
+            &checkpoint_records,
+        )?;
+        staging.finish().publish()?;
+    } else {
+        report.write(&report_path)?;
+        fs::write(
+            report_path.with_extension("assumptions.json"),
+            serde_json::to_vec_pretty(&assumptions).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+        // Card W44-QUIRIN-AUDIT-PROVIDERS: run provenance, kept out of the
+        // assumption sidecar so that sidecar stays the same at every job count.
+        current_route::write_invocation(&report_path, &invocation)?;
+    }
     contract_dependencies::clear_premises_cache();
     Ok(counts)
 }
@@ -1055,6 +1264,465 @@ struct UnitProducts {
     counts: AuditCounts,
     /// The source and its preparation, kept for the source-contract route.
     retained: Option<qcore_c_gateway::legacy_c::PreparedTranslationUnit>,
+}
+
+/// Shared slice context for checkpointed `quirin-audit CONFIG.json` runs.
+struct ConfiguredSliceContext<'a> {
+    options: &'a checkpoint_run::CheckpointOptions,
+    config: &'a AuditConfig,
+    checkout: &'a Path,
+    revision: &'a str,
+    selected_head: Option<&'a str>,
+    profile: &'a LoadedProfile,
+    compiler: &'a qcore_c_gateway::ClangIdentity,
+    database_sha256: &'a str,
+    source_profile_sha256: &'a str,
+    contract_input: &'a providers::ContractInput,
+    library_table_record: Option<&'a serde_json::Value>,
+    evidence_record: Option<&'a serde_json::Value>,
+    plugin_checks: Option<&'a serde_json::Value>,
+    jobs: usize,
+}
+
+/// One configured unit prepared once for checkpoint fingerprinting and
+/// optional evaluation.
+struct PreparedConfiguredUnit {
+    file: String,
+    source_sha256: String,
+    compile_task: serde_json::Value,
+    identity: compile_db::CompileTaskIdentity,
+    prepared: qcore_c_gateway::legacy_c::PreparedTranslationUnit,
+    fingerprint: route_checkpoints::ConfiguredUnitFingerprint,
+}
+
+fn prepare_configured_unit(
+    library: &str,
+    entry: &CompileEntry,
+    checkout: &Path,
+    profile: &LoadedProfile,
+    selected_head: Option<&str>,
+    compiler: &qcore_c_gateway::ClangIdentity,
+    task_dependencies: &BTreeMap<String, String>,
+) -> Result<PreparedConfiguredUnit, String> {
+    let source = fs::read_to_string(&entry.file).map_err(|error| error.to_string())?;
+    let canonical_file = entry
+        .file
+        .canonicalize()
+        .map_err(|error| error.to_string())?;
+    let file = canonical_file
+        .strip_prefix(checkout)
+        .map_err(|_| "source outside selected checkout")?;
+    let file = repository_path(file);
+    let pin = profile
+        .pin_for(library)
+        .ok_or("selected source has no pin")?;
+    verify_pinned_bytes(
+        checkout,
+        selected_head.unwrap_or(&pin.git_commit),
+        &entry.file,
+        source.as_bytes(),
+    )
+    .map_err(UnitRefusal::into_reason)?;
+    let source_sha256 = qcore_contract::profile_loader::sha256_hex(source.as_bytes());
+    let options = compiler_options(entry)?;
+    let unit = C11TranslationUnit {
+        source: &source,
+        include_paths: options.include_paths,
+        definitions: options.definitions,
+        preprocessor_options: options.preprocessor_options,
+        dialect: options.dialect,
+        function_scope: LegacyFunctionScope::MainSourceDefinitions,
+        input: options.input,
+    };
+    let prepared = qcore_c_gateway::legacy_c::prepare_translation_unit(&unit);
+    let preparation_error = prepared.validation_error().map(ToString::to_string);
+    let preprocessed_sha256 = prepared
+        .preprocessed_source()
+        .ok()
+        .map(|text| qcore_schemas::sha256_hex(text.as_bytes()));
+    let preparation = checkpoint::PreparationFacts::of(&prepared);
+    let identity = compile_db::compile_task_identity(
+        entry,
+        &unit,
+        match prepared.preprocessed_source() {
+            Ok(source) => compile_db::EffectiveInput::Accepted(source),
+            Err(_) => compile_db::EffectiveInput::Rejected(
+                preparation_error
+                    .as_deref()
+                    .expect("rejected preparation has an error"),
+            ),
+        },
+        compiler,
+        task_dependencies.clone(),
+    )?;
+    let compile_task = serde_json::json!({
+        "library": library, "file": file,
+        "identity_sha256": identity.digest()?, "identity": &identity,
+    });
+    let compile_record_sha256 = checkpoint::json_sha256(&serde_json::json!([
+        &entry.file,
+        &entry.directory,
+        &entry.command,
+    ]))?;
+    let fingerprint = route_checkpoints::ConfiguredUnitFingerprint {
+        library: library.to_owned(),
+        file: file.clone(),
+        compile_record_sha256,
+        raw_source_sha256: source_sha256.clone(),
+        preprocessed_sha256,
+        preparation,
+    };
+    Ok(PreparedConfiguredUnit {
+        file,
+        source_sha256,
+        compile_task,
+        identity,
+        prepared,
+        fingerprint,
+    })
+}
+
+fn evaluate_prepared_configured_unit(
+    library: &str,
+    prepared_unit: PreparedConfiguredUnit,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+    source_profile_sha256: &str,
+    mut report: AuditReport,
+    out: &mut String,
+) -> Result<UnitProducts, String> {
+    qcore_c_gateway::with_audit_unit_lifetimes(|| {
+        let PreparedConfiguredUnit {
+            file,
+            source_sha256,
+            compile_task,
+            identity,
+            prepared,
+            fingerprint: _,
+        } = prepared_unit;
+        let mut counts = AuditCounts::default();
+        ir_capture::configured(
+            &prepared,
+            &identity,
+            contracts,
+            source_profile_sha256,
+            || {
+                projection::project_prepared_unit_into(
+                    library,
+                    &file,
+                    &prepared,
+                    contracts,
+                    PreparedAuditCertificateContext {
+                        compile_task_identity: &identity,
+                        source_profile_sha256,
+                    },
+                    &mut report,
+                    &mut counts,
+                    out,
+                )
+            },
+        )?;
+        Ok(UnitProducts {
+            file,
+            source_sha256,
+            compile_task,
+            report,
+            counts,
+            retained: None,
+        })
+    })
+}
+
+fn configured_run_identity(
+    ctx: &ConfiguredSliceContext<'_>,
+    active_contracts: &qcore_schemas::contract::ResourceContracts,
+    slice_pins: &contract_revision::PinEvaluation,
+    slice_task_dependencies: &BTreeMap<String, String>,
+    effective_refuted: &qcore_schemas::contract_refutation::RefutationTable,
+) -> Result<route_checkpoints::ConfiguredRunIdentity, String> {
+    let revision_template = checkpoint::exact_json(
+        &serde_json::to_value(contract_revision::template(active_contracts, slice_pins))
+            .map_err(|error| error.to_string())?,
+    )?;
+    let manifest_sha256 = slice_task_dependencies
+        .get("resource_contract_manifest")
+        .cloned()
+        .ok_or("configured run has no `resource_contract_manifest` dependency digest")?;
+    let sources_sha256 = qcore_schemas::sha256_hex(
+        serde_json::to_string(&active_contracts.source_assumptions())
+            .map_err(|error| error.to_string())?
+            .as_bytes(),
+    );
+    let provider_selection_sha256 = match (
+        ctx.contract_input.provider_record(),
+        ctx.library_table_record,
+    ) {
+        (Some(record), Some(table)) => Some(checkpoint::json_sha256(&serde_json::json!([
+            record, table
+        ]))?),
+        (Some(record), None) => Some(checkpoint::json_sha256(record)?),
+        (None, Some(table)) => Some(checkpoint::json_sha256(table)?),
+        (None, None) => None,
+    };
+    let locks = slice_pins
+        .lock_digests()
+        .into_iter()
+        .map(|(path, sha256)| checkpoint::LockDigest { path, sha256 })
+        .collect();
+    let contracts = checkpoint::ContractSetIdentity {
+        manifest_sha256,
+        sources_sha256,
+        provider_selection_sha256,
+        evidence_sha256: ctx
+            .evidence_record
+            .map(checkpoint::json_sha256)
+            .transpose()?,
+        locks,
+        pin_evaluation_sha256: qcore_schemas::sha256_hex(revision_template.as_bytes()),
+        plugin_checks_sha256: ctx.plugin_checks.map(checkpoint::json_sha256).transpose()?,
+        refuted_table_sha256: qcore_schemas::contract_refutation::table_digest(effective_refuted),
+    };
+    let task_dependencies_sha256 = checkpoint::json_sha256(
+        &serde_json::to_value(slice_task_dependencies).map_err(|error| error.to_string())?,
+    )?;
+    Ok(route_checkpoints::ConfiguredRunIdentity {
+        route: "configured".into(),
+        analyzer: checkpoint_run::analyzer_identity()?,
+        mode: if ctx.config.mode.is_contracts_only() {
+            "contracts-only"
+        } else {
+            "configured"
+        }
+        .into(),
+        checkout: ctx.checkout.display().to_string(),
+        source_revision: ctx.revision.to_owned(),
+        source_revision_policy: format!("{:?}", ctx.config.source_revision_policy),
+        source_profile_sha256: ctx.source_profile_sha256.to_owned(),
+        compile_database_sha256: ctx.database_sha256.to_owned(),
+        compile_target_prefix: ctx
+            .config
+            .compile_target
+            .as_ref()
+            .map(|target| target.object_prefix.clone()),
+        task_dependencies_sha256,
+        contracts,
+        compiler: checkpoint::CompilerIdentity {
+            program: ctx.compiler.program().to_owned(),
+            version: ctx.compiler.version().to_owned(),
+            target: ctx.compiler.target().to_owned(),
+        },
+        environment: checkpoint_run::audit_environment(&[])?,
+    })
+}
+
+fn run_configured_checkpointed_slice(
+    ctx: &ConfiguredSliceContext<'_>,
+    tasks: &[(&String, CompileEntry)],
+    slice_contracts: &qcore_schemas::contract::ResourceContracts,
+    slice_pins: &contract_revision::PinEvaluation,
+    slice_task_dependencies: &BTreeMap<String, String>,
+    base_refutations: &qcore_schemas::contract_refutation::RefutationTable,
+    report_template: &AuditReport,
+) -> Result<
+    (
+        Vec<PathBuf>,
+        Vec<serde_json::Value>,
+        qcore_schemas::contract_refutation::RefutationTable,
+    ),
+    String,
+> {
+    let dispatch = parallel::heaviest_first(
+        &tasks
+            .iter()
+            .map(|(_, entry)| current_route::source_weight(entry))
+            .collect::<Vec<_>>(),
+    );
+    let run_phase = |table: &qcore_schemas::contract_refutation::RefutationTable| -> Result<
+        (
+            Vec<PathBuf>,
+            Vec<serde_json::Value>,
+            qcore_schemas::contract_refutation::RefutationTable,
+        ),
+        String,
+    > {
+        let mut effective = base_refutations.clone();
+        effective.extend(table.iter().map(|(k, v)| (k.clone(), v.clone())));
+        let active_contracts = refuted_contracts::with_table(slice_contracts, &effective);
+        let run_id = configured_run_identity(
+            ctx,
+            &active_contracts,
+            slice_pins,
+            slice_task_dependencies,
+            &effective,
+        )?;
+        let mut paths = Vec::with_capacity(tasks.len());
+        let mut records = Vec::with_capacity(tasks.len());
+        let mut found = base_refutations.clone();
+        parallel::run_ordered(
+            tasks.to_vec(),
+            ctx.jobs,
+            Some(dispatch.clone()),
+            |(library, entry): (&String, CompileEntry)| -> Result<
+                (
+                    PathBuf,
+                    serde_json::Value,
+                    qcore_schemas::contract_refutation::RefutationTable,
+                ),
+                String,
+            > {
+                let started = std::time::Instant::now();
+                let prepared = prepare_configured_unit(
+                    library,
+                    &entry,
+                    ctx.checkout,
+                    ctx.profile,
+                    ctx.selected_head,
+                    ctx.compiler,
+                    slice_task_dependencies,
+                )?;
+                let label = route_checkpoints::unit_checkpoint_label(
+                    library,
+                    &prepared.file,
+                    &prepared.fingerprint.compile_record_sha256,
+                );
+                let path = ctx.options.directory.join(format!("{label}.qo"));
+                let identity = route_checkpoints::ConfiguredCheckpointIdentity {
+                    run: run_id.clone(),
+                    unit: prepared.fingerprint.clone(),
+                };
+                if ctx.options.resume {
+                    match route_checkpoints::try_reuse_configured_unit(&path, &identity) {
+                        Ok(content) => {
+                            let (stored, _) = route_checkpoints::read_configured_unit(&path)?;
+                            let unit_refutations = stored.fragment.refutations()?;
+                            let record = serde_json::json!({
+                                "group": label,
+                                "decision": "reused",
+                                "reason": "identity equal",
+                                "wall_time_ms": started.elapsed().as_millis() as u64,
+                                "content_sha256": content,
+                            });
+                            return Ok((path, record, unit_refutations));
+                        }
+                        Err(reason) => {
+                            let mut out = String::new();
+                            let products = evaluate_prepared_configured_unit(
+                                library,
+                                prepared,
+                                &active_contracts,
+                                ctx.source_profile_sha256,
+                                report_template.fragment(),
+                                &mut out,
+                            )?;
+                            let provenance = route_checkpoints::UnitProvenance {
+                                wall_time_ms: started.elapsed().as_millis() as u64,
+                                process_peak_rss_kib: checkpoint_run::status_kib("VmHWM:"),
+                                plain_preprocessing_elapsed_us: products
+                                    .counts
+                                    .plain_preprocessing_elapsed_us,
+                                syntax_validation_elapsed_us: products
+                                    .counts
+                                    .syntax_validation_elapsed_us,
+                                line_marked_preprocessing_elapsed_us: products
+                                    .counts
+                                    .line_marked_preprocessing_elapsed_us,
+                            };
+                            let stored = route_checkpoints::ConfiguredUnitSection {
+                                output: out,
+                                file: products.file,
+                                source_sha256: products.source_sha256,
+                                compile_task: checkpoint::BinaryValue::from_json(
+                                    &products.compile_task,
+                                )?,
+                                fragment: route_checkpoints::StoredFragment::from_report(
+                                    products.report,
+                                )?,
+                                counts: route_checkpoints::counts_to_record(&products.counts),
+                            };
+                            let unit_refutations = stored.fragment.refutations()?;
+                            let content = route_checkpoints::seal_configured_unit(
+                                &path,
+                                &identity,
+                                &stored,
+                                &provenance,
+                            )?;
+                            let record = serde_json::json!({
+                                "group": label,
+                                "decision": "recomputed",
+                                "reason": reason,
+                                "wall_time_ms": provenance.wall_time_ms,
+                                "content_sha256": content,
+                            });
+                            return Ok((path, record, unit_refutations));
+                        }
+                    }
+                }
+                let mut out = String::new();
+                let products = evaluate_prepared_configured_unit(
+                    library,
+                    prepared,
+                    &active_contracts,
+                    ctx.source_profile_sha256,
+                    report_template.fragment(),
+                    &mut out,
+                )?;
+                let provenance = route_checkpoints::UnitProvenance {
+                    wall_time_ms: started.elapsed().as_millis() as u64,
+                    process_peak_rss_kib: checkpoint_run::status_kib("VmHWM:"),
+                    plain_preprocessing_elapsed_us: products.counts.plain_preprocessing_elapsed_us,
+                    syntax_validation_elapsed_us: products.counts.syntax_validation_elapsed_us,
+                    line_marked_preprocessing_elapsed_us: products
+                        .counts
+                        .line_marked_preprocessing_elapsed_us,
+                };
+                let stored = route_checkpoints::ConfiguredUnitSection {
+                    output: out,
+                    file: products.file,
+                    source_sha256: products.source_sha256,
+                    compile_task: checkpoint::BinaryValue::from_json(&products.compile_task)?,
+                    fragment: route_checkpoints::StoredFragment::from_report(products.report)?,
+                    counts: route_checkpoints::counts_to_record(&products.counts),
+                };
+                let unit_refutations = stored.fragment.refutations()?;
+                let content = route_checkpoints::seal_configured_unit(
+                    &path,
+                    &identity,
+                    &stored,
+                    &provenance,
+                )?;
+                let record = serde_json::json!({
+                    "group": label,
+                    "decision": "recomputed",
+                    "reason": "resume not requested",
+                    "wall_time_ms": provenance.wall_time_ms,
+                    "content_sha256": content,
+                });
+                Ok((path, record, unit_refutations))
+            },
+            |outcome| {
+                let (path, record, unit_refutations) = outcome?;
+                eprintln!(
+                    "checkpoint {}: {} ({})",
+                    record["group"].as_str().unwrap_or_default(),
+                    record["decision"].as_str().unwrap_or_default(),
+                    record["reason"].as_str().unwrap_or_default(),
+                );
+                found.extend(unit_refutations);
+                paths.push(path);
+                records.push(record);
+                Ok::<(), String>(())
+            },
+        )?;
+        Ok((paths, records, found))
+    };
+
+    let empty = qcore_schemas::contract_refutation::RefutationTable::new();
+    let (paths1, records1, refutations1) = run_phase(&empty)?;
+    if refutations1.is_empty() || refutations1 == *base_refutations {
+        return Ok((paths1, records1, empty));
+    }
+    let (paths2, records2, refutations2) = run_phase(&refutations1)?;
+    refuted_contracts::settled(&refutations1, &refutations2)?;
+    Ok((paths2, records2, refutations1))
 }
 
 /// The body of the configured route's unit loop, unchanged, recording into
