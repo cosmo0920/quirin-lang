@@ -372,20 +372,21 @@ contract {
     ensures normal resource_return_owned(nullable);
 };
 
-// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
-// (`src/aws/flb_aws_util.c:1303-1389`, external, unique):
-// - `flb_aws_strftime_precision`: allocates `buf` via `flb_calloc`, formats
-//   `tms` with `time_format` via `strftime`, and on `out_size != 0` writes
-//   the owned non-NULL buffer to `*out_buf` (`:1385`) and returns `out_size`.
-//   On `0` (allocation failure, `gmtime_r` failure, or `strftime == 0`), frees
-//   `buf` and leaves `*out_buf` unwritten. Borrows `time_format` and `tms`.
+// Audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb
+// (`src/aws/flb_aws_util.c:1303-1391`, external, unique):
+// - `flb_aws_strftime_precision`: initializes `*out_buf = NULL` on entry
+//   (`:1317`), allocates `buf` via `flb_calloc`, formats `tms` with
+//   `time_format` via `strftime`, and on `out_size != 0` writes the owned
+//   non-NULL buffer to `*out_buf` (`:1387`) and returns `out_size`. On `0`
+//   (empty/oversized format, allocation failure, `gmtime_r` failure, or
+//   `strftime == 0`), frees `buf` and leaves `*out_buf == NULL` (written,
+//   no owned transfer). Borrows `time_format` and `tms`.
 extern fn flb_aws_strftime_precision(out_buf: ptr<mut, ptr<mut, u8>>,
                                      time_format: ptr<const, u8>,
                                      tms: ptr<mut, u8>) -> usize
 contract {
     requires resource_contract_v1;
-    ensures normal resource_on_return(ne, 0, resource_out(out_buf, nonnull));
-    ensures normal resource_on_return(eq, 0, resource_borrowed(out_buf));
+    ensures normal resource_out(out_buf, nullable);
     ensures normal resource_borrowed(time_format);
     ensures normal resource_borrowed(tms);
     ensures normal resource_return_none();

@@ -1513,7 +1513,7 @@
       "sha256": "770a836a8ee9a651b3edd35e6628b0c4c2872a83b664487b90396c8459df39bb"
     },
     "fluent_bit/aws/flb_aws_util.qv": {
-      "clause_count": 86,
+      "clause_count": 85,
       "declaration_count": 18,
       "declarations": [
         {
@@ -1769,17 +1769,28 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
+          "clauses": 5,
           "name": "flb_aws_strftime_precision",
-          "resource_mode": null,
-          "resource_table": "relational"
+          "resource_mode": {
+            "parameters": [
+              {
+                "out": {
+                  "nullable": true
+                }
+              },
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "2fd4f07ee508c4068718b42c6065227053d206175c66faf86c284c75ddc23d12"
+      "sha256": "940d8586208e22eca47699100bbf89d5636476175d4947cc7c4f4125db1426a7"
     },
     "fluent_bit/blob.qv": {
       "clause_count": 61,

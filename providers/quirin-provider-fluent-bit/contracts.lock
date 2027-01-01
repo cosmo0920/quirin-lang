@@ -13815,14 +13815,14 @@
     {
       "function": "flb_aws_strftime_precision",
       "module": "fluent_bit/aws/flb_aws_util.qv",
-      "contract_sha256": "283099c5dd12938513a7f98e212a3524bb412e1da61b5f819fc8d420d65d67de",
-      "pinned_at": "2026-12-28T11:24:14Z",
+      "contract_sha256": "bc82ba4642240ef8a8e88dd7f15e0cbea925e31e9d60376010f09552329f0d10",
+      "pinned_at": "2027-01-01T12:31:00Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "da48bebbd878116853252914d9766491449e770f"
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
             }
           ],
           "sites": [
@@ -13835,7 +13835,7 @@
               "path": "src/aws/flb_aws_util.c",
               "kind": "definition",
               "declaration_sha256": "45696d79e896a1524c14ea417035380ad07716a759e51c8a2e4144b947e7b04a",
-              "body_sha256": "3dc2a43c3927e90a2460d90eb37a9868c2feebb61e9e8457ffaaf5aacef30006"
+              "body_sha256": "46bec434fa26774959d71b173545a035dcd1072de54ad1bfa6db90d023c03e1a"
             }
           ]
         }
