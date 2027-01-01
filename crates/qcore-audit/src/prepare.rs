@@ -2075,7 +2075,7 @@ fn logged_with_order(command: &[String], path: &Path, separate_stderr: bool) -> 
 
 /// Strip Windows' `\\?\` verbatim path prefix returned by `fs::canonicalize` so
 /// external tools (`git clone`, `cmake`) accept the resolved path.
-fn strip_windows_verbatim(path: PathBuf) -> PathBuf {
+pub(crate) fn strip_windows_verbatim(path: PathBuf) -> PathBuf {
     #[cfg(windows)]
     {
         if let Some(s) = path.to_str() {

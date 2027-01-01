@@ -355,9 +355,10 @@ impl ConfiguredFixture {
             .iter()
             .map(|(rel, _)| {
                 let file = checkout.join(rel);
+                // Quoted: a Windows path has backslashes and may have spaces.
                 json!({
                     "directory": checkout,
-                    "command": format!("{} -std=gnu17 -c {}", driver.display(), file.display()),
+                    "command": format!("'{}' -std=gnu17 -c '{}'", driver.display(), file.display()),
                     "file": file,
                 })
             })

@@ -434,6 +434,10 @@ impl AssumedConfiguration {
     pub fn probe_databases(&self) -> crate::library_version::ProbeDatabases {
         let mut flags = Vec::with_capacity(self.include_dirs.len() * 2 + self.defines.len() * 2);
         for dir in &self.include_dirs {
+            // Clang joins `dir` and a header's `a/b.h` with `/`, which Windows
+            // does not open below a `\\?\` path: the probe would read the
+            // system header instead.
+            let dir = crate::prepare::strip_windows_verbatim(dir.clone());
             flags.push("-I".to_owned());
             flags.push(dir.display().to_string());
         }
