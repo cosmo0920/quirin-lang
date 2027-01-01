@@ -284,6 +284,9 @@ pub mod scalar_form_census;
 // Card SCALAR-STATEMENT-FORMS (rule 41): Clang-typed scalar statement forms;
 // the G hooks are in `legacy_scalar_statement_forms.rs`.
 mod scalar_statement_forms;
+// Card SCALAR-FORMS-NESTED-STEP (Batch 49): scalar index step nested inside a
+// store or contracted call actual, lowered as a sequenced ForgetScalar piece.
+mod scalar_nested_step;
 // Card SCALAR-FORMS-ADDRESS-DEREF-PLACE: read `*(&X)` (with optional
 // parentheses and qualifier-only pointer conversions) as the named object `X`.
 mod address_deref_place;

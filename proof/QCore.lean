@@ -801,6 +801,7 @@ import QCore.ScalarLocalAddressPointer
 import QCore.ScalarLoopBounds
 import QCore.ScalarMatchContinuation
 import QCore.ScalarMemberStore
+import QCore.ScalarNestedStep
 import QCore.ScalarNoOpAliasRead
 import QCore.ScalarObservationContracts
 import QCore.ScalarPayloads

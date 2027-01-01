@@ -493,7 +493,13 @@ impl Parser<'_> {
         }
         let index = self.elaboration_index()?;
         let saved = self.probe_state();
-        let outcome = self.elaborate_statement(&index, tokens, line);
+        let outcome = self
+            .elaborate_statement(&index, tokens, line)
+            .or_else(|err| {
+                self.restore_probe_state(&saved);
+                self.nested_step_statement(&index, tokens, line)
+                    .map_err(|_| err)
+            });
         self.record_elaboration(Site::Statement, line, tokens, old, outcome.as_ref().err());
         match outcome {
             Ok(statements) => Some(Statement::Block(statements)),
@@ -502,6 +508,104 @@ impl Parser<'_> {
                 None
             }
         }
+    }
+
+    /// Card **SCALAR-FORMS-NESTED-STEP** (Batch 49): when normal elaboration
+    /// refuses a statement containing a nested scalar index step (`index++`,
+    /// `++index`, `index--`, `--index`) inside a store or contracted call
+    /// actual, lower each validated plain automatic scalar local step as a
+    /// sequenced `ForgetScalar` piece before the enclosing statement lowered
+    /// by its own rule. Every pointer step, custody variable, formal,
+    /// volatile, address-taken, double-modified/unsequenced variable, or
+    /// unmodeled enclosing statement stays fail-closed.
+    fn nested_step_statement(
+        &mut self,
+        index: &StatementIndex,
+        tokens: &[Token],
+        line: usize,
+    ) -> Result<Vec<Statement>, crate::scalar_nested_step::Refusal> {
+        use crate::scalar_nested_step::{
+            self, DecisionInput, Refusal as NestedRefusal, StepContext,
+        };
+
+        if !tokens.windows(2).any(Token::is_step_pair) {
+            return Err(NestedRefusal::NoNestedStep);
+        }
+
+        let wanted = texts(tokens);
+        let node = Self::elaboration_node(index, tokens[0].line, &wanted, &|node| {
+            !matches!(
+                kind(node),
+                "ReturnStmt"
+                    | "CompoundStmt"
+                    | "IfStmt"
+                    | "WhileStmt"
+                    | "DoStmt"
+                    | "ForStmt"
+                    | "SwitchStmt"
+                    | "CaseStmt"
+                    | "DefaultStmt"
+                    | "LabelStmt"
+            )
+        })
+        .ok_or(NestedRefusal::UnmodeledEnclosing)?;
+
+        let (automatic, taken) = aliasing(&index.function);
+        let enum_scalar = |n: &Value| {
+            index.enums.is_enum(n)
+                || crate::typed_position_shapes::anonymous_enum_member(&index.enums, n)
+        };
+        let never_bound = |name: &str| self.joined_never_bound(name);
+        let ctx = StepContext {
+            function: &index.function,
+            automatic: &automatic,
+            taken: &taken,
+            protected_formals: &self.protected_formals,
+            descriptor_names: &self.descriptor_names,
+            enum_scalar: &enum_scalar,
+            never_bound: &never_bound,
+        };
+
+        let analysis = scalar_nested_step::analyze_node(node, &ctx);
+        let step_classes: Vec<_> = analysis.steps.iter().map(|s| s.class).collect();
+        // Check all step & statement preconditions before probing the enclosing
+        // statement's own rules.
+        scalar_nested_step::decide(&DecisionInput {
+            enclosing: analysis.enclosing,
+            steps: &step_classes,
+            step_in_conditional_or_unevaluated: analysis.step_in_conditional_or_unevaluated,
+            stepped_var_used_elsewhere: analysis.stepped_var_used_elsewhere,
+            enclosing_admitted: true,
+        })?;
+
+        let rewritten = scalar_nested_step::rewrite_tokens(tokens, &analysis.steps)?;
+        let saved = self.probe_state();
+        let lowered = self.expression_statement(&rewritten, line, None);
+        let enclosing_admitted = !refuses(&lowered);
+        if let Err(refusal) = scalar_nested_step::decide(&DecisionInput {
+            enclosing: analysis.enclosing,
+            steps: &step_classes,
+            step_in_conditional_or_unevaluated: analysis.step_in_conditional_or_unevaluated,
+            stepped_var_used_elsewhere: analysis.stepped_var_used_elsewhere,
+            enclosing_admitted,
+        }) {
+            self.restore_probe_state(&saved);
+            return Err(refusal);
+        }
+
+        let mut statements = Vec::with_capacity(analysis.steps.len() + 1);
+        for step in &analysis.steps {
+            let name = step
+                .name
+                .clone()
+                .ok_or(NestedRefusal::TokenRewriteMismatch)?;
+            statements.push(Statement::Instruction(
+                LegacyInstruction::ForgetScalar { destination: name },
+                line,
+            ));
+        }
+        statements.push(lowered);
+        Ok(statements)
     }
 
     fn elaborate_statement(
