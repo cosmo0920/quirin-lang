@@ -1649,9 +1649,17 @@ fn run_function_linker_route(
     // its declaration, every unit again under the refutation table, whose
     // digest joins every task digest.
     let run_phase = |contracts: &qcore_schemas::contract::ResourceContracts,
-                     phase_digest: &str|
+                     phase_digest: &str,
+                     phase1_reuse: Option<(
+        &[UnitFragmentManifest],
+        &std::collections::BTreeSet<String>,
+    )>|
      -> Result<
-        (qcore_c_gateway::function_linker::LinkAuditReport, usize),
+        (
+            qcore_c_gateway::function_linker::LinkAuditReport,
+            usize,
+            Vec<UnitFragmentManifest>,
+        ),
         String,
     > {
         // Store compact pre-pass member facts + precomputed `RunEvidence` as a
@@ -1753,7 +1761,12 @@ fn run_function_linker_route(
         // `#1`, `#2`, ... in task order (one label was a duplicate in the plan).
         let labels =
             crate::linker_parity::distinct_labels(tasks.iter().map(|task| task_label(root, task)));
-        let work_items: Vec<(&ConfiguredTask<'_>, String)> = tasks.iter().zip(labels).collect();
+        let work_items: Vec<(usize, &ConfiguredTask<'_>, String)> = tasks
+            .iter()
+            .zip(labels)
+            .enumerate()
+            .map(|(idx, (task, label))| (idx, task, label))
+            .collect();
         let req_seq = std::sync::atomic::AtomicU64::new(0);
         let live_done = std::sync::atomic::AtomicUsize::new(0);
         let mut manifests = Vec::with_capacity(total_tasks);
@@ -1765,8 +1778,22 @@ fn run_function_linker_route(
             work_items,
             worker_jobs,
             Some(dispatch),
-            |(task, label)| -> Result<ExtractedUnit, String> {
+            |(idx, task, label)| -> Result<ExtractedUnit, String> {
                 let unit_started = Instant::now();
+                if let Some((prev_manifests, affected_symbols)) = phase1_reuse
+                    && let Some(prev) = prev_manifests.get(idx)
+                    && prev.unit_identity.unit_label == label
+                    && unit_unaffected_by_refutations(prev, affected_symbols)
+                {
+                    return Ok(ExtractedUnit {
+                        label,
+                        manifest: prev.clone(),
+                        reused: true,
+                        fragment_bytes: 0,
+                        elapsed_ms: unit_started.elapsed().as_millis(),
+                        note: None,
+                    });
+                }
                 match task.input {
                     TaskInput::Configured(entry) => {
                         // Rule 110: what the standard route refuses before it
@@ -2245,9 +2272,9 @@ fn run_function_linker_route(
                 report.cross_unit_link_refusals.len(),
             );
         }
-        Ok((report, reused_units))
+        Ok((report, reused_units, manifests))
     };
-    let (mut report, mut reused_units) = run_phase(audit.contracts(), "")?;
+    let (mut report, mut reused_units, phase1_manifests) = run_phase(audit.contracts(), "", None)?;
     if !report.refutation_table.is_empty() {
         let table = std::mem::take(&mut report.refutation_table);
         drop(report);
@@ -2256,11 +2283,38 @@ fn run_function_linker_route(
         let digest = qcore_schemas::sha256_hex(
             &serde_json::to_vec(&table).map_err(|error| error.to_string())?,
         );
+        // Fail-closed Phase 2 selective reuse: any unit whose complete Clang
+        // function symbol tables never reference a refuted symbol (nor a
+        // member-invoking declaration when a refuted symbol can flow through
+        // `RunMemberFacts::named_functions`) has identical Phase 2 analysis
+        // and reuses its Phase 1 manifest directly.
+        let mut affected_symbols: std::collections::BTreeSet<String> =
+            table.keys().cloned().collect();
+        let callback_refuted = run_member_facts.as_deref().is_some_and(|facts| {
+            let named = facts.named_functions();
+            table.keys().any(|sym| named.contains(sym))
+        });
+        if callback_refuted {
+            affected_symbols.extend(
+                crate::callback_member_fold::member_declarations(audit.contracts()).into_keys(),
+            );
+        }
+        let reusable_count = phase1_manifests
+            .iter()
+            .filter(|m| unit_unaffected_by_refutations(m, &affected_symbols))
+            .count();
         println!(
-            "function-linker: {} refuted declaration(s); every unit again under the refutation table (rule 110)",
-            table.len()
+            "function-linker: {} refuted declaration(s); re-extracting {}/{} affected unit(s) under the refutation table ({} unaffected reused; rule 110)",
+            table.len(),
+            phase1_manifests.len().saturating_sub(reusable_count),
+            phase1_manifests.len(),
+            reusable_count,
         );
-        (report, reused_units) = run_phase(&refuted, &digest)?;
+        (report, reused_units, _) = run_phase(
+            &refuted,
+            &digest,
+            Some((&phase1_manifests, &affected_symbols)),
+        )?;
     }
 
     let default_report_path = fragments_dir.join("audit-result.json");
@@ -2354,9 +2408,196 @@ fn collect_parallel_entries(
     (required_entries, supplemental_entries, skipped_missing)
 }
 
+/// Fail-closed check for Phase 2 refutation-table reuse: returns `true` only
+/// when `manifest`'s Clang function symbol tables are complete across the unit
+/// and no symbol in `affected_symbols` is defined, called, exported, expected,
+/// or referenced anywhere in the unit. Any incomplete symbol table or
+/// preprocessing error returns `false` (forces Phase 2 re-extraction).
+fn unit_unaffected_by_refutations(
+    manifest: &qcore_c_gateway::function_fragment::UnitFragmentManifest,
+    affected_symbols: &std::collections::BTreeSet<String>,
+) -> bool {
+    use qcore_c_gateway::fragment_symbols::{SymbolKind, SymbolTable};
+
+    if manifest.preprocessing_error.is_some() {
+        return false;
+    }
+    if !manifest.unit_symbols.complete_for(SymbolKind::Function)
+        || !manifest
+            .unit_symbols
+            .file_scope
+            .complete_for(SymbolKind::Function)
+    {
+        return false;
+    }
+    let table_touches = |table: &SymbolTable| -> bool {
+        !table.complete_for(SymbolKind::Function)
+            || table
+                .defined
+                .iter()
+                .filter_map(|d| d.symbol.linker_name())
+                .any(|name| affected_symbols.contains(name))
+            || table
+                .undefined
+                .iter()
+                .filter_map(|u| u.symbol.linker_name())
+                .any(|name| affected_symbols.contains(name))
+    };
+    if table_touches(&manifest.unit_symbols.file_scope) {
+        return false;
+    }
+    if manifest
+        .unit_symbols
+        .defined
+        .iter()
+        .filter_map(|d| d.symbol.linker_name())
+        .any(|name| affected_symbols.contains(name))
+    {
+        return false;
+    }
+    for (name, table) in &manifest.unit_symbols.unextracted {
+        if affected_symbols.contains(name) || table_touches(table) {
+            return false;
+        }
+    }
+    for entry in &manifest.functions {
+        if affected_symbols.contains(&entry.function)
+            || entry
+                .direct_callees
+                .iter()
+                .any(|callee| affected_symbols.contains(callee))
+            || table_touches(&entry.symbols)
+        {
+            return false;
+        }
+    }
+    if manifest
+        .link_exports
+        .keys()
+        .any(|sym| affected_symbols.contains(sym))
+    {
+        return false;
+    }
+    for (caller, expectations) in &manifest.caller_expectations {
+        if affected_symbols.contains(caller)
+            || expectations
+                .iter()
+                .any(|exp| affected_symbols.contains(&exp.callee))
+        {
+            return false;
+        }
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unit_unaffected_by_refutations_reuses_disjoint_and_fails_closed_on_touch_or_open() {
+        use qcore_c_gateway::audit_ir_store::ObjectId;
+        use qcore_c_gateway::fragment_symbols::{
+            Binding, DefinitionForm, Symbol, SymbolTable, UndefinedSymbol, UnitSymbols,
+        };
+        use qcore_c_gateway::function_fragment::{
+            FunctionLinkage, FunctionManifestEntry, UnitFragmentManifest, UnitIdentity,
+        };
+
+        let read_table = || SymbolTable {
+            defined: Vec::new(),
+            undefined: Vec::new(),
+            obligations: Vec::new(),
+            open: Vec::new(),
+        };
+        let base_manifest = || UnitFragmentManifest {
+            unit_identity: UnitIdentity {
+                unit_label: "src/demo.c".into(),
+                source_path: "src/demo.c".into(),
+                raw_source_sha256: "a".repeat(64),
+                preprocessed_sha256: Some("b".repeat(64)),
+                compile_task_sha256: "c".repeat(64),
+                dialect: "C11".into(),
+            },
+            preprocessing_error: None,
+            unit_contracts_digest: "d".repeat(64),
+            functions: vec![FunctionManifestEntry {
+                source_observations: Vec::new(),
+                function: "caller".into(),
+                linkage: FunctionLinkage::External,
+                definition_line: 1,
+                direct_callees: vec!["safe_helper".into()],
+                fragment_id: ObjectId::try_from("e".repeat(64)).unwrap(),
+                has_cfg: true,
+                symbols: read_table(),
+            }],
+            unit_gate: None,
+            member_facts: None,
+            sync_facts: None,
+            link_exports: BTreeMap::new(),
+            caller_expectations: BTreeMap::new(),
+            link_unit: Default::default(),
+            unit_symbols: UnitSymbols {
+                defined: Vec::new(),
+                unreached: 0,
+                file_scope: read_table(),
+                unextracted: Vec::new(),
+                open: Vec::new(),
+            },
+        };
+
+        let affected = std::collections::BTreeSet::from(["refuted_fn".to_owned()]);
+
+        // Disjoint unit with complete symbol tables is safely reusable.
+        let clean = base_manifest();
+        assert!(unit_unaffected_by_refutations(&clean, &affected));
+
+        // Direct callee hit forces re-extraction.
+        let mut calls_refuted = base_manifest();
+        calls_refuted.functions[0]
+            .direct_callees
+            .push("refuted_fn".into());
+        assert!(!unit_unaffected_by_refutations(&calls_refuted, &affected));
+
+        // Reference inside an unextracted header function forces re-extraction.
+        let mut unextracted_hit = base_manifest();
+        let mut unextracted_table = read_table();
+        unextracted_table.undefined.push(UndefinedSymbol {
+            symbol: Symbol::Function("refuted_fn".into()),
+            binding: Binding::External,
+            defined_in_unit: false,
+            link_name: None,
+            uses: Vec::new(),
+        });
+        unextracted_hit
+            .unit_symbols
+            .unextracted
+            .push(("hdr_inline".into(), unextracted_table));
+        assert!(!unit_unaffected_by_refutations(&unextracted_hit, &affected));
+
+        // Default or unread/incomplete symbol table fails closed (forces re-extraction).
+        let mut default_unread = base_manifest();
+        default_unread.unit_symbols = UnitSymbols::default();
+        assert!(!unit_unaffected_by_refutations(&default_unread, &affected));
+
+        let mut unread = base_manifest();
+        unread.unit_symbols = UnitSymbols::unread("Clang AST unavailable");
+        assert!(!unit_unaffected_by_refutations(&unread, &affected));
+
+        // Defined symbol hit forces re-extraction.
+        let mut defines_refuted = base_manifest();
+        defines_refuted.unit_symbols.defined.push(
+            qcore_c_gateway::fragment_symbols::DefinedSymbol {
+                symbol: Symbol::Function("refuted_fn".into()),
+                binding: Binding::External,
+                form: DefinitionForm::FunctionBody,
+                line: 10,
+                link_name: None,
+                uses: Vec::new(),
+            },
+        );
+        assert!(!unit_unaffected_by_refutations(&defines_refuted, &affected));
+    }
 
     #[test]
     fn collect_parallel_entries_skips_missing_unselected_but_keeps_selected() {
