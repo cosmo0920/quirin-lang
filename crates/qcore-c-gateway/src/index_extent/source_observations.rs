@@ -9054,18 +9054,41 @@ struct WritePathState {
     /// The variables only a named write changes
     /// ([`status_witness::admitted`](crate::status_witness::admitted)).
     admitted: BTreeSet<String>,
+    /// Automatic, non-`volatile` local variables whose address is taken in the
+    /// body. Tracked only across intervals containing no aliasing calls or
+    /// non-parameter/non-`errno` pointer stores.
+    addr_taken_locals: BTreeSet<String>,
     written: BTreeSet<usize>,
     var_guarded: BTreeMap<(String, ReturnRelation), BTreeSet<usize>>,
+    /// Branch-refined integer/pointer relations known to hold on tracked locals.
+    var_rels: BTreeMap<String, Vec<ReturnRelation>>,
     written_consts: BTreeMap<usize, BTreeSet<i64>>,
     var_guarded_consts: BTreeMap<(String, ReturnRelation, usize), BTreeSet<i64>>,
     returned: bool,
 }
 
 impl WritePathState {
-    /// `id` was written: no call result it held stands.
+    fn is_tracked(&self, id: &str) -> bool {
+        self.admitted.contains(id) || self.addr_taken_locals.contains(id)
+    }
+
+    /// `id` was written: no call result or branch relation it held stands.
     fn forget(&mut self, id: &str) {
         self.var_guarded.retain(|(v, _), _| v != id);
         self.var_guarded_consts.retain(|(v, _, _), _| v != id);
+        self.var_rels.remove(id);
+    }
+
+    /// A call or pointer store that may alias an address-taken local.
+    fn forget_addr_taken(&mut self) {
+        if self.addr_taken_locals.is_empty() {
+            return;
+        }
+        let taken = &self.addr_taken_locals;
+        self.var_guarded.retain(|(v, _), _| !taken.contains(v));
+        self.var_guarded_consts
+            .retain(|(v, _, _), _| !taken.contains(v));
+        self.var_rels.retain(|v, _| !taken.contains(v));
     }
 
     /// A store or call that may reach any `*param`.
@@ -9081,9 +9104,11 @@ impl WritePathState {
         for id in &assigned {
             self.forget(id);
         }
+        self.forget_addr_taken();
         self.end_consts();
         if ends_values(node) {
             self.var_guarded.clear();
+            self.var_rels.clear();
         }
     }
 
@@ -9100,6 +9125,13 @@ impl WritePathState {
                     };
                     vars.retain(|idx| other_vars.contains(idx));
                     !vars.is_empty()
+                });
+                self.var_rels.retain(|v, rels| {
+                    let Some(other_rels) = other.var_rels.get(v) else {
+                        return false;
+                    };
+                    rels.retain(|r| other_rels.contains(r));
+                    !rels.is_empty()
                 });
                 let mut merged_consts = BTreeMap::new();
                 for (idx, vals) in &self.written_consts {
@@ -9130,6 +9162,7 @@ struct IntraTuReturn {
     written: BTreeSet<usize>,
     ret_val: Option<i64>,
     guarded: Vec<(ReturnRelation, BTreeSet<usize>)>,
+    ret_rels: Vec<ReturnRelation>,
     written_consts: BTreeMap<usize, BTreeSet<i64>>,
     guarded_consts: Vec<(ReturnRelation, usize, BTreeSet<i64>)>,
 }
@@ -9166,16 +9199,125 @@ fn ends_values(node: &Value) -> bool {
     ends || kids(node).any(ends_values)
 }
 
-fn contains_unmodeled_return_write_cf(node: &Value) -> bool {
-    if matches!(
-        kind(node),
-        "GotoStmt" | "IndirectGotoStmt" | "LabelStmt" | "SwitchStmt" | "GCCAsmStmt" | "MSAsmStmt"
+/// Whether `body`'s control flow is modeled by `check_defined_written_on_return_fact`:
+/// no `switch`, `asm`, indirect `goto`, or `&&label`, and any `goto`/`label`
+/// forms a forward-only DAG targeting top-level `LabelStmt`s of `body`.
+fn is_modeled_return_write_cf(body: &Value) -> bool {
+    fn walk_cf(
+        node: &Value,
+        top_level_stmt: bool,
+        order: &mut usize,
+        labels: &mut BTreeMap<String, (usize, bool)>,
+        gotos: &mut Vec<(String, usize)>,
+        bail: &mut bool,
     ) {
-        return true;
+        if *bail {
+            return;
+        }
+        let my_order = *order;
+        *order += 1;
+        match kind(node) {
+            "IndirectGotoStmt" | "AddrLabelExpr" | "SwitchStmt" | "GCCAsmStmt" | "MSAsmStmt" => {
+                *bail = true;
+                return;
+            }
+            "LabelStmt" => {
+                let Some(id) = node["declId"].as_str().filter(|s| !s.is_empty()) else {
+                    *bail = true;
+                    return;
+                };
+                if !top_level_stmt || labels.insert(id.to_owned(), (my_order, true)).is_some() {
+                    *bail = true;
+                    return;
+                }
+                for child in crate::typed_c_ast::children(node) {
+                    walk_cf(child, true, order, labels, gotos, bail);
+                }
+                return;
+            }
+            "GotoStmt" => {
+                let Some(target) = node["targetLabelDeclId"].as_str().filter(|s| !s.is_empty())
+                else {
+                    *bail = true;
+                    return;
+                };
+                gotos.push((target.to_owned(), my_order));
+                return;
+            }
+            _ => {}
+        }
+        for child in crate::typed_c_ast::children(node) {
+            walk_cf(child, false, order, labels, gotos, bail);
+        }
     }
-    crate::typed_c_ast::children(node)
+
+    let mut order = 0usize;
+    let mut labels = BTreeMap::new();
+    let mut gotos = Vec::new();
+    let mut bail = false;
+    for stmt in crate::typed_c_ast::children(body) {
+        walk_cf(stmt, true, &mut order, &mut labels, &mut gotos, &mut bail);
+        if bail {
+            return false;
+        }
+    }
+    for (target, goto_order) in &gotos {
+        let Some(&(label_order, is_top_level)) = labels.get(target) else {
+            return false;
+        };
+        if !is_top_level || *goto_order >= label_order {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_errno_accessor_call(node: &Value) -> bool {
+    kind(node) == "CallExpr"
+        && crate::typed_c_ast::children(node).len() == 1
+        && matches!(
+            callee_name(node).as_deref(),
+            Some("__errno_location" | "__error" | "_errno" | "___errno")
+        )
+}
+
+fn is_errno_deref(node: &Value) -> bool {
+    let node = strip(node);
+    kind(node) == "UnaryOperator"
+        && node["opcode"] == "*"
+        && kids(node)
+            .next()
+            .is_some_and(|inner| is_errno_accessor_call(strip(inner)))
+}
+
+fn may_alias_addr_taken_local(node: &Value, ptr_params: &BTreeMap<String, usize>) -> bool {
+    let children = crate::typed_c_ast::children(node);
+    match (kind(node), children) {
+        ("GCCAsmStmt" | "MSAsmStmt", _) => return true,
+        ("CallExpr", _) if !is_errno_accessor_call(node) => return true,
+        ("BinaryOperator", [left, _]) if node["opcode"] == "=" => {
+            let lhs = strip(left);
+            let is_param_store = kind(lhs) == "UnaryOperator"
+                && lhs["opcode"] == "*"
+                && kids(lhs)
+                    .next()
+                    .and_then(|inner| whole_param(inner, ptr_params))
+                    .is_some();
+            let is_direct_local = decl_ref(operand(left)).is_some();
+            if !is_param_store && !is_direct_local && !is_errno_deref(lhs) {
+                return true;
+            }
+        }
+        ("CompoundAssignOperator" | "UnaryOperator", [left, ..])
+            if writes_operand(node) && decl_ref(left).is_none() =>
+        {
+            return true;
+        }
+        _ => {}
+    }
+    children
         .iter()
-        .any(contains_unmodeled_return_write_cf)
+        .any(|child| may_alias_addr_taken_local(child, ptr_params))
 }
 
 fn effective_written_on_return<'a>(
@@ -9210,7 +9352,7 @@ fn check_defined_written_on_return_fact(
     fact: qcore_schemas::relational_post::WrittenOnReturn,
     base_ctx: IntraTuWalkCtx<'_>,
 ) -> bool {
-    if contains_unmodeled_return_write_cf(body) {
+    if !is_modeled_return_write_cf(body) {
         return crate::return_correlated_write::body_confirms(true, false, &[], fact.relation);
     }
     let Some(param) = params.get(fact.parameter) else {
@@ -9227,21 +9369,32 @@ fn check_defined_written_on_return_fact(
         ptr_params: &single_ptr_param,
         ..base_ctx
     };
+    let decls = guard_decls(params.iter().copied(), body);
     let mut returns = Vec::new();
+    let mut pending_labels = BTreeMap::new();
     let mut end = WritePathState {
-        admitted: guard_decls(params.iter().copied(), body)
-            .into_iter()
-            .filter(|(_, decl)| crate::status_witness::admitted(*decl))
-            .map(|(id, _)| id)
+        admitted: decls
+            .iter()
+            .filter(|(_, decl)| crate::status_witness::admitted(**decl))
+            .map(|(id, _)| id.clone())
+            .collect(),
+        addr_taken_locals: decls
+            .iter()
+            .filter(|(_, decl)| decl.automatic && !decl.volatile && decl.address_taken)
+            .map(|(id, _)| id.clone())
             .collect(),
         ..WritePathState::default()
     };
-    walk_intra_tu_writes(body, &ctx, &mut end, &mut returns);
+    walk_intra_tu_writes(body, &ctx, &mut end, &mut returns, &mut pending_labels);
+    if !pending_labels.is_empty() {
+        return crate::return_correlated_write::body_confirms(true, false, &[], fact.relation);
+    }
     if !end.returned {
         returns.push(IntraTuReturn {
             written: end.written.clone(),
             ret_val: None,
             guarded: Vec::new(),
+            ret_rels: Vec::new(),
             written_consts: end.written_consts.clone(),
             guarded_consts: Vec::new(),
         });
@@ -9252,7 +9405,10 @@ fn check_defined_written_on_return_fact(
             let written = r.written.contains(&fact.parameter)
                 || r.guarded.iter().any(|(guard_rel, ps)| {
                     ps.contains(&fact.parameter) && fact.relation.implies(*guard_rel)
-                });
+                })
+                || r.ret_rels
+                    .iter()
+                    .any(|ret_rel| ret_rel.implies(fact.relation.negated()));
             crate::return_correlated_write::ReturnExit {
                 written,
                 ret_val: r.ret_val,
@@ -9372,6 +9528,7 @@ fn infer_intra_tu_write_summaries(
                 continue;
             }
             let mut returns: Vec<IntraTuReturn> = Vec::new();
+            let mut pending_labels = BTreeMap::new();
             let mut end = WritePathState {
                 admitted: guard_decls(params.iter().copied(), body)
                     .into_iter()
@@ -9387,12 +9544,13 @@ fn infer_intra_tu_write_summaries(
                 defined,
                 contracts,
             };
-            walk_intra_tu_writes(body, &walk_ctx, &mut end, &mut returns);
+            walk_intra_tu_writes(body, &walk_ctx, &mut end, &mut returns, &mut pending_labels);
             if !end.returned {
                 returns.push(IntraTuReturn {
                     written: end.written.clone(),
                     ret_val: None,
                     guarded: Vec::new(),
+                    ret_rels: Vec::new(),
                     written_consts: end.written_consts.clone(),
                     guarded_consts: Vec::new(),
                 });
@@ -9463,6 +9621,12 @@ fn infer_intra_tu_write_summaries(
                                             params.contains(&idx) && relation.implies(*guard_rel)
                                         }) {
                                             matched_guarded = true;
+                                        } else if r
+                                            .ret_rels
+                                            .iter()
+                                            .any(|ret_rel| ret_rel.implies(relation.negated()))
+                                        {
+                                            saw_excluded_constant = true;
                                         } else {
                                             all_satisfying_write = false;
                                             break;
@@ -9866,13 +10030,39 @@ fn body_writes_param_on_every_return(body: &Value, ctx: &WrittenBodyContext<'_>)
     if contains_goto_or_label(body) {
         // Fail-closed on unmodeled goto/label control flow: confirm only if
         // the parameter is unconditionally written in the straight-line prefix
-        // before any control-flow statement, goto, label, or return.
+        // before any control-flow statement, goto, label, or return, or in the
+        // straight-line suffix of a body with no early returns.
         for stmt in crate::typed_c_ast::children(body) {
             if is_control_flow_stmt(stmt) {
                 break;
             }
             if stmt_directly_writes_target(stmt, ctx) {
                 return true;
+            }
+        }
+        if has_only_trailing_or_no_return(body) {
+            let stmts = crate::typed_c_ast::children(body);
+            let slice = if stmts.last().is_some_and(|s| kind(s) == "ReturnStmt") {
+                &stmts[..stmts.len() - 1]
+            } else {
+                stmts
+            };
+            for stmt in slice.iter().rev() {
+                if kind(stmt) == "LabelStmt" {
+                    if let Some(inner) = crate::typed_c_ast::children(stmt).last()
+                        && !is_control_flow_stmt(inner)
+                        && stmt_directly_writes_target(inner, ctx)
+                    {
+                        return true;
+                    }
+                    break;
+                }
+                if is_control_flow_stmt(stmt) {
+                    break;
+                }
+                if stmt_directly_writes_target(stmt, ctx) {
+                    return true;
+                }
             }
         }
         return false;
@@ -10235,8 +10425,34 @@ fn whole_param(node: &Value, ptr_params: &BTreeMap<String, usize>) -> Option<usi
     ptr_params.get(id).copied()
 }
 
+fn is_int_or_ptr_type(node: &Value) -> bool {
+    let q = qual(node);
+    if IntType::of_spelling(&q).is_some() || q.contains('*') {
+        return true;
+    }
+    node["type"]["desugaredQualType"]
+        .as_str()
+        .is_some_and(|t| IntType::of_spelling(t).is_some() || t.contains('*'))
+}
+
 fn var_relation_cond(cond: &Value) -> Option<(String, ReturnRelation)> {
     let value = status_operand(cond);
+    if kind(value) == "UnaryOperator"
+        && value["opcode"] == "!"
+        && let Some(inner) = kids(value).next()
+    {
+        let inner = status_operand(inner);
+        if is_int_or_ptr_type(inner)
+            && let Some((id, _, _)) = decl_ref(inner)
+        {
+            return Some((id.to_owned(), ReturnRelation::new(RelationOp::Eq, 0)));
+        }
+    }
+    if is_int_or_ptr_type(value)
+        && let Some((id, _, _)) = decl_ref(value)
+    {
+        return Some((id.to_owned(), ReturnRelation::new(RelationOp::Ne, 0)));
+    }
     if kind(value) == "BinaryOperator"
         && let [left, right] = crate::typed_c_ast::children(value)
         && let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c)
@@ -10470,24 +10686,50 @@ fn walk_intra_tu_writes(
     ctx: &IntraTuWalkCtx<'_>,
     state: &mut WritePathState,
     returns: &mut Vec<IntraTuReturn>,
+    pending_labels: &mut BTreeMap<String, WritePathState>,
 ) {
+    let node_kind = kind(node);
+    let children = crate::typed_c_ast::children(node);
+    if node_kind == "LabelStmt" {
+        if let Some(id) = node["declId"].as_str()
+            && let Some(incoming) = pending_labels.remove(id)
+        {
+            state.join(incoming);
+        }
+        if !state.returned {
+            for child in children {
+                walk_intra_tu_writes(child, ctx, state, returns, pending_labels);
+            }
+        }
+        return;
+    }
     if state.returned {
         return;
     }
     let ptr_params = ctx.ptr_params;
     let prev_summaries = ctx.prev_summaries;
-    let node_kind = kind(node);
-    let children = crate::typed_c_ast::children(node);
     match (node_kind, children) {
+        ("GotoStmt", _) => {
+            if let Some(target) = node["targetLabelDeclId"].as_str()
+                && !target.is_empty()
+            {
+                let outgoing = state.clone();
+                pending_labels
+                    .entry(target.to_owned())
+                    .and_modify(|existing| existing.join(outgoing.clone()))
+                    .or_insert(outgoing);
+            }
+            state.returned = true;
+        }
         ("VarDecl", [init]) => {
-            walk_intra_tu_writes(init, ctx, state, returns);
+            walk_intra_tu_writes(init, ctx, state, returns, pending_labels);
             if let Some(id) = node["id"].as_str() {
                 state.forget(id);
                 record_intra_tu_call_var_guard(id, init, ctx, state);
             }
         }
         ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
-            walk_intra_tu_writes(right, ctx, state, returns);
+            walk_intra_tu_writes(right, ctx, state, returns, pending_labels);
             let lhs = strip(left);
             if kind(lhs) == "UnaryOperator"
                 && lhs["opcode"] == "*"
@@ -10495,57 +10737,103 @@ fn walk_intra_tu_writes(
                 && let Some(idx) = whole_param(inner, ptr_params)
             {
                 state.written.insert(idx);
-                // Two parameters may point at one object.
+                // Two parameters may point at one object, but an unreassigned
+                // parameter cannot alias a local variable of this activation.
                 state.end_consts();
                 if let Some(c) = stored_literal(right) {
                     state.written_consts.insert(idx, BTreeSet::from([c]));
                 }
+            } else if is_errno_deref(lhs) {
+                // Storing into thread-local `errno` (`*__errno_location() = ...`)
+                // cannot alias any local variable or parameter pointee.
             } else if let Some((id, _, _)) = decl_ref(operand(left)) {
+                let can_copy = state.is_tracked(id)
+                    && decl_ref(status_operand(right)).is_some_and(|(src_id, _, _)| {
+                        src_id != id
+                            && state.is_tracked(src_id)
+                            && qual(operand(left)) == qual(status_operand(right))
+                    });
+                let (copied_guarded, copied_rels) =
+                    if can_copy && let Some((src_id, _, _)) = decl_ref(status_operand(right)) {
+                        let g: Vec<(ReturnRelation, BTreeSet<usize>)> = state
+                            .var_guarded
+                            .iter()
+                            .filter(|((v, _), _)| v == src_id)
+                            .map(|((_, rel), ps)| (*rel, ps.clone()))
+                            .collect();
+                        let r = state.var_rels.get(src_id).cloned().unwrap_or_default();
+                        (g, r)
+                    } else {
+                        (Vec::new(), Vec::new())
+                    };
                 state.forget(id);
                 if !state.admitted.contains(id) {
                     state.end_consts();
                 }
+                for (rel, ps) in copied_guarded {
+                    state
+                        .var_guarded
+                        .entry((id.to_owned(), rel))
+                        .or_default()
+                        .extend(ps);
+                }
+                if !copied_rels.is_empty() {
+                    state.var_rels.insert(id.to_owned(), copied_rels);
+                }
                 record_intra_tu_call_var_guard(id, right, ctx, state);
             } else {
-                // Non-local memory write could alias `*param`.
+                // Non-local memory write could alias `*param` or an address-taken local.
                 state.written_consts.clear();
                 state.var_guarded_consts.clear();
+                state.forget_addr_taken();
             }
         }
         ("CompoundAssignOperator" | "UnaryOperator", [left, ..]) if writes_operand(node) => {
             for child in children {
-                walk_intra_tu_writes(child, ctx, state, returns);
+                walk_intra_tu_writes(child, ctx, state, returns, pending_labels);
             }
             match decl_ref(left) {
-                Some((id, _, _)) if state.admitted.contains(id) => state.forget(id),
-                _ => state.end_consts(),
+                Some((id, _, _)) if state.is_tracked(id) => {
+                    state.forget(id);
+                    if !state.admitted.contains(id) {
+                        state.end_consts();
+                    }
+                }
+                _ => {
+                    state.end_consts();
+                    state.forget_addr_taken();
+                }
             }
         }
         ("BinaryOperator", [first, rest @ ..])
             if matches!(node["opcode"].as_str(), Some("&&" | "||")) =>
         {
-            walk_intra_tu_writes(first, ctx, state, returns);
+            walk_intra_tu_writes(first, ctx, state, returns, pending_labels);
             for operand in rest {
                 let skipped = state.clone();
-                walk_intra_tu_writes(operand, ctx, state, returns);
+                walk_intra_tu_writes(operand, ctx, state, returns, pending_labels);
                 state.join(skipped);
             }
         }
         ("ConditionalOperator", [test, yes, no]) => {
-            walk_intra_tu_writes(test, ctx, state, returns);
+            walk_intra_tu_writes(test, ctx, state, returns, pending_labels);
             let mut other = state.clone();
-            walk_intra_tu_writes(yes, ctx, state, returns);
-            walk_intra_tu_writes(no, ctx, &mut other, returns);
+            walk_intra_tu_writes(yes, ctx, state, returns, pending_labels);
+            walk_intra_tu_writes(no, ctx, &mut other, returns, pending_labels);
             state.join(other);
         }
         ("CallExpr", [_, arguments @ ..]) => {
             for arg in arguments {
-                walk_intra_tu_writes(arg, ctx, state, returns);
+                walk_intra_tu_writes(arg, ctx, state, returns, pending_labels);
             }
-            // Any call may overwrite `*param` through an alias.
-            state.end_consts();
+            if !is_errno_accessor_call(node) {
+                // Any non-errno call may overwrite `*param` or an address-taken local.
+                state.end_consts();
+                state.forget_addr_taken();
+            }
             if ends_values(node) {
                 state.var_guarded.clear();
+                state.var_rels.clear();
             }
             if let Some(callee) = callee_name(node)
                 && let Some(summary) = prev_summaries.get(&callee)
@@ -10569,14 +10857,16 @@ fn walk_intra_tu_writes(
                 written: state.written.clone(),
                 ret_val: None,
                 guarded: Vec::new(),
+                ret_rels: Vec::new(),
                 written_consts: state.written_consts.clone(),
                 guarded_consts: Vec::new(),
             });
             state.returned = true;
         }
         ("ReturnStmt", [expr]) => {
-            walk_intra_tu_writes(expr, ctx, state, returns);
+            walk_intra_tu_writes(expr, ctx, state, returns, pending_labels);
             let guarded = decl_ref(status_operand(expr))
+                .filter(|(ret_id, _, _)| state.is_tracked(ret_id))
                 .map(|(ret_id, _, _)| {
                     state
                         .var_guarded
@@ -10586,7 +10876,12 @@ fn walk_intra_tu_writes(
                         .collect()
                 })
                 .unwrap_or_default();
+            let ret_rels = decl_ref(status_operand(expr))
+                .filter(|(ret_id, _, _)| state.is_tracked(ret_id))
+                .and_then(|(ret_id, _, _)| state.var_rels.get(ret_id).cloned())
+                .unwrap_or_default();
             let guarded_consts = decl_ref(status_operand(expr))
+                .filter(|(ret_id, _, _)| state.admitted.contains(*ret_id))
                 .map(|(ret_id, _, _)| {
                     state
                         .var_guarded_consts
@@ -10601,16 +10896,17 @@ fn walk_intra_tu_writes(
                 written: state.written.clone(),
                 ret_val,
                 guarded,
+                ret_rels,
                 written_consts: state.written_consts.clone(),
                 guarded_consts,
             });
             state.returned = true;
         }
         ("IfStmt", [cond, then_branch]) => {
-            walk_intra_tu_writes(cond, ctx, state, returns);
+            walk_intra_tu_writes(cond, ctx, state, returns, pending_labels);
             match nonnull_param_guard(cond, ptr_params) {
                 Some(true) => {
-                    walk_intra_tu_writes(then_branch, ctx, state, returns);
+                    walk_intra_tu_writes(then_branch, ctx, state, returns, pending_labels);
                 }
                 Some(false) => {}
                 None => {
@@ -10630,8 +10926,20 @@ fn walk_intra_tu_writes(
                                 then_state.written_consts.insert(*pidx, vals.clone());
                             }
                         }
+                        if state.is_tracked(&var_id) {
+                            let entry = then_state.var_rels.entry(var_id).or_default();
+                            if !entry.contains(&rel) {
+                                entry.push(rel);
+                            }
+                        }
                     }
-                    walk_intra_tu_writes(then_branch, ctx, &mut then_state, returns);
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ctx,
+                        &mut then_state,
+                        returns,
+                        pending_labels,
+                    );
                     let mut else_state = state.clone();
                     for pidx in call_relation_writes_on_edge(cond, false, ctx) {
                         else_state.written.insert(pidx);
@@ -10648,6 +10956,12 @@ fn walk_intra_tu_writes(
                                 else_state.written_consts.insert(*pidx, vals.clone());
                             }
                         }
+                        if state.is_tracked(&var_id) {
+                            let entry = else_state.var_rels.entry(var_id).or_default();
+                            if !entry.contains(&neg) {
+                                entry.push(neg);
+                            }
+                        }
                     }
                     let mut newly_guarded = None;
                     if !then_state.returned
@@ -10655,7 +10969,10 @@ fn walk_intra_tu_writes(
                     {
                         let mut branch_assigned = BTreeSet::new();
                         assigned_ids(then_branch, &mut branch_assigned);
-                        if state.admitted.contains(&var_id)
+                        let safe_for_var = state.admitted.contains(&var_id)
+                            || (state.addr_taken_locals.contains(&var_id)
+                                && !may_alias_addr_taken_local(then_branch, ptr_params));
+                        if safe_for_var
                             && !branch_assigned.contains(&var_id)
                             && !ends_values(then_branch)
                         {
@@ -10678,13 +10995,13 @@ fn walk_intra_tu_writes(
             }
         }
         ("IfStmt", [cond, then_branch, else_branch]) => {
-            walk_intra_tu_writes(cond, ctx, state, returns);
+            walk_intra_tu_writes(cond, ctx, state, returns, pending_labels);
             match nonnull_param_guard(cond, ptr_params) {
                 Some(true) => {
-                    walk_intra_tu_writes(then_branch, ctx, state, returns);
+                    walk_intra_tu_writes(then_branch, ctx, state, returns, pending_labels);
                 }
                 Some(false) => {
-                    walk_intra_tu_writes(else_branch, ctx, state, returns);
+                    walk_intra_tu_writes(else_branch, ctx, state, returns, pending_labels);
                 }
                 None => {
                     let mut then_state = state.clone();
@@ -10702,8 +11019,20 @@ fn walk_intra_tu_writes(
                                 then_state.written_consts.insert(*pidx, vals.clone());
                             }
                         }
+                        if state.is_tracked(&var_id) {
+                            let entry = then_state.var_rels.entry(var_id).or_default();
+                            if !entry.contains(&rel) {
+                                entry.push(rel);
+                            }
+                        }
                     }
-                    walk_intra_tu_writes(then_branch, ctx, &mut then_state, returns);
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ctx,
+                        &mut then_state,
+                        returns,
+                        pending_labels,
+                    );
                     let mut else_state = state.clone();
                     for pidx in call_relation_writes_on_edge(cond, false, ctx) {
                         else_state.written.insert(pidx);
@@ -10720,8 +11049,20 @@ fn walk_intra_tu_writes(
                                 else_state.written_consts.insert(*pidx, vals.clone());
                             }
                         }
+                        if state.is_tracked(&var_id) {
+                            let entry = else_state.var_rels.entry(var_id).or_default();
+                            if !entry.contains(&neg) {
+                                entry.push(neg);
+                            }
+                        }
                     }
-                    walk_intra_tu_writes(else_branch, ctx, &mut else_state, returns);
+                    walk_intra_tu_writes(
+                        else_branch,
+                        ctx,
+                        &mut else_state,
+                        returns,
+                        pending_labels,
+                    );
                     then_state.join(else_state);
                     *state = then_state;
                 }
@@ -10733,8 +11074,8 @@ fn walk_intra_tu_writes(
             // The body's writes precede its next pass and what follows it.
             state.end_written_in(node);
             let mut inner = state.clone();
-            walk_intra_tu_writes(cond, ctx, &mut inner, returns);
-            walk_intra_tu_writes(body, ctx, &mut inner, returns);
+            walk_intra_tu_writes(cond, ctx, &mut inner, returns, pending_labels);
+            walk_intra_tu_writes(body, ctx, &mut inner, returns, pending_labels);
             if always_true {
                 state.returned = true;
             }
@@ -10746,17 +11087,19 @@ fn walk_intra_tu_writes(
             state.end_written_in(node);
             let mut inner = state.clone();
             for child in children {
-                walk_intra_tu_writes(child, ctx, &mut inner, returns);
+                walk_intra_tu_writes(child, ctx, &mut inner, returns, pending_labels);
             }
         }
         _ => {
             for child in children {
-                walk_intra_tu_writes(child, ctx, state, returns);
+                walk_intra_tu_writes(child, ctx, state, returns, pending_labels);
             }
             if let Some(event) = node_event(node) {
                 state.end_consts();
+                state.forget_addr_taken();
                 if event == Event::Asm {
                     state.var_guarded.clear();
+                    state.var_rels.clear();
                 }
             }
         }
@@ -17640,9 +17983,11 @@ int subject(unsigned char *ctx, int flag) {
             "val",
         );
 
-        // 6. Negative: unmodeled control flow (`goto` and `switch`) -> withdrawn.
-        assert_uninit(
-            "unmodeled_goto",
+        // 6. Forward-only top-level cleanup `goto` confirms when the cleanup label
+        //    returns outside the declared relation; backward `goto` and `switch`
+        //    remain unmodeled -> withdrawn.
+        assert_safe(
+            "forward_cleanup_goto",
             r#"
 void sink_int(int v);
 static int helper_eq0(unsigned char *ctx, int flag, int *out) {
@@ -17654,6 +17999,29 @@ static int helper_eq0(unsigned char *ctx, int flag, int *out) {
     return 0;
 fail:
     return -1;
+}
+int subject(unsigned char *ctx, int flag) {
+    int val;
+    if (helper_eq0(ctx, flag, &val) == 0) {
+        sink_int(val);
+    }
+    return 0;
+}
+"#,
+        );
+        assert_uninit(
+            "unmodeled_backward_goto",
+            r#"
+void sink_int(int v);
+static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+    (void)ctx;
+retry:
+    if (flag == 0) {
+        flag = 1;
+        goto retry;
+    }
+    *out = 42;
+    return 0;
 }
 int subject(unsigned char *ctx, int flag) {
     int val;

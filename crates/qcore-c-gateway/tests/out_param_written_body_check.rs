@@ -87,6 +87,15 @@ contract {
     ensures normal resource_return_none();
 };
 
+extern fn w_goto_suffix(n: i32, out: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_written(out);
+    ensures normal resource_return_none();
+};
+
 extern fn w_early_return(c: i32, out: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
@@ -218,6 +227,19 @@ void w_memset_full(__SIZE_TYPE__ *out) {
     memset(out, 0, sizeof(*out));
 }
 
+void w_goto_suffix(int n, __SIZE_TYPE__ *out) {
+    __SIZE_TYPE__ acc = 0;
+    for (int i = 0; i < n; i++) {
+        if (i == 1) {
+            goto next;
+        }
+        acc += 1;
+    next:
+        acc += 2;
+    }
+    *out = acc;
+}
+
 /* Negative defining-unit writers: at least one return path may skip writing *out. */
 int w_early_return(int c, __SIZE_TYPE__ *out) {
     if (c) {
@@ -315,6 +337,12 @@ void caller_memset_full(void) {
     sink_sz(v);
 }
 
+void caller_goto_suffix(int n) {
+    __SIZE_TYPE__ v;
+    w_goto_suffix(n, &v);
+    sink_sz(v);
+}
+
 void caller_partial_admitted_slot(int c) {
     __SIZE_TYPE__ a;
     __SIZE_TYPE__ b = 0;
@@ -367,13 +395,14 @@ void caller_partial_withdrawn_slot(int c) {
 }
 "#;
 
-const POSITIVE_CALLERS: [&str; 7] = [
+const POSITIVE_CALLERS: [&str; 8] = [
     "caller_external",
     "caller_every_path",
     "caller_nonnull_self",
     "caller_deleg_confirmed",
     "caller_deleg_external",
     "caller_memset_full",
+    "caller_goto_suffix",
     "caller_partial_admitted_slot",
 ];
 

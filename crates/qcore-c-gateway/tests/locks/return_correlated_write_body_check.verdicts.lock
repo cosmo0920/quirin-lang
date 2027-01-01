@@ -1,5 +1,43 @@
 {
+  "schema_version": 1,
+  "suite": "return_correlated_write_body_check",
   "cases": {
+    "defining_unit_addr_taken_status_copy_and_errno_confirms_and_negative_withdraws#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [],
+      "entry": "subject",
+      "source_sha256": "a455d100276ce41e3a040d4fcc7dcc3104188406309b03d69171261f91f8716d",
+      "verdict": "Safe"
+    },
+    "defining_unit_addr_taken_status_copy_and_errno_confirms_and_negative_withdraws#02": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "source_sha256": "021519f0ac4052a6db3af48516e8ddcc020a17c725f540648ea9beff16f74a7a",
+      "verdict": "Unknown"
+    },
+    "defining_unit_branch_refined_return_var_confirms_and_negative_withdraws#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [],
+      "entry": "subject",
+      "source_sha256": "d5c1ceab3a79630ef2e55b93506a85564669d2087c83ddb1da577100875b91a7",
+      "verdict": "Safe"
+    },
+    "defining_unit_branch_refined_return_var_confirms_and_negative_withdraws#02": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "source_sha256": "5689f1ae6fb9691e168791719e7500e15a5ff33726aa92ebf2923c025055ef40",
+      "verdict": "Unknown"
+    },
     "defining_unit_chained_withdrawn_helper_does_not_confirm_outer#01": {
       "contracts": "return_correlated_write_body_check",
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
@@ -7,8 +45,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "4a228b2a2982baa788a86a03c998aba0902d4a56cd042a1267a1364456f3cb2c",
+      "source_sha256": "554cfd50cd96432ef4b943f6bca6a904a075d76d23e127245c0c433894728c05",
       "verdict": "Unknown"
     },
     "defining_unit_dynamic_return_without_write_withdraws#01": {
@@ -18,8 +55,25 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "960443f54c04b22c93e68c0baa0691d59c8b6eb0c84d2809baa45896a6b0a40d",
+      "source_sha256": "d765706edc3ddc9cfd505882dfe96d62688b2854be15257704225e47ea6e4991",
+      "verdict": "Unknown"
+    },
+    "defining_unit_forward_cleanup_goto_confirms_and_negative_withdraws#01": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [],
+      "entry": "subject",
+      "source_sha256": "2326a512dd6b1ddd39eb8ca10fefa725542ac5767a437370c3f965b80082d3fe",
+      "verdict": "Safe"
+    },
+    "defining_unit_forward_cleanup_goto_confirms_and_negative_withdraws#02": {
+      "contracts": "return_correlated_write_body_check",
+      "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
+      "diagnostics": [
+        "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
+      ],
+      "entry": "subject",
+      "source_sha256": "29198163d0fe7ddbb927546c3ed9b7ee4470237e96968691bb4640880e0ac10b",
       "verdict": "Unknown"
     },
     "defining_unit_other_ptr_null_branch_skipping_write_withdraws#01": {
@@ -29,8 +83,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "01150d1748bca8a33233fe1fafea8168e6d018e1e176076b8d002c73ca6283d5",
+      "source_sha256": "81f32bbc4c98d9db09748c8e5d91a16a1e695cf6a153d6cde23ab869edace6ee",
       "verdict": "Unknown"
     },
     "defining_unit_reassigned_out_param_withdraws#01": {
@@ -40,8 +93,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "e4c75e81840ca0c4349215d102339be33244f07e5aeca51bf657a762c0e680f1",
+      "source_sha256": "685a48975e7226e94483e190079b43e03bf621bc5617ac391e5e1535fcd93401",
       "verdict": "Unknown"
     },
     "defining_unit_return_zero_without_write_withdraws#01": {
@@ -51,8 +103,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "63aedd52fd34cbe649cdf2b59f510d249fe19f09da31a7bbb4c4625a09886ae0",
+      "source_sha256": "23acc166a24b8a500183f409941691e47910ae4bbee010f32a83e5998cb31214",
       "verdict": "Unknown"
     },
     "defining_unit_unmodeled_control_flow_withdraws#01": {
@@ -62,8 +113,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "dad91c1b1b21230f0388bba756dd29d7a0a73c0b49312a6821b7994f341419a5",
+      "source_sha256": "8966ec6ea3a855b79066fb345432b165df78108753868b44d96ecc5ea9a67279",
       "verdict": "Unknown"
     },
     "defining_unit_unmodeled_control_flow_withdraws#02": {
@@ -73,8 +123,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "898f96751906eeb63d6154bf7a7eb18ea49ef1176b9d83d8e043c1882e5ddd4e",
+      "source_sha256": "b0ca47bb8de248e6e07156c59f672b6a05c87fa4cb2a2efc0280e82318e66323",
       "verdict": "Unknown"
     },
     "defining_unit_valid_body_confirms_eq_zero#01": {
@@ -82,8 +131,7 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "adf58bb93fce46892bce2d987fb4c12598595cb12109d2dd6e58cd4eeed7b7ef",
+      "source_sha256": "17a96ed8a77244d31f5784330df4d9dcca043743c48a3710a3270906cc3b875d",
       "verdict": "Safe"
     },
     "defining_unit_valid_body_confirms_ne_minus_one#01": {
@@ -91,8 +139,7 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "40678b011cfffa16c31aaf5001b7eae1710517a05083e24d02f299baf1c39403",
+      "source_sha256": "ca2b331d1f4e0af28d9438adbf46f8a8e8675aeb23ecf5364139e3a79cdb3216",
       "verdict": "Safe"
     },
     "defining_unit_withdraws_only_unwritten_slot_in_multi_slot_decl#01": {
@@ -100,8 +147,7 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "3698861aebf57b1480423ab83ef3423d028c3d455253e775de188b51ed608e19",
+      "source_sha256": "472b61626ed2ad89794d3b778f4d648b7e89e99c3785e79f77b12051ec2edb6d",
       "verdict": "Safe"
     },
     "defining_unit_withdraws_only_unwritten_slot_in_multi_slot_decl#02": {
@@ -111,8 +157,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic y is unproved"
       ],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "97bf0ca0a07ced0641c07800ddccdd7108d2c1b1fd34dbae3f1d4d8f4cd709e6",
+      "source_sha256": "10c023e51152679784f6f43abf58f465648cfb905ce48f9335d2bcf9ebe74112",
       "verdict": "Unknown"
     },
     "external_non_defining_unit_keeps_declared_fact#01": {
@@ -120,11 +165,8 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
-      "source_sha256": "209cce065247f33f8fee15be0af36e5eb7e6890b26dcac43b1475cdef4fc29f6",
+      "source_sha256": "235d56f66802c3de89c73c13a4507adcb5d4596b8b315c54530efe812f6bfe6d",
       "verdict": "Safe"
     }
-  },
-  "schema_version": 1,
-  "suite": "return_correlated_write_body_check"
+  }
 }

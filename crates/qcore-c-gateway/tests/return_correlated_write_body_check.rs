@@ -91,6 +91,9 @@ contract {
 const SINKS: &str = r#"
 void sink_int(int v);
 int unknown_rc(void);
+int *__errno_location(void);
+void fill_status(int *status_out);
+void side_effect(void);
 "#;
 
 struct Scratch(PathBuf);
@@ -314,16 +317,16 @@ fn defining_unit_unmodeled_control_flow_withdraws() {
     if !clang_available() {
         return;
     }
-    let goto_case = r#"
+    let backward_goto_case = r#"
         static int helper_eq0(unsigned char *ctx, int flag, int *out) {
             (void)ctx;
+        retry:
             if (flag == 0) {
-                goto fail;
+                flag = 1;
+                goto retry;
             }
             *out = 42;
             return 0;
-        fail:
-            return -1;
         }
         int subject(unsigned char *ctx, int flag) {
             int val;
@@ -352,7 +355,10 @@ fn defining_unit_unmodeled_control_flow_withdraws() {
             return 0;
         }
     "#;
-    for (label, src) in [("goto", goto_case), ("switch", switch_case)] {
+    for (label, src) in [
+        ("backward_goto", backward_goto_case),
+        ("switch", switch_case),
+    ] {
         let (row, messages) = review(src);
         assert_eq!(row, "Unknown", "{label}: {messages:?}");
         assert!(
@@ -362,6 +368,189 @@ fn defining_unit_unmodeled_control_flow_withdraws() {
             "{label}: {messages:?}"
         );
     }
+}
+
+#[test]
+fn defining_unit_forward_cleanup_goto_confirms_and_negative_withdraws() {
+    if !clang_available() {
+        return;
+    }
+    let positive = r#"
+        static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+            (void)ctx;
+            if (flag == 0) {
+                goto fail;
+            }
+            *out = 42;
+            return 0;
+        fail:
+            return -1;
+        }
+        int subject(unsigned char *ctx, int flag) {
+            int val;
+            if (helper_eq0(ctx, flag, &val) == 0) {
+                sink_int(val);
+            }
+            return 0;
+        }
+    "#;
+    let (row_ok, messages_ok) = review(positive);
+    assert_eq!(row_ok, "Safe", "{messages_ok:?}");
+
+    let negative = r#"
+        static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+            (void)ctx;
+            if (flag == 0) {
+                goto fail;
+            }
+            *out = 42;
+            return 0;
+        fail:
+            return 0;
+        }
+        int subject(unsigned char *ctx, int flag) {
+            int val;
+            if (helper_eq0(ctx, flag, &val) == 0) {
+                sink_int(val);
+            }
+            return 0;
+        }
+    "#;
+    let (row_bad, messages_bad) = review(negative);
+    assert_eq!(row_bad, "Unknown", "{messages_bad:?}");
+    assert!(
+        messages_bad
+            .iter()
+            .any(|m| m.contains("initialization of automatic") && m.contains("val")),
+        "{messages_bad:?}"
+    );
+}
+
+#[test]
+fn defining_unit_branch_refined_return_var_confirms_and_negative_withdraws() {
+    if !clang_available() {
+        return;
+    }
+    let positive = r#"
+        static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+            (void)ctx;
+            int rc = unknown_rc();
+            if (rc != 0) {
+                return rc;
+            }
+            if (flag == 0) {
+                rc = unknown_rc();
+            }
+            if (rc != 0) {
+                return rc;
+            }
+            *out = 42;
+            return rc;
+        }
+        int subject(unsigned char *ctx, int flag) {
+            int val;
+            if (helper_eq0(ctx, flag, &val) == 0) {
+                sink_int(val);
+            }
+            return 0;
+        }
+    "#;
+    let (row_ok, messages_ok) = review(positive);
+    assert_eq!(row_ok, "Safe", "{messages_ok:?}");
+
+    let negative = r#"
+        static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+            (void)ctx;
+            (void)flag;
+            int rc = unknown_rc();
+            if (rc != 0) {
+                rc = unknown_rc();
+                return rc;
+            }
+            *out = 42;
+            return rc;
+        }
+        int subject(unsigned char *ctx, int flag) {
+            int val;
+            if (helper_eq0(ctx, flag, &val) == 0) {
+                sink_int(val);
+            }
+            return 0;
+        }
+    "#;
+    let (row_bad, messages_bad) = review(negative);
+    assert_eq!(row_bad, "Unknown", "{messages_bad:?}");
+    assert!(
+        messages_bad
+            .iter()
+            .any(|m| m.contains("initialization of automatic") && m.contains("val")),
+        "{messages_bad:?}"
+    );
+}
+
+#[test]
+fn defining_unit_addr_taken_status_copy_and_errno_confirms_and_negative_withdraws() {
+    if !clang_available() {
+        return;
+    }
+    let positive = r#"
+        static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+            (void)ctx;
+            int errno_backup = *__errno_location();
+            int result = 0;
+            int result_code = 1;
+            fill_status(&result);
+            if (result != 0) {
+                *__errno_location() = errno_backup;
+                return result;
+            }
+            fill_status(&result_code);
+            if (!result_code) {
+                *out = flag;
+            }
+            result = result_code;
+            *__errno_location() = errno_backup;
+            return result;
+        }
+        int subject(unsigned char *ctx, int flag) {
+            int val;
+            if (helper_eq0(ctx, flag, &val) == 0) {
+                sink_int(val);
+            }
+            return 0;
+        }
+    "#;
+    let (row_ok, messages_ok) = review(positive);
+    assert_eq!(row_ok, "Safe", "{messages_ok:?}");
+
+    let negative = r#"
+        static int helper_eq0(unsigned char *ctx, int flag, int *out) {
+            (void)ctx;
+            int result = 0;
+            fill_status(&result);
+            if (result != 0) {
+                side_effect();
+                return result;
+            }
+            *out = flag;
+            return 0;
+        }
+        int subject(unsigned char *ctx, int flag) {
+            int val;
+            if (helper_eq0(ctx, flag, &val) == 0) {
+                sink_int(val);
+            }
+            return 0;
+        }
+    "#;
+    let (row_bad, messages_bad) = review(negative);
+    assert_eq!(row_bad, "Unknown", "{messages_bad:?}");
+    assert!(
+        messages_bad
+            .iter()
+            .any(|m| m.contains("initialization of automatic") && m.contains("val")),
+        "{messages_bad:?}"
+    );
 }
 
 #[test]
@@ -547,6 +736,19 @@ fn verdict_lock_matches() {
             (
                 "defining_unit_unmodeled_control_flow_withdraws",
                 defining_unit_unmodeled_control_flow_withdraws as fn(),
+            ),
+            (
+                "defining_unit_forward_cleanup_goto_confirms_and_negative_withdraws",
+                defining_unit_forward_cleanup_goto_confirms_and_negative_withdraws as fn(),
+            ),
+            (
+                "defining_unit_branch_refined_return_var_confirms_and_negative_withdraws",
+                defining_unit_branch_refined_return_var_confirms_and_negative_withdraws as fn(),
+            ),
+            (
+                "defining_unit_addr_taken_status_copy_and_errno_confirms_and_negative_withdraws",
+                defining_unit_addr_taken_status_copy_and_errno_confirms_and_negative_withdraws
+                    as fn(),
             ),
             (
                 "defining_unit_reassigned_out_param_withdraws",
