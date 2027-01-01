@@ -19,9 +19,7 @@
       "diagnostics": [
         "unknown_alias:s",
         "unknown_alias:s/s->buf_data",
-        "unknown_alias:s/s->tokens",
-        "unsupported:release of `s->buf_data`, a member of the formal `s` (member-release-through-formal)",
-        "unsupported:release of `s->tokens`, a member of the formal `s` (member-release-through-formal)"
+        "unknown_alias:s/s->tokens"
       ],
       "entry": "pack_state_reset",
       "rule_citation": null,

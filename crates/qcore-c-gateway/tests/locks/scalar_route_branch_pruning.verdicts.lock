@@ -49,8 +49,7 @@
       "contracts": "q_base+q_nullable",
       "contracts_sha256": "b81ec46776ecc31bcae149f5c55ea6d33d10038984428e63070be1938b56dbab",
       "diagnostics": [
-        "DoubleRelease",
-        "Unsupported"
+        "DoubleRelease"
       ],
       "entry": "subject",
       "rule_citation": null,
