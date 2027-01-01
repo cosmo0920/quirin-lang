@@ -222,8 +222,8 @@ fn widened_binding_settles_only_tied_resources() {
 
 #[test]
 fn tie_addresses_read_recognizes_subscripts_and_slot_moves_only() {
-    let contracts = qcore_contract::contract_loader::load_resource_contract_sources(
-        &BTreeMap::from([(
+    let contracts =
+        qcore_contract::contract_loader::load_resource_contract_sources(&BTreeMap::from([(
             "slot_move.qv".to_owned(),
             "\
 module contract;
@@ -237,9 +237,8 @@ contract {
     ensures normal resource_return_slot_pointee(sds);
 };"
             .to_owned(),
-        )]),
-    )
-    .expect("slot-move contract loads");
+        )]))
+        .expect("slot-move contract loads");
     let read = |text: &str| {
         let body = text.split_whitespace().collect::<Vec<_>>();
         let (read, any) = tie_addresses_read(&body, &contracts);
@@ -247,7 +246,10 @@ contract {
     };
     assert_eq!(
         read("memset ( & new_task_map [ n ] , 0 , sz ) ;"),
-        ("memset ( + new_task_map [ n ] , 0 , sz ) ;".to_owned(), true)
+        (
+            "memset ( + new_task_map [ n ] , 0 , sz ) ;".to_owned(),
+            true
+        )
     );
     assert_eq!(
         read("flb_sds_printf ( & value , \"%d\" , x ) ;"),

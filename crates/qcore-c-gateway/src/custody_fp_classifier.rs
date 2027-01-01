@@ -555,7 +555,8 @@ pub fn downgrade_unvalidated_unsafe_with_context(
     // `acquisition_line` already carries an `UnknownAliasAtRelease` downgrade
     // on a sibling exit AND passed through a reached unmodeled indirect memory
     // access strictly between `acquisition_line` and `diag.line`.
-    if !downgraded_release_alias_acquisitions.is_empty() && !context.indirect_access_lines.is_empty()
+    if !downgraded_release_alias_acquisitions.is_empty()
+        && !context.indirect_access_lines.is_empty()
     {
         for diag in diagnostics.iter() {
             if to_remove.contains(diag) {
@@ -1241,7 +1242,7 @@ mod tests {
 
     #[test]
     fn c05_downgrades_container_escape_leak_sharing_unknown_alias_release_and_preserves_plain_leaks()
-    {
+     {
         // C-05: entry acquired at 121, indirect memory access at 206, leak at 209,
         // UnknownAlias at release 214, sibling leak at 216.
         let mut c05 = BTreeSet::from([
@@ -1275,11 +1276,9 @@ mod tests {
                 .any(|d| d.mechanism == CustodyFpMechanism::UnknownAliasAtRelease && d.line == 216)
         );
         assert!(
-            report
-                .downgraded
-                .iter()
-                .any(|d| d.mechanism == CustodyFpMechanism::UnmodeledContainerEscape
-                    && d.line == 209)
+            report.downgraded.iter().any(|d| d.mechanism
+                == CustodyFpMechanism::UnmodeledContainerEscape
+                && d.line == 209)
         );
         assert_eq!(
             verdict::classify(&c05.iter().cloned().collect::<Vec<_>>()),

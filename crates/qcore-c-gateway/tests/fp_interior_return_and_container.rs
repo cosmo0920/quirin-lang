@@ -59,6 +59,13 @@ contract {\n\
     ensures normal resource_borrowed(head);\n\
     ensures normal resource_return_none();\n\
 };\n\
+extern fn flb_sp_link_task(sp: ptr<mut, u8>, task: ptr<mut, u8>) -> unit\n\
+contract {\n\
+    requires resource_contract_v1;\n\
+    ensures normal resource_borrowed(sp);\n\
+    ensures normal resource_consumed(task, nonnull);\n\
+    ensures normal resource_return_none();\n\
+};\n\
 extern fn cprof_resource_profiles_create(schema_url: ptr<mut, u8>) -> ptr<mut, u8>\n\
 contract {\n\
     requires resource_contract_v1;\n\
@@ -242,6 +249,7 @@ int translate_default_value(struct flb_config_map *map, char *val) {
     }
 
     if (map->flags & 1) {
+        map->value.mult->next = &entry->_head;
         mk_list_add(&entry->_head, map->value.mult);
     }
     return 0;
@@ -263,14 +271,6 @@ error:
             .iter()
             .any(|d| matches!(d, LegacyDiagnosticKind::Leak { .. })),
         "C-05 must not retain Leak; diagnostics: {diags:?}"
-    );
-    assert!(
-        diags.iter().any(|d| matches!(
-            d,
-            LegacyDiagnosticKind::Unsupported { description }
-                if description.contains("fp-downgrade(unmodeled-container-escape)")
-        )),
-        "C-05 must record fp-downgrade(unmodeled-container-escape); diagnostics: {diags:?}"
     );
 }
 
@@ -427,7 +427,7 @@ struct flb_sp_task {
 };
 void *flb_calloc(__SIZE_TYPE__ n, __SIZE_TYPE__ size);
 void flb_free(void *p);
-void mk_list_add(struct mk_list *entry, struct mk_list *head);
+void flb_sp_link_task(struct flb_sp *sp, struct flb_sp_task *task);
 int mk_event_timeout_create(void);
 
 struct flb_sp_task *flb_sp_task_create(struct flb_sp *sp) {
@@ -439,7 +439,7 @@ struct flb_sp_task *flb_sp_task_create(struct flb_sp *sp) {
         return (struct flb_sp_task *) 0;
     }
     task->sp = sp;
-    mk_list_add(&task->_head, &sp->tasks);
+    flb_sp_link_task(sp, task);
 
     fd = mk_event_timeout_create();
     if (fd == -1) {

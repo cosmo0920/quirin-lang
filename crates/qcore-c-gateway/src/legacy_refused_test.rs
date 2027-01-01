@@ -322,16 +322,13 @@ fn is_slot_move_actual(
                 if !is_identifier(callee) {
                     return false;
                 }
-                let is_slot_moved = contracts
-                    .retaining_contract(callee)
-                    .is_some_and(|decl| slot_move_route::moved_at(decl, commas).is_some());
-                let is_borrowed = contracts.contract(callee).is_some_and(|contract| {
-                    matches!(
-                        contract.parameters.get(commas),
-                        Some(ResourceParameterMode::Borrowed)
-                    )
+                return contracts.retaining_contract(callee).is_some_and(|decl| {
+                    slot_move_route::moved_at(decl, commas).is_some()
+                        && matches!(
+                            decl.contract.parameters.get(commas),
+                            Some(ResourceParameterMode::Borrowed)
+                        )
                 });
-                return is_slot_moved && is_borrowed;
             }
             "[" | "{" => return false,
             "," if depth == 0 => commas += 1,

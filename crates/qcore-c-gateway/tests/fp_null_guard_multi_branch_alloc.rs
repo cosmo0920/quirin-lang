@@ -413,4 +413,3 @@ flb_sds_t partial_overwrite(int cond)
         row.diagnostics
     );
 }
-

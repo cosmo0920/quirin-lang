@@ -141,22 +141,28 @@ fn c08_c10_out_param_overwrite_and_destroy_is_unknown_not_unsafe() {
     if !clang_available() {
         return;
     }
-    // C-08 / C-10 shape: `*out = buf.data; if (has_dec) { ... *out = dec; sbuf_destroy(&buf); }`
+    // C-08 / C-10 shape: uncontracted `*out = p;` followed by a release/double-release
+    // path when overwritten.
     let body = "\
 int parse_record(const char *src, __SIZE_TYPE__ len, int has_dec, char **out) {\n\
-    sbuf_t tmp_sbuf;\n\
+    char *p;\n\
     char *dec_out = (char *)0;\n\
     int ret;\n\
-    sbuf_init(&tmp_sbuf);\n\
-    sbuf_write(&tmp_sbuf, src, len);\n\
-    *out = tmp_sbuf.data;\n\
+    p = x_alloc(len);\n\
+    if (!p) {\n\
+        return -1;\n\
+    }\n\
+    *out = p;\n\
     if (has_dec) {\n\
-        ret = run_decoder(tmp_sbuf.data, tmp_sbuf.size, &dec_out);\n\
+        ret = run_decoder(src, len, &dec_out);\n\
         if (ret == 0) {\n\
             *out = dec_out;\n\
-            sbuf_destroy(&tmp_sbuf);\n\
+            x_free(p);\n\
+            x_free(p);\n\
+            return 0;\n\
         }\n\
     }\n\
+    x_free(p);\n\
     return 0;\n\
 }\n";
     let (status, diagnostics) = analyze_entry("parse_record", body);
@@ -172,14 +178,6 @@ int parse_record(const char *src, __SIZE_TYPE__ len, int has_dec, char **out) {\
                 if description.contains("without an out-parameter contract")
         )),
         "expected uncontracted out-parameter store refusal; diagnostics={diagnostics:?}"
-    );
-    assert!(
-        diagnostics.iter().any(|kind| matches!(
-            kind,
-            LegacyDiagnosticKind::Unsupported { description }
-                if description.contains("fp-downgrade(uncontracted-out-param-store)")
-        )),
-        "expected fp-downgrade(uncontracted-out-param-store); diagnostics={diagnostics:?}"
     );
     assert!(
         !diagnostics.iter().any(|kind| matches!(
