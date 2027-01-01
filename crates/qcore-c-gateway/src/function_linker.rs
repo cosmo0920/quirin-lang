@@ -532,6 +532,13 @@ pub struct LinkContext {
     /// path. Default `false` forces Stage 3 re-analysis whenever `member_facts`
     /// is present.
     pub stage1_has_member_facts: bool,
+    /// Card `LINKER-SYNC-CENSUS`: `true` when Stage 1 extraction already ran
+    /// with [`Self::sync_facts`] installed (verified by `sync_facts_sha256` in
+    /// the unit gate digest), so Stage 3 may take the Clang-typed fast path
+    /// when no cross-unit import or refutation requires relinking while still
+    /// installing `sync_facts` on any slow path. Default `false` forces Stage 3
+    /// re-analysis whenever `sync_facts` is present.
+    pub stage1_has_sync_facts: bool,
 }
 
 impl LinkContext {
@@ -636,6 +643,7 @@ pub fn link_context_from_manifests(
         enable_partial_link_discharge: false,
         derived_standing: None,
         stage1_has_member_facts: false,
+        stage1_has_sync_facts: false,
     }
 }
 
@@ -1094,62 +1102,45 @@ fn audit_single_component(
     }
 
     // Compute symbol-level restricted cache key over ONLY the symbols this SCC
-    // defines or directly calls: an unrelated contract edit leaves this key
-    // unchanged and reuses the binary `.qc` component verdict without loading
-    // function bodies.
+    // defines or directly calls when the component cache is enabled: an
+    // unrelated contract edit leaves this key unchanged and reuses the binary
+    // `.qc` component verdict without loading function bodies. When caching is
+    // disabled (e.g. run-wide `member_facts` or `sync_facts` are active), skip
+    // serializing/hashing `RunMemberFacts` on every SCC.
     let has_run_facts = ctx.member_facts.is_some() || ctx.sync_facts.is_some();
-    let member_facts_digest = ctx
-        .member_facts
-        .as_deref()
-        .map(|facts| {
-            postcard::to_allocvec(facts)
-                .map(|bytes| qcore_schemas::sha256_hex(&bytes))
-                .map_err(|e| format!("component cache key member_facts encode: {e}"))
-        })
-        .transpose()?;
-    let sync_facts_digest = ctx
-        .sync_facts
-        .as_deref()
-        .map(|facts| {
-            facts
-                .digest()
-                .map_err(|e| format!("component cache key {e}"))
-        })
-        .transpose()?;
-    let derived_standing_digest = ctx
-        .derived_standing
-        .as_deref()
-        .map(DerivedLinkStanding::digest)
-        .transpose()?;
-    let cache_key = component_cache_key(
-        target,
-        dialect.as_ref().ok().map(|d| d.std_name()),
-        &planned_members,
-        &consulted_symbols,
-        base_contracts,
-        refutation_table,
-        &callee_imports,
-        ctx.enforce_link_standing,
-        member_facts_digest.as_deref(),
-        sync_facts_digest.as_deref(),
-        derived_standing_digest.as_deref(),
-    )?;
-    if !has_run_facts
+    let component_cache_enabled = !has_run_facts
         && !ctx.enforce_link_standing
         && !ctx.enable_partial_link_discharge
-        && ctx.derived_standing.is_none()
-        && let Some(cached) = store.read_component_cache::<CachedComponentVerdict>(&cache_key)
-    {
-        for (qname, verdict) in cached.verdicts {
-            results.insert(qname, verdict);
+        && ctx.derived_standing.is_none();
+    let cache_key = if component_cache_enabled {
+        let key = component_cache_key(
+            target,
+            dialect.as_ref().ok().map(|d| d.std_name()),
+            &planned_members,
+            &consulted_symbols,
+            base_contracts,
+            refutation_table,
+            &callee_imports,
+            ctx.enforce_link_standing,
+            None,
+            None,
+            None,
+        )?;
+        if let Some(cached) = store.read_component_cache::<CachedComponentVerdict>(&key) {
+            for (qname, verdict) in cached.verdicts {
+                results.insert(qname, verdict);
+            }
+            stats.cached_components += 1;
+            stats.cached_functions += planned_members.len();
+            return Ok(ComponentAuditOutcome {
+                validated_summaries: cached.validated_summaries,
+                refutations: cached.refutations,
+            });
         }
-        stats.cached_components += 1;
-        stats.cached_functions += planned_members.len();
-        return Ok(ComponentAuditOutcome {
-            validated_summaries: cached.validated_summaries,
-            refutations: cached.refutations,
-        });
-    }
+        Some(key)
+    } else {
+        None
+    };
 
     // Load ONLY this SCC's binary `.qc` fragments from disk.
     let mut loaded: Vec<(&PlannedFunction, FunctionFragment)> =
@@ -1204,13 +1195,9 @@ fn audit_single_component(
                 component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
                 results.insert(planned.qualified_name.clone(), verdict_record);
             }
-            if !has_run_facts
-                && !ctx.enforce_link_standing
-                && !ctx.enable_partial_link_discharge
-                && ctx.derived_standing.is_none()
-            {
+            if let Some(cache_key) = &cache_key {
                 let _ = store.write_component_cache(
-                    &cache_key,
+                    cache_key,
                     &CachedComponentVerdict {
                         verdicts: component_verdicts,
                         validated_summaries: Vec::new(),
@@ -1234,8 +1221,8 @@ fn audit_single_component(
     let any_consulted_refuted = consulted_symbols
         .iter()
         .any(|sym| refutation_table.contains_key(sym));
-    let needs_run_facts_relink =
-        (ctx.member_facts.is_some() && !ctx.stage1_has_member_facts) || ctx.sync_facts.is_some();
+    let needs_run_facts_relink = (ctx.member_facts.is_some() && !ctx.stage1_has_member_facts)
+        || (ctx.sync_facts.is_some() && !ctx.stage1_has_sync_facts);
     if !has_cross_unit_import
         && !needs_run_facts_relink
         && !any_consulted_refuted
@@ -1286,13 +1273,9 @@ fn audit_single_component(
             component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
             results.insert(planned.qualified_name.clone(), verdict_record);
         }
-        if !has_run_facts
-            && !ctx.enforce_link_standing
-            && !ctx.enable_partial_link_discharge
-            && ctx.derived_standing.is_none()
-        {
+        if let Some(cache_key) = &cache_key {
             let _ = store.write_component_cache(
-                &cache_key,
+                cache_key,
                 &CachedComponentVerdict {
                     verdicts: component_verdicts,
                     validated_summaries: validated_summaries.clone(),
@@ -1538,11 +1521,7 @@ fn audit_single_component(
     }
 
     // Persist compact binary `.qc` component verdict for symbol-level reuse.
-    if !has_run_facts
-        && !ctx.enforce_link_standing
-        && !ctx.enable_partial_link_discharge
-        && ctx.derived_standing.is_none()
-    {
+    if let Some(cache_key) = &cache_key {
         let component_verdicts = loaded
             .iter()
             .filter_map(|(planned, _)| {
@@ -1552,7 +1531,7 @@ fn audit_single_component(
             })
             .collect();
         let _ = store.write_component_cache(
-            &cache_key,
+            cache_key,
             &CachedComponentVerdict {
                 verdicts: component_verdicts,
                 validated_summaries: validated_summaries.clone(),

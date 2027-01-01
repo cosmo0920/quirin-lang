@@ -2211,11 +2211,12 @@ fn run_function_linker_route(
         if let Some(facts) = &run_member_facts
             && link_ctx.member_facts.is_none()
         {
-            link_ctx.member_facts = Some(facts.clone());
+            link_ctx.member_facts = Some(std::sync::Arc::new(facts.without_lifetime_source()));
             link_ctx.stage1_has_member_facts = true;
         }
         if let Some(facts) = &sync_facts {
             link_ctx.sync_facts = Some(facts.clone());
+            link_ctx.stage1_has_sync_facts = true;
         }
         if verbose {
             eprintln!(
