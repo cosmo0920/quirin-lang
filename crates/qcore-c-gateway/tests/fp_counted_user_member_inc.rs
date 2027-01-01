@@ -20,11 +20,14 @@
 //! `struct` declarations (no `long`, `unsigned long`, `size_t`, or system
 //! headers) so they read identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    AnalysisStatus, LegacyDiagnosticKind, ResourceContracts, analyze_legacy_c_translation_unit,
-    counted_users::ClauseVerdict,
+    AnalysisStatus, LegacyDiagnosticKind, LegacyFunctionSummary, ResourceContracts,
+    analyze_legacy_c_translation_unit, counted_users::ClauseVerdict,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -112,6 +115,18 @@ int pthread_mutex_lock(int *mutex);
 int pthread_mutex_unlock(int *mutex);
 "#;
 
+/// Report one analysed case to the verdict lock.
+fn record(entry: &str, contracts: &str, source: &str, row: &LegacyFunctionSummary) {
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n// contracts: {contracts}\n{source}"),
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+}
+
 fn load_contracts(source: &str) -> ResourceContracts {
     let sources = BTreeMap::from([("flb_hs_test.qv".to_owned(), source.to_owned())]);
     load_resource_contract_sources(&sources).expect("valid counted-user contracts")
@@ -147,6 +162,12 @@ int flb_hs_buf_acquire(struct flb_hs_buf *buffer, int require_data,
     let summary = analyze_legacy_c_translation_unit(&source, "flb_hs_buf_acquire", &contracts)
         .expect("analysis runs");
     let func = &summary.functions["flb_hs_buf_acquire"];
+    record(
+        "flb_hs_buf_acquire",
+        "CONTRACTS_WITH_TASK_COUNTER",
+        &source,
+        func,
+    );
     assert_eq!(
         func.status,
         AnalysisStatus::Unknown,
@@ -205,6 +226,7 @@ int flb_hs_buf_acquire(struct flb_hs_buf *buffer, int require_data,
     let summary = analyze_legacy_c_translation_unit(&source, "flb_hs_buf_acquire", &contracts)
         .expect("analysis runs");
     let func = &summary.functions["flb_hs_buf_acquire"];
+    record("flb_hs_buf_acquire", "CONTRACTS_STANDALONE", &source, func);
     assert_eq!(
         func.status,
         AnalysisStatus::Unknown,
@@ -251,6 +273,12 @@ int flb_hs_buf_acquire(struct flb_hs_buf *buffer, int require_data,
     let summary = analyze_legacy_c_translation_unit(&source, "flb_hs_buf_acquire", &contracts)
         .expect("analysis runs");
     let func = &summary.functions["flb_hs_buf_acquire"];
+    record(
+        "flb_hs_buf_acquire",
+        "CONTRACTS_WITH_TASK_COUNTER",
+        &source,
+        func,
+    );
     assert_eq!(
         func.status,
         AnalysisStatus::Unsafe,
@@ -302,6 +330,12 @@ int flb_hs_buf_acquire(struct flb_hs_buf *buffer, int require_data,
     let summary = analyze_legacy_c_translation_unit(&source, "flb_hs_buf_acquire", &contracts)
         .expect("analysis runs");
     let func = &summary.functions["flb_hs_buf_acquire"];
+    record(
+        "flb_hs_buf_acquire",
+        "CONTRACTS_WITH_TASK_COUNTER",
+        &source,
+        func,
+    );
     assert_eq!(
         func.status,
         AnalysisStatus::Unsafe,
@@ -331,10 +365,60 @@ void flb_tail_file_budget_destroy(struct flb_tail_file_budget *budget)
         analyze_legacy_c_translation_unit(&source, "flb_tail_file_budget_destroy", &contracts)
             .expect("analysis runs");
     let func = &summary.functions["flb_tail_file_budget_destroy"];
+    record(
+        "flb_tail_file_budget_destroy",
+        "CONTRACTS_WITH_TASK_COUNTER",
+        &source,
+        func,
+    );
     assert_eq!(
         func.status,
         AnalysisStatus::Safe,
         "non-exit-tracked distinct struct must remain Safe, got: {:?}",
         func.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/fp_counted_user_member_inc.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "fp_counted_user_member_inc",
+        "per-case",
+        "fp_counted_user_member_inc",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("standalone.qv", CONTRACTS_STANDALONE),
+            ("with_task_counter.qv", CONTRACTS_WITH_TASK_COUNTER),
+        ]),
+        &[
+            (
+                "flb_hs_buf_acquire_with_task_counter_is_not_unsafe",
+                flb_hs_buf_acquire_with_task_counter_is_not_unsafe as fn(),
+            ),
+            (
+                "flb_hs_buf_acquire_without_other_counter_contracts_is_not_unsafe",
+                flb_hs_buf_acquire_without_other_counter_contracts_is_not_unsafe as fn(),
+            ),
+            (
+                "flb_hs_buf_acquire_missing_increment_is_unsafe",
+                flb_hs_buf_acquire_missing_increment_is_unsafe as fn(),
+            ),
+            (
+                "flb_hs_buf_acquire_partial_missing_increment_is_unsafe",
+                flb_hs_buf_acquire_partial_missing_increment_is_unsafe as fn(),
+            ),
+            (
+                "distinct_non_exit_formal_budget_decrement_stays_safe",
+                distinct_non_exit_formal_budget_decrement_stays_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/fp_counted_user_member_inc.verdicts.lock"
+    ));
 }

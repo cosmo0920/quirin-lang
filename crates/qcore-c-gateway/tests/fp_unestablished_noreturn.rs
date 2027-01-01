@@ -37,6 +37,8 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::{DECLARATIONS, clang_available};
 
@@ -49,24 +51,28 @@ const PRELUDE: &str = "\
 void cg_die_plain(void);
 ";
 
+const CONTRACT_FILES: [(&str, &str); 5] = [
+    ("cg21_call_exits.qcore", CG21_FIXTURE),
+    (
+        "clang_gap.qcore",
+        include_str!("fixtures/contracts/clang_gap.qv"),
+    ),
+    ("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
+    (
+        "q_nullable.qcore",
+        include_str!("fixtures/contracts/q_nullable.qv"),
+    ),
+    (
+        "q_rich_modes.qcore",
+        include_str!("fixtures/contracts/q_rich_modes.qv"),
+    ),
+];
+
 fn contracts() -> ResourceContracts {
-    let file = |name: &str, text: &str| (name.to_owned(), text.to_owned());
-    let sources = BTreeMap::from([
-        file("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
-        file(
-            "q_rich_modes.qcore",
-            include_str!("fixtures/contracts/q_rich_modes.qv"),
-        ),
-        file(
-            "q_nullable.qcore",
-            include_str!("fixtures/contracts/q_nullable.qv"),
-        ),
-        file(
-            "clang_gap.qcore",
-            include_str!("fixtures/contracts/clang_gap.qv"),
-        ),
-        file("cg21_call_exits.qcore", CG21_FIXTURE),
-    ]);
+    let sources = CONTRACT_FILES
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+        .collect::<BTreeMap<_, _>>();
     load_resource_contract_sources(&sources).expect("contracts load")
 }
 
@@ -96,6 +102,15 @@ fn run_c11(source: &str) -> Run {
     let result = summary
         .and_then(|s| s.functions.get("subject"))
         .unwrap_or_else(|| panic!("no summary for `subject`: {outcome:?}"));
+    verdict_lock::record_running_case(
+        &text,
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         unsupported: result
@@ -411,4 +426,18 @@ fn c11_leak_after_unestablished_noreturn_stays_unsafe() {
             .any(|d| matches!(d, LegacyDiagnosticKind::Leak { .. })),
         "Leak after unestablished no-return must stay Unsafe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/fp_unestablished_noreturn.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("fp_unestablished_noreturn","subject","fp_unestablished_noreturn",&verdict_lock::canonical_contracts_sha256(&CONTRACT_FILES),&[("unit_downgrades_double_release_uaf_and_rae_after_unestablished_noreturn", unit_downgrades_double_release_uaf_and_rae_after_unestablished_noreturn as fn()),("unit_double_release_before_same_line_or_without_noreturn_stays_unsafe", unit_double_release_before_same_line_or_without_noreturn_stays_unsafe as fn()),("unit_leak_after_unestablished_noreturn_stays_unsafe_and_unknown_never_promotes_to_safe", unit_leak_after_unestablished_noreturn_stays_unsafe_and_unknown_never_promotes_to_safe as fn()),("c11_double_release_after_unestablished_noreturn_downgrades_to_unknown", c11_double_release_after_unestablished_noreturn_downgrades_to_unknown as fn()),("c11_use_after_release_after_unestablished_noreturn_downgrades_to_unknown", c11_use_after_release_after_unestablished_noreturn_downgrades_to_unknown as fn()),("c11_double_release_before_or_without_unestablished_noreturn_stays_unsafe", c11_double_release_before_or_without_unestablished_noreturn_stays_unsafe as fn()),("c11_leak_after_unestablished_noreturn_stays_unsafe", c11_leak_after_unestablished_noreturn_stays_unsafe as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/fp_unestablished_noreturn.verdicts.lock"
+    ));
 }

@@ -1,0 +1,65 @@
+{
+  "cases": {
+    "c11_double_release_after_unestablished_noreturn_downgrades_to_unknown#01": {
+      "contracts": "fp_unestablished_noreturn",
+      "contracts_sha256": "2b6b420a9ec4fb18f88f3b1e8a19caf4f2a76bab8610b86c20158f134288842d",
+      "diagnostics": [
+        "Unsupported { description: \"fp-downgrade(unestablished-noreturn): double-release candidate (acquired line 15) follows unestablished no-return call at line 18\" }",
+        "Unsupported { description: \"no-return contract of `cg_die_plain` not established at this call: its declaration here is not `noreturn`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "02b7fc118c7aadcb2099796e86ba57be32b2434057b15e94722dfea583f895da",
+      "verdict": "Unknown"
+    },
+    "c11_double_release_before_or_without_unestablished_noreturn_stays_unsafe#01": {
+      "contracts": "fp_unestablished_noreturn",
+      "contracts_sha256": "2b6b420a9ec4fb18f88f3b1e8a19caf4f2a76bab8610b86c20158f134288842d",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 15 }",
+        "Unsupported { description: \"no-return contract of `cg_die_plain` not established at this call: its declaration here is not `noreturn`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c28c8f56295f449cb5436971bc8f9b6fbb0a67a0fb029a24bf34ff90cfa01eda",
+      "verdict": "Unsafe"
+    },
+    "c11_double_release_before_or_without_unestablished_noreturn_stays_unsafe#02": {
+      "contracts": "fp_unestablished_noreturn",
+      "contracts_sha256": "2b6b420a9ec4fb18f88f3b1e8a19caf4f2a76bab8610b86c20158f134288842d",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 15 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ccbf78dd956e624621c541cd6945ee5e2092cb33b20cbbce86c53a7884b9c521",
+      "verdict": "Unsafe"
+    },
+    "c11_leak_after_unestablished_noreturn_stays_unsafe#01": {
+      "contracts": "fp_unestablished_noreturn",
+      "contracts_sha256": "2b6b420a9ec4fb18f88f3b1e8a19caf4f2a76bab8610b86c20158f134288842d",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }",
+        "Unsupported { description: \"no-return contract of `cg_die_plain` not established at this call: its declaration here is not `noreturn`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ab6e1012deace3dca590caf3c8dc86819a4ae0f3ab606ba5120a90fd62910793",
+      "verdict": "Unsafe"
+    },
+    "c11_use_after_release_after_unestablished_noreturn_downgrades_to_unknown#01": {
+      "contracts": "fp_unestablished_noreturn",
+      "contracts_sha256": "2b6b420a9ec4fb18f88f3b1e8a19caf4f2a76bab8610b86c20158f134288842d",
+      "diagnostics": [
+        "Unsupported { description: \"fp-downgrade(unestablished-noreturn): double-release candidate (acquired line 15) follows unestablished no-return call at line 18\" }",
+        "Unsupported { description: \"no-return contract of `cg_die_plain` not established at this call: its declaration here is not `noreturn`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2e23392e3871af5ccc2c81bbe1f0bdd4e4f8f0cc4abf2a81d386afde1079cdf6",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fp_unestablished_noreturn"
+}

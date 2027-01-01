@@ -1,0 +1,62 @@
+{
+  "cases": {
+    "distinct_non_exit_formal_budget_decrement_stays_safe#01": {
+      "contracts": "fp_counted_user_member_inc",
+      "contracts_sha256": "c5cb9d838db2d9e642ec9d623cd9fbaa5fcd82be1cec87334d2cfb8b96a13aa3",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "813e5056c2ece1e22895e7c78d4dcc17663dfbf8ed81542763a51617c1372bfd",
+      "verdict": "Safe"
+    },
+    "flb_hs_buf_acquire_missing_increment_is_unsafe#01": {
+      "contracts": "fp_counted_user_member_inc",
+      "contracts_sha256": "c5cb9d838db2d9e642ec9d623cd9fbaa5fcd82be1cec87334d2cfb8b96a13aa3",
+      "diagnostics": [
+        "CountedUser { description: \"`resource_user_exit(buffer, 0, added)` is refuted: a path returning 0 has added 0 users of `buffer`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "21a76c888713d6f057854d2cb1e137e00af5ffd6a8b60f36948dae19a63da1b8",
+      "verdict": "Unsafe"
+    },
+    "flb_hs_buf_acquire_partial_missing_increment_is_unsafe#01": {
+      "contracts": "fp_counted_user_member_inc",
+      "contracts_sha256": "c5cb9d838db2d9e642ec9d623cd9fbaa5fcd82be1cec87334d2cfb8b96a13aa3",
+      "diagnostics": [
+        "CountedUser { description: \"`resource_user_exit(buffer, 0, added)` is refuted: a path returning 0 has added 0 users of `buffer`\" }",
+        "Unsupported { description: \"counted-user operation `buffer -> users ++` on `buffer` has an unresolved record type\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0b8292402b521d92be8b6b2e19ece1bfc2ade11a59156a59736a5aa6ed7f7118",
+      "verdict": "Unsafe"
+    },
+    "flb_hs_buf_acquire_with_task_counter_is_not_unsafe#01": {
+      "contracts": "fp_counted_user_member_inc",
+      "contracts_sha256": "c5cb9d838db2d9e642ec9d623cd9fbaa5fcd82be1cec87334d2cfb8b96a13aa3",
+      "diagnostics": [
+        "Unsupported { description: \"counted users undecided: `resource_user_exit(buffer, 0, added)`: a direct counter write `buffer -> users ++` with an unresolved record type\" }",
+        "Unsupported { description: \"counted-user operation `buffer -> users ++` on `buffer` has an unresolved record type\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9d40fc223aeae5c13da337ab0e83896d6bc16af83bd89d08080e4419c10afca7",
+      "verdict": "Unknown"
+    },
+    "flb_hs_buf_acquire_without_other_counter_contracts_is_not_unsafe#01": {
+      "contracts": "fp_counted_user_member_inc",
+      "contracts_sha256": "c5cb9d838db2d9e642ec9d623cd9fbaa5fcd82be1cec87334d2cfb8b96a13aa3",
+      "diagnostics": [
+        "Unsupported { description: \"counted users undecided: `resource_user_exit(buffer, 0, added)`: a direct counter write `buffer -> users ++` with an unresolved record type\" }",
+        "Unsupported { description: \"counted-user operation `buffer -> users ++` on `buffer` has an unresolved record type\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d23226aa27bcf7e2e3cd10132a48a21cd689d6cb617dfde1f40c14e979737a2f",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fp_counted_user_member_inc"
+}
