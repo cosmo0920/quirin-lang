@@ -1,12 +1,11 @@
 {
-  "schema_version": 1,
-  "suite": "return_correlated_write_body_check",
   "cases": {
     "defining_unit_addr_taken_status_copy_and_errno_confirms_and_negative_withdraws#01": {
       "contracts": "return_correlated_write_body_check",
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "a455d100276ce41e3a040d4fcc7dcc3104188406309b03d69171261f91f8716d",
       "verdict": "Safe"
     },
@@ -17,6 +16,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "021519f0ac4052a6db3af48516e8ddcc020a17c725f540648ea9beff16f74a7a",
       "verdict": "Unknown"
     },
@@ -25,6 +25,7 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "d5c1ceab3a79630ef2e55b93506a85564669d2087c83ddb1da577100875b91a7",
       "verdict": "Safe"
     },
@@ -35,6 +36,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "5689f1ae6fb9691e168791719e7500e15a5ff33726aa92ebf2923c025055ef40",
       "verdict": "Unknown"
     },
@@ -45,6 +47,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "554cfd50cd96432ef4b943f6bca6a904a075d76d23e127245c0c433894728c05",
       "verdict": "Unknown"
     },
@@ -55,6 +58,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "d765706edc3ddc9cfd505882dfe96d62688b2854be15257704225e47ea6e4991",
       "verdict": "Unknown"
     },
@@ -63,6 +67,7 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "2326a512dd6b1ddd39eb8ca10fefa725542ac5767a437370c3f965b80082d3fe",
       "verdict": "Safe"
     },
@@ -73,6 +78,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "29198163d0fe7ddbb927546c3ed9b7ee4470237e96968691bb4640880e0ac10b",
       "verdict": "Unknown"
     },
@@ -83,6 +89,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "81f32bbc4c98d9db09748c8e5d91a16a1e695cf6a153d6cde23ab869edace6ee",
       "verdict": "Unknown"
     },
@@ -93,6 +100,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "685a48975e7226e94483e190079b43e03bf621bc5617ac391e5e1535fcd93401",
       "verdict": "Unknown"
     },
@@ -103,6 +111,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "23acc166a24b8a500183f409941691e47910ae4bbee010f32a83e5998cb31214",
       "verdict": "Unknown"
     },
@@ -113,6 +122,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "8966ec6ea3a855b79066fb345432b165df78108753868b44d96ecc5ea9a67279",
       "verdict": "Unknown"
     },
@@ -123,6 +133,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic val is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "b0ca47bb8de248e6e07156c59f672b6a05c87fa4cb2a2efc0280e82318e66323",
       "verdict": "Unknown"
     },
@@ -131,6 +142,7 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "17a96ed8a77244d31f5784330df4d9dcca043743c48a3710a3270906cc3b875d",
       "verdict": "Safe"
     },
@@ -139,6 +151,7 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "ca2b331d1f4e0af28d9438adbf46f8a8e8675aeb23ecf5364139e3a79cdb3216",
       "verdict": "Safe"
     },
@@ -147,6 +160,7 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "472b61626ed2ad89794d3b778f4d648b7e89e99c3785e79f77b12051ec2edb6d",
       "verdict": "Safe"
     },
@@ -157,6 +171,7 @@
         "UninitializedCallArgument: argument 1 of sink_int: initialization of automatic y is unproved"
       ],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "10c023e51152679784f6f43abf58f465648cfb905ce48f9335d2bcf9ebe74112",
       "verdict": "Unknown"
     },
@@ -165,8 +180,11 @@
       "contracts_sha256": "2c42b9d300bc18d5718bc9cf8e93105598c25c7f6568dadbab1f13edc679d99d",
       "diagnostics": [],
       "entry": "subject",
+      "rule_citation": null,
       "source_sha256": "235d56f66802c3de89c73c13a4507adcb5d4596b8b315c54530efe812f6bfe6d",
       "verdict": "Safe"
     }
-  }
+  },
+  "schema_version": 1,
+  "suite": "return_correlated_write_body_check"
 }
