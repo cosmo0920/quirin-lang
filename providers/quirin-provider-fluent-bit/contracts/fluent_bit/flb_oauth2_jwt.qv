@@ -115,11 +115,14 @@ contract {
 //   `struct flb_oauth2_jwks_key` entries, destroys and recreates
 //   `cache->entries` without freeing `cache`, and returns `0` or `-1`. Borrows
 //   `cache`.
-// - `oauth2_jwks_parse_key` (`src/flb_oauth2_jwt.c:747-844`, static, unique):
+// - `oauth2_jwks_parse_key` (`src/flb_oauth2_jwt.c:717-822`, static, unique,
+//   audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb):
 //   parses RSA JWK fields from `key_obj`, allocates a fresh
-//   `struct flb_oauth2_jwks_key` via `flb_calloc`, cleans up partial strings
-//   on error (`return -1`), and writes the non-NULL caller-owned key to
-//   `*key_out` on `return 0`. Borrows `key_obj`.
+//   `struct flb_oauth2_jwks_key` via `flb_calloc`, optionally checks `pin`
+//   via `oauth2_jwks_check_pin` (read-only `memcmp`), cleans up partial
+//   strings/key on error or mismatch (`return -1` / `return 1`), and writes
+//   the non-NULL caller-owned key to `*key_out` on `return 0`. Borrows
+//   `key_obj` and `pin`.
 // - `oauth2_jwks_parse_json` (`src/flb_oauth2_jwt.c:846-946`, static, unique):
 //   converts `jwks_json` to msgpack, parses RSA keys into `cache->entries`,
 //   frees `mp_buf` and `msgpack_unpacked` on every path, and returns `0` or
@@ -132,10 +135,12 @@ contract {
 };
 
 extern fn oauth2_jwks_parse_key(key_obj: ptr<mut, u8>,
+                                pin: ptr<const, u8>,
                                 key_out: ptr<mut, ptr<mut, u8>>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(key_obj);
+    ensures normal resource_borrowed(pin);
     ensures normal resource_on_return(eq, 0, resource_out(key_out, nonnull));
     ensures normal resource_on_return(ne, 0, resource_borrowed(key_out));
     ensures normal resource_return_none();

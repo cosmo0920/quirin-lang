@@ -15788,7 +15788,7 @@
       "sha256": "cb5824397aa638568eaf46c46abb1b514f02a010f3a1ee7ad8975f255d8fe041"
     },
     "fluent_bit/flb_oauth2_jwt.qv": {
-      "clause_count": 85,
+      "clause_count": 86,
       "declaration_count": 21,
       "declarations": [
         {
@@ -15920,7 +15920,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "oauth2_jwks_parse_key",
           "resource_mode": null,
           "resource_table": "relational"
@@ -16057,7 +16057,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "660aeddfe0e8331b36ffc8819fbe89c8a5591b1ef8710819cf80315fea357399"
+      "sha256": "a863b04af5b3e622049e80ab9a23df659939d9e310df433c6f38ffba2a4c336f"
     },
     "fluent_bit/flb_output.qv": {
       "clause_count": 120,

@@ -88021,22 +88021,22 @@
     {
       "function": "oauth2_jwks_parse_key",
       "module": "fluent_bit/flb_oauth2_jwt.qv",
-      "contract_sha256": "3cf577b063f7845b4900e03ea2d904d099e4c927620453ada5e1b0c22f92c7b9",
-      "pinned_at": "2026-12-26T00:48:35Z",
+      "contract_sha256": "e38a0862ccb892e5f04fd900f4c7e6f0b5fdc8bec88f8941c3a712f3114d9816",
+      "pinned_at": "2027-01-01T08:52:48Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "da48bebbd878116853252914d9766491449e770f"
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
             }
           ],
           "sites": [
             {
               "path": "src/flb_oauth2_jwt.c",
               "kind": "definition",
-              "declaration_sha256": "32cfb4cc187bd96f88b9209d3bfeb2c851bf6bae095f857fc32e1b1d8e8ae660",
-              "body_sha256": "78741f8351e3bc2d60e41b9d181a023aa98cb5573bc72a1f64e710b0964843ef"
+              "declaration_sha256": "c7cf7b0abfc1bfeee9e7ae468b7a1b0d3d6552b9972dc9032b8714996f7741a6",
+              "body_sha256": "81687328d8b6020555ebacd6376b257d93edb4989971019583465754e5a64411"
             }
           ]
         }
