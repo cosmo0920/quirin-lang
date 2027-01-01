@@ -72,6 +72,8 @@ pub enum CustodyFpMechanism {
     /// preceded a `DoubleRelease`, `UseAfterRelease`, or `ReleaseAfterEscape` diagnostic,
     /// fabricating a fallthrough path past a terminating call (C-19).
     UnestablishedNoreturn,
+    /// Uncontracted store through `*out` preceded a `DoubleRelease` or `UseAfterRelease`.
+    UncontractedOutParamStore,
 }
 
 impl CustodyFpMechanism {
@@ -88,6 +90,7 @@ impl CustodyFpMechanism {
             Self::UnmappedExitLine => "unmapped-exit-line",
             Self::ReturnAndContainerCustodyConflict => "return-and-container-custody-conflict",
             Self::UnestablishedNoreturn => "unestablished-noreturn",
+            Self::UncontractedOutParamStore => "uncontracted-out-param-store",
         }
     }
 }
@@ -154,15 +157,54 @@ impl FpDowngradeReport {
     }
 }
 
-/// Pure predicate matching `QCore.CustodyFpClassifier.shouldDowngradeLeak`:
-/// a `Leak` at `leak_line` is downgraded from `Unsafe` to `Unknown` iff
+/// Whether an `Unsupported` diagnostic description records a store through an
+/// indirect pointer (`*...`) without an out-parameter contract.
+#[must_use]
+pub fn is_uncontracted_out_param_store(description: &str) -> bool {
+    description.ends_with("without an out-parameter contract")
+        && (description.starts_with("store through `*")
+            || description.starts_with("store through *")
+            || description.contains("stored through `*"))
+}
+
+/// Pure predicate matching `QCore.OutParamOverwriteLoopFp.shouldDowngradeOutParamViolation`:
+/// a `DoubleRelease` or `UseAfterRelease` at `violation_line` is downgraded from
+/// `Unsafe` to `Unknown` iff the function carries an `Unsupported` uncontracted
+/// out-parameter store at some line `store_line <= violation_line` (with
+/// `store_line > 0`). Never applies to `Leak` or `ReleaseAfterEscape`.
+#[must_use]
+pub fn out_param_violation_downgrade_reason(
+    violation_line: usize,
+    uncontracted_out_param_store_lines: &BTreeSet<usize>,
+) -> Option<(CustodyFpMechanism, Option<usize>)> {
+    if violation_line == 0 {
+        return None;
+    }
+    let prior_store_line = uncontracted_out_param_store_lines
+        .iter()
+        .copied()
+        .rfind(|&sline| sline > 0 && sline <= violation_line)?;
+    Some((
+        CustodyFpMechanism::UncontractedOutParamStore,
+        Some(prior_store_line),
+    ))
+}
+
+/// Pure predicate matching `QCore.CustodyFpClassifier.shouldDowngradeLeak` and
+/// `QCore.OutParamOverwriteLoopFp.shouldDowngradeLoopLeak`:
+/// a `Leak` at `leak_line` (acquired at `acquisition_line`) is downgraded from
+/// `Unsafe` to `Unknown` iff
 /// - `leak_line == 0` and line 0 is not the closing-brace exit, OR
 /// - an `UnknownAlias` was recorded at a release site on some earlier line
 ///   `release_line < leak_line` (with `release_line > 0`) AND the function
-///   already carries an `UnknownAlias` diagnostic leaf.
+///   already carries an `UnknownAlias` diagnostic leaf, OR
+/// - the leak is a loop-back-edge leak (`acquisition_line > leak_line`) AND the
+///   function already carries an `UnknownAlias` diagnostic leaf alongside at
+///   least one release-site `UnknownAlias` (`release_line > 0`).
 #[must_use]
 pub fn leak_downgrade_reason(
     leak_line: usize,
+    acquisition_line: usize,
     zero_line: ZeroLine,
     release_unknown_alias_lines: &BTreeSet<usize>,
     has_unknown_alias_leaf: bool,
@@ -176,19 +218,34 @@ pub fn leak_downgrade_reason(
     if !has_unknown_alias_leaf {
         return None;
     }
-    let prior_release_line = release_unknown_alias_lines
+    if let Some(prior_release_line) = release_unknown_alias_lines
         .iter()
         .copied()
-        .rfind(|&rline| rline > 0 && rline < leak_line)?;
-    Some((
-        CustodyFpMechanism::UnknownAliasAtRelease,
-        Some(prior_release_line),
-    ))
+        .rfind(|&rline| rline > 0 && rline < leak_line)
+    {
+        return Some((
+            CustodyFpMechanism::UnknownAliasAtRelease,
+            Some(prior_release_line),
+        ));
+    }
+    if acquisition_line > leak_line
+        && let Some(release_line) = release_unknown_alias_lines
+            .iter()
+            .copied()
+            .find(|&rline| rline > 0)
+    {
+        return Some((
+            CustodyFpMechanism::UnknownAliasAtRelease,
+            Some(release_line),
+        ));
+    }
+    None
 }
 
-/// Downgrade unvalidated `Leak` diagnostics in `diagnostics` from `Unsafe` to
-/// `Unknown` (`Unsupported`), preserving every `UnknownAlias` leaf and never
-/// promoting any row to `Safe` or `Pending`.
+/// Downgrade unvalidated `Leak`, `DoubleRelease`, and `UseAfterRelease`
+/// diagnostics in `diagnostics` from `Unsafe` to `Unknown` (`Unsupported`),
+/// preserving every `UnknownAlias` and `Unsupported` leaf and never promoting
+/// any row to `Safe` or `Pending`.
 pub fn downgrade_unvalidated_unsafe(
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
     zero_line: ZeroLine,
@@ -197,54 +254,107 @@ pub fn downgrade_unvalidated_unsafe(
     let has_unknown_alias_leaf = diagnostics
         .iter()
         .any(|d| matches!(d.kind, LegacyDiagnosticKind::UnknownAlias { .. }));
+    let uncontracted_out_param_store_lines: BTreeSet<usize> = diagnostics
+        .iter()
+        .filter_map(|d| match &d.kind {
+            LegacyDiagnosticKind::Unsupported { description }
+                if d.line > 0 && is_uncontracted_out_param_store(description) =>
+            {
+                Some(d.line)
+            }
+            _ => None,
+        })
+        .collect();
 
     let mut to_remove = Vec::new();
     let mut to_insert = Vec::new();
     let mut downgraded = Vec::new();
 
     for diag in diagnostics.iter() {
-        let LegacyDiagnosticKind::Leak { acquisition_line } = diag.kind else {
-            continue;
-        };
-        let Some((mechanism, release_alias_line)) = leak_downgrade_reason(
-            diag.line,
-            zero_line,
-            release_unknown_alias_lines,
-            has_unknown_alias_leaf,
-        ) else {
-            continue;
-        };
-        let description = match (mechanism, release_alias_line) {
-            (CustodyFpMechanism::UnmappedExitLine, _) => format!(
-                "fp-downgrade({}): leak candidate (acquired line {}) has no mapped source exit line (line 0)",
-                mechanism.code(),
-                acquisition_line,
-            ),
-            (CustodyFpMechanism::UnknownAliasAtRelease, Some(rline)) => format!(
-                "fp-downgrade({}): leak candidate (acquired line {}) follows unresolved alias at release site line {}",
-                mechanism.code(),
-                acquisition_line,
-                rline,
-            ),
-            (other, _) => format!(
-                "fp-downgrade({}): leak candidate (acquired line {}) is unvalidated",
-                other.code(),
-                acquisition_line,
-            ),
-        };
-        to_remove.push(diag.clone());
-        to_insert.push(LegacyDiagnostic {
-            function: diag.function.clone(),
-            line: diag.line,
-            kind: LegacyDiagnosticKind::Unsupported { description },
-        });
-        downgraded.push(DowngradedDiagnostic {
-            function: diag.function.clone(),
-            line: diag.line,
-            acquisition_line,
-            mechanism,
-            release_alias_line,
-        });
+        match diag.kind {
+            LegacyDiagnosticKind::Leak { acquisition_line } => {
+                let Some((mechanism, release_alias_line)) = leak_downgrade_reason(
+                    diag.line,
+                    acquisition_line,
+                    zero_line,
+                    release_unknown_alias_lines,
+                    has_unknown_alias_leaf,
+                ) else {
+                    continue;
+                };
+                let description = match (mechanism, release_alias_line) {
+                    (CustodyFpMechanism::UnmappedExitLine, _) => format!(
+                        "fp-downgrade({}): leak candidate (acquired line {}) has no mapped source exit line (line 0)",
+                        mechanism.code(),
+                        acquisition_line,
+                    ),
+                    (CustodyFpMechanism::UnknownAliasAtRelease, Some(rline)) => format!(
+                        "fp-downgrade({}): leak candidate (acquired line {}) follows unresolved alias at release site line {}",
+                        mechanism.code(),
+                        acquisition_line,
+                        rline,
+                    ),
+                    (other, _) => format!(
+                        "fp-downgrade({}): leak candidate (acquired line {}) is unvalidated",
+                        other.code(),
+                        acquisition_line,
+                    ),
+                };
+                to_remove.push(diag.clone());
+                to_insert.push(LegacyDiagnostic {
+                    function: diag.function.clone(),
+                    line: diag.line,
+                    kind: LegacyDiagnosticKind::Unsupported { description },
+                });
+                downgraded.push(DowngradedDiagnostic {
+                    function: diag.function.clone(),
+                    line: diag.line,
+                    acquisition_line,
+                    mechanism,
+                    release_alias_line,
+                });
+            }
+            LegacyDiagnosticKind::DoubleRelease { acquisition_line }
+            | LegacyDiagnosticKind::UseAfterRelease { acquisition_line } => {
+                let Some((mechanism, store_line)) = out_param_violation_downgrade_reason(
+                    diag.line,
+                    &uncontracted_out_param_store_lines,
+                ) else {
+                    continue;
+                };
+                let kind_label = match diag.kind {
+                    LegacyDiagnosticKind::DoubleRelease { .. } => "double-release",
+                    LegacyDiagnosticKind::UseAfterRelease { .. } => "use-after-release",
+                    _ => unreachable!(),
+                };
+                let description = match store_line {
+                    Some(sline) => format!(
+                        "fp-downgrade({}): {kind_label} candidate (acquired line {}) follows uncontracted out-parameter store at line {sline}",
+                        mechanism.code(),
+                        acquisition_line,
+                    ),
+                    None => format!(
+                        "fp-downgrade({}): {kind_label} candidate (acquired line {}) follows uncontracted out-parameter store",
+                        mechanism.code(),
+                        acquisition_line,
+                    ),
+                };
+                to_remove.push(diag.clone());
+                to_insert.push(LegacyDiagnostic {
+                    function: diag.function.clone(),
+                    line: diag.line,
+                    kind: LegacyDiagnosticKind::Unsupported { description },
+                });
+                downgraded.push(DowngradedDiagnostic {
+                    function: diag.function.clone(),
+                    line: diag.line,
+                    acquisition_line,
+                    mechanism,
+                    release_alias_line: store_line,
+                });
+            }
+            _ => {}
+        }
     }
 
     for diag in to_remove {
@@ -684,6 +794,143 @@ mod tests {
         assert!(r_absent.is_empty());
         assert_eq!(
             verdict::classify(&absent.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+    }
+
+    #[test]
+    fn downgrades_c08_c10_uncontracted_out_param_store_double_release_and_uar() {
+        let mut diags = BTreeSet::from([
+            LegacyDiagnostic {
+                function: "flb_parser_cri_do".to_owned(),
+                line: 199,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "store through `*out_buf` without an out-parameter contract"
+                        .to_owned(),
+                },
+            },
+            LegacyDiagnostic {
+                function: "flb_parser_cri_do".to_owned(),
+                line: 209,
+                kind: LegacyDiagnosticKind::DoubleRelease {
+                    acquisition_line: 180,
+                },
+            },
+            LegacyDiagnostic {
+                function: "flb_parser_cri_do".to_owned(),
+                line: 204,
+                kind: LegacyDiagnosticKind::UseAfterRelease {
+                    acquisition_line: 180,
+                },
+            },
+        ]);
+        let report = downgrade_unvalidated_unsafe(&mut diags, ZeroLine::Unmapped, &BTreeSet::new());
+        assert_eq!(report.downgraded.len(), 2);
+        assert!(
+            report
+                .downgraded
+                .iter()
+                .all(|d| d.mechanism == CustodyFpMechanism::UncontractedOutParamStore)
+        );
+        assert_eq!(
+            verdict::classify(&diags.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unknown
+        );
+    }
+
+    #[test]
+    fn preserves_tp_d4_leak_and_tp_d7_release_after_escape_and_genuine_double_release() {
+        // TP D-4: uncontracted out-param store + Leak MUST stay Unsafe.
+        let mut d4 = BTreeSet::from([
+            LegacyDiagnostic {
+                function: "flb_utils_get_machine_id".to_owned(),
+                line: 100,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "store through `*out_id` without an out-parameter contract"
+                        .to_owned(),
+                },
+            },
+            make_leak("flb_utils_get_machine_id", 120, 80),
+        ]);
+        let report_d4 = downgrade_unvalidated_unsafe(&mut d4, ZeroLine::Unmapped, &BTreeSet::new());
+        assert!(report_d4.is_empty());
+        assert_eq!(
+            verdict::classify(&d4.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+
+        // TP D-7: uncontracted out-param store + ReleaseAfterEscape MUST stay Unsafe.
+        let mut d7 = BTreeSet::from([
+            LegacyDiagnostic {
+                function: "flb_sp_task_create".to_owned(),
+                line: 100,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "store through `*out` without an out-parameter contract"
+                        .to_owned(),
+                },
+            },
+            LegacyDiagnostic {
+                function: "flb_sp_task_create".to_owned(),
+                line: 120,
+                kind: LegacyDiagnosticKind::ReleaseAfterEscape {
+                    acquisition_line: 80,
+                },
+            },
+        ]);
+        let report_d7 = downgrade_unvalidated_unsafe(&mut d7, ZeroLine::Unmapped, &BTreeSet::new());
+        assert!(report_d7.is_empty());
+        assert_eq!(
+            verdict::classify(&d7.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+
+        // Genuine DoubleRelease without uncontracted out-param store MUST stay Unsafe.
+        let mut genuine = BTreeSet::from([LegacyDiagnostic {
+            function: "genuine_double_release".to_owned(),
+            line: 50,
+            kind: LegacyDiagnosticKind::DoubleRelease {
+                acquisition_line: 10,
+            },
+        }]);
+        let report_genuine =
+            downgrade_unvalidated_unsafe(&mut genuine, ZeroLine::Unmapped, &BTreeSet::new());
+        assert!(report_genuine.is_empty());
+        assert_eq!(
+            verdict::classify(&genuine.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+    }
+
+    #[test]
+    fn downgrades_c09_loop_back_edge_leak_with_release_unknown_alias() {
+        // C-09: Leak at line 404 of acquisition 517 (acquisition_line > leak_line)
+        // with release-site UnknownAlias at line 541.
+        let mut diags = BTreeSet::from([
+            make_leak("flb_parser_decoder_do", 404, 517),
+            make_unknown_alias("flb_parser_decoder_do", 541, "extra_mp_sbuf"),
+        ]);
+        let report =
+            downgrade_unvalidated_unsafe(&mut diags, ZeroLine::Unmapped, &BTreeSet::from([541]));
+        assert_eq!(report.downgraded.len(), 1);
+        assert_eq!(
+            report.downgraded[0].mechanism,
+            CustodyFpMechanism::UnknownAliasAtRelease
+        );
+        assert_eq!(
+            verdict::classify(&diags.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unknown
+        );
+
+        // Without release_unknown_alias_lines, loop-back-edge leak stays Unsafe.
+        let mut no_release = BTreeSet::from([
+            make_leak("flb_parser_decoder_do", 404, 517),
+            make_unknown_alias("flb_parser_decoder_do", 541, "extra_mp_sbuf"),
+        ]);
+        let report_no_release =
+            downgrade_unvalidated_unsafe(&mut no_release, ZeroLine::Unmapped, &BTreeSet::new());
+        assert!(report_no_release.is_empty());
+        assert_eq!(
+            verdict::classify(&no_release.iter().cloned().collect::<Vec<_>>()),
             AnalysisStatus::Unsafe
         );
     }

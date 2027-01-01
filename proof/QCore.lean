@@ -581,6 +581,7 @@ import QCore.OsEndpointPostState
 import QCore.OtelEncodeFailureWitness
 import QCore.OtelProtoObligations
 import QCore.OtherAdjacencyWriteReaders
+import QCore.OutParamOverwriteLoopFp
 import QCore.OutParamWrittenBodyCheck
 import QCore.OutParameterBodySummary
 import QCore.OutParameterScalarFramePremise
