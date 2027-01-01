@@ -68,6 +68,28 @@ struct StoreRead<'v> {
 }
 
 impl Parser<'_> {
+    /// Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: whether `name` is a verified
+    /// frame-local scalar-address pointer (`T *_vp = &_uva;`) in this
+    /// function. Fast-paths to `false` without invoking Clang when `&` never
+    /// appears in the function's tokens.
+    pub(super) fn is_local_address_pointer(&self, name: &str) -> bool {
+        if !crate::gateway_rules::enabled(RULE)
+            || self.protected_formals.contains(name)
+            || self.descriptor_names.contains(name)
+            || !self.tokens.iter().any(|token| token.text == "&")
+        {
+            return false;
+        }
+        let Some(index) = self.typed_positions_index() else {
+            return false;
+        };
+        let Some(target) = index.local_address_pointers().get(name) else {
+            return false;
+        };
+        !self.protected_formals.contains(&target.target_name)
+            && !self.descriptor_names.contains(&target.target_name)
+    }
+
     /// Hook (rule 41), the last step of `expression_statement`: a statement
     /// refused with one of [`FAMILIES`].
     pub(super) fn scalar_statement_form(
@@ -340,6 +362,20 @@ impl Parser<'_> {
         let name = declaration["name"]
             .as_str()
             .ok_or(Refusal::UnreadDestination)?;
+        // Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: a pointer local initialized
+        // from `&scalar_local` (`T *_vp = &_uva;`) that never escapes, carries
+        // no custody, and is only ever directly dereferenced lowers to `NoOp`.
+        if !self.protected_formals.contains(name)
+            && !self.descriptor_names.contains(name)
+            && let Some(target) = crate::scalar_local_address_pointer::verified_declaration(
+                declaration,
+                index.local_address_pointers(),
+            )
+            && !self.protected_formals.contains(&target.target_name)
+            && !self.descriptor_names.contains(&target.target_name)
+        {
+            return Ok(LegacyInstruction::NoOp);
+        }
         let never_bound = |name: &str| self.joined_never_bound(name);
         let mut reader = index.reader(&never_bound);
         reader.unevaluated_queries = true;
@@ -465,7 +501,7 @@ impl Parser<'_> {
     /// its classes, before the decision, and the reader's plan.
     fn scalar_form_store_read<'v>(
         &self,
-        index: &StatementIndex,
+        index: &'v StatementIndex,
         place: &'v Value,
         value: Option<&Value>,
     ) -> Result<StoreRead<'v>, Refusal> {
@@ -476,20 +512,37 @@ impl Parser<'_> {
         // Card SCALAR-FORMS-ADDRESS-DEREF-PLACE: C11 6.5.3.2p3 `*(&X)` is the
         // named object `X` with `X`'s own class, never a pointer dereference.
         let bare = crate::address_deref_place::unwrap_named_object(bare).unwrap_or(bare);
-        let named = (kind(bare) == "DeclRefExpr")
-            .then(|| {
-                Some((
-                    bare["referencedDecl"]["id"].as_str()?,
-                    bare["referencedDecl"]["name"].as_str()?,
-                ))
-            })
-            .flatten();
+        // Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: `*_vp` where `_vp` is a
+        // verified frame-local scalar-address pointer (`T *_vp = &_uva;`)
+        // lowers to `_uva`'s own scalar place.
+        let local_addr_target = crate::scalar_local_address_pointer::unwrap_deref(
+            bare,
+            index.local_address_pointers(),
+        )
+        .filter(|target| {
+            !self.protected_formals.contains(&target.target_name)
+                && !self.descriptor_names.contains(&target.target_name)
+        });
+        let named = if let Some(target) = local_addr_target {
+            Some((target.target_id.as_str(), target.target_name.as_str()))
+        } else {
+            (kind(bare) == "DeclRefExpr")
+                .then(|| {
+                    Some((
+                        bare["referencedDecl"]["id"].as_str()?,
+                        bare["referencedDecl"]["name"].as_str()?,
+                    ))
+                })
+                .flatten()
+        };
         let destination = match named {
             Some((id, name)) => {
-                if !matches!(
-                    bare["referencedDecl"]["kind"].as_str(),
-                    Some("VarDecl" | "ParmVarDecl")
-                ) {
+                if local_addr_target.is_none()
+                    && !matches!(
+                        bare["referencedDecl"]["kind"].as_str(),
+                        Some("VarDecl" | "ParmVarDecl")
+                    )
+                {
                     Destination::Unread
                 } else {
                     self.scalar_form_name(index.function.as_ref(), id, name, &reader)

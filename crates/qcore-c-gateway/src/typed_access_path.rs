@@ -319,6 +319,11 @@ pub(crate) struct StatementIndex {
     /// the lowering of a statement whose enclosing parentheses the parser
     /// dropped.
     pub(crate) in_parentheses: std::cell::Cell<bool>,
+    /// Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: verified frame-local
+    /// scalar-address pointers (`T *_vp = &_uva;`) in this function, computed
+    /// lazily once per function.
+    local_address_pointers:
+        Arc<OnceCell<BTreeMap<String, crate::scalar_local_address_pointer::LocalAddressTarget>>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1275,6 +1280,7 @@ impl StatementIndex {
                 line_tokens: Arc::clone(&ast.line_tokens),
                 reuse: Arc::clone(&function.reuse),
                 in_parentheses: std::cell::Cell::new(false),
+                local_address_pointers: Arc::new(OnceCell::new()),
             })
         })
     }
@@ -1445,7 +1451,25 @@ impl StatementIndex {
             never_bound,
             function: Some(&self.function),
             decisions: None,
+            local_address_pointers: Some(&self.local_address_pointers),
         }
+    }
+
+    /// Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: verified frame-local
+    /// scalar-address pointers (`T *_vp = &_uva;`) in this function.
+    pub(crate) fn local_address_pointers(
+        &self,
+    ) -> &BTreeMap<String, crate::scalar_local_address_pointer::LocalAddressTarget> {
+        self.local_address_pointers.get_or_init(|| {
+            crate::scalar_local_address_pointer::collect_local_address_pointers(
+                self.function.as_ref(),
+                &|node| {
+                    is_scalar(node)
+                        || (ENUM_ARM && self.enums.is_enum(node))
+                        || crate::typed_position_shapes::anonymous_enum_member(&self.enums, node)
+                },
+            )
+        })
     }
 
     pub(crate) fn node_line(&self, node: &Value) -> Option<usize> {
@@ -1756,6 +1780,11 @@ pub(crate) struct Reader<'a> {
     /// this reader's parity decisions go into, owned by the consumer that
     /// records them; `None` keeps nothing.
     decisions: Option<&'a crate::consultation_decisions::Decisions>,
+    /// Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: per-function cache of verified
+    /// frame-local scalar-address pointers (`T *_vp = &_uva;`).
+    local_address_pointers: Option<
+        &'a OnceCell<BTreeMap<String, crate::scalar_local_address_pointer::LocalAddressTarget>>,
+    >,
 }
 
 impl<'a> Reader<'a> {
@@ -1801,6 +1830,26 @@ impl<'a> Reader<'a> {
         is_scalar(node)
             || (ENUM_ARM && self.enums.is_enum(node))
             || crate::typed_position_shapes::anonymous_enum_member(self.enums, node)
+    }
+
+    /// Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: unwrap `*vp` when `vp` is a
+    /// verified frame-local scalar-address pointer (`T *_vp = &_uva;`).
+    fn unwrap_local_address_pointer(
+        &self,
+        node: &Value,
+    ) -> Option<&'a crate::scalar_local_address_pointer::LocalAddressTarget> {
+        if !crate::gateway_rules::enabled("41") {
+            return None;
+        }
+        let function = self.function?;
+        let cell = self.local_address_pointers?;
+        let locals = cell.get_or_init(|| {
+            crate::scalar_local_address_pointer::collect_local_address_pointers(
+                function,
+                &|n| self.scalar(n),
+            )
+        });
+        crate::scalar_local_address_pointer::unwrap_deref(node, locals)
     }
 
     pub(crate) fn statement(&mut self, node: &Value) -> Option<()> {
@@ -1937,6 +1986,13 @@ impl<'a> Reader<'a> {
             self.plan.scalar.destination = Some(name.to_owned());
             return Some(());
         }
+        // Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: `*_vp` where `_vp` is a
+        // verified frame-local scalar-address pointer (`T *_vp = &_uva;`)
+        // lowers directly to the automatic scalar place `_uva`.
+        if let Some(target) = self.unwrap_local_address_pointer(node) {
+            self.plan.scalar.destination = Some(target.target_name.clone());
+            return Some(());
+        }
         if kind(node) == "DeclRefExpr" && self.scalar(node) {
             self.plan.scalar.destination =
                 Some(node["referencedDecl"]["name"].as_str()?.to_owned());
@@ -2058,6 +2114,9 @@ impl<'a> Reader<'a> {
             "UnaryOperator" if node["opcode"].as_str() == Some("*") => {
                 if let Some(named) = crate::address_deref_place::unwrap_named_object(node) {
                     return self.expression(named);
+                }
+                if self.unwrap_local_address_pointer(node).is_some() {
+                    return Some(());
                 }
                 self.path(node, false, false)
             }

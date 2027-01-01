@@ -797,6 +797,7 @@ import QCore.ScalarComposedString
 import QCore.ScalarEpochTasks
 import QCore.ScalarFlagCorrelation
 import QCore.ScalarGlobalAndMemberAddr
+import QCore.ScalarLocalAddressPointer
 import QCore.ScalarLoopBounds
 import QCore.ScalarMatchContinuation
 import QCore.ScalarMemberStore

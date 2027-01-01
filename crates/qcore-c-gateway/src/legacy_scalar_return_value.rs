@@ -155,6 +155,11 @@ impl Parser<'_> {
             return None;
         }
         let plan = plan?;
+        let bases = plan
+            .bases
+            .into_iter()
+            .filter(|base| !self.is_local_address_pointer(base))
+            .collect();
         let read = LegacyInstruction::IndirectScalarAccess {
             typed_alternative: None,
             alias_reads: plan
@@ -162,7 +167,7 @@ impl Parser<'_> {
                 .iter()
                 .filter_map(|base| self.read_alias(Some(base)))
                 .collect(),
-            bases: plan.bases,
+            bases,
             destination: None,
             // A value writes nothing: the walker admits no assignment,
             // increment or call.

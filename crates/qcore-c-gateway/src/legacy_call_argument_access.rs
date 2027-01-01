@@ -1707,6 +1707,7 @@ impl Parser<'_> {
                 }
             }
         }
+        bases.retain(|base| !self.is_local_address_pointer(base));
         let mut sequence = Vec::new();
         if !bases.is_empty() || !chains.is_empty() {
             sequence.push(LegacyInstruction::IndirectScalarAccess {

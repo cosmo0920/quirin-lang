@@ -389,13 +389,28 @@ impl Parser<'_> {
             if matches!(&instruction,
                     LegacyInstruction::Alias { destination, .. }
                     | LegacyInstruction::Clear { destination } if is_indirect_place(destination))
-                && let Some(typed @ LegacyInstruction::IndirectScalarAccess { .. }) =
-                    self.typed_path_statement(tokens, &instruction)
+                && let Some(typed) = self.typed_path_statement(tokens, &instruction)
+                && (matches!(typed, LegacyInstruction::IndirectScalarAccess { .. })
+                    || (matches!(typed, LegacyInstruction::ForgetScalar { .. })
+                        && texts.iter().any(|text| self.is_local_address_pointer(text))))
             {
                 return typed;
             }
             return instruction;
         };
+        // Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: when the lexical scalar
+        // access plan names a verified frame-local scalar-address pointer
+        // (`T *_vp = &_uva;`), defer to the Clang typed reader so `*_vp`
+        // lowers to `_uva`'s own scalar place without a bogus `_vp` base or
+        // pointer-write frame.
+        if plan
+            .bases
+            .iter()
+            .any(|base| self.is_local_address_pointer(base))
+            && let Some(typed) = self.typed_path_statement(tokens, &instruction)
+        {
+            return typed;
+        }
         if crate::typed_access_path::parity_enabled() {
             let new = self.typed_path_plan(tokens);
             crate::typed_access_path::record_parity(

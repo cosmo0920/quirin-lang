@@ -345,6 +345,11 @@ impl Parser<'_> {
             };
             return Some(Box::new(self.chain_access_instruction(chained, false)));
         };
+        let bases = plan
+            .bases
+            .into_iter()
+            .filter(|base| !self.is_local_address_pointer(base))
+            .collect();
         Some(Box::new(LegacyInstruction::IndirectScalarAccess {
             typed_alternative: None,
             alias_reads: plan
@@ -352,7 +357,7 @@ impl Parser<'_> {
                 .iter()
                 .filter_map(|base| self.read_alias(Some(base)))
                 .collect(),
-            bases: plan.bases,
+            bases,
             destination: None,
             frame: None,
             chains: Vec::new(),

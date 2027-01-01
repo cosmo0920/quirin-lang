@@ -287,6 +287,10 @@ mod scalar_statement_forms;
 // Card SCALAR-FORMS-ADDRESS-DEREF-PLACE: read `*(&X)` (with optional
 // parentheses and qualifier-only pointer conversions) as the named object `X`.
 mod address_deref_place;
+// Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: admit a frame-local pointer
+// initialized from `&scalar_local` (`T *_vp = &_uva;`), lowering `*_vp`
+// stores/reads to `_uva`'s own scalar place when it never escapes or rebinds.
+mod scalar_local_address_pointer;
 // Card W43-INDIRECT-PROTECTED-FORMAL-INCREMENT (rule 41 amended): a `for`
 // clause that steps only a protected name's pointee.
 mod protected_pointee_step;
