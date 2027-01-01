@@ -22,7 +22,7 @@ contract {
     ensures normal resource_borrowed(buf);
     ensures normal resource_borrowed(add_final_newline);
     ensures normal resource_borrowed(out_size);
-    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_on_return(ge, 0, resource_written(out_size));
     ensures normal resource_return_none();
 };
 

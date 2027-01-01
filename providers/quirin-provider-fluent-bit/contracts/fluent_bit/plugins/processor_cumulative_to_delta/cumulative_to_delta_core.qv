@@ -105,6 +105,7 @@ contract {
     ensures normal resource_borrowed(offset);
     ensures normal resource_borrowed(position);
     ensures normal resource_borrowed(bucket_index);
+    ensures normal resource_on_return(eq, 0, resource_written(bucket_index));
     ensures normal resource_return_none();
 };
 

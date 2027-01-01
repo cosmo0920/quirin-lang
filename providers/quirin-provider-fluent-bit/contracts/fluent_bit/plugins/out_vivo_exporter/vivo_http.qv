@@ -179,7 +179,40 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(request);
     ensures normal resource_borrowed(from);
+    ensures normal resource_written(from);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_written(to);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_written(limit);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb
+// (`plugins/out_vivo_exporter/vivo_stream.c:125-220`, external, unique):
+// - `vivo_stream_get_content`: allocates a fresh `flb_sds_t` via
+//   `flb_sds_create_size(1024)` (returning `NULL` on allocation failure),
+//   locks `vs`, unconditionally writes `*snapshot`, `*stream_start_id`,
+//   `*stream_end_id`, and `*stream_next_id` (when non-NULL), populates `buf`,
+//   unlocks `vs`, and returns owned `buf` (or `NULL` on allocation failure).
+extern fn vivo_stream_get_content(vs: ptr<mut, u8>,
+                                  version: i32,
+                                  from: i64,
+                                  to: i64,
+                                  limit: i64,
+                                  stream_start_id: ptr<mut, u8>,
+                                  stream_end_id: ptr<mut, u8>,
+                                  stream_next_id: ptr<mut, u8>,
+                                  snapshot: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(vs);
+    ensures normal resource_borrowed(version);
+    ensures normal resource_borrowed(from);
     ensures normal resource_borrowed(to);
     ensures normal resource_borrowed(limit);
-    ensures normal resource_return_none();
+    ensures normal resource_borrowed(stream_start_id);
+    ensures normal resource_borrowed(stream_end_id);
+    ensures normal resource_borrowed(stream_next_id);
+    ensures normal resource_borrowed(snapshot);
+    ensures normal resource_return_owned(nullable);
 };

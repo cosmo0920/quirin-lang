@@ -99,7 +99,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6e1de6de2758490f7f52b58836d3574a402e17f9e0bbe40c888c25fbb067e257"
+      "sha256": "ad0c33d3c1202f1beb19333c5992b87e1bed750a12a94f5193f4290f580095cb"
     },
     "fluent_bit/aws/flb_aws_compress.qv": {
       "clause_count": 22,
@@ -42206,8 +42206,8 @@
       "sha256": "2d583ce6a47b9d8584dffe323fc6eecced75b61a0814b3e4f7ed369fc675efb3"
     },
     "fluent_bit/plugins/out_kafka/kafka.qv": {
-      "clause_count": 51,
-      "declaration_count": 11,
+      "clause_count": 59,
+      "declaration_count": 12,
       "declarations": [
         {
           "clauses": 4,
@@ -42365,13 +42365,27 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "get_otlp_group_resource",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "fc627eaaa8cb8b279265ab13edefa15762e133763976bdf1ba5257490fd21a7f"
+      "sha256": "4ed3fffc16cb3e2e92bd00be50a48a9a48ce14bee6e361a9c719f3b91f25fa87"
     },
     "fluent_bit/plugins/out_kafka/kafka_config.qv": {
       "clause_count": 7,
@@ -42963,7 +42977,7 @@
       "sha256": "87c4d2dc607e0359b74795788d4d8f5352b4b24d02d00711bbf19476d5c3b513"
     },
     "fluent_bit/plugins/out_loki/loki.qv": {
-      "clause_count": 154,
+      "clause_count": 155,
       "declaration_count": 33,
       "declarations": [
         {
@@ -43152,7 +43166,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "read_label_map_path_file",
           "resource_mode": null,
           "resource_table": "relational"
@@ -43427,10 +43441,10 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "71d858159c2edd1ed9acf48687cd641905ec7a6eaaddb00cd346d5d153cd4dc8"
+      "sha256": "26bd1bc9c6b9c103dd88e39162bb7881582c730fa4f939d63aee29690a2d995b"
     },
     "fluent_bit/plugins/out_nats/nats.qv": {
-      "clause_count": 23,
+      "clause_count": 24,
       "declaration_count": 4,
       "declarations": [
         {
@@ -43478,7 +43492,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 11,
+          "clauses": 12,
           "name": "msgpack_to_json",
           "resource_mode": null,
           "resource_table": "relational"
@@ -43488,7 +43502,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e7b298fa8c47cf8adb8b94b3636c0ea50aa928c6597f86ab4305b890518cd323"
+      "sha256": "ad007e7a7eb9f827fd7f792935e015e07538736865c9379ec2b5f044969c14a9"
     },
     "fluent_bit/plugins/out_nrlogs/newrelic.qv": {
       "clause_count": 25,
@@ -46365,8 +46379,8 @@
       "sha256": "770f1ddc5f28cf039883f8decf7c6c83fe3f4827e7bb411f6a9bfe85f264ca96"
     },
     "fluent_bit/plugins/out_vivo_exporter/vivo_http.qv": {
-      "clause_count": 60,
-      "declaration_count": 13,
+      "clause_count": 74,
+      "declaration_count": 14,
       "declarations": [
         {
           "clauses": 4,
@@ -46531,7 +46545,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
+          "clauses": 9,
           "name": "stream_get_query_properties",
           "resource_mode": {
             "parameters": [
@@ -46540,7 +46554,35 @@
               "borrowed",
               "borrowed"
             ],
-            "result": "none"
+            "result": "none",
+            "written": [
+              1,
+              2,
+              3
+            ]
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 11,
+          "name": "vivo_stream_get_content",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
           },
           "resource_table": "functions"
         }
@@ -46549,7 +46591,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "671243e3b628d2fd89917d8c658f83efe2b81fb095c27a8bcc1d4011f5760116"
+      "sha256": "75515d618a124599b421fc9bdb0991d7ce04f9eb7dd0ac5de9cf16e038b8aca4"
     },
     "fluent_bit/plugins/out_websocket/websocket_conf.qv": {
       "clause_count": 7,
@@ -47042,7 +47084,7 @@
       "sha256": "396496c4e7e2e0d27263f8a8d8c542a1c285fecc3bd4a34d8d4c9d7bd1ab54af"
     },
     "fluent_bit/plugins/processor_cumulative_to_delta/cumulative_to_delta_core.qv": {
-      "clause_count": 34,
+      "clause_count": 35,
       "declaration_count": 8,
       "declarations": [
         {
@@ -47117,7 +47159,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 5,
+          "clauses": 6,
           "name": "exp_hist_bucket_index_from_offset",
           "resource_mode": {
             "parameters": [
@@ -47156,7 +47198,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "8e237365ea6b6724d9315c33c74cb2c9bc9e553441b6cdff4ea062644df0367c"
+      "sha256": "beb5caedfb19bfe9e24cc0ca7d63eece17c9a7cb15082d532b2acf4f246d5429"
     },
     "fluent_bit/plugins/processor_fts/fts_proto.qv": {
       "clause_count": 19,

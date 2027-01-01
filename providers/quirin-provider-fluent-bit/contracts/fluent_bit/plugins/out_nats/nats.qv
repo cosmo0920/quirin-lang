@@ -62,9 +62,10 @@ contract {
     ensures normal resource_borrowed(bytes);
     ensures normal resource_borrowed(tag);
     ensures normal resource_borrowed(tag_len);
-    ensures normal resource_on_return(eq, 0, resource_out(out_json, nonnull));
-    ensures normal resource_on_return(ne, 0, resource_borrowed(out_json));
+    ensures normal resource_on_return(ne, -1, resource_out(out_json, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_json));
     ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };

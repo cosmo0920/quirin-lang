@@ -166,3 +166,24 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb
+// (`plugins/out_kafka/kafka.c:941-975`, static, unique):
+// - `get_otlp_group_resource`: validates OTLP schema and reads `resource_id`
+//   and `scope_id` from `group_metadata` and optional `resource` from
+//   `group_body`; on `return == 0`, both `*resource_id` and `*resource_object`
+//   are written (borrowing from `group_body`). Borrows all arguments.
+extern fn get_otlp_group_resource(group_metadata: ptr<mut, u8>,
+                                  group_body: ptr<mut, u8>,
+                                  resource_id: ptr<mut, u8>,
+                                  resource_object: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group_metadata);
+    ensures normal resource_borrowed(group_body);
+    ensures normal resource_borrowed(resource_id);
+    ensures normal resource_on_return(eq, 0, resource_written(resource_id));
+    ensures normal resource_borrowed(resource_object);
+    ensures normal resource_on_return(eq, 0, resource_written(resource_object));
+    ensures normal resource_return_none();
+};
