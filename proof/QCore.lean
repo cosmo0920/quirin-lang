@@ -883,6 +883,7 @@ import QCore.StringSliceIo
 import QCore.StructFieldArenaReturn
 import QCore.SubObjectStore
 import QCore.SubObjectStoreChain
+import QCore.SubObjectStorePrefix
 import QCore.SubcommandCertificateRoute
 import QCore.SubcommandHostReportScope
 import QCore.SubcommandPlugins

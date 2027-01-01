@@ -467,7 +467,8 @@ impl Parser<'_> {
         let LegacyInstruction::Unknown { description, .. } = instruction else {
             return None;
         };
-        if description != "indirect memory access is outside the resource projection"
+        if !(description == "indirect memory access is outside the resource projection"
+            || description == "unrecognized assignment destination")
             || contains_braces(tokens)
         {
             return None;
@@ -492,6 +493,14 @@ impl Parser<'_> {
             &self.sub_object_roots,
         )
         .ok()?;
+        // Card W45-SUB-OBJECT-STORE-PREFIX: a `void *` cast root is admitted
+        // only over a never-bound (untracked) base, preserving rule 11j's
+        // refusal of views over tracked `void *` identities.
+        if destination.prefix == sub_object_store::RootPrefix::VoidCast
+            && !self.typed_bases.never_bound(destination.root_name())
+        {
+            return None;
+        }
         if operator > 0 && destination.member != sub_object_store::MemberKind::Scalar {
             return None;
         }

@@ -122,11 +122,35 @@ pub enum MemberKind {
     Pointer,
 }
 
+/// Card **W45-SUB-OBJECT-STORE-PREFIX**: how the destination's root prefix
+/// obtains the record pointer it stores through.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum RootPrefix {
+    /// Standard root (`N`, `(N)`, `(&N)`) or a matching-type struct cast
+    /// `((T *)p)` where `p` is already declared `T *`.
+    #[default]
+    Direct,
+    /// Checked `void *` cast root `((T *)p)`: `p` is declared `void *` and
+    /// cast to a complete, non-union `struct T *`; requires `p` to be
+    /// untracked (rule 11j).
+    VoidCast,
+    /// Dereference root `(*pp)` through a `T **` base whose pointee struct
+    /// `T` is complete and non-union; requires both `pp` and `*pp` to resolve.
+    Dereference,
+}
+
+impl RootPrefix {
+    fn is_direct(&self) -> bool {
+        *self == Self::Direct
+    }
+}
+
 /// The destination of one admitted sub-object store.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Destination {
-    /// The pointer the store dereferences (`R` of `R->F`, `R[I].F`, `R->B->F`);
-    /// `None` for a store into this function's own record object.
+    /// The pointer the store dereferences (`R` of `R->F`, `R[I].F`, `R->B->F`,
+    /// `((T *)R)->F`, `(*R)->F`); `None` for a store into this function's own
+    /// record object.
     pub base: Option<String>,
     /// The member's place spelling, the only place the store may write.
     pub place: String,
@@ -137,13 +161,18 @@ pub struct Destination {
     /// `W44-INDIRECT-CHAIN-ACCESS` link obligations at transfer time.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<String>,
+    /// Card **W45-SUB-OBJECT-STORE-PREFIX**: root prefix kind (`Direct`,
+    /// `VoidCast`, or `Dereference`).
+    #[serde(default, skip_serializing_if = "RootPrefix::is_direct")]
+    pub prefix: RootPrefix,
 }
 
 impl Destination {
     /// The root identifier of the destination place.
     pub fn root_name(&self) -> &str {
-        let end = self.place.find(['.', '-', '[']).unwrap_or(self.place.len());
-        &self.place[..end]
+        let stripped = self.place.trim_start_matches('*');
+        let end = stripped.find(['.', '-', '[']).unwrap_or(stripped.len());
+        &stripped[..end]
     }
 }
 
@@ -192,22 +221,69 @@ pub enum RootKind {
     /// `T * name`, or a formal spelled `T name [ N ]` (C11 6.7.6.3p7): a
     /// pointer the store dereferences.
     Pointer,
+    /// `T ** name`, or a formal spelled `T * name [ N ]`: a pointer to a
+    /// record pointer, dereferenced via `(*pp)->f` (card
+    /// **W45-SUB-OBJECT-STORE-PREFIX**).
+    DoublePointer,
     /// `T name`: this function's own record object.
     Object,
     /// A local `T name [ N ]`: this function's own array of records.
     Array,
 }
 
-/// Card **W45-SUB-OBJECT-STORES**: the record-typed roots of one function —
-/// every name each of whose declarations (formals and locals, read by the
-/// same total-or-reject declarator reader as [`FunctionTypes::read`]) is
-/// `T name`, `T * name` or `T name [ N ]` with `T` resolving to one `struct`
-/// tag ([`TypedAccessModel::record_tag`], which also reads a typedef that
-/// defines its own `struct TAG { … }`). Two disagreeing declarations of one
-/// name make it unusable. Empty when the reader refuses the function.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum RootEntry {
+    Record {
+        tag: String,
+        kind: RootKind,
+        const_pointee: bool,
+    },
+    VoidPointer,
+}
+
+fn is_mutable_void_specifiers(specifiers: &[&str]) -> bool {
+    if specifiers.iter().any(|text| {
+        matches!(
+            *text,
+            "const"
+                | "volatile"
+                | "__volatile"
+                | "__volatile__"
+                | "_Atomic"
+                | "typedef"
+                | "static"
+                | "extern"
+                | "_Thread_local"
+                | "__thread"
+        )
+    }) {
+        return false;
+    }
+    let core = specifiers
+        .iter()
+        .copied()
+        .filter(|text| {
+            !matches!(
+                *text,
+                "register" | "auto" | "restrict" | "__restrict" | "__restrict__"
+            )
+        })
+        .collect::<Vec<_>>();
+    core.as_slice() == ["void"]
+}
+
+/// Card **W45-SUB-OBJECT-STORES** & **W45-SUB-OBJECT-STORE-PREFIX**: the
+/// record-typed and `void *` roots of one function — every name each of whose
+/// declarations (formals and locals, read by the same total-or-reject
+/// declarator reader as [`FunctionTypes::read`]) is `T name`, `T * name`,
+/// `T ** name`, `T name [ N ]`, or unqualified non-`const` `void * name`, with
+/// `T` resolving to one `struct` tag ([`TypedAccessModel::record_tag`], which
+/// also reads a typedef that defines its own `struct TAG { … }`). Two
+/// disagreeing declarations of one name make it unusable. Empty when the
+/// reader refuses the function.
 #[derive(Clone, Debug, Default)]
 pub struct RecordRoots {
-    roots: std::collections::BTreeMap<String, Option<(String, RootKind)>>,
+    roots: std::collections::BTreeMap<String, Option<RootEntry>>,
 }
 
 impl RecordRoots {
@@ -230,12 +306,28 @@ impl RecordRoots {
             let formal = formals.contains(&fact.name);
             let kind = match (fact.stars, fact.dimensions) {
                 (1, 0) => Some(RootKind::Pointer),
+                (2, 0) => Some(RootKind::DoublePointer),
+                (1, 1) if formal => Some(RootKind::DoublePointer),
                 (0, 0) => Some(RootKind::Object),
                 (0, 1) if formal => Some(RootKind::Pointer),
                 (0, 1) => Some(RootKind::Array),
                 _ => None,
             };
-            let reading = kind.and_then(|kind| Some((model.record_tag(&specifiers)?, kind)));
+            let reading = if fact.stars == 1
+                && fact.dimensions == 0
+                && is_mutable_void_specifiers(&specifiers)
+            {
+                Some(RootEntry::VoidPointer)
+            } else {
+                let const_pointee = specifiers.contains(&"const");
+                kind.and_then(|kind| {
+                    Some(RootEntry::Record {
+                        tag: model.record_tag(&specifiers)?,
+                        kind,
+                        const_pointee,
+                    })
+                })
+            };
             match roots.get(&fact.name) {
                 Some(existing) if *existing != reading => {
                     roots.insert(fact.name, None);
@@ -249,8 +341,188 @@ impl RecordRoots {
         Self { roots }
     }
 
-    fn root(&self, name: &str) -> Option<&(String, RootKind)> {
+    fn entry(&self, name: &str) -> Option<&RootEntry> {
         self.roots.get(name)?.as_ref()
+    }
+}
+
+fn strip_outer_parens<'a, 'b>(mut tokens: &'b [&'a str]) -> &'b [&'a str] {
+    while tokens.len() >= 2
+        && tokens[0] == "("
+        && close_of(tokens, 0, "(", ")") == Some(tokens.len() - 1)
+    {
+        tokens = &tokens[1..tokens.len() - 1];
+    }
+    tokens
+}
+
+/// Card **W45-SUB-OBJECT-STORE-PREFIX**: parse a single non-`const`,
+/// non-`volatile`, non-`_Atomic` pointer cast to a complete, unambiguous,
+/// non-`union` `struct` tag (`struct T *`, `T_t *`, with optional top-level
+/// pointer qualifiers after `*`). Refuses unions, incomplete/ambiguous
+/// structs, double pointers, scalars, `void *`, and `const` pointees.
+fn parse_struct_pointer_cast(group: &[&str], model: &TypedAccessModel) -> Option<String> {
+    let mut star_pos = None;
+    for (idx, token) in group.iter().enumerate() {
+        if *token == "*" {
+            if star_pos.is_some() {
+                return None;
+            }
+            star_pos = Some(idx);
+        }
+    }
+    let star = star_pos?;
+    let before_star = &group[..star];
+    let after_star = &group[star + 1..];
+    if before_star.is_empty()
+        || !after_star
+            .iter()
+            .all(|token| matches!(*token, "const" | "restrict" | "__restrict" | "__restrict__"))
+        || before_star.iter().any(|token| {
+            matches!(
+                *token,
+                "const"
+                    | "volatile"
+                    | "__volatile"
+                    | "__volatile__"
+                    | "_Atomic"
+                    | "typedef"
+                    | "static"
+                    | "extern"
+                    | "("
+                    | ")"
+            )
+        })
+    {
+        return None;
+    }
+    let tag = model.record_tag(before_star)?;
+    model.record_definition_is_complete(&tag).then_some(tag)
+}
+
+struct ParsedRoot<'a> {
+    name: &'a str,
+    tag: String,
+    kind: RootKind,
+    address: bool,
+    prefix: RootPrefix,
+    at: usize,
+}
+
+fn parse_root<'a>(
+    left: &[&'a str],
+    model: &TypedAccessModel,
+    roots: &RecordRoots,
+) -> Result<ParsedRoot<'a>, Refusal> {
+    let resolve_direct =
+        |name: &'a str, address: bool, at: usize| -> Result<ParsedRoot<'a>, Refusal> {
+            match roots.entry(name) {
+                Some(RootEntry::Record { tag, kind, .. }) if *kind != RootKind::DoublePointer => {
+                    Ok(ParsedRoot {
+                        name,
+                        tag: tag.clone(),
+                        kind: *kind,
+                        address,
+                        prefix: RootPrefix::Direct,
+                        at,
+                    })
+                }
+                _ => Err("root-untyped"),
+            }
+        };
+
+    if let Some(name) = left.first().copied().filter(|name| is_name(name)) {
+        return resolve_direct(name, false, 1);
+    }
+    if left.first() != Some(&"(") {
+        return Err("prefix");
+    }
+    let close = close_of(left, 0, "(", ")").ok_or("prefix")?;
+    if close + 1 >= left.len() {
+        return Err("prefix");
+    }
+    let inner = strip_outer_parens(&left[1..close]);
+    match inner {
+        [name] if is_name(name) => resolve_direct(name, false, close + 1),
+        ["&", name] if is_name(name) => resolve_direct(name, true, close + 1),
+        // Card W45-SUB-OBJECT-STORE-PREFIX: dereference root `(*pp)->f`
+        // through a `T **` base whose pointee struct `T` is complete and
+        // non-union.
+        ["*", rest @ ..] => {
+            let [name] = strip_outer_parens(rest) else {
+                return Err("prefix");
+            };
+            if !is_name(name) {
+                return Err("prefix");
+            }
+            match roots.entry(name) {
+                Some(RootEntry::Record {
+                    tag,
+                    kind: RootKind::DoublePointer,
+                    const_pointee: false,
+                }) => {
+                    if !model.record_definition_is_complete(tag) {
+                        return Err("incomplete-record");
+                    }
+                    Ok(ParsedRoot {
+                        name,
+                        tag: tag.clone(),
+                        kind: RootKind::Pointer,
+                        address: false,
+                        prefix: RootPrefix::Dereference,
+                        at: close + 1,
+                    })
+                }
+                Some(RootEntry::Record {
+                    kind: RootKind::DoublePointer,
+                    const_pointee: true,
+                    ..
+                }) => Err("cast-const"),
+                _ => Err("root-untyped"),
+            }
+        }
+        // Card W45-SUB-OBJECT-STORE-PREFIX: checked cast root `((T *)p)->f`
+        // when `T` matches the declared struct type, or `p` is `void *` cast
+        // to a complete non-union struct pointer `T *`.
+        ["(", ..] => {
+            let type_close = close_of(inner, 0, "(", ")").ok_or("prefix")?;
+            if type_close + 1 >= inner.len() {
+                return Err("prefix");
+            }
+            let cast_type = &inner[1..type_close];
+            let [name] = strip_outer_parens(&inner[type_close + 1..]) else {
+                return Err("prefix");
+            };
+            if !is_name(name) {
+                return Err("prefix");
+            }
+            let cast_tag = parse_struct_pointer_cast(cast_type, model).ok_or("prefix")?;
+            match roots.entry(name) {
+                Some(RootEntry::Record {
+                    tag,
+                    kind: RootKind::Pointer,
+                    const_pointee: false,
+                }) if *tag == cast_tag => Ok(ParsedRoot {
+                    name,
+                    tag: cast_tag,
+                    kind: RootKind::Pointer,
+                    address: false,
+                    prefix: RootPrefix::Direct,
+                    at: close + 1,
+                }),
+                Some(RootEntry::VoidPointer) => Ok(ParsedRoot {
+                    name,
+                    tag: cast_tag,
+                    kind: RootKind::Pointer,
+                    address: false,
+                    prefix: RootPrefix::VoidCast,
+                    at: close + 1,
+                }),
+                Some(_) => Err("cast-mismatch"),
+                None => Err("root-untyped"),
+            }
+        }
+        _ => Err("prefix"),
     }
 }
 
@@ -280,16 +552,14 @@ pub fn read_destination(
     if !types.is_readable() {
         return Err("declarations-unreadable");
     }
-    // The root: `N`, `( N )` or `( & N )`.
-    let (root, address, mut at) = match left {
-        [name, ..] if is_name(name) => (*name, false, 1),
-        ["(", name, ")", ..] if is_name(name) => (*name, false, 3),
-        ["(", "&", name, ")", ..] if is_name(name) => (*name, true, 4),
-        _ => return Err("prefix"),
-    };
-    let Some((root_tag, kind)) = roots.root(root) else {
-        return Err("root-untyped");
-    };
+    // The root: `N`, `( N )`, `( & N )`, `(( T * ) p )`, or `( * pp )`.
+    let parsed = parse_root(left, model, roots)?;
+    let root = parsed.name;
+    let root_tag = &parsed.tag;
+    let kind = &parsed.kind;
+    let address = parsed.address;
+    let prefix = parsed.prefix;
+    let mut at = parsed.at;
     let pointer = *kind == RootKind::Pointer;
     let array = *kind == RootKind::Array;
     if address && !matches!(kind, RootKind::Object) {
@@ -333,22 +603,29 @@ pub fn read_destination(
     };
     at += first_len;
 
-    // Single member selection (W45-SUB-OBJECT-STORES): admits both scalar and
-    // pointer members with exact original place spelling.
+    let place_root = if prefix == RootPrefix::Dereference {
+        format!("*{root}")
+    } else {
+        root.to_owned()
+    };
+
+    // Single member selection (W45-SUB-OBJECT-STORES & W45-SUB-OBJECT-STORE-PREFIX):
+    // admits both scalar and pointer members with exact place spelling.
     if at == left.len() {
         let member = member_kind(model, root_tag, first_field).ok_or("member")?;
         let place = if subscripted {
-            format!("{root}[].{first_field}")
+            format!("{place_root}[].{first_field}")
         } else if through_pointer {
-            format!("{root}->{first_field}")
+            format!("{place_root}->{first_field}")
         } else {
-            format!("{root}.{first_field}")
+            format!("{place_root}.{first_field}")
         };
         return Ok(Destination {
             base: through_pointer.then(|| root.to_owned()),
             place,
             member,
             links: Vec::new(),
+            prefix,
         });
     }
 
@@ -365,11 +642,11 @@ pub fn read_destination(
         first_field.to_owned()
     };
     let mut place = if subscripted {
-        format!("{root}[].{first_field}")
+        format!("{place_root}[].{first_field}")
     } else if through_pointer {
-        format!("{root}->{first_field}")
+        format!("{place_root}->{first_field}")
     } else {
-        format!("{root}.{first_field}")
+        format!("{place_root}.{first_field}")
     };
 
     loop {
@@ -429,12 +706,16 @@ pub fn read_destination(
             let after_sub = close + 1;
             if after_sub == left.len() {
                 if model.scalar_array_field(&tag, field) {
+                    if prefix != RootPrefix::Direct && !links.is_empty() {
+                        return Err("chain");
+                    }
                     place.push_str("[]");
                     return Ok(Destination {
                         base: through_pointer.then(|| root.to_owned()),
                         place,
                         member: MemberKind::Scalar,
                         links,
+                        prefix,
                     });
                 }
                 return Err("chain");
@@ -510,11 +791,15 @@ pub fn read_destination(
             if !model.scalar_field(&tag, field) {
                 return Err("chain");
             }
+            if prefix != RootPrefix::Direct && !links.is_empty() {
+                return Err("chain");
+            }
             return Ok(Destination {
                 base: through_pointer.then(|| root.to_owned()),
                 place,
                 member: MemberKind::Scalar,
                 links,
+                prefix,
             });
         }
     }
@@ -725,24 +1010,50 @@ pub(super) fn transfer(
 }
 
 /// Step 1: the dereferenced base resolves as W43's obligation requires, a
-/// pointer member's base carries no tracked target, and every base a scalar
-/// value reads through resolves.
+/// pointer member's base carries no tracked target, a `void *` cast root
+/// (`RootPrefix::VoidCast`) carries no tracked target, a dereference root
+/// (`RootPrefix::Dereference`) also resolves its dereferenced slot `*pp`, and
+/// every base a scalar value reads through resolves.
 fn bases_resolve(
     destination: &Destination,
     value_bases: &[String],
     state: &super::AbstractState,
 ) -> bool {
-    destination.base.as_ref().is_none_or(|pointer_base| {
-        !super::base_is_const_dropped(state, pointer_base)
-            && super::indirect_scalar_base_resolves(state, pointer_base)
-            && !(destination.member == MemberKind::Pointer
-                && state
-                    .pointers
-                    .get(pointer_base)
-                    .is_some_and(|pointer| !pointer.targets.is_empty()))
-    }) && value_bases
-        .iter()
-        .all(|read| super::indirect_scalar_base_resolves(state, read))
+    let dest_ok = destination.base.as_ref().is_none_or(|pointer_base| {
+        if super::base_is_const_dropped(state, pointer_base)
+            || !super::indirect_scalar_base_resolves(state, pointer_base)
+        {
+            return false;
+        }
+        let tracked_base = state
+            .pointers
+            .get(pointer_base)
+            .is_some_and(|pointer| !pointer.targets.is_empty());
+        if destination.member == MemberKind::Pointer && tracked_base {
+            return false;
+        }
+        match destination.prefix {
+            RootPrefix::Direct => true,
+            RootPrefix::VoidCast => !tracked_base,
+            RootPrefix::Dereference => {
+                let inner_slot = format!("*{pointer_base}");
+                if super::base_is_const_dropped(state, &inner_slot)
+                    || !super::indirect_scalar_base_resolves(state, &inner_slot)
+                {
+                    return false;
+                }
+                !(destination.member == MemberKind::Pointer
+                    && state
+                        .pointers
+                        .get(&inner_slot)
+                        .is_some_and(|pointer| !pointer.targets.is_empty()))
+            }
+        }
+    });
+    dest_ok
+        && value_bases
+            .iter()
+            .all(|read| super::indirect_scalar_base_resolves(state, read))
 }
 
 /// Whether [`transfer`] applies a stored call's effects at this state: its

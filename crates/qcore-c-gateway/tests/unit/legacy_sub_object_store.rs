@@ -42,7 +42,8 @@ fn texts(source: &str) -> Vec<&str> {
     tokens
 }
 
-const RECORDS: &str = "struct q { int x; }; struct r { int count; char *name; \
+const RECORDS: &str = "struct q { int x; }; struct fwd; typedef union u { int count; char *name; } u_t; \
+                       struct r { int count; char *name; \
                        struct r *next; void *data; int a[4]; struct q inner; }; \
                        typedef struct t_s { int n; char *s; } t_t; typedef struct { int n; } anon; \
                        typedef t_t t_alias;";
@@ -101,6 +102,88 @@ fn each_admitted_destination_shape_names_its_member_place() {
                 place: place.to_owned(),
                 member,
                 links: Vec::new(),
+                prefix: RootPrefix::Direct,
+            },
+            "{left}"
+        );
+    }
+}
+
+#[test]
+fn cast_and_dereference_prefix_roots_are_admitted() {
+    // Card W45-SUB-OBJECT-STORE-PREFIX: checked cast roots and `(*pp)`
+    // dereference roots through complete non-union structs.
+    let body = "void *v; struct r **pp; t_t *tp; t_t **tpp;";
+    let cases = [
+        (
+            "( * pp ) -> count",
+            Some("pp"),
+            "*pp->count",
+            MemberKind::Scalar,
+            RootPrefix::Dereference,
+        ),
+        (
+            "( * pp ) -> name",
+            Some("pp"),
+            "*pp->name",
+            MemberKind::Pointer,
+            RootPrefix::Dereference,
+        ),
+        (
+            "( * tpp ) -> n",
+            Some("tpp"),
+            "*tpp->n",
+            MemberKind::Scalar,
+            RootPrefix::Dereference,
+        ),
+        (
+            "( ( struct r * ) p ) -> count",
+            Some("p"),
+            "p->count",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "( ( t_alias * ) tp ) -> n",
+            Some("tp"),
+            "tp->n",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "( ( struct r * ) v ) -> count",
+            Some("v"),
+            "v->count",
+            MemberKind::Scalar,
+            RootPrefix::VoidCast,
+        ),
+        (
+            "( ( struct r * ) v ) -> name",
+            Some("v"),
+            "v->name",
+            MemberKind::Pointer,
+            RootPrefix::VoidCast,
+        ),
+        (
+            "( ( t_t * ) v ) -> n",
+            Some("v"),
+            "v->n",
+            MemberKind::Scalar,
+            RootPrefix::VoidCast,
+        ),
+    ];
+    for (left, base, place, member, prefix) in cases {
+        let destination = read(PARAMETERS, body, left).unwrap_or_else(|refusal| {
+            panic!("{left} refused: {refusal}");
+        });
+        assert_eq!(
+            destination,
+            Destination {
+                base: base.map(str::to_owned),
+                place: place.to_owned(),
+                member,
+                links: Vec::new(),
+                prefix,
             },
             "{left}"
         );
@@ -109,10 +192,22 @@ fn each_admitted_destination_shape_names_its_member_place() {
 
 #[test]
 fn every_other_destination_keeps_its_refusal() {
-    let body = "struct r l; void *v; struct r **pp; struct r arr[2]; anon *td;";
+    let body = "struct r l; void *v; const void *cv; const struct r *cp; \
+                struct r **pp; struct fwd **fpp; struct r arr[2]; anon *td;";
     let refused = [
-        ("( * pp ) -> count", "prefix"),
-        ("( ( struct r * ) v ) -> count", "prefix"),
+        // Card W45-SUB-OBJECT-STORE-PREFIX: fail-closed negative controls for
+        // cast and dereference prefix roots.
+        ("( ( union u * ) v ) -> count", "prefix"),
+        ("( ( u_t * ) v ) -> count", "prefix"),
+        ("( ( struct fwd * ) v ) -> count", "prefix"),
+        ("( ( int * ) v ) -> count", "prefix"),
+        ("( ( struct q * ) p ) -> x", "cast-mismatch"),
+        ("( ( struct r * ) cp ) -> count", "cast-mismatch"),
+        ("( ( struct r * ) cv ) -> count", "root-untyped"),
+        ("( * p ) -> count", "root-untyped"),
+        ("( * fpp ) -> count", "incomplete-record"),
+        ("( * pp ) . count", "selector-mismatch"),
+        ("pp -> count", "root-untyped"),
         ("v -> count", "root-untyped"),
         ("undeclared -> count", "root-untyped"),
         ("p -> next -> name", "chain"),
