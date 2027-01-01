@@ -141,6 +141,9 @@ mod cast_semantics;
 // Card CG04-CONDITION-ACQUISITION (rule 10x): acquisitions in conditions and
 // complex condition leaves; the G hooks are in `legacy_condition_acquisition.rs`.
 mod condition_acquisition;
+// Card W44-CONDITION-CALL-ASSIGNMENT: non-custody destination admission for
+// condition-call assignments `(DEST = CALL(...))`.
+mod condition_call_assignment;
 // Card GAPO-PARITY-DECISIONS-NONDETERMINISTIC (rule 12q): a consultation's
 // parity decisions, owned by the consumer that records them.
 mod consultation_decisions;

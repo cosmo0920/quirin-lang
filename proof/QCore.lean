@@ -161,6 +161,7 @@ import QCore.ComputedPointerAccess
 import QCore.Concurrency
 import QCore.ConcurrencyPrelude
 import QCore.ConditionAcquisition
+import QCore.ConditionCallAssignment
 import QCore.ConditionCallDesugar
 import QCore.ConditionCallIndirectArg
 import QCore.ConditionLeafReads

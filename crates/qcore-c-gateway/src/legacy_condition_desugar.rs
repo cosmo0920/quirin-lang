@@ -73,12 +73,16 @@ use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
 use super::call_instantiation_route::CallRefusal;
 use super::condition_acquisition_route as acquisition;
 use super::{
-    CfgBuilder, LegacyInstruction, LegacyNodeId, Parser, TYPE_OPERATORS, Token, contains_braces,
-    descriptor_custody, is_identifier, matching,
+    CfgBuilder, LegacyInstruction, LegacyNodeId, Parser, RefusedWrites, TYPE_OPERATORS, Token,
+    contains_braces, descriptor_custody, is_identifier, matching, sub_object_store,
 };
-use crate::call_instantiation::Decline;
+use crate::call_instantiation::{Decline, ResultUse};
 use crate::condition_acquisition::{self as acquisition_rule, LeafRoute, Split};
+use crate::condition_call_assignment::{
+    self as assignment_rule, Decision as AssignmentDecision, DestinationKind,
+};
 use crate::neutral_position::ExpressionRole;
+use crate::typed_field_access::ScalarElement;
 
 /// Whether the desugaring is consulted by the lowering. The census commits
 /// (`2a4fe098`, `45d4c5ce`, `df5edb61`) shipped the recogniser with this
@@ -258,6 +262,47 @@ fn close_of(texts: &[&str], open: usize) -> Option<usize> {
         }
     }
     None
+}
+
+fn open_of(texts: &[&str], close: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for index in (0..=close).rev() {
+        match texts[index] {
+            ")" | "]" => depth += 1,
+            "(" | "[" => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn balanced(texts: &[&str]) -> bool {
+    let mut depth = 0usize;
+    for text in texts {
+        match *text {
+            "(" | "[" => depth += 1,
+            ")" | "]" => {
+                let Some(next) = depth.checked_sub(1) else {
+                    return false;
+                };
+                depth = next;
+            }
+            _ => {}
+        }
+    }
+    depth == 0
+}
+
+fn strip_outer_parens<'a>(mut slice: &'a [&'a str]) -> &'a [&'a str] {
+    while slice.len() >= 2 && slice[0] == "(" && close_of(slice, 0) == Some(slice.len() - 1) {
+        slice = &slice[1..slice.len() - 1];
+    }
+    slice
 }
 
 fn strip(texts: &[&str], mut start: usize, mut end: usize) -> (usize, usize) {
@@ -465,16 +510,58 @@ struct CallSpan {
     close: usize,
 }
 
-/// The one `NAME = CALL(...)` of a leaf, in leaf token indices.
+/// How the destination of one `(DEST = CALL(...))` assignment lowers
+/// (card **W44-CONDITION-CALL-ASSIGNMENT**).
+enum AssignmentTarget {
+    /// A declared automatic local (scalar, pointer, or opaque `void *`/typedef)
+    /// or a descriptor name (for CG04 sentinel split).
+    Local {
+        name: String,
+        statement: usize,
+        descriptor: bool,
+    },
+    /// A non-custody scalar or pointer formal parameter (resource-free calls only).
+    Formal { name: String, statement: usize },
+    /// A typed scalar dereference `*out` (strictly `ResourceReturnMode::None` calls).
+    ScalarDeref { base: String },
+    /// A typed scalar member store `p->f` / `s.f` / `(&s)->f`
+    /// (strictly `ResourceReturnMode::None` calls).
+    ScalarMember {
+        destination: sub_object_store::Destination,
+    },
+}
+
+impl AssignmentTarget {
+    fn kind(&self) -> DestinationKind {
+        match self {
+            Self::Local {
+                descriptor: true, ..
+            } => DestinationKind::Descriptor,
+            Self::Local {
+                descriptor: false, ..
+            } => DestinationKind::Local,
+            Self::Formal { .. } => DestinationKind::NonCustodyFormal,
+            Self::ScalarDeref { .. } => DestinationKind::TypedScalarDeref,
+            Self::ScalarMember { .. } => DestinationKind::TypedScalarMember,
+        }
+    }
+
+    fn bound_name(&self) -> Option<&str> {
+        match self {
+            Self::Local { name, .. } | Self::Formal { name, .. } => Some(name.as_str()),
+            Self::ScalarDeref { .. } | Self::ScalarMember { .. } => None,
+        }
+    }
+}
+
+/// The one `DEST = CALL(...)` of a leaf, in leaf token indices.
 struct Assignment {
-    /// The span the residual replaces by `( NAME )`.
+    /// The span the residual replaces by `( NAME )` or `0`.
     start: usize,
     end: usize,
-    /// Where the statement `NAME = CALL(...)` starts.
-    statement: usize,
     /// The callee token of the assigned call.
     call: usize,
-    name: String,
+    target: AssignmentTarget,
 }
 
 impl Parser<'_> {
@@ -859,24 +946,29 @@ impl Parser<'_> {
             }
             index += 1;
         }
-        // At most one assignment, of exactly the form `NAME = CALL(...)`,
-        // either the whole leaf or one parenthesized group of it.
+        // At most one assignment, of the form `DEST = CALL(...)`, either the
+        // whole leaf or one parenthesized group of it.
         let assigned = match assignments.as_slice() {
             [] => None,
             [at] => Some(self.assignment_group(texts, &calls, *at)?),
             _ => return Err(Refusal::AssignmentShape),
         };
         // The residual: every call replaced by a neutral literal, the one
-        // assignment group by its destination.
+        // assignment group by its bound destination (for local/formal) or a
+        // neutral literal (for a checked scalar deref/member store).
         let mut residual = Vec::with_capacity(tokens.len());
         let mut index = 0usize;
         while index < tokens.len() {
             if let Some(group) = &assigned
                 && index == group.start
             {
-                residual.push(synthetic("(", &tokens[index]));
-                residual.push(synthetic(&group.name, &tokens[index]));
-                residual.push(synthetic(")", &tokens[index]));
+                if let Some(name) = group.target.bound_name() {
+                    residual.push(synthetic("(", &tokens[index]));
+                    residual.push(synthetic(name, &tokens[index]));
+                    residual.push(synthetic(")", &tokens[index]));
+                } else {
+                    residual.push(synthetic("0", &tokens[index]));
+                }
                 index = group.end;
                 continue;
             }
@@ -889,28 +981,59 @@ impl Parser<'_> {
             index += 1;
         }
         // Card CG04-CONDITION-ACQUISITION (rule 10x): the split the leaf
-        // makes on the assigned destination, if any. A descriptor
-        // destination is admitted only as a split acquisition (below).
-        let split = assigned
-            .as_ref()
-            .and_then(|group| self.acquisition_split(&residual, &group.name));
-        let descriptor_destination = assigned
-            .as_ref()
-            .filter(|group| self.descriptor_names.contains(&group.name));
-        if let Some(group) = descriptor_destination
+        // makes on the assigned local destination, if any. Non-local
+        // destinations (formals, scalar deref/member stores) never split
+        // custody results (card W44-CONDITION-CALL-ASSIGNMENT).
+        let split = assigned.as_ref().and_then(|group| match &group.target {
+            AssignmentTarget::Local { name, .. } => self.acquisition_split(&residual, name),
+            _ => None,
+        });
+        let descriptor_destination = assigned.as_ref().and_then(|group| match &group.target {
+            AssignmentTarget::Local {
+                name,
+                descriptor: true,
+                ..
+            } => Some(name.as_str()),
+            _ => None,
+        });
+        if let Some(name) = descriptor_destination
             && split != Some(Split::Sentinel)
         {
-            return Err(Refusal::AssignmentDestination(group.name.clone()));
+            return Err(Refusal::AssignmentDestination(name.to_owned()));
         }
         let mut lowered = Vec::with_capacity(calls.len());
         for call in &calls {
             let callee = texts[call.callee];
-            let (statement, destination) = match &assigned {
-                Some(group) if call.callee == group.call => (
-                    &tokens[group.statement..=call.close],
-                    Some(group.name.as_str()),
+            let is_assigned_call = assigned
+                .as_ref()
+                .is_some_and(|group| call.callee == group.call);
+            let (statement, destination, use_) = match (&assigned, is_assigned_call) {
+                (
+                    Some(Assignment {
+                        target:
+                            AssignmentTarget::Local {
+                                name, statement, ..
+                            },
+                        ..
+                    }),
+                    true,
+                ) => (
+                    &tokens[*statement..=call.close],
+                    Some(name.as_str()),
+                    acquisition_rule::leaf_use(true, split),
                 ),
-                _ => (&tokens[call.callee..=call.close], None),
+                (
+                    Some(Assignment {
+                        target: AssignmentTarget::Formal { name, statement },
+                        ..
+                    }),
+                    true,
+                ) => (
+                    &tokens[*statement..=call.close],
+                    Some(name.as_str()),
+                    ResultUse::Tested,
+                ),
+                _ => (&tokens[call.callee..=call.close], None, ResultUse::Tested),
             };
             // Card CG03-CALL-SUMMARY-INSTANTIATION (rule 10u): the one
             // instantiation. A leaf's call value is tested, so an owned,
@@ -925,8 +1048,7 @@ impl Parser<'_> {
             // ARGUMENT-ACCESS, the statement position's own lowering).
             // Card CG04-CONDITION-ACQUISITION (rule 10x): the value of the
             // assigned call split on its destination is the NULL split use.
-            let use_ = acquisition_rule::leaf_use(destination.is_some(), split);
-            let sequence = match self.instantiate_call(callee, statement, destination, use_) {
+            let mut sequence = match self.instantiate_call(callee, statement, destination, use_) {
                 Ok(sequence) => sequence,
                 Err(CallRefusal::Declined(Decline::RecursiveLocal)) => {
                     return Err(Refusal::RecursiveLocalCallee(callee.to_owned()));
@@ -953,29 +1075,118 @@ impl Parser<'_> {
                     ));
                 }
             };
-            if let (Some(split), Some(_)) = (split, destination)
+            if is_assigned_call
+                && let Some(group) = &assigned
                 && let Some(LegacyInstruction::ContractCall { contract, .. }) = sequence.last()
             {
                 let result = crate::call_instantiation::ResultClass::of(contract.result);
-                acquisition_rule::carrier(result, contract.result_kind.is_integer(), split)
-                    .map_err(Refusal::LeafShape)?;
-                acquisition_rule::placement(
-                    !result.resource_free(),
-                    self.condition_on_cycle(position),
-                    crate::loop_generations::SITES_ARE_GENERATION_INDEXED,
-                )
-                .map_err(Refusal::LeafShape)?;
-                // A descriptor destination holds only its own acquisition.
-                if descriptor_destination.is_some()
-                    && (result.resource_free() || !contract.result_kind.is_integer())
-                {
-                    return Err(Refusal::AssignmentDestination(
-                        destination.unwrap_or(callee).to_owned(),
-                    ));
-                }
-                if !result.resource_free() {
-                    self.condition_widening
-                        .set(self.condition_widening.get() | acquisition::WIDENED_SPLIT);
+                match assignment_rule::decide(
+                    group.target.kind(),
+                    result,
+                    split.is_some(),
+                    split == Some(Split::Sentinel),
+                    false,
+                ) {
+                    AssignmentDecision::AdmitLocal => {
+                        if let Some(split) = split {
+                            acquisition_rule::carrier(
+                                result,
+                                contract.result_kind.is_integer(),
+                                split,
+                            )
+                            .map_err(Refusal::LeafShape)?;
+                            acquisition_rule::placement(
+                                !result.resource_free(),
+                                self.condition_on_cycle(position),
+                                crate::loop_generations::SITES_ARE_GENERATION_INDEXED,
+                            )
+                            .map_err(Refusal::LeafShape)?;
+                            // A descriptor destination holds only its own acquisition.
+                            if descriptor_destination.is_some()
+                                && (result.resource_free() || !contract.result_kind.is_integer())
+                            {
+                                return Err(Refusal::AssignmentDestination(
+                                    destination.unwrap_or(callee).to_owned(),
+                                ));
+                            }
+                            if !result.resource_free() {
+                                self.condition_widening.set(
+                                    self.condition_widening.get() | acquisition::WIDENED_SPLIT,
+                                );
+                            }
+                        }
+                    }
+                    AssignmentDecision::AdmitFormal => {}
+                    AssignmentDecision::AdmitScalarStore => {
+                        if contract.multi_parent_borrow.is_some() {
+                            return Err(Refusal::CustodyResult(callee.to_owned()));
+                        }
+                        let store = match &group.target {
+                            AssignmentTarget::ScalarDeref { base } => {
+                                LegacyInstruction::IndirectScalarAccess {
+                                    typed_alternative: None,
+                                    alias_reads: self
+                                        .read_alias(Some(base))
+                                        .into_iter()
+                                        .collect(),
+                                    bases: vec![base.clone()],
+                                    destination: None,
+                                    frame: Some(RefusedWrites::Sparing(
+                                        self.frame_protected.clone(),
+                                    )),
+                                    chains: Vec::new(),
+                                    borrowed_destination: false,
+                                    readback: None,
+                                }
+                            }
+                            AssignmentTarget::ScalarMember { destination: dest } => {
+                                let mut chains = Vec::new();
+                                if !dest.links.is_empty() {
+                                    let root = dest.root_name().to_owned();
+                                    chains.push(crate::indirect_chain_access::AccessChain {
+                                        root_never_bound: self.typed_bases.never_bound(&root),
+                                        root_bound_untracked: false,
+                                        root_untracked_only: false,
+                                        root,
+                                        dereferenced_root: dest.base.is_some(),
+                                        links: dest.links.clone(),
+                                        member: dest.place.clone(),
+                                    });
+                                }
+                                let frame = if dest.base.is_some() {
+                                    Some(RefusedWrites::Sparing(self.frame_protected.clone()))
+                                } else {
+                                    Some(RefusedWrites::MemberWrite)
+                                };
+                                LegacyInstruction::IndirectScalarAccess {
+                                    typed_alternative: None,
+                                    alias_reads: dest
+                                        .base
+                                        .as_deref()
+                                        .and_then(|base| self.read_alias(Some(base)))
+                                        .into_iter()
+                                        .collect(),
+                                    bases: dest.base.iter().cloned().collect(),
+                                    destination: None,
+                                    frame,
+                                    chains,
+                                    borrowed_destination: false,
+                                    readback: None,
+                                }
+                            }
+                            _ => unreachable!("AdmitScalarStore only for scalar deref/member"),
+                        };
+                        sequence.push(store);
+                    }
+                    AssignmentDecision::RefuseShape => return Err(Refusal::AssignmentShape),
+                    AssignmentDecision::RefuseDestination => {
+                        return Err(Refusal::AssignmentDestination(
+                            destination.unwrap_or(callee).to_owned(),
+                        ));
+                    }
+                    AssignmentDecision::RefuseCustodyResult => {
+                        return Err(Refusal::CustodyResult(callee.to_owned()));
+                    }
                 }
             }
             lowered.push(sequence);
@@ -1006,16 +1217,19 @@ impl Parser<'_> {
             // test, which the split below compiles; any other descriptor
             // name, or this one elsewhere, keeps the refusal.
             let own = split == Some(Split::Sentinel)
-                && descriptor_destination.is_some_and(|group| {
+                && descriptor_destination.is_some_and(|dest_name| {
                     residual_texts
                         .iter()
-                        .all(|text| !self.descriptor_names.contains(text) || *text == group.name)
+                        .all(|text| !self.descriptor_names.contains(text) || *text == dest_name)
                 });
             if !own {
                 return Err(Refusal::DescriptorRead(name.to_owned()));
             }
         }
-        let decision = if assigned.is_some() {
+        let decision = if assigned
+            .as_ref()
+            .is_some_and(|group| group.target.bound_name().is_some())
+        {
             match self.null_condition(&residual) {
                 Some(test) if test.validity.is_none() => test.branch(),
                 // Card CG04-CONDITION-ACQUISITION (rule 10x): the sentinel
@@ -1137,61 +1351,154 @@ impl Parser<'_> {
         }
     }
 
-    /// The assignment group holding the `=` at `at`: exactly
-    /// `NAME = CALL(...)`, either the whole leaf or one parenthesized group
-    /// `( NAME = CALL(...) )` of it.
+    /// The assignment group holding the `=` at `at`: `DEST = CALL(...)`,
+    /// either the whole leaf or one parenthesized group `( DEST = CALL(...) )`
+    /// of it.
+    ///
+    /// Card **W44-CONDITION-CALL-ASSIGNMENT**: admits:
+    /// * a declared automatic local (including opaque `void *` / typedef
+    ///   locals via `position_declared_local`),
+    /// * a non-custody scalar or pointer formal parameter (resource-free calls
+    ///   only),
+    /// * a typed scalar dereference `*out` or typed scalar struct member
+    ///   `p->f` / `s.f` / `(&s)->f` (strictly `ResourceReturnMode::None` calls).
+    ///
+    /// Re-reading the destination (or its root) elsewhere in the same leaf
+    /// stays refused (unsequenced).
     fn assignment_group(
         &self,
         texts: &[&str],
         calls: &[CallSpan],
         at: usize,
     ) -> Result<Assignment, Refusal> {
-        let name_index = at.checked_sub(1).ok_or(Refusal::AssignmentShape)?;
-        let name = texts[name_index];
+        if at == 0 {
+            return Err(Refusal::AssignmentShape);
+        }
         let call = calls
             .iter()
             .find(|call| call.callee == at + 1)
             .ok_or(Refusal::AssignmentShape)?;
-        if !is_identifier(name) {
-            return Err(Refusal::AssignmentShape);
+        let (start, end, lhs_start, lhs_end) =
+            if call.close + 1 == texts.len() && balanced(&texts[..at]) {
+                (0, texts.len(), 0, at)
+            } else if texts.get(call.close + 1) == Some(&")") {
+                let open = open_of(texts, call.close + 1).ok_or(Refusal::AssignmentShape)?;
+                if open >= at || open + 1 >= at {
+                    return Err(Refusal::AssignmentShape);
+                }
+                (open, call.close + 2, open + 1, at)
+            } else {
+                return Err(Refusal::AssignmentShape);
+            };
+        let lhs = &texts[lhs_start..lhs_end];
+        let reread = |name: &str| {
+            texts
+                .iter()
+                .enumerate()
+                .any(|(index, text)| !(start..end).contains(&index) && *text == name)
+        };
+
+        // 1. Plain identifier destination: local (including opaque `void *` /
+        //    typedef locals) or non-custody scalar/pointer formal parameter.
+        if let [name] = lhs
+            && is_identifier(name)
+        {
+            if !self.formal_parameters.contains(*name) {
+                if !self.position_declared_local(name) {
+                    return Err(Refusal::AssignmentDestination((*name).to_owned()));
+                }
+                if reread(name) {
+                    return Err(Refusal::AssignmentDestination((*name).to_owned()));
+                }
+                return Ok(Assignment {
+                    start,
+                    end,
+                    call: call.callee,
+                    target: AssignmentTarget::Local {
+                        name: (*name).to_owned(),
+                        statement: lhs_start,
+                        descriptor: self.descriptor_names.contains(*name),
+                    },
+                });
+            }
+            // Non-custody scalar or pointer formal parameter: never a
+            // descriptor, never protected, fixed, or own-out.
+            let custody_formal = self.descriptor_names.contains(*name)
+                || self.protected_formals.contains(*name)
+                || self.fixed_formals.contains(*name)
+                || self.own_out_formals.contains(*name);
+            let typed_formal = self.typed_types.declared_is_scalar(name)
+                || self.typed_types.pointer_kind(name).is_some()
+                || self.typed_roots().declared_formal(name);
+            if custody_formal || !typed_formal || reread(name) {
+                return Err(Refusal::AssignmentDestination((*name).to_owned()));
+            }
+            return Ok(Assignment {
+                start,
+                end,
+                call: call.callee,
+                target: AssignmentTarget::Formal {
+                    name: (*name).to_owned(),
+                    statement: lhs_start,
+                },
+            });
         }
-        let (start, end, statement) = if name_index == 0 && call.close + 1 == texts.len() {
-            (0, texts.len(), 0)
-        } else {
-            let open = name_index.checked_sub(1).ok_or(Refusal::AssignmentShape)?;
-            if texts[open] != "(" || texts.get(call.close + 1) != Some(&")") {
+
+        // Any descriptor mentioned in a non-identifier destination keeps its
+        // refusal.
+        if let Some(desc) = lhs.iter().find(|text| self.descriptor_names.contains(**text)) {
+            return Err(Refusal::AssignmentDestination((*desc).to_owned()));
+        }
+
+        let stripped = strip_outer_parens(lhs);
+
+        // 2. Typed scalar dereference `*out` (or `(*out)`, `*(out)`).
+        if let Some(rest) = stripped.strip_prefix(&["*"])
+            && let [base] = strip_outer_parens(rest)
+            && is_identifier(base)
+        {
+            if self.own_out_formals.contains(*base) {
+                return Err(Refusal::AssignmentDestination((*base).to_owned()));
+            }
+            if self.typed_types.scalar_element(base) != Some(ScalarElement::Pointer) {
                 return Err(Refusal::AssignmentShape);
             }
-            (open, call.close + 2, name_index)
-        };
-        // A declared scalar, or a single-level pointer the reader committed
-        // to; the classifier decides what the call's result binds to it.
-        // Card CG04-CONDITION-ACQUISITION (rule 10x): or, where the lexical
-        // reader does not type the name, one automatic local the Clang AST
-        // types (rule 10l's declared-local premise of an assignment operand's
-        // destination: a `void *`, a typedef'd pointer).
-        let declared = self.position_declared_local(name);
-        // Card CG04-CONDITION-ACQUISITION (rule 10x): a descriptor name is
-        // decided by `leaf_plan`, which admits it only as the destination of
-        // its own split acquisition.
-        if !declared || self.formal_parameters.contains(name) {
-            return Err(Refusal::AssignmentDestination(name.to_owned()));
+            if reread(base) {
+                return Err(Refusal::AssignmentDestination((*base).to_owned()));
+            }
+            return Ok(Assignment {
+                start,
+                end,
+                call: call.callee,
+                target: AssignmentTarget::ScalarDeref {
+                    base: (*base).to_owned(),
+                },
+            });
         }
-        // `NAME` read elsewhere in the leaf is unsequenced with the write.
-        if texts
-            .iter()
-            .enumerate()
-            .any(|(index, text)| !(start..end).contains(&index) && *text == name)
+
+        // 3. Typed scalar member destination (`p->f`, `(p)->f`, `s.f`,
+        //    `(&s)->f`, `p[i].f`, bounded scalar chains) of a complete,
+        //    unambiguous, non-union struct.
+        if let Ok(dest) = sub_object_store::read_destination(
+            stripped,
+            &self.typed_model,
+            &self.typed_types,
+            &self.sub_object_roots,
+        ) && dest.member == sub_object_store::MemberKind::Scalar
         {
-            return Err(Refusal::AssignmentDestination(name.to_owned()));
+            let root = dest.root_name();
+            if reread(root) {
+                return Err(Refusal::AssignmentDestination(root.to_owned()));
+            }
+            return Ok(Assignment {
+                start,
+                end,
+                call: call.callee,
+                target: AssignmentTarget::ScalarMember { destination: dest },
+            });
         }
-        Ok(Assignment {
-            start,
-            end,
-            statement,
-            call: call.callee,
-            name: name.to_owned(),
-        })
+
+        Err(Refusal::AssignmentShape)
     }
 
     /// `Some(callee)` when `callee` has a body in this translation unit and

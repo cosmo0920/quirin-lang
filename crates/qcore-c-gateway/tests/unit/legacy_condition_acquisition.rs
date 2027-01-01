@@ -159,9 +159,12 @@ fn every_refusal_arm_is_pinned() {
             "void *p = q_alloc(); if (flag && ({ r_borrow_code(p); })) { } q_free(p);",
             "Braces",
         ),
+        // Re-pinned deliberately by W44-CONDITION-CALL-ASSIGNMENT: non-custody
+        // scalar formal `n` is now admitted for resource-free call results;
+        // a destination re-read in the same operand keeps `AssignmentDestination`.
         (
-            "void *p = q_alloc(); if ((n = r_borrow_code(p)) != 0) { } q_free(p);",
-            "AssignmentDestination(\"n\")",
+            "void *p = q_alloc(); int x = 0; if ((x = r_borrow_code(p)) != x) { } q_free(p);",
+            "AssignmentDestination(\"x\")",
         ),
         // Card CG08-CASTS-AND-TYPE-QUERIES (rule 11b) admits the unevaluated
         // `sizeof(buf)` this arm's fixture used; an evaluated operand with a

@@ -296,6 +296,15 @@ impl RootDeclarations {
         })
     }
 
+    /// Card **W44-CONDITION-CALL-ASSIGNMENT**: whether `name` is one formal
+    /// parameter whose type the typed reader reads (a proven scalar or a
+    /// pointer value, including `void *` and typedefs).
+    pub(crate) fn declared_formal(&self, name: &str) -> bool {
+        self.unique(name).is_some_and(|declaration| {
+            declaration.kind == DeclarationKind::Formal && declaration.typed
+        })
+    }
+
     /// Whether the reader answers for `name` at all (one formal or automatic
     /// local, no other object of that spelling).
     pub(crate) fn answered(&self, name: &str) -> bool {
