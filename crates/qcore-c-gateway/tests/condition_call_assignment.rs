@@ -23,6 +23,9 @@
 //! LLP64-safe: uses `__SIZE_TYPE__` (no plain `long`/`unsigned long` at
 //! contract positions).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -50,30 +53,35 @@ int k_close(int fd);
 
 const BRANCH_REFUSAL: &str = "unmodeled call, aggregate or indirect access in branch condition";
 
-fn contracts() -> ResourceContracts {
-    let file = |name: &str, text: &str| (name.to_owned(), text.to_owned());
-    load_resource_contract_sources(&BTreeMap::from([
-        file("q_base.qv", include_str!("fixtures/contracts/q_base.qv")),
-        file(
-            "r_return_call.qv",
-            include_str!("fixtures/contracts/r_return_call.qv"),
-        ),
-        file(
-            "r_view_derived.qv",
-            "module contract;\n\
+const CONTRACT_FILES: [(&str, &str); 4] = [
+    (
+        "descriptor_generic.qv",
+        include_str!("fixtures/contracts/descriptor_generic.qv"),
+    ),
+    ("q_base.qv", include_str!("fixtures/contracts/q_base.qv")),
+    (
+        "r_return_call.qv",
+        include_str!("fixtures/contracts/r_return_call.qv"),
+    ),
+    (
+        "r_view_derived.qv",
+        "module contract;\n\
              extern fn r_view(p: ptr<mut, u8>) -> ptr<mut, u8>\n\
              contract {\n\
                  requires resource_contract_v1;\n\
                  ensures normal resource_borrowed(p);\n\
                  ensures normal resource_return_borrowed_from(p, nullable);\n\
              };\n",
-        ),
-        file(
-            "descriptor_generic.qv",
-            include_str!("fixtures/contracts/descriptor_generic.qv"),
-        ),
-    ]))
-    .expect("W44-CONDITION-CALL-ASSIGNMENT fixture contracts load")
+    ),
+];
+
+fn contracts() -> ResourceContracts {
+    let sources = CONTRACT_FILES
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+        .collect::<BTreeMap<_, _>>();
+    load_resource_contract_sources(&sources)
+        .expect("W44-CONDITION-CALL-ASSIGNMENT fixture contracts load")
 }
 
 fn clang_available() -> bool {
@@ -142,6 +150,15 @@ fn analyze(function_src: &str) -> Run {
     }
     let summary = summary_of(&outcome);
     let result = &summary.functions["subject"];
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result
@@ -405,4 +422,49 @@ fn descriptor_union_pointer_member_and_reread_destinations_stay_fail_closed() {
         assert_eq!(run.status, AnalysisStatus::Unknown, "{body}: {run:?}");
         assert!(run.refused_branch(), "{body}: {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/condition_call_assignment.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "condition_call_assignment",
+        "subject",
+        "condition_call_assignment",
+        &verdict_lock::canonical_contracts_sha256(&CONTRACT_FILES),
+        &[
+            (
+                "non_custody_scalar_and_pointer_formals_admit_resource_free_calls",
+                non_custody_scalar_and_pointer_formals_admit_resource_free_calls as fn(),
+            ),
+            (
+                "opaque_void_and_typedef_locals_admit_resource_free_calls",
+                opaque_void_and_typedef_locals_admit_resource_free_calls as fn(),
+            ),
+            (
+                "typed_scalar_deref_and_member_destinations_admit_resource_free_calls",
+                typed_scalar_deref_and_member_destinations_admit_resource_free_calls as fn(),
+            ),
+            (
+                "scalar_store_preserves_dereference_and_custody_checks",
+                scalar_store_preserves_dereference_and_custody_checks as fn(),
+            ),
+            (
+                "owned_and_custody_results_into_extended_destinations_stay_fail_closed",
+                owned_and_custody_results_into_extended_destinations_stay_fail_closed as fn(),
+            ),
+            (
+                "descriptor_union_pointer_member_and_reread_destinations_stay_fail_closed",
+                descriptor_union_pointer_member_and_reread_destinations_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/condition_call_assignment.verdicts.lock"
+    ));
 }

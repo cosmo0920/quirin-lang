@@ -22,6 +22,9 @@
 //! (never plain `long`/`unsigned long` at contract positions) so fixtures read
 //! identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -141,6 +144,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -566,4 +570,88 @@ fn goto_bypassing_initialization_and_shadowing_stay_unknown() {
          *_vp = 4; \
          return a + b; }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/scalar_local_address_pointer.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "scalar_local_address_pointer",
+        "w",
+        "scalar_local_address_pointer",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "scalar_local_address_pointer.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "macro_style_write_and_read_through_local_address_pointer_is_safe",
+                macro_style_write_and_read_through_local_address_pointer_is_safe as fn(),
+            ),
+            (
+                "reading_through_local_address_pointer_in_all_scalar_positions_is_safe",
+                reading_through_local_address_pointer_in_all_scalar_positions_is_safe as fn(),
+            ),
+            (
+                "compound_assignment_and_step_through_local_address_pointer_is_safe",
+                compound_assignment_and_step_through_local_address_pointer_is_safe as fn(),
+            ),
+            (
+                "const_qualified_local_address_pointers_are_safe",
+                const_qualified_local_address_pointers_are_safe as fn(),
+            ),
+            (
+                "local_address_pointer_preserves_live_heap_custody",
+                local_address_pointer_preserves_live_heap_custody as fn(),
+            ),
+            (
+                "local_address_pointer_in_do_while_block_with_cleanup_goto_is_safe",
+                local_address_pointer_in_do_while_block_with_cleanup_goto_is_safe as fn(),
+            ),
+            (
+                "parameter_scalar_target_is_safe",
+                parameter_scalar_target_is_safe as fn(),
+            ),
+            (
+                "heap_leak_and_use_after_release_are_still_detected",
+                heap_leak_and_use_after_release_are_still_detected as fn(),
+            ),
+            (
+                "reassigned_local_address_pointer_stays_unknown",
+                reassigned_local_address_pointer_stays_unknown as fn(),
+            ),
+            (
+                "pointer_arithmetic_and_subscripting_stay_unknown",
+                pointer_arithmetic_and_subscripting_stay_unknown as fn(),
+            ),
+            (
+                "escaping_local_address_pointer_stays_unknown",
+                escaping_local_address_pointer_stays_unknown as fn(),
+            ),
+            (
+                "volatile_and_non_local_targets_stay_unknown",
+                volatile_and_non_local_targets_stay_unknown as fn(),
+            ),
+            (
+                "custody_carrying_and_non_scalar_targets_stay_unknown",
+                custody_carrying_and_non_scalar_targets_stay_unknown as fn(),
+            ),
+            (
+                "type_punning_and_const_stripping_casts_stay_unknown",
+                type_punning_and_const_stripping_casts_stay_unknown as fn(),
+            ),
+            (
+                "goto_bypassing_initialization_and_shadowing_stay_unknown",
+                goto_bypassing_initialization_and_shadowing_stay_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/scalar_local_address_pointer.verdicts.lock"
+    ));
 }

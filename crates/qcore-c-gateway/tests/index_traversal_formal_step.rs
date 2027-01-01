@@ -37,6 +37,9 @@
 //! LLP64-safe: uses `__SIZE_TYPE__` (never plain `long`/`unsigned long` at
 //! contract positions) and no hosted headers.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -85,9 +88,11 @@ fn clang_available() -> bool {
     }
 }
 
-fn analyze_with(body: &str, env: &ResourceContracts) -> UnrestrictedLegacyResult {
+/// Analyse `body` and report it to the verdict lock. `extra` names the contract
+/// a test adds to `CONTRACTS` for this case, so the locked source covers it.
+fn analyze_with(body: &str, env: &ResourceContracts, extra: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    let result = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
@@ -95,7 +100,14 @@ fn analyze_with(body: &str, env: &ResourceContracts) -> UnrestrictedLegacyResult
         "w",
         env,
     )
-    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
+    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    let (status, diagnostics) = status_and_diagnostics(&result);
+    verdict_lock::record_running_case(
+        &format!("// added contract: {extra}\n{source}"),
+        &format!("{status:?}"),
+        diagnostics,
+    );
+    result
 }
 
 fn status_and_diagnostics(result: &UnrestrictedLegacyResult) -> (AnalysisStatus, Vec<String>) {
@@ -131,7 +143,7 @@ fn expect_safe(label: &str, body: &str) {
     if !clang_available() {
         return;
     }
-    let result = analyze_with(body, &contracts());
+    let result = analyze_with(body, &contracts(), "none");
     let (status, diagnostics) = status_and_diagnostics(&result);
     assert_eq!(
         status,
@@ -148,7 +160,7 @@ fn expect_unknown(label: &str, body: &str) {
     if !clang_available() {
         return;
     }
-    let result = analyze_with(body, &contracts());
+    let result = analyze_with(body, &contracts(), "none");
     let (status, diagnostics) = status_and_diagnostics(&result);
     assert_eq!(
         status,
@@ -247,7 +259,7 @@ fn explicit_borrowed_contract_formal_admits_self_step() {
         "void w(const char *s) { while (*s) s += 1; }",
         "void w(const char *s) { while (*s) s = s + 1; }",
     ] {
-        let result = analyze_with(body, &env);
+        let result = analyze_with(body, &env, "w: resource_borrowed(s)");
         let (status, diagnostics) = status_and_diagnostics(&result);
         assert_eq!(
             status,
@@ -381,7 +393,7 @@ fn out_parameter_and_custody_taking_formals_refuse_every_step_form() {
                 .expect("custody contract loads");
         for step in ["s++", "++s", "s += 1", "s = s + 1"] {
             let body = format!("void w({c_ty}s) {{ while (*s) {step}; }}");
-            let result = analyze_with(&body, &env);
+            let result = analyze_with(&body, &env, &format!("w(s: {param_ty}): {mode}"));
             let (status, diagnostics) = status_and_diagnostics(&result);
             assert_eq!(
                 status,
@@ -390,4 +402,64 @@ fn out_parameter_and_custody_taking_formals_refuse_every_step_form() {
             );
         }
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/index_traversal_formal_step.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "index_traversal_formal_step",
+        "w",
+        "index_traversal_formal_step",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "index_traversal_formal_step.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "unary_post_and_pre_increment_formal_steps_certify",
+                unary_post_and_pre_increment_formal_steps_certify as fn(),
+            ),
+            (
+                "compound_assignment_formal_steps_certify",
+                compound_assignment_formal_steps_certify as fn(),
+            ),
+            (
+                "self_assignment_addition_formal_steps_certify",
+                self_assignment_addition_formal_steps_certify as fn(),
+            ),
+            (
+                "subscript_read_and_pointer_comparison_with_formal_step_certify",
+                subscript_read_and_pointer_comparison_with_formal_step_certify as fn(),
+            ),
+            (
+                "explicit_borrowed_contract_formal_admits_self_step",
+                explicit_borrowed_contract_formal_admits_self_step as fn(),
+            ),
+            (
+                "written_through_formals_refuse_every_step_form",
+                written_through_formals_refuse_every_step_form as fn(),
+            ),
+            (
+                "released_escaped_copied_and_address_taken_formals_refuse",
+                released_escaped_copied_and_address_taken_formals_refuse as fn(),
+            ),
+            (
+                "arbitrary_reassignment_to_another_pointer_refuses",
+                arbitrary_reassignment_to_another_pointer_refuses as fn(),
+            ),
+            (
+                "out_parameter_and_custody_taking_formals_refuse_every_step_form",
+                out_parameter_and_custody_taking_formals_refuse_every_step_form as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/index_traversal_formal_step.verdicts.lock"
+    ));
 }

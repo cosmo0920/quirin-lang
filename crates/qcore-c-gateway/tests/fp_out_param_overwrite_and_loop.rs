@@ -25,6 +25,9 @@
 //! long` at contract positions and no hosted headers) so they read identically
 //! on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::custody_fp_classifier::{
@@ -133,6 +136,11 @@ fn analyze_entry(entry: &str, body: &str) -> (AnalysisStatus, Vec<LegacyDiagnost
         .iter()
         .map(|d| d.kind.clone())
         .collect::<Vec<_>>();
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{source}"),
+        &format!("{:?}", function.status),
+        diagnostics.iter().map(|kind| format!("{kind:?}")).collect(),
+    );
     (function.status, diagnostics)
 }
 
@@ -300,4 +308,44 @@ int bad_double_free(void) {\n\
             .any(|kind| matches!(kind, LegacyDiagnosticKind::DoubleRelease { .. })),
         "expected DoubleRelease diagnostic; diagnostics={diagnostics:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/fp_out_param_overwrite_and_loop.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "fp_out_param_overwrite_and_loop",
+        "per-case",
+        "fp_out_param_overwrite_and_loop",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "fp_out_param_overwrite_and_loop.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "c08_c10_out_param_overwrite_and_destroy_is_unknown_not_unsafe",
+                c08_c10_out_param_overwrite_and_destroy_is_unknown_not_unsafe as fn(),
+            ),
+            (
+                "c09_loop_back_edge_leak_with_release_unknown_alias_is_unknown_not_unsafe",
+                c09_loop_back_edge_leak_with_release_unknown_alias_is_unknown_not_unsafe as fn(),
+            ),
+            (
+                "tp_d4_uncontracted_out_param_store_with_unfreed_leak_stays_unsafe",
+                tp_d4_uncontracted_out_param_store_with_unfreed_leak_stays_unsafe as fn(),
+            ),
+            (
+                "genuine_double_release_without_uncontracted_out_param_store_stays_unsafe",
+                genuine_double_release_without_uncontracted_out_param_store_stays_unsafe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/fp_out_param_overwrite_and_loop.verdicts.lock"
+    ));
 }

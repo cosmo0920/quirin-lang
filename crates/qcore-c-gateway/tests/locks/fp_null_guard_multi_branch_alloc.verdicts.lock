@@ -1,0 +1,76 @@
+{
+  "cases": {
+    "c04_flb_config_task_map_resize_is_not_unsafe#01": {
+      "contracts": "fp_null_guard_multi_branch_alloc",
+      "contracts_sha256": "ca8f5fdb01d34fefac0b3c5349db36746cce8e034a259fc834c8648098b618ec",
+      "diagnostics": [
+        "UnknownAlias { variable: \"new_task_map\" }",
+        "Unsupported { description: \"call to uncontracted function `flb_errno`\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"release of `config->task_map`, a member of the formal `config` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a29a778df1ab817f05080781c99682220419552c726cd367c8acbbf1f81ee431",
+      "verdict": "Unknown"
+    },
+    "c16_object_to_sds_is_not_unsafe#01": {
+      "contracts": "fp_null_guard_multi_branch_alloc",
+      "contracts_sha256": "ca8f5fdb01d34fefac0b3c5349db36746cce8e034a259fc834c8648098b618ec",
+      "diagnostics": [
+        "UnknownAlias { variable: \"value\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9f05802db7a7197aacee9cd12c5e7429607b27e6bcff5913547454fc63102932",
+      "verdict": "Unknown"
+    },
+    "genuine_leak_on_non_null_branch_stays_unsafe#01": {
+      "contracts": "fp_null_guard_multi_branch_alloc",
+      "contracts_sha256": "ca8f5fdb01d34fefac0b3c5349db36746cce8e034a259fc834c8648098b618ec",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }",
+        "Leak { acquisition_line: 21 }",
+        "UnknownAlias { variable: \"value\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2056a34f6f7f5e49bbe8193f10432cf6b02b5f70e7c768e5c6d846a143b24bb0",
+      "verdict": "Unsafe"
+    },
+    "tp_d6_overwrite_live_handle_with_realloc_stays_unsafe#01": {
+      "contracts": "fp_null_guard_multi_branch_alloc",
+      "contracts_sha256": "ca8f5fdb01d34fefac0b3c5349db36746cce8e034a259fc834c8648098b618ec",
+      "diagnostics": [
+        "Leak { acquisition_line: 17 }",
+        "Leak { acquisition_line: 17 }",
+        "UnknownAlias { variable: \"output\" }",
+        "UnknownAlias { variable: \"output\" }",
+        "Unsupported { description: \"nullable resource `output` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "98ab6f3324d9f632ee3a50f7593a3c5bb08080dcb979bb98dd6b268ebab92a20",
+      "verdict": "Unsafe"
+    },
+    "tp_d6_single_branch_overwrite_stays_unsafe#01": {
+      "contracts": "fp_null_guard_multi_branch_alloc",
+      "contracts_sha256": "ca8f5fdb01d34fefac0b3c5349db36746cce8e034a259fc834c8648098b618ec",
+      "diagnostics": [
+        "Leak { acquisition_line: 16 }",
+        "UnknownAlias { variable: \"output\" }",
+        "UnknownAlias { variable: \"output\" }",
+        "Unsupported { description: \"nullable resource `output` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "06e58c701e619eaff0c68c293de75306882dde5b67abe32ce4d2b7fa4d195806",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fp_null_guard_multi_branch_alloc"
+}

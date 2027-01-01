@@ -20,6 +20,9 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`, no
 //! plain `long` at contract positions, no `typedef enum`, no hosted headers).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -117,7 +120,7 @@ fn status_of(body: &str) -> &'static str {
         &contracts(),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
-    match &result {
+    let status = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(certificate)
                 .expect("a Safe result carries a certificate that rechecks");
@@ -125,7 +128,24 @@ fn status_of(body: &str) -> &'static str {
         }
         UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
         UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
-    }
+    };
+    let summary = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
+        UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
+        UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
+    };
+    let diagnostics = summary
+        .and_then(|summary| summary.functions.get("w"))
+        .map(|function| {
+            function
+                .diagnostics
+                .iter()
+                .map(|diagnostic| format!("{:?}", diagnostic.kind))
+                .collect()
+        })
+        .unwrap_or_default();
+    verdict_lock::record_running_case(&source, status, diagnostics);
+    status
 }
 
 #[test]
@@ -335,4 +355,39 @@ fn invalid_file_scope_roots_and_shadowing_refuse_fail_closed() {
         ),
         "Safe"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/chain_undeclared_root.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "chain_undeclared_root",
+        "w",
+        "chain_undeclared_root",
+        &verdict_lock::canonical_contracts_sha256(&[("chain_undeclared_root.qcore", CONTRACTS)]),
+        &[
+            (
+                "file_scope_record_pointer_chains_admitted",
+                file_scope_record_pointer_chains_admitted as fn(),
+            ),
+            (
+                "file_scope_record_object_and_array_chains_admitted",
+                file_scope_record_object_and_array_chains_admitted as fn(),
+            ),
+            (
+                "publication_premise_remains_fail_closed",
+                publication_premise_remains_fail_closed as fn(),
+            ),
+            (
+                "invalid_file_scope_roots_and_shadowing_refuse_fail_closed",
+                invalid_file_scope_roots_and_shadowing_refuse_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/chain_undeclared_root.verdicts.lock"));
 }

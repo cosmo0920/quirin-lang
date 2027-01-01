@@ -1,0 +1,45 @@
+{
+  "cases": {
+    "c08_c10_out_param_overwrite_and_destroy_is_unknown_not_unsafe#01": {
+      "contracts": "fp_out_param_overwrite_and_loop",
+      "contracts_sha256": "904dd79c7b32277d17b24a65cd32808e60b85dc66abc45fda160d8033827b2a8",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "af6ce4b2c405c9033e7310e811157356883d72401b4071b6ad386df1aff28973",
+      "verdict": "Unknown"
+    },
+    "genuine_double_release_without_uncontracted_out_param_store_stays_unsafe#01": {
+      "contracts": "fp_out_param_overwrite_and_loop",
+      "contracts_sha256": "904dd79c7b32277d17b24a65cd32808e60b85dc66abc45fda160d8033827b2a8",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 9 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fc032bbfe800dfdde36a2a0a79c79041fcac26fcc37a06ee68e1bbba723f765c",
+      "verdict": "Unsafe"
+    },
+    "tp_d4_uncontracted_out_param_store_with_unfreed_leak_stays_unsafe#01": {
+      "contracts": "fp_out_param_overwrite_and_loop",
+      "contracts_sha256": "904dd79c7b32277d17b24a65cd32808e60b85dc66abc45fda160d8033827b2a8",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c6102004e3c13606a88d7993155a82d7f52109d2a49f4c8ab18faa88a084ec4b",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fp_out_param_overwrite_and_loop"
+}

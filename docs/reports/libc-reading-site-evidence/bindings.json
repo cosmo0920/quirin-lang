@@ -13,7 +13,7 @@
     },
     "scalar-reader": {
       "path": "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
-      "sha256": "e0d17689ea83ac9c5b31923aa33ad891bfb346e2abf2373c0c87caee74b2db95",
+      "sha256": "86f9c2e05b8e8b5761efae1f3c180250e471b5be7a1ea931c85551988087b748",
       "symbol": "fn scalar_accessor_condition"
     },
     "scalar-return-reader": {
@@ -28,7 +28,7 @@
     },
     "declaration-reader": {
       "path": "crates/qcore-c-gateway/src/typed_field_access.rs",
-      "sha256": "bcacce1995ef16232e52bdba25ea663794078d7176cfe2880bf123a8a12d109f",
+      "sha256": "680496db380408eb036031492ac8b313722f561fe1ac614c7251de6a8685c391",
       "symbol": "fn scalar_pointer_result"
     },
     "receipt-model": {

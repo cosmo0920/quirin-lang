@@ -1,0 +1,200 @@
+{
+  "cases": {
+    "file_scope_record_object_and_array_chains_admitted#01": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1c78a91192e1d161d1cae05d6d41f5de4c6657684397d9b625eb5b0977dc91ee",
+      "verdict": "Safe"
+    },
+    "file_scope_record_object_and_array_chains_admitted#02": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e19d9addfb45a2e734d4e011e3b150b64ffb1e1fb70a49e14327346b3867fb8d",
+      "verdict": "Safe"
+    },
+    "file_scope_record_object_and_array_chains_admitted#03": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "543f7c831012731fbf830a886786bad7a39985f1e0d7824de12df036ffd474c0",
+      "verdict": "Unsafe"
+    },
+    "file_scope_record_pointer_chains_admitted#01": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6c6e3fe71a7f045faf90975b2a8e2775b8e9e4cae762022595dfad1bd6b27ab9",
+      "verdict": "Safe"
+    },
+    "file_scope_record_pointer_chains_admitted#02": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2de07698c1880e638bc62aebab4f7341de0a77d78b9da115a460a46e6ce79215",
+      "verdict": "Safe"
+    },
+    "file_scope_record_pointer_chains_admitted#03": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fa27ece174f0cb27324e76e22a526120a0fdcbd71ca8b1d7ca33f7656a3186f5",
+      "verdict": "Safe"
+    },
+    "file_scope_record_pointer_chains_admitted#04": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c3d1dc8f8f548cbfb61c4aa89d964d6484898c9dcf6ce2b24763270492a40f8c",
+      "verdict": "Safe"
+    },
+    "invalid_file_scope_roots_and_shadowing_refuse_fail_closed#01": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "07ed2499972287e2ad46211eac5e20137ec4f0b28a1aa96e2836876bae6296eb",
+      "verdict": "Unknown"
+    },
+    "invalid_file_scope_roots_and_shadowing_refuse_fail_closed#02": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "42908ecc17fc4df8fbf8b27efd1407012dc70129f813b6131d692123c77f3b44",
+      "verdict": "Unknown"
+    },
+    "invalid_file_scope_roots_and_shadowing_refuse_fail_closed#03": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_obj.c\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fe72cfb9cd5335595b8df51db1f2a57cefaf95bf2a37a685e66fbf0293e532dc",
+      "verdict": "Unknown"
+    },
+    "invalid_file_scope_roots_and_shadowing_refuse_fail_closed#04": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_obj.c\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "894ec13c2770ef2f52d9b6802c895377d39ae920de99b854338a3b3720cd4bd7",
+      "verdict": "Unknown"
+    },
+    "invalid_file_scope_roots_and_shadowing_refuse_fail_closed#05": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "13f79d644503b6970502cef44c1586db0f4aa1686c864a5ea5da8076148c5e20",
+      "verdict": "Unknown"
+    },
+    "invalid_file_scope_roots_and_shadowing_refuse_fail_closed#06": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_ptr\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e7dafa691d06fdcd55892eb527ad44199c35ef21f11888a67eb37961e3e52eeb",
+      "verdict": "Unsafe"
+    },
+    "publication_premise_remains_fail_closed#01": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_ptr\" }",
+        "UnknownAlias { variable: \"h\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_ptr` is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1617777204a15b7d3185dfeae90db7840014da2999dd540fbc5166dcca5d71bd",
+      "verdict": "Unknown"
+    },
+    "publication_premise_remains_fail_closed#02": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_ptr\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_ptr` is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "458adb4aec3496ee09441b9b64bf786a9765f62d5d3ad85add0534110f83f8f6",
+      "verdict": "Unknown"
+    },
+    "publication_premise_remains_fail_closed#03": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_ptr` is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "46f3269ceb0e8cced475eb5601d43172b5c6bd06bbf5060c658e1bf717c56d8f",
+      "verdict": "Unknown"
+    },
+    "publication_premise_remains_fail_closed#04": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_ptr` is outside the resource projection\" }",
+        "Unsupported { description: \"tracked descriptor `fd` read by a custody-neutral scalar route is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9123864f6ac1e0a337805cbb26ff027a74433224a3bd44af49d31c9cac6fe1d9",
+      "verdict": "Unknown"
+    },
+    "publication_premise_remains_fail_closed#05": {
+      "contracts": "chain_undeclared_root",
+      "contracts_sha256": "4909b94dba91dd44c6c19164e0627aed41d0b4d8e26d76f7d2c6fd04bba4140b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_ptr\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e827d14801ffaa425347cebd061408b30899929c271b1c436bcdb93a38b0e2de",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "chain_undeclared_root"
+}

@@ -18,6 +18,9 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`, no
 //! plain `long` at contract positions, no `typedef enum`, no hosted headers).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -103,7 +106,7 @@ fn status_of(body: &str) -> (&'static str, String) {
         &contracts(),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
-    match &result {
+    let (status, detail) = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(certificate)
                 .expect("a Safe result carries a certificate that rechecks");
@@ -111,7 +114,24 @@ fn status_of(body: &str) -> (&'static str, String) {
         }
         UnrestrictedLegacyResult::Unsafe(d) => ("Unsafe", format!("{d:?}")),
         UnrestrictedLegacyResult::Unknown { .. } => ("Unknown", format!("{result:?}")),
-    }
+    };
+    let summary = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
+        UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
+        UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
+    };
+    let diagnostics = summary
+        .and_then(|summary| summary.functions.get("w"))
+        .map(|function| {
+            function
+                .diagnostics
+                .iter()
+                .map(|diagnostic| format!("{:?}", diagnostic.kind))
+                .collect()
+        })
+        .unwrap_or_default();
+    verdict_lock::record_running_case(&source, status, diagnostics);
+    (status, detail)
 }
 
 fn expect_safe(label: &str, body: &str) {
@@ -290,4 +310,47 @@ fn freed_null_and_volatile_atomic_controls_refuse() {
         "_Atomic member through `(*pp)` root",
         "void w(struct x_rec **pp) { (*pp)->atom_f = 1; }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/sub_object_store_prefix.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "sub_object_store_prefix",
+        "w",
+        "sub_object_store_prefix",
+        &verdict_lock::canonical_contracts_sha256(&[("sub_object_store_prefix.qv", CONTRACTS)]),
+        &[
+            (
+                "matching_struct_cast_root_is_admitted",
+                matching_struct_cast_root_is_admitted as fn(),
+            ),
+            (
+                "void_pointer_cast_to_complete_struct_root_is_admitted",
+                void_pointer_cast_to_complete_struct_root_is_admitted as fn(),
+            ),
+            (
+                "double_pointer_dereference_root_is_admitted",
+                double_pointer_dereference_root_is_admitted as fn(),
+            ),
+            (
+                "union_and_mismatched_struct_casts_refuse",
+                union_and_mismatched_struct_casts_refuse as fn(),
+            ),
+            (
+                "tracked_bases_and_tracked_values_refuse",
+                tracked_bases_and_tracked_values_refuse as fn(),
+            ),
+            (
+                "freed_null_and_volatile_atomic_controls_refuse",
+                freed_null_and_volatile_atomic_controls_refuse as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/sub_object_store_prefix.verdicts.lock"));
 }

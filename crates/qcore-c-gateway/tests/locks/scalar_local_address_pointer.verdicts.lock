@@ -1,0 +1,399 @@
+{
+  "cases": {
+    "compound_assignment_and_step_through_local_address_pointer_is_safe#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "33c7e4e01a2d981ae9d68c96973c12d57af576d4f8b54c0062a56ff656c44113",
+      "verdict": "Safe"
+    },
+    "const_qualified_local_address_pointers_are_safe#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "654a3a0a8b790bc46c553b719080f2f8139de83bafa2890a11748476e9bbc75f",
+      "verdict": "Safe"
+    },
+    "custody_carrying_and_non_scalar_targets_stay_unknown#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unknown_alias:*_vp/*_vp",
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "941b6d8b61de5a55782116ad506bcefcc41e64922b9ce6ddcb65523fdb53f6f5",
+      "verdict": "Unknown"
+    },
+    "custody_carrying_and_non_scalar_targets_stay_unknown#02": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unknown_alias:_vp",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "119160fae6aacd2b06e22c6ee2d760f120bc90de0e46bf9abcb1c32ae781eaf7",
+      "verdict": "Unknown"
+    },
+    "custody_carrying_and_non_scalar_targets_stay_unknown#03": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "756217d90c746936afa2b96326905f42330e1d81ca4cf833cb7d70835cd3bea6",
+      "verdict": "Unknown"
+    },
+    "escaping_local_address_pointer_stays_unknown#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "14cbea9433be306627c6b9778200f182d71b563d9b2a7c83f29f68373161a6e5",
+      "verdict": "Unknown"
+    },
+    "escaping_local_address_pointer_stays_unknown#02": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unknown_alias:_vp",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7384643e132a89d4b2a94a9ff7ccea973e33933b082ef69cb4ce06b1b4e5dca5",
+      "verdict": "Unknown"
+    },
+    "escaping_local_address_pointer_stays_unknown#03": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unknown_alias:_vp",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "85de6e28e25e91d2cb4461377bdc521ec35d9f4ad5481f1981b1a4736e24d77e",
+      "verdict": "Unknown"
+    },
+    "escaping_local_address_pointer_stays_unknown#04": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7a7c2bdff94d755fea7ee95af4d6d2c8b922f51f39120299e94f7aa426dc1ca9",
+      "verdict": "Unknown"
+    },
+    "escaping_local_address_pointer_stays_unknown#05": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8ade9fa087f923a27492fd4435b8729d85ca53062104587a292efc776e6535c9",
+      "verdict": "Unknown"
+    },
+    "escaping_local_address_pointer_stays_unknown#06": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unrecognized assignment destination",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bc6ec013c74f69900d3909e258af10af6faae23f94036a296fbab4fceffad377",
+      "verdict": "Unknown"
+    },
+    "escaping_local_address_pointer_stays_unknown#07": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "73bc14a00245ea84666380f8bd33b2aa53c772f8a1f39bab6e71d4d59eef1c3d",
+      "verdict": "Unknown"
+    },
+    "goto_bypassing_initialization_and_shadowing_stay_unknown#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "139b330570869fbf1ae9a22468678ec747db23b0a593d20d91e308186acc356e",
+      "verdict": "Unknown"
+    },
+    "goto_bypassing_initialization_and_shadowing_stay_unknown#02": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e558bc36437d5aba8fe221b90484f418badc4ee8eb836cf85fa6cd1f7393b332",
+      "verdict": "Unknown"
+    },
+    "heap_leak_and_use_after_release_are_still_detected#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "Leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "73473bf28afb9ebece383197a9c0d5f297ad4f7584ace0fd25323ef9a5434064",
+      "verdict": "Unsafe"
+    },
+    "heap_leak_and_use_after_release_are_still_detected#02": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:r"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a5c9026aed48a5c03ce3295fb35cb868985cbcab4a5890b90176156847f73e67",
+      "verdict": "Unsafe"
+    },
+    "heap_leak_and_use_after_release_are_still_detected#03": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:r"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0f1378b5792df63d0d8e7d91b82cec6c66f22b8f5e40b3508b3e036570023e8b",
+      "verdict": "Unsafe"
+    },
+    "local_address_pointer_in_do_while_block_with_cleanup_goto_is_safe#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3e729968bc2ba9fb69542b228485d69b705f3119833d0d0f604eea54616e84bd",
+      "verdict": "Safe"
+    },
+    "local_address_pointer_preserves_live_heap_custody#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "49dbf741a64ec0da50d303509733dad91e263c32483cd59569b2fb1c064b9f72",
+      "verdict": "Safe"
+    },
+    "macro_style_write_and_read_through_local_address_pointer_is_safe#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c588ec3155d73cbfc2c9ea957494fb6507fd9304e5317286cb53628e8290ceaa",
+      "verdict": "Safe"
+    },
+    "parameter_scalar_target_is_safe#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5b4e3556f843fb5849489b5747f25be8d27b91f028d6313d0ac783de6c701e94",
+      "verdict": "Safe"
+    },
+    "pointer_arithmetic_and_subscripting_stay_unknown#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8686e7fa711d3ab2f85f5ad9408685194feb32049f1a2611a6ca2f3979d95b5c",
+      "verdict": "Unknown"
+    },
+    "pointer_arithmetic_and_subscripting_stay_unknown#02": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "17dd577c9ef6e8afe3b78645e942aa6e4d9bfdbf88916ecb811ceb37f13fdbf9",
+      "verdict": "Unknown"
+    },
+    "pointer_arithmetic_and_subscripting_stay_unknown#03": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b55f565544f54c4623fb8b9400b22f82c0ccc0276c5335a5224e99540f06af87",
+      "verdict": "Unknown"
+    },
+    "reading_through_local_address_pointer_in_all_scalar_positions_is_safe#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6890cfe707216fa508d972113c40644e633cbf1be326931d8859360f03b22f75",
+      "verdict": "Safe"
+    },
+    "reassigned_local_address_pointer_stays_unknown#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "881a743c07d8ebdd28eef2caf43863820fb8d2b086e77c991c9a74738b59bd3f",
+      "verdict": "Unknown"
+    },
+    "reassigned_local_address_pointer_stays_unknown#02": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "139fb1f3d47d93f380e7c8a7e2ff47e29ce5e1603fc2d69030c0fef9a8a7f296",
+      "verdict": "Unknown"
+    },
+    "reassigned_local_address_pointer_stays_unknown#03": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f8bcfe2400ed858038772cc288c2892c89a45f9060decc9524f9142b271ebf90",
+      "verdict": "Unknown"
+    },
+    "type_punning_and_const_stripping_casts_stay_unknown#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3314f64de2b86a26ae6a7ee688e417354edd8978dd1b91a0e51f233f600f7d05",
+      "verdict": "Unknown"
+    },
+    "type_punning_and_const_stripping_casts_stay_unknown#02": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fe8a982039cdd3d43c6f8735be9a46f162fce982eb66cf21d1a6e99e012b1614",
+      "verdict": "Unknown"
+    },
+    "type_punning_and_const_stripping_casts_stay_unknown#03": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4c497e1a0518f69b0d4bb6c2393be6957bc69c8e37eb4200115ec9edaa0418e5",
+      "verdict": "Unknown"
+    },
+    "volatile_and_non_local_targets_stay_unknown#01": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "45bcf5fd9c793f89b9af73f441a22535a52e62ace5c98c9b6269db9269e33a1c",
+      "verdict": "Unknown"
+    },
+    "volatile_and_non_local_targets_stay_unknown#02": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unknown_alias:_vp",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6dfe537dcf119bb86117fe9025b440136e287bc3c9224e89f930f2bde86d326a",
+      "verdict": "Unknown"
+    },
+    "volatile_and_non_local_targets_stay_unknown#03": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3ec51b2c5266aa3ae97350ebaafb6b5fc1d5d401899a3daf2132bedfdac89068",
+      "verdict": "Unknown"
+    },
+    "volatile_and_non_local_targets_stay_unknown#04": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a32475ddda9f225ca0b0b604a4885d14f579535c8bf3131b6a0cb1572a351b58",
+      "verdict": "Unknown"
+    },
+    "volatile_and_non_local_targets_stay_unknown#05": {
+      "contracts": "scalar_local_address_pointer",
+      "contracts_sha256": "bc4eccf9287daccec35446cc13365572fe2803bc137b8780f8a7b696c33f1b4e",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8b87d2e4c2f9d883d6f862727653a6b474924ea1f20be0a4bd30dc43f670a0c6",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "scalar_local_address_pointer"
+}

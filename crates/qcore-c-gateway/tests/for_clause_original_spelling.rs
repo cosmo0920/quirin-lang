@@ -22,6 +22,9 @@
 //! `unsigned long` at contract positions) so the same preprocessed text reads
 //! identically on Linux (LP64) and Windows (LLP64).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -51,21 +54,35 @@ fn contracts() -> ResourceContracts {
 }
 
 fn body(source: &str) -> LegacyProgramSummary {
-    analyze_legacy_c_translation_unit(
-        &format!("{DECLARATIONS}\nvoid subject(void) {{ {source} }}\n"),
-        "subject",
-        &contracts(),
-    )
-    .expect("the fixture tokenizes")
+    let text = format!("{DECLARATIONS}\nvoid subject(void) {{ {source} }}\n");
+    let summary = analyze_legacy_c_translation_unit(&text, "subject", &contracts())
+        .expect("the fixture tokenizes");
+    let row = subject(&summary);
+    verdict_lock::record_running_case(
+        &text,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+    summary
 }
 
 fn unit(source: &str) -> LegacyProgramSummary {
-    analyze_legacy_c_translation_unit(
-        &format!("{DECLARATIONS}\n{source}\n"),
-        "subject",
-        &contracts(),
-    )
-    .expect("the fixture tokenizes")
+    let text = format!("{DECLARATIONS}\n{source}\n");
+    let summary = analyze_legacy_c_translation_unit(&text, "subject", &contracts())
+        .expect("the fixture tokenizes");
+    let row = subject(&summary);
+    verdict_lock::record_running_case(
+        &text,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+    summary
 }
 
 fn subject(summary: &LegacyProgramSummary) -> &LegacyFunctionSummary {
@@ -323,4 +340,84 @@ fn opaque_callee_in_for_clauses_stays_unknown_never_noop() {
         "{:#?}",
         subject(&inc_run)
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/for_clause_original_spelling.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "for_clause_original_spelling",
+        "subject",
+        "for_clause_original_spelling",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "q_base.qcore",
+            include_str!("fixtures/contracts/q_base.qv"),
+        )]),
+        &[
+            (
+                "tailq_foreach_safe_parenthesised_assignment_in_for_clauses_is_safe",
+                tailq_foreach_safe_parenthesised_assignment_in_for_clauses_is_safe as fn(),
+            ),
+            (
+                "parenthesised_scalar_steps_in_for_increment_are_safe",
+                parenthesised_scalar_steps_in_for_increment_are_safe as fn(),
+            ),
+            (
+                "admitted_contracted_release_in_for_init_models_the_release",
+                admitted_contracted_release_in_for_init_models_the_release as fn(),
+            ),
+            (
+                "admitted_contracted_parenthesised_callee_in_for_init_models_the_release",
+                admitted_contracted_parenthesised_callee_in_for_init_models_the_release as fn(),
+            ),
+            (
+                "admitted_contracted_acquisition_in_for_init_models_the_acquisition",
+                admitted_contracted_acquisition_in_for_init_models_the_acquisition as fn(),
+            ),
+            (
+                "tailq_foreach_parenthesised_member_chain_list_traversal_is_admitted",
+                tailq_foreach_parenthesised_member_chain_list_traversal_is_admitted as fn(),
+            ),
+            (
+                "double_release_via_q_free_in_for_init_is_accused",
+                double_release_via_q_free_in_for_init_is_accused as fn(),
+            ),
+            (
+                "double_release_via_q_free_in_for_increment_is_accused",
+                double_release_via_q_free_in_for_increment_is_accused as fn(),
+            ),
+            (
+                "uncontracted_call_in_for_init_stays_unknown_never_noop",
+                uncontracted_call_in_for_init_stays_unknown_never_noop as fn(),
+            ),
+            (
+                "uncontracted_call_in_for_increment_stays_unknown_never_noop",
+                uncontracted_call_in_for_increment_stays_unknown_never_noop as fn(),
+            ),
+            (
+                "uncontracted_call_assignment_in_for_clauses_reports_call_refusal",
+                uncontracted_call_assignment_in_for_clauses_reports_call_refusal as fn(),
+            ),
+            (
+                "subscripted_for_init_and_increment_classify_accurately_and_never_noop",
+                subscripted_for_init_and_increment_classify_accurately_and_never_noop as fn(),
+            ),
+            (
+                "unmodeled_parenthesised_member_store_in_for_increment_stays_unknown",
+                unmodeled_parenthesised_member_store_in_for_increment_stays_unknown as fn(),
+            ),
+            (
+                "opaque_callee_in_for_clauses_stays_unknown_never_noop",
+                opaque_callee_in_for_clauses_stays_unknown_never_noop as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/for_clause_original_spelling.verdicts.lock"
+    ));
 }

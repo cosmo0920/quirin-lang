@@ -1,0 +1,199 @@
+{
+  "cases": {
+    "address_taken_local_step_stays_fail_closed#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ba666a7e15260bc48d24f6a31d562ec517d983065a12fa9eb970973d5cc0830f",
+      "verdict": "Unknown"
+    },
+    "custody_pointer_step_in_call_actual_stays_non_safe#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ffd06a59df7c08d68f8a525398fb106e45928bf5dc72bdf98394417c1b44846d",
+      "verdict": "Unknown"
+    },
+    "double_modified_and_unsequenced_local_stay_fail_closed#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0074fb3ee12a7f2ffc6b48947e0af029118723d1867012eb70a5c6472086022c",
+      "verdict": "Unknown"
+    },
+    "double_modified_and_unsequenced_local_stay_fail_closed#02": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "31a137382eaf2f8070d7bd6d9fa19faf2149f833defcd588cad27974c77ca372",
+      "verdict": "Unknown"
+    },
+    "double_modified_and_unsequenced_local_stay_fail_closed#03": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5346ecb02bf2cf86641278c92f027dfc6399d36d2c9eb43a294e2ea62dae6141",
+      "verdict": "Unknown"
+    },
+    "double_modified_and_unsequenced_local_stay_fail_closed#04": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4694d8358e0b921fe250c38d7d22eec2258f5ea2da1c158704ce8b7fc120e6cd",
+      "verdict": "Unknown"
+    },
+    "formal_scalar_step_in_store_stays_fail_closed#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ac00369cf0e8c989a1c68287e547e1ee30359ad04325205715a202629a9d3671",
+      "verdict": "Unknown"
+    },
+    "nested_post_and_pre_steps_in_local_array_store_are_admitted#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c652b0e571cd204ce6efbc7519a6684fac7a2f56d0d8a1100687dad8e3f88c09",
+      "verdict": "Safe"
+    },
+    "nested_step_in_contracted_call_actuals_and_out_param_calls_are_admitted#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1bb2f6b830c0a70a4c05645569f74f241b3e5c535ce111c0290cdeb1cbf67426",
+      "verdict": "Safe"
+    },
+    "nested_step_in_struct_member_array_store_and_distinct_locals_are_admitted#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "af356b05e1e2b281504894e7ca360aec7c826fe461d38dc3efa3fba82ff2cfa0",
+      "verdict": "Safe"
+    },
+    "nested_step_in_tracked_buffer_store_preserves_custody_obligations#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "97f651fcd4c8368678e1637fd23ed536abeadd5890a15a867e366f9462b76d44",
+      "verdict": "Safe"
+    },
+    "nested_step_in_tracked_buffer_store_preserves_custody_obligations#02": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:buf"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d99f0f78b4e66b26bb62cd1dde7d9ad84963aa1ef9fe7a7ba3f40203d7feae6c",
+      "verdict": "Unsafe"
+    },
+    "pointer_step_stays_fail_closed#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9ec2df8be63a82134284daeeb4b70410af0e0744481e14cac2c77a5008a946bb",
+      "verdict": "Unknown"
+    },
+    "static_local_step_stays_fail_closed#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cb8a69b78e36bca504c0bd08fc01098d4d8f8e9895dc69154a1c6bc541b4b61b",
+      "verdict": "Unknown"
+    },
+    "unmodeled_enclosing_store_or_call_stays_fail_closed#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "139d652747a545f2170c56f079b10c76776f51b32c9f7c8e9868f5567b7adc85",
+      "verdict": "Unknown"
+    },
+    "unmodeled_enclosing_store_or_call_stays_fail_closed#02": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:use of `p` after its ownership moved into a collection (collection-stored-alias)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "07dedadbdc127875709149d9b75e6ab6c4131d152b219e9b56148c9f1dc0d2c7",
+      "verdict": "Unknown"
+    },
+    "unmodeled_enclosing_store_or_call_stays_fail_closed#03": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b359fe5910011fff056a721ad36c0711f525cfa5255d2be13f6f8fb25f39f0e8",
+      "verdict": "Unknown"
+    },
+    "volatile_local_step_stays_fail_closed#01": {
+      "contracts": "scalar_nested_step",
+      "contracts_sha256": "e85390e7dc519e87f1ac1ea42ef6c92b70ee6e4063e630d000717b8ff4a9d097",
+      "diagnostics": [
+        "unsupported:unmodeled increment or decrement expression"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1a7af18f930e581ec3feea8c643839ea1d45ec1a54a0b83e3f4798f0aba66655",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "scalar_nested_step"
+}

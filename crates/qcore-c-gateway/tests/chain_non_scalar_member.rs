@@ -22,6 +22,9 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`, no
 //! plain `long`/`unsigned long` at contract positions, no `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -103,7 +106,7 @@ fn status_of(body: &str) -> &'static str {
         &contracts(),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
-    match &result {
+    let status = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(certificate)
                 .expect("a Safe result carries a certificate that rechecks");
@@ -111,7 +114,24 @@ fn status_of(body: &str) -> &'static str {
         }
         UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
         UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
-    }
+    };
+    let summary = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
+        UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
+        UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
+    };
+    let diagnostics = summary
+        .and_then(|summary| summary.functions.get("w"))
+        .map(|function| {
+            function
+                .diagnostics
+                .iter()
+                .map(|diagnostic| format!("{:?}", diagnostic.kind))
+                .collect()
+        })
+        .unwrap_or_default();
+    verdict_lock::record_running_case(&source, status, diagnostics);
+    status
 }
 
 fn expect_safe(label: &str, body: &str) {
@@ -346,4 +366,91 @@ fn released_root_with_pointer_member_chain_is_not_safe() {
              return 0;\n\
          }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/chain_non_scalar_member.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "chain_non_scalar_member",
+        "w",
+        "chain_non_scalar_member",
+        &verdict_lock::canonical_contracts_sha256(&[("chain_non_scalar_member.qv", CONTRACTS)]),
+        &[
+            (
+                "pointer_member_chain_in_compound_condition_is_safe",
+                pointer_member_chain_in_compound_condition_is_safe as fn(),
+            ),
+            (
+                "pointer_member_chain_null_check_in_scalar_statement_is_safe",
+                pointer_member_chain_null_check_in_scalar_statement_is_safe as fn(),
+            ),
+            (
+                "pointer_member_chain_in_scalar_return_is_safe",
+                pointer_member_chain_in_scalar_return_is_safe as fn(),
+            ),
+            (
+                "pointer_array_element_chain_in_condition_is_safe",
+                pointer_array_element_chain_in_condition_is_safe as fn(),
+            ),
+            (
+                "scalar_array_member_chain_in_condition_and_borrowed_actual_is_safe",
+                scalar_array_member_chain_in_condition_and_borrowed_actual_is_safe as fn(),
+            ),
+            (
+                "struct_array_member_chain_as_borrowed_actual_and_address_is_safe",
+                struct_array_member_chain_as_borrowed_actual_and_address_is_safe as fn(),
+            ),
+            (
+                "aggregate_member_chain_address_at_borrowed_formal_is_safe",
+                aggregate_member_chain_address_at_borrowed_formal_is_safe as fn(),
+            ),
+            (
+                "pointer_member_chain_at_borrowed_formal_is_safe",
+                pointer_member_chain_at_borrowed_formal_is_safe as fn(),
+            ),
+            (
+                "storing_tracked_identity_into_pointer_member_chain_stays_refused",
+                storing_tracked_identity_into_pointer_member_chain_stays_refused as fn(),
+            ),
+            (
+                "extracting_pointer_member_chain_into_pointer_local_stays_refused",
+                extracting_pointer_member_chain_into_pointer_local_stays_refused as fn(),
+            ),
+            (
+                "transferring_pointer_member_chain_to_custody_callee_stays_refused",
+                transferring_pointer_member_chain_to_custody_callee_stays_refused as fn(),
+            ),
+            (
+                "address_of_pointer_member_chain_stays_refused",
+                address_of_pointer_member_chain_stays_refused as fn(),
+            ),
+            (
+                "pointer_array_member_chain_as_borrowed_actual_stays_refused",
+                pointer_array_member_chain_as_borrowed_actual_stays_refused as fn(),
+            ),
+            (
+                "union_hop_chain_stays_refused",
+                union_hop_chain_stays_refused as fn(),
+            ),
+            (
+                "incomplete_or_unreadable_record_chain_stays_refused",
+                incomplete_or_unreadable_record_chain_stays_refused as fn(),
+            ),
+            (
+                "depth_beyond_limit_pointer_chain_stays_refused",
+                depth_beyond_limit_pointer_chain_stays_refused as fn(),
+            ),
+            (
+                "released_root_with_pointer_member_chain_is_not_safe",
+                released_root_with_pointer_member_chain_is_not_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/chain_non_scalar_member.verdicts.lock"));
 }

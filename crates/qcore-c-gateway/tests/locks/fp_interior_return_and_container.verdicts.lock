@@ -1,0 +1,98 @@
+{
+  "cases": {
+    "c01_unknown_alias_at_transfer_downgrades_release_after_escape_to_unknown#01": {
+      "contracts": "fp_interior_return_and_container",
+      "contracts_sha256": "a6af154b75ea07b6b1cb1a297f8af943a3a6005d6bbe38353b37283ec8421e9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"profiles\" }",
+        "UnknownAlias { variable: \"profiles\" }",
+        "UnknownAlias { variable: \"user_data\" }",
+        "UnknownAlias { variable: \"user_data\" }",
+        "Unsupported { description: \"call to uncontracted function `unmodeled_unpack`\" }",
+        "Unsupported { description: \"nullable resource `profiles` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3e015e6439c8842ac183d401d7f67f188d65e7eaa40b0ff6db5a35eaf8408254",
+      "verdict": "Unknown"
+    },
+    "c05_unmodeled_container_escape_with_sibling_unknown_alias_release_downgrades_to_unknown#01": {
+      "contracts": "fp_interior_return_and_container",
+      "contracts_sha256": "a6af154b75ea07b6b1cb1a297f8af943a3a6005d6bbe38353b37283ec8421e9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"entry\" }",
+        "UnknownAlias { variable: \"entry\" }",
+        "Unsupported { description: \"call to uncontracted function `check_val` in branch condition\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f7b709a776bd09d3c4dde51a8da041d6cce8439420bc70c5d39bf3f77a543041",
+      "verdict": "Unknown"
+    },
+    "c11_interior_pointer_return_downgrades_leak_to_unknown#01": {
+      "contracts": "fp_interior_return_and_container",
+      "contracts_sha256": "a6af154b75ea07b6b1cb1a297f8af943a3a6005d6bbe38353b37283ec8421e9f",
+      "diagnostics": [
+        "Unsupported { description: \"fp-downgrade(interior-pointer-return): leak candidate (acquired line 13) returns local pointer poisoned by indirect memory access at line 20\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d5d2bc6e82486515af807fcb07cefc54de93420e278d03eaaf0639eeaca2faef",
+      "verdict": "Unknown"
+    },
+    "tp_controls_d1_d2_d3_and_d7_stay_unsafe#01": {
+      "contracts": "fp_interior_return_and_container",
+      "contracts_sha256": "a6af154b75ea07b6b1cb1a297f8af943a3a6005d6bbe38353b37283ec8421e9f",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "Unsupported { description: \"call to uncontracted function `init_sub` in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "56ba01835c0a6d63bf1898c81ab35b759b0a4e885bac93a2caed291b15fbe002",
+      "verdict": "Unsafe"
+    },
+    "tp_controls_d1_d2_d3_and_d7_stay_unsafe#02": {
+      "contracts": "fp_interior_return_and_container",
+      "contracts_sha256": "a6af154b75ea07b6b1cb1a297f8af943a3a6005d6bbe38353b37283ec8421e9f",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "04309e3a0b42131202877358918fd478b6299a2c82c381c4bd47c6b600bacd2a",
+      "verdict": "Unsafe"
+    },
+    "tp_controls_d1_d2_d3_and_d7_stay_unsafe#03": {
+      "contracts": "fp_interior_return_and_container",
+      "contracts_sha256": "a6af154b75ea07b6b1cb1a297f8af943a3a6005d6bbe38353b37283ec8421e9f",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }",
+        "Unsupported { description: \"call to uncontracted function `register_metrics` in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "74467c10c2672a32cc6bb3ae42f84819ea7c9ca3df5fd0bd8e97af0820291aa2",
+      "verdict": "Unsafe"
+    },
+    "tp_controls_d1_d2_d3_and_d7_stay_unsafe#04": {
+      "contracts": "fp_interior_return_and_container",
+      "contracts_sha256": "a6af154b75ea07b6b1cb1a297f8af943a3a6005d6bbe38353b37283ec8421e9f",
+      "diagnostics": [
+        "ReleaseAfterEscape { acquisition_line: 15 }",
+        "Unsupported { description: \"call to uncontracted function `mk_event_timeout_create`\" }",
+        "Unsupported { description: \"return of `task`, which a callee already consumed; non-owning return is unmodeled\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "90f76e26e4f94ea4812a177b7798eaefb162550d4c63e9dae62f9b348da33f6a",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fp_interior_return_and_container"
+}

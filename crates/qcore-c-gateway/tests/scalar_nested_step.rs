@@ -22,6 +22,9 @@
 //! LLP64-safe: uses `__SIZE_TYPE__` for `size_t` at all contract positions
 //! (no plain `long`/`unsigned long` at contract positions).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -139,6 +142,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -354,4 +358,71 @@ fn unmodeled_enclosing_store_or_call_stays_fail_closed() {
     }";
     let (status, keys) = outcome(cond);
     assert_eq!(status, "Unknown", "{cond}: {keys:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/scalar_nested_step.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "scalar_nested_step",
+        "w",
+        "scalar_nested_step",
+        &verdict_lock::canonical_contracts_sha256(&[("scalar_nested_step.qcore", CONTRACTS)]),
+        &[
+            (
+                "nested_post_and_pre_steps_in_local_array_store_are_admitted",
+                nested_post_and_pre_steps_in_local_array_store_are_admitted as fn(),
+            ),
+            (
+                "nested_step_in_tracked_buffer_store_preserves_custody_obligations",
+                nested_step_in_tracked_buffer_store_preserves_custody_obligations as fn(),
+            ),
+            (
+                "nested_step_in_struct_member_array_store_and_distinct_locals_are_admitted",
+                nested_step_in_struct_member_array_store_and_distinct_locals_are_admitted as fn(),
+            ),
+            (
+                "nested_step_in_contracted_call_actuals_and_out_param_calls_are_admitted",
+                nested_step_in_contracted_call_actuals_and_out_param_calls_are_admitted as fn(),
+            ),
+            (
+                "pointer_step_stays_fail_closed",
+                pointer_step_stays_fail_closed as fn(),
+            ),
+            (
+                "custody_pointer_step_in_call_actual_stays_non_safe",
+                custody_pointer_step_in_call_actual_stays_non_safe as fn(),
+            ),
+            (
+                "formal_scalar_step_in_store_stays_fail_closed",
+                formal_scalar_step_in_store_stays_fail_closed as fn(),
+            ),
+            (
+                "volatile_local_step_stays_fail_closed",
+                volatile_local_step_stays_fail_closed as fn(),
+            ),
+            (
+                "address_taken_local_step_stays_fail_closed",
+                address_taken_local_step_stays_fail_closed as fn(),
+            ),
+            (
+                "static_local_step_stays_fail_closed",
+                static_local_step_stays_fail_closed as fn(),
+            ),
+            (
+                "double_modified_and_unsequenced_local_stay_fail_closed",
+                double_modified_and_unsequenced_local_stay_fail_closed as fn(),
+            ),
+            (
+                "unmodeled_enclosing_store_or_call_stays_fail_closed",
+                unmodeled_enclosing_store_or_call_stays_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/scalar_nested_step.verdicts.lock"));
 }

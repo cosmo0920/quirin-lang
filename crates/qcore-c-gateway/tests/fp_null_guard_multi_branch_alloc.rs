@@ -21,6 +21,9 @@
 //! - genuine leaks on the non-null branch strictly `Unsafe` (`Leak`);
 //! - fail-closed refusal (`Unknown`, never promoted to `Safe`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -152,11 +155,20 @@ fn analyse(body: &str, entry: &str) -> LegacyFunctionSummary {
         } => summary,
         other => panic!("no projection at all: {other:?}"),
     };
-    summary
+    let row = summary
         .functions
         .get(entry)
         .unwrap_or_else(|| panic!("missing function `{entry}`"))
-        .clone()
+        .clone();
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{source}"),
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+    row
 }
 
 fn has_leak(row: &LegacyFunctionSummary) -> bool {
@@ -412,4 +424,48 @@ flb_sds_t partial_overwrite(int cond)
         "Overwritten live handle on one branch must report Leak: {:?}",
         row.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/fp_null_guard_multi_branch_alloc.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "fp_null_guard_multi_branch_alloc",
+        "per-case",
+        "fp_null_guard_multi_branch_alloc",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "fp_null_guard_multi_branch_alloc.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "c04_flb_config_task_map_resize_is_not_unsafe",
+                c04_flb_config_task_map_resize_is_not_unsafe as fn(),
+            ),
+            (
+                "c16_object_to_sds_is_not_unsafe",
+                c16_object_to_sds_is_not_unsafe as fn(),
+            ),
+            (
+                "tp_d6_overwrite_live_handle_with_realloc_stays_unsafe",
+                tp_d6_overwrite_live_handle_with_realloc_stays_unsafe as fn(),
+            ),
+            (
+                "genuine_leak_on_non_null_branch_stays_unsafe",
+                genuine_leak_on_non_null_branch_stays_unsafe as fn(),
+            ),
+            (
+                "tp_d6_single_branch_overwrite_stays_unsafe",
+                tp_d6_single_branch_overwrite_stays_unsafe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/fp_null_guard_multi_branch_alloc.verdicts.lock"
+    ));
 }
