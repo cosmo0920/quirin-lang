@@ -171,36 +171,77 @@ impl FpDowngradeReport {
     }
 }
 
-/// Whether an `Unsupported` diagnostic description records a store through an
-/// indirect pointer (`*...`) without an out-parameter contract.
+/// The lines an overwritten out-parameter store reaches, each with the line of
+/// the overwriting store. `stores` names the reached nodes that store through
+/// a `*NAME` place no out-parameter contract sanctions, with that place.
+///
+/// A line is listed only when every reached node on it runs after a store
+/// that runs after an earlier store of the same place, so a statement before
+/// the overwrite, in another branch, or sharing its line is never listed
+/// (user decision 2027-01-02, rule 74q).
 #[must_use]
-pub fn is_uncontracted_out_param_store(description: &str) -> bool {
-    description.ends_with("without an out-parameter contract")
-        && (description.starts_with("store through `*")
-            || description.starts_with("store through *")
-            || description.contains("stored through `*"))
+pub fn overwritten_out_store_lines(
+    nodes: &[LegacyCfgNode],
+    stores: &[(usize, &str)],
+    reached: impl Fn(usize) -> bool,
+) -> BTreeMap<usize, usize> {
+    let after = |start: usize| {
+        let mut seen = BTreeSet::new();
+        let mut pending = nodes[start].successors.clone();
+        while let Some(id) = pending.pop() {
+            if reached(id) && seen.insert(id) {
+                pending.extend(nodes[id].successors.iter().copied());
+            }
+        }
+        seen
+    };
+    let mut lines = BTreeMap::new();
+    if stores.len() < 2 {
+        return lines;
+    }
+    let overwrites = stores
+        .iter()
+        .flat_map(|(first, place)| {
+            let later = after(*first);
+            stores
+                .iter()
+                .filter(move |(second, other)| {
+                    second != first && other == place && later.contains(second)
+                })
+                .map(|(second, _)| *second)
+        })
+        .collect::<BTreeSet<_>>();
+    for overwrite in overwrites {
+        let later = after(overwrite);
+        for line in later.iter().map(|id| nodes[*id].line) {
+            if line > 0
+                && nodes
+                    .iter()
+                    .enumerate()
+                    .all(|(id, node)| node.line != line || !reached(id) || later.contains(&id))
+            {
+                lines.insert(line, nodes[overwrite].line);
+            }
+        }
+    }
+    lines
 }
 
 /// Pure predicate matching `QCore.OutParamOverwriteLoopFp.shouldDowngradeOutParamViolation`:
 /// a `DoubleRelease` or `UseAfterRelease` at `violation_line` is downgraded from
-/// `Unsafe` to `Unknown` iff the function carries an `Unsupported` uncontracted
-/// out-parameter store at some line `store_line <= violation_line` (with
-/// `store_line > 0`). Never applies to `Leak` or `ReleaseAfterEscape`.
+/// `Unsafe` to `Unknown` iff it runs after an uncontracted out-parameter store
+/// that overwrote an earlier store of the same place
+/// ([`overwritten_out_store_lines`]). A single store hides no violation. Never
+/// applies to `Leak` or `ReleaseAfterEscape`.
 #[must_use]
 pub fn out_param_violation_downgrade_reason(
     violation_line: usize,
-    uncontracted_out_param_store_lines: &BTreeSet<usize>,
+    overwritten_out_store_lines: &BTreeMap<usize, usize>,
 ) -> Option<(CustodyFpMechanism, Option<usize>)> {
-    if violation_line == 0 {
-        return None;
-    }
-    let prior_store_line = uncontracted_out_param_store_lines
-        .iter()
-        .copied()
-        .rfind(|&sline| sline > 0 && sline <= violation_line)?;
-    Some((
+    let overwrite_line = overwritten_out_store_lines.get(&violation_line)?;
+    (violation_line > 0).then_some((
         CustodyFpMechanism::UncontractedOutParamStore,
-        Some(prior_store_line),
+        Some(*overwrite_line),
     ))
 }
 
@@ -271,6 +312,9 @@ pub struct FpDowngradeContext {
     /// `s` (not `NULL_RETURN_PLACE`) after an unmodeled indirect memory access
     /// poisoned `s`, mapped to the poisoning indirect-access line(s) (C-11).
     pub interior_return_poison_lines: BTreeMap<usize, BTreeSet<usize>>,
+    /// Lines that run after an overwritten uncontracted out-parameter store,
+    /// with the overwriting line ([`overwritten_out_store_lines`]; C-08, C-10).
+    pub overwritten_out_store_lines: BTreeMap<usize, usize>,
 }
 
 /// Pure predicate matching `QCore.InteriorReturnContainerFp.shouldDowngradeReleaseAfterEscape`:
@@ -388,17 +432,6 @@ pub fn downgrade_unvalidated_unsafe_with_context(
     let has_unknown_alias_leaf = diagnostics
         .iter()
         .any(|d| matches!(d.kind, LegacyDiagnosticKind::UnknownAlias { .. }));
-    let uncontracted_out_param_store_lines: BTreeSet<usize> = diagnostics
-        .iter()
-        .filter_map(|d| match &d.kind {
-            LegacyDiagnosticKind::Unsupported { description }
-                if d.line > 0 && is_uncontracted_out_param_store(description) =>
-            {
-                Some(d.line)
-            }
-            _ => None,
-        })
-        .collect();
     let has_unsupported_leaf = diagnostics
         .iter()
         .any(|d| matches!(d.kind, LegacyDiagnosticKind::Unsupported { .. }));
@@ -477,7 +510,7 @@ pub fn downgrade_unvalidated_unsafe_with_context(
             | LegacyDiagnosticKind::UseAfterRelease { acquisition_line } => {
                 let Some((mechanism, store_line)) = out_param_violation_downgrade_reason(
                     diag.line,
-                    &uncontracted_out_param_store_lines,
+                    &context.overwritten_out_store_lines,
                 ) else {
                     continue;
                 };
@@ -488,12 +521,12 @@ pub fn downgrade_unvalidated_unsafe_with_context(
                 };
                 let description = match store_line {
                     Some(sline) => format!(
-                        "fp-downgrade({}): {kind_label} candidate (acquired line {}) follows uncontracted out-parameter store at line {sline}",
+                        "fp-downgrade({}): {kind_label} candidate (acquired line {}) follows overwritten uncontracted out-parameter store at line {sline}",
                         mechanism.code(),
                         acquisition_line,
                     ),
                     None => format!(
-                        "fp-downgrade({}): {kind_label} candidate (acquired line {}) follows uncontracted out-parameter store",
+                        "fp-downgrade({}): {kind_label} candidate (acquired line {}) follows overwritten uncontracted out-parameter store",
                         mechanism.code(),
                         acquisition_line,
                     ),
@@ -1070,7 +1103,22 @@ mod tests {
                 },
             },
         ]);
-        let report = downgrade_unvalidated_unsafe(&mut diags, ZeroLine::Unmapped, &BTreeSet::new());
+        // User decision 2027-01-02: one store downgrades nothing.
+        let mut single = diags.clone();
+        let report =
+            downgrade_unvalidated_unsafe(&mut single, ZeroLine::Unmapped, &BTreeSet::new());
+        assert!(report.is_empty());
+        assert_eq!(single, diags);
+        let context = FpDowngradeContext {
+            overwritten_out_store_lines: BTreeMap::from([(204, 199), (209, 199)]),
+            ..FpDowngradeContext::default()
+        };
+        let report = downgrade_unvalidated_unsafe_with_context(
+            &mut diags,
+            ZeroLine::Unmapped,
+            &BTreeSet::new(),
+            &context,
+        );
         assert_eq!(report.downgraded.len(), 2);
         assert!(
             report

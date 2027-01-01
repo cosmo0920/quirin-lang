@@ -304,4 +304,18 @@ theorem non_self_step_eval_refuses
     (s : FormalState) (names : List Nat) (x : Nat) (forward : Bool) :
     evalFormalStep kind mode uses false s names x forward = none := rfl
 
+/-- A self-step of a formal nothing protects (no gate applies): the formal's
+pointee type is not read, only its contract (user decision 2027-01-02). -/
+def unprotectedSelfStep (mode : FormalContractMode) (_ : FormalPointerKind) : Bool :=
+  !isFixedContract mode
+
+theorem unprotected_self_step_reads_no_pointee (mode : FormalContractMode)
+    (left right : FormalPointerKind) :
+    unprotectedSelfStep mode left = unprotectedSelfStep mode right := rfl
+
+theorem unprotected_self_step_keeps_fixed_formals (mode : FormalContractMode)
+    (kind : FormalPointerKind) (h : isFixedContract mode = true) :
+    unprotectedSelfStep mode kind = false := by
+  simp [unprotectedSelfStep, h]
+
 end QCore.IndexTraversalFormalStep

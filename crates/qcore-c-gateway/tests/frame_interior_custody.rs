@@ -247,6 +247,70 @@ fn destroy_after_move_out_reports_double_release() {
     );
 }
 
+/// The body of `format_msgpack` with its buffer filled, then `tail`.
+fn filled_then(tail: &str) -> String {
+    format!(
+        "int format_msgpack(struct log_event *ev, void **out_buf, size_t *out_size) {{\n\
+             msgpack_packer mp_pck;\n\
+             msgpack_sbuffer mp_sbuf;\n\
+             sbuf_init(&mp_sbuf);\n\
+             packer_init(&mp_pck, &mp_sbuf, sbuf_write);\n\
+             pack_object(&mp_pck, *ev->body);\n\
+             {tail}\n\
+             return 0;\n\
+         }}\n"
+    )
+}
+
+/// C-08/C-10 (card FP-PLUG-OUT-PARAM-OVERWRITE-AND-LOOP-TURNOVER): the storage
+/// is moved into `*out_buf`, `*out_buf` is overwritten, and only then is the
+/// buffer destroyed. The storage is no longer the caller's, so the report is
+/// not validated.
+#[test]
+fn destroy_after_an_overwritten_move_out_is_downgraded() {
+    let report = analyze(
+        "format_msgpack",
+        &filled_then("*out_buf = mp_sbuf.data;\n*out_buf = 0;\nsbuf_destroy(&mp_sbuf);"),
+    );
+    let func = &report["format_msgpack"];
+    assert_eq!(
+        func.status,
+        AnalysisStatus::Unknown,
+        "{:?}",
+        func.diagnostics
+    );
+    assert!(
+        func.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            LegacyDiagnosticKind::Unsupported { description }
+                if description.contains("fp-downgrade(uncontracted-out-param-store)")
+        )),
+        "{:?}",
+        func.diagnostics
+    );
+}
+
+/// User decision 2027-01-02: a store no later store of the same place follows
+/// on the path hides nothing: the stores in two branches, the overwrite after
+/// the release, and an overwrite of another place keep the report.
+#[test]
+fn destroy_no_overwrite_precedes_reports_double_release() {
+    for tail in [
+        "if (ev) {\n*out_buf = 0;\n} else {\n*out_buf = mp_sbuf.data;\nsbuf_destroy(&mp_sbuf);\n}",
+        "*out_buf = mp_sbuf.data;\nsbuf_destroy(&mp_sbuf);\n*out_buf = 0;",
+        "*out_buf = mp_sbuf.data;\n*out_size = 0;\n*out_size = 1;\nsbuf_destroy(&mp_sbuf);",
+    ] {
+        let report = analyze("format_msgpack", &filled_then(tail));
+        let func = &report["format_msgpack"];
+        assert_eq!(
+            func.status,
+            AnalysisStatus::Unsafe,
+            "{tail}: {:?}",
+            func.diagnostics
+        );
+    }
+}
+
 #[test]
 fn pack_after_move_out_reports_use_after_release() {
     let report = analyze(

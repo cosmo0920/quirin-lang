@@ -32,7 +32,7 @@
 //!   `global = s`, `&s`, `&*s`),
 //! - arbitrary reassignments to other pointers (`s = other + 1`, `s = other`),
 //! - consumed step results (`char *q = (s += 1)`), and
-//! - non-scalar pointer formals (`struct x_rec *r`).
+//! - protected non-scalar pointer formals.
 //!
 //! LLP64-safe: uses `__SIZE_TYPE__` (never plain `long`/`unsigned long` at
 //! contract positions) and no hosted headers.
@@ -358,12 +358,20 @@ fn arbitrary_reassignment_to_another_pointer_refuses() {
             "reassignment `s = other` alongside `s += 1`",
             "void w(char *s, char *other) { while (*s) s += 1; s = other; }",
         ),
-        (
-            "non-scalar record pointer formal `r += 1`",
-            "void w(struct x_rec *r) { while (r->count) r += 1; }",
-        ),
     ] {
         expect_unknown(label, body);
+    }
+}
+
+/// The self-step of a record pointer formal nothing protects was `Safe` before
+/// this card and stays so (user decision 2027-01-02).
+#[test]
+fn an_unprotected_record_pointer_formal_keeps_its_self_step() {
+    for body in [
+        "void w(struct x_rec *r) { while (r->count) r += 1; }",
+        "void w(struct x_rec *r) { (r)++; }",
+    ] {
+        expect_safe("record pointer self-step", body);
     }
 }
 
@@ -455,6 +463,10 @@ fn verdict_lock_matches() {
             (
                 "out_parameter_and_custody_taking_formals_refuse_every_step_form",
                 out_parameter_and_custody_taking_formals_refuse_every_step_form as fn(),
+            ),
+            (
+                "an_unprotected_record_pointer_formal_keeps_its_self_step",
+                an_unprotected_record_pointer_formal_keeps_its_self_step as fn(),
             ),
         ],
     );

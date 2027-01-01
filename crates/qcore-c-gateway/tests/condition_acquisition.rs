@@ -407,12 +407,14 @@ fn unlisted_acquisition_shapes_keep_the_refusal() {
         "void *p; void *q = 0;\nif ((p = q_alloc()) == q) { q_free(p); }",
         // A descriptor tested as a pointer is no validity split.
         "int fd;\nif ((fd = k_open(\"x\"))) { k_close(fd); }",
-        // A formal destination.
-        "if ((n = r_borrow_code(0)) != 0) { }",
     ] {
         let run = analyze(body);
         assert!(!run.safe(), "{body}: {run:?}");
     }
+    // W44-CONDITION-CALL-ASSIGNMENT admits a plain scalar formal as the
+    // destination of a result that owns nothing (user decision 2027-01-02).
+    let run = analyze("if ((n = r_borrow_code(0)) != 0) { }");
+    assert!(run.safe(), "{run:?}");
     // An out-parameter acquisition with a status result: no contract can
     // relate the status to the slot (CG23), and this card adds no relation.
     // Correction to the brief's premise: rule 5h already admits the call (its

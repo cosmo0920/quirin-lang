@@ -42,3 +42,5 @@ import QCore.ChainNonScalarMember
 #print axioms QCore.ChainNonScalarMember.witness_array_borrowed_actual_admitted
 #print axioms QCore.ChainNonScalarMember.witness_aggregate_address_admitted
 #print axioms QCore.ChainNonScalarMember.witness_pointer_store_refused
+#print axioms QCore.ChainNonScalarMember.a_cast_statement_reads_scalars_only
+#print axioms QCore.ChainNonScalarMember.statement_admission_implies_admission

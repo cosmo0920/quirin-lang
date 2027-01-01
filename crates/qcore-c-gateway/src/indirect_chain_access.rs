@@ -874,6 +874,20 @@ fn with_chains(
     Some(ChainPlan { plan, chains })
 }
 
+/// Whether `texts` spells a cast to a scalar type, `( SCALAR )`.
+fn has_scalar_cast(texts: &[&str], model: &TypedAccessModel) -> bool {
+    texts.iter().enumerate().any(|(open, text)| {
+        *text == "("
+            && texts[open + 1..]
+                .iter()
+                .position(|text| matches!(*text, "(" | ")"))
+                .is_some_and(|length| {
+                    texts[open + 1 + length] == ")"
+                        && model.scalar_type_name(&texts[open + 1..open + 1 + length])
+                })
+    })
+}
+
 /// A complete statement the typed scalar route admits once scalar member
 /// chains (on LHS/RHS) and read-only non-scalar member chains (on RHS of a
 /// scalar destination, card **W44-CHAIN-NON-SCALAR-MEMBER**) are operands too,
@@ -885,15 +899,24 @@ pub(crate) fn chain_statement(
     bases: &UntrackedBases,
 ) -> Option<ChainPlan> {
     let lhs_extension = |texts: &[&str], index: usize| scalar_chain_end(texts, index, model, types);
-    let rhs_extension =
-        |texts: &[&str], index: usize| read_only_chain_end(texts, index, model, types);
+    // Rule 118 (user decision 2027-01-02): a cast to a scalar type may turn the
+    // pointer a chain reads into an integer the destination keeps, so a
+    // statement that spells one reads scalar members only.
+    let pointer_reads = !has_scalar_cast(texts, model);
+    let rhs_extension = |texts: &[&str], index: usize| {
+        if pointer_reads {
+            read_only_chain_end(texts, index, model, types)
+        } else {
+            scalar_chain_end(texts, index, model, types)
+        }
+    };
     let plan = crate::typed_field_access::typed_scalar_statement_with_rhs(
         texts,
         model,
         types,
         &lhs_extension,
         &rhs_extension,
-        true,
+        pointer_reads,
     )?;
     with_chains(plan, texts, model, types, bases)
 }

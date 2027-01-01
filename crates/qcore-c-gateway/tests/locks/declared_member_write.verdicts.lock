@@ -117,7 +117,6 @@
       "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
       "diagnostics": [
         "unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)",
-        "unsupported:indirect memory access is outside the resource projection",
         "unsupported:unsupported assignment expression"
       ],
       "entry": "w",
@@ -366,7 +365,6 @@
       "contracts_sha256": "02059a79682a41a0790abe69bc31a3bb95f8aa0765820eba9215bfd180e9a173",
       "diagnostics": [
         "unsupported:counted-user operation `( * pp ) -> users =` on `( * pp ) -> users =`, which is not a formal this function never rebinds",
-        "unsupported:indirect memory access is outside the resource projection",
         "unsupported:unsupported assignment expression"
       ],
       "entry": "w",

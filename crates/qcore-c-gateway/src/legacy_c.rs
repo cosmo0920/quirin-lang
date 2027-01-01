@@ -7535,6 +7535,8 @@ struct ForHead {
     init: Vec<Token>,
     condition: Vec<Token>,
     increment: Vec<Token>,
+    /// The header spells an intrusive-list iteration rule 5l declined.
+    declined_list: bool,
     condition_supported: bool,
     null_condition: Option<PointerNullCondition>,
     condition_call: Option<Box<LegacyInstruction>>,
@@ -8376,6 +8378,7 @@ impl Parser<'_> {
     fn parse_for_head(&mut self, clauses: Vec<Token>, line: usize) -> Option<Box<ForHead>> {
         // Card W45-FOR-CLAUSE-ORIGINAL-SPELLING: all three clauses keep
         // their original token spelling (`(`, `)`, `[`, `]` intact).
+        let declined_list = list_iteration::recognise_header(&clauses).is_some();
         let [init, condition, increment] = split_for_clauses(&clauses)?;
         let condition_supported = self.supported_expression(&condition, ExpressionRole::Decides);
         // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: asked once (see
@@ -8429,6 +8432,7 @@ impl Parser<'_> {
             init,
             condition,
             increment,
+            declined_list,
             condition_supported,
             null_condition,
             condition_call,
@@ -8456,6 +8460,12 @@ impl Parser<'_> {
         };
         let (init, init_rest) = if head.init.is_empty() {
             (None, Vec::new())
+        } else if head.declined_list {
+            // Rule 5l (user decision 2027-01-02): the ordinary lowering does
+            // not admit a list iteration whose premises the list rule refused
+            // (a body that writes the cursor, in any spelling).
+            let refusal = self.declined_list_init(&head.init);
+            (Some(Box::new((refusal, line))), Vec::new())
         } else {
             let (first, rest) = split(self.classify_for_clause(&head.init));
             (first.map(|first| Box::new((first, line))), rest)

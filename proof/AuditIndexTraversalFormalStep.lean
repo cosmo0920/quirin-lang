@@ -38,3 +38,5 @@ reassigned formals, and custody/caller-slot preservation. -/
 #print axioms QCore.IndexTraversalFormalStep.impure_offset_refused
 #print axioms QCore.IndexTraversalFormalStep.admitted_formal_step_preserves_custody_and_caller_slots
 #print axioms QCore.IndexTraversalFormalStep.non_self_step_eval_refuses
+#print axioms QCore.IndexTraversalFormalStep.unprotected_self_step_reads_no_pointee
+#print axioms QCore.IndexTraversalFormalStep.unprotected_self_step_keeps_fixed_formals

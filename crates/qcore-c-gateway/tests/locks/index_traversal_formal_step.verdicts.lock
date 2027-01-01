@@ -1,5 +1,23 @@
 {
   "cases": {
+    "an_unprotected_record_pointer_formal_keeps_its_self_step#01": {
+      "contracts": "index_traversal_formal_step",
+      "contracts_sha256": "ada2576178f317af9abc20ec57bbb0b8c29370a4bea0b498bc9be43b692ff4f6",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "568b30d1810883848e9291319bc61133bcfa4f303baffdee9925fa8853946acf",
+      "verdict": "Safe"
+    },
+    "an_unprotected_record_pointer_formal_keeps_its_self_step#02": {
+      "contracts": "index_traversal_formal_step",
+      "contracts_sha256": "ada2576178f317af9abc20ec57bbb0b8c29370a4bea0b498bc9be43b692ff4f6",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b7a843c915b127a1fe10e67c5e569b5c58e9be20311816796d028564e90ea8f7",
+      "verdict": "Safe"
+    },
     "arbitrary_reassignment_to_another_pointer_refuses#01": {
       "contracts": "index_traversal_formal_step",
       "contracts_sha256": "ada2576178f317af9abc20ec57bbb0b8c29370a4bea0b498bc9be43b692ff4f6",
@@ -33,17 +51,6 @@
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "8f7d5cea8d57ab9a0ad35b6fb09b9d6c654ffedf2887a48e513beb4993feec15",
-      "verdict": "Unknown"
-    },
-    "arbitrary_reassignment_to_another_pointer_refuses#04": {
-      "contracts": "index_traversal_formal_step",
-      "contracts_sha256": "ada2576178f317af9abc20ec57bbb0b8c29370a4bea0b498bc9be43b692ff4f6",
-      "diagnostics": [
-        "unsupported:unrecognized assignment destination"
-      ],
-      "entry": "w",
-      "rule_citation": null,
-      "source_sha256": "568b30d1810883848e9291319bc61133bcfa4f303baffdee9925fa8853946acf",
       "verdict": "Unknown"
     },
     "compound_assignment_formal_steps_certify#01": {
@@ -479,6 +486,12 @@
       "rule_citation": null,
       "source_sha256": "6e2dac46c16a182b6f096e2dfd18bf82745fddc6839b4e3599573bdf9f366ac2",
       "verdict": "Unknown"
+    }
+  },
+  "retired_cases": {
+    "arbitrary_reassignment_to_another_pointer_refuses#04": {
+      "reason": "user decision 2027-01-02: moved to an_unprotected_record_pointer_formal_keeps_its_self_step, Safe as before the card",
+      "rule_citation": "QCore.IndexTraversalFormalStep"
     }
   },
   "schema_version": 1,

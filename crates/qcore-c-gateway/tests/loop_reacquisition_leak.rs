@@ -178,8 +178,10 @@ const SHAPE_VECTORS: &[(&str, &str, &str, &[usize], bool)] = &[
   }
   return out;
 }",
-        "unsafe",
-        &[9],
+        // C-09 (rule 11a's downgrade beside a refused release, user decision
+        // 2027-01-02): the leak at 9 is a back-edge re-check, not validated.
+        "unknown",
+        &[],
         true,
     ),
     // Before: provisional Unsafe, leaks at 8 (the failure arm) and 13 (the

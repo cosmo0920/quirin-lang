@@ -57,3 +57,5 @@ pinned by `crates/qcore-c-gateway/tests/intrusive_list_iteration.rs`. -/
 
 -- An element binding moves no custody.
 #print axioms QCore.ListIteration.element_binding_moves_no_custody
+#print axioms QCore.ListIteration.a_declined_list_header_is_refused
+#print axioms QCore.ListIteration.another_header_keeps_its_reading

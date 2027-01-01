@@ -2448,8 +2448,13 @@ void caller(void) {{ void *h = m_alloc(8); if (h) {{ m_touch(h, 1, 0); m_free(h)
         let caller = function(&summary, "caller");
         (outcome, caller.status)
     };
+    // W45-SUB-OBJECT-STORE-PREFIX reads the cast store, so the body now has a
+    // summary, which agrees with the declaration; the caller is unchanged.
+    assert_eq!(
+        measure("((struct box *) p)->n = n;"),
+        (Some(ModeOutcome::Agreed), AnalysisStatus::Safe)
+    );
     for body in [
-        "((struct box *) p)->n = n;",
         "((struct box *) ((char *) p - 16))->n = 0;",
         "((struct box *) p)[n].item = 0;",
         "(*(struct box *) p).n = n;",

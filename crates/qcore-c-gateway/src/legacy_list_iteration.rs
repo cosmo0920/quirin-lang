@@ -958,6 +958,17 @@ impl super::Parser<'_> {
         }))
     }
 
+    /// The `init` clause of a header [`recognise_header`] reads and
+    /// [`Self::begin_list_iteration`] declined: the read of the list head is
+    /// refused, so no other route admits an iteration whose premises (P-ILI-*)
+    /// do not hold (user decision 2027-01-02, rule 5l).
+    pub(super) fn declined_list_init(&self, init: &[Token]) -> LegacyInstruction {
+        LegacyInstruction::Unknown {
+            description: "indirect memory access is outside the resource projection".to_owned(),
+            writes: self.refused_writes(&texts(init)),
+        }
+    }
+
     /// Rules 1 and 2, body-completion half: pop the frame pushed by
     /// [`Self::begin_list_iteration`] and build the `for` statement.
     pub(super) fn finish_list_iteration(

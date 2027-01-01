@@ -384,4 +384,20 @@ theorem element_binding_moves_no_custody (s : State) (x : Nat) :
   intro y hy
   simp [bindElement, hy]
 
+/-! ## A declined header -/
+
+/-- Whether the ordinary `for` lowering reads the header's init: never for a
+header spelled as a list iteration, which only reaches it when the list rule
+declined the iteration (user decision 2027-01-02). -/
+def ordinaryInitRead (listHeader typedRead : Bool) : Bool :=
+  !listHeader && typedRead
+
+/-- No other route admits an iteration whose premises the list rule refused. -/
+theorem a_declined_list_header_is_refused (typedRead : Bool) :
+    ordinaryInitRead true typedRead = false := rfl
+
+/-- Every other header keeps its own reading. -/
+theorem another_header_keeps_its_reading (typedRead : Bool) :
+    ordinaryInitRead false typedRead = typedRead := rfl
+
 end QCore.ListIteration

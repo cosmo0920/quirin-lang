@@ -149,6 +149,13 @@ def admits (u : UseKind) (m : MemberKind) (p : PathFacts) : Bool :=
     | .storeDestination, .scalar => true
     | _, _ => false
 
+/-- A scalar-destination statement's right side (`indirect_chain_access::
+chain_statement`): one that spells a cast to a scalar type reads scalar
+members only, since the cast may keep the pointer a chain reads as an
+integer (user decision 2027-01-02). -/
+def admitsStatementRhs (scalarCast : Bool) (m : MemberKind) (p : PathFacts) : Bool :=
+  admits .scalarStmtRhs m p && (!scalarCast || m == .scalar)
+
 /-- Whether an admitted `BorrowedCallValue` actual still carries `pointer_valued`
 obligations (custody/bound-read checks on the base). -/
 def carriesPointerObligation (u : UseKind) (m : MemberKind) : Bool :=
@@ -219,6 +226,18 @@ theorem aggregate_in_condition_or_stmt_rhs_refuses (p : PathFacts) :
     admits .conditionRead .aggregate p = false ∧
     admits .scalarStmtRhs .aggregate p = false := by
   simp [admits]
+
+/-- Under a scalar cast no pointer or array chain is read by a statement. -/
+theorem a_cast_statement_reads_scalars_only (m : MemberKind) (p : PathFacts)
+    (hm : m ≠ .scalar) : admitsStatementRhs true m p = false := by
+  cases m <;> simp [admitsStatementRhs] at hm ⊢
+
+/-- The cast premise only refuses. -/
+theorem statement_admission_implies_admission (scalarCast : Bool) (m : MemberKind)
+    (p : PathFacts) (h : admitsStatementRhs scalarCast m p = true) :
+    admits .scalarStmtRhs m p = true := by
+  simp only [admitsStatementRhs, Bool.and_eq_true] at h
+  exact h.1
 
 /-- A union hop always refuses, regardless of use context or final member. -/
 theorem union_hop_refuses (u : UseKind) (m : MemberKind) (p : PathFacts)

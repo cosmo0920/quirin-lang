@@ -348,7 +348,7 @@
       "contracts_sha256": "39490ef30b06b9e5765ba2a34155290cbee310c2a15689d80e15e40e9d1f132e",
       "diagnostics": [
         "unknown_alias:p",
-        "unsupported:indirect memory access is outside the resource projection"
+        "unsupported:unmodeled expression may mutate a formal resource identity"
       ],
       "entry": "w",
       "rule_citation": null,

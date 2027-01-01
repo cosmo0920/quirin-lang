@@ -12,6 +12,7 @@
 -- See the License for the specific language governing permissions and
 -- limitations under the License.
 
+import QCore.OutParamOverwriteLoopFp
 import QCore.LoopSiteGenerations
 
 /-!
@@ -262,7 +263,7 @@ theorem the_vectors_name_site_seven :
 /-- The fixtures' verdicts, shared with `SHAPE_VECTORS` of
 `tests/loop_reacquisition_leak.rs`. -/
 def shapeVectors : List (String × Verdict) := [
-  ("snappy-shape", .«unsafe»),
+  ("snappy-shape", .unknown),
   ("refused-earlier-generation", .unknown),
   ("refused-earlier-generation-expect", .unknown),
   ("refused-current-generation-leak", .«unsafe»),
@@ -275,8 +276,15 @@ def shapeVectors : List (String × Verdict) := [
 current generation, `p` the previous one (site 7), the site refused and
 reported where the fixture's re-acquisition is. -/
 def shapeVerdict : String → Verdict
+  -- The current generation's leak (line 13, acquired at 27, on the back edge
+  -- beside a refused release) is C-09's: downgraded, not published.
   | "snappy-shape" =>
-      verdictAfter (vectorRefusals true true) [[7], [previous 7], [previous 7], [previous 7]] false true
+      let current := match QCore.OutParamOverwriteLoopFp.loopLeakPostVerdict 13 27
+          false false true true with
+        | .unknown => []
+        | _ => [[7]]
+      verdictAfter (vectorRefusals true true)
+        (current ++ [[previous 7], [previous 7], [previous 7]]) false true
   | "refused-earlier-generation" =>
       verdictAfter (vectorRefusals true true) [[previous 7], [previous 7]] false true
   | "refused-earlier-generation-expect" =>

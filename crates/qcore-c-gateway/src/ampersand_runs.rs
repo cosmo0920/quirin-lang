@@ -220,6 +220,7 @@ pub(crate) const READERS: &[(&str, usize, &str)] = &[
     ("legacy_reference_count.rs", 1, "fail-closed"),
     ("legacy_slot_move_borrow.rs", 1, "fail-closed"),
     ("legacy_refused_operands.rs", 3, "fail-closed+cast"),
+    ("legacy_refused_test.rs", 1, "fail-closed"),
     ("legacy_in_place_custody.rs", 1, "fail-closed"),
     ("legacy_call_instantiation.rs", 2, "fail-closed+cast"),
     ("legacy_return_family.rs", 1, "fail-closed+cast"),

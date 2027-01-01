@@ -990,8 +990,14 @@ mod formal_tests {
             ("void w(char *s, int k) { while (*s) s = s - k; }", true),
             ("void w(char *s, int k) { for (; s[0]; s += k) {} }", true),
             (
-                "void w(char *s, char *end) { if (!s) return; while (s < end && *s) s = s + 1; }",
+                "void w(char *s, char *end) { while (s < end && *s) s = s + 1; }",
                 true,
+            ),
+            // C spells `!s` as `!` over the value read, with no
+            // `PointerToBoolean` cast: not read as a nullness test, refused.
+            (
+                "void w(char *s, char *end) { if (!s) return; while (s < end && *s) s = s + 1; }",
+                false,
             ),
             ("void w(char *s) { note(s++); }", false),
             ("void w(char *s) { note(s += 1); }", false),

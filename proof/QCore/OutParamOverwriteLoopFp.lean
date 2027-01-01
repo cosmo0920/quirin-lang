@@ -22,13 +22,13 @@ Formalizes the fail-closed invariants of card
 `crates/qcore-c-gateway/src/custody_fp_classifier.rs`:
 
 1. **Uncontracted out-parameter store downgrade (Part A; C-08, C-10):**
-   When a function emits `Unsupported` (`store through *... without an
-   out-parameter contract`) at or before a `DoubleRelease` or
-   `UseAfterRelease` (`violationLine > 0`), that violation candidate is
-   downgraded from `Unsafe` to `Unknown` and **never** promoted to `Safe` or
-   `Pending`. `Leak` (TP D-4) and `ReleaseAfterEscape` (TP D-7) are never
-   downgraded by this rule, and a genuine `DoubleRelease` without a prior
-   uncontracted out-parameter store stays `Unsafe`.
+   When a `DoubleRelease` or `UseAfterRelease` (`violationLine > 0`) runs
+   after an uncontracted out-parameter store that overwrote an earlier store
+   of the same place, that candidate is downgraded from `Unsafe` to `Unknown`
+   and **never** promoted to `Safe` or `Pending`. A single store, or stores in
+   different branches, downgrade nothing (user decision 2027-01-02). `Leak`
+   (TP D-4) and `ReleaseAfterEscape` (TP D-7) are never downgraded by this
+   rule.
 2. **Loop-back-edge leak downgrade (Part B; C-09):**
    When a `Leak` has `acqLine > leakLine` (loop back-edge) and the function
    already carries an `UnknownAlias` leaf alongside at least one release-site
@@ -50,19 +50,21 @@ inductive ViolationKind where
   deriving DecidableEq, Repr
 
 /-- Part A predicate: only `DoubleRelease` and `UseAfterRelease` at a positive
-source line preceded (at or before) by an uncontracted out-parameter store are
-downgraded. `Leak` and `ReleaseAfterEscape` are never downgraded here. -/
+source line that runs after an uncontracted out-parameter store
+(`priorStore`) which overwrote an earlier store of the same place
+(`overwritten`) are downgraded. `Leak` and `ReleaseAfterEscape` are never
+downgraded here. -/
 def shouldDowngradeOutParamViolation (kind : ViolationKind) (violationLine : Nat)
-    (priorUncontractedOutStore : Bool) : Bool :=
+    (priorStore overwritten : Bool) : Bool :=
   match kind with
   | .doubleRelease | .useAfterRelease =>
-      (violationLine > 0) && priorUncontractedOutStore
+      (violationLine > 0) && priorStore && overwritten
   | .leak | .releaseAfterEscape => false
 
 /-- Verdict contribution of one violation diagnostic under Part A. -/
 def outParamViolationPostVerdict (kind : ViolationKind) (violationLine : Nat)
-    (priorUncontractedOutStore : Bool) : FpVerdict :=
-  if shouldDowngradeOutParamViolation kind violationLine priorUncontractedOutStore then
+    (priorStore overwritten : Bool) : FpVerdict :=
+  if shouldDowngradeOutParamViolation kind violationLine priorStore overwritten then
     .unknown
   else
     .unsafe_
@@ -87,37 +89,46 @@ def loopLeakPostVerdict (leakLine acqLine : Nat)
     .unsafe_
 
 theorem outParamViolationPostVerdict_never_safe (kind : ViolationKind)
-    (violationLine : Nat) (priorStore : Bool) :
-    outParamViolationPostVerdict kind violationLine priorStore ≠ .safe := by
+    (violationLine : Nat) (priorStore overwritten : Bool) :
+    outParamViolationPostVerdict kind violationLine priorStore overwritten ≠ .safe := by
   unfold outParamViolationPostVerdict
-  cases shouldDowngradeOutParamViolation kind violationLine priorStore <;> decide
+  cases shouldDowngradeOutParamViolation kind violationLine priorStore overwritten <;> decide
 
 theorem outParamViolationPostVerdict_never_pending (kind : ViolationKind)
-    (violationLine : Nat) (priorStore : Bool) :
-    outParamViolationPostVerdict kind violationLine priorStore ≠ .pending := by
+    (violationLine : Nat) (priorStore overwritten : Bool) :
+    outParamViolationPostVerdict kind violationLine priorStore overwritten ≠ .pending := by
   unfold outParamViolationPostVerdict
-  cases shouldDowngradeOutParamViolation kind violationLine priorStore <;> decide
+  cases shouldDowngradeOutParamViolation kind violationLine priorStore overwritten <;> decide
 
-theorem doubleRelease_after_uncontracted_store_downgrades_to_unknown (n : Nat) :
-    outParamViolationPostVerdict .doubleRelease (n + 1) true = .unknown := by
+theorem doubleRelease_after_overwritten_store_downgrades_to_unknown (n : Nat) :
+    outParamViolationPostVerdict .doubleRelease (n + 1) true true = .unknown := by
   simp [outParamViolationPostVerdict, shouldDowngradeOutParamViolation]
 
-theorem useAfterRelease_after_uncontracted_store_downgrades_to_unknown (n : Nat) :
-    outParamViolationPostVerdict .useAfterRelease (n + 1) true = .unknown := by
+theorem useAfterRelease_after_overwritten_store_downgrades_to_unknown (n : Nat) :
+    outParamViolationPostVerdict .useAfterRelease (n + 1) true true = .unknown := by
   simp [outParamViolationPostVerdict, shouldDowngradeOutParamViolation]
 
-theorem leak_after_uncontracted_store_stays_unsafe (violationLine : Nat) (priorStore : Bool) :
-    outParamViolationPostVerdict .leak violationLine priorStore = .unsafe_ := by
+theorem leak_after_uncontracted_store_stays_unsafe
+    (violationLine : Nat) (priorStore overwritten : Bool) :
+    outParamViolationPostVerdict .leak violationLine priorStore overwritten = .unsafe_ := by
   simp [outParamViolationPostVerdict, shouldDowngradeOutParamViolation]
 
 theorem releaseAfterEscape_after_uncontracted_store_stays_unsafe
-    (violationLine : Nat) (priorStore : Bool) :
-    outParamViolationPostVerdict .releaseAfterEscape violationLine priorStore = .unsafe_ := by
+    (violationLine : Nat) (priorStore overwritten : Bool) :
+    outParamViolationPostVerdict .releaseAfterEscape violationLine priorStore overwritten = .unsafe_ := by
   simp [outParamViolationPostVerdict, shouldDowngradeOutParamViolation]
 
-theorem genuine_doubleRelease_without_store_stays_unsafe (violationLine : Nat) :
-    outParamViolationPostVerdict .doubleRelease violationLine false = .unsafe_ := by
-  simp [outParamViolationPostVerdict, shouldDowngradeOutParamViolation]
+/-- User decision 2027-01-02: a store that overwrote nothing hides no
+violation, whatever its kind. -/
+theorem a_single_store_hides_no_violation (kind : ViolationKind) (violationLine : Nat)
+    (priorStore : Bool) :
+    outParamViolationPostVerdict kind violationLine priorStore false = .unsafe_ := by
+  cases kind <;> simp [outParamViolationPostVerdict, shouldDowngradeOutParamViolation]
+
+theorem genuine_violation_without_store_stays_unsafe (kind : ViolationKind)
+    (violationLine : Nat) (overwritten : Bool) :
+    outParamViolationPostVerdict kind violationLine false overwritten = .unsafe_ := by
+  cases kind <;> simp [outParamViolationPostVerdict, shouldDowngradeOutParamViolation]
 
 theorem loopLeakPostVerdict_never_safe (leakLine acqLine : Nat)
     (closingBrace priorReleaseAlias anyReleaseAlias hasUnknownAliasLeaf : Bool) :

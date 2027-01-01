@@ -3827,7 +3827,34 @@ fn analyze_cfg_with_entry_collected(
             }
         }
     }
+    // Rule 74q (user decision 2027-01-02): the reached stores through a place
+    // no out-parameter contract sanctions, as `reject_unsanctioned_store` and
+    // the owned-result refusal read them.
+    let out_stores = cfg
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(id, _)| incoming[*id].is_some())
+        .filter_map(|(id, node)| {
+            let place = match &node.instruction {
+                LegacyInstruction::Alias { destination, .. }
+                | LegacyInstruction::Clear { destination }
+                | LegacyInstruction::InteriorMoveOut { destination, .. } => destination.as_str(),
+                LegacyInstruction::ContractCall {
+                    destination: Some(destination),
+                    ..
+                } => destination.as_str(),
+                _ => return None,
+            };
+            (is_indirect_place(place) && !context.sanctioned.contains(place)).then_some((id, place))
+        })
+        .collect::<Vec<_>>();
+    let overwritten_out_store_lines =
+        crate::custody_fp_classifier::overwritten_out_store_lines(&cfg.nodes, &out_stores, |id| {
+            incoming[id].is_some()
+        });
     let fp_context = crate::custody_fp_classifier::FpDowngradeContext {
+        overwritten_out_store_lines,
         transfer_unknown_alias_lines,
         indirect_access_lines,
         interior_return_poison_lines,

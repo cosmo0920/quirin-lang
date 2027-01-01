@@ -251,7 +251,9 @@ fn a_pointer_return_through_a_nested_binding_keeps_the_return_refusal() {
         outcome(
             "struct c_item *w(struct c_box *b) { for (b = c_make(1); b; ) break; return b->item; }"
         ),
-        unknown(&[RETURN, "unsupported:unsupported assignment expression"])
+        // The clause is read from its original spelling
+        // (W45-FOR-CLAUSE-ORIGINAL-SPELLING): only the return is refused.
+        unknown(&[RETURN])
     );
     assert_eq!(
         outcome_with(

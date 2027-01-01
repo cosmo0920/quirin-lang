@@ -1280,6 +1280,12 @@ admission is unchanged (`QCore.MemberReleaseCallee.the_withdrawal_never_reaches_
     `context_new` (the node linked into `thctx->contexts`, `thctx` from
     `pthread_getspecific`) was accused of two leaks.
     `QCore.RefusedStoreHandOn`;
+    **Amended (user decision 2027-01-02):** now that the ordinary `for`
+    lowering reads each clause from its original spelling (rule 10c(3)), a
+    header this rule recognises and declines keeps its init refused
+    (`declined_list_init`), so no other route admits an iteration whose
+    premises do not hold, such as a body that writes `(C) = C->next`
+    (`QCore.ListIteration.a_declined_list_header_is_refused`);
     [report](../reports/archive/language-and-tooling/current-context-new-triage/README.md).
     (7) A declared **removal** (`resource_removed(item, owner)`) refused
     before its effect also ends the containment it may have ended
@@ -1745,14 +1751,14 @@ a path that tracks no custody and refused nothing.
     otherwise be admitted, with `call through a callee expression that is not
     a name`; a position already refused keeps its refusal byte for byte. A
     declaration's own declarators are exempt outside initialisers and array
-    bounds. (3) A `for` init or increment clause reaches the classifier with
-    its grouping tokens stripped (`split_for_clauses`,
-    `W45-FOR-CLAUSE-ORIGINAL-SPELLING`), so `q_free(p)` there was the names
-    `q_free p`; a clause whose stripping is not faithful (a bracket, or a group
-    that is an argument list, a callee, a cast or wraps more than one name) is
-    refused unless its stripped classification already was. Only (1) admits,
+    bounds. (3) A `for` init or increment clause
+    was classified with its grouping tokens stripped, so `q_free(p)` there was
+    the names `q_free p`, and was refused when stripping was not faithful.
+    Discharged by W45-FOR-CLAUSE-ORIGINAL-SPELLING: every clause reaches the
+    classifier in its original spelling (`QCore.ForClauseOriginalSpelling`),
+    and an intrusive-list header rule 5l declined stays refused. Only (1) admits,
     and exactly what the plain spelling admits;
-    (2) and (3) only replace an admission by a refusal. **Do not** add a call
+    (2) only replaces an admission by a refusal. **Do not** add a call
     reader that keys on `NAME (` without the rewrite ahead of it, and do not
     let a new admission route bypass the rule-2 hook in `classify_simple`.
     Premises stated, not proved: the lexical reader tells a cast, a header, an
@@ -14748,6 +14754,11 @@ that only when every arriving edge has it.
     11a's and is monotone), and the reported-at test accepts either
     description; a current generation's report is still published, and the
     function stays `Unknown`.
+    **Amended by FP-PLUG-OUT-PARAM-OVERWRITE-AND-LOOP-TURNOVER (user decision
+    2027-01-02):** a leak on a back edge (acquired after the line it is
+    reported at) beside an alias refused at a release is not validated either
+    and is withdrawn to `Unknown` (`snappy-shape`;
+    `QCore.OutParamOverwriteLoopFp.loop_back_edge_leak_with_release_alias_downgrades_to_unknown`).
 
 <a id="constraint-43"></a>
 
@@ -17578,6 +17589,15 @@ through `ampersand_runs`.
     lock); adversarial cases `widened-out-slot-store-refused` and
     `widened-out-slot-store-later-leak`;
     [report](../reports/cb-1-out-parameter-sink/README.md).
+    **Amended by FP-PLUG-OUT-PARAM-OVERWRITE-AND-LOOP-TURNOVER (user decision
+    2027-01-02):** a double release or use after release is withdrawn to
+    `Unknown` (`fp-downgrade(uncontracted-out-param-store)`) only when it runs
+    after a store through an unsanctioned `*X` that overwrote an earlier store
+    of the same `*X` on the path (`custody_fp_classifier::
+    overwritten_out_store_lines`). **Do not** withdraw one for a single store,
+    for stores in different branches or for a store after the release: the
+    report stays `Unsafe`. `QCore.OutParamOverwriteLoopFp`
+    (`a_single_store_hides_no_violation`); `tests/frame_interior_custody.rs`.
 
 <a id="constraint-74r"></a>
 
@@ -20585,6 +20605,12 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     * **Tests.** `crates/qcore-c-gateway/tests/bound_untracked_roots.rs`
       (`rule118_*`) and `bound_untracked_store_address::tests`;
       [report](../reports/r135-2-bound-untracked-store-address/README.md).
+
+    **Amended by W44-CHAIN-NON-SCALAR-MEMBER (user decision 2027-01-02):** a
+    scalar-destination statement also reads chains ending in a pointer or an
+    array (`ok = p->b->s != 0`), but not when it spells a cast to a scalar
+    type: `v = (long) p->b->s` keeps the pointer as an integer and stays
+    refused (`QCore.ChainNonScalarMember.a_cast_statement_reads_scalars_only`).
 
 <a id="constraint-119"></a>
 

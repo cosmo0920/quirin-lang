@@ -417,7 +417,8 @@ fn an_assignment_used_as_a_value_keeps_its_answer() {
         "Unknown",
         &[
             "unknown_alias:p",
-            "unsupported:indirect memory access is outside the resource projection",
+            // Read from its original spelling (W45-FOR-CLAUSE-ORIGINAL-SPELLING).
+            "unsupported:unmodeled expression may mutate a formal resource identity",
         ],
     );
 }
