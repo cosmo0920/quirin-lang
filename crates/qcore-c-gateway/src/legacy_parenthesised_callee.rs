@@ -49,13 +49,11 @@
 //!    control header — refuses its position with [`REFUSAL`], wherever the
 //!    position would otherwise have been admitted. A position already refused
 //!    keeps its own refusal byte for byte.
-//! 3. **`for` clauses** ([`for_clauses`], [`stripping_is_faithful`]). A
-//!    clause whose stripped spelling is not faithful to its original — a
-//!    bracket, or a group that is an argument list, a callee, a cast or wraps
-//!    more than one name — is refused with [`FOR_CLAUSE_REFUSAL`] unless its
-//!    stripped classification was already a refusal. Classifying the clause
-//!    from its original spelling, as the condition already is, is the
-//!    follow-on `W45-FOR-CLAUSE-ORIGINAL-SPELLING`.
+//! 3. **`for` clauses** ([`for_clauses`]). Retired as a separate refusal rule
+//!    by card **W45-FOR-CLAUSE-ORIGINAL-SPELLING**: `split_for_clauses` now
+//!    preserves `(`, `)`, `[`, `]` in `init` and `increment`, so
+//!    [`Parser::classify_for_clause`] classifies each clause directly from its
+//!    original spelling through [`Parser::classify_simple`].
 //!
 //! Only rule 1 can admit, and it admits exactly what the plain spelling
 //! admits. Rules 2 and 3 only replace an admission by a refusal.
@@ -68,10 +66,6 @@ use super::{ConditionalMark, LegacyInstruction, Token};
 /// The refusal of a call whose callee expression is not a name.
 pub(crate) const REFUSAL: &str =
     "call through a callee expression that is not a name is outside the resource projection";
-
-/// The refusal of a `for` clause whose stripped spelling lost its groups.
-pub(crate) const FOR_CLAUSE_REFUSAL: &str =
-    "for-loop clause with a call or grouping is not classified from its stripped spelling";
 
 /// Type specifier keywords a cast's type name may contain.
 const TYPE_SPECIFIERS: &[&str] = &[
@@ -538,120 +532,26 @@ impl super::Parser<'_> {
         }
     }
 
-    /// Rule 3: a `for` clause's stripped classification, unless its original
-    /// spelling carried grouping tokens the stripped one lost and the
-    /// stripped classification admitted it. The clause's instructions, in
-    /// order: one, except a comma rule 41 reads (card FQ-20).
-    pub(super) fn classify_for_clause(
-        &mut self,
-        stripped: &[Token],
-        original: Option<&[Token]>,
-    ) -> Vec<LegacyInstruction> {
-        let saved = self.probe_state();
-        let instruction = self.classify_simple(stripped);
+    /// Card **W45-FOR-CLAUSE-ORIGINAL-SPELLING**: classify a `for` header's
+    /// `init` or `increment` clause directly from its original token spelling
+    /// (with `(`, `)`, `[`, `]` intact) through [`Parser::classify_simple`],
+    /// followed by rule 41's [`Parser::scalar_form_clause`]. The clause's
+    /// instructions, in order: one, except a comma rule 41 reads (card FQ-20).
+    pub(super) fn classify_for_clause(&mut self, original: &[Token]) -> Vec<LegacyInstruction> {
+        let instruction = self.classify_simple(original);
         // Card SCALAR-STATEMENT-FORMS (rule 41): a clause refused with one of
         // its five refusals, read from the original spelling (a clause has no
         // fallback table, so this is asked after every route of the clause).
-        if let Some(admitted) = self.scalar_form_clause(original.unwrap_or(stripped), &instruction)
-        {
+        if let Some(admitted) = self.scalar_form_clause(original, &instruction) {
             return admitted;
         }
-        let grouped = original.is_none_or(|original| {
-            let texts = original
-                .iter()
-                .map(|token| token.text.as_str())
-                .collect::<Vec<_>>();
-            !stripping_is_faithful(&texts, &self.callee_types)
-        });
-        if !grouped || matches!(instruction, LegacyInstruction::Unknown { .. }) {
-            return vec![instruction];
-        }
-        self.restore_probe_state(&saved);
-        let texts = original
-            .unwrap_or(stripped)
-            .iter()
-            .map(|token| token.text.as_str())
-            .collect::<Vec<_>>();
-        vec![LegacyInstruction::Unknown {
-            description: FOR_CLAUSE_REFUSAL.to_owned(),
-            writes: self.refused_writes(&texts),
-        }]
+        vec![instruction]
     }
 }
 
-/// Whether stripping every grouping token from `texts` (one `for` clause)
-/// leaves an expression C gives the same meaning: no bracket, and every
-/// parenthesised group only wraps one name (`(elm) = (tmpelm)`, the
-/// increment of `TAILQ_FOREACH_SAFE`), which designates what the name does
-/// (C11 6.5.1p5). A group after a name, `)` or `]` is an argument list, a
-/// group before `(` a callee, and a group around a type name a cast; each
-/// makes the stripped spelling unfaithful.
-pub(crate) fn stripping_is_faithful(texts: &[&str], types: &TypeNames) -> bool {
-    for (index, text) in texts.iter().enumerate() {
-        match *text {
-            "[" | "]" => return false,
-            "(" => {
-                let Some(close) = close_of(texts, index) else {
-                    return false;
-                };
-                let inner = texts[index + 1..close]
-                    .iter()
-                    .filter(|text| !matches!(**text, "(" | ")"))
-                    .collect::<Vec<_>>();
-                let single_name = matches!(inner.as_slice(),
-                    [name] if is_name(name) && !is_keyword(name) && !types.is_type(name));
-                let arguments = index.checked_sub(1).is_some_and(|before| {
-                    matches!(texts[before], ")" | "]") || is_name(texts[before])
-                });
-                let callee = texts.get(close + 1) == Some(&"(");
-                if !single_name || arguments || callee {
-                    return false;
-                }
-            }
-            _ => {}
-        }
-    }
-    true
-}
-
-fn close_of(texts: &[&str], open: usize) -> Option<usize> {
-    let mut depth = 0usize;
-    for (index, text) in texts.iter().enumerate().skip(open) {
-        match *text {
-            "(" => depth += 1,
-            ")" => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    return Some(index);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-/// A `for` header's three clauses **with their grouping tokens intact**, in
-/// the same split as `split_for_clauses`.
+/// A `for` header's three clauses **with their grouping tokens intact**.
 pub(crate) fn for_clauses(tokens: &[Token]) -> Option<[Vec<Token>; 3]> {
-    let mut clauses = vec![Vec::new()];
-    let mut parentheses = 0usize;
-    let mut brackets = 0usize;
-    for token in tokens {
-        match token.text.as_str() {
-            "(" => parentheses += 1,
-            ")" => parentheses = parentheses.checked_sub(1)?,
-            "[" => brackets += 1,
-            "]" => brackets = brackets.checked_sub(1)?,
-            ";" if parentheses == 0 && brackets == 0 => {
-                clauses.push(Vec::new());
-                continue;
-            }
-            _ => {}
-        }
-        clauses.last_mut()?.push(token.clone());
-    }
-    clauses.try_into().ok()
+    super::split_for_clauses(tokens)
 }
 
 /// One rewritten callee, for the census and the unit tests.

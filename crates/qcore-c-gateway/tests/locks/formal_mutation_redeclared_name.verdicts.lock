@@ -31,13 +31,13 @@
       "contracts": "formal_mutation_redeclared_name",
       "contracts_sha256": "30da4d9d889cf87c85fd70b9397af75055cf20796587457fca4397bda3c4261a",
       "diagnostics": [
-        "unsupported:for-loop clause with a call or grouping is not classified from its stripped spelling",
+        "Leak",
         "unsupported:unmodeled expression may mutate a formal resource identity"
       ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "dd73f2bc8bc13696a2c9d8b3ef13b511d933db2e1a2cbfd983cc142025032aac",
-      "verdict": "Unknown"
+      "verdict": "Unsafe"
     },
     "formal_shadowing_and_nested_local_shadowing_stay_refused#04": {
       "contracts": "formal_mutation_redeclared_name",

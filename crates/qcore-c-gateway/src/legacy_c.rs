@@ -7532,7 +7532,6 @@ struct WhileHead {
 /// (card `TOKEN-ROUTE-STATEMENT-NESTING-STACK`).
 struct ForHead {
     line: usize,
-    clauses: Vec<Token>,
     init: Vec<Token>,
     condition: Vec<Token>,
     increment: Vec<Token>,
@@ -8375,10 +8374,9 @@ impl Parser<'_> {
 
     #[inline(never)]
     fn parse_for_head(&mut self, clauses: Vec<Token>, line: usize) -> Option<Box<ForHead>> {
-        let [init, _stripped_condition, increment] = split_for_clauses(&clauses)?;
-        // The condition is classified from its original spelling; the
-        // other two clauses keep the stripped one they have today.
-        let condition = for_condition_tokens(&clauses)?;
+        // Card W45-FOR-CLAUSE-ORIGINAL-SPELLING: all three clauses keep
+        // their original token spelling (`(`, `)`, `[`, `]` intact).
+        let [init, condition, increment] = split_for_clauses(&clauses)?;
         let condition_supported = self.supported_expression(&condition, ExpressionRole::Decides);
         // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: asked once (see
         // the `if` arm).
@@ -8428,7 +8426,6 @@ impl Parser<'_> {
         let pass_frame = self.enter_pass_loop(&init, &condition, &increment);
         Some(Box::new(ForHead {
             line,
-            clauses,
             init,
             condition,
             increment,
@@ -8448,9 +8445,9 @@ impl Parser<'_> {
         self.leave_pass_loop(head.pass_frame, true);
         let body_end = self.cursor;
         let line = head.line;
-        // Card W45-PARENTHESISED-CALLEE: a clause whose stripped
-        // spelling lost its groups is never admitted from it.
-        let original = parenthesised_callee::for_clauses(&head.clauses);
+        // Card W45-FOR-CLAUSE-ORIGINAL-SPELLING: `head.init` and
+        // `head.increment` already carry their original token spelling,
+        // classified directly through the ordinary statement classifier.
         // Card FQ-20: a clause is its instructions in order; the first
         // is the clause's node, the rest follow it.
         let split = |mut lowered: Vec<LegacyInstruction>| {
@@ -8460,16 +8457,14 @@ impl Parser<'_> {
         let (init, init_rest) = if head.init.is_empty() {
             (None, Vec::new())
         } else {
-            let original = original.as_ref().map(|clauses| clauses[0].as_slice());
-            let (first, rest) = split(self.classify_for_clause(&head.init, original));
+            let (first, rest) = split(self.classify_for_clause(&head.init));
             (first.map(|first| Box::new((first, line))), rest)
         };
         let increment_clause = head.increment.clone();
         let (increment, increment_rest) = if head.increment.is_empty() {
             (None, Vec::new())
         } else {
-            let original = original.as_ref().map(|clauses| clauses[2].as_slice());
-            let (first, rest) = split(self.classify_for_clause(&head.increment, original));
+            let (first, rest) = split(self.classify_for_clause(&head.increment));
             (first.map(|first| Box::new((first, line))), rest)
         };
         // A counted loop's recognition reads one init and one step.
@@ -8503,9 +8498,9 @@ impl Parser<'_> {
             && head.condition_access.is_none()
             && head.null_condition.is_none()
             && head.condition_plan.is_none()
-            && original.as_ref().is_some_and(|clauses| {
+            && {
                 let init_texts: Vec<&str> =
-                    clauses[0].iter().map(|token| token.text.as_str()).collect();
+                    head.init.iter().map(|token| token.text.as_str()).collect();
                 let cond_texts: Vec<&str> = head
                     .condition
                     .iter()
@@ -8517,15 +8512,14 @@ impl Parser<'_> {
                     |name| self.frame_protected.contains(name),
                     |name| self.collection_types.integer(name),
                 )
-            });
+            };
         #[cfg(feature = "indirect-census")]
         {
-            let clauses = split_for_clauses(&head.clauses).unwrap_or_default();
             if let Some(clause) = &init {
-                self.census_traversal_statement(line, "for-init", &clauses[0], &clause.0);
+                self.census_traversal_statement(line, "for-init", &head.init, &clause.0);
             }
             if let Some(clause) = &increment {
-                self.census_traversal_statement(line, "for-increment", &clauses[2], &clause.0);
+                self.census_traversal_statement(line, "for-increment", &head.increment, &clause.0);
             }
         }
         Statement::For {

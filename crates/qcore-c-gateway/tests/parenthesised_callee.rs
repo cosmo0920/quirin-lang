@@ -40,9 +40,6 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 /// The refusal of a callee expression that is not a name.
 const REFUSAL: &str =
     "call through a callee expression that is not a name is outside the resource projection";
-/// The refusal of a `for` clause whose grouping tokens the stripped spelling lost.
-const FOR_CLAUSE: &str =
-    "for-loop clause with a call or grouping is not classified from its stripped spelling";
 
 const DECLARATIONS: &str = "\
 void *q_alloc(void); void q_free(void *); void q_transfer(void *); \
@@ -547,27 +544,40 @@ fn a_callee_expression_refuses_in_every_expression_position() {
 
 /// A `for` header's init and increment clauses reach the classifier with
 /// their grouping tokens stripped (`W4-EXPR-POS-FOR-CLAUSES`), so
-/// `q_free(p)` there read as the two names `q_free p` and fell through to the
-/// same final `NoOp`. Such a clause now refuses unless the stripped spelling
-/// was already refused.
+/// Card W45-FOR-CLAUSE-ORIGINAL-SPELLING: `for` init and increment clauses are
+/// now classified directly from their original token spelling (retiring rule 3's
+/// `FOR_CLAUSE_REFUSAL` fallback), so `q_free(p)` models the release,
+/// `p = q_alloc()` models the acquisition, and uncontracted calls refuse rather
+/// than degrading to `NoOp`.
 #[test]
 fn a_for_clause_call_is_never_a_no_op() {
-    // The init clause always runs: before the card its release vanished and
-    // the acquisition was reported leaked.
+    // The init clause always runs: its contracted release `q_free(p)` is now
+    // modeled directly from its original spelling, discharging the acquisition.
     let run = body("void *p = q_alloc(); if (p == 0) return; for (q_free(p); c; ) { }");
     let result = subject(&run);
+    assert_eq!(result.status, AnalysisStatus::Safe, "{result:#?}");
+    assert!(unsupported(result).is_empty(), "{result:#?}");
+    // An uncontracted call in the init or increment clause refuses (never NoOp).
+    let run = body("void *p = q_alloc(); if (p == 0) return; for (zz(p); c; ) { } q_free(p);");
+    let result = subject(&run);
     assert_eq!(result.status, AnalysisStatus::Unknown, "{result:#?}");
-    assert_eq!(unsupported(result), [FOR_CLAUSE]);
-    // The increment clause is refused too (the zero-iteration path keeps its
-    // own leak, which the refusal does not reach).
-    let run = body("void *p = q_alloc(); int i; for (i = 0; i < 1; q_free(p)) { i = 1; }");
-    assert!(unsupported(subject(&run)).contains(&FOR_CLAUSE.to_owned()));
-    assert_ne!(subject(&run).status, AnalysisStatus::Safe);
-    let run = body("void *p; int i; for (p = q_alloc(); p != 0; ) { q_free(p); p = 0; }");
-    assert_eq!(subject(&run).status, AnalysisStatus::Unknown);
-    // Clauses without grouping keep their exact classification, and so do
-    // clauses whose only groups wrap one name (`TAILQ_FOREACH_SAFE`'s
-    // `(elm) = (tmpelm)`): stripping those changes no meaning.
+    assert!(
+        unsupported(result)
+            .iter()
+            .any(|description| description == "call to uncontracted function `zz`"),
+        "unsupported: {:?}",
+        unsupported(result)
+    );
+    // Double release in the increment clause is accused (never NoOp or Safe).
+    let run = body(
+        "void *p = q_alloc(); if (p == 0) return; int i; for (i = 0; i < 2; q_free(p)) { i++; }",
+    );
+    assert_eq!(subject(&run).status, AnalysisStatus::Unsafe);
+    // Acquisition in the init clause is modeled (never NoOp).
+    let run = body("void *p; for (p = q_alloc(); c; ) { } q_free(p);");
+    assert_eq!(subject(&run).status, AnalysisStatus::Safe);
+    // Clauses without grouping and `TAILQ_FOREACH_SAFE`'s `(elm) = (tmpelm)`
+    // keep their exact classification.
     let run = body("int i; for (i = 0; i < 3; i++) { }");
     assert_eq!(subject(&run).status, AnalysisStatus::Safe);
     let run = body("int i; int j = 1; for ((i) = 0; i < 3; (i) = (j)) { }");

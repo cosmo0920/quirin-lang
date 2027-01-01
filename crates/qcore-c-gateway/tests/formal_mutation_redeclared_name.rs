@@ -330,11 +330,12 @@ fn formal_shadowing_and_nested_local_shadowing_stay_refused() {
              } \
              return 0; \
          }",
-        "Unknown",
-        &[
-            "unsupported:for-loop clause with a call or grouping is not classified from its stripped spelling",
-            MUTATE,
-        ],
+        // Deliberate pin update, card W45-FOR-CLAUSE-ORIGINAL-SPELLING:
+        // `struct x_rec *r = x_record()` in the `for` init is now classified
+        // from its original spelling, so the acquisition is modeled and its
+        // leak is reported alongside the formal-mutation refusal.
+        "Unsafe",
+        &["Leak", MUTATE],
     );
     expect(
         "sibling block static local keeps refusal",

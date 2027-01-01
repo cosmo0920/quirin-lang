@@ -262,47 +262,15 @@ pub(super) fn condition_is_literal_zero(tokens: &[Token]) -> bool {
 }
 
 /// Split a `for` header into its three clauses.
+/// Split a `for` header's token stream into `[init, condition, increment]`,
+/// **with every grouping token `(`, `)`, `[`, `]` intact**.
 ///
-/// The grouping tokens are consumed by the depth tracking and do **not** reach
-/// the clause vectors. That is load-bearing for the `init` and `increment`
-/// clauses, whose classification by [`Parser::classify_simple`] this card does
-/// not touch, and it is why [`for_condition_tokens`] exists: the condition is
-/// classified from the original spelling instead, so that a call, a subscript
-/// or a parenthesized group in a `for` condition is visible to the predicates
-/// that must refuse it. See `W4-EXPR-POS-FOR-CLAUSES` in
-/// `docs/reports/remaining-w4-expr-pos/README.md`.
+/// Card **W45-FOR-CLAUSE-ORIGINAL-SPELLING**: all three `for` header clauses
+/// keep their original token spelling so that calls, subscripts, and
+/// parenthesised expressions in `init` and `increment` are classified through
+/// the ordinary statement classifier, just as `condition` already is, rather
+/// than being stripped into flat identifier lists.
 pub(super) fn split_for_clauses(tokens: &[Token]) -> Option<[Vec<Token>; 3]> {
-    let mut clauses = vec![Vec::new()];
-    let mut parentheses = 0usize;
-    let mut brackets = 0usize;
-    for token in tokens {
-        match token.text.as_str() {
-            "(" => parentheses += 1,
-            ")" => parentheses = parentheses.checked_sub(1)?,
-            "[" => brackets += 1,
-            "]" => brackets = brackets.checked_sub(1)?,
-            ";" if parentheses == 0 && brackets == 0 => clauses.push(Vec::new()),
-            _ => clauses.last_mut()?.push(token.clone()),
-        }
-    }
-    clauses.try_into().ok()
-}
-
-/// The `for` header's condition clause, **with its grouping tokens intact**.
-///
-/// A measured fail-open repair (card W4-EXPR-POS). `split_for_clauses` drops
-/// `(`, `)`, `[` and `]`, so `for (; external(n); )` reached
-/// `supported_neutral_expression` as the two tokens `external n`, in which
-/// `contains_call` finds no call and `contains_unmodeled_access` finds no
-/// subscript: the position was classified `NoOp` and the unmodelled call
-/// disappeared. Every other position was already classified from its original
-/// spelling; this makes the `for` condition agree with them.
-///
-/// This is a **refusal** repair — it can only turn an accepted condition into a
-/// refused one — and it is confined to the condition. The `init` and
-/// `increment` clauses keep the stripped spelling they have today, byte for
-/// byte.
-pub(super) fn for_condition_tokens(tokens: &[Token]) -> Option<Vec<Token>> {
     let mut clauses = vec![Vec::new()];
     let mut parentheses = 0usize;
     let mut brackets = 0usize;
@@ -320,8 +288,10 @@ pub(super) fn for_condition_tokens(tokens: &[Token]) -> Option<Vec<Token>> {
         }
         clauses.last_mut()?.push(token.clone());
     }
-    let [_, condition, _]: [Vec<Token>; 3] = clauses.try_into().ok()?;
-    Some(condition)
+    if parentheses != 0 || brackets != 0 {
+        return None;
+    }
+    clauses.try_into().ok()
 }
 
 pub(super) fn pointer_null_condition(tokens: &[Token]) -> Option<PointerNullCondition> {

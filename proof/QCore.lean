@@ -341,6 +341,7 @@ import QCore.FloatRenderRoundtrip
 import QCore.FloatText
 import QCore.FloatTypes
 import QCore.Flow
+import QCore.ForClauseOriginalSpelling
 import QCore.ForgetMarkedUse
 import QCore.ForgetPublishedJoin
 import QCore.FormalArrayElementRelease

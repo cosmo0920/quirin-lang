@@ -855,10 +855,11 @@ fn subscript_condition_certifies() {
     );
 }
 
-/// The repair is confined to the condition: `init` and `increment` keep the
-/// stripped spelling `split_for_clauses` gives them, which is recorded as the
-/// named follow-on `W4-EXPR-POS-FOR-CLAUSES` rather than repaired here. Pinned
-/// so the residual is visible and moves deliberately.
+/// Deliberate pin update, card W45-FOR-CLAUSE-ORIGINAL-SPELLING: `init` and
+/// `increment` are now classified from their original token spelling through
+/// `classify_simple`, discharging `W4-EXPR-POS-FOR-CLAUSES`. Both clauses now
+/// see the call `external(...)` directly and report the uncontracted-call
+/// refusal instead of an accidental assignment-expression refusal.
 #[test]
 fn a_for_init_and_increment_keep_the_stripped_spelling() {
     if !clang_available() {
@@ -868,24 +869,10 @@ fn a_for_init_and_increment_keep_the_stripped_spelling() {
         void subject(unsigned long n) {
             for (n = external(0); n < 3; n = external(n)) { }
         }");
-    // Neither clause raises the call diagnostic a statement-position call
-    // would: the parentheses never reach `classify_simple`.
-    assert!(
-        !run.unsupported("subject")
-            .iter()
-            .any(|description| description.starts_with("call to uncontracted function")),
-        "unsupported: {:?}",
-        run.unsupported("subject")
-    );
-    // Measured: the residual is fail-closed, but for an unrelated reason —
-    // `n = external` with the parentheses gone is an unsupported assignment
-    // expression, not a call. That is the shape `W4-EXPR-POS-FOR-CLAUSES`
-    // records: the clause is refused by accident of the stripped spelling
-    // rather than because a call was seen.
     assert_eq!(run.status("subject"), AnalysisStatus::Unknown);
     assert_eq!(
         run.unsupported("subject"),
-        ["unsupported assignment expression"]
+        ["call to uncontracted function `external`"]
     );
 }
 
