@@ -20,6 +20,9 @@
 //! `bound_untracked.qv` (a borrowed result, a derived result, a borrowed
 //! string reader). Trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::legacy_c::{
@@ -37,24 +40,29 @@ void bu_opaque(void *p);
 struct S { int a; struct I { void *p; int x; } in; int arr[4]; char *name; struct S *next; };
 ";
 
+/// The contract files, in name order.
+const CONTRACT_FILES: [(&str, &str); 4] = [
+    (
+        "bound_untracked.qcore",
+        include_str!("fixtures/contracts/bound_untracked.qv"),
+    ),
+    ("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
+    (
+        "q_container_store.qcore",
+        include_str!("fixtures/contracts/q_container_store.qv"),
+    ),
+    (
+        "q_rich_modes.qcore",
+        include_str!("fixtures/contracts/q_rich_modes.qv"),
+    ),
+];
+
 fn contracts() -> ResourceContracts {
-    let file = |name: &str, text: &str| (name.to_owned(), text.to_owned());
-    load_resource_contract_sources(&BTreeMap::from([
-        file("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
-        file(
-            "q_rich_modes.qcore",
-            include_str!("fixtures/contracts/q_rich_modes.qv"),
-        ),
-        file(
-            "q_container_store.qcore",
-            include_str!("fixtures/contracts/q_container_store.qv"),
-        ),
-        file(
-            "bound_untracked.qcore",
-            include_str!("fixtures/contracts/bound_untracked.qv"),
-        ),
-    ]))
-    .expect("the fixture contracts load")
+    let files = CONTRACT_FILES
+        .iter()
+        .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+        .collect::<BTreeMap<_, _>>();
+    load_resource_contract_sources(&files).expect("the fixture contracts load")
 }
 
 fn clang_available() -> bool {
@@ -112,6 +120,15 @@ fn run(source: &str) -> Run {
     let result = summary
         .and_then(|summary| summary.functions.get("subject"))
         .unwrap_or_else(|| panic!("`subject` projected: {outcome:?}"));
+    verdict_lock::record_running_case(
+        &text,
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result
@@ -491,4 +508,64 @@ fn rule118_bound_untracked_store_and_address_negative_controls() {
     );
     assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
     assert!(!run.alias_lines("r").is_empty(), "{run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/bound_untracked_roots.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "bound_untracked_roots",
+        "subject",
+        "bound_untracked_roots",
+        &verdict_lock::canonical_contracts_sha256(&CONTRACT_FILES),
+        &[
+            (
+                "a_borrowed_actual_then_an_access_is_admitted",
+                a_borrowed_actual_then_an_access_is_admitted as fn(),
+            ),
+            (
+                "every_event_vector_decides_the_access_as_the_lean_model_does",
+                every_event_vector_decides_the_access_as_the_lean_model_does as fn(),
+            ),
+            (
+                "a_released_actual_then_an_access_is_refused",
+                a_released_actual_then_an_access_is_refused as fn(),
+            ),
+            (
+                "an_uncontracted_call_then_an_access_is_refused",
+                an_uncontracted_call_then_an_access_is_refused as fn(),
+            ),
+            (
+                "a_borrowed_result_root_is_admitted",
+                a_borrowed_result_root_is_admitted as fn(),
+            ),
+            ("the_premise_is_per_path", the_premise_is_per_path as fn()),
+            (
+                "an_address_taken_root_stays_refused",
+                an_address_taken_root_stays_refused as fn(),
+            ),
+            (
+                "a_tracked_root_keeps_the_tracked_reading",
+                a_tracked_root_keeps_the_tracked_reading as fn(),
+            ),
+            (
+                "a_borrowed_pointer_actual_on_a_bound_root_is_read_by_the_flow",
+                a_borrowed_pointer_actual_on_a_bound_root_is_read_by_the_flow as fn(),
+            ),
+            (
+                "rule118_bound_untracked_scalar_store_and_borrowed_member_address_positive",
+                rule118_bound_untracked_scalar_store_and_borrowed_member_address_positive as fn(),
+            ),
+            (
+                "rule118_bound_untracked_store_and_address_negative_controls",
+                rule118_bound_untracked_store_and_address_negative_controls as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/bound_untracked_roots.verdicts.lock"));
 }
