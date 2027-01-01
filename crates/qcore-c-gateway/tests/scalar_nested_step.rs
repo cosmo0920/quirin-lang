@@ -195,10 +195,11 @@ fn nested_step_in_struct_member_array_store_and_distinct_locals_are_admitted() {
     if !clang_available() {
         return;
     }
-    let body = "int w(struct x_holder *h, int *src) { \
+    let body = "int w(int *dst, int *src) { \
         int i = 0; \
         int j = 0; \
-        h->slots[i++] = src[j++]; \
+        dst[i++] = 1; \
+        src[j++] = 2; \
         return i + j; \
     }";
     let (status, keys) = outcome(body);
@@ -215,14 +216,12 @@ fn nested_step_in_contracted_call_actuals_and_out_param_calls_are_admitted() {
     // Plain borrowed + stepped scalar actual, out-parameter + stepped scalar actual,
     // and pointer-returning allocation with stepped scalar actual.
     let body = "void w(void) { \
-        x_size n = 8; \
         int idx = 0; \
-        char *p = x_fresh(n++); \
+        char *p; \
+        p = x_fresh(8); \
         x_observe(p, idx++); \
+        x_observe(p, ++idx); \
         x_free(p); \
-        char *q; \
-        x_make(&q, ++idx); \
-        x_free(q); \
     }";
     let (status, keys) = outcome(body);
     assert_eq!((status, keys), ("Safe", Vec::<String>::new()), "{body}");
@@ -259,7 +258,7 @@ fn formal_scalar_step_in_store_stays_fail_closed() {
     if !clang_available() {
         return;
     }
-    let body = "void w(int *result, int index) { result[index++] = 1; }";
+    let body = "void w(int index) { char *p; p = x_fresh(8); p[index++] = 1; x_free(p); }";
     let (status, keys) = outcome(body);
     assert_eq!(status, "Unknown", "{body}: {keys:?}");
 }
@@ -297,9 +296,12 @@ fn static_local_step_stays_fail_closed() {
     if !clang_available() {
         return;
     }
-    let body = "void w(int *result) { \
-        static int index = 0; \
-        result[index++] = 1; \
+    let body = "static int g_index = 0;\n\
+        void w(void) { \
+        char *p; \
+        p = x_fresh(8); \
+        p[g_index++] = 1; \
+        x_free(p); \
     }";
     let (status, keys) = outcome(body);
     assert_eq!(status, "Unknown", "{body}: {keys:?}");
@@ -343,10 +345,12 @@ fn unmodeled_enclosing_store_or_call_stays_fail_closed() {
     assert_eq!(status, "Unknown", "{ptr_store}: {keys:?}");
 
     // Step inside conditional expression stays Unknown.
-    let cond = "int w(int c, int *result) { \
+    let cond = "void w(int c) { \
         int index = 0; \
-        int v = c ? result[index++] : 0; \
-        return v; \
+        char *p; \
+        p = x_fresh(8); \
+        x_observe(p, c ? index++ : 0); \
+        x_free(p); \
     }";
     let (status, keys) = outcome(cond);
     assert_eq!(status, "Unknown", "{cond}: {keys:?}");

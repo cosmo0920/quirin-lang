@@ -297,9 +297,12 @@ fn union_hop_chain_stays_refused() {
          }",
     );
     expect_not_safe(
-        "embedded union member address at borrowed formal",
-        "int w(struct with_union_s *p) {\n\
-             return x_use_agg(&p->u);\n\
+        "embedded union member chain address at borrowed formal on tracked root",
+        "int w(void) {\n\
+             struct with_union_s *p = (struct with_union_s *)x_alloc();\n\
+             int r = x_use_agg(&p->up->c);\n\
+             x_free(p);\n\
+             return r;\n\
          }",
     );
 }

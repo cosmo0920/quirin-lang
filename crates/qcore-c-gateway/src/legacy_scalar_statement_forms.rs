@@ -515,14 +515,12 @@ impl Parser<'_> {
         // Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: `*_vp` where `_vp` is a
         // verified frame-local scalar-address pointer (`T *_vp = &_uva;`)
         // lowers to `_uva`'s own scalar place.
-        let local_addr_target = crate::scalar_local_address_pointer::unwrap_deref(
-            bare,
-            index.local_address_pointers(),
-        )
-        .filter(|target| {
-            !self.protected_formals.contains(&target.target_name)
-                && !self.descriptor_names.contains(&target.target_name)
-        });
+        let local_addr_target =
+            crate::scalar_local_address_pointer::unwrap_deref(bare, index.local_address_pointers())
+                .filter(|target| {
+                    !self.protected_formals.contains(&target.target_name)
+                        && !self.descriptor_names.contains(&target.target_name)
+                });
         let named = if let Some(target) = local_addr_target {
             Some((target.target_id.as_str(), target.target_name.as_str()))
         } else {

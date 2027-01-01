@@ -322,8 +322,11 @@ pub(crate) struct StatementIndex {
     /// Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: verified frame-local
     /// scalar-address pointers (`T *_vp = &_uva;`) in this function, computed
     /// lazily once per function.
-    local_address_pointers:
-        Arc<OnceCell<BTreeMap<String, crate::scalar_local_address_pointer::LocalAddressTarget>>>,
+    local_address_pointers: Arc<
+        std::sync::OnceLock<
+            BTreeMap<String, crate::scalar_local_address_pointer::LocalAddressTarget>,
+        >,
+    >,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1280,7 +1283,7 @@ impl StatementIndex {
                 line_tokens: Arc::clone(&ast.line_tokens),
                 reuse: Arc::clone(&function.reuse),
                 in_parentheses: std::cell::Cell::new(false),
-                local_address_pointers: Arc::new(OnceCell::new()),
+                local_address_pointers: Arc::new(std::sync::OnceLock::new()),
             })
         })
     }
@@ -1783,7 +1786,9 @@ pub(crate) struct Reader<'a> {
     /// Card SCALAR-FORMS-LOCAL-ADDRESS-POINTER: per-function cache of verified
     /// frame-local scalar-address pointers (`T *_vp = &_uva;`).
     local_address_pointers: Option<
-        &'a OnceCell<BTreeMap<String, crate::scalar_local_address_pointer::LocalAddressTarget>>,
+        &'a std::sync::OnceLock<
+            BTreeMap<String, crate::scalar_local_address_pointer::LocalAddressTarget>,
+        >,
     >,
 }
 
@@ -1844,10 +1849,9 @@ impl<'a> Reader<'a> {
         let function = self.function?;
         let cell = self.local_address_pointers?;
         let locals = cell.get_or_init(|| {
-            crate::scalar_local_address_pointer::collect_local_address_pointers(
-                function,
-                &|n| self.scalar(n),
-            )
+            crate::scalar_local_address_pointer::collect_local_address_pointers(function, &|n| {
+                self.scalar(n)
+            })
         });
         crate::scalar_local_address_pointer::unwrap_deref(node, locals)
     }

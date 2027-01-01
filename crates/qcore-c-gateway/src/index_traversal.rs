@@ -989,7 +989,10 @@ mod formal_tests {
             ("void w(char *s, int k) { while (*s) s = s + k; }", true),
             ("void w(char *s, int k) { while (*s) s = s - k; }", true),
             ("void w(char *s, int k) { for (; s[0]; s += k) {} }", true),
-            ("void w(char *s, char *end) { if (!s) return; while (s < end && *s) s = s + 1; }", true),
+            (
+                "void w(char *s, char *end) { if (!s) return; while (s < end && *s) s = s + 1; }",
+                true,
+            ),
             ("void w(char *s) { note(s++); }", false),
             ("void w(char *s) { note(s += 1); }", false),
             ("void w(char *s) { note(s = s + 1); }", false),
@@ -1001,10 +1004,22 @@ mod formal_tests {
             ("char *w(char *s) { while (*s) s += 1; return s; }", false),
             ("void w(char *s) { int x = *s++; }", false),
             ("void w(char *s) { while (*s) { *s = 0; s += 1; } }", false),
-            ("void w(char *s) { while (*s) { s[0] = 0; s = s + 1; } }", false),
-            ("void w(char *s, char *other) { while (*s) s = other + 1; }", false),
-            ("void w(char *s, char *other) { while (*s) s++; s = other; }", false),
-            ("void w(char *s) { while (*s) s += (int)(s - global); }", false),
+            (
+                "void w(char *s) { while (*s) { s[0] = 0; s = s + 1; } }",
+                false,
+            ),
+            (
+                "void w(char *s, char *other) { while (*s) s = other + 1; }",
+                false,
+            ),
+            (
+                "void w(char *s, char *other) { while (*s) s++; s = other; }",
+                false,
+            ),
+            (
+                "void w(char *s) { while (*s) s += (int)(s - global); }",
+                false,
+            ),
         ] {
             let source = format!("void note(char *); char *global; {definition}");
             let _scope = crate::typed_access_path::enter_source(

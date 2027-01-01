@@ -37,7 +37,7 @@ use super::Parser;
 use crate::typed_root_declarations::RootDeclarations;
 
 impl Parser<'_> {
-    fn typed_roots(&self) -> &RootDeclarations {
+    pub(super) fn typed_roots(&self) -> &RootDeclarations {
         self.typed_root_declarations.get_or_init(|| {
             self.typed_positions_index()
                 .and_then(|index| {

@@ -65,6 +65,10 @@ pub(crate) struct DescriptorNames {
 }
 
 impl DescriptorNames {
+    pub(crate) fn names(&self) -> &BTreeSet<String> {
+        &self.names
+    }
+
     /// Read the set from one body's tokens (`body` excludes the braces).
     ///
     /// A name enters on either of two spellings, both at statement or

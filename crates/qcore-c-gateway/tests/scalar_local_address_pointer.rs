@@ -482,8 +482,9 @@ fn volatile_and_non_local_targets_stay_unknown() {
     assert_unknown(
         "static pointer local",
         "int w(void) { \
-         static int a = 1; \
-         static int *_vp = &a; \
+         int a = 1; \
+         static int *_vp; \
+         _vp = &a; \
          *_vp = 2; \
          return a; }",
     );

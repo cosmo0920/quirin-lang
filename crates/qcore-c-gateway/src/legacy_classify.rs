@@ -224,6 +224,10 @@ impl Parser<'_> {
         if destination == source
             && !self.protected_formals.contains(destination)
             && !self.fixed_formals.contains(destination)
+            && !matches!(
+                self.typed_types.declared_type(destination),
+                Some(crate::typed_field_access::DeclaredType::RecordPointer(_))
+            )
         {
             return true;
         }

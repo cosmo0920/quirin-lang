@@ -501,7 +501,8 @@ pub(crate) fn rewrite_tokens(
     let rewritten: Vec<Token> = tokens
         .iter()
         .enumerate()
-        .filter_map(|(i, tok)| (!remove[i]).then(|| tok.clone()))
+        .filter(|&(i, _)| !remove[i])
+        .map(|(_, tok)| tok.clone())
         .collect();
 
     if rewritten.windows(2).any(Token::is_step_pair) {

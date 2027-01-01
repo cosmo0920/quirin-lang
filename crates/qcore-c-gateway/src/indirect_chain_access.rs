@@ -295,21 +295,19 @@ pub(crate) fn admits_chain_non_scalar_member(
     if !path_valid {
         return false;
     }
-    match (use_kind, member_kind) {
-        (ChainUseKind::ConditionRead | ChainUseKind::ScalarStmtRhs, MemberKind::Scalar)
-        | (ChainUseKind::ConditionRead | ChainUseKind::ScalarStmtRhs, MemberKind::Pointer)
-        | (ChainUseKind::ConditionRead | ChainUseKind::ScalarStmtRhs, MemberKind::Array) => true,
+    matches!(
+        (use_kind, member_kind),
         (
+            ChainUseKind::ConditionRead | ChainUseKind::ScalarStmtRhs,
+            MemberKind::Scalar | MemberKind::Pointer | MemberKind::Array
+        ) | (
             ChainUseKind::BorrowedCallValue,
-            MemberKind::Scalar | MemberKind::Pointer | MemberKind::Array | MemberKind::Aggregate,
-        ) => true,
-        (
+            MemberKind::Scalar | MemberKind::Pointer | MemberKind::Array | MemberKind::Aggregate
+        ) | (
             ChainUseKind::BorrowedCallAddress,
-            MemberKind::Scalar | MemberKind::Array | MemberKind::Aggregate,
-        ) => true,
-        (ChainUseKind::StoreDestination, MemberKind::Scalar) => true,
-        _ => false,
-    }
+            MemberKind::Scalar | MemberKind::Array | MemberKind::Aggregate
+        ) | (ChainUseKind::StoreDestination, MemberKind::Scalar)
+    )
 }
 
 /// One chain the reader parsed at a position.

@@ -1125,10 +1125,7 @@ impl Parser<'_> {
                             AssignmentTarget::ScalarDeref { base } => {
                                 LegacyInstruction::IndirectScalarAccess {
                                     typed_alternative: None,
-                                    alias_reads: self
-                                        .read_alias(Some(base))
-                                        .into_iter()
-                                        .collect(),
+                                    alias_reads: self.read_alias(Some(base)).into_iter().collect(),
                                     bases: vec![base.clone()],
                                     destination: None,
                                     frame: Some(RefusedWrites::Sparing(
@@ -1417,13 +1414,13 @@ impl Parser<'_> {
                     target: AssignmentTarget::Local {
                         name: (*name).to_owned(),
                         statement: lhs_start,
-                        descriptor: self.descriptor_names.contains(*name),
+                        descriptor: self.descriptor_names.contains(name),
                     },
                 });
             }
             // Non-custody scalar or pointer formal parameter: never a
             // descriptor, never protected, fixed, or own-out.
-            let custody_formal = self.descriptor_names.contains(*name)
+            let custody_formal = self.descriptor_names.contains(name)
                 || self.protected_formals.contains(*name)
                 || self.fixed_formals.contains(*name)
                 || self.own_out_formals.contains(*name);
@@ -1446,7 +1443,7 @@ impl Parser<'_> {
 
         // Any descriptor mentioned in a non-identifier destination keeps its
         // refusal.
-        if let Some(desc) = lhs.iter().find(|text| self.descriptor_names.contains(**text)) {
+        if let Some(desc) = lhs.iter().find(|text| self.descriptor_names.contains(text)) {
             return Err(Refusal::AssignmentDestination((*desc).to_owned()));
         }
 

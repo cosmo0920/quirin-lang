@@ -37,6 +37,7 @@
 use crate::call_instantiation::ResultClass;
 
 /// Classification of the left-hand side `DEST` of `(DEST = CALL(...))`.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DestinationKind {
     /// Declared scalar, single-level pointer, or opaque (`void *` / typedef)
@@ -93,7 +94,7 @@ impl Decision {
 /// kind, call result class, split status, and operand re-read flag.
 ///
 /// Mirrors `QCore.ConditionCallAssignment.decide` row for row.
-pub(crate) const fn decide(
+pub(crate) fn decide(
     destination: DestinationKind,
     result: ResultClass,
     has_split: bool,

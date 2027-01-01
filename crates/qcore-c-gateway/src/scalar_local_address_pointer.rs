@@ -129,8 +129,10 @@ fn qualifier_only_pointer_cast(node: &Value) -> Option<&Value> {
 /// Whether any `TypedefDecl`, `EnumConstantDecl`, or `FunctionDecl` in
 /// `node` shares `name`.
 fn conflicts_with_non_var_decl(node: &Value, name: &str) -> bool {
-    if matches!(kind(node), "TypedefDecl" | "EnumConstantDecl" | "FunctionDecl")
-        && node["name"].as_str() == Some(name)
+    if matches!(
+        kind(node),
+        "TypedefDecl" | "EnumConstantDecl" | "FunctionDecl"
+    ) && node["name"].as_str() == Some(name)
     {
         return true;
     }
@@ -175,7 +177,10 @@ fn init_not_bypassed_by_jump(function: &Value, vp_id: &str, vp_name: &str) -> bo
     fn walk(node: &Value, vp_id: &str, vp_name: &str) -> Option<bool> {
         if kind(node) == "CompoundStmt" {
             let stmts = children(node);
-            if let Some(pos) = stmts.iter().position(|stmt| decl_stmt_contains(stmt, vp_id)) {
+            if let Some(pos) = stmts
+                .iter()
+                .position(|stmt| decl_stmt_contains(stmt, vp_id))
+            {
                 let mut saw_label = false;
                 for stmt in &stmts[pos + 1..] {
                     if contains_jump_target(stmt) {

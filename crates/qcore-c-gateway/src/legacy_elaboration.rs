@@ -561,7 +561,7 @@ impl Parser<'_> {
             automatic: &automatic,
             taken: &taken,
             protected_formals: &self.protected_formals,
-            descriptor_names: &self.descriptor_names,
+            descriptor_names: self.descriptor_names.names(),
             enum_scalar: &enum_scalar,
             never_bound: &never_bound,
         };

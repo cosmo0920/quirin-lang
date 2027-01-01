@@ -43,6 +43,7 @@ void q_free(void *p);
 int r_borrow_code(void *p);
 int r_release_code(void *p);
 void *r_wrap(void *p);
+void *r_view(void *p);
 int k_open(const char *path);
 int k_close(int fd);
 ";
@@ -56,6 +57,16 @@ fn contracts() -> ResourceContracts {
         file(
             "r_return_call.qv",
             include_str!("fixtures/contracts/r_return_call.qv"),
+        ),
+        file(
+            "r_view_derived.qv",
+            "module contract;\n\
+             extern fn r_view(p: ptr<mut, u8>) -> ptr<mut, u8>\n\
+             contract {\n\
+                 requires resource_contract_v1;\n\
+                 ensures normal resource_borrowed(p);\n\
+                 ensures normal resource_return_borrowed_from(p, nullable);\n\
+             };\n",
         ),
         file(
             "descriptor_generic.qv",
@@ -161,7 +172,7 @@ fn non_custody_scalar_and_pointer_formals_admit_resource_free_calls() {
     let run = analyze(
         "void subject(void *cur) {
             void *p = q_alloc();
-            if ((cur = r_wrap(p)) != 0) { }
+            if ((cur = r_view(p)) != 0) { }
             q_free(p);
         }",
     );
@@ -189,7 +200,7 @@ fn opaque_void_and_typedef_locals_admit_resource_free_calls() {
         "void subject(void) {
             void *p = q_alloc();
             void *view;
-            if ((view = r_wrap(p)) != 0) { }
+            if ((view = r_view(p)) != 0) { }
             q_free(p);
         }",
     );
@@ -202,7 +213,7 @@ fn opaque_void_and_typedef_locals_admit_resource_free_calls() {
             void *p = q_alloc();
             opaque_handle_t h;
             status_code_t rc;
-            if ((h = r_wrap(p)) != 0 && (rc = r_borrow_code(p)) == 0) { }
+            if ((h = r_view(p)) != 0 && (rc = r_borrow_code(p)) == 0) { }
             q_free(p);
         }",
     );

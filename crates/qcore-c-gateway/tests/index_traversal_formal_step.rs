@@ -109,6 +109,7 @@ fn status_and_diagnostics(result: &UnrestrictedLegacyResult) -> (AnalysisStatus,
         UnrestrictedLegacyResult::Unknown {
             reason,
             partial: None,
+            ..
         } => return (AnalysisStatus::Unknown, vec![format!("unknown:{reason}")]),
     };
     let row = &summary.functions["w"];
