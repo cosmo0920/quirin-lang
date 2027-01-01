@@ -200,6 +200,46 @@ impl Parser<'_> {
     /// lowering, so the route can only replace a refusal (or an unsanctioned
     /// `*B` store, itself refused in transfer) by a statement whose own
     /// obligations the flow analysis then checks.
+    /// Card **W43-INDEX-TRAVERSAL-FORMAL-STEP**: whether a recognised pointer
+    /// step (`destination = source ± offset`) is permitted when `destination`
+    /// is a formal parameter.
+    ///
+    /// A local destination is always permitted by this check. A formal
+    /// destination is permitted ONLY when it is a self-step
+    /// (`destination == source`) of a scalar-pointer formal with no entry
+    /// custody or out-slot contract (`!fixed_formals`) whose AST body frame
+    /// uses the formal exclusively in read-only observations and discarded
+    /// self-steps (`read_only_formal`). Arbitrary reassignments to other
+    /// pointers (`s = other + 1`), out-parameter formals, custody-taking
+    /// formals, written-through formals, and released/escaped formals all
+    /// remain strictly fail-closed (`false`).
+    fn formal_pointer_step_permitted(&self, destination: &str, source: &str) -> bool {
+        if !self.formal_parameters.contains(destination) {
+            return true;
+        }
+        // An unprotected, non-fixed formal (never dereferenced, never passed to
+        // a resource call, no custody/out-slot contract) has no formal identity
+        // to protect on a self-step (`s += k`); arbitrary reassignment to
+        // another pointer (`s = other + k`) still refuses below.
+        if destination == source
+            && !self.protected_formals.contains(destination)
+            && !self.fixed_formals.contains(destination)
+        {
+            return true;
+        }
+        destination == source
+            && crate::index_traversal::formal_step_eligible(
+                matches!(
+                    self.typed_types.pointer_kind(source),
+                    Some(crate::typed_field_access::PointerKind::Scalar)
+                ),
+                self.fixed_formals.contains(source),
+                self.typed_positions_index().is_some_and(|index| {
+                    crate::index_traversal::read_only_formal(&index.function, source)
+                }),
+            )
+    }
+
     pub(super) fn classify_simple_unguarded(&mut self, tokens: &[Token]) -> LegacyInstruction {
         let instruction = self.classify_simple_base(tokens);
         // Card W43-INDEXED-RESOURCE-COLLECTIONS: an element store or release
@@ -212,15 +252,17 @@ impl Parser<'_> {
             self.record_legacy_typed_parity(tokens, "indexed_element", &element);
             return element;
         }
-        // Card W43-INDEX-TRAVERSAL: the formal-mutation gate refuses `q++` for
-        // every protected name, and protection reaches a *local* through a
-        // copy (`q = p;` with `p` later released). A step of a local changes
-        // no caller slot and no entry identity: the flow rule derives `q` from
-        // its own binding and refuses a step that would lose a live object's
-        // only name. W48 bottom-up batch 2 additionally admits a self-step
-        // of a scalar-pointer formal whose AST uses it only in scalar reads
-        // and discarded self-steps, with neither entry custody nor an out-slot contract.
-        // Every other formal and every other shape keeps the gate.
+        // Card W43-INDEX-TRAVERSAL / W43-INDEX-TRAVERSAL-FORMAL-STEP: the
+        // formal-mutation gate refuses `q++` for every protected name, and
+        // protection reaches a *local* through a copy (`q = p;` with `p` later
+        // released). A step of a local changes no caller slot and no entry
+        // identity: the flow rule derives `q` from its own binding and refuses
+        // a step that would lose a live object's only name. A self-step of a
+        // scalar-pointer formal (`s++`, `++s`, `s += k`, `s = s + k`) is
+        // admitted only when `formal_pointer_step_permitted` holds (no out-slot
+        // or custody contract, read-only scalar dereferences/comparisons and
+        // discarded self-steps only). Every other formal and shape keeps the
+        // gate.
         if let LegacyInstruction::Unknown { description, .. } = &instruction
             && description == FORMAL_MUTATION_REFUSAL
             && !contains_call(tokens)
@@ -234,21 +276,8 @@ impl Parser<'_> {
                 crate::index_traversal::pointer_step(&texts, &self.typed_model, &self.typed_types)
                 && ((!self.formal_parameters.contains(&step.destination)
                     && !self.formal_parameters.contains(&step.source))
-                    || (step.destination == step.source
-                        && self.formal_parameters.contains(&step.source)
-                        && crate::index_traversal::formal_step_eligible(
-                            matches!(
-                                self.typed_types.pointer_kind(&step.source),
-                                Some(crate::typed_field_access::PointerKind::Scalar)
-                            ),
-                            self.fixed_formals.contains(&step.source),
-                            self.typed_positions_index().is_some_and(|index| {
-                                crate::index_traversal::read_only_formal(
-                                    &index.function,
-                                    &step.source,
-                                )
-                            }),
-                        )))
+                    || (self.formal_parameters.contains(&step.destination)
+                        && self.formal_pointer_step_permitted(&step.destination, &step.source)))
             {
                 let instruction = LegacyInstruction::PointerStep {
                     destination: step.destination,
@@ -350,17 +379,21 @@ impl Parser<'_> {
                 self.record_legacy_typed_parity(tokens, "sub_object_store", &store);
                 return store;
             }
-            // Card W43-INDEX-TRAVERSAL: a statement that moves a declared
-            // pointer (`p++`, `p += k`, `p = q + k`) is consulted in the same
-            // position and for the same refusals, after the typed access route.
-            // It binds nothing new: the flow analysis derives the result from
-            // the source's own binding (see `LegacyInstruction::PointerStep`).
+            // Card W43-INDEX-TRAVERSAL / W43-INDEX-TRAVERSAL-FORMAL-STEP: a
+            // statement that moves a declared pointer (`p++`, `p += k`,
+            // `p = q + k`) is consulted in the same position and for the same
+            // refusals, after the typed access route. It binds nothing new: the
+            // flow analysis derives the result from the source's own binding
+            // (see `LegacyInstruction::PointerStep`). When `destination` is a
+            // formal parameter, `formal_pointer_step_permitted` enforces the
+            // self-step, no-custody/out-slot, and read-only frame invariant.
             if matches!(instruction, LegacyInstruction::Unknown { .. })
                 && let Some(step) = crate::index_traversal::pointer_step(
                     &texts,
                     &self.typed_model,
                     &self.typed_types,
                 )
+                && self.formal_pointer_step_permitted(&step.destination, &step.source)
             {
                 let instruction = LegacyInstruction::PointerStep {
                     destination: step.destination,
@@ -769,7 +802,7 @@ impl Parser<'_> {
         line: usize,
         instruction: &LegacyInstruction,
     ) -> Option<Statement> {
-        let LegacyInstruction::Unknown { description, .. } = instruction else {
+        let LegacyInstruction::Unknown { .. } = instruction else {
             return None;
         };
         if contains_braces(tokens) {
@@ -790,24 +823,8 @@ impl Parser<'_> {
             &self.typed_model,
             &self.typed_types,
         )?;
-        let gated = description == FORMAL_MUTATION_REFUSAL;
-        if gated {
-            let local_dest = !self.formal_parameters.contains(&plan.destination);
-            let eligible_formal_self_step = plan.destination == plan.source
-                && self.formal_parameters.contains(&plan.source)
-                && crate::index_traversal::formal_step_eligible(
-                    matches!(
-                        self.typed_types.pointer_kind(&plan.source),
-                        Some(crate::typed_field_access::PointerKind::Scalar)
-                    ),
-                    self.fixed_formals.contains(&plan.source),
-                    self.typed_positions_index().is_some_and(|index| {
-                        crate::index_traversal::read_only_formal(&index.function, &plan.source)
-                    }),
-                );
-            if !local_dest && !eligible_formal_self_step {
-                return None;
-            }
+        if !self.formal_pointer_step_permitted(&plan.destination, &plan.source) {
+            return None;
         }
         let step_instruction = LegacyInstruction::PointerStep {
             destination: plan.destination,

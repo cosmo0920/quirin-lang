@@ -395,6 +395,7 @@ import QCore.IndexExtent
 import QCore.IndexExtentFrames
 import QCore.IndexQuant
 import QCore.IndexTraversal
+import QCore.IndexTraversalFormalStep
 import QCore.IndexedCollection
 import QCore.IndirectCalls
 import QCore.IndirectChainAccess

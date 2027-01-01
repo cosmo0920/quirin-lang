@@ -627,10 +627,14 @@ fn stepped_access_inner(
     Some((plan, effects))
 }
 
-/// W48 bottom-up batch 2: a scalar-pointer formal that the body only reads
-/// through and steps itself with the result discarded. No copy, address, call actual, store or other
-/// binding use is admitted. The caller additionally checks its own contract
-/// has no entry custody/out-slot mode and the declaration is a scalar pointer.
+/// W48 bottom-up batch 2 / W43-INDEX-TRAVERSAL-FORMAL-STEP: a scalar-pointer
+/// formal that the body only reads through (dereference `*s` or subscript
+/// `s[i]`), compares/tests as a pointer (`if (s)`, `s != 0`, `s < end`), and
+/// self-steps with the result discarded (`s++`, `++s`, `s--`, `--s`,
+/// `s += k`, `s -= k`, `s = s + k`, `s = s - k`). No copy, address, call
+/// actual, pointee store, release, escape, or reassignment to another pointer
+/// is admitted. The caller additionally checks its own contract has no entry
+/// custody/out-slot mode and the declaration is a scalar pointer.
 pub(crate) fn read_only_formal(function: &serde_json::Value, name: &str) -> bool {
     use crate::typed_c_ast::{children, kind};
     use serde_json::Value;
@@ -650,7 +654,8 @@ pub(crate) fn read_only_formal(function: &serde_json::Value, name: &str) -> bool
             return false;
         }
         // Clang's lvalue-to-rvalue conversion is the distinction between a
-        // scalar read and a store/address of the dereferenced object.
+        // scalar read (`*s`, `s[i]`) and a store/address of the dereferenced
+        // object (`*s = ...`, `s[i] = ...`, `&*s`, `&s[i]`).
         if kind(node) == "ImplicitCastExpr"
             && node["castKind"].as_str() == Some("LValueToRValue")
             && children(node).len() == 1
@@ -663,13 +668,74 @@ pub(crate) fn read_only_formal(function: &serde_json::Value, name: &str) -> bool
             {
                 return true;
             }
+            if kind(operand) == "ArraySubscriptExpr"
+                && children(operand).len() == 2
+                && reference(&children(operand)[0], id)
+            {
+                return walk(&children(operand)[1], name, id, false);
+            }
         }
+        // Read-only nullness test (`if (s)`, `!s`, `while (s && *s)`).
+        if kind(node) == "ImplicitCastExpr"
+            && node["castKind"].as_str() == Some("PointerToBoolean")
+            && children(node).len() == 1
+            && reference(&children(node)[0], id)
+        {
+            return true;
+        }
+        // Read-only pointer comparison (`s == 0`, `s != 0`, `s < end`, etc.).
+        if kind(node) == "BinaryOperator"
+            && matches!(
+                node["opcode"].as_str(),
+                Some("==" | "!=" | "<" | "<=" | ">" | ">=")
+            )
+            && children(node).len() == 2
+        {
+            let left = &children(node)[0];
+            let right = &children(node)[1];
+            if reference(left, id) && reference(right, id) {
+                return true;
+            }
+            if reference(left, id) {
+                return walk(right, name, id, false);
+            }
+            if reference(right, id) {
+                return walk(left, name, id, false);
+            }
+        }
+        // Unary self-step (`s++`, `++s`, `s--`, `--s`) with discarded result.
         if kind(node) == "UnaryOperator"
             && matches!(node["opcode"].as_str(), Some("++" | "--"))
             && children(node).len() == 1
             && reference(&children(node)[0], id)
         {
             return discarded;
+        }
+        // Compound-assignment self-step (`s += k`, `s -= k`) with discarded
+        // result and read-only offset expression.
+        if kind(node) == "CompoundAssignOperator"
+            && matches!(node["opcode"].as_str(), Some("+=" | "-="))
+            && children(node).len() == 2
+            && reference(&children(node)[0], id)
+        {
+            return discarded && walk(&children(node)[1], name, id, false);
+        }
+        // Plain-assignment self-step (`s = s + k`, `s = s - k`) with discarded
+        // result and read-only offset expression. Any other assignment
+        // (`s = other`, `s = other + 1`, `s = 0`) falls through and refuses.
+        if kind(node) == "BinaryOperator"
+            && node["opcode"].as_str() == Some("=")
+            && children(node).len() == 2
+            && reference(&children(node)[0], id)
+        {
+            let rhs = peel(&children(node)[1]);
+            if kind(rhs) == "BinaryOperator"
+                && matches!(rhs["opcode"].as_str(), Some("+" | "-"))
+                && children(rhs).len() == 2
+                && reference(&children(rhs)[0], id)
+            {
+                return discarded && walk(&children(rhs)[1], name, id, false);
+            }
         }
         // A step's pointer result may not be handed to a call, binding,
         // return or store. Track only whole discarded statement positions;
@@ -914,14 +980,31 @@ mod formal_tests {
         }
         for (definition, expected) in [
             ("void w(char *s) { while (*s) s++; }", true),
+            ("void w(char *s) { while (*s) ++s; }", true),
             ("void w(char *s) { for (; *s; s++) {} }", true),
             ("void w(char *s) { if (*s) s++; else s--; }", true),
             ("void w(char *s) { do { s++; } while (*s); }", true),
+            ("void w(char *s, int k) { while (*s) s += k; }", true),
+            ("void w(char *s, int k) { while (*s) s -= k; }", true),
+            ("void w(char *s, int k) { while (*s) s = s + k; }", true),
+            ("void w(char *s, int k) { while (*s) s = s - k; }", true),
+            ("void w(char *s, int k) { for (; s[0]; s += k) {} }", true),
+            ("void w(char *s, char *end) { if (!s) return; while (s < end && *s) s = s + 1; }", true),
             ("void w(char *s) { note(s++); }", false),
+            ("void w(char *s) { note(s += 1); }", false),
+            ("void w(char *s) { note(s = s + 1); }", false),
             ("void w(char *s) { char *q = s++; }", false),
+            ("void w(char *s) { char *q = (s += 1); }", false),
+            ("void w(char *s) { char *q = (s = s + 1); }", false),
             ("void w(char *s) { global = s++; }", false),
             ("char *w(char *s) { return s++; }", false),
+            ("char *w(char *s) { while (*s) s += 1; return s; }", false),
             ("void w(char *s) { int x = *s++; }", false),
+            ("void w(char *s) { while (*s) { *s = 0; s += 1; } }", false),
+            ("void w(char *s) { while (*s) { s[0] = 0; s = s + 1; } }", false),
+            ("void w(char *s, char *other) { while (*s) s = other + 1; }", false),
+            ("void w(char *s, char *other) { while (*s) s++; s = other; }", false),
+            ("void w(char *s) { while (*s) s += (int)(s - global); }", false),
         ] {
             let source = format!("void note(char *); char *global; {definition}");
             let _scope = crate::typed_access_path::enter_source(

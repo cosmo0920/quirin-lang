@@ -5213,8 +5213,10 @@ fn build_function_cfg_unscoped(
     let parameters = function_parameters(tokens, function).unwrap_or_default();
     let formal_parameters = parameters.iter().flatten().cloned().collect();
     let called_fp_formals = called_function_pointer_formal::extract(tokens, function);
-    // W48 bottom-up batch 2: an entry custody/out-slot identity is immobile.
-    let fixed_formals = own_contract.map_or_else(BTreeSet::new, |contract| {
+    // W48 bottom-up batch 2 / W43-INDEX-TRAVERSAL-FORMAL-STEP: an entry
+    // custody or out-slot identity is immobile (across both plain and
+    // relational own contracts).
+    let mut fixed_formals = own_contract.map_or_else(BTreeSet::new, |contract| {
         parameters
             .iter()
             .zip(&contract.parameters)
@@ -5225,6 +5227,17 @@ fn build_function_cfg_unscoped(
             })
             .collect()
     });
+    if let Some(relational) = contracts.relational_contract(function) {
+        for class in &relational.classes {
+            for (name, mode) in parameters.iter().zip(&class.contract.parameters) {
+                if !matches!(mode, ResourceParameterMode::Borrowed)
+                    && let Some(name) = name
+                {
+                    fixed_formals.insert(name.clone());
+                }
+            }
+        }
+    }
     let mut own_out_formals = own_contract.map_or_else(BTreeSet::new, |contract| {
         parameters
             .iter()
