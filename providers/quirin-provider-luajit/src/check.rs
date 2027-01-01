@@ -433,6 +433,7 @@ pub const AUDITED: &[AuditedFunction] = &[
         ensures: &[
             "ensures normal resource_borrowed(L)",
             "ensures normal resource_borrowed(ud)",
+            "ensures normal resource_written(ud)",
             "ensures normal resource_out_derived(ud, L, nullable)",
             "ensures normal resource_return_none()",
         ],
