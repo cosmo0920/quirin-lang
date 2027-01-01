@@ -1866,14 +1866,14 @@
     {
       "function": "cmt_encode_opentelemetry_create_batches",
       "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
-      "contract_sha256": "a28dc1f5f09812744e09e0505e7a3ea73ee61f6782523ce8c783361b43155c41",
-      "pinned_at": "2026-12-26T02:58:10Z",
+      "contract_sha256": "3b91cbd205e71b48ddc8d55bf4f526c4915d6088a89055427d67447a7f154353",
+      "pinned_at": "2027-01-01T16:28:06Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "da48bebbd878116853252914d9766491449e770f"
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
             }
           ],
           "sites": [
@@ -1962,14 +1962,14 @@
     {
       "function": "cmt_encode_opentelemetry_split_payload",
       "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
-      "contract_sha256": "d660ac590b5b8af90a018a4410a52e34c862a6ce4d044f78b2586c20d0812217",
-      "pinned_at": "2026-12-26T02:58:10Z",
+      "contract_sha256": "89023f5705be67e1cf7fd1d1f19dfc09dfb6213a2ddde0f6dfa334e4d08a591a",
+      "pinned_at": "2027-01-01T16:28:06Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "da48bebbd878116853252914d9766491449e770f"
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
             }
           ],
           "sites": [

@@ -159,3 +159,131 @@ contract {
     ensures normal resource_borrowed(file_id);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb:
+// - `flb_blob_db_file_get_next_stale` (`src/flb_blob_db.c:596-698`): queries
+//   the next stale file row; on `return == 1`, writes `*id` and `*part_count`
+//   and allocates caller-owned non-NULL `cfl_sds_t` strings in `*path`,
+//   `*remote_id`, and `*tag`; on `return <= 0` (`0` = no row, `-1` = error),
+//   frees any partial allocations and transfers no ownership.
+// - `flb_blob_db_file_get_next_aborted` (`src/flb_blob_db.c:700-795`): resets
+//   `*path`, `*source`, `*remote_id`, and `*file_tag` to `NULL` on entry; on
+//   `return == 1`, writes `*id`, `*delivery_attempts`, and `*part_count` and
+//   allocates caller-owned non-NULL `cfl_sds_t` strings in those four slots.
+// - `flb_blob_db_file_part_get_next` (`src/flb_blob_db.c:956-1077`): resets
+//   `*file_path = NULL` on entry; on `return > 0` (`SQLITE_ROW`), writes `*id`,
+//   `*file_id`, `*part_id`, `*offset_start`, `*offset_end`,
+//   `*part_delivery_attempts`, `*file_delivery_attempts`, and `*part_count`,
+//   and transfers caller-owned nullable `cfl_sds_t` handles to `*file_path`,
+//   `*destination`, `*remote_file_id`, and `*tag` when marking in-progress
+//   succeeds.
+// - `flb_input_blob_file_get_info` (`src/flb_input_blob.c:31-110`): parses
+//   blob file metadata from `map`; on `return == 0`, writes `*size` and
+//   allocates caller-owned non-NULL `cfl_sds_t` strings in `*source` and
+//   `*file_path`; on `return != 0`, cleans up partial allocations and leaves
+//   output slots untouched.
+extern fn flb_blob_db_file_get_next_stale(context: ptr<mut, u8>,
+                                          id: ptr<mut, u8>,
+                                          path: ptr<mut, ptr<mut, u8>>,
+                                          upload_parts_freshness_threshold: u64,
+                                          remote_id: ptr<mut, ptr<mut, u8>>,
+                                          tag: ptr<mut, ptr<mut, u8>>,
+                                          part_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_on_return(eq, 1, resource_written(id));
+    ensures normal resource_on_return(eq, 1, resource_out(path, nonnull));
+    ensures normal resource_on_return(ne, 1, resource_borrowed(path));
+    ensures normal resource_borrowed(upload_parts_freshness_threshold);
+    ensures normal resource_on_return(eq, 1, resource_out(remote_id, nonnull));
+    ensures normal resource_on_return(ne, 1, resource_borrowed(remote_id));
+    ensures normal resource_on_return(eq, 1, resource_out(tag, nonnull));
+    ensures normal resource_on_return(ne, 1, resource_borrowed(tag));
+    ensures normal resource_borrowed(part_count);
+    ensures normal resource_on_return(eq, 1, resource_written(part_count));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_blob_db_file_get_next_aborted(context: ptr<mut, u8>,
+                                            id: ptr<mut, u8>,
+                                            delivery_attempts: ptr<mut, u8>,
+                                            path: ptr<mut, ptr<mut, u8>>,
+                                            source: ptr<mut, ptr<mut, u8>>,
+                                            remote_id: ptr<mut, ptr<mut, u8>>,
+                                            file_tag: ptr<mut, ptr<mut, u8>>,
+                                            part_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_on_return(eq, 1, resource_written(id));
+    ensures normal resource_borrowed(delivery_attempts);
+    ensures normal resource_on_return(eq, 1, resource_written(delivery_attempts));
+    ensures normal resource_out(path, nullable);
+    ensures normal resource_out(source, nullable);
+    ensures normal resource_out(remote_id, nullable);
+    ensures normal resource_out(file_tag, nullable);
+    ensures normal resource_borrowed(part_count);
+    ensures normal resource_on_return(eq, 1, resource_written(part_count));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_blob_db_file_part_get_next(context: ptr<mut, u8>,
+                                         id: ptr<mut, u8>,
+                                         file_id: ptr<mut, u8>,
+                                         part_id: ptr<mut, u8>,
+                                         offset_start: ptr<mut, u8>,
+                                         offset_end: ptr<mut, u8>,
+                                         part_delivery_attempts: ptr<mut, u8>,
+                                         file_delivery_attempts: ptr<mut, u8>,
+                                         file_path: ptr<mut, ptr<mut, u8>>,
+                                         destination: ptr<mut, ptr<mut, u8>>,
+                                         remote_file_id: ptr<mut, ptr<mut, u8>>,
+                                         tag: ptr<mut, ptr<mut, u8>>,
+                                         part_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_on_return(gt, 0, resource_written(id));
+    ensures normal resource_borrowed(file_id);
+    ensures normal resource_on_return(gt, 0, resource_written(file_id));
+    ensures normal resource_borrowed(part_id);
+    ensures normal resource_on_return(gt, 0, resource_written(part_id));
+    ensures normal resource_borrowed(offset_start);
+    ensures normal resource_on_return(gt, 0, resource_written(offset_start));
+    ensures normal resource_borrowed(offset_end);
+    ensures normal resource_on_return(gt, 0, resource_written(offset_end));
+    ensures normal resource_borrowed(part_delivery_attempts);
+    ensures normal resource_on_return(gt, 0, resource_written(part_delivery_attempts));
+    ensures normal resource_borrowed(file_delivery_attempts);
+    ensures normal resource_on_return(gt, 0, resource_written(file_delivery_attempts));
+    ensures normal resource_out(file_path, nullable);
+    ensures normal resource_on_return(gt, 0, resource_out(destination, nullable));
+    ensures normal resource_on_return(le, 0, resource_borrowed(destination));
+    ensures normal resource_on_return(gt, 0, resource_out(remote_file_id, nullable));
+    ensures normal resource_on_return(le, 0, resource_borrowed(remote_file_id));
+    ensures normal resource_on_return(gt, 0, resource_out(tag, nullable));
+    ensures normal resource_on_return(le, 0, resource_borrowed(tag));
+    ensures normal resource_borrowed(part_count);
+    ensures normal resource_on_return(gt, 0, resource_written(part_count));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_blob_file_get_info(map: ptr<mut, u8>,
+                                       source: ptr<mut, ptr<mut, u8>>,
+                                       file_path: ptr<mut, ptr<mut, u8>>,
+                                       size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_on_return(eq, 0, resource_out(source, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(source));
+    ensures normal resource_on_return(eq, 0, resource_out(file_path, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(file_path));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(eq, 0, resource_written(size));
+    ensures normal resource_return_none();
+};

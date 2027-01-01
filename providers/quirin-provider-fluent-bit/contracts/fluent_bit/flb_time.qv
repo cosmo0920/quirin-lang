@@ -62,6 +62,7 @@ contract {
     ensures normal resource_borrowed(tm);
     ensures normal resource_borrowed(upk);
     ensures normal resource_borrowed(map);
+    ensures normal resource_on_return(eq, 0, resource_written(map));
     ensures normal resource_out_derived(map, upk, nullable);
     ensures normal resource_return_none();
 };

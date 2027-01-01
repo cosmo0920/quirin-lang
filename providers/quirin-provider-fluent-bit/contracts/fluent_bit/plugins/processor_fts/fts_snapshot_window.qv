@@ -103,6 +103,7 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_borrowed(length);
     ensures normal resource_borrowed(samples);
+    ensures normal resource_written(samples);
     ensures normal resource_borrowed(work);
     ensures normal resource_return_borrowed_from(window, nullable);
 };

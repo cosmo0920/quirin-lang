@@ -19,6 +19,7 @@ contract {
     ensures normal resource_borrowed(event_chunk_size);
     ensures normal resource_borrowed(options);
     ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
 
@@ -30,6 +31,7 @@ contract {
     ensures normal resource_borrowed(data);
     ensures normal resource_borrowed(size);
     ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
 
@@ -46,6 +48,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(context);
     ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
 
@@ -90,6 +93,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(context);
     ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
 

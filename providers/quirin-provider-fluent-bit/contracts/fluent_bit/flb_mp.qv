@@ -250,6 +250,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(chunk_cobj);
     ensures normal resource_borrowed(out_record);
+    ensures normal resource_written(out_record);
     ensures normal resource_out_derived(out_record, chunk_cobj, nullable);
     ensures normal resource_return_none();
 };

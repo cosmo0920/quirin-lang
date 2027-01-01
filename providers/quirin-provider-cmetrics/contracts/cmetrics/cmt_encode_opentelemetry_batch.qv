@@ -158,6 +158,7 @@ contract {
     ensures normal resource_borrowed(payload_size);
     ensures normal resource_borrowed(max_data_points);
     ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
 
@@ -169,6 +170,7 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_borrowed(max_data_points);
     ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
 

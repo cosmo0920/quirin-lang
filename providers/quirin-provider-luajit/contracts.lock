@@ -1483,18 +1483,14 @@
     {
       "function": "lua_getallocf",
       "module": "luajit/state.qv",
-      "contract_sha256": "f97253a08986730bca6d1a89f60d83340178bedd6f85693219d6d64ee3351f9a",
-      "pinned_at": "2026-12-16T10:43:18Z",
+      "contract_sha256": "71a29df52a78ddcc64447ee7dcdc6f82c7ad25f2ab21b2e1eeaba4647df88aad",
+      "pinned_at": "2027-01-01T16:28:07Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
-            },
-            {
-              "kind": "git",
-              "revision": "da48bebbd878116853252914d9766491449e770f"
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
             }
           ],
           "sites": [
