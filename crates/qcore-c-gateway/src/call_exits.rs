@@ -413,6 +413,19 @@ pub(crate) fn unestablished_description(function: &str, resolution: Resolution) 
     format!("no-return contract of `{function}` not established at this call: {why}")
 }
 
+/// Whether an `Unsupported` diagnostic description was emitted by
+/// [`unestablished_description`] for a declared no-return call whose Clang
+/// declaration was not established.
+pub(crate) fn is_unestablished_no_return_description(description: &str) -> bool {
+    let Some(rest) = description.strip_prefix("no-return contract of `") else {
+        return false;
+    };
+    let Some((callee, suffix)) = rest.split_once('`') else {
+        return false;
+    };
+    !callee.is_empty() && suffix.starts_with(" not established at this call")
+}
+
 /// The named refusal of a declared non-local-exit call: control transfers
 /// non-locally while the program continues, so caller-owned resources would be
 /// abandoned rather than discharged by process termination.

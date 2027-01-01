@@ -68,6 +68,10 @@ pub enum CustodyFpMechanism {
     UnmappedExitLine,
     /// Companion `CustodyConflict` when a constructor both returns and links an object.
     ReturnAndContainerCustodyConflict,
+    /// Unestablished `no-return` call (`no-return contract of ... not established at this call`)
+    /// preceded a `DoubleRelease`, `UseAfterRelease`, or `ReleaseAfterEscape` diagnostic,
+    /// fabricating a fallthrough path past a terminating call (C-19).
+    UnestablishedNoreturn,
 }
 
 impl CustodyFpMechanism {
@@ -83,6 +87,7 @@ impl CustodyFpMechanism {
             Self::UnknownAliasAtRelease => "unknown-alias-at-release",
             Self::UnmappedExitLine => "unmapped-exit-line",
             Self::ReturnAndContainerCustodyConflict => "return-and-container-custody-conflict",
+            Self::UnestablishedNoreturn => "unestablished-noreturn",
         }
     }
 }
@@ -239,6 +244,105 @@ pub fn downgrade_unvalidated_unsafe(
             acquisition_line,
             mechanism,
             release_alias_line,
+        });
+    }
+
+    for diag in to_remove {
+        diagnostics.remove(&diag);
+    }
+    for diag in to_insert {
+        diagnostics.insert(diag);
+    }
+
+    let noreturn_report = downgrade_unestablished_noreturn(diagnostics);
+    downgraded.extend(noreturn_report.downgraded);
+
+    FpDowngradeReport { downgraded }
+}
+
+/// Pure predicate matching `QCore.UnestablishedNoreturnFp.shouldDowngradePostNoreturn`:
+/// returns the latest unestablished no-return call line `nr_line` with
+/// `0 < nr_line < diag_line`, if any.
+#[must_use]
+pub fn unestablished_noreturn_downgrade_reason(
+    diag_line: usize,
+    unestablished_noreturn_lines: &BTreeSet<usize>,
+) -> Option<usize> {
+    unestablished_noreturn_lines
+        .iter()
+        .copied()
+        .rfind(|&nr_line| nr_line > 0 && nr_line < diag_line)
+}
+
+/// Downgrade `DoubleRelease`, `UseAfterRelease`, and `ReleaseAfterEscape`
+/// diagnostics that occur strictly after an unestablished `no-return` call
+/// (`no-return contract of \`...\` not established at this call` at
+/// `noreturn_line > 0` with `noreturn_line < diag.line`) from `Unsafe` to
+/// `Unknown` (`Unsupported`), preserving all `Unsupported` leaves and never
+/// downgrading `Leak` or promoting any verdict to `Safe` or `Pending`.
+///
+/// Verified in `proof/QCore/UnestablishedNoreturnFp.lean`.
+pub fn downgrade_unestablished_noreturn(
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) -> FpDowngradeReport {
+    let unestablished_noreturn_lines: BTreeSet<usize> = diagnostics
+        .iter()
+        .filter_map(|d| match &d.kind {
+            LegacyDiagnosticKind::Unsupported { description }
+                if d.line > 0
+                    && crate::call_exits::is_unestablished_no_return_description(description) =>
+            {
+                Some(d.line)
+            }
+            _ => None,
+        })
+        .collect();
+
+    if unestablished_noreturn_lines.is_empty() {
+        return FpDowngradeReport::default();
+    }
+
+    let mut to_remove = Vec::new();
+    let mut to_insert = Vec::new();
+    let mut downgraded = Vec::new();
+
+    for diag in diagnostics.iter() {
+        let (label, acquisition_line) = match diag.kind {
+            LegacyDiagnosticKind::DoubleRelease { acquisition_line } => {
+                ("double-release", acquisition_line)
+            }
+            LegacyDiagnosticKind::UseAfterRelease { acquisition_line } => {
+                ("use-after-release", acquisition_line)
+            }
+            LegacyDiagnosticKind::ReleaseAfterEscape { acquisition_line } => {
+                ("release-after-escape", acquisition_line)
+            }
+            _ => continue,
+        };
+        let Some(nr_line) =
+            unestablished_noreturn_downgrade_reason(diag.line, &unestablished_noreturn_lines)
+        else {
+            continue;
+        };
+        let description = format!(
+            "fp-downgrade({}): {} candidate (acquired line {}) follows unestablished no-return call at line {}",
+            CustodyFpMechanism::UnestablishedNoreturn.code(),
+            label,
+            acquisition_line,
+            nr_line,
+        );
+        to_remove.push(diag.clone());
+        to_insert.push(LegacyDiagnostic {
+            function: diag.function.clone(),
+            line: diag.line,
+            kind: LegacyDiagnosticKind::Unsupported { description },
+        });
+        downgraded.push(DowngradedDiagnostic {
+            function: diag.function.clone(),
+            line: diag.line,
+            acquisition_line,
+            mechanism: CustodyFpMechanism::UnestablishedNoreturn,
+            release_alias_line: None,
         });
     }
 
@@ -449,6 +553,137 @@ mod tests {
         assert!(report_no_leaf.is_empty());
         assert_eq!(
             verdict::classify(&no_leaf.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+    }
+
+    fn make_unestablished_noreturn(function: &str, line: usize, callee: &str) -> LegacyDiagnostic {
+        LegacyDiagnostic {
+            function: function.to_owned(),
+            line,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: crate::call_exits::unestablished_description(
+                    callee,
+                    crate::call_exits::Resolution::Returns,
+                ),
+            },
+        }
+    }
+
+    #[test]
+    fn downgrades_post_unestablished_noreturn_double_release_uaf_and_rae_to_unknown() {
+        let mut diags = BTreeSet::from([
+            make_unestablished_noreturn("mk_vhost_read", 120, "exit"),
+            LegacyDiagnostic {
+                function: "mk_vhost_read".to_owned(),
+                line: 140,
+                kind: LegacyDiagnosticKind::DoubleRelease {
+                    acquisition_line: 100,
+                },
+            },
+            LegacyDiagnostic {
+                function: "mk_vhost_read".to_owned(),
+                line: 145,
+                kind: LegacyDiagnosticKind::UseAfterRelease {
+                    acquisition_line: 100,
+                },
+            },
+            LegacyDiagnostic {
+                function: "mk_vhost_read".to_owned(),
+                line: 150,
+                kind: LegacyDiagnosticKind::ReleaseAfterEscape {
+                    acquisition_line: 100,
+                },
+            },
+        ]);
+        assert_eq!(
+            verdict::classify(&diags.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+
+        let report = downgrade_unvalidated_unsafe(&mut diags, ZeroLine::Unmapped, &BTreeSet::new());
+        assert_eq!(report.downgraded.len(), 3);
+        assert!(
+            report
+                .downgraded
+                .iter()
+                .all(|d| d.mechanism == CustodyFpMechanism::UnestablishedNoreturn)
+        );
+        assert_eq!(
+            verdict::classify(&diags.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unknown
+        );
+        // Preserves the original unestablished no-return leaf and adds fp-downgrade leaves.
+        assert!(diags.iter().any(|d| matches!(
+            &d.kind,
+            LegacyDiagnosticKind::Unsupported { description }
+                if crate::call_exits::is_unestablished_no_return_description(description)
+        )));
+        assert_eq!(
+            diags
+                .iter()
+                .filter(|d| matches!(
+                    &d.kind,
+                    LegacyDiagnosticKind::Unsupported { description }
+                        if description.starts_with("fp-downgrade(unestablished-noreturn): ")
+                ))
+                .count(),
+            3
+        );
+    }
+
+    #[test]
+    fn preserves_leak_and_pre_or_absent_noreturn_double_release_as_unsafe() {
+        // Leak after unestablished no-return stays Unsafe.
+        let mut leak = BTreeSet::from([
+            make_unestablished_noreturn("fn_leak", 20, "exit"),
+            make_leak("fn_leak", 40, 10),
+        ]);
+        let r_leak = downgrade_unvalidated_unsafe(&mut leak, ZeroLine::Unmapped, &BTreeSet::new());
+        assert!(r_leak.is_empty());
+        assert_eq!(
+            verdict::classify(&leak.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+
+        // DoubleRelease before or at unestablished no-return stays Unsafe.
+        let mut pre = BTreeSet::from([
+            LegacyDiagnostic {
+                function: "fn_pre".to_owned(),
+                line: 20,
+                kind: LegacyDiagnosticKind::DoubleRelease {
+                    acquisition_line: 10,
+                },
+            },
+            LegacyDiagnostic {
+                function: "fn_pre".to_owned(),
+                line: 30,
+                kind: LegacyDiagnosticKind::DoubleRelease {
+                    acquisition_line: 10,
+                },
+            },
+            make_unestablished_noreturn("fn_pre", 30, "exit"),
+        ]);
+        let r_pre = downgrade_unvalidated_unsafe(&mut pre, ZeroLine::Unmapped, &BTreeSet::new());
+        assert!(r_pre.is_empty());
+        assert_eq!(
+            verdict::classify(&pre.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+
+        // DoubleRelease without any unestablished no-return stays Unsafe.
+        let mut absent = BTreeSet::from([LegacyDiagnostic {
+            function: "fn_absent".to_owned(),
+            line: 25,
+            kind: LegacyDiagnosticKind::DoubleRelease {
+                acquisition_line: 10,
+            },
+        }]);
+        let r_absent =
+            downgrade_unvalidated_unsafe(&mut absent, ZeroLine::Unmapped, &BTreeSet::new());
+        assert!(r_absent.is_empty());
+        assert_eq!(
+            verdict::classify(&absent.iter().cloned().collect::<Vec<_>>()),
             AnalysisStatus::Unsafe
         );
     }

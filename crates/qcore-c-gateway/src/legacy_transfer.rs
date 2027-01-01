@@ -3972,6 +3972,12 @@ fn analyze_cfg_with_entry_collected(
     // Card CB-5 (rule 5h): no leak rests on two uncorrelated scalar
     // observations that only a hidden write can make disagree.
     super::observation_leak::settle_diagnostics(&cfg, &acquisition_lines, &mut diagnostics);
+    // Card FP-PLUG-UNESTABLISHED-NORETURN-DOWNGRADE (C-19): downgrade
+    // `DoubleRelease` / `UseAfterRelease` / `ReleaseAfterEscape` after an
+    // unestablished no-return call (`Unsafe -> Unknown` only; verified in
+    // `QCore.UnestablishedNoreturnFp`). Run after settled-state violation
+    // passes so their diagnostics are covered too.
+    let _ = crate::custody_fp_classifier::downgrade_unestablished_noreturn(&mut diagnostics);
     let diagnostics = diagnostics.into_iter().collect::<Vec<_>>();
     let status = classify_diagnostics(&diagnostics);
     // Card CG04-LOOP-SITE-GENERATIONS: the census of Safe results resting on
