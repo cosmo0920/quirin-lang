@@ -398,6 +398,7 @@ import QCore.IndirectChainAccess
 import QCore.IndirectScalarAccess
 import QCore.InferredReleaseNullability
 import QCore.InteriorBorrow
+import QCore.InteriorReturnContainerFp
 import QCore.IntrusiveListHeadInit
 import QCore.IntrusiveRefcountAcquire
 import QCore.JoinedProvenanceCallFrames

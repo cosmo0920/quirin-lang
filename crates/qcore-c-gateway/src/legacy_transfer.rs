@@ -301,6 +301,10 @@ pub(super) struct AbstractState {
     /// emitted `UnknownAlias`. Joined by union (empty when no release-site alias
     /// refusal occurs, preserving work-list schedules everywhere else).
     pub(super) release_unknown_alias_lines: BTreeSet<usize>,
+    /// Source lines where a transfer/escape/store site (`apply_resource_action(..., escape: true)`
+    /// or `attach_contained_resource`) emitted `UnknownAlias` (C-01). Joined by union;
+    /// empty when no transfer-site alias refusal occurs.
+    pub(super) transfer_unknown_alias_lines: BTreeSet<usize>,
     pub(super) widened: bool,
     /// Variables whose alias target set exceeded `MAX_ALIAS_TARGETS` and was
     /// widened to Top (`targets = ∅, unknown = true`). Joined by union so a
@@ -834,6 +838,8 @@ impl AbstractState {
             .extend(incoming.directly_released_unresolved_sites.iter().copied());
         self.release_unknown_alias_lines
             .extend(incoming.release_unknown_alias_lines.iter().copied());
+        self.transfer_unknown_alias_lines
+            .extend(incoming.transfer_unknown_alias_lines.iter().copied());
         for pointer in self.pointers.values() {
             // Card W43-LIBC-RESULT-ALIAS: a derived pointer's nullness is its
             // own (`strchr` returns NULL for a live base), never its base's.
@@ -3755,19 +3761,82 @@ fn analyze_cfg_with_entry_collected(
     // Card SETTLED-LEAK-MARK-LEAFLESS: witnessed, a leak; otherwise the reason.
     mark_leafless_route::settle(&replay, &incoming, &leafless, &mut diagnostics);
 
-    // Cycle 19 FP downgrade (fail-closed `Unsafe -> Unknown` only; verified in
-    // `QCore.CustodyFpClassifier`): downgrade leaks with no mapped exit
-    // line and leaks preceded by an `UnknownAlias` at a release site. Line 0
-    // is also the closing-brace exit, which is a mapped one.
+    // Cycle 19 + FP-PLUG-INTERIOR-RETURN-AND-CONTAINER-ESCAPE downgrade
+    // (fail-closed `Unsafe -> Unknown` only; verified in
+    // `QCore.CustodyFpClassifier` and `QCore.InteriorReturnContainerFp`):
+    // downgrade unvalidated leaks and release-after-escape accusations.
     let release_unknown_alias_lines: BTreeSet<usize> = incoming
         .iter()
         .flatten()
         .flat_map(|state| state.release_unknown_alias_lines.iter().copied())
         .collect();
-    let _ = crate::custody_fp_classifier::downgrade_unvalidated_unsafe(
+    let transfer_unknown_alias_lines: BTreeSet<usize> = incoming
+        .iter()
+        .flatten()
+        .flat_map(|state| state.transfer_unknown_alias_lines.iter().copied())
+        .collect();
+    const INDIRECT_ACCESS_REFUSAL: &str =
+        "indirect memory access is outside the resource projection";
+    let mut indirect_access_lines = BTreeSet::new();
+    let mut indirect_poison_nodes: Vec<(usize, &super::RefusedWrites)> = Vec::new();
+    for (id, node) in cfg.nodes.iter().enumerate() {
+        if incoming[id].is_none() || node.line == 0 {
+            continue;
+        }
+        if let LegacyInstruction::Unknown {
+            description,
+            writes,
+        } = &node.instruction
+            && description == INDIRECT_ACCESS_REFUSAL
+        {
+            indirect_access_lines.insert(node.line);
+            indirect_poison_nodes.push((node.line, writes));
+        }
+    }
+    let mut interior_return_poison_lines: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+    if !indirect_poison_nodes.is_empty() {
+        for (id, node) in cfg.nodes.iter().enumerate() {
+            let Some(state) = incoming[id].as_ref() else {
+                continue;
+            };
+            if !node.is_exit || node.line == 0 {
+                continue;
+            }
+            let source = match &node.instruction {
+                LegacyInstruction::EscapeIfOwned { source }
+                | LegacyInstruction::Escape { source }
+                    if source != return_call::NULL_RETURN_PLACE =>
+                {
+                    source.as_str()
+                }
+                _ => continue,
+            };
+            if context.traversal.scalars.contains(source) || state.guarded_null.contains(source) {
+                continue;
+            }
+            if state.pointers.get(source).is_some_and(|ptr| !ptr.unknown) {
+                continue;
+            }
+            for &(uline, writes) in &indirect_poison_nodes {
+                if uline < node.line && writes.poisons(source) {
+                    interior_return_poison_lines
+                        .entry(node.line)
+                        .or_default()
+                        .insert(uline);
+                }
+            }
+        }
+    }
+    let fp_context = crate::custody_fp_classifier::FpDowngradeContext {
+        transfer_unknown_alias_lines,
+        indirect_access_lines,
+        interior_return_poison_lines,
+    };
+    let _ = crate::custody_fp_classifier::downgrade_unvalidated_unsafe_with_context(
         &mut diagnostics,
         crate::custody_fp_classifier::ZeroLine::of(&cfg.nodes, |id| incoming[id].is_some()),
         &release_unknown_alias_lines,
+        &fp_context,
     );
 
     if incoming.iter().flatten().any(|state| state.widened) {
@@ -8501,6 +8570,9 @@ pub(super) fn apply_resource_action(
         .any(|d| matches!(d.kind, LegacyDiagnosticKind::UnknownAlias { .. }));
     if has_new_unknown_alias && line > 0 {
         state.release_unknown_alias_lines.insert(line);
+        if escape {
+            state.transfer_unknown_alias_lines.insert(line);
+        }
     }
     settled_leak_route::record_refused_release(
         state,
@@ -10840,6 +10912,9 @@ pub(super) fn attach_contained_resource(
                 variable: format!("{owner}/{source}"),
             },
         });
+        if line > 0 {
+            state.transfer_unknown_alias_lines.insert(line);
+        }
         mark_unresolved_effect(state, &children);
         return;
     }

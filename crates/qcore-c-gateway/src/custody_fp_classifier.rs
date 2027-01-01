@@ -39,7 +39,7 @@
 //!    not reach that exit: a leak there beside a refused release of another
 //!    object is an independent one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -74,6 +74,17 @@ pub enum CustodyFpMechanism {
     UnestablishedNoreturn,
     /// Uncontracted store through `*out` preceded a `DoubleRelease` or `UseAfterRelease`.
     UncontractedOutParamStore,
+    /// Unresolved alias (`UnknownAlias`) fired at a transfer/escape site before
+    /// a reported `ReleaseAfterEscape` (C-01).
+    UnknownAliasAtTransfer,
+    /// Unmodeled container/indirect memory access between acquisition and exit
+    /// for an obligation whose sibling exit already carries an
+    /// `UnknownAliasAtRelease` downgrade (C-05).
+    UnmodeledContainerEscape,
+    /// Returning a local pointer whose definition was an unmodeled
+    /// interior-pointer / indirect-access assignment from an acquired
+    /// allocation (C-11).
+    InteriorPointerReturn,
 }
 
 impl CustodyFpMechanism {
@@ -91,6 +102,9 @@ impl CustodyFpMechanism {
             Self::ReturnAndContainerCustodyConflict => "return-and-container-custody-conflict",
             Self::UnestablishedNoreturn => "unestablished-noreturn",
             Self::UncontractedOutParamStore => "uncontracted-out-param-store",
+            Self::UnknownAliasAtTransfer => "unknown-alias-at-transfer",
+            Self::UnmodeledContainerEscape => "unmodeled-container-escape",
+            Self::InteriorPointerReturn => "interior-pointer-return",
         }
     }
 }
@@ -242,14 +256,134 @@ pub fn leak_downgrade_reason(
     None
 }
 
-/// Downgrade unvalidated `Leak`, `DoubleRelease`, and `UseAfterRelease`
-/// diagnostics in `diagnostics` from `Unsafe` to `Unknown` (`Unsupported`),
-/// preserving every `UnknownAlias` and `Unsupported` leaf and never promoting
-/// any row to `Safe` or `Pending`.
+/// Additional per-function evidence collected from settled CFG states for
+/// `FP-PLUG-INTERIOR-RETURN-AND-CONTAINER-ESCAPE` (C-01, C-05, C-11; verified
+/// in `proof/QCore/InteriorReturnContainerFp.lean`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FpDowngradeContext {
+    /// Source lines where a transfer/escape/store site emitted `UnknownAlias`
+    /// (C-01). Never populated by plain release sites (`escape: false`).
+    pub transfer_unknown_alias_lines: BTreeSet<usize>,
+    /// Source lines of reached `LegacyInstruction::Unknown` statements refused
+    /// as `indirect memory access is outside the resource projection` (C-05).
+    pub indirect_access_lines: BTreeSet<usize>,
+    /// Exit lines `return s;` returning an unresolved non-scalar local pointer
+    /// `s` (not `NULL_RETURN_PLACE`) after an unmodeled indirect memory access
+    /// poisoned `s`, mapped to the poisoning indirect-access line(s) (C-11).
+    pub interior_return_poison_lines: BTreeMap<usize, BTreeSet<usize>>,
+}
+
+/// Pure predicate matching `QCore.InteriorReturnContainerFp.shouldDowngradeReleaseAfterEscape`:
+/// a `ReleaseAfterEscape` at `release_line > 0` is downgraded from `Unsafe`
+/// to `Unknown` iff the function carries an `UnknownAlias` diagnostic leaf AND
+/// a transfer/escape/store site emitted `UnknownAlias` on some earlier line
+/// `0 < transfer_line < release_line`.
+#[must_use]
+pub fn release_after_escape_downgrade_reason(
+    release_line: usize,
+    transfer_unknown_alias_lines: &BTreeSet<usize>,
+    has_unknown_alias_leaf: bool,
+) -> Option<(CustodyFpMechanism, Option<usize>)> {
+    if release_line == 0 || !has_unknown_alias_leaf {
+        return None;
+    }
+    let prior_transfer_line = transfer_unknown_alias_lines
+        .iter()
+        .copied()
+        .rfind(|&tline| tline > 0 && tline < release_line)?;
+    Some((
+        CustodyFpMechanism::UnknownAliasAtTransfer,
+        Some(prior_transfer_line),
+    ))
+}
+
+/// Pure predicate matching `QCore.InteriorReturnContainerFp.shouldDowngradeContainerEscapeLeak`:
+/// a `Leak` at `leak_line > 0` for `acquisition_line > 0` is downgraded from
+/// `Unsafe` to `Unknown` iff:
+/// - the function carries an `Unsupported` diagnostic leaf, AND
+/// - the same `acquisition_line` already had a sibling exit downgraded by
+///   `UnknownAliasAtRelease`, AND
+/// - a reached unmodeled indirect memory access occurred strictly between
+///   `acquisition_line` and `leak_line`.
+#[must_use]
+pub fn container_escape_leak_downgrade_reason(
+    leak_line: usize,
+    acquisition_line: usize,
+    downgraded_release_alias_acquisitions: &BTreeSet<usize>,
+    indirect_access_lines: &BTreeSet<usize>,
+    has_unsupported_leaf: bool,
+) -> Option<(CustodyFpMechanism, Option<usize>)> {
+    if leak_line == 0
+        || acquisition_line == 0
+        || !has_unsupported_leaf
+        || !downgraded_release_alias_acquisitions.contains(&acquisition_line)
+    {
+        return None;
+    }
+    let indirect_line = indirect_access_lines
+        .iter()
+        .copied()
+        .rfind(|&uline| uline > acquisition_line && uline < leak_line)?;
+    Some((
+        CustodyFpMechanism::UnmodeledContainerEscape,
+        Some(indirect_line),
+    ))
+}
+
+/// Pure predicate matching `QCore.InteriorReturnContainerFp.shouldDowngradeInteriorReturnLeak`:
+/// a `Leak` at `leak_line > 0` for `acquisition_line > 0` is downgraded from
+/// `Unsafe` to `Unknown` iff:
+/// - the function carries an `Unsupported` diagnostic leaf, AND
+/// - `leak_line` is a `return s;` exit returning an unresolved non-scalar local
+///   pointer `s` whose definition was poisoned by a reached unmodeled indirect
+///   memory access strictly between `acquisition_line` and `leak_line`.
+#[must_use]
+pub fn interior_pointer_return_downgrade_reason(
+    leak_line: usize,
+    acquisition_line: usize,
+    interior_return_poison_lines: &BTreeMap<usize, BTreeSet<usize>>,
+    has_unsupported_leaf: bool,
+) -> Option<(CustodyFpMechanism, Option<usize>)> {
+    if leak_line == 0 || acquisition_line == 0 || !has_unsupported_leaf {
+        return None;
+    }
+    let poison_lines = interior_return_poison_lines.get(&leak_line)?;
+    let prior_poison_line = poison_lines
+        .iter()
+        .copied()
+        .rfind(|&pline| pline > acquisition_line && pline < leak_line)?;
+    Some((
+        CustodyFpMechanism::InteriorPointerReturn,
+        Some(prior_poison_line),
+    ))
+}
+
+/// Downgrade unvalidated `Leak`, `DoubleRelease`, `UseAfterRelease`, and
+/// `ReleaseAfterEscape` diagnostics in `diagnostics` from `Unsafe` to
+/// `Unknown` (`Unsupported`), preserving every `UnknownAlias` and
+/// `Unsupported` leaf and never promoting any row to `Safe` or `Pending`.
 pub fn downgrade_unvalidated_unsafe(
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
     zero_line: ZeroLine,
     release_unknown_alias_lines: &BTreeSet<usize>,
+) -> FpDowngradeReport {
+    downgrade_unvalidated_unsafe_with_context(
+        diagnostics,
+        zero_line,
+        release_unknown_alias_lines,
+        &FpDowngradeContext::default(),
+    )
+}
+
+/// Downgrade unvalidated `Leak` and `ReleaseAfterEscape` diagnostics in
+/// `diagnostics` from `Unsafe` to `Unknown` (`Unsupported`), preserving every
+/// `UnknownAlias` and `Unsupported` leaf and never promoting any row to `Safe`
+/// or `Pending`.
+pub fn downgrade_unvalidated_unsafe_with_context(
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+    zero_line: ZeroLine,
+    release_unknown_alias_lines: &BTreeSet<usize>,
+    context: &FpDowngradeContext,
 ) -> FpDowngradeReport {
     let has_unknown_alias_leaf = diagnostics
         .iter()
@@ -265,24 +399,43 @@ pub fn downgrade_unvalidated_unsafe(
             _ => None,
         })
         .collect();
+    let has_unsupported_leaf = diagnostics
+        .iter()
+        .any(|d| matches!(d.kind, LegacyDiagnosticKind::Unsupported { .. }));
 
     let mut to_remove = Vec::new();
     let mut to_insert = Vec::new();
     let mut downgraded = Vec::new();
+    let mut downgraded_release_alias_acquisitions = BTreeSet::new();
 
+    // Pass 1: baseline Leak downgrades (`UnmappedExitLine`, `UnknownAliasAtRelease`),
+    // plus C-01 (`UnknownAliasAtTransfer` on `ReleaseAfterEscape`) and C-11
+    // (`InteriorPointerReturn` on `Leak`).
     for diag in diagnostics.iter() {
         match diag.kind {
             LegacyDiagnosticKind::Leak { acquisition_line } => {
-                let Some((mechanism, release_alias_line)) = leak_downgrade_reason(
+                let reason = leak_downgrade_reason(
                     diag.line,
                     acquisition_line,
                     zero_line,
                     release_unknown_alias_lines,
                     has_unknown_alias_leaf,
-                ) else {
+                )
+                .or_else(|| {
+                    interior_pointer_return_downgrade_reason(
+                        diag.line,
+                        acquisition_line,
+                        &context.interior_return_poison_lines,
+                        has_unsupported_leaf,
+                    )
+                });
+                let Some((mechanism, evidence_line)) = reason else {
                     continue;
                 };
-                let description = match (mechanism, release_alias_line) {
+                if mechanism == CustodyFpMechanism::UnknownAliasAtRelease && acquisition_line > 0 {
+                    downgraded_release_alias_acquisitions.insert(acquisition_line);
+                }
+                let description = match (mechanism, evidence_line) {
                     (CustodyFpMechanism::UnmappedExitLine, _) => format!(
                         "fp-downgrade({}): leak candidate (acquired line {}) has no mapped source exit line (line 0)",
                         mechanism.code(),
@@ -293,6 +446,12 @@ pub fn downgrade_unvalidated_unsafe(
                         mechanism.code(),
                         acquisition_line,
                         rline,
+                    ),
+                    (CustodyFpMechanism::InteriorPointerReturn, Some(pline)) => format!(
+                        "fp-downgrade({}): leak candidate (acquired line {}) returns local pointer poisoned by indirect memory access at line {}",
+                        mechanism.code(),
+                        acquisition_line,
+                        pline,
                     ),
                     (other, _) => format!(
                         "fp-downgrade({}): leak candidate (acquired line {}) is unvalidated",
@@ -311,7 +470,7 @@ pub fn downgrade_unvalidated_unsafe(
                     line: diag.line,
                     acquisition_line,
                     mechanism,
-                    release_alias_line,
+                    release_alias_line: evidence_line,
                 });
             }
             LegacyDiagnosticKind::DoubleRelease { acquisition_line }
@@ -353,7 +512,93 @@ pub fn downgrade_unvalidated_unsafe(
                     release_alias_line: store_line,
                 });
             }
+            LegacyDiagnosticKind::ReleaseAfterEscape { acquisition_line } => {
+                let Some((mechanism, transfer_line)) = release_after_escape_downgrade_reason(
+                    diag.line,
+                    &context.transfer_unknown_alias_lines,
+                    has_unknown_alias_leaf,
+                ) else {
+                    continue;
+                };
+                let description = match transfer_line {
+                    Some(tline) => format!(
+                        "fp-downgrade({}): release-after-escape candidate (acquired line {}) follows unresolved alias at transfer site line {}",
+                        mechanism.code(),
+                        acquisition_line,
+                        tline,
+                    ),
+                    None => format!(
+                        "fp-downgrade({}): release-after-escape candidate (acquired line {}) is unvalidated",
+                        mechanism.code(),
+                        acquisition_line,
+                    ),
+                };
+                to_remove.push(diag.clone());
+                to_insert.push(LegacyDiagnostic {
+                    function: diag.function.clone(),
+                    line: diag.line,
+                    kind: LegacyDiagnosticKind::Unsupported { description },
+                });
+                downgraded.push(DowngradedDiagnostic {
+                    function: diag.function.clone(),
+                    line: diag.line,
+                    acquisition_line,
+                    mechanism,
+                    release_alias_line: transfer_line,
+                });
+            }
             _ => {}
+        }
+    }
+
+    // Pass 2: C-05 (`UnmodeledContainerEscape`) — remaining `Leak`s whose
+    // `acquisition_line` already carries an `UnknownAliasAtRelease` downgrade
+    // on a sibling exit AND passed through a reached unmodeled indirect memory
+    // access strictly between `acquisition_line` and `diag.line`.
+    if !downgraded_release_alias_acquisitions.is_empty() && !context.indirect_access_lines.is_empty()
+    {
+        for diag in diagnostics.iter() {
+            if to_remove.contains(diag) {
+                continue;
+            }
+            let LegacyDiagnosticKind::Leak { acquisition_line } = diag.kind else {
+                continue;
+            };
+            let Some((mechanism, indirect_line)) = container_escape_leak_downgrade_reason(
+                diag.line,
+                acquisition_line,
+                &downgraded_release_alias_acquisitions,
+                &context.indirect_access_lines,
+                has_unsupported_leaf,
+            ) else {
+                continue;
+            };
+            let description = match indirect_line {
+                Some(uline) => format!(
+                    "fp-downgrade({}): leak candidate (acquired line {}) follows unmodeled indirect memory access at line {} and shares acquisition with unresolved-alias release",
+                    mechanism.code(),
+                    acquisition_line,
+                    uline,
+                ),
+                None => format!(
+                    "fp-downgrade({}): leak candidate (acquired line {}) is unvalidated",
+                    mechanism.code(),
+                    acquisition_line,
+                ),
+            };
+            to_remove.push(diag.clone());
+            to_insert.push(LegacyDiagnostic {
+                function: diag.function.clone(),
+                line: diag.line,
+                kind: LegacyDiagnosticKind::Unsupported { description },
+            });
+            downgraded.push(DowngradedDiagnostic {
+                function: diag.function.clone(),
+                line: diag.line,
+                acquisition_line,
+                mechanism,
+                release_alias_line: indirect_line,
+            });
         }
     }
 
@@ -667,6 +912,7 @@ mod tests {
         );
     }
 
+<<<<<<< ours
     fn make_unestablished_noreturn(function: &str, line: usize, callee: &str) -> LegacyDiagnostic {
         LegacyDiagnostic {
             function: function.to_owned(),
@@ -932,6 +1178,176 @@ mod tests {
         assert_eq!(
             verdict::classify(&no_release.iter().cloned().collect::<Vec<_>>()),
             AnalysisStatus::Unsafe
+        );
+    }
+
+    #[test]
+    fn c01_downgrades_release_after_escape_when_transfer_emitted_unknown_alias_and_preserves_d7() {
+        // C-01: transfer at 2133 emitted UnknownAlias; destroy at 2141 emitted ReleaseAfterEscape.
+        let mut c01 = BTreeSet::from([
+            make_unknown_alias("unpack_cprof_resource_profiles_entry", 2133, "profiles"),
+            LegacyDiagnostic {
+                function: "unpack_cprof_resource_profiles_entry".to_owned(),
+                line: 2141,
+                kind: LegacyDiagnosticKind::ReleaseAfterEscape {
+                    acquisition_line: 2122,
+                },
+            },
+        ]);
+        let ctx_c01 = FpDowngradeContext {
+            transfer_unknown_alias_lines: BTreeSet::from([2133]),
+            ..Default::default()
+        };
+        let report = downgrade_unvalidated_unsafe_with_context(
+            &mut c01,
+            ZeroLine::Unmapped,
+            &BTreeSet::new(),
+            &ctx_c01,
+        );
+        assert_eq!(report.downgraded.len(), 1);
+        assert_eq!(
+            report.downgraded[0].mechanism,
+            CustodyFpMechanism::UnknownAliasAtTransfer
+        );
+        assert_eq!(
+            verdict::classify(&c01.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unknown
+        );
+
+        // TP D-7: mk_list_add at 474 emitted NO UnknownAlias; flb_free(task) at 513/529
+        // MUST stay Unsafe (even if an unrelated release emitted UnknownAlias).
+        let mut d7 = BTreeSet::from([
+            make_unknown_alias("flb_sp_task_create", 500, "other"),
+            LegacyDiagnostic {
+                function: "flb_sp_task_create".to_owned(),
+                line: 513,
+                kind: LegacyDiagnosticKind::ReleaseAfterEscape {
+                    acquisition_line: 452,
+                },
+            },
+        ]);
+        let report_d7 = downgrade_unvalidated_unsafe_with_context(
+            &mut d7,
+            ZeroLine::Unmapped,
+            &BTreeSet::from([500]),
+            &FpDowngradeContext::default(),
+        );
+        assert!(report_d7.is_empty());
+        assert_eq!(
+            verdict::classify(&d7.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+    }
+
+    #[test]
+    fn c05_downgrades_container_escape_leak_sharing_unknown_alias_release_and_preserves_plain_leaks()
+    {
+        // C-05: entry acquired at 121, indirect memory access at 206, leak at 209,
+        // UnknownAlias at release 214, sibling leak at 216.
+        let mut c05 = BTreeSet::from([
+            LegacyDiagnostic {
+                function: "translate_default_value".to_owned(),
+                line: 206,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "indirect memory access is outside the resource projection"
+                        .to_owned(),
+                },
+            },
+            make_leak("translate_default_value", 209, 121),
+            make_unknown_alias("translate_default_value", 214, "entry"),
+            make_leak("translate_default_value", 216, 121),
+        ]);
+        let ctx = FpDowngradeContext {
+            indirect_access_lines: BTreeSet::from([206]),
+            ..Default::default()
+        };
+        let report = downgrade_unvalidated_unsafe_with_context(
+            &mut c05,
+            ZeroLine::Unmapped,
+            &BTreeSet::from([214]),
+            &ctx,
+        );
+        assert_eq!(report.downgraded.len(), 2);
+        assert!(
+            report
+                .downgraded
+                .iter()
+                .any(|d| d.mechanism == CustodyFpMechanism::UnknownAliasAtRelease && d.line == 216)
+        );
+        assert!(
+            report
+                .downgraded
+                .iter()
+                .any(|d| d.mechanism == CustodyFpMechanism::UnmodeledContainerEscape
+                    && d.line == 209)
+        );
+        assert_eq!(
+            verdict::classify(&c05.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unknown
+        );
+
+        // Plain TP leak with indirect memory access but NO sibling UnknownAliasAtRelease stays Unsafe.
+        let mut tp = BTreeSet::from([
+            LegacyDiagnostic {
+                function: "tp_leak".to_owned(),
+                line: 20,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "indirect memory access is outside the resource projection"
+                        .to_owned(),
+                },
+            },
+            make_leak("tp_leak", 25, 10),
+        ]);
+        let report_tp = downgrade_unvalidated_unsafe_with_context(
+            &mut tp,
+            ZeroLine::Unmapped,
+            &BTreeSet::new(),
+            &FpDowngradeContext {
+                indirect_access_lines: BTreeSet::from([20]),
+                ..Default::default()
+            },
+        );
+        assert!(report_tp.is_empty());
+        assert_eq!(
+            verdict::classify(&tp.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unsafe
+        );
+    }
+
+    #[test]
+    fn c11_downgrades_interior_pointer_return_leak_to_unknown() {
+        // C-11: buf acquired at 42, s = head->buf at 52 (indirect memory access),
+        // return s at 55 (Leak of 42).
+        let mut c11 = BTreeSet::from([
+            LegacyDiagnostic {
+                function: "sds_alloc".to_owned(),
+                line: 52,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: "indirect memory access is outside the resource projection"
+                        .to_owned(),
+                },
+            },
+            make_leak("sds_alloc", 55, 42),
+        ]);
+        let ctx = FpDowngradeContext {
+            indirect_access_lines: BTreeSet::from([52]),
+            interior_return_poison_lines: BTreeMap::from([(55, BTreeSet::from([52]))]),
+            ..Default::default()
+        };
+        let report = downgrade_unvalidated_unsafe_with_context(
+            &mut c11,
+            ZeroLine::Unmapped,
+            &BTreeSet::new(),
+            &ctx,
+        );
+        assert_eq!(report.downgraded.len(), 1);
+        assert_eq!(
+            report.downgraded[0].mechanism,
+            CustodyFpMechanism::InteriorPointerReturn
+        );
+        assert_eq!(
+            verdict::classify(&c11.iter().cloned().collect::<Vec<_>>()),
+            AnalysisStatus::Unknown
         );
     }
 }
