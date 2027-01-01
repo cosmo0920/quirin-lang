@@ -324,6 +324,44 @@ impl LinkPlan {
         // order, so `BTreeSet` iteration yields valid topological relink order.
         visited.into_iter().collect()
     }
+
+    /// Partition a sorted slice of component indices (in callee-before-caller
+    /// topological order) into independent topological levels so every SCC in
+    /// the same level can be audited/relinked in parallel without data races.
+    pub fn topological_levels(&self, components: &[usize]) -> Vec<Vec<usize>> {
+        if components.is_empty() {
+            return Vec::new();
+        }
+        let mut level_of: BTreeMap<usize, usize> = BTreeMap::new();
+        let mut max_level = 0usize;
+        for &comp_idx in components {
+            let mut my_level = 0usize;
+            if let Some(component) = self.plan.components().get(comp_idx) {
+                for &member in component.members() {
+                    if let Some(callees) = self.plan.callees(member) {
+                        for &callee in callees {
+                            if let Some(callee_idx) = function_id_index(&self.plan, callee) {
+                                let callee_comp = self.component_of[callee_idx];
+                                if callee_comp != comp_idx
+                                    && let Some(&dep_level) = level_of.get(&callee_comp)
+                                {
+                                    my_level = my_level.max(dep_level + 1);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            level_of.insert(comp_idx, my_level);
+            max_level = max_level.max(my_level);
+        }
+        let mut levels = vec![Vec::new(); max_level + 1];
+        for &comp_idx in components {
+            let lvl = level_of[&comp_idx];
+            levels[lvl].push(comp_idx);
+        }
+        levels
+    }
 }
 
 /// The units that define each symbol with external linkage, by symbol.
@@ -539,6 +577,21 @@ pub struct LinkContext {
     /// installing `sync_facts` on any slow path. Default `false` forces Stage 3
     /// re-analysis whenever `sync_facts` is present.
     pub stage1_has_sync_facts: bool,
+    /// Precomputed SHA-256 digest of [`Self::member_facts`] (computed once by
+    /// the coordinator) so Stage 2 component caching can key on it in O(1)
+    /// without re-serializing `RunMemberFacts` per SCC.
+    pub member_facts_digest: Option<String>,
+    /// Precomputed SHA-256 digest of [`Self::sync_facts`] (computed once by
+    /// the coordinator) so Stage 2 component caching can key on it in O(1).
+    pub sync_facts_digest: Option<String>,
+    /// Maximum number of worker threads used for level-parallel
+    /// SCC linking and surgical relinking (`0` or `1` runs sequentially).
+    pub jobs: usize,
+    /// When `true` and Pass 1 discovers refuted declarations, skip Pass 2
+    /// surgical relinking (used by Phase 1 of `current_route`, which
+    /// immediately discards the Phase 1 report and runs Phase 2 under the
+    /// refutation table).
+    pub skip_surgical_relink_on_refutation: bool,
 }
 
 impl LinkContext {
@@ -644,6 +697,10 @@ pub fn link_context_from_manifests(
         derived_standing: None,
         stage1_has_member_facts: false,
         stage1_has_sync_facts: false,
+        member_facts_digest: None,
+        sync_facts_digest: None,
+        jobs: 1,
+        skip_surgical_relink_on_refutation: false,
     }
 }
 
@@ -755,62 +812,77 @@ pub fn link_audit_with_context(
     let mut refutation_table = RefutationTable::new();
     let mut newly_refuted_symbols: Vec<String> = Vec::new();
     let cross_unit_link_refusals = reported_refusals(&link_plan, &contracts);
+    let cache_ctx = ComponentCacheContext::from_link_context(ctx)?;
+    let worker_jobs = ctx.jobs.max(1);
 
-    // Pass 1: Callee-before-caller SCC order, loading ONLY one SCC's `.qc`
-    // fragments at a time and dropping them immediately after auditing.
-    for comp_idx in 0..total_components {
-        let scc_started = std::time::Instant::now();
-        let cached_before = stats.cached_components;
-        let outcome = audit_single_component(
-            store,
-            &link_plan,
-            comp_idx,
-            &contracts,
-            ctx,
-            &refutation_table,
-            &inferred_summaries,
-            &mut results,
-            &mut stats,
-        )?;
-        if verbose {
-            let names = component_member_names(&link_plan, comp_idx);
-            let mode = if stats.cached_components > cached_before {
-                "cached"
+    // Pass 1: Level-parallel callee-before-caller SCC order,
+    // loading at most `worker_jobs` SCCs concurrently and folding results
+    // strictly in deterministic SCC order after each level.
+    let all_components: Vec<usize> = (0..total_components).collect();
+    let pass1_levels = link_plan.topological_levels(&all_components);
+    let mut completed_sccs = 0usize;
+    for level in pass1_levels {
+        let level_outcomes = run_level_parallel(&level, worker_jobs, |comp_idx| {
+            audit_single_component(
+                store,
+                &link_plan,
+                comp_idx,
+                &contracts,
+                ctx,
+                &cache_ctx,
+                &refutation_table,
+                &inferred_summaries,
+            )
+        })?;
+        for (comp_idx, outcome) in level_outcomes {
+            completed_sccs += 1;
+            if outcome.cached {
+                stats.cached_components += 1;
+                stats.cached_functions += outcome.cached_functions;
             } else {
-                "audited"
-            };
-            let scc_verdict = component_verdict(&link_plan, comp_idx, &results);
-            eprintln!(
-                "[link-audit] scc [{}/{total_components}] {names}: {mode} verdict={scc_verdict:?} ({} ms)",
-                comp_idx + 1,
-                scc_started.elapsed().as_millis(),
-            );
-        }
-        // Apply any validated summaries produced by this SCC to the compact
-        // summary table for downstream callers.
-        for (qname, summary) in outcome.validated_summaries {
-            inferred_summaries.insert(qname, summary);
-        }
-        for (symbol, entries) in outcome.refutations {
-            let was_present = refutation_table.contains_key(&symbol);
-            for entry in entries {
-                insert_refutation(&mut refutation_table, &symbol, entry);
+                stats.peak_loaded_fragments =
+                    stats.peak_loaded_fragments.max(outcome.loaded_fragments);
+                stats.total_fragment_loads += outcome.loaded_fragments;
             }
-            if !was_present {
-                if verbose {
-                    eprintln!(
-                        "[link-audit] refuted declared contract `{symbol}`; queuing transitive callers for surgical relink"
-                    );
+            for (qname, verdict_record) in outcome.verdicts {
+                results.insert(qname, verdict_record);
+            }
+            if verbose {
+                let names = component_member_names(&link_plan, comp_idx);
+                let mode = if outcome.cached { "cached" } else { "audited" };
+                let scc_verdict = component_verdict(&link_plan, comp_idx, &results);
+                eprintln!(
+                    "[link-audit] scc [{completed_sccs}/{total_components}] {names}: {mode} verdict={scc_verdict:?} ({} ms)",
+                    outcome.elapsed_ms,
+                );
+            }
+            // Apply any validated summaries produced by this SCC to the compact
+            // summary table for downstream callers.
+            for (qname, summary) in outcome.validated_summaries {
+                inferred_summaries.insert(qname, summary);
+            }
+            for (symbol, entries) in outcome.refutations {
+                let was_present = refutation_table.contains_key(&symbol);
+                for entry in entries {
+                    insert_refutation(&mut refutation_table, &symbol, entry);
                 }
-                newly_refuted_symbols.push(symbol);
+                if !was_present {
+                    if verbose {
+                        eprintln!(
+                            "[link-audit] refuted declared contract `{symbol}`; queuing transitive callers for surgical relink"
+                        );
+                    }
+                    newly_refuted_symbols.push(symbol);
+                }
             }
         }
     }
 
     // Pass 2 (Surgical Caller-Only Relinking): If any function refuted its own
     // declared contract, re-audit ONLY the transitive caller SCCs of the
-    // refuted symbols (never the entire corpus!).
-    while !newly_refuted_symbols.is_empty() {
+    // refuted symbols in level-parallel topological order (skipped when the
+    // caller will immediately discard this phase and run Phase 2).
+    while !newly_refuted_symbols.is_empty() && !ctx.skip_surgical_relink_on_refutation {
         let refuted_batch_len = newly_refuted_symbols.len();
         let mut seed_components = Vec::new();
         for symbol in newly_refuted_symbols.drain(..) {
@@ -830,43 +902,58 @@ pub fn link_audit_with_context(
                 "[link-audit] surgical relink: re-auditing {affected_len} caller SCC(s) for {refuted_batch_len} refuted contract(s)"
             );
         }
-        for (relink_pos, comp_idx) in affected_components.into_iter().enumerate() {
-            let relink_started = std::time::Instant::now();
-            let member_count = link_plan.audit_plan().components()[comp_idx]
-                .members()
-                .len();
-            stats.relinked_components += 1;
-            stats.relinked_functions += member_count;
-            let outcome = audit_single_component(
-                store,
-                &link_plan,
-                comp_idx,
-                &contracts,
-                ctx,
-                &refutation_table,
-                &inferred_summaries,
-                &mut results,
-                &mut stats,
-            )?;
-            if verbose {
-                let names = component_member_names(&link_plan, comp_idx);
-                let scc_verdict = component_verdict(&link_plan, comp_idx, &results);
-                eprintln!(
-                    "[link-audit] relink [{}/{affected_len}] {names}: verdict={scc_verdict:?} ({} ms)",
-                    relink_pos + 1,
-                    relink_started.elapsed().as_millis(),
-                );
-            }
-            for (qname, summary) in outcome.validated_summaries {
-                inferred_summaries.insert(qname, summary);
-            }
-            for (symbol, entries) in outcome.refutations {
-                let was_present = refutation_table.contains_key(&symbol);
-                for entry in entries {
-                    insert_refutation(&mut refutation_table, &symbol, entry);
+        let relink_levels = link_plan.topological_levels(&affected_components);
+        let mut relink_done = 0usize;
+        for level in relink_levels {
+            let level_outcomes = run_level_parallel(&level, worker_jobs, |comp_idx| {
+                audit_single_component(
+                    store,
+                    &link_plan,
+                    comp_idx,
+                    &contracts,
+                    ctx,
+                    &cache_ctx,
+                    &refutation_table,
+                    &inferred_summaries,
+                )
+            })?;
+            for (comp_idx, outcome) in level_outcomes {
+                relink_done += 1;
+                let member_count = link_plan.audit_plan().components()[comp_idx]
+                    .members()
+                    .len();
+                stats.relinked_components += 1;
+                stats.relinked_functions += member_count;
+                if outcome.cached {
+                    stats.cached_components += 1;
+                    stats.cached_functions += outcome.cached_functions;
+                } else {
+                    stats.peak_loaded_fragments =
+                        stats.peak_loaded_fragments.max(outcome.loaded_fragments);
+                    stats.total_fragment_loads += outcome.loaded_fragments;
                 }
-                if !was_present {
-                    newly_refuted_symbols.push(symbol);
+                for (qname, verdict_record) in outcome.verdicts {
+                    results.insert(qname, verdict_record);
+                }
+                if verbose {
+                    let names = component_member_names(&link_plan, comp_idx);
+                    let scc_verdict = component_verdict(&link_plan, comp_idx, &results);
+                    eprintln!(
+                        "[link-audit] relink [{relink_done}/{affected_len}] {names}: verdict={scc_verdict:?} ({} ms)",
+                        outcome.elapsed_ms,
+                    );
+                }
+                for (qname, summary) in outcome.validated_summaries {
+                    inferred_summaries.insert(qname, summary);
+                }
+                for (symbol, entries) in outcome.refutations {
+                    let was_present = refutation_table.contains_key(&symbol);
+                    for entry in entries {
+                        insert_refutation(&mut refutation_table, &symbol, entry);
+                    }
+                    if !was_present {
+                        newly_refuted_symbols.push(symbol);
+                    }
                 }
             }
         }
@@ -992,8 +1079,111 @@ struct CachedComponentVerdict {
 }
 
 struct ComponentAuditOutcome {
+    verdicts: Vec<(String, LinkedFunctionVerdict)>,
     validated_summaries: Vec<(String, ResourceFunctionContract)>,
     refutations: Vec<(String, Vec<ContractRefutation>)>,
+    cached: bool,
+    cached_functions: usize,
+    loaded_fragments: usize,
+    elapsed_ms: u128,
+}
+
+/// Precomputed run-level digests for O(1) component cache keying across all
+/// SCCs (avoids re-serializing `RunMemberFacts` / `RunSyncFacts` /
+/// `DerivedLinkStanding` per component).
+struct ComponentCacheContext {
+    enabled: bool,
+    member_facts_digest: Option<String>,
+    sync_facts_digest: Option<String>,
+    derived_standing_digest: Option<String>,
+    enforce_link_standing: bool,
+    enable_partial_link_discharge: bool,
+}
+
+impl ComponentCacheContext {
+    fn from_link_context(ctx: &LinkContext) -> Result<Self, String> {
+        let member_facts_digest = match (&ctx.member_facts, &ctx.member_facts_digest) {
+            (Some(_), Some(digest)) => Some(digest.clone()),
+            _ => None,
+        };
+        let sync_facts_digest = match (&ctx.sync_facts, &ctx.sync_facts_digest) {
+            (Some(_), Some(digest)) => Some(digest.clone()),
+            (Some(facts), None) => Some(
+                facts
+                    .digest()
+                    .map_err(|e| format!("component cache key {e}"))?,
+            ),
+            (None, _) => None,
+        };
+        let derived_standing_digest = ctx
+            .derived_standing
+            .as_deref()
+            .map(DerivedLinkStanding::digest)
+            .transpose()?;
+        // Enable component caching whenever every active run-wide input has a
+        // precomputed digest bound into the cache key (never poison unscoped
+        // caches and never serialize full `RunMemberFacts` per SCC).
+        let enabled = ctx.member_facts.is_none() || member_facts_digest.is_some();
+        Ok(Self {
+            enabled,
+            member_facts_digest,
+            sync_facts_digest,
+            derived_standing_digest,
+            enforce_link_standing: ctx.enforce_link_standing,
+            enable_partial_link_discharge: ctx.enable_partial_link_discharge,
+        })
+    }
+}
+
+/// Execute `work` across every `comp_idx` in `level` using up to `jobs`
+/// threads and return results strictly in `level` order.
+fn run_level_parallel<F>(
+    level: &[usize],
+    jobs: usize,
+    work: F,
+) -> Result<Vec<(usize, ComponentAuditOutcome)>, String>
+where
+    F: Fn(usize) -> Result<ComponentAuditOutcome, String> + Sync,
+{
+    if jobs <= 1 || level.len() <= 1 {
+        let mut out = Vec::with_capacity(level.len());
+        for &comp_idx in level {
+            out.push((comp_idx, work(comp_idx)?));
+        }
+        return Ok(out);
+    }
+    let worker_count = jobs.min(level.len());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results: Vec<std::sync::Mutex<Option<Result<ComponentAuditOutcome, String>>>> = (0..level
+        .len())
+        .map(|_| std::sync::Mutex::new(None))
+        .collect();
+    std::thread::scope(|scope| {
+        for _ in 0..worker_count {
+            scope.spawn(|| {
+                loop {
+                    let slot = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if slot >= level.len() {
+                        break;
+                    }
+                    let comp_idx = level[slot];
+                    let res = crate::with_audit_unit_lifetimes(|| work(comp_idx));
+                    *results[slot]
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(res);
+                }
+            });
+        }
+    });
+    let mut out = Vec::with_capacity(level.len());
+    for (slot, slot_mutex) in results.into_iter().enumerate() {
+        let res = slot_mutex
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .ok_or_else(|| "parallel SCC worker produced no outcome".to_owned())?;
+        out.push((level[slot], res?));
+    }
+    Ok(out)
 }
 
 /// The plan's refused calls without those to a function the caller has a
@@ -1029,11 +1219,11 @@ fn audit_single_component(
     comp_idx: usize,
     contracts: &TargetContracts<'_>,
     ctx: &LinkContext,
+    cache_ctx: &ComponentCacheContext,
     refutation_table: &RefutationTable,
     inferred_summaries: &BTreeMap<String, ResourceFunctionContract>,
-    results: &mut BTreeMap<String, LinkedFunctionVerdict>,
-    stats: &mut LinkAuditStats,
 ) -> Result<ComponentAuditOutcome, String> {
+    let scc_started = std::time::Instant::now();
     let component = &link_plan.audit_plan().components()[comp_idx];
     let members = component.members();
 
@@ -1102,17 +1292,9 @@ fn audit_single_component(
     }
 
     // Compute symbol-level restricted cache key over ONLY the symbols this SCC
-    // defines or directly calls when the component cache is enabled: an
-    // unrelated contract edit leaves this key unchanged and reuses the binary
-    // `.qc` component verdict without loading function bodies. When caching is
-    // disabled (e.g. run-wide `member_facts` or `sync_facts` are active), skip
-    // serializing/hashing `RunMemberFacts` on every SCC.
-    let has_run_facts = ctx.member_facts.is_some() || ctx.sync_facts.is_some();
-    let component_cache_enabled = !has_run_facts
-        && !ctx.enforce_link_standing
-        && !ctx.enable_partial_link_discharge
-        && ctx.derived_standing.is_none();
-    let cache_key = if component_cache_enabled {
+    // defines or directly calls when component caching is enabled, binding any
+    // precomputed run-wide digests in O(1).
+    let cache_key = if cache_ctx.enabled {
         let key = component_cache_key(
             target,
             dialect.as_ref().ok().map(|d| d.std_name()),
@@ -1121,20 +1303,21 @@ fn audit_single_component(
             base_contracts,
             refutation_table,
             &callee_imports,
-            ctx.enforce_link_standing,
-            None,
-            None,
-            None,
+            cache_ctx.enforce_link_standing,
+            cache_ctx.enable_partial_link_discharge,
+            cache_ctx.member_facts_digest.as_deref(),
+            cache_ctx.sync_facts_digest.as_deref(),
+            cache_ctx.derived_standing_digest.as_deref(),
         )?;
         if let Some(cached) = store.read_component_cache::<CachedComponentVerdict>(&key) {
-            for (qname, verdict) in cached.verdicts {
-                results.insert(qname, verdict);
-            }
-            stats.cached_components += 1;
-            stats.cached_functions += planned_members.len();
             return Ok(ComponentAuditOutcome {
+                verdicts: cached.verdicts,
                 validated_summaries: cached.validated_summaries,
                 refutations: cached.refutations,
+                cached: true,
+                cached_functions: planned_members.len(),
+                loaded_fragments: 0,
+                elapsed_ms: scc_started.elapsed().as_millis(),
             });
         }
         Some(key)
@@ -1158,8 +1341,7 @@ fn audit_single_component(
         loaded.push((planned, fragment));
     }
 
-    stats.peak_loaded_fragments = stats.peak_loaded_fragments.max(loaded.len());
-    stats.total_fragment_loads += loaded.len();
+    let loaded_fragments = loaded.len();
 
     // Card FRAGMENT-RELINK-DIALECT: fail closed to Unknown (joined with any
     // Stage 1 typed floor so Unsafe is never hidden) when the component's
@@ -1192,14 +1374,13 @@ fn audit_single_component(
                     inferred_summary: None,
                     refutations: Vec::new(),
                 };
-                component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
-                results.insert(planned.qualified_name.clone(), verdict_record);
+                component_verdicts.push((planned.qualified_name.clone(), verdict_record));
             }
             if let Some(cache_key) = &cache_key {
                 let _ = store.write_component_cache(
                     cache_key,
                     &CachedComponentVerdict {
-                        verdicts: component_verdicts,
+                        verdicts: component_verdicts.clone(),
                         validated_summaries: Vec::new(),
                         refutations: Vec::new(),
                     },
@@ -1207,8 +1388,13 @@ fn audit_single_component(
             }
             drop(loaded);
             return Ok(ComponentAuditOutcome {
+                verdicts: component_verdicts,
                 validated_summaries: Vec::new(),
                 refutations: Vec::new(),
+                cached: false,
+                cached_functions: 0,
+                loaded_fragments,
+                elapsed_ms: scc_started.elapsed().as_millis(),
             });
         }
     };
@@ -1270,14 +1456,13 @@ fn audit_single_component(
                 inferred_summary: typed.inferred_summary.clone(),
                 refutations: fn_refutations,
             };
-            component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
-            results.insert(planned.qualified_name.clone(), verdict_record);
+            component_verdicts.push((planned.qualified_name.clone(), verdict_record));
         }
         if let Some(cache_key) = &cache_key {
             let _ = store.write_component_cache(
                 cache_key,
                 &CachedComponentVerdict {
-                    verdicts: component_verdicts,
+                    verdicts: component_verdicts.clone(),
                     validated_summaries: validated_summaries.clone(),
                     refutations: refutations.clone(),
                 },
@@ -1285,19 +1470,32 @@ fn audit_single_component(
         }
         drop(loaded);
         return Ok(ComponentAuditOutcome {
+            verdicts: component_verdicts,
             validated_summaries,
             refutations,
+            cached: false,
+            cached_functions: 0,
+            loaded_fragments,
+            elapsed_ms: scc_started.elapsed().as_millis(),
         });
     }
 
-    // Build a minimal local contract environment for this SCC: declared
-    // contracts + active refutation table + already-validated summaries of
-    // direct callees only.
-    let mut local_contracts = base_contracts.clone();
-    local_contracts.set_refuted_by_body(refutation_table);
-    if !callee_imports.is_empty() {
-        local_contracts.set_inferred_imports(callee_imports);
-    }
+    // Build a minimal local contract environment for this SCC: avoid cloning
+    // `base_contracts` altogether when neither refutations nor callee imports
+    // apply.
+    let local_contracts: std::borrow::Cow<'_, ResourceContracts> =
+        if refutation_table.is_empty() && callee_imports.is_empty() {
+            std::borrow::Cow::Borrowed(base_contracts)
+        } else {
+            let mut owned = base_contracts.clone();
+            if !refutation_table.is_empty() {
+                owned.set_refuted_by_body(refutation_table);
+            }
+            if !callee_imports.is_empty() {
+                owned.set_inferred_imports(callee_imports);
+            }
+            std::borrow::Cow::Owned(owned)
+        };
 
     // Reconstruct minimal C source containing ONLY this SCC's function tokens
     // (preserving original line numbers), then run the existing gateway
@@ -1314,13 +1512,14 @@ fn audit_single_component(
 
     let mut validated_summaries = Vec::new();
     let mut refutations = Vec::new();
+    let mut component_verdicts = Vec::with_capacity(loaded.len());
 
     let partial_result = crate::member_run_facts::scoped(ctx.member_facts.clone(), || {
         crate::sync_run_facts::scoped(ctx.sync_facts.clone(), || {
             analyze_legacy_c_translation_unit_selected_partial(
                 &scc_source,
                 &entry,
-                &local_contracts,
+                local_contracts.as_ref(),
                 Some(&selected_names),
                 (component_dialect, None),
             )
@@ -1465,7 +1664,7 @@ fn audit_single_component(
                             .collect();
                         refutations.push((planned.function.clone(), records));
                     }
-                    results.insert(
+                    component_verdicts.push((
                         planned.qualified_name.clone(),
                         LinkedFunctionVerdict {
                             unit_label: planned.unit_label.clone(),
@@ -1475,10 +1674,10 @@ fn audit_single_component(
                             inferred_summary: inferred,
                             refutations: fn_refutations,
                         },
-                    );
+                    ));
                 } else {
                     // Fail-closed: any selected function absent from summary is Unknown.
-                    results.insert(
+                    component_verdicts.push((
                         planned.qualified_name.clone(),
                         LinkedFunctionVerdict {
                             unit_label: planned.unit_label.clone(),
@@ -1492,7 +1691,7 @@ fn audit_single_component(
                             inferred_summary: None,
                             refutations: Vec::new(),
                         },
-                    );
+                    ));
                 }
             }
         }
@@ -1501,7 +1700,7 @@ fn audit_single_component(
             // this SCC as Unknown with the exact refusal diagnostic.
             let message = format!("{error:?}");
             for (planned, _fragment) in &loaded {
-                results.insert(
+                component_verdicts.push((
                     planned.qualified_name.clone(),
                     LinkedFunctionVerdict {
                         unit_label: planned.unit_label.clone(),
@@ -1515,25 +1714,17 @@ fn audit_single_component(
                         inferred_summary: None,
                         refutations: Vec::new(),
                     },
-                );
+                ));
             }
         }
     }
 
     // Persist compact binary `.qc` component verdict for symbol-level reuse.
     if let Some(cache_key) = &cache_key {
-        let component_verdicts = loaded
-            .iter()
-            .filter_map(|(planned, _)| {
-                results
-                    .get(&planned.qualified_name)
-                    .map(|v| (planned.qualified_name.clone(), v.clone()))
-            })
-            .collect();
         let _ = store.write_component_cache(
             cache_key,
             &CachedComponentVerdict {
-                verdicts: component_verdicts,
+                verdicts: component_verdicts.clone(),
                 validated_summaries: validated_summaries.clone(),
                 refutations: refutations.clone(),
             },
@@ -1546,8 +1737,13 @@ fn audit_single_component(
     drop(loaded);
 
     Ok(ComponentAuditOutcome {
+        verdicts: component_verdicts,
         validated_summaries,
         refutations,
+        cached: false,
+        cached_functions: 0,
+        loaded_fragments,
+        elapsed_ms: scc_started.elapsed().as_millis(),
     })
 }
 
@@ -1610,6 +1806,7 @@ fn component_cache_key(
     refutation_table: &RefutationTable,
     callee_imports: &BTreeMap<String, ResourceFunctionContract>,
     enforce_link_standing: bool,
+    enable_partial_link_discharge: bool,
     member_facts_digest: Option<&str>,
     sync_facts_digest: Option<&str>,
     derived_standing_digest: Option<&str>,
@@ -1640,6 +1837,7 @@ fn component_cache_key(
         target,
         dialect,
         enforce_link_standing,
+        enable_partial_link_discharge,
         member_facts_digest,
         sync_facts_digest,
         derived_standing_digest,

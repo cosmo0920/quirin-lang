@@ -825,7 +825,7 @@ pub fn run_current_route_with_options(
     if let Some(fragments_dir) = function_linker_dir {
         let linker_failures = run_function_linker_route(
             route,
-            &audit,
+            &mut audit,
             &root,
             &tasks,
             cross_unit_links.as_ref(),
@@ -1568,7 +1568,7 @@ pub(crate) fn retained_refutations<'a>(
 #[allow(clippy::too_many_arguments)]
 fn run_function_linker_route(
     route: &CurrentRoute<'_>,
-    audit: &CurrentAudit,
+    audit: &mut CurrentAudit,
     root: &Path,
     tasks: &[ConfiguredTask<'_>],
     links: Option<&LinkMap>,
@@ -1606,11 +1606,39 @@ fn run_function_linker_route(
         .as_ref()
         .map(|links| links.digest())
         .transpose()?;
-    let run_member_facts = audit.member_prepass().map(|prepass| prepass.facts.clone());
-    let member_facts_sha256 = run_member_facts
-        .as_deref()
-        .map(crate::member_prepass::facts_sha256)
-        .transpose()?;
+    let isolated_exe = std::env::current_exe().ok().filter(|exe| {
+        exe.file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|stem| stem == "quirin-audit")
+    });
+    // Persist the pre-pass member facts + precomputed `RunEvidence` once to a
+    // content-addressed `.qm` binary file on disk and immediately drop the
+    // full `RunMemberFacts` (with per-unit `lifetime_source`, ~95.9% of heap
+    // size) from the coordinator before Stage 1 workers spawn.
+    let (run_member_facts, member_facts_sha256, shared_member_facts_qm) =
+        match audit.take_member_prepass() {
+            Some(prepass) => {
+                let sha = crate::member_prepass::facts_sha256(&prepass.facts)?;
+                let qm = if isolated_exe.is_some() {
+                    Some(crate::linker_parity::write_worker_member_facts_qm(
+                        fragments_dir,
+                        &prepass.facts,
+                        audit.contracts(),
+                    )?)
+                } else {
+                    None
+                };
+                let stripped = if isolated_exe.is_some() {
+                    std::sync::Arc::new(prepass.facts.without_lifetime_source())
+                } else {
+                    prepass.facts.clone()
+                };
+                drop(prepass);
+                crate::parallel::reclaim_allocator_pages();
+                (Some(stripped), Some(sha), qm)
+            }
+            None => (None, None, None),
+        };
     let sync_facts = audit.sync_prepass().map(|prepass| prepass.facts.clone());
     let sync_facts_sha256 = sync_facts
         .as_deref()
@@ -1639,11 +1667,6 @@ fn run_function_linker_route(
     };
     let total_tasks = tasks.len();
     let worker_jobs = safe_isolated_worker_jobs(route.jobs);
-    let isolated_exe = std::env::current_exe().ok().filter(|exe| {
-        exe.file_stem()
-            .and_then(|s| s.to_str())
-            .is_some_and(|stem| stem == "quirin-audit")
-    });
     // Card W45-REFUTED-CONTRACT-WITHDRAWAL, as the standard route runs it
     // (rule 110): phase one under the loaded contracts; when a body refutes
     // its declaration, every unit again under the refutation table, whose
@@ -1662,17 +1685,6 @@ fn run_function_linker_route(
         ),
         String,
     > {
-        // Store compact pre-pass member facts + precomputed `RunEvidence` as a
-        // content-addressed `.qm` binary file on disk so isolated workers never
-        // load raw per-unit `lifetime_source` (>95% of RunMemberFacts size).
-        let shared_member_facts_qm = match (&isolated_exe, &run_member_facts) {
-            (Some(_), Some(facts)) => Some(crate::linker_parity::write_worker_member_facts_qm(
-                fragments_dir,
-                facts,
-                contracts,
-            )?),
-            _ => None,
-        };
         let shared_contracts_file = if isolated_exe.is_some() {
             fs::create_dir_all(fragments_dir)
                 .map_err(|error| format!("{}: {error}", fragments_dir.display()))?;
@@ -2238,13 +2250,20 @@ fn run_function_linker_route(
         if let Some(facts) = &run_member_facts
             && link_ctx.member_facts.is_none()
         {
-            link_ctx.member_facts = Some(std::sync::Arc::new(facts.without_lifetime_source()));
+            link_ctx.member_facts = Some(facts.clone());
             link_ctx.stage1_has_member_facts = true;
+            link_ctx.member_facts_digest = member_facts_sha256.clone();
         }
         if let Some(facts) = &sync_facts {
             link_ctx.sync_facts = Some(facts.clone());
             link_ctx.stage1_has_sync_facts = true;
+            link_ctx.sync_facts_digest = sync_facts_sha256.clone();
         }
+        link_ctx.jobs = worker_jobs;
+        // Phase 1 immediately discards its report and runs Phase 2 whenever
+        // `refutation_table` is non-empty, so skip discarded Pass 2 surgical
+        // relinking during Phase 1.
+        link_ctx.skip_surgical_relink_on_refutation = phase1_reuse.is_none();
         if verbose {
             eprintln!(
                 "[function-linker] planning and auditing SCCs from {} binary manifest(s) (member_facts={} sync_facts={})...",

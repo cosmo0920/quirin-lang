@@ -568,6 +568,13 @@ impl CurrentAudit {
         self.member_prepass.as_ref()
     }
 
+    /// Take the run's member-facts pre-pass so callers that persist compact
+    /// `.qm` files on disk can immediately release per-unit `lifetime_source`
+    /// from coordinator memory.
+    pub fn take_member_prepass(&mut self) -> Option<crate::member_prepass::Prepass> {
+        self.member_prepass.take()
+    }
+
     pub fn revision(&self) -> &str {
         &self.revision
     }
