@@ -36,7 +36,21 @@ see it behind the name. It is now refused. `_Atomic` is treated the same.
 `tests/r12h_plain_name_view_at_actual.rs` gains 16 refused and 10 admitted views; its
 25 older cases keep their verdicts. Two cases join the never-Safe corpus.
 
-## 4. What stays open
+## 4. Measured on Fluent Bit
+
+Revision `1a9b0d532`, 4,967 functions, the same contracts (tree `cef05e1cd`) for both
+binaries, 2027-01-02:
+
+| Binary | Safe | Unknown | Pending | Unsafe |
+| --- | ---: | ---: | ---: | ---: |
+| base `61ad311b6` | 1,237 | 3,653 | 59 | 18 |
+| this card | 1,283 | 3,607 | 59 | 18 |
+
+46 functions move from Unknown to Safe and nothing else moves. 22 more keep their
+verdict with at least one fewer or a different reason; none only gains reasons. The
+logs are private (`private/r12h-audit3`).
+
+## 5. What stays open
 
 - `R12H-ARRAY-NAME-VIEW-AT-ACTUAL` (precision): `(void *)tls_builtin_cert`, an array
   name, is refused since `e60e5d783` because the table does not peel the decay.
