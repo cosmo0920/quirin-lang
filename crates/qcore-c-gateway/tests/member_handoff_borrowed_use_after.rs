@@ -26,6 +26,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::{DECLARATIONS, clang_available};
 use qcore_c_gateway::legacy_c::{
@@ -70,10 +72,14 @@ contract {\n\
     ensures normal resource_return_alias(s, nonnull);\n\
 };\n";
 
-fn contracts_with_mem() -> ResourceContracts {
+fn contract_texts() -> std::collections::BTreeMap<String, String> {
     let mut files = clang_gap::contract_sources();
     files.insert("mem_borrowed.qcore".to_owned(), EXTRA_CONTRACTS.to_owned());
-    load_resource_contract_sources(&files).expect("contracts load")
+    files
+}
+
+fn contracts_with_mem() -> ResourceContracts {
+    load_resource_contract_sources(&contract_texts()).expect("contracts load")
 }
 
 fn analyse(body: &str) -> LegacyFunctionSummary {
@@ -95,10 +101,19 @@ fn analyse(body: &str) -> LegacyFunctionSummary {
         UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
         UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
     };
-    summary
+    let row = summary
         .and_then(|summary| summary.functions.get("subject"))
         .cloned()
-        .unwrap_or_else(|| panic!("no row for `subject`: {outcome:?}"))
+        .unwrap_or_else(|| panic!("no row for `subject`: {outcome:?}"));
+    verdict_lock::record_running_case(
+        &text,
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+    row
 }
 
 // ---------------------------------------------------------------------------
@@ -442,4 +457,44 @@ fn unit_lexical_borrowed_post_store_checks() {
         check("state -> buf = new_buf ; state -> cb ( ) ; memcpy ( state -> buf , src , n ) ;"),
         Err(member_handoff::Reason::BorrowedUseAfter)
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_handoff_borrowed_use_after.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_handoff_borrowed_use_after",
+        "subject",
+        "member_handoff_borrowed_use_after",
+        &{
+            let sources = contract_texts();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "borrowed_post_store_uses_are_admitted_under_mes_caller_slot",
+                borrowed_post_store_uses_are_admitted_under_mes_caller_slot as fn(),
+            ),
+            (
+                "non_borrowed_or_unsafe_post_store_uses_stay_refused",
+                non_borrowed_or_unsafe_post_store_uses_stay_refused as fn(),
+            ),
+            (
+                "unit_lexical_borrowed_post_store_checks",
+                unit_lexical_borrowed_post_store_checks as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_handoff_borrowed_use_after.verdicts.lock"
+    ));
 }

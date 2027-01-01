@@ -19,6 +19,9 @@
 //! Fixtures use `__SIZE_TYPE__` (never plain `long`/`unsigned long` at contract
 //! positions) so every declaration reads identically under LP64 and LLP64.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -136,6 +139,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -374,4 +378,60 @@ fn uncontracted_and_unsequenced_call_rhs_are_refused() {
         unseq, "Unknown",
         "unsequenced *(p++) = x_peek(p) must be refused"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/computed_pointer_access.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "computed_pointer_access",
+        "w",
+        "computed_pointer_access",
+        &verdict_lock::canonical_contracts_sha256(&[("computed_pointer_access.qcore", CONTRACTS)]),
+        &[
+            (
+                "computed_pointer_store_and_read_on_live_allocation_certify",
+                computed_pointer_store_and_read_on_live_allocation_certify as fn(),
+            ),
+            (
+                "computed_pointer_combined_with_stepped_access_certifies",
+                computed_pointer_combined_with_stepped_access_certifies as fn(),
+            ),
+            (
+                "stepped_and_computed_store_of_custody_free_contracted_call_certifies",
+                stepped_and_computed_store_of_custody_free_contracted_call_certifies as fn(),
+            ),
+            (
+                "offset_expression_read_obligations_are_enforced",
+                offset_expression_read_obligations_are_enforced as fn(),
+            ),
+            (
+                "released_base_is_accused_unsafe",
+                released_base_is_accused_unsafe as fn(),
+            ),
+            (
+                "unchecked_null_base_is_refused_unknown",
+                unchecked_null_base_is_refused_unknown as fn(),
+            ),
+            (
+                "pointer_valued_computed_store_is_refused",
+                pointer_valued_computed_store_is_refused as fn(),
+            ),
+            (
+                "volatile_and_atomic_pointees_are_refused",
+                volatile_and_atomic_pointees_are_refused as fn(),
+            ),
+            ("union_pointee_is_refused", union_pointee_is_refused as fn()),
+            (
+                "uncontracted_and_unsequenced_call_rhs_are_refused",
+                uncontracted_and_unsequenced_call_rhs_are_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/computed_pointer_access.verdicts.lock"));
 }

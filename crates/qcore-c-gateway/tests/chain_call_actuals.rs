@@ -20,6 +20,9 @@
 //! Fixtures use `__SIZE_TYPE__` (no plain `long`/`unsigned long` at contract
 //! positions) so every test is LLP64-safe on Windows as well as Linux.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -178,6 +181,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -406,4 +410,60 @@ fn custody_taking_positions_and_pointer_addresses_stay_refused() {
         "void w(struct x_rec *a) { a->b.c = (int)(__SIZE_TYPE__)x_alloc(8); }",
         "Unknown",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/chain_call_actuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "chain_call_actuals",
+        "w",
+        "chain_call_actuals",
+        &verdict_lock::canonical_contracts_sha256(&[("chain_call_actuals.qcore", CONTRACTS)]),
+        &[
+            (
+                "embedded_struct_chain_actual_certifies",
+                embedded_struct_chain_actual_certifies as fn(),
+            ),
+            (
+                "pointer_link_chain_actual_certifies",
+                pointer_link_chain_actual_certifies as fn(),
+            ),
+            (
+                "subscripted_chain_actual_and_address_certify",
+                subscripted_chain_actual_and_address_certify as fn(),
+            ),
+            (
+                "pointer_member_chain_actual_certifies_for_untracked_formal",
+                pointer_member_chain_actual_certifies_for_untracked_formal as fn(),
+            ),
+            (
+                "scalar_chain_destination_of_return_none_call_certifies",
+                scalar_chain_destination_of_return_none_call_certifies as fn(),
+            ),
+            (
+                "uncontracted_callee_stays_refused",
+                uncontracted_callee_stays_refused as fn(),
+            ),
+            ("released_root_is_accused", released_root_is_accused as fn()),
+            (
+                "unguarded_or_null_intermediate_link_stays_refused",
+                unguarded_or_null_intermediate_link_stays_refused as fn(),
+            ),
+            (
+                "union_and_volatile_links_stay_refused",
+                union_and_volatile_links_stay_refused as fn(),
+            ),
+            (
+                "custody_taking_positions_and_pointer_addresses_stay_refused",
+                custody_taking_positions_and_pointer_addresses_stay_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/chain_call_actuals.verdicts.lock"));
 }

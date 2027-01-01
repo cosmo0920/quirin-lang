@@ -22,6 +22,9 @@
 //! All fixtures are LLP64-safe: no `long`/`unsigned long` at contract
 //! positions, no hosted headers, and no pinned line numbers.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -197,6 +200,15 @@ fn analyze(body: &str) -> Run {
     }
     let summary = summary_of(&outcome);
     let result = &summary.functions["subject"];
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", result.status),
+        result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
     Run {
         status: result.status,
         diagnostics: result
@@ -517,4 +529,80 @@ fn negative_custody_out_param_with_indirect_arg_stays_refused() {
         run.diagnostics
     );
     assert!(run.has_unsupported(), "{:?}", run.diagnostics);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/condition_call_indirect_arg.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "condition_call_indirect_arg",
+        "subject",
+        "condition_call_indirect_arg",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "condition_call_indirect_arg.qcore",
+            CONTRACTS_SOURCE,
+        )]),
+        &[
+            (
+                "if_condition_call_with_scalar_member_read_certifies",
+                if_condition_call_with_scalar_member_read_certifies as fn(),
+            ),
+            (
+                "short_circuit_and_null_guard_before_indirect_arg_certifies",
+                short_circuit_and_null_guard_before_indirect_arg_certifies as fn(),
+            ),
+            (
+                "short_circuit_or_null_guard_before_indirect_arg_certifies",
+                short_circuit_or_null_guard_before_indirect_arg_certifies as fn(),
+            ),
+            (
+                "if_condition_strcmp_with_two_pointer_member_reads_certifies",
+                if_condition_strcmp_with_two_pointer_member_reads_certifies as fn(),
+            ),
+            (
+                "while_condition_call_with_member_address_certifies",
+                while_condition_call_with_member_address_certifies as fn(),
+            ),
+            (
+                "if_condition_call_with_member_array_subscript_certifies",
+                if_condition_call_with_member_array_subscript_certifies as fn(),
+            ),
+            (
+                "negative_uncontracted_callee_in_condition_stays_refused",
+                negative_uncontracted_callee_in_condition_stays_refused as fn(),
+            ),
+            (
+                "negative_released_base_in_condition_call_arg_is_never_safe",
+                negative_released_base_in_condition_call_arg_is_never_safe as fn(),
+            ),
+            (
+                "negative_unchecked_null_base_in_condition_call_arg_is_never_safe",
+                negative_unchecked_null_base_in_condition_call_arg_is_never_safe as fn(),
+            ),
+            (
+                "negative_inverted_short_circuit_guard_is_never_safe",
+                negative_inverted_short_circuit_guard_is_never_safe as fn(),
+            ),
+            (
+                "negative_custody_owned_param_with_indirect_arg_stays_refused",
+                negative_custody_owned_param_with_indirect_arg_stays_refused as fn(),
+            ),
+            (
+                "negative_custody_released_nonnull_param_with_indirect_arg_stays_refused",
+                negative_custody_released_nonnull_param_with_indirect_arg_stays_refused as fn(),
+            ),
+            (
+                "negative_custody_out_param_with_indirect_arg_stays_refused",
+                negative_custody_out_param_with_indirect_arg_stays_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/condition_call_indirect_arg.verdicts.lock"
+    ));
 }

@@ -19,6 +19,9 @@
 //! All synthetic fixtures spell `size_t` as `__SIZE_TYPE__` and avoid hosted
 //! headers and plain `long` so they read identically on LP64 and Windows LLP64.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -131,6 +134,11 @@ fn outcome(body: &str, entry: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(
+        &format!("// entry: {entry}\n{DECLARATIONS} {body}"),
+        status,
+        keys.clone(),
+    );
     (status, keys)
 }
 
@@ -395,4 +403,48 @@ fn union_and_volatile_or_atomic_pointer_members_are_refused() {
             "{name}: expected fail-closed Unknown, got ({status}, {keys:?})"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_pointer_result_reads.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_pointer_result_reads",
+        "per-case",
+        "return_pointer_result_reads",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "derived_result_generic.qcore",
+            include_str!("fixtures/contracts/derived_result_generic.qv"),
+        )]),
+        &[
+            (
+                "positive_pointer_member_chain_and_element_loads_are_safe",
+                positive_pointer_member_chain_and_element_loads_are_safe as fn(),
+            ),
+            (
+                "interior_address_of_member_is_never_escape_free",
+                interior_address_of_member_is_never_escape_free as fn(),
+            ),
+            (
+                "array_member_decay_is_never_escape_free",
+                array_member_decay_is_never_escape_free as fn(),
+            ),
+            (
+                "released_and_unchecked_null_bases_in_pointer_load_are_refused",
+                released_and_unchecked_null_bases_in_pointer_load_are_refused as fn(),
+            ),
+            (
+                "union_and_volatile_or_atomic_pointer_members_are_refused",
+                union_and_volatile_or_atomic_pointer_members_are_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/return_pointer_result_reads.verdicts.lock"
+    ));
 }

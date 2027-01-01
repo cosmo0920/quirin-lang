@@ -21,6 +21,9 @@
 //! All fixtures are LLP64-safe: libc callees are declared directly without
 //! hosted headers and no plain `long` appears at any contract position.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -104,7 +107,7 @@ fn analyse(entry: &str, body: &str) -> (AnalysisStatus, Vec<String>) {
         UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
     };
     let status = summary.map_or(AnalysisStatus::Unknown, |s| s.status);
-    let diags = summary
+    let diags: Vec<String> = summary
         .and_then(|s| s.functions.get(entry))
         .map(|f| {
             f.diagnostics
@@ -113,6 +116,7 @@ fn analyse(entry: &str, body: &str) -> (AnalysisStatus, Vec<String>) {
                 .collect()
         })
         .unwrap_or_default();
+    verdict_lock::record_running_case(&source, &format!("{status:?}"), diags.clone());
     (status, diags)
 }
 
@@ -435,4 +439,84 @@ void bad_double_release(struct Buf *b) {\n\
         AnalysisStatus::Safe,
         "expected refusal for double release, got Safe ({diags:?})"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_release_premises.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_release_premises",
+        "per-case",
+        "member_release_premises",
+        &verdict_lock::canonical_contracts_sha256(&[("member_release_premises.qv", CONTRACTS)]),
+        &[
+            (
+                "positive_member_clear_without_base_release_is_safe",
+                positive_member_clear_without_base_release_is_safe as fn(),
+            ),
+            (
+                "positive_guarded_member_clear_without_base_release_is_safe",
+                positive_guarded_member_clear_without_base_release_is_safe as fn(),
+            ),
+            (
+                "positive_guarded_nonnull_member_clear_without_base_release_is_safe",
+                positive_guarded_nonnull_member_clear_without_base_release_is_safe as fn(),
+            ),
+            (
+                "positive_multiple_cleared_members_without_base_release_is_safe",
+                positive_multiple_cleared_members_without_base_release_is_safe as fn(),
+            ),
+            (
+                "positive_loop_null_guarded_clear_is_safe",
+                positive_loop_null_guarded_clear_is_safe as fn(),
+            ),
+            (
+                "positive_loop_null_guarded_nonnull_clear_is_safe",
+                positive_loop_null_guarded_nonnull_clear_is_safe as fn(),
+            ),
+            (
+                "positive_while_loop_null_guarded_clear_is_safe",
+                positive_while_loop_null_guarded_clear_is_safe as fn(),
+            ),
+            (
+                "negative_dangling_nonnull_member_without_nullify_or_base_release_is_refused",
+                negative_dangling_nonnull_member_without_nullify_or_base_release_is_refused
+                    as fn(),
+            ),
+            (
+                "negative_dangling_member_helper_caller_is_refused",
+                negative_dangling_member_helper_caller_is_refused as fn(),
+            ),
+            (
+                "negative_loop_release_without_nullify_is_refused",
+                negative_loop_release_without_nullify_is_refused as fn(),
+            ),
+            (
+                "negative_loop_release_with_nullify_outside_loop_is_refused",
+                negative_loop_release_with_nullify_outside_loop_is_refused as fn(),
+            ),
+            (
+                "negative_loop_release_without_in_loop_guard_is_refused",
+                negative_loop_release_without_in_loop_guard_is_refused as fn(),
+            ),
+            (
+                "negative_use_after_release_before_nullify_is_refused",
+                negative_use_after_release_before_nullify_is_refused as fn(),
+            ),
+            (
+                "negative_intervening_call_before_nullify_is_refused",
+                negative_intervening_call_before_nullify_is_refused as fn(),
+            ),
+            (
+                "negative_double_release_with_nullify_is_refused",
+                negative_double_release_with_nullify_is_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/member_release_premises.verdicts.lock"));
 }

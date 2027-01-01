@@ -21,6 +21,9 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`, no
 //! plain `long` at contract positions, no `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -114,7 +117,7 @@ fn status_of(body: &str) -> &'static str {
         &contracts(),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
-    match &result {
+    let status = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(certificate)
                 .expect("a Safe result carries a certificate that rechecks");
@@ -122,7 +125,24 @@ fn status_of(body: &str) -> &'static str {
         }
         UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
         UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
-    }
+    };
+    let summary = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
+        UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
+        UnrestrictedLegacyResult::Unknown { partial, .. } => partial.as_ref(),
+    };
+    let diagnostics = summary
+        .and_then(|summary| summary.functions.get("w"))
+        .map(|function| {
+            function
+                .diagnostics
+                .iter()
+                .map(|diagnostic| format!("{:?}", diagnostic.kind))
+                .collect()
+        })
+        .unwrap_or_default();
+    verdict_lock::record_running_case(&source, status, diagnostics);
+    status
 }
 
 fn expect_safe(label: &str, body: &str) {
@@ -337,4 +357,56 @@ fn tracked_descriptor_tracked_pointer_and_uncontracted_call_rhs_are_refused() {
         "uncontracted call RHS `rk->rk_conf.log_level = y_unknown(1)`",
         "void w(x_rk_t *rk) { rk->rk_conf.log_level = y_unknown(1); }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/sub_object_store_chain.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "sub_object_store_chain",
+        "w",
+        "sub_object_store_chain",
+        &verdict_lock::canonical_contracts_sha256(&[("sub_object_store_chain.qcore", CONTRACTS)]),
+        &[
+            (
+                "nested_aggregate_scalar_store_is_admitted",
+                nested_aggregate_scalar_store_is_admitted as fn(),
+            ),
+            (
+                "pointer_chain_and_mixed_aggregate_scalar_stores_are_admitted",
+                pointer_chain_and_mixed_aggregate_scalar_stores_are_admitted as fn(),
+            ),
+            (
+                "subscripted_array_of_struct_and_pointer_chain_stores_are_admitted",
+                subscripted_array_of_struct_and_pointer_chain_stores_are_admitted as fn(),
+            ),
+            (
+                "compound_assignments_and_chain_rhs_are_admitted",
+                compound_assignments_and_chain_rhs_are_admitted as fn(),
+            ),
+            ("freed_root_is_never_safe", freed_root_is_never_safe as fn()),
+            (
+                "unchecked_null_root_or_intermediate_link_is_never_safe",
+                unchecked_null_root_or_intermediate_link_is_never_safe as fn(),
+            ),
+            (
+                "freed_or_unbound_intermediate_link_on_tracked_root_is_never_safe",
+                freed_or_unbound_intermediate_link_on_tracked_root_is_never_safe as fn(),
+            ),
+            (
+                "union_volatile_atomic_and_depth_limit_are_refused",
+                union_volatile_atomic_and_depth_limit_are_refused as fn(),
+            ),
+            (
+                "tracked_descriptor_tracked_pointer_and_uncontracted_call_rhs_are_refused",
+                tracked_descriptor_tracked_pointer_and_uncontracted_call_rhs_are_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/sub_object_store_chain.verdicts.lock"));
 }

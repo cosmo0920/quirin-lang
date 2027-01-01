@@ -1,0 +1,400 @@
+{
+  "cases": {
+    "compound_assignments_and_chain_rhs_are_admitted#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7785e10a37b08a2da15d3d597326100932e67d02682a397f663cb24dc2a4f267",
+      "verdict": "Safe"
+    },
+    "compound_assignments_and_chain_rhs_are_admitted#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "93ea826685b85fa6eea17bc33113ac066d3e6cf5cbdf31df79b2e6ca2d974f3e",
+      "verdict": "Safe"
+    },
+    "compound_assignments_and_chain_rhs_are_admitted#03": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cf9e4957b747b0c9d59e8c79f12799cdab8a4c04db860328f86b5ca8c30673b1",
+      "verdict": "Safe"
+    },
+    "compound_assignments_and_chain_rhs_are_admitted#04": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "219d1966f8324d6ad3a73472a90f4d8e69c20a8027bdcbacb33f58506cb3cf43",
+      "verdict": "Safe"
+    },
+    "compound_assignments_and_chain_rhs_are_admitted#05": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d7cff5dc88f0239039603d52e95eb40934e4eebcd6f73a92db7c4621fa5fdb98",
+      "verdict": "Safe"
+    },
+    "freed_or_unbound_intermediate_link_on_tracked_root_is_never_safe#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "83b3076d66a7e5840ab59223265bc5d9b41a883aa3797115d26f22d36d505dd2",
+      "verdict": "Unknown"
+    },
+    "freed_or_unbound_intermediate_link_on_tracked_root_is_never_safe#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"(a)->b/b\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"release of `a` through `x_outer_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d675fc7a686b38cf76d9cf5fc3a62728688c00b78c7a8152b5dbd047eebff83f",
+      "verdict": "Unknown"
+    },
+    "freed_root_is_never_safe#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7e0bc45d58d861ad8313c61dbf5dd9752db897465c4889bd7aacd1c8c0d3978c",
+      "verdict": "Unsafe"
+    },
+    "freed_root_is_never_safe#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "871ba7000a32ddf65f904cdd2b19066e7bbd506c1c555da51ecfed8a5ec98027",
+      "verdict": "Unknown"
+    },
+    "freed_root_is_never_safe#03": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "215be409b4b553aa8a7c6965659a4453ea64b83d314f4cbfa3e0d77a0c5d591e",
+      "verdict": "Unknown"
+    },
+    "nested_aggregate_scalar_store_is_admitted#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "590a59b28c34170d74066e1859225fb603230d86963ad53ef3060d71d43769d9",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_scalar_store_is_admitted#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c74b1694a6858766b638067576283c555f4150a0a2a97fc7df56f0a76b245d7d",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_scalar_store_is_admitted#03": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dbf08bc16c1cff6f482fcf36ed4bffccdb6868fe113eb89bef58bbcb8a04c641",
+      "verdict": "Safe"
+    },
+    "nested_aggregate_scalar_store_is_admitted#04": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "80d8db4baa76739e581b563781998d82d7e050df853fae13c98b286de614c742",
+      "verdict": "Safe"
+    },
+    "pointer_chain_and_mixed_aggregate_scalar_stores_are_admitted#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "092aeb05f5ac43c11d2636434429d23c8e1d669a9a659a6f8f0335dc798afea2",
+      "verdict": "Safe"
+    },
+    "pointer_chain_and_mixed_aggregate_scalar_stores_are_admitted#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "67511a30b1b93bb4ec20f0d803aab8c6f0de26b42630feb0b15a2efcc2baf1d7",
+      "verdict": "Safe"
+    },
+    "pointer_chain_and_mixed_aggregate_scalar_stores_are_admitted#03": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "88791715f9ab6294b44f92eddddb3d34cb99f88789d8c13dc3796deaa9838db1",
+      "verdict": "Safe"
+    },
+    "pointer_chain_and_mixed_aggregate_scalar_stores_are_admitted#04": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "38700efd75aa7cd3a8b7fe45ee8d74bfe5a7c7fd7269ba59dc0d87a900d5176d",
+      "verdict": "Safe"
+    },
+    "pointer_chain_and_mixed_aggregate_scalar_stores_are_admitted#05": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "415a78129d409beacd4a9f0ff3611986eb19233765cd5ad69ca9ff1610e06ecf",
+      "verdict": "Safe"
+    },
+    "subscripted_array_of_struct_and_pointer_chain_stores_are_admitted#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c8177f3fe8c8bfeffb2884df8ec2af9fe1c16325ef9e0c771538e13e23ec5f3a",
+      "verdict": "Safe"
+    },
+    "subscripted_array_of_struct_and_pointer_chain_stores_are_admitted#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f4bb59e8ea939efa81765dc27a3663169197133aa6d2234d89e120e5d5c108d5",
+      "verdict": "Safe"
+    },
+    "subscripted_array_of_struct_and_pointer_chain_stores_are_admitted#03": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6bec0d62c22efeab5be8aaa951a2227fd289d2dcd13cfc87e290da4fae9227d4",
+      "verdict": "Safe"
+    },
+    "subscripted_array_of_struct_and_pointer_chain_stores_are_admitted#04": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "14f9ee355deab868f6dc449497ef249655fe16bbf1d272b0c05bbd79ec4a2a3d",
+      "verdict": "Safe"
+    },
+    "subscripted_array_of_struct_and_pointer_chain_stores_are_admitted#05": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "60455ba287283e8b7f9f6b0285d72725a238b867b1d77e38bb00aa64dcf17ad0",
+      "verdict": "Safe"
+    },
+    "tracked_descriptor_tracked_pointer_and_uncontracted_call_rhs_are_refused#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"tracked descriptor `fd` read by a custody-neutral scalar route is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "71dbf27e9650e73aecfef6d29b8d6c17261615eb34bbdce9a9cb8017aff04f93",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_tracked_pointer_and_uncontracted_call_rhs_are_refused#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"tracked descriptor `fd` read by a custody-neutral scalar route is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0052055b51ee32233063debffa89f6da42aaf54c3600c0a0e4688e15e8611e2a",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_tracked_pointer_and_uncontracted_call_rhs_are_refused#03": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "42db9ff1e76045e79f894389b6ad18a0d04520df606b93b2119992f1c1cd0f55",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_tracked_pointer_and_uncontracted_call_rhs_are_refused#04": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "00dcd989ab671857f3dbd45aac4190b5e923918a8c0893f33711bb02533cb434",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_tracked_pointer_and_uncontracted_call_rhs_are_refused#05": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "badb7198fa595a9188c9c06b4b4f6f588e7e5425a2984c0d5bc81c5829f457f4",
+      "verdict": "Unknown"
+    },
+    "unchecked_null_root_or_intermediate_link_is_never_safe#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "73c8ac7eb9e34bc6e64f2031784c7bf4ee7524afd36399eb7621415402baf647",
+      "verdict": "Unknown"
+    },
+    "unchecked_null_root_or_intermediate_link_is_never_safe#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4cd7afa6354fd1832edab95fb584fd3b45002661f5f6a3d0a11dd106633c7e39",
+      "verdict": "Unknown"
+    },
+    "unchecked_null_root_or_intermediate_link_is_never_safe#03": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "90987ec7f31c550ae540b2b6b4c2cbfaa9dfdca14dc5f27ba2d8eba85f897aae",
+      "verdict": "Unknown"
+    },
+    "unchecked_null_root_or_intermediate_link_is_never_safe#04": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a->b\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5d2996d00f87800dadd0a202b5bfd927b365c6bfcd772e61594cbfd6778a6fb8",
+      "verdict": "Unknown"
+    },
+    "unchecked_null_root_or_intermediate_link_is_never_safe#05": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2e353a3488cbc7f1d11092cea454cd9426e53cae7901402dfc19a033e6be15a4",
+      "verdict": "Unknown"
+    },
+    "union_volatile_atomic_and_depth_limit_are_refused#01": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3966aaa5045630a682329264fa6e8cf726f3aadcdf61825c27fc07bd58cda92b",
+      "verdict": "Unknown"
+    },
+    "union_volatile_atomic_and_depth_limit_are_refused#02": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "91ea1446aa7c177f0dd76b97b1400a39bd66525258722a1ba1ece68ac273b14f",
+      "verdict": "Unknown"
+    },
+    "union_volatile_atomic_and_depth_limit_are_refused#03": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8e68c9ea155bf5e434baf46c5f0c0cddfcef8507698c730b905e5c8ef5413f12",
+      "verdict": "Unknown"
+    },
+    "union_volatile_atomic_and_depth_limit_are_refused#04": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic assignment` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f0d4aa4159375b73556ccb2bb9f2cc33770643ab82964b39e5b2b256f319609a",
+      "verdict": "Unknown"
+    },
+    "union_volatile_atomic_and_depth_limit_are_refused#05": {
+      "contracts": "sub_object_store_chain",
+      "contracts_sha256": "9df85717e2c8d0b2a046f20d3869c9714ee9b19b24b6ead1ce58b6ee597fb15c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a->next\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "69b0847e508b85f9963891598d3e367e13ac4dc74809a261fe325b01a3acc168",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "sub_object_store_chain"
+}

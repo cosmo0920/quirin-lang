@@ -1,0 +1,163 @@
+{
+  "cases": {
+    "negative_dangling_member_helper_caller_is_refused#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [
+        "L11: Unsupported { description: \"call to `bad_clear`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a28ed6147d59dfc4308cb178eb06cd86a381bdcd7ff0be906562956c222b645b",
+      "verdict": "Unknown"
+    },
+    "negative_dangling_nonnull_member_without_nullify_or_base_release_is_refused#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [
+        "L8: Unsupported { description: \"release of `b->data`, a member of the formal `b` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b4efd5d12a5c72cef4f97b1f73d6264f81bf5097bb21996cf3d98fdba92242df",
+      "verdict": "Unknown"
+    },
+    "negative_double_release_with_nullify_is_refused#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [
+        "L7: Unsupported { description: \"release of `b->data`, a member of the formal `b` (member-release-through-formal)\" }",
+        "L8: UnknownAlias { variable: \"b->data/b->data\" }",
+        "L8: Unsupported { description: \"release of `b->data`, a member of the formal `b` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c315aca03d26a5d57514c3f57d48c0bddc5552fe0ef81b883a358404beab3d6f",
+      "verdict": "Unknown"
+    },
+    "negative_intervening_call_before_nullify_is_refused#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [
+        "L8: Unsupported { description: \"release of `b->data`, a member of the formal `b` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "70842a293452a32e332a5252340bdda25e5d5b10af3a30bfd14f2288dca843de",
+      "verdict": "Unknown"
+    },
+    "negative_loop_release_with_nullify_outside_loop_is_refused#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [
+        "L10: UnknownAlias { variable: \"b->data/b->data\" }",
+        "L10: Unsupported { description: \"release of `b->data`, a member of the formal `b` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "28ff8ac91d0d3ab53a5302acae89dfcce7565fc66fd3d8ed34f4b43c8ed4d0cf",
+      "verdict": "Unknown"
+    },
+    "negative_loop_release_without_in_loop_guard_is_refused#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [
+        "L9: UnknownAlias { variable: \"b->data/b->data\" }",
+        "L9: Unsupported { description: \"release of `b->data`, a member of the formal `b` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2fb1c30dcdbebc204eea1ff8fc14af33f791ba48c673ea9a6b1efd577a6e6002",
+      "verdict": "Unknown"
+    },
+    "negative_loop_release_without_nullify_is_refused#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [
+        "L10: UnknownAlias { variable: \"b->data/b->data\" }",
+        "L10: Unsupported { description: \"release of `b->data`, a member of the formal `b` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2c44c176e7e29544162fb4c7715b6b80685e1c4d317d34e4a1fc2e8ccbdea17a",
+      "verdict": "Unknown"
+    },
+    "negative_use_after_release_before_nullify_is_refused#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [
+        "L7: Unsupported { description: \"release of `b->data`, a member of the formal `b` (member-release-through-formal)\" }",
+        "L8: UnknownAlias { variable: \"b->data/b->data\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3d777668b32f1a36fd33187a94a9e53a32f29eadcca0d8eba248e981554de1ac",
+      "verdict": "Unknown"
+    },
+    "positive_guarded_member_clear_without_base_release_is_safe#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "dd449724bd581656d75fc482cc5d3ab21442d04cf45f53b752e6ad65abba180a",
+      "verdict": "Safe"
+    },
+    "positive_guarded_nonnull_member_clear_without_base_release_is_safe#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "11b09147959646329cefc5aa70111db17fcc9b9d3e95b951d8aba785d40394d2",
+      "verdict": "Safe"
+    },
+    "positive_loop_null_guarded_clear_is_safe#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d7978b0b6a6d69603ba9e284daf54b9b626fb083454e9c0635c19ee0620caa28",
+      "verdict": "Safe"
+    },
+    "positive_loop_null_guarded_nonnull_clear_is_safe#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9aaaa4b6186848c51c94e8073fbae0794609169e29ec04f90627e1a194781708",
+      "verdict": "Safe"
+    },
+    "positive_member_clear_without_base_release_is_safe#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "82b6e52008bcf47cda8afe01305bc7ae234c768284f3741e67dec5c7100e3b3c",
+      "verdict": "Safe"
+    },
+    "positive_multiple_cleared_members_without_base_release_is_safe#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6c869628e1f8aa46a90a7a4a1678bcc88b74e398f75e27bc47e8b68dc0389fc4",
+      "verdict": "Safe"
+    },
+    "positive_while_loop_null_guarded_clear_is_safe#01": {
+      "contracts": "member_release_premises",
+      "contracts_sha256": "4c950480dce8b194ff4d19a04fb2be53d548b7a7812e0172f91edb5f8238ca6f",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a69db79c96ef0a8a435f5b2c6b6b7ea909482138e57533a92cd9cbe632e9a751",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_release_premises"
+}

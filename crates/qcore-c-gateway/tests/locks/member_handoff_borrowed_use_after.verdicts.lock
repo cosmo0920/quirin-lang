@@ -1,0 +1,316 @@
+{
+  "cases": {
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#01": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "292a288088a1f3c4cdaf81f65e49202a79a40bae14d15a8456223906395d14f4",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#02": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "05ee38680809bf2aa31fb5cdeeb13c0393a57aa8f458982851c82d061b57a8ba",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#03": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2e9a6b1b9f95b07c411cd8522b3eb3f94cb63ea681287b5e0de639a4ff888775",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#04": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bca0e71860e556580d0f5ec9ffd02a1a51d95d32df7b25863a4c5ba0bafe000f",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#05": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "61091b239cc08f9638914ba73788324afa98dcb82eed0b71fd4ced789337529b",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#06": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ed4f0742d94718235744e31cb90cc1391d91f3f6badb9716c03006c3eca378f1",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#07": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d78134738bbed459f2313de21245730e5263c5c3ee07e05695c81e910dafdd23",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#08": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d8a36c12681377e785c6e78ec8417192088531abb27ed6aee5a40da99f882fe2",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#09": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fafadb3afa815d0b3f6169885e095f0873805010c554c8191eb3977d92286286",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#10": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6f909e089ec5b6468e713507250e0d074a84559204bc3cf8451c9a900a499def",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#11": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9ddc284b420d4c6bb78e18219f91643c7fee9742a46ec13b804b5c83abbde9f5",
+      "verdict": "Safe"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#01": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"release of `state->buf`, a member of the formal `state` (member-release-through-formal)\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f96b8194e1c560c198ad2b46bc7acce79b0f6b5fe94fd09d81aec7ffb99afdc0",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#02": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"release of `state->buf`, a member of the formal `state` (member-release-through-formal)\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "011a2334c7b1b1148e2de4fe6d336ae5d805016be55e7c096990e71ddd0e7032",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#03": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8569bc2ee7d001729c691b5934ad5c344c496eb0d38b4e03583b3951f7544986",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#04": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e8b429bd8a232e3df62ace6a428a55977caaadbb5d4f9552ad507a77b36afe9a",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#05": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `use_uncontracted`\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c254735a21f37089b821db1acde93974fc3bf514456dea74c18192ae1796b50d",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#06": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2a768eb17e3a670babdfc400dfa29bc40dd5d6e68f9f6a52845c1a583372f360",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#07": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "86cc83b295640a7a6175f0f6b5e8f39a250463c772373ee88b2aed8fb9bffbea",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#08": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e9c09c3af5d55a26d13e3a7029d23ba0d399b952d17bc0f343109474583d4e4b",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#09": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e557c6591610ef385da85e33d7fd21086432d92ca3bd366be19ef8f8724ff30c",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#10": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cdca01e3b45036e37f340b67d49c161a2845f3e1a33ca3ada605a63529a80c4f",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#11": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "UnknownAlias { variable: \"state\" }",
+        "UnknownAlias { variable: \"state->buf/state\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d1b0fdf6c466aa57b9f6390e33f2b771c59f3abf23ca2e229a2f9f6ee4f6a2ac",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#12": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `take_state`\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5a5a36d18c6b65ddc9e71fd7c0e9ffd89ab0bcee4ea45b476fd0bef210c3bf76",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#13": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fe3afbd3bf80ea30b6d9e8061168a622645c29ca95c2c3347310245d0172a5de",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#14": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b32dde4cc675344811f232a35b853a8741b6e07c3595dbd78900e82cdb8f04f0",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#15": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d90accd77b6f672cf58039c9183804139d8ad13a526412fa20b94b1948aa82cc",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#16": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c894f86919529e43a0618eeecefb2fd0dd6229ee59b303c81829317c0865cbf1",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#17": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b63b89365d090890f7de5fa412dfd7e8b4f51e84cdbd185e56452c3dabb6a4a5",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#18": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "UnknownAlias { variable: \"state->buf/state->buf\" }",
+        "UnknownAlias { variable: \"state/state->buf\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"release of `state->buf`, a member of the formal `state` (member-release-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5b26930514a3a8a60bd282e3788c73d246a8a4d0a0c2235faa3c2ef691c32edb",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_handoff_borrowed_use_after"
+}

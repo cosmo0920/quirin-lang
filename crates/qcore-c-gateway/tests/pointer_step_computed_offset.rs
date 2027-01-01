@@ -21,6 +21,9 @@
 //! All fixtures use `__SIZE_TYPE__` (never plain `long`/`unsigned long` at
 //! contract positions) for LP64/LLP64 portability.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -159,6 +162,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
         .collect::<Vec<_>>();
     keys.sort();
     keys.dedup();
+    verdict_lock::record_running_case(&format!("{DECLARATIONS}\n{body}"), status, keys.clone());
     (status, keys)
 }
 
@@ -409,4 +413,72 @@ fn stepping_only_identity_in_place_with_computed_offset_refuses() {
         status, "Unknown",
         "losing the only identity of a live allocation must refuse: {keys:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/pointer_step_computed_offset.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "pointer_step_computed_offset",
+        "w",
+        "pointer_step_computed_offset",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "pointer_step_computed_offset.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "pointer_step_with_member_access_offset_certifies",
+                pointer_step_with_member_access_offset_certifies as fn(),
+            ),
+            (
+                "pointer_step_with_subscript_offset_certifies",
+                pointer_step_with_subscript_offset_certifies as fn(),
+            ),
+            (
+                "pointer_step_with_neutral_call_offset_certifies",
+                pointer_step_with_neutral_call_offset_certifies as fn(),
+            ),
+            (
+                "address_of_subscript_formation_certifies",
+                address_of_subscript_formation_certifies as fn(),
+            ),
+            (
+                "uncontracted_call_in_offset_stays_refused",
+                uncontracted_call_in_offset_stays_refused as fn(),
+            ),
+            (
+                "releasing_or_consuming_call_in_offset_stays_refused",
+                releasing_or_consuming_call_in_offset_stays_refused as fn(),
+            ),
+            (
+                "released_base_in_offset_is_accused_never_safe",
+                released_base_in_offset_is_accused_never_safe as fn(),
+            ),
+            (
+                "unchecked_null_base_in_offset_is_never_safe",
+                unchecked_null_base_in_offset_is_never_safe as fn(),
+            ),
+            (
+                "stepping_a_released_pointer_is_never_safe",
+                stepping_a_released_pointer_is_never_safe as fn(),
+            ),
+            (
+                "freeing_a_stepped_pointer_is_unsafe_or_refused",
+                freeing_a_stepped_pointer_is_unsafe_or_refused as fn(),
+            ),
+            (
+                "stepping_only_identity_in_place_with_computed_offset_refuses",
+                stepping_only_identity_in_place_with_computed_offset_refuses as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/pointer_step_computed_offset.verdicts.lock"
+    ));
 }
