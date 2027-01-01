@@ -913,7 +913,6 @@ mod tests {
         );
     }
 
-<<<<<<< ours
     fn make_unestablished_noreturn(function: &str, line: usize, callee: &str) -> LegacyDiagnostic {
         LegacyDiagnostic {
             function: function.to_owned(),
