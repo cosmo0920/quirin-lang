@@ -2450,13 +2450,18 @@ void caller(void) {{ void *h = m_alloc(8); if (h) {{ m_touch(h, 1, 0); m_free(h)
     };
     // W45-SUB-OBJECT-STORE-PREFIX reads the cast store, so the body now has a
     // summary, which agrees with the declaration; the caller is unchanged.
-    assert_eq!(
-        measure("((struct box *) p)->n = n;"),
-        (Some(ModeOutcome::Agreed), AnalysisStatus::Safe)
-    );
+    for body in [
+        "((struct box *) p)->n = n;",
+        "((struct box *) p)[n].item = 0;",
+    ] {
+        assert_eq!(
+            measure(body),
+            (Some(ModeOutcome::Agreed), AnalysisStatus::Safe),
+            "{body}"
+        );
+    }
     for body in [
         "((struct box *) ((char *) p - 16))->n = 0;",
-        "((struct box *) p)[n].item = 0;",
         "(*(struct box *) p).n = n;",
     ] {
         assert_eq!(
@@ -2487,16 +2492,18 @@ void caller(void) {{ void *h = m_alloc(8); if (h) {{ m_touch(h, 1, 0); m_free(h)
         );
         assert_eq!(caller, AnalysisStatus::Unknown, "{body}");
     }
-    // Not read as one store either: a compound assignment, a condition, and a
-    // member a contract counts users in. The caller has other evidence there.
+    // Likewise summarised since W45-SUB-OBJECT-STORE-PREFIX: a compound
+    // assignment, a condition, and a member a contract counts users in. They
+    // contradicted the declaration for want of a summary; the caller, which
+    // has other evidence, was `Safe` before and after.
     for body in [
         "((struct box *) p)->n += n;",
         "if (n) ((struct box *) p)->n = n;",
         "((struct box *) p)->users = 0;",
     ] {
         assert_eq!(
-            measure(body).0,
-            Some(ModeOutcome::Contradicted(ModeRefusal::UnreadBaseNoSummary)),
+            measure(body),
+            (Some(ModeOutcome::Agreed), AnalysisStatus::Safe),
             "{body}"
         );
     }
