@@ -193,6 +193,7 @@ import QCore.CorpusModuleTally
 import QCore.CorrelatedGuard
 import QCore.CountedLoopFirstIteration
 import QCore.CountedLoopMeasure
+import QCore.CountedUserMemberInc
 import QCore.CountedUsers
 import QCore.CountedUsersConditioned
 import QCore.CounterSource

@@ -484,25 +484,14 @@ impl Unit<'_> {
             function,
             stable_formals(&texts, &formals),
         );
-        // Rule 10o's reader takes `++t->users` for a step of `t`, so that
-        // spelling is undecided. `++(t)->users` is the same expression.
-        for index in 0..texts.len() {
-            if matches!(texts[index], "++" | "--")
-                && let Some(write) = counter_write(&texts, index, &unit.counters)
-                && write.start == index
-                && unit.match_counter_record(&base_types, &write.member, write.base.as_deref())
-                    != CounterRecordMatch::Distinct
-                && let Some(base) = &write.base
-            {
-                stable.remove(base);
-            }
-        }
         // The formals a clause names or a body operation attributes.
         let mut tracked = BTreeSet::new();
+        let mut exit_formals = BTreeSet::new();
         if let Some(own) = own {
             for exit in &own.counted_users.exits {
                 if let Some(Some(name)) = formals.get(exit.parameter) {
                     tracked.insert(name.clone());
+                    exit_formals.insert(name.clone());
                 }
             }
             for &index in own.counted_users.effects.keys() {
@@ -511,7 +500,19 @@ impl Unit<'_> {
                 }
             }
         }
-        let operations = unit.operations(&texts, body.0 + 1, &origins, &base_types);
+        // Rule 10o's reader takes `++t->users` for a step of `t`, so that
+        // spelling is undecided. `++(t)->users` is the same expression.
+        for index in 0..texts.len() {
+            if matches!(texts[index], "++" | "--")
+                && let Some((write, _)) =
+                    unit.direct_counter_write(&texts, index, &base_types, &exit_formals)
+                && write.start == index
+                && let Some(base) = &write.base
+            {
+                stable.remove(base);
+            }
+        }
+        let operations = unit.operations(&texts, body.0 + 1, &origins, &base_types, &exit_formals);
         let unnamed = unit.unnamed_writes(function);
         if own.is_none() && operations.is_empty() && unnamed.is_empty() {
             return None;
@@ -614,6 +615,7 @@ impl Unit<'_> {
                 origins: &origins,
                 stable: &stable,
                 base_types: &base_types,
+                exit_formals: &exit_formals,
             };
             let mut exits = Vec::new();
             let mut abandoned = None;
@@ -746,21 +748,20 @@ impl Unit<'_> {
         offset: usize,
         origins: &[usize],
         base_types: &BaseRecordTypes,
+        exit_formals: &BTreeSet<String>,
     ) -> Vec<Operation> {
         let mut found = Vec::new();
         for index in 0..texts.len() {
-            if let Some(write) = counter_write(texts, index, &self.counters) {
-                let record_match =
-                    self.match_counter_record(base_types, &write.member, write.base.as_deref());
-                if record_match != CounterRecordMatch::Distinct {
-                    found.push(Operation {
-                        line: self.line(offset + origins[write.start]),
-                        what: format!("`{}`", write.spelling),
-                        actual: write.actual,
-                        formal: write.base,
-                        record_match,
-                    });
-                }
+            if let Some((write, record_match)) =
+                self.direct_counter_write(texts, index, base_types, exit_formals)
+            {
+                found.push(Operation {
+                    line: self.line(offset + origins[write.start]),
+                    what: format!("`{}`", write.spelling),
+                    actual: write.actual,
+                    formal: write.base,
+                    record_match,
+                });
                 continue;
             }
             if !(is_identifier(texts[index]) && texts.get(index + 1) == Some(&"(")) {
@@ -825,6 +826,77 @@ impl Unit<'_> {
         } else {
             CounterRecordMatch::Distinct
         }
+    }
+
+    /// Whether `record` has at least one declared counter member in
+    /// `self.counter_records`.
+    fn has_declared_counter_for_record(&self, record: &str) -> bool {
+        self.counter_records
+            .values()
+            .any(|records| records.as_ref().is_some_and(|set| set.contains(record)))
+    }
+
+    /// Whether `base`'s resolved pointee record type has a declared counter
+    /// member in `self.counter_records`.
+    fn base_has_declared_counter(&self, base_types: &BaseRecordTypes, base: &str) -> bool {
+        base_types
+            .by_name
+            .get(base)
+            .and_then(Option::as_deref)
+            .is_some_and(|record| self.has_declared_counter_for_record(record))
+    }
+
+    /// Card **FP-PLUG-COUNTED-USER-DIRECT-MEMBER-INC**: match a direct member
+    /// write at `index` in a function whose `exit_formals` are named by
+    /// `resource_user_exit` clauses.
+    ///
+    /// When a write targets a declared counter member (`self.counters`) on a
+    /// formal named by `resource_user_exit` whose record type has no declared
+    /// counter in `self.counter_records`, fail closed to `Unresolved` instead
+    /// of dismissing the write as `Distinct` (never promoting to `Safe` and
+    /// never emitting a false `Unsafe` refutation). Likewise, when a direct
+    /// step write (`++` or `--`) targets any member of such an exit-tracked
+    /// formal whose record type has no declared counter, fail closed to
+    /// `Unresolved`.
+    fn direct_counter_write(
+        &self,
+        texts: &[&str],
+        index: usize,
+        base_types: &BaseRecordTypes,
+        exit_formals: &BTreeSet<String>,
+    ) -> Option<(CounterWrite, CounterRecordMatch)> {
+        if let Some(write) = counter_write(texts, index, &self.counters) {
+            let mut record_match =
+                self.match_counter_record(base_types, &write.member, write.base.as_deref());
+            if record_match == CounterRecordMatch::Distinct
+                && let Some(base) = write.base.as_deref()
+                && exit_formals.contains(base)
+                && !self.base_has_declared_counter(base_types, base)
+            {
+                record_match = CounterRecordMatch::Unresolved;
+            }
+            return (record_match != CounterRecordMatch::Distinct).then_some((write, record_match));
+        }
+        if exit_formals.is_empty() {
+            return None;
+        }
+        let write = member_write(texts, index, &|_| true)?;
+        write.step?;
+        let base = write.base?;
+        if !exit_formals.contains(base) || self.base_has_declared_counter(base_types, base) {
+            return None;
+        }
+        let place = &texts[write.start..write.end];
+        let write = CounterWrite {
+            start: write.start,
+            end: write.end,
+            member: write.member.to_owned(),
+            base: Some(base.to_owned()),
+            actual: base.to_owned(),
+            spelling: place.join(" "),
+            reading: reading(true, write.step),
+        };
+        Some((write, CounterRecordMatch::Unresolved))
     }
 
     /// Card **W47-COUNTED-USER-MEMBER-NAME-MATCH**: resolve pointee record
@@ -1683,6 +1755,7 @@ struct Walker<'a> {
     origins: &'a [usize],
     stable: &'a BTreeSet<String>,
     base_types: &'a BaseRecordTypes,
+    exit_formals: &'a BTreeSet<String>,
 }
 
 impl Walker<'_> {
@@ -1933,14 +2006,9 @@ impl Walker<'_> {
         // Calls and counter writes, innermost and leftmost first.
         let mut events = Vec::new();
         for index in 0..texts.len() {
-            let write = counter_write(texts, index, &self.unit.counters).and_then(|write| {
-                let record_match = self.unit.match_counter_record(
-                    self.base_types,
-                    &write.member,
-                    write.base.as_deref(),
-                );
-                (record_match != CounterRecordMatch::Distinct).then_some((write, record_match))
-            });
+            let write =
+                self.unit
+                    .direct_counter_write(texts, index, self.base_types, self.exit_formals);
             if write
                 .as_ref()
                 .is_some_and(|(write, _)| conditional[write.start])
@@ -2788,6 +2856,7 @@ mod tests {
             let inner = (0, texts.len());
             let stable = BTreeSet::new();
             let base_types = BaseRecordTypes::default();
+            let exit_formals = BTreeSet::new();
             let walker = Walker {
                 unit: &unit,
                 offset: body.0,
@@ -2795,6 +2864,7 @@ mod tests {
                 texts: &texts,
                 stable: &stable,
                 base_types: &base_types,
+                exit_formals: &exit_formals,
             };
             let mut state = PathState {
                 counts: BTreeMap::new(),
