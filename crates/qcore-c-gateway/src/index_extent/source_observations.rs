@@ -8642,6 +8642,20 @@ impl Review<'_> {
                 narrowed_lo = Some(*lo);
             }
         }
+        // `QCore.GuardedCallStatusJoin.singletonRefinementImplies`: when
+        // sequential guards narrow a non-narrowed return witness to an exact
+        // singleton `[v, v]` (e.g. `if (ret > 0) continue; if (ret < 0) goto err;`),
+        // `wid == v` holds on this path.
+        if narrowed_singleton.is_none()
+            && status.narrowed_bounds.is_none()
+            && let Some(ref wid) = witness_id
+            && let Some(r) = state.refinements.get(wid)
+            && let (Some(lo), Some(hi)) = (r.lo, r.hi)
+            && lo == hi
+            && let Ok(v) = i64::try_from(lo)
+        {
+            narrowed_singleton = Some(v);
+        }
         if status.relational
             && !self
                 .contracts
@@ -8650,10 +8664,16 @@ impl Review<'_> {
             && let Some(relational) = self.contracts.relational_contract(&status.callee)
             && relational.withdrawn.is_none()
         {
-            let contract = relational.select(edge).or_else(|| {
-                narrowed_lo
-                    .and_then(|lo| relational.select(ReturnRelation::new(RelationOp::Ge, lo)))
-            });
+            let contract = relational
+                .select(edge)
+                .or_else(|| {
+                    narrowed_singleton
+                        .and_then(|v| relational.select(ReturnRelation::new(RelationOp::Eq, v)))
+                })
+                .or_else(|| {
+                    narrowed_lo
+                        .and_then(|lo| relational.select(ReturnRelation::new(RelationOp::Ge, lo)))
+                });
             if let Some(contract) = contract {
                 for (i, id) in &status.outputs {
                     if out_mode(contract.parameters.get(*i)) {
@@ -18904,6 +18924,119 @@ err_parse:
             "bad_peek_dynamic_offset",
             "bad_no_contract_writer",
         ] {
+            let rows = obs
+                .get(bad_fn)
+                .unwrap_or_else(|| panic!("{bad_fn} must report UninitializedCallArgument"));
+            assert!(
+                rows.iter().any(|r| {
+                    r.kind == ObservationKind::UninitializedCallArgument
+                        && r.status == qcore_schemas::verdict::Verdict::Unknown
+                }),
+                "{bad_fn} must stay Unknown UninitializedCallArgument (fail-closed), got {rows:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn singleton_refinement_discharges_two_sided_return_guards() {
+        let mut contracts = ResourceContracts::default();
+        let ok_contract = ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Out { nullable: false }],
+            result: ResourceReturnMode::None,
+            ..Default::default()
+        };
+        let err_contract = ResourceFunctionContract {
+            parameters: vec![ResourceParameterMode::Borrowed],
+            result: ResourceReturnMode::None,
+            ..Default::default()
+        };
+        contracts.insert_relational(
+            "parse_key",
+            RelationalContract {
+                classes: vec![
+                    ExitClass {
+                        relation: ReturnRelation::new(RelationOp::Eq, 0),
+                        contract: ok_contract,
+                    },
+                    ExitClass {
+                        relation: ReturnRelation::new(RelationOp::Ne, 0),
+                        contract: err_contract,
+                    },
+                ],
+                origin: RelationalOrigin::Declared,
+                withdrawn: None,
+            },
+        );
+        contracts.insert_contract(
+            "consume_key",
+            ResourceFunctionContract {
+                parameters: vec![ResourceParameterMode::Released { nullable: true }],
+                result: ResourceReturnMode::None,
+                ..Default::default()
+            },
+        );
+
+        let src = r#"
+int parse_key(void **out);
+void consume_key(void *k);
+
+int ok_two_sided_guards(int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        void *k;
+        int ret = parse_key(&k);
+        if (ret > 0) {
+            continue;
+        }
+        if (ret < 0) {
+            return -1;
+        }
+        consume_key(k);
+    }
+    return 0;
+}
+
+int bad_missing_negative_guard(int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        void *k;
+        int ret = parse_key(&k);
+        if (ret > 0) {
+            continue;
+        }
+        consume_key(k);
+    }
+    return 0;
+}
+
+int bad_non_singleton_interval(int n) {
+    int i;
+    for (i = 0; i < n; i++) {
+        void *k;
+        int ret = parse_key(&k);
+        if (ret > 1) {
+            continue;
+        }
+        if (ret < 0) {
+            return -1;
+        }
+        consume_key(k);
+    }
+    return 0;
+}
+"#;
+        let obs = observe(src, &contracts);
+        let ok_has_uninit = obs.get("ok_two_sided_guards").is_some_and(|rows| {
+            rows.iter()
+                .any(|r| r.kind == ObservationKind::UninitializedCallArgument)
+        });
+        assert!(
+            !ok_has_uninit,
+            "ok_two_sided_guards must discharge UninitializedCallArgument via singleton [0, 0] refinement, got {:?}",
+            obs.get("ok_two_sided_guards")
+        );
+
+        for bad_fn in ["bad_missing_negative_guard", "bad_non_singleton_interval"] {
             let rows = obs
                 .get(bad_fn)
                 .unwrap_or_else(|| panic!("{bad_fn} must report UninitializedCallArgument"));

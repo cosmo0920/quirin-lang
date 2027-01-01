@@ -116,4 +116,46 @@ theorem guardedStatusPromote_sound (x lo : Int) (fact : RetRel)
   simp [guardedStatusPromote] at hp
   exact lowerBoundImplies_sound lo x fact hlo hp
 
+/-- Singleton interval refinement `[lo, hi]` with `lo = hi = v` implies
+`fact.holds x = true` whenever `lo ≤ x ≤ hi`, `notNarrowed = true`, and
+`fact.holds v = true`. Models two-sided sequential guards such as
+`if (ret > 0) continue; if (ret < 0) goto invalid;` (`oauth2_jwks_parse_json`). -/
+def singletonRefinementImplies (notNarrowed : Bool) (lo hi : Option Int)
+    (fact : RetRel) : Bool :=
+  match notNarrowed, lo, hi with
+  | true, some l, some h => decide (l = h) && fact.holds l
+  | _, _, _ => false
+
+theorem singletonRefinementImplies_sound (x : Int) (lo hi : Option Int) (fact : RetRel)
+    (hlo : match lo with | some l => l ≤ x | none => True)
+    (hhi : match hi with | some h => x ≤ h | none => True)
+    (himp : singletonRefinementImplies true lo hi fact = true) :
+    fact.holds x = true := by
+  cases lo with
+  | none => simp [singletonRefinementImplies] at himp
+  | some l =>
+    cases hi with
+    | none => simp [singletonRefinementImplies] at himp
+    | some h =>
+      simp [singletonRefinementImplies] at himp
+      rcases himp with ⟨rfl, hfact⟩
+      have hx : x = l := by omega
+      subst hx
+      exact hfact
+
+theorem singletonRefinementImplies_fail_closed_narrowed (lo hi : Option Int) (fact : RetRel) :
+    singletonRefinementImplies false lo hi fact = false := rfl
+
+/-- Exact `oauth2_jwks_parse_json` witness: `ret > 0` excluded (`hi = 0`) and
+`ret < 0` excluded (`lo = 0`) yields singleton `[0, 0]`, implying `ret == 0`. -/
+theorem oauth2_jwks_parse_json_witness :
+    singletonRefinementImplies true (some 0) (some 0) ⟨.eq, 0⟩ = true := by
+  decide
+
+/-- Negative control: `[0, 1]` or `(-inf, 0]` does NOT imply `ret == 0`. -/
+theorem singletonRefinement_negative_controls :
+    singletonRefinementImplies true (some 0) (some 1) ⟨.eq, 0⟩ = false ∧
+    singletonRefinementImplies true none (some 0) ⟨.eq, 0⟩ = false := by
+  decide
+
 end QCore.GuardedCallStatusJoin

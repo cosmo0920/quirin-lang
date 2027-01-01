@@ -45273,14 +45273,14 @@
     {
       "function": "flb_net_getaddrinfo",
       "module": "fluent_bit/flb_network.qv",
-      "contract_sha256": "95588280c97fb7df28c73d95668a5c67582d3484d9ad16b61bedd538cd3dfb21",
-      "pinned_at": "2026-12-24T16:20:57Z",
+      "contract_sha256": "a37636c6b413b554eacb0e920748ac3ea76c30f4c2c5bdf145014aeb0a474cbe",
+      "pinned_at": "2027-01-01T14:11:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "da48bebbd878116853252914d9766491449e770f"
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
             }
           ],
           "sites": [
@@ -46197,6 +46197,30 @@
               "kind": "definition",
               "declaration_sha256": "12f9cd51857c3de8cff012342fc8be8e8dc2ce9ce0fa2d10840bbada564970fc",
               "body_sha256": "e6ec271941842533b8b5684bb23acaba9dbb33c94cba589eeeccce62bb62bed5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "flb_net_sort_addrinfo_list",
+      "module": "fluent_bit/flb_network.qv",
+      "contract_sha256": "00dd139ffeb5adefeeb69959d13344435619bc8f720170b4316946d3dc970852",
+      "pinned_at": "2027-01-01T14:11:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
+            }
+          ],
+          "sites": [
+            {
+              "path": "src/flb_network.c",
+              "kind": "definition",
+              "declaration_sha256": "87c9cad386c204d922219b606ad9a31563f8f1f4c9174d66b9f22f6c8a3773d5",
+              "body_sha256": "0b0587bc086da6d13f798a5f887ee401e9c2e80ff02ea48f228c501e646362be"
             }
           ]
         }
@@ -87947,6 +87971,30 @@
       ]
     },
     {
+      "function": "oauth2_jwks_check_pin",
+      "module": "fluent_bit/flb_oauth2_jwt.qv",
+      "contract_sha256": "e84a0b4816a3017899a6590eb272582f4dd68c76c05a0e0ead71dbb7b49074d7",
+      "pinned_at": "2027-01-01T14:11:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
+            }
+          ],
+          "sites": [
+            {
+              "path": "src/flb_oauth2_jwt.c",
+              "kind": "definition",
+              "declaration_sha256": "94308120e2dbb37daaa639b08c2b562590b22bb90ce9ab718f5daaf392dc94d8",
+              "body_sha256": "ac92e4bf8d3a26e32deb0c0be38b9056a6923d5bd0524cb92b326de2cfdccdaa"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "oauth2_jwks_fetch_keys",
       "module": "fluent_bit/flb_oauth2_jwt.qv",
       "contract_sha256": "0f8c66036f624a2ea754448ed48d8768f8dabe4dc25da29570ca43f18a1b0e66",
@@ -87974,8 +88022,24 @@
       "function": "oauth2_jwks_key_destroy",
       "module": "fluent_bit/flb_oauth2_jwt.qv",
       "contract_sha256": "3aa79732c2cdb250ea8bb2cc58e3d9c50519c556ff0d148dd7bbff4df19cba53",
-      "pinned_at": "2026-12-26T02:57:55Z",
+      "pinned_at": "2027-01-01T14:11:19Z",
       "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
+            }
+          ],
+          "sites": [
+            {
+              "path": "src/flb_oauth2_jwt.c",
+              "kind": "definition",
+              "declaration_sha256": "15cc5f407d7ee62b55d9a561fc910459575ad3e7e7883379bc7f0cb250f39a5a",
+              "body_sha256": "0b6623488409cf6855a5bcd362f3f48d7ada2df76519ef230e2d3a87c054aeb2"
+            }
+          ]
+        },
         {
           "reviewed_at": [
             {
@@ -87997,22 +88061,22 @@
     {
       "function": "oauth2_jwks_parse_json",
       "module": "fluent_bit/flb_oauth2_jwt.qv",
-      "contract_sha256": "f58ef7cd310f83f43674a988f9e2bde97a97d2535dde367c6ff40125ecfccd77",
-      "pinned_at": "2026-12-26T00:48:35Z",
+      "contract_sha256": "73890be93295b2b83f6d8bf1f048f78c7e7d1aa456c722832f4e5e8615be6e0c",
+      "pinned_at": "2027-01-01T14:11:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
-              "revision": "da48bebbd878116853252914d9766491449e770f"
+              "revision": "d3aed2c2075483ba59fe2488ff36076a644c3edb"
             }
           ],
           "sites": [
             {
               "path": "src/flb_oauth2_jwt.c",
               "kind": "definition",
-              "declaration_sha256": "e967fe116557a28c1f5e48ace8ea98a827ffc376b8bbd19eceabfb5c036aed9f",
-              "body_sha256": "42aad45c35262393eb3131fe029fc0640474b4ded9fe0c5a3d0828683633bbc2"
+              "declaration_sha256": "807bdad8ee0aa9cfad64ab6221654b822478904ea417f214aae92bd5e60a666b",
+              "body_sha256": "11b62f27f2776f3c4c7631a4398d224e08b725e4f63b27a2fd7d97ce5443f9fe"
             }
           ]
         }

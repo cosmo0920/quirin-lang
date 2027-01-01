@@ -102,9 +102,14 @@ contract {
     ensures normal resource_return_kind(descriptor);
 };
 
-// `flb_net_getaddrinfo` (`src/flb_network.c:1164-1294`): async c-ares lookup
-// that writes `*res = result_data` whenever `result_code == 0` (`ARES_SUCCESS`)
-// and returns `result_code`.
+// Audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb:
+// - `flb_net_getaddrinfo` (`src/flb_network.c:1164-1294`): async c-ares lookup
+//   that allocates a translated `struct addrinfo` list via
+//   `flb_net_translate_ares_addrinfo` in `flb_net_getaddrinfo_callback`
+//   (setting `result_code = ARES_ENOMEM` when translation returns NULL) and
+//   writes the non-NULL caller-owned `*res = result_data` (released by
+//   `flb_net_free_translated_addrinfo`) whenever `result_code == 0`; on
+//   non-zero return, `*res` is unwritten/borrowed.
 extern fn flb_net_getaddrinfo(node: ptr<const, u8>,
                               service: ptr<const, u8>,
                               hints: ptr<mut, u8>,
@@ -116,10 +121,24 @@ contract {
     ensures normal resource_borrowed(node);
     ensures normal resource_borrowed(service);
     ensures normal resource_borrowed(hints);
-    ensures normal resource_borrowed(res);
-    ensures normal resource_on_return(eq, 0, resource_written(res));
+    ensures normal resource_on_return(eq, 0, resource_out(res, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(res));
     ensures normal resource_borrowed(dns_mode_textual);
     ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb:
+// - `flb_net_sort_addrinfo_list` (`src/flb_network.c:788-833`, static, unique):
+//   relinks nodes of `input` in place so entries matching `preferred_family`
+//   precede the rest, and returns the new head pointer (aliasing `input`,
+//   never allocating or freeing). Borrows `input` and `preferred_family`.
+extern fn flb_net_sort_addrinfo_list(input: ptr<mut, u8>,
+                                     preferred_family: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(preferred_family);
     ensures normal resource_return_none();
 };
 

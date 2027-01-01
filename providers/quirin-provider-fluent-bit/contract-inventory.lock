@@ -14565,8 +14565,8 @@
       "sha256": "95317408b505f93b53c334ec34a362152dcfe301087befbe4a94d30b3201b4cd"
     },
     "fluent_bit/flb_network.qv": {
-      "clause_count": 295,
-      "declaration_count": 58,
+      "clause_count": 299,
+      "declaration_count": 59,
       "declarations": [
         {
           "clauses": 4,
@@ -14587,12 +14587,14 @@
         {
           "clauses": 9,
           "name": "flb_net_getaddrinfo",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 4,
+          "name": "flb_net_sort_addrinfo_list",
           "resource_mode": {
             "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed",
-              "borrowed",
               "borrowed",
               "borrowed"
             ],
@@ -15378,7 +15380,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "87ebbbeb9e0c548bc416d27f354bd98e659d32cd21299bafef8c6be0a332215f"
+      "sha256": "0f7055fef08f8e1fd5c15bd48eab70f5f728daf86147ed6f507e4dd7c27c09cf"
     },
     "fluent_bit/flb_notification.qv": {
       "clause_count": 24,
@@ -15799,8 +15801,8 @@
       "sha256": "cb5824397aa638568eaf46c46abb1b514f02a010f3a1ee7ad8975f255d8fe041"
     },
     "fluent_bit/flb_oauth2_jwt.qv": {
-      "clause_count": 86,
-      "declaration_count": 21,
+      "clause_count": 92,
+      "declaration_count": 22,
       "declarations": [
         {
           "clauses": 4,
@@ -15931,16 +15933,30 @@
           "resource_table": "functions"
         },
         {
+          "clauses": 5,
+          "name": "oauth2_jwks_check_pin",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
           "clauses": 6,
           "name": "oauth2_jwks_parse_key",
           "resource_mode": null,
           "resource_table": "relational"
         },
         {
-          "clauses": 4,
+          "clauses": 5,
           "name": "oauth2_jwks_parse_json",
           "resource_mode": {
             "parameters": [
+              "borrowed",
               "borrowed",
               "borrowed"
             ],
@@ -16068,7 +16084,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "a863b04af5b3e622049e80ab9a23df659939d9e310df433c6f38ffba2a4c336f"
+      "sha256": "7096e72a7e37b083e5648ba2bd6f063c229a72af1dc3d1c8d4d24fa31ca48998"
     },
     "fluent_bit/flb_output.qv": {
       "clause_count": 120,

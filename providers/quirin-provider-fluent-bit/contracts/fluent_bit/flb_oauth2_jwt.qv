@@ -123,14 +123,32 @@ contract {
 //   strings/key on error or mismatch (`return -1` / `return 1`), and writes
 //   the non-NULL caller-owned key to `*key_out` on `return 0`. Borrows
 //   `key_obj` and `pin`.
-// - `oauth2_jwks_parse_json` (`src/flb_oauth2_jwt.c:846-946`, static, unique):
-//   converts `jwks_json` to msgpack, parses RSA keys into `cache->entries`,
-//   frees `mp_buf` and `msgpack_unpacked` on every path, and returns `0` or
-//   `-1`. Borrows `jwks_json` and `cache`.
+// - `oauth2_jwks_check_pin` (`src/flb_oauth2_jwt.c:697-714`, static, unique,
+//   audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb):
+//   hashes the RSA JWK `e`/`n` fields into a stack-local SHA-256 digest via
+//   `flb_hash_simple_batch` and compares with `pin` via `memcmp`; returns
+//   `-1`, `0`, or `1`. Borrows `pin`, `n`, and `e`.
+// - `oauth2_jwks_parse_json` (`src/flb_oauth2_jwt.c:842-943`, static, unique,
+//   audited against Fluent Bit d3aed2c2075483ba59fe2488ff36076a644c3edb):
+//   converts `jwks_json` to msgpack, parses RSA keys into `cache->entries`
+//   with optional `pin` verification, frees `mp_buf` and `msgpack_unpacked`
+//   on every path, and returns `0` or `-1`. Borrows `jwks_json`, `pin`, and
+//   `cache`.
 extern fn oauth2_jwks_cache_clear(cache: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(cache);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwks_check_pin(pin: ptr<const, u8>,
+                                n: ptr<mut, u8>,
+                                e: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pin);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(e);
     ensures normal resource_return_none();
 };
 
@@ -147,10 +165,12 @@ contract {
 };
 
 extern fn oauth2_jwks_parse_json(jwks_json: ptr<mut, u8>,
+                                 pin: ptr<const, u8>,
                                  cache: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(jwks_json);
+    ensures normal resource_borrowed(pin);
     ensures normal resource_borrowed(cache);
     ensures normal resource_return_none();
 };
