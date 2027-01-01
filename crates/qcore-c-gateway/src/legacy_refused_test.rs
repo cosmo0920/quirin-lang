@@ -285,18 +285,128 @@ pub(crate) fn member_addresses_read<'a>(body: &[&'a str]) -> (Vec<&'a str>, bool
     (read, any)
 }
 
+/// Whether `&NAME` (spanning `amp_index..after_name`, where `body[amp_index]`
+/// is a unary `&`) is the exact whole actual at a `resource_slot_moved` and
+/// `resource_borrowed` parameter position of a contracted call (card
+/// `FP-PLUG-NULL-GUARD-MULTI-BRANCH-ALLOC`).
+///
+/// By contract §C04.15 a `resource_borrowed` + `resource_slot_moved` callee
+/// does not escape `&NAME` and leaves `NAME` owning the one moved/original
+/// object on return, so taking `&NAME` here never lets another call overwrite
+/// `NAME` or leave a previously live obligation orphaned on `NAME == NULL`.
+fn is_slot_move_actual(
+    body: &[&str],
+    amp_index: usize,
+    after_name: usize,
+    contracts: &ResourceContracts,
+) -> bool {
+    let Some(previous) = amp_index.checked_sub(1).map(|p| body[p]) else {
+        return false;
+    };
+    let Some(next) = body.get(after_name).copied() else {
+        return false;
+    };
+    if !matches!(previous, "(" | ",") || !matches!(next, "," | ")") {
+        return false;
+    }
+    let mut depth = 0usize;
+    let mut commas = 0usize;
+    for index in (0..amp_index).rev() {
+        match body[index] {
+            ")" | "]" | "}" => depth += 1,
+            "(" | "[" | "{" if depth > 0 => depth -= 1,
+            "(" => {
+                let Some(callee) = index.checked_sub(1).map(|c| body[c]) else {
+                    return false;
+                };
+                if !is_identifier(callee) {
+                    return false;
+                }
+                let is_slot_moved = contracts
+                    .retaining_contract(callee)
+                    .is_some_and(|decl| slot_move_route::moved_at(decl, commas).is_some());
+                let is_borrowed = contracts.contract(callee).is_some_and(|contract| {
+                    matches!(
+                        contract.parameters.get(commas),
+                        Some(ResourceParameterMode::Borrowed)
+                    )
+                });
+                return is_slot_moved && is_borrowed;
+            }
+            "[" | "{" => return false,
+            "," if depth == 0 => commas += 1,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Card **FP-PLUG-NULL-GUARD-MULTI-BRANCH-ALLOC**: `member_addresses_read`
+/// extended for [`tie_names`] (rule 12e only) with two additional non-escaping
+/// `&` forms:
+///
+/// 1. Element (subscript) address through a pointer: `&NAME[I]`, `&(NAME)[I]`,
+///    `&(NAME[I])`. By C11 6.5.2.1/6.5.3.2, `[]` binds tighter than unary `&`,
+///    so `&p[i]` is `&(*(p + i))`, never the address of `p`'s own stack slot
+///    (Fluent Bit `flb_config_task_map_resize`, C-04).
+/// 2. A whole `&NAME` / `&(NAME)` actual at a `resource_borrowed` +
+///    `resource_slot_moved` parameter position of a contracted call (Fluent Bit
+///    `object_to_sds` calling `flb_sds_printf(&value, ...)`, C-16).
+///
+/// Every other `&` (`&NAME` passed to an unmodeled or non-slot-move callee,
+/// `&NAME.F`, `&*NAME`, `(&NAME)[I]`) stays for `frame_protected_locals` to
+/// exclude fail-closed.
+pub(crate) fn tie_addresses_read<'a>(
+    body: &[&'a str],
+    contracts: &ResourceContracts,
+) -> (Vec<&'a str>, bool) {
+    let (mut read, mut any) = member_addresses_read(body);
+    for after_run in crate::ampersand_runs::unary_address_runs(body) {
+        let Some(amp_index) = after_run.checked_sub(1) else {
+            continue;
+        };
+        if read[amp_index] != "&" {
+            continue;
+        }
+        let mut cursor = after_run;
+        let mut opened = 0usize;
+        while body.get(cursor) == Some(&"(") {
+            opened += 1;
+            cursor += 1;
+        }
+        if !body.get(cursor).is_some_and(|name| is_identifier(name)) {
+            continue;
+        }
+        cursor += 1;
+        let mut closed = 0usize;
+        while closed < opened && body.get(cursor) == Some(&")") {
+            closed += 1;
+            cursor += 1;
+        }
+        let subscript = body.get(cursor) == Some(&"[");
+        let slot_move = closed == opened && is_slot_move_actual(body, amp_index, cursor, contracts);
+        if subscript || slot_move {
+            read[amp_index] = MEMBER_ADDRESS;
+            any = true;
+        }
+    }
+    (read, any)
+}
+
 /// The tie names (`LegacyCfg::tie_names`): the conditional names, plus every
-/// unique local the body takes no address of once a member address through
-/// it is read as C reads it. Exactly the conditional names when the body
-/// spells no member address through a name.
+/// unique local the body takes no escaping address of once member addresses
+/// (`&NAME->F`), element addresses (`&NAME[I]`), and `resource_slot_moved`
+/// slot actuals (`f(&NAME)`) are read. Exactly the conditional names when none
+/// of those forms appears in the body.
 pub(super) fn tie_names(
     tokens: &[Token],
     body: &[&str],
     formals: &BTreeSet<String>,
     unique: &BTreeSet<String>,
     conditional: &BTreeSet<String>,
+    contracts: &ResourceContracts,
 ) -> BTreeSet<String> {
-    let (read, any) = member_addresses_read(body);
+    let (read, any) = tie_addresses_read(body, contracts);
     if !any {
         return conditional.clone();
     }

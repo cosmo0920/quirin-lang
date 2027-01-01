@@ -5695,13 +5695,15 @@ fn build_function_cfg_unscoped(
             .filter(|name| !parser.formal_parameters.contains(*name))
             .cloned()
             .collect();
-        // Card SUP07-REFUSED-TEST-ACCUSATION (rule 12e): the tie names.
+        // Card SUP07-REFUSED-TEST-ACCUSATION (rule 12e) &
+        // FP-PLUG-NULL-GUARD-MULTI-BRANCH-ALLOC: the tie names.
         cfg.tie_names = refused_test::tie_names(
             tokens,
             &body,
             &parser.formal_parameters,
             &unique,
             &cfg.conditional_names,
+            contracts,
         );
     }
     // Card W45-CALLEE-SUMMARY-CASCADE: the sub-custody guard before every call

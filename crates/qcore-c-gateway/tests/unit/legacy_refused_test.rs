@@ -219,3 +219,47 @@ fn widened_binding_settles_only_tied_resources() {
     assert!(!edge_output.resources.contains_key(&2));
     assert!(edge_output.resources.contains_key(&3));
 }
+
+#[test]
+fn tie_addresses_read_recognizes_subscripts_and_slot_moves_only() {
+    let contracts = qcore_contract::contract_loader::load_resource_contract_sources(
+        &BTreeMap::from([(
+            "slot_move.qv".to_owned(),
+            "\
+module contract;
+extern fn flb_sds_printf(sds: ptr<mut, ptr<mut, u8>>, fmt: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sds);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_slot_moved(sds, nonnull);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_slot_pointee(sds);
+};"
+            .to_owned(),
+        )]),
+    )
+    .expect("slot-move contract loads");
+    let read = |text: &str| {
+        let body = text.split_whitespace().collect::<Vec<_>>();
+        let (read, any) = tie_addresses_read(&body, &contracts);
+        (read.join(" "), any)
+    };
+    assert_eq!(
+        read("memset ( & new_task_map [ n ] , 0 , sz ) ;"),
+        ("memset ( + new_task_map [ n ] , 0 , sz ) ;".to_owned(), true)
+    );
+    assert_eq!(
+        read("flb_sds_printf ( & value , \"%d\" , x ) ;"),
+        ("flb_sds_printf ( + value , \"%d\" , x ) ;".to_owned(), true)
+    );
+    for kept in [
+        "evil ( & value ) ;",
+        "f ( & value . field ) ;",
+        "f ( & * value ) ;",
+        "f ( ( & new_task_map ) [ 0 ] ) ;",
+        "if ( a & & p [ 0 ] ) ;",
+    ] {
+        assert_eq!(read(kept), (kept.to_owned(), false), "{kept}");
+    }
+}
