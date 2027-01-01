@@ -2116,11 +2116,17 @@ impl Parser<'_> {
             }
             false
         } else {
-            match parsed.member_kind {
-                crate::indirect_chain_access::MemberKind::Scalar => false,
-                crate::indirect_chain_access::MemberKind::Pointer => true,
-                crate::indirect_chain_access::MemberKind::Other => return None,
+            if !crate::indirect_chain_access::admits_chain_non_scalar_member(
+                crate::indirect_chain_access::ChainUseKind::BorrowedCallValue,
+                parsed.member_kind,
+                true,
+            ) {
+                return None;
             }
+            matches!(
+                parsed.member_kind,
+                crate::indirect_chain_access::MemberKind::Pointer
+            )
         };
         let root = parsed.root.clone();
         let dereferenced_root = parsed.dereferenced_root;

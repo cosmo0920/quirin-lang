@@ -270,9 +270,9 @@ impl Parser<'_> {
             &self.typed_model,
             &self.typed_types,
         ) else {
-            // Card W44-INDIRECT-CHAIN-ACCESS: the same typed read with
-            // record-pointer member chains as accesses.
-            let Some(chained) = crate::indirect_chain_access::chain_condition(
+            // Card W44-INDIRECT-CHAIN-ACCESS + W44-CHAIN-NON-SCALAR-MEMBER:
+            // the same typed read with bounded member chains as accesses.
+            let Some(mut chained) = crate::indirect_chain_access::chain_condition(
                 &texts,
                 &self.typed_model,
                 &self.typed_types,
@@ -343,6 +343,10 @@ impl Parser<'_> {
                     readback: None,
                 }));
             };
+            super::bound_untracked_store_address_route::mark_scalar_chains(
+                self,
+                &mut chained.chains,
+            );
             return Some(Box::new(self.chain_access_instruction(chained, false)));
         };
         let bases = plan

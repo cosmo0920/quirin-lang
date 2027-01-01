@@ -120,6 +120,7 @@ import QCore.CertificateScope
 import QCore.CflAtomicEffects
 import QCore.ChainCallActuals
 import QCore.ChainNestedAggregate
+import QCore.ChainNonScalarMember
 import QCore.ChainSubscript
 import QCore.ChainedAccess
 import QCore.ChainedAssignment

@@ -4105,7 +4105,15 @@ pub(crate) fn typed_scalar_statement_tokens(
         .iter()
         .map(|token| token.text.as_str())
         .collect::<Vec<_>>();
-    typed_scalar_statement_inner(&texts, Some(tokens), model, types, &no_extension)
+    typed_scalar_statement_inner(
+        &texts,
+        Some(tokens),
+        model,
+        types,
+        &no_extension,
+        &no_extension,
+        false,
+    )
 }
 
 /// Card **W44-INDIRECT-CHAIN-ACCESS**: [`typed_scalar_statement`] with an
@@ -4117,7 +4125,30 @@ pub(crate) fn typed_scalar_statement_with(
     types: &FunctionTypes,
     extension: &AccessExtension<'_>,
 ) -> Option<TypedScalarPlan> {
-    typed_scalar_statement_inner(texts, None, model, types, extension)
+    typed_scalar_statement_inner(texts, None, model, types, extension, extension, false)
+}
+
+/// Card **W44-CHAIN-NON-SCALAR-MEMBER**: [`typed_scalar_statement_with`] with
+/// distinct LHS (scalar-only) and RHS (read-only) chain extensions, allowing
+/// null/pointer comparison operands on the RHS when writing to a scalar
+/// destination.
+pub(crate) fn typed_scalar_statement_with_rhs(
+    texts: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    lhs_extension: &AccessExtension<'_>,
+    rhs_extension: &AccessExtension<'_>,
+    rhs_pointer_operands: bool,
+) -> Option<TypedScalarPlan> {
+    typed_scalar_statement_inner(
+        texts,
+        None,
+        model,
+        types,
+        lhs_extension,
+        rhs_extension,
+        rhs_pointer_operands,
+    )
 }
 
 fn typed_scalar_statement_inner(
@@ -4125,7 +4156,9 @@ fn typed_scalar_statement_inner(
     tokens: Option<&[crate::legacy_c::Token]>,
     model: &TypedAccessModel,
     types: &FunctionTypes,
-    extension: &AccessExtension<'_>,
+    lhs_extension: &AccessExtension<'_>,
+    rhs_extension: &AccessExtension<'_>,
+    rhs_pointer_operands: bool,
 ) -> Option<TypedScalarPlan> {
     types.variables.as_ref()?;
     if texts.is_empty()
@@ -4152,15 +4185,31 @@ fn typed_scalar_statement_inner(
             }
             _ => return None,
         };
-        single_typed_access(body, body_tokens, model, types, &mut plan, true, extension)?;
+        single_typed_access(
+            body,
+            body_tokens,
+            model,
+            types,
+            &mut plan,
+            true,
+            lhs_extension,
+        )?;
         return Some(plan);
     };
     let left = &texts[..equal - operator];
     let left_tokens = tokens.map(|tokens| &tokens[..equal - operator]);
     let right = &texts[equal + 1..];
     let right_tokens = tokens.map(|tokens| &tokens[equal + 1..]);
-    let lhs_access =
-        single_typed_access(left, left_tokens, model, types, &mut plan, false, extension).is_some();
+    let lhs_access = single_typed_access(
+        left,
+        left_tokens,
+        model,
+        types,
+        &mut plan,
+        false,
+        lhs_extension,
+    )
+    .is_some();
     if !lhs_access {
         plan = TypedScalarPlan::default();
         let (&name, specifiers) = left.split_last()?;
@@ -4178,8 +4227,8 @@ fn typed_scalar_statement_inner(
         model,
         types,
         &mut plan,
-        false,
-        extension,
+        rhs_pointer_operands,
+        rhs_extension,
     )?;
     (lhs_access || accesses > 0).then_some(plan)
 }

@@ -226,9 +226,17 @@ impl ChainRefusal {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MemberKind {
     Scalar,
-    /// A single-level pointer member (never admitted here).
+    /// An unqualified pointer member.
     Pointer,
-    /// An aggregate, array, qualified or unread member.
+    /// Card **W44-CHAIN-NON-SCALAR-MEMBER**: a fixed-size, single-dimension,
+    /// unqualified non-pointer-element array member (scalar array or array of
+    /// complete non-union `struct`).
+    Array,
+    /// Card **W44-CHAIN-NON-SCALAR-MEMBER**: an unqualified embedded `struct`
+    /// member whose definition is complete, unambiguous, and non-union.
+    Aggregate,
+    /// A union, incomplete, qualified, pointer-array, flexible/multi-dim array,
+    /// function-pointer, or unread member (always refused).
     Other,
 }
 
@@ -238,8 +246,69 @@ impl MemberKind {
         match self {
             Self::Scalar => "scalar",
             Self::Pointer => "pointer",
+            Self::Array => "array",
+            Self::Aggregate => "aggregate",
             Self::Other => "other",
         }
+    }
+}
+
+/// Card **W44-CHAIN-NON-SCALAR-MEMBER**: the syntactic use context of a
+/// bounded member chain, mirroring `QCore.ChainNonScalarMember.UseKind`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
+pub(crate) enum ChainUseKind {
+    /// Read-only controlling expression (`if`/`while`/`for`/`switch`) or
+    /// scalar-result `return` condition expression.
+    ConditionRead,
+    /// Read-only RHS of a statement whose destination is a declared scalar or
+    /// scalar-member chain.
+    ScalarStmtRhs,
+    /// Whole actual `chain` at a `Borrowed` formal of a contracted,
+    /// non-withheld callee.
+    BorrowedCallValue,
+    /// Whole actual `&chain` at a `Borrowed` formal of a contracted,
+    /// non-withheld callee.
+    BorrowedCallAddress,
+    /// LHS destination of an assignment or increment/decrement.
+    StoreDestination,
+    /// RHS assigned to a pointer-typed destination (custody/alias extraction).
+    PointerExtraction,
+    /// Actual at a custody-taking (`Released`/`Transferred`) formal or a
+    /// withheld callee.
+    CustodyCallActual,
+}
+
+/// Card **W44-CHAIN-NON-SCALAR-MEMBER**: pure admission predicate mirroring
+/// `QCore.ChainNonScalarMember.admits`.
+///
+/// Admits bounded read-only / non-custody chains ending in a `Scalar`,
+/// `Pointer`, `Array`, or `Aggregate` member only where no tracked custody
+/// identity can be stored into or extracted from the final member. Every
+/// custody store, pointer extraction, custody transfer, pointer-slot address
+/// (`&chain` on `Pointer`), `Other` member, or failed path check refuses.
+pub(crate) fn admits_chain_non_scalar_member(
+    use_kind: ChainUseKind,
+    member_kind: MemberKind,
+    path_valid: bool,
+) -> bool {
+    if !path_valid {
+        return false;
+    }
+    match (use_kind, member_kind) {
+        (ChainUseKind::ConditionRead | ChainUseKind::ScalarStmtRhs, MemberKind::Scalar)
+        | (ChainUseKind::ConditionRead | ChainUseKind::ScalarStmtRhs, MemberKind::Pointer)
+        | (ChainUseKind::ConditionRead | ChainUseKind::ScalarStmtRhs, MemberKind::Array) => true,
+        (
+            ChainUseKind::BorrowedCallValue,
+            MemberKind::Scalar | MemberKind::Pointer | MemberKind::Array | MemberKind::Aggregate,
+        ) => true,
+        (
+            ChainUseKind::BorrowedCallAddress,
+            MemberKind::Scalar | MemberKind::Array | MemberKind::Aggregate,
+        ) => true,
+        (ChainUseKind::StoreDestination, MemberKind::Scalar) => true,
+        _ => false,
     }
 }
 
@@ -514,7 +583,25 @@ pub(crate) fn parse_chain(
                     if texts.get(next_after) == Some(&"(") {
                         return Err(ChainRefusal::Call);
                     }
-                    return Err(ChainRefusal::Subscript);
+                    if texts.get(next_after) == Some(&"[") {
+                        return Err(ChainRefusal::Subscript);
+                    }
+                    // Card W44-CHAIN-NON-SCALAR-MEMBER: `a->items[i]` ending in
+                    // a complete, unambiguous, non-union embedded struct.
+                    if !model.record_definition_is_complete(embedded) {
+                        return Err(ChainRefusal::IncompleteRecord);
+                    }
+                    segment.push_str("[]");
+                    return Ok(ParsedChain {
+                        end: next_after,
+                        root,
+                        dereferenced_root,
+                        links,
+                        member: segment,
+                        member_kind: MemberKind::Aggregate,
+                        addressable_non_union: true,
+                        selections,
+                    });
                 }
                 if let Some(pointee) = model.record_pointer_field(&tag, field) {
                     if next_dot {
@@ -532,7 +619,26 @@ pub(crate) fn parse_chain(
                     if texts.get(next_after) == Some(&"(") {
                         return Err(ChainRefusal::Call);
                     }
-                    return Err(ChainRefusal::Subscript);
+                    if texts.get(next_after) == Some(&"[") {
+                        return Err(ChainRefusal::Subscript);
+                    }
+                    // Card W44-CHAIN-NON-SCALAR-MEMBER: `a->ptr[i]` dereferences
+                    // `a->ptr` and ends in a complete, unambiguous, non-union
+                    // struct element.
+                    if !model.record_definition_is_complete(pointee) {
+                        return Err(ChainRefusal::IncompleteRecord);
+                    }
+                    links.push(std::mem::take(&mut segment));
+                    return Ok(ParsedChain {
+                        end: next_after,
+                        root,
+                        dereferenced_root,
+                        links,
+                        member: "[]".to_owned(),
+                        member_kind: MemberKind::Aggregate,
+                        addressable_non_union: true,
+                        selections,
+                    });
                 }
                 if let Some(pointee) = model.record_pointer_array_field(&tag, field) {
                     if next_arrow {
@@ -551,7 +657,23 @@ pub(crate) fn parse_chain(
                     if texts.get(next_after) == Some(&"(") {
                         return Err(ChainRefusal::Call);
                     }
-                    return Err(ChainRefusal::Subscript);
+                    if texts.get(next_after) == Some(&"[") {
+                        return Err(ChainRefusal::Subscript);
+                    }
+                    // Card W44-CHAIN-NON-SCALAR-MEMBER: `a->ptrs[i]` ending in
+                    // a pointer element (read-only null-check or borrowed actual,
+                    // never addressable and never a store destination).
+                    segment.push_str("[]");
+                    return Ok(ParsedChain {
+                        end: next_after,
+                        root,
+                        dereferenced_root,
+                        links,
+                        member: segment,
+                        member_kind: MemberKind::Pointer,
+                        addressable_non_union: false,
+                        selections,
+                    });
                 }
                 return Err(ChainRefusal::Subscript);
             }
@@ -569,12 +691,22 @@ pub(crate) fn parse_chain(
             MemberKind::Scalar
         } else if model.borrowable_field(&tag, field) {
             MemberKind::Pointer
+        } else if model.scalar_array_field(&tag, field)
+            || model
+                .record_array_field(&tag, field)
+                .is_some_and(|embedded| model.record_definition_is_complete(embedded))
+        {
+            MemberKind::Array
+        } else if model
+            .record_field(&tag, field)
+            .is_some_and(|embedded| model.record_definition_is_complete(embedded))
+        {
+            MemberKind::Aggregate
         } else {
             MemberKind::Other
         };
-        let addressable_non_union = model.scalar_field(&tag, field)
-            || model.record_field(&tag, field).is_some()
-            || model.scalar_array_field(&tag, field);
+        let addressable_non_union =
+            admits_chain_non_scalar_member(ChainUseKind::BorrowedCallAddress, member_kind, true);
         return Ok(ParsedChain {
             end: after,
             root,
@@ -588,8 +720,8 @@ pub(crate) fn parse_chain(
     }
 }
 
-/// The access extension handed to the typed walker: a chain ending in a
-/// scalar member.
+/// The access extension handed to the typed walker for LHS / destination
+/// positions: a chain ending in a scalar member only.
 pub(crate) fn scalar_chain_end(
     texts: &[&str],
     index: usize,
@@ -598,12 +730,33 @@ pub(crate) fn scalar_chain_end(
 ) -> Option<usize> {
     parse_chain(texts, index, model, types)
         .ok()
-        .filter(|chain| chain.member_kind == MemberKind::Scalar)
+        .filter(|chain| {
+            admits_chain_non_scalar_member(ChainUseKind::StoreDestination, chain.member_kind, true)
+        })
         .map(|chain| chain.end)
 }
 
-/// Every scalar chain in an admitted run, left to right. The walker admitted
-/// the run with chains as operands, so every chain in it is one of these;
+/// Card **W44-CHAIN-NON-SCALAR-MEMBER**: the access extension handed to the
+/// typed walker for read-only positions (controlling expressions and the RHS
+/// of a scalar-destination statement): a chain ending in a `Scalar`,
+/// `Pointer`, or non-custody `Array` member.
+pub(crate) fn read_only_chain_end(
+    texts: &[&str],
+    index: usize,
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<usize> {
+    parse_chain(texts, index, model, types)
+        .ok()
+        .filter(|chain| {
+            admits_chain_non_scalar_member(ChainUseKind::ConditionRead, chain.member_kind, true)
+        })
+        .map(|chain| chain.end)
+}
+
+/// Every admitted read-only (`Scalar | Pointer | Array`) chain in an admitted
+/// run, left to right. The walker admitted the run with chains as operands (and
+/// scalar-only chains as destinations), so every chain in it is one of these;
 /// rereading the whole run can only find more obligations, never fewer.
 pub(crate) fn scalar_chains(
     texts: &[&str],
@@ -615,7 +768,13 @@ pub(crate) fn scalar_chains(
     let mut index = 0usize;
     while index < texts.len() {
         match parse_chain(texts, index, model, types) {
-            Ok(chain) if chain.member_kind == MemberKind::Scalar => {
+            Ok(chain)
+                if admits_chain_non_scalar_member(
+                    ChainUseKind::ConditionRead,
+                    chain.member_kind,
+                    true,
+                ) =>
+            {
                 index = chain.end;
                 chains.push(AccessChain {
                     root_never_bound: bases.never_bound(&chain.root),
@@ -665,28 +824,40 @@ fn with_chains(
 }
 
 /// A complete statement the typed scalar route admits once scalar member
-/// chains are operands too, carrying at least one chain.
+/// chains (on LHS/RHS) and read-only non-scalar member chains (on RHS of a
+/// scalar destination, card **W44-CHAIN-NON-SCALAR-MEMBER**) are operands too,
+/// carrying at least one chain.
 pub(crate) fn chain_statement(
     texts: &[&str],
     model: &TypedAccessModel,
     types: &FunctionTypes,
     bases: &UntrackedBases,
 ) -> Option<ChainPlan> {
-    let extension = |texts: &[&str], index: usize| scalar_chain_end(texts, index, model, types);
-    let plan =
-        crate::typed_field_access::typed_scalar_statement_with(texts, model, types, &extension)?;
+    let lhs_extension = |texts: &[&str], index: usize| scalar_chain_end(texts, index, model, types);
+    let rhs_extension =
+        |texts: &[&str], index: usize| read_only_chain_end(texts, index, model, types);
+    let plan = crate::typed_field_access::typed_scalar_statement_with_rhs(
+        texts,
+        model,
+        types,
+        &lhs_extension,
+        &rhs_extension,
+        true,
+    )?;
     with_chains(plan, texts, model, types, bases)
 }
 
 /// A complete controlling expression the typed condition read admits once
-/// scalar member chains are operands too, carrying at least one chain.
+/// bounded read-only member chains (scalar, pointer, or non-custody array,
+/// card **W44-CHAIN-NON-SCALAR-MEMBER**) are operands too, carrying at least
+/// one chain.
 pub(crate) fn chain_condition(
     texts: &[&str],
     model: &TypedAccessModel,
     types: &FunctionTypes,
     bases: &UntrackedBases,
 ) -> Option<ChainPlan> {
-    let extension = |texts: &[&str], index: usize| scalar_chain_end(texts, index, model, types);
+    let extension = |texts: &[&str], index: usize| read_only_chain_end(texts, index, model, types);
     let plan =
         crate::typed_field_access::typed_scalar_condition_with(texts, model, types, &extension)?;
     with_chains(plan, texts, model, types, bases)
@@ -1018,13 +1189,17 @@ mod tests {
             "p -> b -> k",
             "p -> b -> c -> n != 0 && p -> m",
             "p != ( void * ) 0 && p -> b -> k > y",
+            // Card W44-CHAIN-NON-SCALAR-MEMBER: read-only pointer member
+            // chains in controlling expressions (null/truth checks).
+            "p -> b -> c -> s",
+            "p -> b -> c -> s != ( void * ) 0 && p -> b -> k > 0",
         ] {
             assert!(
                 chain_condition(&texts(source), &model, &types, &bases).is_some(),
                 "{source}"
             );
         }
-        for source in ["p -> b -> c -> s", "p -> b -> k ++", "p -> m"] {
+        for source in ["p -> b -> inner", "p -> b -> k ++", "p -> m"] {
             assert!(
                 chain_condition(&texts(source), &model, &types, &bases).is_none(),
                 "{source}"
