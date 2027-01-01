@@ -378,6 +378,15 @@ pub(crate) struct TypedAccessModel {
     /// for [`FunctionTypes::pointed_records`] only. Shared, as the model is
     /// cloned for each function.
     record_types: Arc<RecordTypes>,
+    /// Card **W44-CHAIN-UNDECLARED-ROOT**: file-scope object declarations read
+    /// at brace depth 0 by the same declaration reader as locals. Conflicting
+    /// redeclarations collapse to `DeclaredType::Opaque`, so only an
+    /// unambiguous declaration can resolve a chain root.
+    file_scope_variables: BTreeMap<String, DeclaredType>,
+    /// Card **W44-CHAIN-UNDECLARED-ROOT** + **W44-CHAIN-SUBSCRIPT**:
+    /// single-dimension unqualified file-scope arrays of a named `struct`
+    /// (`struct T g[N]` / `T_t g[N]`), with `None` on conflicting redeclaration.
+    file_scope_record_arrays: BTreeMap<String, Option<RecordArrayKind>>,
     /// Card **BASE-TYPE-READER-CENSUS**: names this unit declares at **file
     /// scope**, read by the same declaration reader the function bodies use.
     ///
@@ -741,11 +750,72 @@ impl TypedAccessModel {
         model.read_enum_constants(texts);
         model.read_scalar_pointer_results(texts);
         model.record_types = Arc::new(RecordTypes::read(texts));
+        model.read_file_scope_variables(texts);
         #[cfg(feature = "indirect-census")]
         {
             model.census_file_scope = file_scope_names(&model, texts);
         }
         model
+    }
+
+    /// Card **W44-CHAIN-UNDECLARED-ROOT**: read file-scope object declarations
+    /// at brace depth 0 using the same declaration reader as locals. Function
+    /// prototypes/definitions and inline record definitions carry `(` or `{`
+    /// and are skipped; conflicting redeclarations collapse to `Opaque`.
+    fn read_file_scope_variables(&mut self, texts: &[&str]) {
+        let mut variables = BTreeMap::new();
+        let mut elements = BTreeMap::new();
+        let mut record_arrays = BTreeMap::new();
+        let mut census = DeclCensus::default();
+        let mut depth = 0usize;
+        for start in 0..texts.len() {
+            match texts[start] {
+                "{" => {
+                    depth += 1;
+                    continue;
+                }
+                "}" => {
+                    depth = depth.saturating_sub(1);
+                    continue;
+                }
+                _ => {}
+            }
+            if depth != 0 {
+                continue;
+            }
+            if start > 0 && !matches!(texts[start - 1], "{" | "}" | ";") {
+                continue;
+            }
+            if !is_declaration_candidate(texts, start) {
+                continue;
+            }
+            let Some(end) = statement_end(texts, start) else {
+                continue;
+            };
+            let _ = read_declaration(
+                self,
+                &texts[start..end],
+                &mut variables,
+                &mut elements,
+                &mut record_arrays,
+                &mut census,
+            );
+        }
+        self.file_scope_variables = variables;
+        self.file_scope_record_arrays = record_arrays;
+    }
+
+    /// Card **W44-CHAIN-UNDECLARED-ROOT**: the declared type of a file-scope
+    /// object, if read unambiguously at brace depth 0.
+    pub(crate) fn file_scope_declared_type(&self, name: &str) -> Option<&DeclaredType> {
+        self.file_scope_variables.get(name)
+    }
+
+    /// Card **W44-CHAIN-UNDECLARED-ROOT** + **W44-CHAIN-SUBSCRIPT**: the
+    /// record-array declaration of a file-scope object (`struct T g[N]` /
+    /// `T_t g[N]`), if read unambiguously at brace depth 0.
+    pub(crate) fn file_scope_record_array_element(&self, name: &str) -> Option<&RecordArrayKind> {
+        self.file_scope_record_arrays.get(name)?.as_ref()
     }
 
     /// Whether this unit's declaration reader read `name` as a typedef name,

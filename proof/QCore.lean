@@ -122,6 +122,7 @@ import QCore.ChainCallActuals
 import QCore.ChainNestedAggregate
 import QCore.ChainNonScalarMember
 import QCore.ChainSubscript
+import QCore.ChainUndeclaredRoot
 import QCore.ChainedAccess
 import QCore.ChainedAssignment
 import QCore.ChainedTailActual

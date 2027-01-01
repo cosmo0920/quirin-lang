@@ -350,6 +350,57 @@ struct ParsedRoot {
     root_subscripted: bool,
 }
 
+/// Resolve the declared type of a chain root `name`, consulting the function's
+/// own declarations first and falling back to an unambiguous, complete,
+/// non-union file-scope record declaration when `name` is not shadowed by a
+/// local or parameter and the function's declarations were read (card
+/// **W44-CHAIN-UNDECLARED-ROOT**).
+fn resolve_root_type<'a>(
+    name: &str,
+    model: &'a TypedAccessModel,
+    types: &'a FunctionTypes,
+) -> Result<&'a DeclaredType, ChainRefusal> {
+    if let Some(local) = types.declared_type(name) {
+        return Ok(local);
+    }
+    if !types.is_readable() {
+        return Err(ChainRefusal::RootUndeclared);
+    }
+    match model.file_scope_declared_type(name) {
+        Some(ty @ (DeclaredType::Record(tag) | DeclaredType::RecordPointer(tag))) => {
+            if model.record_definition_is_complete(tag) {
+                Ok(ty)
+            } else {
+                Err(ChainRefusal::IncompleteRecord)
+            }
+        }
+        Some(_) => Err(ChainRefusal::RootUntyped),
+        None => Err(ChainRefusal::RootUndeclared),
+    }
+}
+
+/// Resolve a record-array root (`struct T a[N]`) from the function's own
+/// declarations first, falling back to an unambiguous, complete, non-union
+/// file-scope record array when `name` is not shadowed by any local or
+/// parameter (card **W44-CHAIN-UNDECLARED-ROOT**).
+fn resolve_root_record_array<'a>(
+    name: &str,
+    model: &'a TypedAccessModel,
+    types: &'a FunctionTypes,
+) -> Option<&'a RecordArrayKind> {
+    if let Some(local) = types.record_array_element(name) {
+        return Some(local);
+    }
+    if types.declared_type(name).is_some() || !types.is_readable() {
+        return None;
+    }
+    let kind = model.file_scope_record_array_element(name)?;
+    let tag = match kind {
+        RecordArrayKind::Local(tag) | RecordArrayKind::Formal(tag) => tag,
+    };
+    model.record_definition_is_complete(tag).then_some(kind)
+}
+
 /// The root of a chain-shaped access at `index`: its name, whether it is
 /// dereferenced, its record tag, the index of the first member, and whether
 /// the root carried a `[scalar_index]` subscript (card W44-CHAIN-SUBSCRIPT).
@@ -367,10 +418,10 @@ fn parse_root(
         && at(4) == Some(".")
     {
         let root = at(2).unwrap_or_default();
-        let tag = match types.declared_type(root) {
-            Some(DeclaredType::RecordPointer(tag)) => tag.clone(),
-            Some(_) => return Err(ChainRefusal::RootUntyped),
-            None => return Err(ChainRefusal::RootUndeclared),
+        let tag = match resolve_root_type(root, model, types) {
+            Ok(DeclaredType::RecordPointer(tag)) => tag.clone(),
+            Ok(_) => return Err(ChainRefusal::RootUntyped),
+            Err(refusal) => return Err(refusal),
         };
         return Ok(ParsedRoot {
             root: root.to_owned(),
@@ -385,8 +436,8 @@ fn parse_root(
         return Err(ChainRefusal::NotAChain);
     };
     // Card W44-CHAIN-SUBSCRIPT: `a[index].f` where `a` is `struct T *a` or
-    // `struct T a[N]` (local or formal) and `index` is a pure scalar-only
-    // expression.
+    // `struct T a[N]` (local, formal, or unshadowed file-scope) and `index` is
+    // a pure scalar-only expression.
     if at(1) == Some("[") {
         let Some(close) = matching_close(texts, index + 1, "[", "]") else {
             return Err(ChainRefusal::NotAChain);
@@ -394,15 +445,17 @@ fn parse_root(
         if texts.get(close + 1) != Some(&".") {
             return Err(ChainRefusal::NotAChain);
         }
-        let (tag, dereferenced) = match types.declared_type(name) {
-            Some(DeclaredType::RecordPointer(tag)) => (tag.clone(), true),
-            _ => match types.record_array_element(name) {
+        let (tag, dereferenced) = match resolve_root_type(name, model, types) {
+            Ok(DeclaredType::RecordPointer(tag)) => (tag.clone(), true),
+            other => match resolve_root_record_array(name, model, types) {
                 Some(RecordArrayKind::Formal(tag)) => (tag.clone(), true),
                 Some(RecordArrayKind::Local(tag)) => (tag.clone(), false),
-                None if types.declared_type(name).is_some() => {
-                    return Err(ChainRefusal::RootUntyped);
+                None => {
+                    return Err(match other {
+                        Ok(_) => ChainRefusal::RootUntyped,
+                        Err(refusal) => refusal,
+                    });
                 }
-                None => return Err(ChainRefusal::RootUndeclared),
             },
         };
         let subscript = &texts[index + 2..close];
@@ -423,11 +476,11 @@ fn parse_root(
         (Some("."), _) => (false, index + 2),
         _ => return Err(ChainRefusal::NotAChain),
     };
-    let tag = match (types.declared_type(name), dereferenced) {
-        (Some(DeclaredType::RecordPointer(tag)), true) => tag.clone(),
-        (Some(DeclaredType::Record(tag)), false) => tag.clone(),
-        (Some(_), _) => return Err(ChainRefusal::RootUntyped),
-        (None, _) => return Err(ChainRefusal::RootUndeclared),
+    let tag = match (resolve_root_type(name, model, types), dereferenced) {
+        (Ok(DeclaredType::RecordPointer(tag)), true) => tag.clone(),
+        (Ok(DeclaredType::Record(tag)), false) => tag.clone(),
+        (Ok(_), _) => return Err(ChainRefusal::RootUntyped),
+        (Err(refusal), _) => return Err(refusal),
     };
     Ok(ParsedRoot {
         root: name.to_owned(),
@@ -1618,5 +1671,123 @@ mod tests {
                 "`{refused}` must fail closed"
             );
         }
+    }
+
+    #[test]
+    fn file_scope_root_resolution_and_fail_closed_controls() {
+        let unit = format!(
+            "{RECORDS} \
+             struct fwd ; \
+             struct dup {{ int x ; }} ; struct dup {{ int x ; }} ; \
+             extern struct a * g_ptr ; \
+             extern struct loop * g_loop ; \
+             static struct b g_obj = {{ 0 }} ; \
+             static struct b g_arr [ 4 ] ; \
+             extern struct a * g_redecl ; struct a * g_redecl = 0 ; \
+             extern struct a * g_conflict ; struct b * g_conflict ; \
+             extern struct fwd * g_fwd ; \
+             extern struct dup * g_dup ; \
+             extern union u * g_union ; \
+             extern volatile struct a * g_vol ; \
+             extern int g_scalar ;"
+        );
+        let model = TypedAccessModel::read(&texts(&unit));
+        let params = texts("int i , int x");
+        let body = texts("int y ; y = 0 ;");
+        let types = FunctionTypes::read(&model, &params, &body, &BTreeSet::new());
+        let bases = crate::borrowed_actual::untracked_bases(
+            &body,
+            &BTreeSet::new(),
+            &ResourceContracts::default(),
+            &BTreeSet::new(),
+            &model,
+            &types,
+        );
+
+        // Positive file-scope admissions.
+        for admitted in [
+            "g_ptr -> b -> k = x",
+            "g_ptr -> b -> c -> n = x",
+            "( * g_ptr ) . b -> k = x",
+            "g_redecl -> b -> k = x",
+            "g_obj . inner . n = x",
+            "g_arr [ i ] . k = x",
+            "g_arr [ i ] . inner . n = x",
+        ] {
+            assert!(
+                chain_statement(&texts(admitted), &model, &types, &bases).is_some(),
+                "`{admitted}` must be admitted"
+            );
+        }
+
+        // Fail-closed controls: incomplete, ambiguous, conflicting, union,
+        // volatile, scalar, undeclared, selector mismatch.
+        assert_eq!(
+            parse_chain(&texts("g_fwd -> b -> k"), 0, &model, &types),
+            Err(ChainRefusal::IncompleteRecord)
+        );
+        assert_eq!(
+            parse_chain(&texts("g_dup -> b -> k"), 0, &model, &types),
+            Err(ChainRefusal::IncompleteRecord)
+        );
+        assert_eq!(
+            parse_chain(&texts("g_conflict -> b -> k"), 0, &model, &types),
+            Err(ChainRefusal::RootUntyped)
+        );
+        assert_eq!(
+            parse_chain(&texts("g_union -> x -> y"), 0, &model, &types),
+            Err(ChainRefusal::RootUntyped)
+        );
+        assert_eq!(
+            parse_chain(&texts("g_vol -> b -> k"), 0, &model, &types),
+            Err(ChainRefusal::RootUntyped)
+        );
+        assert_eq!(
+            parse_chain(&texts("g_scalar -> b -> k"), 0, &model, &types),
+            Err(ChainRefusal::RootUntyped)
+        );
+        assert_eq!(
+            parse_chain(&texts("g_obj -> b -> k"), 0, &model, &types),
+            Err(ChainRefusal::RootUntyped)
+        );
+        assert_eq!(
+            parse_chain(&texts("g_ptr . b . k"), 0, &model, &types),
+            Err(ChainRefusal::RootUntyped)
+        );
+        assert_eq!(
+            parse_chain(&texts("never_declared -> b -> k"), 0, &model, &types),
+            Err(ChainRefusal::RootUndeclared)
+        );
+        assert_eq!(
+            parse_chain(
+                &texts("g_loop -> next -> next -> next -> next -> v"),
+                0,
+                &model,
+                &types
+            ),
+            Err(ChainRefusal::DepthLimit)
+        );
+
+        // Shadowing by a local scalar refuses rather than falling back to file scope.
+        let shadowed_body = texts("int g_ptr ; int g_arr ;");
+        let shadowed_types = FunctionTypes::read(&model, &params, &shadowed_body, &BTreeSet::new());
+        assert_eq!(
+            parse_chain(&texts("g_ptr -> b -> k"), 0, &model, &shadowed_types),
+            Err(ChainRefusal::RootUntyped)
+        );
+        assert_eq!(
+            parse_chain(&texts("g_arr [ i ] . k"), 0, &model, &shadowed_types),
+            Err(ChainRefusal::RootUntyped)
+        );
+
+        // Unreadable function declarations refuse file-scope fallback fail-closed.
+        let unreadable_body = texts("int ( * fp ) ( int ) ;");
+        let unreadable_types =
+            FunctionTypes::read(&model, &params, &unreadable_body, &BTreeSet::new());
+        assert!(!unreadable_types.is_readable());
+        assert_eq!(
+            parse_chain(&texts("g_ptr -> b -> k"), 0, &model, &unreadable_types),
+            Err(ChainRefusal::RootUndeclared)
+        );
     }
 }
