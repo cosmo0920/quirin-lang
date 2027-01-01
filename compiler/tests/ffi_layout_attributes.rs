@@ -182,15 +182,25 @@ fn compile_and_run_sanitized(
 // 1. __attribute__((packed)) across real C + .qr FFI under ASan + UBSan
 // ---------------------------------------------------------------------------
 
+// The fixture library is archived with the host compiler. `cl` has no
+// `__attribute__`, so it takes the same layout from `#pragma pack`; Clang, which
+// reads the header for the checker on every host, always sees the attribute.
 const PACKED_HEADER: &str = r#"#ifndef QR_PACKED_H
 #define QR_PACKED_H
 #include <stdint.h>
 
+#if defined(_MSC_VER) && !defined(__clang__)
+#define __attribute__(attributes)
+#pragma pack(push, 1)
+#endif
 struct __attribute__((packed)) qr_packed_frame {
     uint8_t tag;
     uint32_t seq;
     uint64_t payload;
 };
+#if defined(_MSC_VER) && !defined(__clang__)
+#pragma pack(pop)
+#endif
 
 uint64_t qr_packed_checksum(const struct qr_packed_frame *frame);
 struct qr_packed_frame qr_packed_bump(struct qr_packed_frame frame, uint32_t delta);
