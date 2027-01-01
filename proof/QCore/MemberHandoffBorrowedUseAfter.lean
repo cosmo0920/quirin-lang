@@ -357,4 +357,87 @@ theorem refused_post_store_trace_never_safe (trace : List InterveningStmt) (r : 
     verdictOfTrace trace ≠ .safe := by
   simp [verdictOfTrace, h]
 
+/-! ## A stored value that may be null
+
+The admission above is about custody. A borrowed use also reads the place as a
+non-null pointer, so a value that may be null on some path is admitted only
+when every such use stands under a null test of the place
+(`member_handoff::unguarded_value_use`, `null_guarded`; the nullness is the
+flow's, `value_may_be_null`). -/
+
+/-- Whether the use reads the stored pointer as non-null. Only a null test
+does not. -/
+def readsNonNull : PlaceUseKind → Bool
+  | .nullTest => false
+  | _ => true
+
+/-- One post-store use and whether a null test of the place covers it. -/
+structure GuardedUse where
+  kind : PlaceUseKind
+  guarded : Bool
+  deriving DecidableEq, Repr
+
+/-- The decision for one post-store use when the stored value may be null. -/
+def decideValueUse (mayBeNull : Bool) (u : GuardedUse) : Option Reason :=
+  match decidePlaceUse .afterStore u.kind with
+  | some r => some r
+  | none =>
+      if mayBeNull && readsNonNull u.kind && !u.guarded then some .placeUsed else none
+
+/-- The decision for every post-store use. -/
+def decideValueUses (mayBeNull : Bool) : List GuardedUse → Option Reason
+  | [] => none
+  | u :: rest =>
+      match decideValueUse mayBeNull u with
+      | some r => some r
+      | none => decideValueUses mayBeNull rest
+
+/-- On a run where the value is `isNull`, an uncovered non-null read of it is a
+null dereference; a covered one does not run. -/
+def nullDereference (isNull : Bool) (u : GuardedUse) : Bool :=
+  isNull && readsNonNull u.kind && !u.guarded
+
+theorem possibly_null_unguarded_use_refused (k : PlaceUseKind) (h : k ≠ .nullTest) :
+    decideValueUse true ⟨k, false⟩ = some .placeUsed := by
+  cases k <;> simp_all [decideValueUse, decidePlaceUse, placeUseAdmitted, readsNonNull]
+
+theorem null_check_only_refuses_more (mayBeNull : Bool) (u : GuardedUse)
+    (h : decideValueUse mayBeNull u = none) :
+    decidePlaceUse .afterStore u.kind = none := by
+  unfold decideValueUse at h
+  split at h
+  · cases h
+  · assumption
+
+theorem non_null_value_keeps_the_decision (u : GuardedUse) :
+    decideValueUse false u = decidePlaceUse .afterStore u.kind := by
+  unfold decideValueUse
+  split <;> simp_all
+
+/-- No admitted use dereferences null, whenever the flow's answer covers the
+run (`isNull → mayBeNull`). -/
+theorem admitted_uses_never_dereference_null (mayBeNull isNull : Bool)
+    (uses : List GuardedUse) (hFlow : isNull = true → mayBeNull = true)
+    (hAdm : decideValueUses mayBeNull uses = none) :
+    ∀ u ∈ uses, nullDereference isNull u = false := by
+  induction uses with
+  | nil => intro u hu; cases hu
+  | cons head rest ih =>
+    unfold decideValueUses at hAdm
+    split at hAdm
+    · cases hAdm
+    · rename_i hHead
+      intro u hu
+      rcases List.mem_cons.mp hu with rfl | hRest
+      · rcases u with ⟨k, g⟩
+        cases isNull with
+        | false => rfl
+        | true =>
+          have hm := hFlow rfl
+          subst hm
+          cases k <;> cases g <;>
+            simp_all [decideValueUse, decidePlaceUse, placeUseAdmitted, readsNonNull,
+              nullDereference]
+      · exact ih hAdm u hRest
+
 end QCore.MemberHandoffBorrowedUseAfter

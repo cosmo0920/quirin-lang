@@ -368,6 +368,11 @@ pub struct PointerStore {
     /// Tracked-owner field-link delivery metadata for rule 72 (`R = alloc(); f(&R->m)`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tracked_out: Option<TrackedOutDelivery>,
+    /// Rule 38k: the place is used after the hand-off as a non-null pointer
+    /// with no null test (`member_handoff::unguarded_value_use`), so the flow
+    /// refuses a value that may be null.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub needs_nonnull: bool,
 }
 
 // Decode through owned data; never leak or borrow a serialized static label.
@@ -383,6 +388,8 @@ impl<'de> serde::Deserialize<'de> for PointerStore {
             name: Option<String>,
             #[serde(default)]
             tracked_out: Option<TrackedOutDelivery>,
+            #[serde(default)]
+            needs_nonnull: bool,
         }
         let owned = Owned::deserialize(deserializer)?;
         let classes = [
@@ -418,6 +425,7 @@ impl<'de> serde::Deserialize<'de> for PointerStore {
             value,
             name: owned.name,
             tracked_out: owned.tracked_out,
+            needs_nonnull: owned.needs_nonnull,
         })
     }
 }
@@ -826,6 +834,7 @@ pub(crate) fn read_store(reader: &mut Reader<'_>, place: &Value, value: &Value) 
         value: reading.class.code(),
         name: reading.name.map(|(name, _)| name),
         tracked_out: None,
+        needs_nonnull: false,
     });
     Some(())
 }

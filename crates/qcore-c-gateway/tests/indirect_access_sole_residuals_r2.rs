@@ -217,11 +217,23 @@ fn rule_14b_reads_cast_element_address_and_keeps_fail_closed_controls() {
          void *p = &a->next[a->a]; const char *q = (const char *)(a->name + a->a); \
          (void)p; (void)q; }",
     );
-    // Negative: bound/allocated root keeps refusal (never Safe).
-    assert_not_safe(
+    // Positive since W43-INDEX-TRAVERSAL-STEP-COMPUTED: an allocated root is
+    // read where it is live and non-null; the alias keeps no custody.
+    assert_safe(
         "void subject(__SIZE_TYPE__ offset) { \
          char *map = q_alloc(); unsigned char *buf = (unsigned char *)&map[offset]; \
          (void)buf; q_free(map); }",
+    );
+    // Negative: the released root, and a use of the alias after the release.
+    assert_not_safe(
+        "void subject(__SIZE_TYPE__ offset) { \
+         char *map = q_alloc(); q_free(map); \
+         unsigned char *buf = (unsigned char *)&map[offset]; (void)buf; }",
+    );
+    assert_not_safe(
+        "unsigned char subject(__SIZE_TYPE__ offset) { \
+         char *map = q_alloc(); unsigned char *buf = (unsigned char *)&map[offset]; \
+         q_free(map); return buf[0]; }",
     );
     // Negative: releasing the cast interior alias discharges no tracked identity.
     assert_not_safe(

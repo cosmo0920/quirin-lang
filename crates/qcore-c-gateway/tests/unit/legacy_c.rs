@@ -2359,7 +2359,9 @@ mod glp1_decision_vectors {
                 let cond = match (frequency, residual_neutral) {
                     ("exactlyOnce", true) if carries_descriptor => format!("{callee}(p) == fd"),
                     ("exactlyOnce", true) => format!("{callee}(p) == 0"),
-                    ("exactlyOnce", false) => format!("{callee}(p) == *(q + 1)"),
+                    // `*(q + 1)` is read since W43-CONDITION-CALL-INDIRECT-ARG;
+                    // a write in the residual is never neutral.
+                    ("exactlyOnce", false) => format!("{callee}(p) == (*q = 1)"),
                     ("shortCircuit", _) => format!("flag && {callee}(p) == 0"),
                     ("conditional", _) => format!("flag ? {callee}(p) : 0"),
                     ("typeOperator", _) => format!("sizeof({callee}(p))"),

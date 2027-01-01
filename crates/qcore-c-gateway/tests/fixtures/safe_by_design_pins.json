@@ -65,6 +65,18 @@
         "12m",
         "QCore.ReturnCodeHandOff"
       ]
+    },
+    {
+      "c_source": "struct A { int b; }; struct B { struct A *a; }; void subject(int c, struct B *p) { if (c) { p = (struct B *)q_alloc(); q_free(p); return; } q_observe(&p->a->b); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "bound-untracked-multi-hop-addr-w44",
+      "origin": "was bound-untracked-multi-hop-addr (user decision 2027-01-01)",
+      "reason": "On the !c branch p is the caller's pointer and is never released; W44-CHAIN-CALL reads p->a under its link obligation and only computes the address of a scalar member at a Borrowed actual.",
+      "rule_refs": [
+        "118",
+        "QCore.ChainCallActuals"
+      ]
     }
   ],
   "schema_version": 1

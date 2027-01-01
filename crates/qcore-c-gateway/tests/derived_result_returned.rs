@@ -1226,15 +1226,11 @@ fn rule_119_negative_controls_stay_refused() {
         union u { char *p; int n; }; \
         char *from_union(union u *u) { return u->p; } \
         void w(union u *u) { char *p = from_union(u); (void)p; }";
-    let union_summaries = certified_summaries(union_ptr_ret);
-    assert!(
-        !matches!(
-            union_summaries.get("from_union").map(|c| c.result),
-            Some(ResourceReturnMode::Derived { .. })
-        ),
-        "union member return must never publish a Derived summary: {:?}",
-        union_summaries.get("from_union")
-    );
+    // Refused since W45-RETURN-POINTER-RESULT-READS (rule 10w amended), so no
+    // summary of any kind is certified.
+    let union_ptr_res = analyze(union_ptr_ret);
+    assert_ne!(function_outcome(&union_ptr_res, "from_union").0, "Safe");
+    assert_ne!(function_outcome(&union_ptr_res, "w").0, "Safe");
 
     // 6. Caller attempting to free the derived result must be refused / accused.
     let caller_frees = "\

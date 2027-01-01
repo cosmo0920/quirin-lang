@@ -110,11 +110,15 @@ fn assert_safe(source: &str) {
     assert_eq!(status, AnalysisStatus::Safe, "{source}\n{descriptions:?}");
 }
 
+/// Not `Safe`: the gate refuses the access, or W44-CHAIN-CALL took the actual
+/// and refuses its unresolved root `rk`.
 fn assert_keeps_the_gate(source: &str) {
     let (status, descriptions) = run(source);
     assert_ne!(status, AnalysisStatus::Safe, "{source}\n{descriptions:?}");
     assert!(
-        descriptions.iter().any(|d| d == INDIRECT),
+        descriptions
+            .iter()
+            .any(|d| d == INDIRECT || d == "UnknownAlias { variable: \"rk\" }"),
         "{source}\n{descriptions:?}"
     );
 }
@@ -141,8 +145,9 @@ fn real_unary_address_expressions_still_keep_the_gate() {
     if !clang_available() {
         return;
     }
-    // `x && &rk`: logical AND followed by unary address-of MUST be seeded.
-    assert_keeps_the_gate(
+    // `x && &rk != 0`: the address is compared and dropped, so nothing can
+    // write `rk` through it, and W44-CHAIN-CALL reads the later actual.
+    assert_safe(
         "int subject(kafka_t *rk, int x) { if (x && &rk != 0) return 1; \
          return el_count(&rk->rk_conf.assignors); }",
     );
@@ -176,6 +181,24 @@ fn real_unary_address_expressions_still_keep_the_gate() {
          keep_ptr(c ? &rk : &other); \
          return el_count(&rk->rk_conf.assignors); }",
     );
+    // Beside the same test, an address that does escape, a release and a null
+    // or released rebinding stay refused.
+    for escape in [
+        "keep_ptr(&rk);",
+        "kafka_t **alias = &rk; *alias = 0;",
+        "kafka_t **alias; alias = &rk; *alias = 0;",
+        "q_free(rk);",
+        "rk = 0;",
+        "rk = q_alloc(); q_free(rk);",
+    ] {
+        let source = format!(
+            "void *q_alloc(void); void q_free(void *p); \
+             int subject(kafka_t *rk, int x) {{ if (x && &rk != 0) return 1; \
+             {escape} return el_count(&rk->rk_conf.assignors); }}"
+        );
+        let (status, descriptions) = run(&source);
+        assert_ne!(status, AnalysisStatus::Safe, "{source}\n{descriptions:?}");
+    }
 }
 
 /// Every case above, replayed and pinned by

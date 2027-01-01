@@ -184,17 +184,33 @@
         "Unknown",
         "Unsafe"
       ],
-      "c_source": "struct A { int b; }; struct B { struct A *a; }; void subject(int c, struct B *p) { if (c) { p = (struct B *)q_alloc(); q_free(p); return; } q_observe(&p->a->b); }",
+      "c_source": "struct A { int b; }; struct B { struct A *a; }; void subject(int c, struct B *p) { if (c) { p = (struct B *)q_alloc(); q_free(p); } q_observe(&p->a->b); }",
       "contracts": "clang_gap",
       "entry": "subject",
-      "id": "bound-untracked-multi-hop-addr",
-      "origin": "TA-1 triage replacement for rules 11d, 118",
-      "reason": "On the !c branch p is bound-untracked (bound on the c branch so never_bound(p) is false); Rule 118 refuses multi-hop &p->a->b on bound-untracked roots.",
+      "id": "released-root-multi-hop-addr",
+      "origin": "replaces bound-untracked-multi-hop-addr (Safe since W44-CHAIN-CALL)",
+      "reason": "On the c branch p was released before &p->a->b reads p->a; no multi-hop address route may read a link through a released root.",
       "rule_refs": [
         "11d",
         "118",
         "QCore.BoundUntracked",
         "QCore.BoundUntrackedStoreAndAddress"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct N { int v; }; struct S { struct N *n; }; void subject(struct S *s) { s->n = q_maybe_alloc(); s->n->v = 1; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "nullable-handoff-field-write",
+      "origin": "batch 48 regression (MEMBER-EFFECT-STORES-BORROWED-USE-AFTER)",
+      "reason": "The handed-off value may be NULL and the field write through the member tests nothing.",
+      "rule_refs": [
+        "38k",
+        "QCore.MemberHandoffBorrowedUseAfter"
       ]
     },
     {

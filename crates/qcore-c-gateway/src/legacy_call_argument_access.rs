@@ -2089,7 +2089,10 @@ impl Parser<'_> {
         position: Position,
         withheld_callee: bool,
     ) -> Option<ArgumentRead> {
+        // The declaration reader types the links; without Clang's reading of
+        // the body nothing confirms it, and the chain keeps its refusal.
         if !self.typed_types.is_readable()
+            || self.typed_positions_index().is_none()
             || !admits_chain_call_actual(position, withheld_callee, true)
         {
             return None;
@@ -2168,6 +2171,7 @@ impl Parser<'_> {
         if description != GATE_REFUSAL
             || super::contains_braces(tokens)
             || !self.typed_types.is_readable()
+            || self.typed_positions_index().is_none()
         {
             return None;
         }

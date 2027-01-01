@@ -64,7 +64,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
     RuleEntryPoint {
         rule_id: "W44-INDIRECT-CALL-ARGUMENT-ACCESS",
         entry_point: "statement-fallback::call_argument_access",
-        adversarial_case_ids: &["bound-untracked-multi-hop-addr"],
+        adversarial_case_ids: &["released-root-multi-hop-addr"],
     },
     RuleEntryPoint {
         rule_id: "10s",
@@ -156,7 +156,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
     RuleEntryPoint {
         rule_id: "14c",
         entry_point: "scalar_element_address::shape_admitted",
-        adversarial_case_ids: &["bound-untracked-multi-hop-addr"],
+        adversarial_case_ids: &["released-root-multi-hop-addr"],
     },
     RuleEntryPoint {
         rule_id: "41",
@@ -221,7 +221,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         rule_id: "11d",
         entry_point: "bound_untracked",
         adversarial_case_ids: &[
-            "bound-untracked-multi-hop-addr",
+            "released-root-multi-hop-addr",
             "bound-untracked-tracked-root-store",
             "derived-null-premise-mixed",
         ],
@@ -303,7 +303,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         rule_id: "118",
         entry_point: "bound_untracked_store_address::admit_borrowed_address",
         adversarial_case_ids: &[
-            "bound-untracked-multi-hop-addr",
+            "released-root-multi-hop-addr",
             "bound-untracked-tracked-root-store",
         ],
     },

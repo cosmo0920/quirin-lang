@@ -3758,6 +3758,10 @@ a path that tracks no custody and refused nothing.
     target-free borrow. `QCore.UnionBitfieldPlace`, bound to the Rust
     decision table by a shared-vector test and reusing
     `QCore.DisjointFootprint`; [report](../reports/archive/gateway-and-clang/cg13-union-and-bitfield-places/README.md).
+    **Amended by card W45-RETURN-POINTER-RESULT-READS (user decision
+    2027-01-01):** a pointer read through a union member is refused in a
+    `return`: a caller would use it with no view of which member was stored
+    last (`Reader::saw_union`, `QCore.ReturnPointerResultReads`).
 
 <a id="constraint-10x"></a>
 
@@ -11353,6 +11357,12 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `a_bound_root_is_never_read`, `the_interior_alias_is_the_pointer_reads`,
     `a_release_through_the_alias_discharges_nothing`,
     `the_alias_is_never_known_non_null`), bound to `INTERIOR_VECTORS`.
+    **Amended by card W43-INDEX-TRAVERSAL-STEP-COMPUTED (user decision
+    2027-01-01):** `&buf[E]`, under a pointer cast or not, is also read for a
+    tracked root that is live and non-null there; the alias carries no custody,
+    and a released root or a use of the alias after the root's release stays
+    refused (`QCore.PointerStepComputedOffset`,
+    `tests/pointer_step_computed_offset.rs`).
 
 <a id="constraint-14c"></a>
 
@@ -14332,8 +14342,8 @@ that only when every arriving edge has it.
     `mes_refuse_premise_missing` `!#mes_premise_carried()`.
     Parity runs record each consultation (`position: "member-handoff"`, the
     refusal's id and formula). **Do not** admit a realloc self-assignment
-    (no provider change here), a borrowed use of the place after the store,
-    a store through a pointer hop below the formal or through a local alias
+    (no provider change here), a use of the place after the store other than
+    the amendment's below, a store through a pointer hop below the formal or through a local alias
     of it, a value read from memory, or a caller of an admitted body; **do
     not** publish a summary for a body with a hand-off. Not in this rule: the
     caller half (CG11 field links on a tracked parent; establishing the old
@@ -14353,6 +14363,22 @@ that only when every arriving edge has it.
     **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** a use of the
     place through `(p)->F` or `(*p).F` before the store is `PlaceUsed` too.
     [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
+    **Amended by card MEMBER-EFFECT-STORES-BORROWED-USE-AFTER (user decision
+    2027-01-01 on null values):** after the store the place may also be a whole
+    actual of a direct contracted call whose parameters are all `Borrowed` (a
+    call returning an alias only as a discarded statement), or the base of one
+    direct field access `P->F->f`. Each such use reads the value as non-null:
+    when the flow finds that the stored value may be null, it must stand in the
+    statement of an `if` whose whole condition finds the place non-null, or
+    after an `if` on the null place in an enclosing block whose statement ends
+    in `return`; otherwise the store is `mes_refuse_place_used`
+    (`unguarded_value_use`, `value_may_be_null`). **Do not** read a conjunction,
+    a test in a sibling block, or a null arm that can fall through as a guard.
+    `QCore.MemberHandoffBorrowedUseAfter`
+    (`post_store_trace_preserves_custody_and_non_dangling`,
+    `possibly_null_unguarded_use_refused`,
+    `admitted_uses_never_dereference_null`), bound by
+    `tests/member_handoff_borrowed_use_after.rs`.
 
 <a id="constraint-39"></a>
 
@@ -20531,7 +20557,21 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
       owner when the premise holds; tracked owners keep
       `resolved_aggregate_owner` / `bound_read_resolves`. Custody positions
       (`Released`, `Consumed`, `Owned`, `Out`, `Stored`, `Removed`) and
-      multi-hop `&p->a->b` stay refused.
+      multi-hop `&p->a->b` stay refused by this rule.
+    * **Amended by card W44-CHAIN-CALL (user decision 2027-01-01).** A
+      multi-hop `&p->a->b` of a non-pointer, non-union member, or a bounded
+      member-chain read, at a declared `Borrowed` formal of a contracted
+      callee that is not withheld is read by `chain_call_actual_argument`
+      (`legacy_call_argument_access.rs`): every link keeps its
+      W44-INDIRECT-CHAIN-ACCESS obligation, so an unchecked nullable or
+      released root, a link stored null and every custody position stay
+      refused. It needs Clang's reading of the body: without it the chain is
+      refused, as is a scalar chain destination of a contracted call. An
+      address only compared (`x && &p != 0`) exposes no slot and does not bar
+      the read; one that escapes (`f(&p)`, `a = &p`) does.
+      `QCore.ChainCallActuals`, bound by `tests/chain_call_actuals.rs`;
+      `multi_hop_address_never_admitted` below is about this rule's own
+      decision and stands.
     * **Lean parity.** `QCore.BoundUntrackedStoreAndAddress`
       (`AuditBoundUntrackedStoreAndAddress.lean`): `store_vectors_hold`,
       `address_vectors_hold`, `premiseHolds_iff`, `admitScalarStore_iff`,

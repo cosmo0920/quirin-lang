@@ -478,6 +478,7 @@ impl Parser<'_> {
                 value: "same-object-derived",
                 name: None,
                 tracked_out: None,
+                needs_nonnull: false,
             },
             access: Box::new(self.scalar_form_instruction(plan, None)),
             fallback: Box::new(fallback.clone()),

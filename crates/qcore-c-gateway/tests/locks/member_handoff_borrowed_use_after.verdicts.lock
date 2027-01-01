@@ -99,6 +99,24 @@
       "source_sha256": "9ddc284b420d4c6bb78e18219f91643c7fee9742a46ec13b804b5c83abbde9f5",
       "verdict": "Safe"
     },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#12": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e48d33e774d8d4a9bd5c0ac354116c547fac23289fc9510ae30264520807f1ef",
+      "verdict": "Safe"
+    },
+    "borrowed_post_store_uses_are_admitted_under_mes_caller_slot#13": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8034ef87ebc683aa35b7c7d28ad44a7a04d1a9c870ff2a2f0d28441866c425df",
+      "verdict": "Safe"
+    },
     "non_borrowed_or_unsafe_post_store_uses_stay_refused#01": {
       "contracts": "member_handoff_borrowed_use_after",
       "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
@@ -308,6 +326,116 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "5b26930514a3a8a60bd282e3788c73d246a8a4d0a0c2235faa3c2ef691c32edb",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#19": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cea6e68c43d06f633a56b9103f055c76e505ae0ba02c8e9c05a86769e4e2a70e",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#20": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fbd8ca2a691566294c45666053b0691957412b03068d1168a46b9791c420deaf",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#21": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->buf`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9bfac73af3b1c00741ed3074ca92e111ed9281f9a8faac335e6fd66990300986",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#22": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "695738932977ae1cd5445a9370643f06f17749b285e5f571db93065f5570490e",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#23": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4b17cc67e532a7182f16f867ffa075c1cd69ef008e7bab9067792f8d70a91a83",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#24": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "12cc4a0582d1b78fb08f4a87fa0e47441b86a5f66fedd92180e142cf671626cd",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#25": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7c2b094c4896e37a43c1e01db6dd9407640f1c3e2c29266d131fd0f1ac0d8c23",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#26": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "807313ac3975c3d3441d4da6b10c792bf17029be70b36d83a174c4006110241f",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#27": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "233042389338e61f8da11284861b078173059e99ae035509578db46ae01b8940",
+      "verdict": "Unknown"
+    },
+    "non_borrowed_or_unsafe_post_store_uses_stay_refused#28": {
+      "contracts": "member_handoff_borrowed_use_after",
+      "contracts_sha256": "eb1488b7f22e7954bc2cba89dd91abc6a0e511ed016e827fc57ac962ec97f227",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `state->node`, a member of the formal `state` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "64979259d5e167ba7731a41e2e233bb65eb8f23743d28d1e65a713fc2a659b42",
       "verdict": "Unknown"
     }
   },

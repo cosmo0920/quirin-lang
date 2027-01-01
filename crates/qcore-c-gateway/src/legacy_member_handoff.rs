@@ -305,7 +305,7 @@ impl Parser<'_> {
             is_call,
             &value_name,
         );
-        let (facts, access, callee_tokens) = match reading {
+        let (facts, access, callee_tokens, needs_nonnull) = match reading {
             Ok(reading) => reading,
             Err(reason) => {
                 rule::record(&self.typed_path_function, line, &spelled, Err(reason));
@@ -413,6 +413,7 @@ impl Parser<'_> {
                 value: rule::HANDOFF,
                 name: Some(name),
                 tracked_out: None,
+                needs_nonnull,
             },
             access: Box::new(stored),
             fallback: Box::new(fallback),
@@ -426,7 +427,8 @@ impl Parser<'_> {
     }
 
     /// The parser's facts of one candidate, the destination's read and chain,
-    /// and the stored call's token range in `tokens`; `Err` names a refusal
+    /// the stored call's token range in `tokens`, and whether the place is
+    /// used later as a non-null pointer untested; `Err` names a refusal
     /// read before the decision could be asked.
     #[allow(clippy::too_many_arguments, clippy::type_complexity)]
     fn member_handoff_reading(
@@ -445,6 +447,7 @@ impl Parser<'_> {
             Facts,
             (LegacyInstruction, AccessChain),
             Option<(usize, usize)>,
+            bool,
         ),
         Reason,
     > {
@@ -663,7 +666,8 @@ impl Parser<'_> {
             old_value_unbound: true,
             value_live_owed: true,
         };
-        Ok((facts, (read, chain), callee_tokens))
+        let needs_nonnull = rule::unguarded_value_use(&body, base, place, store_end);
+        Ok((facts, (read, chain), callee_tokens, needs_nonnull))
     }
 
     /// Card **CUSTODY-BREAKAGE-SETTER-HANDOFF** (rule 38k extended): a bare
@@ -1104,6 +1108,8 @@ impl Parser<'_> {
                     value: rule::HANDOFF,
                     name: Some(name),
                     tracked_out: None,
+                    // `place_and_formal` admitted null tests only.
+                    needs_nonnull: false,
                 },
                 access: Box::new(stored),
                 fallback: Box::new(fallback),
@@ -1150,6 +1156,17 @@ fn value_live_owed(state: &super::AbstractState, name: &str) -> bool {
             status & super::LIVE != 0
                 && status & (super::RELEASED | super::ESCAPED | super::CONTAINED) == 0
         }) && !state.unresolved_effect_sites.contains(site)
+    })
+}
+
+/// Whether the bound value may be null on some path reaching the store.
+fn value_may_be_null(state: &super::AbstractState, name: &str) -> bool {
+    state.pointers.get(name).is_none_or(|pointer| {
+        pointer.may_be_null
+            || pointer
+                .targets
+                .iter()
+                .any(|site| state.nullable_sites.contains(site))
     })
 }
 
@@ -1231,6 +1248,10 @@ pub(super) fn transfer(
     );
     if !value_live_owed(&bound, name) {
         return refuse(Reason::StaleValue, state, diagnostics);
+    }
+    // A later untested use of the place would dereference the null value.
+    if store.needs_nonnull && value_may_be_null(&bound, name) {
+        return refuse(Reason::PlaceUsed, state, diagnostics);
     }
     diagnostics.extend(scratch);
     let mut state = base(

@@ -46,3 +46,7 @@ or aliasing writes, and pre-store non-null-test uses fail-closed. -/
 #print axioms QCore.MemberHandoffBorrowedUseAfter.intervening_aliasing_write_refused
 #print axioms QCore.MemberHandoffBorrowedUseAfter.pre_store_non_null_use_still_refused
 #print axioms QCore.MemberHandoffBorrowedUseAfter.refused_post_store_trace_never_safe
+#print axioms QCore.MemberHandoffBorrowedUseAfter.possibly_null_unguarded_use_refused
+#print axioms QCore.MemberHandoffBorrowedUseAfter.null_check_only_refuses_more
+#print axioms QCore.MemberHandoffBorrowedUseAfter.non_null_value_keeps_the_decision
+#print axioms QCore.MemberHandoffBorrowedUseAfter.admitted_uses_never_dereference_null

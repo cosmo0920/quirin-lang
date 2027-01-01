@@ -290,6 +290,7 @@ impl Parser<'_> {
                 value: OWNED_OUT,
                 name: None,
                 tracked_out,
+                needs_nonnull: false,
             },
             access: Box::new(call),
             fallback: Box::new(LegacyInstruction::Unknown {

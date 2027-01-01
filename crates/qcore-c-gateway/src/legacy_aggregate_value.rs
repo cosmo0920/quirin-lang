@@ -478,6 +478,7 @@ fn guarded_initializer(
                 value: "null",
                 name: None,
                 tracked_out: None,
+                needs_nonnull: false,
             },
             access: Box::new(access),
             fallback: Box::new(fallback.clone()),

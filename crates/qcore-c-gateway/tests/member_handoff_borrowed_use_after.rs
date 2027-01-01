@@ -195,6 +195,17 @@ fn borrowed_post_store_uses_are_admitted_under_mes_caller_slot() {
              state->other_buf = q_alloc(); \
              memcpy(state->buf, src, n); \
          }",
+        // A possibly-null value read only under a null test of the member.
+        "void subject(struct State *state) { \
+             state->node = q_maybe_alloc(); \
+             if (state->node) { state->node->val = 1; } \
+         }",
+        "int subject(struct State *state) { \
+             state->node = q_maybe_alloc(); \
+             if (state->node == 0) { state->count = 0; return -1; } \
+             state->node->val = 1; \
+             return 0; \
+         }",
     ] {
         let summary = analyse(body);
         assert_eq!(summary.status, AnalysisStatus::Safe, "{body}: {summary:?}");
@@ -373,6 +384,88 @@ fn non_borrowed_or_unsafe_post_store_uses_stay_refused() {
                  state->buf = new_buf; \
                  memcpy(state->buf, src, n); \
                  return 0; \
+             }",
+        ),
+        // A possibly-null value read through the member with no null test, or
+        // with a test that does not cover the use.
+        (
+            "null value: field write",
+            "void subject(struct State *state) { \
+                 state->node = q_maybe_alloc(); \
+                 state->node->val = 1; \
+             }",
+        ),
+        (
+            "null value: field write through a local",
+            "void subject(struct State *state) { \
+                 struct Node *n = q_maybe_alloc(); \
+                 state->node = n; \
+                 state->node->val = 1; \
+             }",
+        ),
+        (
+            "null value: borrowed call",
+            "void subject(struct State *state, const void *src, size_t n) { \
+                 state->buf = q_maybe_alloc(); \
+                 memcpy(state->buf, src, n); \
+             }",
+        ),
+        (
+            "null value: use before the test",
+            "int subject(struct State *state) { \
+                 state->node = q_maybe_alloc(); \
+                 state->node->val = 1; \
+                 if (!state->node) return -1; \
+                 return 0; \
+             }",
+        ),
+        (
+            "null value: the null arm falls through",
+            "void subject(struct State *state) { \
+                 state->node = q_maybe_alloc(); \
+                 if (!state->node) { state->count = 0; } \
+                 state->node->val = 1; \
+             }",
+        ),
+        (
+            "null value: the null arm returns on one path only",
+            "void subject(struct State *state, int c) { \
+                 state->node = q_maybe_alloc(); \
+                 if (!state->node) { if (c) return; } \
+                 state->node->val = 1; \
+             }",
+        ),
+        (
+            "null value: the test is in another block",
+            "void subject(struct State *state, int c) { \
+                 state->node = q_maybe_alloc(); \
+                 if (c) { if (!state->node) return; } \
+                 state->node->val = 1; \
+             }",
+        ),
+        (
+            "null value: the use is in the null arm",
+            "void subject(struct State *state) { \
+                 state->node = q_maybe_alloc(); \
+                 if (state->node) { state->count = 1; } else { state->node->val = 1; } \
+             }",
+        ),
+        (
+            "null value: a case label jumps over the test",
+            "void subject(struct State *state, int c) { \
+                 state->node = q_maybe_alloc(); \
+                 switch (c) { \
+                 case 0: if (!state->node) return; \
+                 case 1: state->node->val = 1; \
+                 } \
+             }",
+        ),
+        (
+            "null value: another member is tested",
+            "void subject(struct State *state) { \
+                 state->node = q_maybe_alloc(); \
+                 if (!state->buf) return; \
+                 state->node->val = 1; \
              }",
         ),
     ] {

@@ -433,11 +433,22 @@ fn rule118_bound_untracked_store_and_address_negative_controls() {
         assert_eq!(run.status, AnalysisStatus::Unknown, "{call}: {run:?}");
     }
 
-    // 5. Multi-hop `&r->next->in` at a `Borrowed` formal stays refused.
+    // 5. Multi-hop `&r->next->in` at a `Borrowed` formal is W44-CHAIN-CALL's
+    // (rule 118 amended): Safe where every link resolves, refused below an
+    // unchecked nullable root, a link stored null, or a custody position.
     let run = self::run(&format!(
         "{defs}void subject(struct R *o) {{ struct R *r = bu_get(o); if (!r) return; q_observe(&r->next->in); }}"
     ));
-    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
+    assert_eq!(run.status, AnalysisStatus::Safe, "{run:?}");
+    for body in [
+        "struct R *r = bu_interior(o); q_observe(&r->next->in);",
+        "o->next = 0; q_observe(&o->next->in);",
+        "struct R *r = bu_get(o); if (!r) return; q_free(&r->next->in);",
+        "struct R *r = q_alloc(); q_free(r); q_observe(&r->next->in);",
+    ] {
+        let run = self::run(&format!("{defs}void subject(struct R *o) {{ {body} }}"));
+        assert_ne!(run.status, AnalysisStatus::Safe, "{body}: {run:?}");
+    }
 
     // 6. Post-refusal (`state.unmodeled`): both scalar store and `&r->in` stay refused.
     let run = self::run(&format!(

@@ -1053,6 +1053,106 @@ where
     Ok(allowed_field_arrows)
 }
 
+/// What a condition that is exactly one null test of `base->place` says when
+/// it holds: `Some(true)` the place is non-null, `Some(false)` it is null.
+/// Any other condition (a conjunction included) answers nothing.
+fn exact_null_condition(condition: &[&str], base: &str, place: &[String]) -> Option<bool> {
+    let whole = |tokens: &[&str]| {
+        tokens.first() == Some(&base)
+            && member_path(tokens, 1)
+                .is_some_and(|(path, end)| path == place && end == tokens.len())
+    };
+    let null = |tokens: &[&str]| null_constant(tokens, 0) == Some(tokens.len());
+    if whole(condition) {
+        return Some(true);
+    }
+    if let ["!", rest @ ..] = condition
+        && whole(rest)
+    {
+        return Some(false);
+    }
+    let at = condition.iter().position(|t| matches!(*t, "==" | "!="))?;
+    let (left, right) = (&condition[..at], &condition[at + 1..]);
+    ((whole(left) && null(right)) || (null(left) && whole(right))).then_some(condition[at] == "!=")
+}
+
+/// Whether the use of `base->place` at `at` runs only where the place was
+/// found non-null after the store: it stands in the statement controlled by
+/// `if (base->place)`, or after an `if (!base->place)` in an enclosing block
+/// whose statement ends in `return`. The body has no loop around the store
+/// and no `goto`, and no admitted use writes the place, so the test still
+/// holds at the use. Every other shape answers `false`.
+fn null_guarded(body: &[&str], base: &str, place: &[String], store_end: usize, at: usize) -> bool {
+    (store_end + 1..at).any(|test| {
+        if body[test] != "if"
+            || !matches!(body[test - 1], ";" | "{" | "}")
+            || body[test..at]
+                .iter()
+                .any(|t| matches!(*t, "case" | "default"))
+        {
+            return false;
+        }
+        let Some(close) = matching(body, test + 1, "(", ")") else {
+            return false;
+        };
+        let Some(non_null) = exact_null_condition(&body[test + 2..close], base, place) else {
+            return false;
+        };
+        let first = close + 1;
+        // The last token of the controlled statement.
+        let last = match body.get(first).copied() {
+            Some("{") => matching(body, first, "{", "}"),
+            Some("if" | "for" | "while" | "do" | "switch") | None => None,
+            Some(_) => (first..body.len()).find(|&end| body[end] == ";"),
+        };
+        let Some(last) = last else {
+            return false;
+        };
+        if non_null {
+            return first <= at && at <= last;
+        }
+        // The null arm leaves the body: its last statement is a `return`.
+        let end = if body[last] == "}" { last - 1 } else { last };
+        let start = (first..end)
+            .rev()
+            .find(|&from| matches!(body[from], ";" | "{" | "}"))
+            .map_or(first, |from| from + 1);
+        if last >= at || body[end] != ";" || body[start] != "return" {
+            return false;
+        }
+        // The use is in the test's own block or one nested in it.
+        let mut depth = 0i64;
+        body[last + 1..at].iter().all(|token| {
+            match *token {
+                "{" => depth += 1,
+                "}" => depth -= 1,
+                _ => {}
+            }
+            depth >= 0
+        })
+    })
+}
+
+/// Whether some use of `base->place` after `store_end`, other than a null
+/// test, is not under a null test of the place ([`null_guarded`]). Such a use
+/// reads the stored value as non-null, so the flow admits the hand-off only
+/// when the value is not null on any path
+/// (`QCore.MemberHandoffBorrowedUseAfter.decideValueUse`).
+#[must_use]
+pub fn unguarded_value_use(body: &[&str], base: &str, place: &[String], store_end: usize) -> bool {
+    let quiet = unevaluated(body);
+    (store_end + 1..body.len()).any(|index| {
+        body[index] == base
+            && !quiet[index]
+            && !matches!(body[index - 1], "->" | ".")
+            && member_path(body, index + 1).is_some_and(|(path, end)| {
+                path == place
+                    && !null_test(body, index, end)
+                    && !null_guarded(body, base, place, store_end, index)
+            })
+    })
+}
+
 /// `#mes_indirect` at a site after `store_end`: a `->` whose base is not the
 /// formal `base` itself, a subscript, or a unary `*`, outside a `sizeof`
 /// operand. Any of them could reach the place through an alias of the
