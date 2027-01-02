@@ -158,6 +158,7 @@ fn clang_available() -> bool {
 #[derive(Debug)]
 struct Run {
     status: AnalysisStatus,
+    #[allow(dead_code)]
     diagnostics: Vec<LegacyDiagnosticKind>,
 }
 

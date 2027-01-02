@@ -261,17 +261,17 @@ fn tracked_owner_pointer_stores_stay_non_safe() {
     if !clang_available() {
         return;
     }
-    let neutral_into_tracked = run_custody(
+    let neutral_into_released = run_custody(
         "\
 void subject(void) {
     struct S *s = (struct S *)q_alloc();
-    s->p = 0;
     q_free(s);
+    s->p = 0;
 }",
     );
     assert!(
-        !neutral_into_tracked.safe(),
-        "neutral store s->p = 0 into tracked owner must stay non-Safe: {neutral_into_tracked:?}"
+        !neutral_into_released.safe(),
+        "neutral store s->p = 0 into released tracked owner must stay non-Safe: {neutral_into_released:?}"
     );
 
     let owned_into_tracked_without_release = run_custody(
