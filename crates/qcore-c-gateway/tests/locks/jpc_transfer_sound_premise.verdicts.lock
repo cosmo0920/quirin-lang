@@ -1,0 +1,77 @@
+{
+  "cases": {
+    "address_taken_local_across_uncontracted_call_stays_non_safe#01": {
+      "contracts": "jpc_transfer_sound_premise",
+      "contracts_sha256": "c9ded2ad185df58b780ae34cc753268f5109be316a1753786130ace081816840",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `q_opaque`\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4e6c5e3e3645d004c0f7e7d349876f39cc41f41debdf93316d781ebd2e9891bc",
+      "verdict": "Unknown"
+    },
+    "callback_formal_overwrite_forgets_provenance_non_safe#01": {
+      "contracts": "jpc_transfer_sound_premise",
+      "contracts_sha256": "c9ded2ad185df58b780ae34cc753268f5109be316a1753786130ace081816840",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"callback invocation through `cb` overwrites tracked pointer `p`\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2ac5b47b7ff0fd054da747ae347aaf19e4e45be08305519ce5da3ee5934b0390",
+      "verdict": "Unknown"
+    },
+    "conditional_acquire_alias_and_framed_call_preserves_provenance_safe#01": {
+      "contracts": "jpc_transfer_sound_premise",
+      "contracts_sha256": "c9ded2ad185df58b780ae34cc753268f5109be316a1753786130ace081816840",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b0e293018930e2cb4ce4c48b668a23b01a7b61982f8eef3698388457ad9418b1",
+      "verdict": "Safe"
+    },
+    "off_cycle_conditional_acquire_survives_loop_with_framed_call_safe#01": {
+      "contracts": "jpc_transfer_sound_premise",
+      "contracts_sha256": "c9ded2ad185df58b780ae34cc753268f5109be316a1753786130ace081816840",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "771df2f72e253168e2df275acccaf04dbde595956ab17419f74f736cf196774a",
+      "verdict": "Safe"
+    },
+    "rebound_by_external_pointer_on_branch_stays_non_safe#01": {
+      "contracts": "jpc_transfer_sound_premise",
+      "contracts_sha256": "c9ded2ad185df58b780ae34cc753268f5109be316a1753786130ace081816840",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b030966a0f6234646b07b61c1babda2a9c81170c1e622a2d202873c2147b85cd",
+      "verdict": "Unknown"
+    },
+    "unmodeled_call_in_loop_forgets_provenance_non_safe#01": {
+      "contracts": "jpc_transfer_sound_premise",
+      "contracts_sha256": "c9ded2ad185df58b780ae34cc753268f5109be316a1753786130ace081816840",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `q_unmodeled`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3f84b8b382a606b0825f9c474137ed5484b40249448e7072e605ad6df8d2ae5a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "jpc_transfer_sound_premise"
+}

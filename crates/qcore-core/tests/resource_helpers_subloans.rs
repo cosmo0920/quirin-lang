@@ -345,7 +345,11 @@ fn refuses_returning_borrowed_parameter_as_owned() {
         })
         .expect_err("returning a borrowed parameter as OwnedBytes must fail closed");
         assert_eq!(refusal.category, RefusalCategory::Ownership);
-        assert!(refusal.message.contains("owned return requires live owned bytes"));
+        assert!(
+            refusal
+                .message
+                .contains("owned return requires live owned bytes")
+        );
     }
 }
 
@@ -618,7 +622,11 @@ fn refuses_writing_shared_borrow_and_dropping_any_borrow_parameter() {
         })
         .expect_err("dropping a borrowed parameter must fail closed");
         assert_eq!(refusal.category, RefusalCategory::Ownership);
-        assert!(refusal.message.contains("borrowed bytes parameter cannot be dropped"));
+        assert!(
+            refusal
+                .message
+                .contains("borrowed bytes parameter cannot be dropped")
+        );
     }
 }
 

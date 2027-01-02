@@ -1,0 +1,223 @@
+{
+  "cases": {
+    "differing_record_layout_in_member_signature_refuses#01": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3afaaffca1eb2cfb8ec73b3aeb05107d94bf977c57edb81faf5d4fb04d45d1a1",
+      "verdict": "Safe"
+    },
+    "differing_record_layout_in_member_signature_refuses#02": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type differs from the home definition's type: `struct item` has different layouts in the two units\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e3ea9f051d46ec9df290289a63ae32352bb15924e6eff17803c352bf5b955cc8",
+      "verdict": "Unknown"
+    },
+    "matching_member_function_pointer_agrees_with_home_definition#01": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5fa0a6ed112334e49fe08e96cdbb6dfe0f9b97cf27f6f4b0459b769c4b292eaa",
+      "verdict": "Safe"
+    },
+    "matching_member_function_pointer_agrees_with_home_definition#02": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "49cabd963f1b033903ccfb37f69a169e6141c93c8bd69a9126bcae864c3522db",
+      "verdict": "Safe"
+    },
+    "mismatched_member_type_refuses_even_when_caller_name_decl_matches#01": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a48495723376891e7e1dff1acac9e93ef9e01ae69fdf8196d333fe6e610c0ff3",
+      "verdict": "Safe"
+    },
+    "mismatched_member_type_refuses_even_when_caller_name_decl_matches#02": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "75e2057da40349419052b765479867bb7a450ed4c7894703ff6a4f1fbe131e38",
+      "verdict": "Safe"
+    },
+    "mismatched_member_type_refuses_even_when_caller_name_decl_matches#03": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type differs from the home definition's type: caller `fn(int, int, int; cc=\\\"cdecl\\\")`, home `fn(ptr(void), unsigned long; cc=\\\"cdecl\\\")`\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "50a02963e51dc2feaf81353995e30716a2b0d05cb85316621bcd40605fed8ef5",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#01": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member `T.cb`: Clang AST rejected source: <stdin>:4:35: error: incomplete definition of type 'struct T'\\n    4 | typedef __typeof__(((struct T *)0)->cb) __quirin_link_member_type_T_cb;\\n      |                    ~~~~~~~~~~~~~~~^\\n<stdin>:1:8: note: forward declaration of 'struct T'\\n    1 | struct T;\\n      |        ^\\n1 error generated.\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4f04646c99f725648503a956f5a77cbe17e56100b079496236189d4c73bef8bf",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#02": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member `T.cb`: Clang AST rejected source: <stdin>:4:37: error: no member named 'cb' in 'struct T'\\n    4 | typedef __typeof__(((struct T *)0)->cb) __quirin_link_member_type_T_cb;\\n      |                    ~~~~~~~~~~~~~~~  ^\\n1 error generated.\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "17468c542e40c6c66b7e5661063246fb11f7f9e94bc4b8fa8c790c23a1429287",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#03": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member `T.cb` pointee is not a prototyped function (BuiltinType)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1282ab1cd2feb2cfa67e1919291eff314697fd599de487b256f45c359469c349",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#04": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member `T.cb` is not a function pointer (BuiltinType)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "42c2f2d658f54bec4af7d85c72c8e15d411b09d1c8fde284300d5bd47b2379ae",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#05": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member `T.cb` pointee is not a prototyped function (FunctionNoProtoType)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "016153c7ed8bc1da3dfbdaf734608705a32814799e30f544f4b0e1a4dfc93b95",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#06": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: unnamed or unreadable tag type `anon_t`\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "941bcf8eae8b0b5e4edeca9559a93f37df09ae0aca8c3a0289b9e71697056860",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#07": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member key `` has no field segment\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2d4cc1407f16a207d3563346dbcc5dc97e2c30da505e031b5eb6510a76c7395c",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#08": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member key `T` has no field segment\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0c0bb25d6cc0e988f554c8f0afdd1fcd34235093727b083990eecf62af6d56d0",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#09": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member key `T.` has non-identifier field ``\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1993f7ea01e5110b6acfb1cc479081b2835184898a0eb7e88a4566ba1bd4c6da",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#10": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member key `.cb` has non-identifier record tag ``\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "133f38cca28d35c6a53bda9c4622ad49c33eb0e6dc39602cf3eb94e58d6a2cb0",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#11": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member key `T.u.*@arm.cb` has non-identifier field `*@arm`\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a021d94e1ebb2166e9c770eb490aa9293b62bb6e64b1746e5a0d89d7bfdb985e",
+      "verdict": "Unknown"
+    },
+    "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed#12": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [
+        "\"call type unavailable: member key `T.cb; int x` has non-identifier field `cb; int x`\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3cb4dcd9ef297a1085f7e9f8e4d78759acef7b12e40f2cfaf183eedc2a04a8fb",
+      "verdict": "Unknown"
+    },
+    "nested_struct_member_function_pointer_agrees_with_home#01": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "13429ab246bd6c0157dbf1696afc93da0a5e399eb5104ef1c6eb57d02704916a",
+      "verdict": "Safe"
+    },
+    "nested_struct_member_function_pointer_agrees_with_home#02": {
+      "contracts": "link_standing_member_call_type",
+      "contracts_sha256": "9ff6b80a1850ce0b1f11b2d8c7c99773bc0b4d4f0c27c504d1c8677a6bf73915",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7961b2cb1e0e250f9241d97ba927f8423723fe0100badb06e48d6331ae5f2efc",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "link_standing_member_call_type"
+}

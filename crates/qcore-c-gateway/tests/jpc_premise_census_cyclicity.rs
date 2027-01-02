@@ -29,21 +29,24 @@
 //!      consumer).
 //! - Negative fail-closed controls:
 //!   4. Cyclic CFG with on-cycle acquisition inside a loop stays non-`Safe`
-//!      (on-cycle site derives no binding, so `release_site` fails closed).
+//!   (on-cycle site derives no binding, so `release_site` fails closed).
 //!   5. Acyclic CFG with conditional acquisition and missing release stays
-//!      non-`Safe` (acyclic arm does not suppress a real leak).
+//!   non-`Safe` (acyclic arm does not suppress a real leak).
 //!   6. Cyclic CFG with off-cycle acquisition and missing release stays
-//!      non-`Safe` (cyclic arm does not suppress a real leak).
+//!   non-`Safe` (cyclic arm does not suppress a real leak).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no system `#include`, `.qv` contract source
 //! extension). Contracts are synthetic trusted test assumptions.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -86,8 +89,9 @@ fn analyze(name: &str, body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionS
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, name, &contracts)
-        .expect("C11 translation unit should parse and analyze");
+    let result =
+        verdict_lock::analyze_recorded_c11(&unit, name, &contracts, &format!("entry: {name}"))
+            .expect("C11 translation unit should parse and analyze");
     let program = match &result {
         UnrestrictedLegacyResult::Safe(cert) => &cert.summary,
         UnrestrictedLegacyResult::Unsafe(program)
@@ -294,4 +298,52 @@ void cyclic_off_cycle_missing_release(int c, int n) {
         "summary status must remain non-Safe for cyclic missing release: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/jpc_premise_census_cyclicity.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "jpc_premise_census_cyclicity",
+        "per-case",
+        "jpc_premise_census_cyclicity",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "synthetic/jpc_premise_census_cyclicity.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "acyclic_cfg_conditional_alloc_and_release_certifies_safe",
+                acyclic_cfg_conditional_alloc_and_release_certifies_safe as fn(),
+            ),
+            (
+                "cyclic_cfg_off_cycle_alloc_before_loop_certifies_safe",
+                cyclic_cfg_off_cycle_alloc_before_loop_certifies_safe as fn(),
+            ),
+            (
+                "cyclic_cfg_off_cycle_alloc_after_loop_certifies_safe",
+                cyclic_cfg_off_cycle_alloc_after_loop_certifies_safe as fn(),
+            ),
+            (
+                "cyclic_cfg_on_cycle_alloc_inside_loop_stays_non_safe",
+                cyclic_cfg_on_cycle_alloc_inside_loop_stays_non_safe as fn(),
+            ),
+            (
+                "acyclic_cfg_missing_release_stays_non_safe",
+                acyclic_cfg_missing_release_stays_non_safe as fn(),
+            ),
+            (
+                "cyclic_cfg_off_cycle_alloc_missing_release_stays_non_safe",
+                cyclic_cfg_off_cycle_alloc_missing_release_stays_non_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/jpc_premise_census_cyclicity.verdicts.lock"
+    ));
 }

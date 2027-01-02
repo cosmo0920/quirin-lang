@@ -1,0 +1,77 @@
+{
+  "cases": {
+    "absent_run_member_facts_stays_fail_closed_unknown#01": {
+      "contracts": "member_scope_recheck_raw_text",
+      "contracts_sha256": "5a74aae63328994470dcf69ca0f47af66414a6de19207f79c90b895a4697a895",
+      "diagnostics": [
+        "Unsupported { description: \"call to `serve_err`: the callbacks stored in `handle_s.conf.err_cb` are not a closed set of functions (no store into `handle_s.conf.err_cb` in this unit names a function) (callback-member-open)\" }"
+      ],
+      "entry": "use_err",
+      "rule_citation": null,
+      "source_sha256": "4f4f29d5ac962d478b9c348001063f825f49ea95c56679eb8ea8bb2eb6b6c878",
+      "verdict": "Unknown"
+    },
+    "macro_pasted_contracted_callback_store_closes_member_and_certifies_safe#01": {
+      "contracts": "member_scope_recheck_raw_text",
+      "contracts_sha256": "5a74aae63328994470dcf69ca0f47af66414a6de19207f79c90b895a4697a895",
+      "diagnostics": [],
+      "entry": "use_err",
+      "rule_citation": null,
+      "source_sha256": "4f4f29d5ac962d478b9c348001063f825f49ea95c56679eb8ea8bb2eb6b6c878",
+      "verdict": "Safe"
+    },
+    "macro_token_pasting_hidden_from_raw_text_is_revealed_by_preprocessing_and_blocks_safe#01": {
+      "contracts": "member_scope_recheck_raw_text",
+      "contracts_sha256": "5a74aae63328994470dcf69ca0f47af66414a6de19207f79c90b895a4697a895",
+      "diagnostics": [
+        "Unsupported { description: \"call to `serve_err`: callback `rogue` (from `handle_s.conf.err_cb`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "use_err",
+      "rule_citation": null,
+      "source_sha256": "4f4f29d5ac962d478b9c348001063f825f49ea95c56679eb8ea8bb2eb6b6c878",
+      "verdict": "Unknown"
+    },
+    "phase_two_line_splice_hidden_from_naive_raw_scan_is_revealed_and_blocks_safe#01": {
+      "contracts": "member_scope_recheck_raw_text",
+      "contracts_sha256": "5a74aae63328994470dcf69ca0f47af66414a6de19207f79c90b895a4697a895",
+      "diagnostics": [
+        "Unsupported { description: \"call to `serve_err`: callback `rogue` (from `handle_s.conf.err_cb`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "use_err",
+      "rule_citation": null,
+      "source_sha256": "4f4f29d5ac962d478b9c348001063f825f49ea95c56679eb8ea8bb2eb6b6c878",
+      "verdict": "Unknown"
+    },
+    "silent_excluded_unit_without_synthesis_preserves_closed_empty_closure_and_certifies_safe#01": {
+      "contracts": "member_scope_recheck_raw_text",
+      "contracts_sha256": "5a74aae63328994470dcf69ca0f47af66414a6de19207f79c90b895a4697a895",
+      "diagnostics": [],
+      "entry": "use_err",
+      "rule_citation": null,
+      "source_sha256": "4f4f29d5ac962d478b9c348001063f825f49ea95c56679eb8ea8bb2eb6b6c878",
+      "verdict": "Safe"
+    },
+    "silent_excluded_unit_without_synthesis_preserves_closed_empty_closure_and_certifies_safe#02": {
+      "contracts": "member_scope_recheck_raw_text",
+      "contracts_sha256": "5a74aae63328994470dcf69ca0f47af66414a6de19207f79c90b895a4697a895",
+      "diagnostics": [],
+      "entry": "use_err",
+      "rule_citation": null,
+      "source_sha256": "4f4f29d5ac962d478b9c348001063f825f49ea95c56679eb8ea8bb2eb6b6c878",
+      "verdict": "Safe"
+    },
+    "unreadable_dropped_exclusion_opens_every_member_and_stays_unknown#01": {
+      "contracts": "member_scope_recheck_raw_text",
+      "contracts_sha256": "5a74aae63328994470dcf69ca0f47af66414a6de19207f79c90b895a4697a895",
+      "diagnostics": [
+        "Unsupported { description: \"call to `serve_err`: the callbacks stored in `handle_s.conf.err_cb` are not a closed set of functions (1 unit(s) of the run may name it but were not read (first: extra/excluded_absent_header.c: its preprocessing failed: absent_generated.h not found)) (callback-member-open)\" }"
+      ],
+      "entry": "use_err",
+      "rule_citation": null,
+      "source_sha256": "4f4f29d5ac962d478b9c348001063f825f49ea95c56679eb8ea8bb2eb6b6c878",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_scope_recheck_raw_text"
+}

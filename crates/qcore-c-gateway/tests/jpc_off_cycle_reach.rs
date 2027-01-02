@@ -26,21 +26,24 @@
 //!      certifies `Safe` with certificate recheck.
 //! - Negative fail-closed controls (on-cycle acquisition):
 //!   4. On-cycle conditional allocation inside a loop (mirrors `cyclicExample`
-//!      node `1`) stays non-`Safe`.
+//!   node `1`) stays non-`Safe`.
 //!   5. Mixed cyclic CFG with both an off-cycle allocation and an on-cycle
-//!      allocation keeps the function non-`Safe` (the eligible site does not
-//!      admit the cycle-born site).
+//!   allocation keeps the function non-`Safe` (the eligible site does not
+//!   admit the cycle-born site).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no system `#include`, no pinned line
 //! numbers). Contracts are synthetic trusted test assumptions, not library
 //! facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -84,8 +87,9 @@ fn analyze(name: &str, body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionS
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, name, &contracts)
-        .expect("C11 translation unit should parse and analyze");
+    let result =
+        verdict_lock::analyze_recorded_c11(&unit, name, &contracts, &format!("entry: {name}"))
+            .expect("C11 translation unit should parse and analyze");
     let program = match &result {
         UnrestrictedLegacyResult::Safe(cert) => &cert.summary,
         UnrestrictedLegacyResult::Unsafe(program)
@@ -280,4 +284,46 @@ void mixed_off_and_on_cycle_allocs(int n, int c, int d) {
         "summary status must remain non-Safe when an on-cycle alloc co-occurs with an off-cycle alloc: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/jpc_off_cycle_reach.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "jpc_off_cycle_reach",
+        "per-case",
+        "jpc_off_cycle_reach",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "synthetic/jpc_off_cycle_reach.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "off_cycle_alloc_before_loop_in_cyclic_cfg_certifies_safe",
+                off_cycle_alloc_before_loop_in_cyclic_cfg_certifies_safe as fn(),
+            ),
+            (
+                "off_cycle_alloc_after_loop_in_cyclic_cfg_certifies_safe",
+                off_cycle_alloc_after_loop_in_cyclic_cfg_certifies_safe as fn(),
+            ),
+            (
+                "off_cycle_alloc_parallel_to_loop_in_cyclic_cfg_certifies_safe",
+                off_cycle_alloc_parallel_to_loop_in_cyclic_cfg_certifies_safe as fn(),
+            ),
+            (
+                "on_cycle_alloc_inside_loop_stays_non_safe",
+                on_cycle_alloc_inside_loop_stays_non_safe as fn(),
+            ),
+            (
+                "mixed_off_cycle_and_on_cycle_allocs_in_same_cfg_stays_non_safe",
+                mixed_off_cycle_and_on_cycle_allocs_in_same_cfg_stays_non_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/jpc_off_cycle_reach.verdicts.lock"));
 }

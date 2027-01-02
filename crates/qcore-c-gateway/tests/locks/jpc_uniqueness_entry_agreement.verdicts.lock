@@ -1,0 +1,66 @@
+{
+  "cases": {
+    "acyclic_chained_branches_with_alias_certifies_safe#01": {
+      "contracts": "jpc_uniqueness_entry_agreement",
+      "contracts_sha256": "2ff956976de3e18dee1aacd66e48a982d1294df4d01cc2778d1a26b50ea92487",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1edae6f204549adb5c272540a5afcd68cdae003ca96deeb4aa9e56581e80150d",
+      "verdict": "Safe"
+    },
+    "acyclic_conditional_alloc_without_release_stays_non_safe#01": {
+      "contracts": "jpc_uniqueness_entry_agreement",
+      "contracts_sha256": "2ff956976de3e18dee1aacd66e48a982d1294df4d01cc2778d1a26b50ea92487",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b5c851ce007ec70e3daaaedd707fd6aa2a99229c8c91bae4e895d46a1785be86",
+      "verdict": "Unsafe"
+    },
+    "acyclic_diamond_conditional_release_certifies_safe#01": {
+      "contracts": "jpc_uniqueness_entry_agreement",
+      "contracts_sha256": "2ff956976de3e18dee1aacd66e48a982d1294df4d01cc2778d1a26b50ea92487",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "920ce34054346733229b1a6ce3b830475d1cf12aa8fe836e028b937804e973b5",
+      "verdict": "Safe"
+    },
+    "cyclic_beside_off_cycle_alloc_preserves_empty_entry_and_certifies_safe#01": {
+      "contracts": "jpc_uniqueness_entry_agreement",
+      "contracts_sha256": "2ff956976de3e18dee1aacd66e48a982d1294df4d01cc2778d1a26b50ea92487",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8d1afde56211fb2170d1169daa4978755891f28474fd4ad09895dcf9ca53215d",
+      "verdict": "Safe"
+    },
+    "entry_formal_pointer_is_not_seeded_and_stays_non_safe#01": {
+      "contracts": "jpc_uniqueness_entry_agreement",
+      "contracts_sha256": "2ff956976de3e18dee1aacd66e48a982d1294df4d01cc2778d1a26b50ea92487",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3a4b6810b4bccb340dbc2e89e1f11fad1356715a14a54e5dcf55275bf0164675",
+      "verdict": "Unknown"
+    },
+    "on_cycle_alloc_with_pinned_entry_stays_non_safe#01": {
+      "contracts": "jpc_uniqueness_entry_agreement",
+      "contracts_sha256": "2ff956976de3e18dee1aacd66e48a982d1294df4d01cc2778d1a26b50ea92487",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "92625234b1a95724d633c8449ab8f530f9a97dbfa560b14b696faa0d230bb80b",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "jpc_uniqueness_entry_agreement"
+}

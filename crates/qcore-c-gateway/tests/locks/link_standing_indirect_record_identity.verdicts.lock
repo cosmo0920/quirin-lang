@@ -1,0 +1,180 @@
+{
+  "cases": {
+    "differing_function_pointer_member_record_refuses_fail_closed#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [
+        "RefusedRecordLayout { callee: \"helper\", record: \"struct ctx\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "38ca365959566f7a95860b4466c8cedf8ab96949639700ec90c5331698314db2",
+      "verdict": "Unknown"
+    },
+    "differing_function_pointer_member_record_refuses_fail_closed#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1224d892c531dcd3f2054828c2309cd38ee65d957bf5375b39936f73a49fd87e",
+      "verdict": "Safe"
+    },
+    "differing_member_pointer_target_struct_refuses_fail_closed#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [
+        "RefusedRecordLayout { callee: \"helper\", record: \"struct inner\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7d6a45bf7df064e171a0a5ddf81c5ac85969ebc0fa1384c205670abca933b8a3",
+      "verdict": "Unknown"
+    },
+    "differing_member_pointer_target_struct_refuses_fail_closed#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7c4863c30989a846d127ed454ea386925d0e6f2e0b355109426d2ba01b06340c",
+      "verdict": "Safe"
+    },
+    "differing_member_pointer_target_union_refuses_fail_closed#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [
+        "RefusedRecordLayout { callee: \"helper\", record: \"union payload\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8f247a54d621f5cf378a9369b30b939d4c58daf97ea6019c9371d305d6509d3d",
+      "verdict": "Unknown"
+    },
+    "differing_member_pointer_target_union_refuses_fail_closed#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f336c91cc217a3c9f7aa9ef5a4a6640f3b404c86bb11fef1cce2e495fc038ec9",
+      "verdict": "Safe"
+    },
+    "differing_mutual_cycle_member_pointer_refuses_fail_closed#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [
+        "RefusedRecordLayout { callee: \"helper\", record: \"struct b\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bd0307775b32f8f87735cef209ca36810e31a573e9f498def7bee9e9da033606",
+      "verdict": "Unknown"
+    },
+    "differing_mutual_cycle_member_pointer_refuses_fail_closed#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ef70c72145575cc1411cc1dc802fc3add8eeb894048debcf14845a0b2bd30849",
+      "verdict": "Safe"
+    },
+    "differing_two_hop_nested_member_pointer_refuses_fail_closed#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [
+        "RefusedRecordLayout { callee: \"helper\", record: \"struct leaf\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5915964b21511b93e1bfb0acf7136fd25568ad7106adbcf2487713baac50c796",
+      "verdict": "Unknown"
+    },
+    "differing_two_hop_nested_member_pointer_refuses_fail_closed#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7b4ddba4cfa78f121090f50dc3c596f1695c8343406f2745933b487eac2c0ae6",
+      "verdict": "Safe"
+    },
+    "direct_opaque_handle_still_admits_safe#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "75c4860783e179076de2ee334c9ac09b424433ccf1151e8bcde832d31cd557ce",
+      "verdict": "Safe"
+    },
+    "direct_opaque_handle_still_admits_safe#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2441de9a36f43f26ab812578f462c512d75a90fc9fd51e51c25893000c5c969b",
+      "verdict": "Safe"
+    },
+    "matching_deep_chain_and_self_referential_records_admit_safe#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bc3c131ff06b1c6afe90dde47bb64ef5606f2f818d8b2dd405afd12dc72bb260",
+      "verdict": "Safe"
+    },
+    "matching_deep_chain_and_self_referential_records_admit_safe#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e9ee925157fe129809868ca63bd62a4e4ddb4f4ce48dc68733d7ab3743f63bfc",
+      "verdict": "Safe"
+    },
+    "matching_member_pointer_record_admits_safe#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c5ee5c9058a053996fd509a0c23e4388fc81f8d2e3d0f034399a14fb9c589cb5",
+      "verdict": "Safe"
+    },
+    "matching_member_pointer_record_admits_safe#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6348a7955217959f3f1e494acaffe9c4e3f4773083b9da434053210542cc4289",
+      "verdict": "Safe"
+    },
+    "opaque_member_pointer_target_in_one_tu_refuses_fail_closed#01": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [
+        "RefusedRecordLayout { callee: \"helper\", record: \"struct inner\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "aed14e5af2064110025098977cfa9050b0e098b45b07a9e209cf4e874851f71f",
+      "verdict": "Unknown"
+    },
+    "opaque_member_pointer_target_in_one_tu_refuses_fail_closed#02": {
+      "contracts": "link_standing_indirect_record_identity",
+      "contracts_sha256": "712aac81c04c69daf7e1b7cc50915cc6c1ee3d46e2b0c5921f9ad81a63fe898c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c5da2fb34173d7a680f20dc241727097c7b9759bdfe441b7e79f97d73e409860",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "link_standing_indirect_record_identity"
+}

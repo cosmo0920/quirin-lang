@@ -39,18 +39,21 @@
 //!      differs across TUs terminates and refuses fail-closed.
 //! - Positive controls (must admit and certify `Safe`):
 //!   7. Matching member-pointer target `struct inner` across TUs agrees in
-//!      `link_call_type::agree` and admits `link_audit_with_context`
-//!      (`Verdict::Safe`).
+//!   `link_call_type::agree` and admits `link_audit_with_context`
+//!   (`Verdict::Safe`).
 //!   8. Matching two-hop chain and self-referential cycle (`struct node *next`)
-//!      across TUs agree in `link_call_type::agree` and admit
-//!      `link_audit_with_context` (`Verdict::Safe`).
+//!   across TUs agree in `link_call_type::agree` and admit
+//!   `link_audit_with_context` (`Verdict::Safe`).
 //!   9. Direct (depth-0) opaque handle (`struct handle;` in caller vs complete
-//!      `struct handle { int fd; };` in home, with no member pointers) still
-//!      agrees and admits (`Verdict::Safe`).
+//!   `struct handle { int fd; };` in home, with no member pointers) still
+//!   agrees and admits (`Verdict::Safe`).
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`/`unsigned long`, no `typedef enum`, and no hosted
 //! `#include`.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -193,7 +196,7 @@ fn link_pair(home_src: &str, caller_src: &str, callee: &str) -> LinkAuditReport 
         premise: "link_standing_indirect_record_identity fixture".into(),
         homes: BTreeMap::from([(callee.to_owned(), "home.c".to_owned())]),
     };
-    link_audit_with_context(
+    let report = link_audit_with_context(
         &scratch.store,
         &manifests,
         &contracts,
@@ -201,7 +204,22 @@ fn link_pair(home_src: &str, caller_src: &str, callee: &str) -> LinkAuditReport 
         &link_context_from_manifests(&manifests, true),
         false,
     )
-    .unwrap()
+    .unwrap();
+    for (function, row) in &report.functions {
+        let refusals = report.cross_unit_link_refusals.get(function);
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {function}\n// caller unit\n{caller_src}\n// home unit\n{home_src}"
+            ),
+            &format!("{:?}", row.verdict),
+            refusals
+                .into_iter()
+                .flatten()
+                .map(|one| format!("{one:?}"))
+                .collect(),
+        );
+    }
+    report
 }
 
 fn assert_refused_record_layout(home_src: &str, caller_src: &str, expected_record: &str) {
@@ -509,4 +527,64 @@ fn direct_opaque_handle_still_admits_safe() {
          }}\n"
     );
     assert_admitted_safe(&home_src, &caller_src);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/link_standing_indirect_record_identity.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "link_standing_indirect_record_identity",
+        "per-case",
+        "link_standing_indirect_record_identity",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "link_standing_indirect_record_identity.qv",
+            LINK_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "differing_member_pointer_target_struct_refuses_fail_closed",
+                differing_member_pointer_target_struct_refuses_fail_closed as fn(),
+            ),
+            (
+                "differing_member_pointer_target_union_refuses_fail_closed",
+                differing_member_pointer_target_union_refuses_fail_closed as fn(),
+            ),
+            (
+                "differing_two_hop_nested_member_pointer_refuses_fail_closed",
+                differing_two_hop_nested_member_pointer_refuses_fail_closed as fn(),
+            ),
+            (
+                "opaque_member_pointer_target_in_one_tu_refuses_fail_closed",
+                opaque_member_pointer_target_in_one_tu_refuses_fail_closed as fn(),
+            ),
+            (
+                "differing_function_pointer_member_record_refuses_fail_closed",
+                differing_function_pointer_member_record_refuses_fail_closed as fn(),
+            ),
+            (
+                "differing_mutual_cycle_member_pointer_refuses_fail_closed",
+                differing_mutual_cycle_member_pointer_refuses_fail_closed as fn(),
+            ),
+            (
+                "matching_member_pointer_record_admits_safe",
+                matching_member_pointer_record_admits_safe as fn(),
+            ),
+            (
+                "matching_deep_chain_and_self_referential_records_admit_safe",
+                matching_deep_chain_and_self_referential_records_admit_safe as fn(),
+            ),
+            (
+                "direct_opaque_handle_still_admits_safe",
+                direct_opaque_handle_still_admits_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/link_standing_indirect_record_identity.verdicts.lock"
+    ));
 }

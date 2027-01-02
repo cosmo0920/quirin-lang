@@ -1,0 +1,291 @@
+{
+  "cases": {
+    "block_scope_no_proto_declaration_fails_closed#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: Clang AST rejected source: <stdin>:3:20: error: use of undeclared identifier 'f'\\n    3 | typedef __typeof__(f) __quirin_link_call_type_f;\\n      |                    ^\\n1 error generated.\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a53688dbd19e17735089cd728499759e2f743a8548cce1e94039b87610911196",
+      "verdict": "Unknown"
+    },
+    "both_no_proto_zero_params_equal_return_and_zero_arg_calls_agree#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0137e976f1186c3a715bd07952d368be97698bd54f61b75a5e471d50fae7484a",
+      "verdict": "Safe"
+    },
+    "both_no_proto_zero_params_equal_return_and_zero_arg_calls_agree#02": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c92473fb488c8cb9a4af0a2756b007222e34f16b4e5838a86ddc30abe3057757",
+      "verdict": "Safe"
+    },
+    "caller_address_taken_or_indirect_use_fails_closed#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2f5e8f1a7ae2d7726b52e75ba9b213c8455def50ee8106eab9e9c7a04f60cbd2",
+      "verdict": "Unknown"
+    },
+    "caller_address_taken_or_indirect_use_fails_closed#02": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "97caa05c07319a4df2b9442e1b959be4c79ce43c4764eb0b726b0bf50994a74d",
+      "verdict": "Unknown"
+    },
+    "caller_address_taken_or_indirect_use_fails_closed#03": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b6fe1d3639ff8816e3273ba1e41b34a4d944e38011dd12f2727207b2e18af693",
+      "verdict": "Unknown"
+    },
+    "caller_address_taken_or_indirect_use_fails_closed#04": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2a08aa19afd94cbd62a56f44fbae423dd87e1971ee36cca826e3f955fd9d504a",
+      "verdict": "Unknown"
+    },
+    "caller_address_taken_or_indirect_use_fails_closed#05": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a6bda9daa479c908ec593d1f978b82e20d4338fad863e0517724428298cce5b0",
+      "verdict": "Unknown"
+    },
+    "caller_address_taken_or_indirect_use_fails_closed#06": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ab834020287a79900bc58d6618b53e049461ef469a980ae325bbb0a4ff5c235c",
+      "verdict": "Unknown"
+    },
+    "caller_address_taken_or_indirect_use_fails_closed#07": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8a48a2f1b0130a0b3f69b8422bfe046550621a61ddb348515f5c05b880445a4e",
+      "verdict": "Unknown"
+    },
+    "caller_address_taken_or_indirect_use_fails_closed#08": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "190484a5a304c96dc1a0a9c4c27b1b633fe16a05426591b42e2a295c8bfdc38d",
+      "verdict": "Unknown"
+    },
+    "caller_nonzero_argument_calls_fail_closed#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is called with 1 argument(s)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e1be88b417b5661360e76a15524c829b522adf238e250dfc49874663498d01fc",
+      "verdict": "Unknown"
+    },
+    "caller_nonzero_argument_calls_fail_closed#02": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is called with 2 argument(s)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7ad034df664af5fd66e31d2a004affbabf49e487abc31ec999e15b1cc5d07343",
+      "verdict": "Unknown"
+    },
+    "caller_nonzero_argument_calls_fail_closed#03": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is called with 1 argument(s)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4df51d7c0ab725a2586195a59c8ada16f1bfe5143005e75104ddc5ff829ebbbb",
+      "verdict": "Unknown"
+    },
+    "caller_nonzero_argument_calls_fail_closed#04": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"caller: call type unavailable: `f` has no prototype and is called with 1 argument(s)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "658ecc537d829fb4791d62abee0bd1dda9abec98260921211d4c37dad4115ebb",
+      "verdict": "Unknown"
+    },
+    "differing_return_struct_layouts_fail_closed#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"call type differs from the home definition's type: `struct cfg` has different layouts in the two units\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c547cb3c6bc81a6209b49f179829612c037eb551e8e58fd6e9af67e977638fe6",
+      "verdict": "Unknown"
+    },
+    "home_kr_definition_with_parameters_fails_closed#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"home: call type unavailable: `f` has no prototype and its home definition takes 1 parameter(s), not 0\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "80d3f96d5d13aaa3ef1deeacef864a9d7b6e86917aa26af10a527dbfac30e09c",
+      "verdict": "Unknown"
+    },
+    "home_kr_definition_with_parameters_fails_closed#02": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"home: call type unavailable: `f` has no prototype and its home definition takes 2 parameter(s), not 0\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0e228d86021c2d510a9eb18bb708890c9ca68070b7f05e6a9bd80f6e81cc7010",
+      "verdict": "Unknown"
+    },
+    "home_without_defining_body_fails_closed#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"home: call type unavailable: `f` has no prototype and 0 home definition(s) (expected 1)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "79345e955f85e41ab7b9a34b23d03ee1b2be72c463050911bb35dc402e291fbf",
+      "verdict": "Unknown"
+    },
+    "local_variable_shadowing_callee_name_does_not_falsely_refuse#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "dfcbfc5eab1dc0f9ecd8686fb8361c5d982297efabb0f33e10bcf162030a7231",
+      "verdict": "Safe"
+    },
+    "mismatched_return_types_fail_closed#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"call type differs from the home definition's type: caller `fn-noproto-0(int; cc=\\\"cdecl\\\")`, home `fn-noproto-0(unsigned int; cc=\\\"cdecl\\\")`\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "443a45968e36bb3205a8ed0c9521e8ce38e4cd94ef10169f1cf133096e032378",
+      "verdict": "Unknown"
+    },
+    "mismatched_return_types_fail_closed#02": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"call type differs from the home definition's type: caller `fn-noproto-0(int; cc=\\\"cdecl\\\")`, home `fn-noproto-0(unsigned long; cc=\\\"cdecl\\\")`\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "60136206178b9d69bc2c3a2a045f778af28ab57a620f81a27e94218da237807c",
+      "verdict": "Unknown"
+    },
+    "mixed_prototype_and_no_prototype_fail_closed#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"call type differs from the home definition's type: caller `fn-noproto-0(int; cc=\\\"cdecl\\\")` and home `fn(int; cc=\\\"cdecl\\\")` do not both have or omit a prototype (no prototype mismatch)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5c010ea57fb0c2fedf86f5a265e5c08d325be8dbf4d99799bc83b19aeb0c9fcd",
+      "verdict": "Unknown"
+    },
+    "mixed_prototype_and_no_prototype_fail_closed#02": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"call type differs from the home definition's type: caller `fn(int; cc=\\\"cdecl\\\")` and home `fn-noproto-0(int; cc=\\\"cdecl\\\")` do not both have or omit a prototype (no prototype mismatch)\""
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "412a8a5f3b841496a8547992892c0e6e17b0ff3414b2b2c11866f019f5f24a23",
+      "verdict": "Unknown"
+    },
+    "prototype_only_read_still_refuses_no_proto_and_prototyped_pairs_still_agree#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "13259e6b5bb26409772afe3fda5a273d99aff6d5d50709aa6e431e1998f18e99",
+      "verdict": "Safe"
+    },
+    "tagged_struct_return_with_matching_layout_agrees#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3e272f380590e102f2a4709b53a85952356b8db4bc01ff71e64f158bc8cff41d",
+      "verdict": "Safe"
+    },
+    "typedef_return_types_desugar_for_no_proto_zero_params#01": {
+      "contracts": "link_standing_no_proto_zero_params",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6d03de67f28462d189c7f568b4efff7a8dada7d21c6f6eefc710cf588560eaea",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "link_standing_no_proto_zero_params"
+}

@@ -320,11 +320,7 @@ fn typed_error_callee_error_transition_double_release_is_refused() {
             EffectRow::default(),
         ),
     );
-    let ops = vec![
-        ErrorOp::Acquire(0),
-        ErrorOp::Drop(0),
-        ErrorOp::Try(summary),
-    ];
+    let ops = vec![ErrorOp::Acquire(0), ErrorOp::Drop(0), ErrorOp::Try(summary)];
 
     let err = analyze_typed_errors(&decls, &allowed, ErrorLedger::default(), &ops).unwrap_err();
     assert_eq!(err, TypedErrorError::ResourceNotLive(0));

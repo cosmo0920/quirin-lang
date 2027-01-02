@@ -43,15 +43,18 @@
 //!      (`RefusedRecordLayout`, caller `Unknown`).
 //! - Positive controls (must admit and certify `Safe`):
 //!   7. Tagged `typedef struct mk_ptr { char *data; size_t len; } mk_ptr_t;`
-//!      with matching layout across TUs agrees in `link_call_type::agree` and
-//!      admits cross-unit `link_audit_with_context` (`Verdict::Safe`).
+//!   with matching layout across TUs agrees in `link_call_type::agree` and
+//!   admits cross-unit `link_audit_with_context` (`Verdict::Safe`).
 //!   8. Tagged record embedding an unnamed struct by value with identical
-//!      canonical layout across TUs agrees in `link_call_type::agree` and
-//!      admits cross-unit `link_audit_with_context` (`Verdict::Safe`).
+//!   canonical layout across TUs agrees in `link_call_type::agree` and
+//!   admits cross-unit `link_audit_with_context` (`Verdict::Safe`).
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`/`unsigned long`, no `typedef enum`, and no hosted
 //! `#include`.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -196,7 +199,7 @@ fn link_pair(home_src: &str, caller_src: &str, callee: &str) -> LinkAuditReport 
         premise: "link_standing_unnamed_record_layout fixture".into(),
         homes: BTreeMap::from([(callee.to_owned(), "home.c".to_owned())]),
     };
-    link_audit_with_context(
+    let report = link_audit_with_context(
         &scratch.store,
         &manifests,
         &contracts,
@@ -204,7 +207,22 @@ fn link_pair(home_src: &str, caller_src: &str, callee: &str) -> LinkAuditReport 
         &link_context_from_manifests(&manifests, true),
         false,
     )
-    .unwrap()
+    .unwrap();
+    for (function, row) in &report.functions {
+        let refusals = report.cross_unit_link_refusals.get(function);
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {function}\n// caller unit\n{caller_src}\n// home unit\n{home_src}"
+            ),
+            &format!("{:?}", row.verdict),
+            refusals
+                .into_iter()
+                .flatten()
+                .map(|one| format!("{one:?}"))
+                .collect(),
+        );
+    }
+    report
 }
 
 #[test]
@@ -561,4 +579,61 @@ fn tagged_record_with_matching_embedded_unnamed_struct_admits_safe() {
         caller.diagnostics
     );
     assert!(refusals.is_empty());
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/link_standing_unnamed_record_layout.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "link_standing_unnamed_record_layout",
+        "per-case",
+        "link_standing_unnamed_record_layout",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "link_standing_unnamed_record_layout.qv",
+            LINK_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "untagged_typedef_struct_signature_refuses_fail_closed",
+                untagged_typedef_struct_signature_refuses_fail_closed as fn(),
+            ),
+            (
+                "untagged_typedef_union_signature_refuses_fail_closed",
+                untagged_typedef_union_signature_refuses_fail_closed as fn(),
+            ),
+            (
+                "untagged_inline_enum_signature_refuses_fail_closed",
+                untagged_inline_enum_signature_refuses_fail_closed as fn(),
+            ),
+            (
+                "tagged_record_with_unexpanded_unnamed_member_pointer_refuses_fail_closed",
+                tagged_record_with_unexpanded_unnamed_member_pointer_refuses_fail_closed as fn(),
+            ),
+            (
+                "tagged_record_with_unexpanded_unnamed_array_or_enum_member_refuses_fail_closed",
+                tagged_record_with_unexpanded_unnamed_array_or_enum_member_refuses_fail_closed
+                    as fn(),
+            ),
+            (
+                "tagged_record_with_differing_embedded_unnamed_struct_refuses_fail_closed",
+                tagged_record_with_differing_embedded_unnamed_struct_refuses_fail_closed as fn(),
+            ),
+            (
+                "tagged_typedef_struct_with_matching_layout_admits_safe",
+                tagged_typedef_struct_with_matching_layout_admits_safe as fn(),
+            ),
+            (
+                "tagged_record_with_matching_embedded_unnamed_struct_admits_safe",
+                tagged_record_with_matching_embedded_unnamed_struct_admits_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/link_standing_unnamed_record_layout.verdicts.lock"
+    ));
 }

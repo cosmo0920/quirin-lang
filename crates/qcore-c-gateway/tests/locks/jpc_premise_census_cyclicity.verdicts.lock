@@ -1,0 +1,66 @@
+{
+  "cases": {
+    "acyclic_cfg_conditional_alloc_and_release_certifies_safe#01": {
+      "contracts": "jpc_premise_census_cyclicity",
+      "contracts_sha256": "638b7c25b9636b52ecb1f5f814198742faa78161abf518fbbbae80e659af583a",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1e0c0c98c801af820cab17ef146a3d674fa313274b119a4a9eec25ff6a3bb6a5",
+      "verdict": "Safe"
+    },
+    "acyclic_cfg_missing_release_stays_non_safe#01": {
+      "contracts": "jpc_premise_census_cyclicity",
+      "contracts_sha256": "638b7c25b9636b52ecb1f5f814198742faa78161abf518fbbbae80e659af583a",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8d05051933e4f4e0e4fcdd7e5d611e796bde34aa50783771eb94f14150f27f66",
+      "verdict": "Unsafe"
+    },
+    "cyclic_cfg_off_cycle_alloc_after_loop_certifies_safe#01": {
+      "contracts": "jpc_premise_census_cyclicity",
+      "contracts_sha256": "638b7c25b9636b52ecb1f5f814198742faa78161abf518fbbbae80e659af583a",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d2de007c9e65bc6d724aa0b6e35e38db8576140685a0005189ca8c7cd3a387d9",
+      "verdict": "Safe"
+    },
+    "cyclic_cfg_off_cycle_alloc_before_loop_certifies_safe#01": {
+      "contracts": "jpc_premise_census_cyclicity",
+      "contracts_sha256": "638b7c25b9636b52ecb1f5f814198742faa78161abf518fbbbae80e659af583a",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ea96bbd02c140a152375ab89b8718d4a9f4a46fbd2f5e1c367c655bc65ec5822",
+      "verdict": "Safe"
+    },
+    "cyclic_cfg_off_cycle_alloc_missing_release_stays_non_safe#01": {
+      "contracts": "jpc_premise_census_cyclicity",
+      "contracts_sha256": "638b7c25b9636b52ecb1f5f814198742faa78161abf518fbbbae80e659af583a",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "77a3e98eef74a5d74b2e57d2dc36a37ee027e2dd835f69d51cf2a01c91ed3ed0",
+      "verdict": "Unsafe"
+    },
+    "cyclic_cfg_on_cycle_alloc_inside_loop_stays_non_safe#01": {
+      "contracts": "jpc_premise_census_cyclicity",
+      "contracts_sha256": "638b7c25b9636b52ecb1f5f814198742faa78161abf518fbbbae80e659af583a",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "76e4eb66eb21edeb6c6a769b486ff04c3a5bfbe37bd78b34f9d1133f92e9383f",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "jpc_premise_census_cyclicity"
+}

@@ -30,12 +30,39 @@
 //! LLP64-safe: uses `__SIZE_TYPE__` (never plain `long`/`unsigned long` at
 //! contract positions), no `typedef enum`, and `.qv` contract sources.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
-use qcore_c_gateway::null_deref::{NullFunctionRow, NullUnitReport, analyze_null_c11};
+use qcore_c_gateway::null_deref::{NullFunctionRow, NullUnitReport};
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
 use qcore_schemas::contract::ResourceContracts;
+
+/// Runs the null consumer, and reports each analysed function to the lock replay.
+fn analyze_null_c11(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+) -> Result<qcore_c_gateway::null_deref::NullUnitReport, String> {
+    let report = qcore_c_gateway::null_deref::analyze_null_c11(unit, functions, resource, bounds)?;
+    for row in &report.functions {
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {}\n// contracts: {resource:?} {bounds:?}\n{}",
+                row.function, unit.source
+            ),
+            row.verdict,
+            row.checks
+                .iter()
+                .map(|check| check.outcome.to_string())
+                .collect(),
+        );
+    }
+    Ok(report)
+}
 
 // LLP64-safe declarations: `__SIZE_TYPE__` spells `size_t` identically on LP64
 // and LLP64 targets.
@@ -101,7 +128,10 @@ fn analyze(source: &str, functions: &[&str], clauses: Option<&str>) -> NullUnitR
         source: &text,
         ..Default::default()
     };
-    let names = functions.iter().map(|f| (*f).to_owned()).collect::<Vec<_>>();
+    let names = functions
+        .iter()
+        .map(|f| (*f).to_owned())
+        .collect::<Vec<_>>();
     analyze_null_c11(
         &unit,
         &names,
@@ -310,13 +340,56 @@ int scoped(struct S *s) {
     let r = row(&unit, "scoped");
     assert_eq!(r.verdict, "Safe", "{r:#?}");
     assert!(
-        r.scope.contains("declared nonnull_member_scope(S, next, s)"),
+        r.scope
+            .contains("declared nonnull_member_scope(S, next, s)"),
         "{}",
         r.scope
     );
     assert!(
-        !r.scope.contains("inferred nonnull_member_scope(S, next, s)"),
+        !r.scope
+            .contains("inferred nonnull_member_scope(S, next, s)"),
         "{}",
         r.scope
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_member_scope_entry_inference.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_member_scope_entry_inference",
+        "per-case",
+        "null_member_scope_entry_inference",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "deref_before_call_infers_stable_member_scope_and_checks_in_unit_callers",
+                deref_before_call_infers_stable_member_scope_and_checks_in_unit_callers as fn(),
+            ),
+            (
+                "copy_deref_before_call_infers_stable_member_scope",
+                copy_deref_before_call_infers_stable_member_scope as fn(),
+            ),
+            (
+                "refuses_inference_without_stable_member_declaration",
+                refuses_inference_without_stable_member_declaration as fn(),
+            ),
+            (
+                "refuses_inference_when_branch_tests_stores_calls_reassigns_or_exits_first",
+                refuses_inference_when_branch_tests_stores_calls_reassigns_or_exits_first as fn(),
+            ),
+            (
+                "declared_scope_entry_is_not_duplicated_as_inferred",
+                declared_scope_entry_is_not_duplicated_as_inferred as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_member_scope_entry_inference.verdicts.lock"
+    ));
 }

@@ -331,7 +331,10 @@ fn from_declarations_home(values: &[Value], name: &str) -> Result<CallType, Stri
 
 /// Step 1: validate file-scope declarations of `name` and extract the
 /// desugared function type node from the single `__typeof__(name)` probe.
-fn function_node<'a>(values: &'a [Value], name: &str) -> Result<(Vec<&'a Value>, &'a Value), String> {
+fn function_node<'a>(
+    values: &'a [Value],
+    name: &str,
+) -> Result<(Vec<&'a Value>, &'a Value), String> {
     let probe = format!("{PROBE_PREFIX}{name}");
     let declarations = values
         .iter()
@@ -395,7 +398,11 @@ fn verify_home_no_proto_zero_params(declarations: &[&Value], name: &str) -> Resu
     let definitions = declarations
         .iter()
         .copied()
-        .filter(|decl| children(decl).iter().any(|child| kind(child) == "CompoundStmt"))
+        .filter(|decl| {
+            children(decl)
+                .iter()
+                .any(|child| kind(child) == "CompoundStmt")
+        })
         .collect::<Vec<_>>();
     let [definition] = definitions.as_slice() else {
         return Err(format!(
@@ -428,10 +435,10 @@ fn verify_caller_no_proto_zero_args(
     let mut violation: Option<String> = None;
     crate::typed_c_ast::translation_unit_ast_read(preprocessed, &unit, |reader| {
         crate::deep_unit_ast::for_each_declaration(reader, |declaration| {
-            if violation.is_none() {
-                if let Err(err) = check_caller_uses(&declaration, name) {
-                    violation = Some(err);
-                }
+            if violation.is_none()
+                && let Err(err) = check_caller_uses(&declaration, name)
+            {
+                violation = Some(err);
             }
         })
     })
@@ -468,18 +475,17 @@ fn is_direct_callee_ref(node: &Value, name: &str) -> bool {
 }
 
 fn check_caller_uses(node: &Value, name: &str) -> Result<(), String> {
-    if kind(node) == "CallExpr" {
-        if let Some((callee, args)) = children(node).split_first() {
-            if is_direct_callee_ref(callee, name) {
-                if !args.is_empty() {
-                    return Err(format!(
-                        "{TYPE_UNAVAILABLE}: `{name}` has no prototype and is called with {} argument(s)",
-                        args.len()
-                    ));
-                }
-                return Ok(());
-            }
+    if kind(node) == "CallExpr"
+        && let Some((callee, args)) = children(node).split_first()
+        && is_direct_callee_ref(callee, name)
+    {
+        if !args.is_empty() {
+            return Err(format!(
+                "{TYPE_UNAVAILABLE}: `{name}` has no prototype and is called with {} argument(s)",
+                args.len()
+            ));
         }
+        return Ok(());
     }
     if is_function_decl_ref(node, name) {
         return Err(format!(
@@ -501,7 +507,9 @@ fn no_prototype_signature(node: &Value, records: &mut BTreeSet<String>) -> Resul
     };
     let result = canonical(result, records)?;
     let attributes = function_attributes(node);
-    Ok(format!("{NO_PROTO_ZERO_PARAMS_PREFIX}{result}; {attributes})"))
+    Ok(format!(
+        "{NO_PROTO_ZERO_PARAMS_PREFIX}{result}; {attributes})"
+    ))
 }
 
 fn function_attributes(node: &Value) -> String {

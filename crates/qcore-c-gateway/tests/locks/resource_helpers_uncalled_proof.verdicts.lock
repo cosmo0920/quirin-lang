@@ -1,0 +1,142 @@
+{
+  "cases": {
+    "standalone_helper_as_entry_checks_contract_without_callers#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3f7cc86e68ec56d60c1684865d8aeadf0a172ef4ddd6dfcb234dfef2e48aea61",
+      "verdict": "Safe"
+    },
+    "standalone_helper_as_entry_checks_contract_without_callers#02": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Borrowed], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c6b481d6fc89ef84cd1200f91d661b96ef522eab0d0f135dc5938b59c64844fd",
+      "verdict": "Unknown"
+    },
+    "standalone_helper_as_entry_checks_contract_without_callers#03": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "16f965507f2057c747cb65e7b4335a67986f32db240a08eae700244ea12b4392",
+      "verdict": "Unknown"
+    },
+    "uncalled_alloc_helper_leaking_secondary_allocation_stays_non_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "03ef6da898645e420ec9725e29d3ed2bd45c7bbfc32442f001c53109510e9ad1",
+      "verdict": "Unsafe"
+    },
+    "uncalled_borrow_helper_freeing_parameter_stays_non_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None }, declared: ResourceFunctionContract { parameters: [Borrowed], result: None } }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1f1a881b444e3441c4506737cc2b572687cb0f319be7c81ca653c65905e337fa",
+      "verdict": "Unknown"
+    },
+    "uncalled_local_helper_double_freeing_allocation_stays_non_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 6 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8ecc1195e5672d0fb464021eb5ee1a90031b5c76bf4336cb9e6a2c98736fea58",
+      "verdict": "Unsafe"
+    },
+    "uncalled_local_helper_leaking_allocation_stays_non_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1a54b3e321bb0ad55d6b283fcc88ff4c76e81dabfe8fc485b569c9e2341e430a",
+      "verdict": "Unsafe"
+    },
+    "uncalled_release_helper_double_freeing_parameter_stays_non_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1d972b02f398dcd1159487874fd113abed59aa58cda42dee54f31f098f1c6707",
+      "verdict": "Unknown"
+    },
+    "uncalled_release_helper_leaking_parameter_stays_non_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Borrowed], result: None }, declared: ResourceFunctionContract { parameters: [Released { nullable: false }], result: None } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9ce9132a7c9d30817ca134f7ff009aef4963e3e91f3d469073c541f7fd03c23a",
+      "verdict": "Unknown"
+    },
+    "valid_uncalled_contracted_borrow_helper_certifies_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "88e465b8a8123d800c0fea16fbb41a3d017dd0097246cf0b66e2a24e177122aa",
+      "verdict": "Safe"
+    },
+    "valid_uncalled_contracted_release_helper_certifies_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "05387ea37e8eaa345905d31d0ee56678afe4158be929407237e65f9afce90d7f",
+      "verdict": "Safe"
+    },
+    "valid_uncalled_public_alloc_helper_certifies_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ad5fc44b39953de11887cb432509c0a2aec45fa9c049785704e77317d12687a1",
+      "verdict": "Safe"
+    },
+    "valid_uncalled_uncontracted_local_helper_certifies_safe#01": {
+      "contracts": "resource_helpers_uncalled_proof",
+      "contracts_sha256": "a60c1c23976c2c47c5058510f7b65498705e0baa17e05b6df6b0ee5ec79d5bd4",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "68b979d529c4eee5b38b3bade3f48d2b12748a91c63378ab74e3bea5e3b95260",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "resource_helpers_uncalled_proof"
+}

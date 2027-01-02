@@ -29,10 +29,10 @@
 //!      and prototyped `read_home` / `read_caller` remain compatible.
 //! - Negative fail-closed controls:
 //!   6. Caller calls unprototyped callee with 1+ arguments (`f(1)`, `f(1, 2)`,
-//!      `f(f())`).
+//!   `f(f())`).
 //!   7. Caller takes address or uses callee outside a direct 0-arg call
-//!      (`&f`, `p = f`, `take(f)`, `return f`, file-scope initializer,
-//!      `(&f)()`, `(*f)()`, `(c ? f : g)()`).
+//!   (`&f`, `p = f`, `take(f)`, `return f`, file-scope initializer,
+//!   `(&f)()`, `(*f)()`, `(c ? f : g)()`).
 //!   8. Home unit defines a K&R function with 1+ parameters (`int f(a) int a;`).
 //!   9. Home unit has only a declaration without a defining body.
 //!  10. Mismatched return types (`int` vs `unsigned int` / `__SIZE_TYPE__`).
@@ -45,6 +45,9 @@
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of `size_t` / plain `long`, no `typedef enum`, and no hosted
 //! `#include`.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeSet;
 
@@ -79,12 +82,17 @@ fn check_pair(caller_src: &str, home_src: &str, name: &str) -> Result<(), String
     };
     let get_caller = |rec: &str| caller_layouts.get(rec).cloned();
     let get_home = |rec: &str| home_layouts.get(rec).cloned();
-    agree(
+    let outcome = agree(
         caller.as_ref().map_err(String::as_str),
         &get_caller,
         home.as_ref().map_err(String::as_str),
         &get_home,
-    )
+    );
+    verdict_lock::record_admission(
+        &format!("// callee: {name}\n// caller unit\n{caller_src}\n// home unit\n{home_src}"),
+        &outcome,
+    );
+    outcome
 }
 
 // ---------------------------------------------------------------------------
@@ -233,13 +241,22 @@ fn caller_address_taken_or_indirect_use_fails_closed() {
             "passed as callback",
             "int f();\nvoid take(int (*)());\nvoid g(void) { take(f); }\n",
         ),
-        ("returned as pointer", "int f();\nint (*g(void))() { return f; }\n"),
+        (
+            "returned as pointer",
+            "int f();\nint (*g(void))() { return f; }\n",
+        ),
         (
             "file-scope initializer",
             "int f();\nint (*global_fp)() = f;\n",
         ),
-        ("call through &f", "int f();\nint g(void) { return (&f)(); }\n"),
-        ("call through *f", "int f();\nint g(void) { return (*f)(); }\n"),
+        (
+            "call through &f",
+            "int f();\nint g(void) { return (&f)(); }\n",
+        ),
+        (
+            "call through *f",
+            "int f();\nint g(void) { return (*f)(); }\n",
+        ),
         (
             "conditional callee",
             "int f();\nint h();\nint g(int c) { return (c ? f : h)(); }\n",
@@ -346,4 +363,78 @@ fn block_scope_no_proto_declaration_fails_closed() {
         err.contains("undeclared identifier") || err.contains("block-scope"),
         "{err}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/link_standing_no_proto_zero_params.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "link_standing_no_proto_zero_params",
+        "per-case",
+        "link_standing_no_proto_zero_params",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "both_no_proto_zero_params_equal_return_and_zero_arg_calls_agree",
+                both_no_proto_zero_params_equal_return_and_zero_arg_calls_agree as fn(),
+            ),
+            (
+                "typedef_return_types_desugar_for_no_proto_zero_params",
+                typedef_return_types_desugar_for_no_proto_zero_params as fn(),
+            ),
+            (
+                "tagged_struct_return_with_matching_layout_agrees",
+                tagged_struct_return_with_matching_layout_agrees as fn(),
+            ),
+            (
+                "local_variable_shadowing_callee_name_does_not_falsely_refuse",
+                local_variable_shadowing_callee_name_does_not_falsely_refuse as fn(),
+            ),
+            (
+                "prototype_only_read_still_refuses_no_proto_and_prototyped_pairs_still_agree",
+                prototype_only_read_still_refuses_no_proto_and_prototyped_pairs_still_agree
+                    as fn(),
+            ),
+            (
+                "caller_nonzero_argument_calls_fail_closed",
+                caller_nonzero_argument_calls_fail_closed as fn(),
+            ),
+            (
+                "caller_address_taken_or_indirect_use_fails_closed",
+                caller_address_taken_or_indirect_use_fails_closed as fn(),
+            ),
+            (
+                "home_kr_definition_with_parameters_fails_closed",
+                home_kr_definition_with_parameters_fails_closed as fn(),
+            ),
+            (
+                "home_without_defining_body_fails_closed",
+                home_without_defining_body_fails_closed as fn(),
+            ),
+            (
+                "mismatched_return_types_fail_closed",
+                mismatched_return_types_fail_closed as fn(),
+            ),
+            (
+                "mixed_prototype_and_no_prototype_fail_closed",
+                mixed_prototype_and_no_prototype_fail_closed as fn(),
+            ),
+            (
+                "differing_return_struct_layouts_fail_closed",
+                differing_return_struct_layouts_fail_closed as fn(),
+            ),
+            (
+                "block_scope_no_proto_declaration_fails_closed",
+                block_scope_no_proto_declaration_fails_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/link_standing_no_proto_zero_params.verdicts.lock"
+    ));
 }

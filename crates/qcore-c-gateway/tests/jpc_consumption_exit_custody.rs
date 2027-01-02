@@ -35,22 +35,25 @@
 //!      its caller.
 //! - Negative fail-closed controls:
 //!   5. On-cycle conditional acquisition inside a loop derives no provenance
-//!      fact (`acyclic_sites` excludes it) and refuses settlement.
+//!   fact (`acyclic_sites` excludes it) and refuses settlement.
 //!   6. Overwriting the aliased local inside the loop drops the cyclic-derived
-//!      fact, leaving `SiteDisposition::Mixed` at exit.
+//!   fact, leaving `SiteDisposition::Mixed` at exit.
 //!   7. Omitting the release leaves `SiteDisposition::Live` and a `Leak`
-//!      diagnostic.
+//!   diagnostic.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no system `#include`, no pinned line
 //! numbers). Contracts are synthetic trusted test assumptions, not library
 //! facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, ExitCustody, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, SiteDisposition, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    ResourceContracts, SiteDisposition, UnrestrictedLegacyResult,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -95,8 +98,9 @@ fn analyze(name: &str, body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionS
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, name, &contracts)
-        .expect("C11 translation unit should parse and analyze");
+    let result =
+        verdict_lock::analyze_recorded_c11(&unit, name, &contracts, &format!("entry: {name}"))
+            .expect("C11 translation unit should parse and analyze");
     let program = match &result {
         UnrestrictedLegacyResult::Safe(cert) => &cert.summary,
         UnrestrictedLegacyResult::Unsafe(program)
@@ -487,4 +491,56 @@ void cyclic_unreleased_leak(int flag) {
         "unreleased site must remain Live at exit: {:?}",
         summary.exits
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/jpc_consumption_exit_custody.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "jpc_consumption_exit_custody",
+        "per-case",
+        "jpc_consumption_exit_custody",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "synthetic/jpc_consumption_exit_custody.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "cyclic_exit_custody_settles_off_cycle_release_and_retains_unknown",
+                cyclic_exit_custody_settles_off_cycle_release_and_retains_unknown as fn(),
+            ),
+            (
+                "cyclic_in_body_release_before_loop_flows_settled_disposition_to_exit",
+                cyclic_in_body_release_before_loop_flows_settled_disposition_to_exit as fn(),
+            ),
+            (
+                "cyclic_in_body_refused_null_test_settles_absent_edge_without_false_leak",
+                cyclic_in_body_refused_null_test_settles_absent_edge_without_false_leak as fn(),
+            ),
+            (
+                "cyclic_settled_release_does_not_promote_w4_summary_for_caller",
+                cyclic_settled_release_does_not_promote_w4_summary_for_caller as fn(),
+            ),
+            (
+                "negative_on_cycle_acquisition_refuses_settlement_and_stays_fail_closed",
+                negative_on_cycle_acquisition_refuses_settlement_and_stays_fail_closed as fn(),
+            ),
+            (
+                "negative_loop_overwrite_forgets_provenance_and_leaves_mixed",
+                negative_loop_overwrite_forgets_provenance_and_leaves_mixed as fn(),
+            ),
+            (
+                "negative_unreleased_off_cycle_acquisition_in_cyclic_cfg_stays_live_leak",
+                negative_unreleased_off_cycle_acquisition_in_cyclic_cfg_stays_live_leak as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/jpc_consumption_exit_custody.verdicts.lock"
+    ));
 }

@@ -1,0 +1,122 @@
+{
+  "cases": {
+    "tagged_record_with_differing_embedded_unnamed_struct_refuses_fail_closed#01": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [
+        "RefusedRecordLayout { callee: \"helper\", record: \"struct box_s\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3c5666a8c8ca0ff1bc40e116d3afdb413afc44d6287a2b70e1a6635da9ced8b8",
+      "verdict": "Unknown"
+    },
+    "tagged_record_with_differing_embedded_unnamed_struct_refuses_fail_closed#02": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f1af9763d629b7d4e45956827d2c6d6574502df2e78692e78599a618d3368e46",
+      "verdict": "Safe"
+    },
+    "tagged_record_with_matching_embedded_unnamed_struct_admits_safe#01": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5c8cdd06d2ccc035db73c3f1fb3b24771e8620dfcf559707b73b7f0f11028b5b",
+      "verdict": "Safe"
+    },
+    "tagged_record_with_matching_embedded_unnamed_struct_admits_safe#02": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e070365581e25136f6a42364f2e74f5fa7b549931ccdb6669e3ed790919fbd67",
+      "verdict": "Safe"
+    },
+    "tagged_record_with_unexpanded_unnamed_member_pointer_refuses_fail_closed#01": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [
+        "RefusedRecordLayout { callee: \"helper\", record: \"struct outer_ptr\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "24cca2b187b6feafd75d2999aee0b8915f068d86466c4d4b26da7b71be4daef0",
+      "verdict": "Unknown"
+    },
+    "tagged_record_with_unexpanded_unnamed_member_pointer_refuses_fail_closed#02": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1c54efd1cf1e5dcbc2eebad9c706730d86adaa6435c749ca8119286a342cfd8d",
+      "verdict": "Safe"
+    },
+    "tagged_typedef_struct_with_matching_layout_admits_safe#01": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "193c1e02962c87f70029444fdff939d509fc5270e9610ec9ad668d34ad67b7bf",
+      "verdict": "Safe"
+    },
+    "tagged_typedef_struct_with_matching_layout_admits_safe#02": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bb79a1a454c5592e44e63cd5328443a6530f912a6fa30e5f32e34bff21d46424",
+      "verdict": "Safe"
+    },
+    "untagged_typedef_struct_signature_refuses_fail_closed#01": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [
+        "RefusedMissingSignature { callee: \"helper\", side: Both }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8d637f893e774c0ea11d115b2bcaddd99dc18a9e28f4bd68c49887b19831488e",
+      "verdict": "Unknown"
+    },
+    "untagged_typedef_struct_signature_refuses_fail_closed#02": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4899d1d7a498fba6f256e77f344eaafe212d80d2bfaa28a91b26c036e0d8dd15",
+      "verdict": "Safe"
+    },
+    "untagged_typedef_union_signature_refuses_fail_closed#01": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [
+        "RefusedMissingSignature { callee: \"helper\", side: Both }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "52a2f03dfcf5269748332179dc25f7b8f8b303ab335d7ad26234c8318ca2aaee",
+      "verdict": "Unknown"
+    },
+    "untagged_typedef_union_signature_refuses_fail_closed#02": {
+      "contracts": "link_standing_unnamed_record_layout",
+      "contracts_sha256": "376ab554a59c9e38994504feee6388167096a83f412a4e6d1bc85e4ca5c2bfe5",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "badeaa7f4d8b3a8fef0aeae91738e6228d08a0677c2c913cd1dd57c4119f2bff",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "link_standing_unnamed_record_layout"
+}

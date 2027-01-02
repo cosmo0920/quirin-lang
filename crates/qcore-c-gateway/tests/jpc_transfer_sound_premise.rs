@@ -25,24 +25,27 @@
 //!      `Safe` with certificate recheck.
 //! - Negative fail-closed controls (refusal on unmodeled / overwriting edges):
 //!   3. Rebinding `p` via a function-pointer formal callback (`p = cb();`)
-//!      forgets `p`'s provenance and stays non-`Safe`.
+//!   forgets `p`'s provenance and stays non-`Safe`.
 //!   4. Taking `p`'s address (`&p`) and calling an uncontracted helper leaves
-//!      `p` outside the preserved frame and stays non-`Safe`.
+//!   `p` outside the preserved frame and stays non-`Safe`.
 //!   5. An unmodeled/uncontracted call inside a trailing loop fails closed
-//!      (non-`Safe`).
+//!   (non-`Safe`).
 //!   6. Rebinding `p` to an external pointer on one branch destroys the
-//!      conditional provenance across the join and stays non-`Safe`.
+//!   conditional provenance across the join and stays non-`Safe`.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no system `#include`, no pinned line
 //! numbers). Contracts are synthetic trusted test assumptions, not library
 //! facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -95,8 +98,9 @@ fn analyze(name: &str, body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionS
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, name, &contracts)
-        .expect("C11 translation unit should parse and analyze");
+    let result =
+        verdict_lock::analyze_recorded_c11(&unit, name, &contracts, &format!("entry: {name}"))
+            .expect("C11 translation unit should parse and analyze");
     let program = match &result {
         UnrestrictedLegacyResult::Safe(cert) => &cert.summary,
         UnrestrictedLegacyResult::Unsafe(program)
@@ -312,4 +316,52 @@ void rebound_external_branch(int c, int d) {
         "summary status must remain non-Safe: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/jpc_transfer_sound_premise.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "jpc_transfer_sound_premise",
+        "per-case",
+        "jpc_transfer_sound_premise",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "synthetic/jpc_transfer_sound_premise.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "conditional_acquire_alias_and_framed_call_preserves_provenance_safe",
+                conditional_acquire_alias_and_framed_call_preserves_provenance_safe as fn(),
+            ),
+            (
+                "off_cycle_conditional_acquire_survives_loop_with_framed_call_safe",
+                off_cycle_conditional_acquire_survives_loop_with_framed_call_safe as fn(),
+            ),
+            (
+                "callback_formal_overwrite_forgets_provenance_non_safe",
+                callback_formal_overwrite_forgets_provenance_non_safe as fn(),
+            ),
+            (
+                "address_taken_local_across_uncontracted_call_stays_non_safe",
+                address_taken_local_across_uncontracted_call_stays_non_safe as fn(),
+            ),
+            (
+                "unmodeled_call_in_loop_forgets_provenance_non_safe",
+                unmodeled_call_in_loop_forgets_provenance_non_safe as fn(),
+            ),
+            (
+                "rebound_by_external_pointer_on_branch_stays_non_safe",
+                rebound_by_external_pointer_on_branch_stays_non_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/jpc_transfer_sound_premise.verdicts.lock"
+    ));
 }

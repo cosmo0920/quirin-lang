@@ -1,0 +1,55 @@
+{
+  "cases": {
+    "mixed_off_cycle_and_on_cycle_allocs_in_same_cfg_stays_non_safe#01": {
+      "contracts": "jpc_off_cycle_reach",
+      "contracts_sha256": "99dcea10dfc2f50bd15ca5e586a4c4942359c1dff3b571870bfacace83fbacba",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9101f98aa6471bb79f8907ed96104969f1b6a7b9dc6e101a5b0a6e8a00c43939",
+      "verdict": "Unsafe"
+    },
+    "off_cycle_alloc_after_loop_in_cyclic_cfg_certifies_safe#01": {
+      "contracts": "jpc_off_cycle_reach",
+      "contracts_sha256": "99dcea10dfc2f50bd15ca5e586a4c4942359c1dff3b571870bfacace83fbacba",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6e69bda6bd4984981ba3299e505950d21232eac80b44ea4a4094bc58b2f9ce5e",
+      "verdict": "Safe"
+    },
+    "off_cycle_alloc_before_loop_in_cyclic_cfg_certifies_safe#01": {
+      "contracts": "jpc_off_cycle_reach",
+      "contracts_sha256": "99dcea10dfc2f50bd15ca5e586a4c4942359c1dff3b571870bfacace83fbacba",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a3dde44bd3dce1cdf59df33ca1b57e1a8d8e23f9a1fde0007788207e765d1965",
+      "verdict": "Safe"
+    },
+    "off_cycle_alloc_parallel_to_loop_in_cyclic_cfg_certifies_safe#01": {
+      "contracts": "jpc_off_cycle_reach",
+      "contracts_sha256": "99dcea10dfc2f50bd15ca5e586a4c4942359c1dff3b571870bfacace83fbacba",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "611c4849e55dd59e7c7caf90ced638277f02e20508a438be5af8339fd6119cbd",
+      "verdict": "Safe"
+    },
+    "on_cycle_alloc_inside_loop_stays_non_safe#01": {
+      "contracts": "jpc_off_cycle_reach",
+      "contracts_sha256": "99dcea10dfc2f50bd15ca5e586a4c4942359c1dff3b571870bfacace83fbacba",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "339d562bac8d7e73a188877d32a9380eabd72051b006901815ea4d625a6419f0",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "jpc_off_cycle_reach"
+}

@@ -27,8 +27,8 @@
 //!      certificate recheck.
 //! - Negative fail-closed controls (empty entry seed refuses unproven entry claims):
 //!   4. Caller-supplied formal pointer conditionally released without local
-//!      acquisition stays non-`Safe` (entry state is never seeded with caller
-//!      provenance).
+//!   acquisition stays non-`Safe` (entry state is never seeded with caller
+//!   provenance).
 //!   5. Acyclic conditional allocation without release stays non-`Safe`.
 //!   6. On-cycle conditional allocation inside a loop stays non-`Safe`.
 //!
@@ -37,11 +37,14 @@
 //! numbers). Contracts are synthetic trusted test assumptions, not library
 //! facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -86,8 +89,9 @@ fn analyze(name: &str, body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionS
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, name, &contracts)
-        .expect("C11 translation unit should parse and analyze");
+    let result =
+        verdict_lock::analyze_recorded_c11(&unit, name, &contracts, &format!("entry: {name}"))
+            .expect("C11 translation unit should parse and analyze");
     let program = match &result {
         UnrestrictedLegacyResult::Safe(cert) => &cert.summary,
         UnrestrictedLegacyResult::Unsafe(program)
@@ -129,8 +133,7 @@ void acyclic_diamond(int c, size_t n) {
             summary.status, summary.diagnostics
         );
     };
-    check_legacy_safety_certificate(&cert)
-        .expect("acyclic diamond certificate must pass recheck");
+    check_legacy_safety_certificate(&cert).expect("acyclic diamond certificate must pass recheck");
     assert_eq!(summary.status, AnalysisStatus::Safe);
     assert!(
         summary.diagnostics.is_empty(),
@@ -288,4 +291,52 @@ void on_cycle_alloc(int c, int n, size_t sz) {
         summary.status
     );
     assert_ne!(summary.status, AnalysisStatus::Safe);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/jpc_uniqueness_entry_agreement.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "jpc_uniqueness_entry_agreement",
+        "per-case",
+        "jpc_uniqueness_entry_agreement",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "synthetic/jpc_uniqueness_entry_agreement.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "acyclic_diamond_conditional_release_certifies_safe",
+                acyclic_diamond_conditional_release_certifies_safe as fn(),
+            ),
+            (
+                "acyclic_chained_branches_with_alias_certifies_safe",
+                acyclic_chained_branches_with_alias_certifies_safe as fn(),
+            ),
+            (
+                "cyclic_beside_off_cycle_alloc_preserves_empty_entry_and_certifies_safe",
+                cyclic_beside_off_cycle_alloc_preserves_empty_entry_and_certifies_safe as fn(),
+            ),
+            (
+                "entry_formal_pointer_is_not_seeded_and_stays_non_safe",
+                entry_formal_pointer_is_not_seeded_and_stays_non_safe as fn(),
+            ),
+            (
+                "acyclic_conditional_alloc_without_release_stays_non_safe",
+                acyclic_conditional_alloc_without_release_stays_non_safe as fn(),
+            ),
+            (
+                "on_cycle_alloc_with_pinned_entry_stays_non_safe",
+                on_cycle_alloc_with_pinned_entry_stays_non_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/jpc_uniqueness_entry_agreement.verdicts.lock"
+    ));
 }

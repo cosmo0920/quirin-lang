@@ -29,36 +29,81 @@
 //!      formal chains (`Flow::Formal` / `Flow::ErasedFormal`).
 //! - Negative controls (must refuse fail-closed):
 //!   4. Mismatched member function-pointer type refuses (`TYPE_DIFFERS`) even
-//!      when the caller's declaration of the callback's name matches the home
-//!      definition.
+//!   when the caller's declaration of the callback's name matches the home
+//!   definition.
 //!   5. Differing tagged record layout in the member's function-pointer
-//!      parameter refuses (`TYPE_DIFFERS`).
+//!   parameter refuses (`TYPE_DIFFERS`).
 //!   6. Missing or incomplete (forward-declared) record refuses
-//!      (`TYPE_UNAVAILABLE`).
+//!   (`TYPE_UNAVAILABLE`).
 //!   7. Missing field refuses (`TYPE_UNAVAILABLE`).
 //!   8. Non-function-pointer member (`void *cb;`, `int cb;`) refuses
-//!      (`TYPE_UNAVAILABLE`).
+//!   (`TYPE_UNAVAILABLE`).
 //!   9. Unprototyped function-pointer member (`void (*cb)();`) refuses
-//!      (`TYPE_UNAVAILABLE`).
+//!   (`TYPE_UNAVAILABLE`).
 //!   10. Member function-pointer naming an untagged record refuses
-//!       (`TYPE_UNAVAILABLE`).
+//!   (`TYPE_UNAVAILABLE`).
 //!   11. Invalid or union-wildcard member key (`T.u.*@arm.cb`, `T`, `""`)
-//!       refuses (`TYPE_UNAVAILABLE`).
+//!   refuses (`TYPE_UNAVAILABLE`).
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`/`unsigned long`, no `typedef enum`, and no hosted
 //! `#include`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::callback_member_closure::{Flow, MemberFacts};
 use qcore_c_gateway::legacy_c::{CCompilerDialect, CSourceInput, LegacyCertificateRequest};
+use qcore_c_gateway::link_call_type::{self, CallType};
 use qcore_c_gateway::link_call_type::{
-    Layouts, TYPE_DIFFERS, TYPE_UNAVAILABLE, agree, read_caller, read_home, read_member,
-    record_layouts,
+    Layouts, TYPE_DIFFERS, TYPE_UNAVAILABLE, read_caller, read_home, record_layouts,
 };
 use qcore_c_gateway::member_run_facts::RunMemberFacts;
 use qcore_contract::contract_loader::load_resource_contract_sources;
+
+/// Reads a member's call type, and reports the admission to the lock replay.
+fn read_member(
+    source: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    member: &str,
+) -> Result<CallType, String> {
+    let outcome = link_call_type::read_member(source, request, dialect, member);
+    verdict_lock::record_admission(&format!("// member: {member}\n{source}"), &outcome);
+    outcome
+}
+
+/// One side of a comparison as text: its type and the layouts it resolves.
+fn side(one: Result<&CallType, &str>, layouts: &dyn Fn(&str) -> Option<Option<String>>) -> String {
+    match one {
+        Ok(ty) => {
+            let records = ty.records.iter().map(|name| (name, layouts(name)));
+            format!("{ty:?} {:?}", records.collect::<Vec<_>>())
+        }
+        Err(reason) => reason.to_owned(),
+    }
+}
+
+/// Compares two call types, and reports the admission to the lock replay.
+fn agree(
+    caller: Result<&CallType, &str>,
+    caller_layouts: &dyn Fn(&str) -> Option<Option<String>>,
+    home: Result<&CallType, &str>,
+    home_layouts: &dyn Fn(&str) -> Option<Option<String>>,
+) -> Result<(), String> {
+    let outcome = link_call_type::agree(caller, caller_layouts, home, home_layouts);
+    verdict_lock::record_admission(
+        &format!(
+            "// caller: {}\n// home: {}",
+            side(caller, caller_layouts),
+            side(home, home_layouts)
+        ),
+        &outcome,
+    );
+    outcome
+}
 
 // LLP64-safe contract fixture using `.qv` extension and `usize` matching `__SIZE_TYPE__`.
 const MEMBER_CONTRACTS_QV: &str = r#"
@@ -140,7 +185,10 @@ fn matching_member_function_pointer_agrees_with_home_definition() {
     let home_ty = read_home(&home_src, &req, CCompilerDialect::C17, "cb_home").unwrap();
     let member_ty = read_member(&caller_src, &req, CCompilerDialect::C17, "T.cb").unwrap();
     assert_eq!(member_ty.signature, home_ty.signature);
-    assert_eq!(member_ty.records, BTreeSet::from(["struct item".to_owned()]));
+    assert_eq!(
+        member_ty.records,
+        BTreeSet::from(["struct item".to_owned()])
+    );
 
     let home_layouts = record_layouts(&home_src, &req, CCompilerDialect::C17).unwrap();
     let caller_layouts = record_layouts(&caller_src, &req, CCompilerDialect::C17).unwrap();
@@ -363,4 +411,53 @@ fn run_member_facts_members_delivering_tracks_direct_forwarded_and_setter_flows(
         BTreeSet::from(["Unrelated.cb".to_owned()])
     );
     assert!(run.members_delivering("never_stored").is_empty());
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/link_standing_member_call_type.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "link_standing_member_call_type",
+        "per-case",
+        "link_standing_member_call_type",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "link_standing_member_call_type.qv",
+            MEMBER_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "matching_member_function_pointer_agrees_with_home_definition",
+                matching_member_function_pointer_agrees_with_home_definition as fn(),
+            ),
+            (
+                "nested_struct_member_function_pointer_agrees_with_home",
+                nested_struct_member_function_pointer_agrees_with_home as fn(),
+            ),
+            (
+                "mismatched_member_type_refuses_even_when_caller_name_decl_matches",
+                mismatched_member_type_refuses_even_when_caller_name_decl_matches as fn(),
+            ),
+            (
+                "differing_record_layout_in_member_signature_refuses",
+                differing_record_layout_in_member_signature_refuses as fn(),
+            ),
+            (
+                "missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed",
+                missing_non_fn_ptr_no_proto_and_untagged_members_refuse_fail_closed as fn(),
+            ),
+            (
+                "run_member_facts_members_delivering_tracks_direct_forwarded_and_setter_flows",
+                run_member_facts_members_delivering_tracks_direct_forwarded_and_setter_flows
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/link_standing_member_call_type.verdicts.lock"
+    ));
 }

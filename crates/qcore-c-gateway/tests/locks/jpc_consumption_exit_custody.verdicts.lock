@@ -1,0 +1,102 @@
+{
+  "cases": {
+    "cyclic_exit_custody_settles_off_cycle_release_and_retains_unknown#01": {
+      "contracts": "jpc_consumption_exit_custody",
+      "contracts_sha256": "b16ccc8cfadaa2f0b9ac0ae900610c70f9251c0556be6e341105825932b47bb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ff605a3c210207bd281419f4c8a88515eac452d9d0c917e395ac0c98b6221312",
+      "verdict": "Unknown"
+    },
+    "cyclic_in_body_refused_null_test_settles_absent_edge_without_false_leak#01": {
+      "contracts": "jpc_consumption_exit_custody",
+      "contracts_sha256": "b16ccc8cfadaa2f0b9ac0ae900610c70f9251c0556be6e341105825932b47bb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0cf2fe626d69fe80bc57930df2d40bb41e6fd9a1d5a027dc31f58bf52612ff73",
+      "verdict": "Unknown"
+    },
+    "cyclic_in_body_release_before_loop_flows_settled_disposition_to_exit#01": {
+      "contracts": "jpc_consumption_exit_custody",
+      "contracts_sha256": "b16ccc8cfadaa2f0b9ac0ae900610c70f9251c0556be6e341105825932b47bb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cf21cea456b554a47f64e9268aa0dda6e18ebe149f049ad3c8ede8cd8bb0f027",
+      "verdict": "Unknown"
+    },
+    "cyclic_settled_release_does_not_promote_w4_summary_for_caller#01": {
+      "contracts": "jpc_consumption_exit_custody",
+      "contracts_sha256": "b16ccc8cfadaa2f0b9ac0ae900610c70f9251c0556be6e341105825932b47bb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `cyclic_helper`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d3b0a17eb27920a1d9a0c11be11eae29d798ee7f7a7167bf56616509c9018d29",
+      "verdict": "Unknown"
+    },
+    "negative_loop_overwrite_forgets_provenance_and_leaves_mixed#01": {
+      "contracts": "jpc_consumption_exit_custody",
+      "contracts_sha256": "b16ccc8cfadaa2f0b9ac0ae900610c70f9251c0556be6e341105825932b47bb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "40ae733e6e7ff0f9d9f622f47bb3b780383559155fcf1e92d8dd631f225d4149",
+      "verdict": "Unknown"
+    },
+    "negative_on_cycle_acquisition_refuses_settlement_and_stays_fail_closed#01": {
+      "contracts": "jpc_consumption_exit_custody",
+      "contracts_sha256": "b16ccc8cfadaa2f0b9ac0ae900610c70f9251c0556be6e341105825932b47bb1",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }",
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6d590c4fd21723870f9498da2502301952afccc6025f1907ca0708adb661f18a",
+      "verdict": "Unsafe"
+    },
+    "negative_unreleased_off_cycle_acquisition_in_cyclic_cfg_stays_live_leak#01": {
+      "contracts": "jpc_consumption_exit_custody",
+      "contracts_sha256": "b16ccc8cfadaa2f0b9ac0ae900610c70f9251c0556be6e341105825932b47bb1",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "902f163090d0a46d68732efe08276656624e0238ce46e21b2d35baf9d02335db",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "jpc_consumption_exit_custody"
+}

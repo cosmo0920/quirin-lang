@@ -30,30 +30,32 @@
 //!      acquires, uses, and releases a local resource certifies `Safe`.
 //! - Fail-closed negative controls (must never certify `Safe`):
 //!   5. Uncalled helper with `resource_released(p, nonnull)` that fails to
-//!      release `p` (leaks its owned parameter) stays non-`Safe`.
+//!   release `p` (leaks its owned parameter) stays non-`Safe`.
 //!   6. Uncalled helper with `resource_released(p, nonnull)` that double-frees
-//!      `p` stays non-`Safe`.
+//!   `p` stays non-`Safe`.
 //!   7. Uncalled helper with `resource_borrowed(p)` that frees `p` stays
-//!      non-`Safe`.
+//!   non-`Safe`.
 //!   8. Uncalled helper without a declared contract that leaks a locally
-//!      allocated resource stays non-`Safe` (`Unsafe`).
+//!   allocated resource stays non-`Safe` (`Unsafe`).
 //!   9. Uncalled helper without a declared contract that double-frees a
-//!      locally allocated resource stays non-`Safe` (`Unsafe`).
+//!   locally allocated resource stays non-`Safe` (`Unsafe`).
 //!   10. Uncalled helper with `resource_return_owned(nullable)` that leaks a
-//!       secondary local allocation before returning stays non-`Safe`.
+//!   secondary local allocation before returning stays non-`Safe`.
 //!   11. Direct standalone entry analysis of the uncalled helper itself
-//!       certifies `Safe` for a valid body and stays non-`Safe` for leaking
-//!       and double-freeing bodies.
+//!   certifies `Safe` for a valid body and stays non-`Safe` for leaking
+//!   and double-freeing bodies.
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`/`unsigned long`, no `typedef enum`, and no hosted
 //! `#include`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    C11TranslationUnit, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -150,8 +152,9 @@ fn analyze_unit(entry: &str, body: &str) -> UnrestrictedLegacyResult {
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, entry, &contracts())
-        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
+    let result =
+        verdict_lock::analyze_recorded_c11(&unit, entry, &contracts(), &format!("entry: {entry}"))
+            .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &result {
         check_legacy_safety_certificate(certificate)
             .expect("Safe result must carry a certificate that rechecks");
@@ -432,4 +435,72 @@ fn standalone_helper_as_entry_checks_contract_without_callers() {
         !matches!(double_free, UnrestrictedLegacyResult::Safe(_)),
         "double-freeing standalone release helper analyzed without callers must stay non-Safe, got {double_free:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/resource_helpers_uncalled_proof.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "resource_helpers_uncalled_proof",
+        "per-case",
+        "resource_helpers_uncalled_proof",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "resource_helpers_uncalled_proof.qv",
+            UNCALLED_HELPER_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "valid_uncalled_contracted_release_helper_certifies_safe",
+                valid_uncalled_contracted_release_helper_certifies_safe as fn(),
+            ),
+            (
+                "valid_uncalled_public_alloc_helper_certifies_safe",
+                valid_uncalled_public_alloc_helper_certifies_safe as fn(),
+            ),
+            (
+                "valid_uncalled_contracted_borrow_helper_certifies_safe",
+                valid_uncalled_contracted_borrow_helper_certifies_safe as fn(),
+            ),
+            (
+                "valid_uncalled_uncontracted_local_helper_certifies_safe",
+                valid_uncalled_uncontracted_local_helper_certifies_safe as fn(),
+            ),
+            (
+                "uncalled_release_helper_leaking_parameter_stays_non_safe",
+                uncalled_release_helper_leaking_parameter_stays_non_safe as fn(),
+            ),
+            (
+                "uncalled_release_helper_double_freeing_parameter_stays_non_safe",
+                uncalled_release_helper_double_freeing_parameter_stays_non_safe as fn(),
+            ),
+            (
+                "uncalled_borrow_helper_freeing_parameter_stays_non_safe",
+                uncalled_borrow_helper_freeing_parameter_stays_non_safe as fn(),
+            ),
+            (
+                "uncalled_local_helper_leaking_allocation_stays_non_safe",
+                uncalled_local_helper_leaking_allocation_stays_non_safe as fn(),
+            ),
+            (
+                "uncalled_local_helper_double_freeing_allocation_stays_non_safe",
+                uncalled_local_helper_double_freeing_allocation_stays_non_safe as fn(),
+            ),
+            (
+                "uncalled_alloc_helper_leaking_secondary_allocation_stays_non_safe",
+                uncalled_alloc_helper_leaking_secondary_allocation_stays_non_safe as fn(),
+            ),
+            (
+                "standalone_helper_as_entry_checks_contract_without_callers",
+                standalone_helper_as_entry_checks_contract_without_callers as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/resource_helpers_uncalled_proof.verdicts.lock"
+    ));
 }

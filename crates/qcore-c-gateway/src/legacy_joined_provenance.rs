@@ -1309,7 +1309,12 @@ mod tests {
         let plain = |successors: Vec<usize>| {
             LegacyCfgNode::fixture(LegacyInstruction::NoOp, successors, 0, false)
         };
-        let mut acyclic_nodes = vec![plain(vec![1, 2]), plain(vec![3]), plain(vec![3]), plain(Vec::new())];
+        let mut acyclic_nodes = vec![
+            plain(vec![1, 2]),
+            plain(vec![3]),
+            plain(vec![3]),
+            plain(Vec::new()),
+        ];
         acyclic_nodes[3].is_exit = true;
         let acyclic = LegacyCfg::fixture("acyclic_fn", 0, acyclic_nodes);
         assert!(!has_cycle(&acyclic), "DAG CFG must be classified acyclic");
@@ -1409,7 +1414,10 @@ mod tests {
         else {
             panic!("acyclic CFG must converge within round_bound");
         };
-        assert_eq!(topo, gfp, "both routes must agree everywhere on acyclic CFG");
+        assert_eq!(
+            topo, gfp,
+            "both routes must agree everywhere on acyclic CFG"
+        );
         assert!(topo[0].is_empty(), "entry must stay empty");
         assert_eq!(
             topo[3].get(&7),

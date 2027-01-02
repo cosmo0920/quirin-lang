@@ -886,9 +886,8 @@ impl<'a> Walker<'a> {
         let formal_index = formals
             .iter()
             .enumerate()
-            .filter_map(|(index, (id, _, pointer))| {
-                (*pointer && tracked.contains(id)).then(|| (id.clone(), index))
-            })
+            .filter(|&(_index, (id, _, pointer))| *pointer && tracked.contains(id))
+            .map(|(index, (id, _, _pointer))| (id.clone(), index))
             .collect::<BTreeMap<_, _>>();
         let mut member_firsts = BTreeMap::new();
         if !env.stable.is_empty() {

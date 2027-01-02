@@ -96,7 +96,10 @@ fn positive_admitted_abi_surface_and_shared_read_aliasing() {
             Statement::Call {
                 binding: Some("v".into()),
                 callee: 0,
-                arguments: vec![Argument::Borrow("buf".into()), Argument::Borrow("buf".into())],
+                arguments: vec![
+                    Argument::Borrow("buf".into()),
+                    Argument::Borrow("buf".into()),
+                ],
             },
             Statement::Call {
                 binding: None,
@@ -223,7 +226,11 @@ fn negative_non_nullary_or_non_unit_entry_refuses() {
         entry: 0,
     })
     .unwrap_err();
-    assert!(refusal.message.contains("resource-calls.v1 entry is `() -> unit`"));
+    assert!(
+        refusal
+            .message
+            .contains("resource-calls.v1 entry is `() -> unit`")
+    );
 
     // Non-unit return entry (i32)
     let scalar_entry = func(
@@ -239,7 +246,11 @@ fn negative_non_nullary_or_non_unit_entry_refuses() {
         entry: 0,
     })
     .unwrap_err();
-    assert!(refusal.message.contains("resource-calls.v1 entry is `() -> unit`"));
+    assert!(
+        refusal
+            .message
+            .contains("resource-calls.v1 entry is `() -> unit`")
+    );
 
     // Non-unit return entry (own<bytes>)
     let owned_entry = func(
@@ -259,7 +270,11 @@ fn negative_non_nullary_or_non_unit_entry_refuses() {
         entry: 0,
     })
     .unwrap_err();
-    assert!(refusal.message.contains("resource-calls.v1 entry is `() -> unit`"));
+    assert!(
+        refusal
+            .message
+            .contains("resource-calls.v1 entry is `() -> unit`")
+    );
 }
 
 #[test]
@@ -382,7 +397,11 @@ fn negative_incompatible_aliasing_combinations_refuse() {
         let mut body: Vec<Statement> = params
             .iter()
             .filter(|p| p.ty == Type::OwnedBytes)
-            .map(|p| Statement::Buffer(BufferEvent::Release { name: p.name.clone() }))
+            .map(|p| {
+                Statement::Buffer(BufferEvent::Release {
+                    name: p.name.clone(),
+                })
+            })
             .collect();
         body.push(Statement::Return(ReturnValue::Unit));
         let helper = func("alias_bad", params, Type::Unit, body);
@@ -473,7 +492,11 @@ fn negative_argument_type_and_result_binding_mismatches_refuse() {
         entry: 1,
     })
     .unwrap_err();
-    assert!(refusal.message.contains("unit helper result cannot be bound"));
+    assert!(
+        refusal
+            .message
+            .contains("unit helper result cannot be bound")
+    );
 
     // Discarding an owned result refuses
     let alloc_helper = func(
@@ -506,7 +529,11 @@ fn negative_argument_type_and_result_binding_mismatches_refuse() {
         entry: 1,
     })
     .unwrap_err();
-    assert!(refusal.message.contains("owned helper result must be bound"));
+    assert!(
+        refusal
+            .message
+            .contains("owned helper result must be bound")
+    );
 }
 
 #[test]
@@ -556,7 +583,11 @@ fn negative_cyclic_and_uncalled_out_of_profile_helpers_refuse() {
         entry: 2,
     })
     .unwrap_err();
-    assert!(refusal.message.contains("recursive resource helper calls are unsupported"));
+    assert!(
+        refusal
+            .message
+            .contains("recursive resource helper calls are unsupported")
+    );
 
     // Uncalled separately-compiled-style helper refuses
     let uncalled = func(
@@ -576,5 +607,9 @@ fn negative_cyclic_and_uncalled_out_of_profile_helpers_refuse() {
         entry: 1,
     })
     .unwrap_err();
-    assert!(refusal.message.contains("every resource helper must be instantiated"));
+    assert!(
+        refusal
+            .message
+            .contains("every resource helper must be instantiated")
+    );
 }

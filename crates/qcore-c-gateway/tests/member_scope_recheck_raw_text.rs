@@ -34,23 +34,26 @@
 //!      `Safe`).
 //! - Positive controls (must certify `Safe` with certificate recheck):
 //!   5. A silent unit that names no closure token in raw or preprocessed text
-//!      (no `##` pasting, no absent headers) preserves the closed empty
-//!      closure and certifies `Safe` with a rechecked certificate.
+//!   (no `##` pasting, no absent headers) preserves the closed empty
+//!   closure and certifies `Safe` with a rechecked certificate.
 //!   6. A unit storing only a contracted callback (`safe_err_cb`) via `##`
-//!      pasting closes `handle_s.conf.err_cb` over `{"safe_err_cb"}` once
-//!      preprocessed and read, certifying `Safe` with a rechecked certificate.
+//!   pasting closes `handle_s.conf.err_cb` over `{"safe_err_cb"}` once
+//!   preprocessed and read, certifying `Safe` with a rechecked certificate.
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`/`unsigned long`, no `typedef enum`, and no hosted
 //! `#include`. Synthetic test contracts use the `.qv` extension.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use qcore_c_gateway::callback_member_closure::{MemberFacts, closure_tokens, read_unit};
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate, preprocess_unrestricted_c11,
+    C11TranslationUnit, UnrestrictedLegacyResult, check_legacy_safety_certificate,
+    preprocess_unrestricted_c11,
 };
 use qcore_c_gateway::member_run_facts::{RunMemberFacts, scoped};
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -167,7 +170,7 @@ fn analyze_use_err(facts: Option<Arc<RunMemberFacts>>) -> UnrestrictedLegacyResu
         ..Default::default()
     };
     scoped(facts, || {
-        let result = analyze_unrestricted_c11(&unit, "use_err", &contracts())
+        let result = verdict_lock::analyze_recorded_c11(&unit, "use_err", &contracts(), "")
             .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}"));
         if let UnrestrictedLegacyResult::Safe(certificate) = &result {
             check_legacy_safety_certificate(certificate)
@@ -334,7 +337,10 @@ aside_sz_t aside_count(aside_sz_t n) {
 
     // Skipping the silent unit vs reading it yields the exact same closed empty
     // closure and certifies Safe with certificate recheck.
-    let skipped_run = Arc::new(RunMemberFacts::new(vec![use_facts.clone()], BTreeMap::new()));
+    let skipped_run = Arc::new(RunMemberFacts::new(
+        vec![use_facts.clone()],
+        BTreeMap::new(),
+    ));
     let read_run = Arc::new(RunMemberFacts::new(
         vec![use_facts, aside_facts],
         BTreeMap::new(),
@@ -348,11 +354,17 @@ aside_sz_t aside_count(aside_sz_t n) {
         Ok(BTreeSet::new())
     );
     assert!(
-        matches!(analyze_use_err(Some(skipped_run)), UnrestrictedLegacyResult::Safe(_)),
+        matches!(
+            analyze_use_err(Some(skipped_run)),
+            UnrestrictedLegacyResult::Safe(_)
+        ),
         "closed empty run set with silent unit skipped must certify Safe"
     );
     assert!(
-        matches!(analyze_use_err(Some(read_run)), UnrestrictedLegacyResult::Safe(_)),
+        matches!(
+            analyze_use_err(Some(read_run)),
+            UnrestrictedLegacyResult::Safe(_)
+        ),
         "closed empty run set with silent unit read must certify Safe"
     );
 }
@@ -385,4 +397,18 @@ fn macro_pasted_contracted_callback_store_closes_member_and_certifies_safe() {
         matches!(result, UnrestrictedLegacyResult::Safe(_)),
         "contracted callback stored via ## pasting must certify Safe once read, got {result:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_scope_recheck_raw_text.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("member_scope_recheck_raw_text","use_err","member_scope_recheck_raw_text",&verdict_lock::canonical_contracts_sha256(&[("member_scope_recheck_raw_text.qv", CONTRACTS_QV)]),&[("macro_token_pasting_hidden_from_raw_text_is_revealed_by_preprocessing_and_blocks_safe", macro_token_pasting_hidden_from_raw_text_is_revealed_by_preprocessing_and_blocks_safe as fn()),("phase_two_line_splice_hidden_from_naive_raw_scan_is_revealed_and_blocks_safe", phase_two_line_splice_hidden_from_naive_raw_scan_is_revealed_and_blocks_safe as fn()),("unreadable_dropped_exclusion_opens_every_member_and_stays_unknown", unreadable_dropped_exclusion_opens_every_member_and_stays_unknown as fn()),("absent_run_member_facts_stays_fail_closed_unknown", absent_run_member_facts_stays_fail_closed_unknown as fn()),("silent_excluded_unit_without_synthesis_preserves_closed_empty_closure_and_certifies_safe", silent_excluded_unit_without_synthesis_preserves_closed_empty_closure_and_certifies_safe as fn()),("macro_pasted_contracted_callback_store_closes_member_and_certifies_safe", macro_pasted_contracted_callback_store_closes_member_and_certifies_safe as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_scope_recheck_raw_text.verdicts.lock"
+    ));
 }
