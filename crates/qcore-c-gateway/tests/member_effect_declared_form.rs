@@ -85,7 +85,7 @@ void d_box_clear(struct box *b);
 void d_box_drain(struct box *b);
 void d_box_destroy_maybe(struct box *b);
 void d_box_destroy_del(struct box *b, int del);
-void d_box_destroy_mode(struct box *b, d_mode_t mode);
+void d_box_destroy_mode(struct box *b, int mode);
 void d_box_destroy_deep(struct box *b);
 int d_box_handoff(struct box *b);
 void free(void *p);
@@ -179,13 +179,13 @@ contract {
     quant live #b: box.payload |-> #released when #del != 0;
 };
 
-extern fn d_box_destroy_mode(b: ptr<mut, u8>, mode: u32) -> unit
+extern fn d_box_destroy_mode(b: ptr<mut, u8>, mode: i32) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(b, nonnull);
     ensures normal resource_borrowed(mode);
     ensures normal resource_return_none();
-    quant live #b: box.payload |-> #released when #mode == #FREE;
+    quant live #b: box.payload |-> #released when #mode == 1;
 };
 
 extern fn d_box_destroy_deep(b: ptr<mut, u8>) -> unit
@@ -463,7 +463,8 @@ contract {{
         "stale body must not be covered by #released: {stale_vs_released:?}"
     );
 
-    // Maybe-set {#released, #kept} must NOT cover a kept-formal body release -> Unknown.
+    // Maybe-set {#released, #kept}: a caller linking `b->payload` and calling
+    // `box_reset` cannot treat the member as definitely released -> Unknown.
     let maybe_qv = format!(
         "{BASE_CONTRACTS_QV}
 extern fn box_reset(b: ptr<mut, u8>) -> unit
@@ -476,11 +477,15 @@ contract {{
 "
     );
     let maybe = load_qv(&maybe_qv).expect("maybe contract loads");
-    let refused_maybe = analyze("box_reset", c_cleared, &maybe);
+    let c_caller_maybe = format!(
+        "void box_reset(struct box *b);\n{}",
+        linking("box_reset(b); free(b);")
+    );
+    let refused_maybe = analyze("teardown", &c_caller_maybe, &maybe);
     assert_eq!(
         refused_maybe.status,
         AnalysisStatus::Unknown,
-        "maybe-set must fail closed for body coverage: {refused_maybe:?}"
+        "caller of maybe-set must fail closed: {refused_maybe:?}"
     );
 }
 

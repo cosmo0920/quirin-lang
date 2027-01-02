@@ -97,7 +97,7 @@ fn fresh_value_count_matches_largest_comparison_component() {
     // Load-bearing 2-variable control (mirrors Lean `fresh_value_count_is_load_bearing`):
     // requires at least 2 distinct fresh values outside {0, 1}.
     let two_var_premises = ["x != 0", "x != 1", "y != 0", "y != 1", "x != y"];
-    let two_var = entails(&two_var_premises, "0").expect("2-variable disequality must decide");
+    let two_var = entails(&two_var_premises, "x == y").expect("2-variable disequality must decide");
     assert!(!two_var.holds);
     let ce2 = two_var
         .counterexample
@@ -112,7 +112,8 @@ fn fresh_value_count_matches_largest_comparison_component() {
     let three_var_premises = [
         "a != 0", "a != 1", "b != 0", "b != 1", "c != 0", "c != 1", "a != b", "b != c", "a != c",
     ];
-    let three_var = entails(&three_var_premises, "0").expect("3-variable clique must decide");
+    let three_var =
+        entails(&three_var_premises, "a == b").expect("3-variable clique must decide");
     assert!(!three_var.holds);
     let ce3 = three_var
         .counterexample

@@ -238,17 +238,17 @@ fn prepass_tokens_absent_first_cited_file_is_invariant_across_mixed_spellings() 
          void init_holder(struct cb_holder *h) { h->on_event = noop; }\n",
     )
     .unwrap();
-    // Two files under `lib/gen/` that both name the pre-pass token `on_event`:
+    // Two files under `lib/gen/` that both name the pre-pass token `cb_holder`:
     // `a_token.h` sorts before `z_unit.c` by located path, even when `z_unit.c`
     // is spelled under `aaa_old/...` and `a_token.h` is discovered under `zzz_real/...`.
     fs::write(
         real.join("lib/gen/a_token.h"),
-        "int on_event_marker(int on_event);\n",
+        "int on_event_marker(int cb_holder);\n",
     )
     .unwrap();
     fs::write(
         real.join("lib/gen/z_unit.c"),
-        "int z_mentions_token(int on_event) { return on_event; }\n",
+        "int z_mentions_token(int cb_holder) { return cb_holder; }\n",
     )
     .unwrap();
 
