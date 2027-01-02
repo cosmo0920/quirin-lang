@@ -94,6 +94,8 @@ import QCore.CallArgumentAccess
 import QCore.CallArgumentAccusingArm
 import QCore.CallArgumentCustodyPosition
 import QCore.CallArgumentNonStatement
+import QCore.CallArgumentProbeRefused
+import QCore.CallArgumentUncontracted
 import QCore.CallArgumentUntypedActual
 import QCore.CallExits
 import QCore.CallFreeConditionReads
@@ -128,6 +130,7 @@ import QCore.CallbackTableMemberPathStates
 import QCore.CallbackTaskHandoff
 import QCore.CalledFunctionPointerFormal
 import QCore.CalleeBodyUnvalidated
+import QCore.CalleeDestructorSummary
 import QCore.CalleeExpressionForms
 import QCore.CalleeExternalInline
 import QCore.CalleeSummaryScope
@@ -189,6 +192,7 @@ import QCore.CmetricsMetricConditions
 import QCore.CmetricsOptsConditions
 import QCore.CmetricsScalarWrapperConditions
 import QCore.CollectionAccusingArms
+import QCore.CollectionContractVocabulary
 import QCore.CollectionUnreachedElementNode
 import QCore.CollectorIdentity
 import QCore.CommaOperandResiduals
@@ -226,6 +230,7 @@ import QCore.ContainerClauseBodyCheck
 import QCore.ContainerOfListLookups
 import QCore.ContainerPublication
 import QCore.ContainerRootReach
+import QCore.ContainerRootReachBoundary
 import QCore.ContextualCustody
 import QCore.ContractBundle
 import QCore.ContractDeferredReview
@@ -331,6 +336,7 @@ import QCore.DescriptorNativeObservation
 import QCore.DescriptorObservation
 import QCore.DescriptorOutBinding
 import QCore.DescriptorRefusedShapes
+import QCore.DescriptorW4Summaries
 import QCore.DesignatorActualElaboration
 import QCore.DestroyerHelperComposition
 import QCore.DetachSameItem
@@ -837,6 +843,7 @@ import QCore.ResourceCalls
 import QCore.ResourceKinds
 import QCore.ResourceViewClassification
 import QCore.ResultAliasAccusingArm
+import QCore.ResultAliasConditionalRetained
 import QCore.ResultConstructorSwitch
 import QCore.ResultConstructors
 import QCore.ResultHolderDestructorEffect
@@ -855,6 +862,7 @@ import QCore.RetentionUndecidedPending
 import QCore.ReturnAccessOperands
 import QCore.ReturnCallActuals
 import QCore.ReturnCallCustody
+import QCore.ReturnCallNullableWrapper
 import QCore.ReturnCastView
 import QCore.ReturnCodeHandOff
 import QCore.ReturnCompoundCall

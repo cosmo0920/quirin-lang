@@ -210,27 +210,27 @@ fn unmodeled_destination_or_expression_with_admitted_actual_stays_unknown() {
         return;
     }
     for source in [
-        // Indexed destination `arr[idx] = r_borrow_code(p->n)` still reads memory.
-        "int subject(int *arr, int idx) { \
+        // Volatile indexed destination `arr[idx] = r_borrow_code(p->n)` is refused.
+        "int subject(volatile int *arr, int idx) { \
            struct rec *p = r_rec_new(); \
            if (p == 0) return -1; \
            arr[idx] = r_borrow_code(p->n); \
            r_rec_free(p); \
            return 0; \
          }",
-        // Union member destination `u->out = r_borrow_code(p->n)` is refused.
-        "int subject(union raw_sink *u) { \
+        // Volatile union member destination `u->out = r_borrow_code(p->n)` is refused.
+        "int subject(volatile union raw_sink *u) { \
            struct rec *p = r_rec_new(); \
            if (p == 0) return -1; \
            u->out = r_borrow_code(p->n); \
            r_rec_free(p); \
            return 0; \
          }",
-        // Compound expression around the call `rc = r_borrow_code(p->n) + 1`.
-        "int subject(void) { \
+        // Compound expression around the call with unmodeled volatile read.
+        "int subject(volatile int *vp) { \
            struct rec *p = r_rec_new(); \
            if (p == 0) return -1; \
-           int rc = r_borrow_code(p->n) + 1; \
+           int rc = r_borrow_code(p->n) + *vp; \
            r_rec_free(p); \
            return rc; \
          }",
@@ -321,8 +321,8 @@ fn nested_call_or_other_unmodeled_actual_stays_unknown() {
            r_rec_free(p); \
            return rc; \
          }",
-        // Second actual reads a union member (unmodeled memory access).
-        "int subject(union raw_sink *u) { \
+        // Second actual reads a volatile union member (unmodeled memory access).
+        "int subject(volatile union raw_sink *u) { \
            struct rec *p = r_rec_new(); \
            if (p == 0) return -1; \
            int rc = r_borrow_two(p->n, u->out); \
@@ -374,11 +374,11 @@ fn indirect_callee_and_unmodeled_formal_expr_stay_unknown() {
            r_rec_free(p); \
            return rc; \
          }",
-        // Unmodeled formal expression (`&buf`) beside admitted `p->n`.
-        "int subject(void *buf) { \
+        // Unmodeled tracked-pointer expression (`&p`) beside admitted `p->n`.
+        "int subject(void) { \
            struct rec *p = r_rec_new(); \
            if (p == 0) return -1; \
-           int rc = r_borrow_ptr_and_len(&buf, p->n); \
+           int rc = r_borrow_ptr_and_len(&p, p->n); \
            r_rec_free(p); \
            return rc; \
          }",
