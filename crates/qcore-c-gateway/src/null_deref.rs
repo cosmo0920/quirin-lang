@@ -436,6 +436,8 @@ fn infeasibility_proofs(consulted: &BTreeSet<String>) -> BTreeSet<Proof> {
             Some(format!("declared-result:{result}"))
         } else if let Some(range) = name.strip_prefix("range:") {
             Some(format!("declared-range:{range}"))
+        } else if let Some(stable) = name.strip_prefix("stable:") {
+            Some(format!("stable:{stable}"))
         } else {
             name.strip_prefix("declared:")
                 .map(|declared| format!("declared:{declared}"))
