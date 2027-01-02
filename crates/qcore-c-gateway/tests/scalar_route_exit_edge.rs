@@ -424,35 +424,51 @@ fn a_forever_for_is_untouched_by_this_card() {
 }
 
 /// The zero spellings, the exact sibling of `CONSTANT-DO-WHILE-ZERO-SPELLINGS`.
-/// `is_null_constant` matches `NULL`, `nullptr`, `0` and `(void *)0` only, so
-/// `int flag = 0x0;` binds no known null and the value route never reaches
-/// either arm. The rows are pinned **in the direction of conservatism**: they
-/// keep every edge, so widening `is_null_constant` would create new exit-edge
-/// deletions on this route — which is now harmless, because this card refuses
-/// them whatever the binding says.
+/// Card `SCALAR-ROUTE-ZERO-SPELLINGS` extended `is_null_constant` /
+/// `is_null_constant_tokens` to admit canonical C11 integer and character
+/// literal zero spellings (`0x0`, `0u`, `0L`, `00`, `'\0'`), so those now
+/// bind a known null and reach the deciding arm — where `SCALAR-ROUTE-EXIT-EDGE`
+/// retains the exit edge and still reports the leak. Non-literal arithmetic
+/// (`1 - 1`) stays fail-closed, binds no known null and reaches neither arm.
 #[test]
 fn the_other_zero_spellings_reach_neither_arm() {
     if !clang_available() {
         return;
     }
-    for spelling in ["0x0", "0u", "0L", "00", "'\\0'", "1 - 1"] {
+    for spelling in ["0x0", "0u", "0L", "00", "'\\0'"] {
         let run = run(&format!(
             "void subject(void) {{ int flag = {spelling}; (void)flag; void *p = q_alloc(); \
              while (!flag) {{ }} (void)p; }}"
         ));
         assert_eq!(
             run.retained_exit_edges(),
-            0,
-            "`int flag = {spelling};` binds no known null: {:?}",
+            1,
+            "`int flag = {spelling};` binds known null and retains the loop exit edge: {:?}",
             run.diagnostics
         );
         assert_eq!(
             run.leaks(),
             1,
-            "`int flag = {spelling};` keeps both edges, so the exit reports: {:?}",
+            "`int flag = {spelling};` keeps the exit edge, so the leak reports: {:?}",
             run.diagnostics
         );
     }
+    let arithmetic = run(
+        "void subject(void) { int flag = 1 - 1; (void)flag; void *p = q_alloc(); \
+         while (!flag) { } (void)p; }",
+    );
+    assert_eq!(
+        arithmetic.retained_exit_edges(),
+        0,
+        "`int flag = 1 - 1;` binds no known null: {:?}",
+        arithmetic.diagnostics
+    );
+    assert_eq!(
+        arithmetic.leaks(),
+        1,
+        "`int flag = 1 - 1;` keeps both edges, so the exit reports: {:?}",
+        arithmetic.diagnostics
+    );
 }
 
 /// A `break` already gave the continuation an incoming edge, so the exit was

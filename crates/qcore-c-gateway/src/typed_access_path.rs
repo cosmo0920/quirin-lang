@@ -821,6 +821,25 @@ pub(crate) fn analysed_source_starts_with(offset: usize, prefix: &str) -> bool {
     })
 }
 
+/// Card `SCALAR-ROUTE-ZERO-SPELLINGS`: read the raw source spelling of a
+/// single `__qcore_literal__` token at byte `offset` in the active analysed
+/// source and return `true` iff it begins with a canonical C11 zero character
+/// constant (`'\0'`, `'\00'`, `'\000'`, `'\x0'`, `'\x00'`, …). Fail-closed
+/// (`false`) when no source scope is active, `offset` is out of bounds, or
+/// the token is a string literal or non-zero character constant.
+pub(crate) fn is_null_char_literal_at(offset: usize) -> bool {
+    ANALYSED_SOURCE.with(|cell| {
+        let borrow = cell.borrow();
+        let Some(context) = borrow.as_ref() else {
+            return false;
+        };
+        let Some(slice) = context.source.get(offset..) else {
+            return false;
+        };
+        crate::legacy_c::is_c11_null_char_literal_prefix(slice)
+    })
+}
+
 impl Drop for SourceScope {
     fn drop(&mut self) {
         ANALYSED_SOURCE.with(|cell| {

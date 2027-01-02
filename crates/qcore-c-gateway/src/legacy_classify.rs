@@ -3338,7 +3338,7 @@ impl Parser<'_> {
                 };
             };
             let right = &texts[equal + 1..];
-            if is_null_constant(right) {
+            if is_null_constant_tokens(&tokens[equal + 1..]) {
                 return LegacyInstruction::Clear {
                     destination: destination.to_owned(),
                 };

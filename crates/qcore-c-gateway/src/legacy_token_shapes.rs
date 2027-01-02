@@ -369,14 +369,64 @@ pub(super) fn split_for_clauses(tokens: &[Token]) -> Option<[Vec<Token>; 3]> {
 }
 
 pub(super) fn pointer_null_condition(tokens: &[Token]) -> Option<PointerNullCondition> {
+    if !supported_neutral_expression(tokens) {
+        return None;
+    }
+    null_condition_tokens(tokens)
+}
+
+/// Card `SCALAR-ROUTE-ZERO-SPELLINGS`: token-preserving null-condition reader.
+///
+/// Mirrors [`null_condition_text`] while keeping `Token` offsets intact so a
+/// C11 zero character constant (`'\0'`, tokenized to `__qcore_literal__`) is
+/// recognized on `==` and `!=` operands via [`is_null_constant_tokens`].
+pub(super) fn null_condition_tokens(tokens: &[Token]) -> Option<PointerNullCondition> {
+    let tokens = strip_parentheses_tokens(tokens);
+    if let Some((first, rest)) = tokens.split_first()
+        && first.text == "!"
+    {
+        let mut condition = null_condition_tokens(rest)?;
+        condition.true_is_null = !condition.true_is_null;
+        return Some(condition);
+    }
     let texts = tokens
         .iter()
         .map(|token| token.text.as_str())
         .collect::<Vec<_>>();
-    if !supported_neutral_expression(tokens) {
-        return None;
+    if let Some(source) = canonical_place(&texts) {
+        return Some(PointerNullCondition {
+            source,
+            true_is_null: false,
+            validity: None,
+            result_test: None,
+        });
     }
-    null_condition_text(&texts)
+    let mut depth = 0usize;
+    for index in 0..tokens.len().saturating_sub(1) {
+        match tokens[index].text.as_str() {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.checked_sub(1)?,
+            "=" | "!" if depth == 0 && tokens[index + 1].text == "=" => {
+                let left = &tokens[..index];
+                let right = &tokens[index + 2..];
+                let source = if is_null_constant_tokens(left) {
+                    canonical_place(&texts[index + 2..])?
+                } else if is_null_constant_tokens(right) {
+                    canonical_place(&texts[..index])?
+                } else {
+                    return None;
+                };
+                return Some(PointerNullCondition {
+                    source,
+                    true_is_null: tokens[index].text == "=",
+                    validity: None,
+                    result_test: None,
+                });
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 pub(super) fn null_condition_text(texts: &[&str]) -> Option<PointerNullCondition> {
@@ -433,12 +483,129 @@ pub(super) fn strip_parentheses<'a>(tokens: &'a [&'a str]) -> &'a [&'a str] {
     .unwrap_or(tokens)
 }
 
+pub(super) fn strip_parentheses_tokens(tokens: &[Token]) -> &[Token] {
+    crate::composable_syntax::strip_outer_parens_in(
+        tokens,
+        |tok| tok.text.as_str(),
+        crate::composable_syntax::SyntaxBudget::default(),
+    )
+    .unwrap_or(tokens)
+}
+
+/// C11 §6.4.4.1 `integer-suffix` spellings (empty suffix included).
+/// Mixed-case `lL` / `Ll` is excluded per C11 §6.4.4.1.
+const C11_INTEGER_SUFFIXES: &[&str] = &[
+    "", "u", "U", "l", "L", "ll", "LL", "ul", "uL", "Ul", "UL", "lu", "lU", "Lu", "LU", "ull",
+    "uLL", "Ull", "ULL", "llu", "llU", "LLu", "LLU",
+];
+
+/// Card `SCALAR-ROUTE-ZERO-SPELLINGS`: whether a single token is a canonical
+/// C11 §6.4.4.1 integer constant whose value is `0`.
+///
+/// Admits decimal/octal zero (`0`, `00`, `000`, …) and hexadecimal zero
+/// (`0x0`, `0X0`, `0x00`, …), each with any C11 integer suffix. Rejects
+/// non-zero digits, floating-point literals (`0e0`, `0x0p0`, `0f`), binary
+/// literals (`0b0`), bare prefixes (`0x`, `0X`), and invalid/mixed suffixes
+/// (`0lL`, `0uu`, `0lll`).
+pub(crate) fn is_c11_integer_zero(token: &str) -> bool {
+    if let Some(rest) = token
+        .strip_prefix("0x")
+        .or_else(|| token.strip_prefix("0X"))
+    {
+        let zeros = rest.bytes().take_while(|&b| b == b'0').count();
+        return zeros > 0 && C11_INTEGER_SUFFIXES.contains(&&rest[zeros..]);
+    }
+    let zeros = token.bytes().take_while(|&b| b == b'0').count();
+    zeros > 0 && C11_INTEGER_SUFFIXES.contains(&&token[zeros..])
+}
+
+/// Byte length of a leading canonical C11 §6.4.4.4 zero character constant
+/// (`'\0'`, `'\00'`, `'\000'`, `'\x0'`, `'\x00'`, …) at the start of `text`.
+///
+/// Rejects string literals (`"\0"`), non-zero character literals (`'0'`,
+/// `'a'`, `'\1'`, `'\x01'`), multi-character constants (`'\0000'`, `'\0a'`),
+/// uppercase `\X`, and bare `\x`.
+fn c11_null_char_literal_len(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    if bytes.len() < 4 || bytes[0] != b'\'' || bytes[1] != b'\\' {
+        return None;
+    }
+    if bytes[2] == b'x' {
+        let zeros = bytes[3..].iter().take_while(|&&b| b == b'0').count();
+        if zeros >= 1 && bytes.get(3 + zeros) == Some(&b'\'') {
+            return Some(4 + zeros);
+        }
+        return None;
+    }
+    let zeros = bytes[2..].iter().take_while(|&&b| b == b'0').count();
+    if (1..=3).contains(&zeros) && bytes.get(2 + zeros) == Some(&b'\'') {
+        return Some(3 + zeros);
+    }
+    None
+}
+
+/// Whether `source` starts with a canonical C11 §6.4.4.4 zero character
+/// constant (`'\0'`, `'\00'`, `'\000'`, `'\x0'`, `'\x00'`, …).
+pub(crate) fn is_c11_null_char_literal_prefix(source: &str) -> bool {
+    c11_null_char_literal_len(source).is_some()
+}
+
+/// Whether `token` is a canonical C11 §6.4.4.4 zero character constant.
+pub(crate) fn is_c11_null_char_literal(token: &str) -> bool {
+    c11_null_char_literal_len(token) == Some(token.len())
+}
+
+/// Whether `token` is a canonical C11 integer or character literal zero.
+pub(crate) fn is_c11_zero_literal(token: &str) -> bool {
+    is_c11_integer_zero(token) || is_c11_null_char_literal(token)
+}
+
+fn is_zero_literal_token(token: &Token) -> bool {
+    is_c11_zero_literal(&token.text)
+        || (token.text == "__qcore_literal__"
+            && token
+                .offset
+                .is_some_and(crate::typed_access_path::is_null_char_literal_at))
+}
+
+/// Card `SCALAR-ROUTE-ZERO-SPELLINGS`: whether a token-text slice spells a
+/// C11 null/zero constant (`NULL`, `nullptr`, a canonical C11 integer/char
+/// zero literal, or `(void *)` cast of one, with arbitrary enclosing
+/// parentheses). Distinct from [`condition_is_literal_zero`].
 pub(crate) fn is_null_constant(tokens: &[&str]) -> bool {
     let tokens = strip_parentheses(tokens);
-    matches!(tokens, ["NULL" | "nullptr" | "0"])
-        || tokens
-            .strip_prefix(&["(", "void", "*", ")"])
-            .is_some_and(|rest| strip_parentheses(rest) == ["0"])
+    matches!(
+        tokens,
+        [token] if *token == "NULL" || *token == "nullptr" || is_c11_zero_literal(token)
+    ) || tokens
+        .strip_prefix(&["(", "void", "*", ")"])
+        .is_some_and(|rest| {
+            matches!(strip_parentheses(rest), [token] if is_c11_zero_literal(token))
+        })
+}
+
+/// Card `SCALAR-ROUTE-ZERO-SPELLINGS`: [`is_null_constant`] over `&[Token]`,
+/// additionally recognizing tokenized C11 zero character literals (`'\0'`
+/// collapsed to `__qcore_literal__` by the gateway tokenizer) via their
+/// source offset in the active analysed translation unit. Fail-closed when no
+/// source scope or offset is available.
+pub(crate) fn is_null_constant_tokens(tokens: &[Token]) -> bool {
+    let tokens = strip_parentheses_tokens(tokens);
+    if let [token] = tokens {
+        return token.text == "NULL" || token.text == "nullptr" || is_zero_literal_token(token);
+    }
+    if tokens.len() > 4
+        && tokens[0].text == "("
+        && tokens[1].text == "void"
+        && tokens[2].text == "*"
+        && tokens[3].text == ")"
+    {
+        return matches!(
+            strip_parentheses_tokens(&tokens[4..]),
+            [token] if is_zero_literal_token(token)
+        );
+    }
+    false
 }
 
 pub(crate) fn call_arguments<'a>(
@@ -813,5 +980,80 @@ mod tests {
         ] {
             assert_eq!(cast_place(&words(input)), None, "{input}");
         }
+    }
+
+    #[test]
+    fn scalar_route_zero_spellings_predicate_and_controls() {
+        for zero in [
+            "0", "0u", "0U", "0l", "0L", "0ll", "0LL", "0ul", "0uL", "0Ul", "0UL", "0lu", "0lU",
+            "0Lu", "0LU", "0ull", "0uLL", "0Ull", "0ULL", "0llu", "0llU", "0LLu", "0LLU", "00",
+            "000", "00u", "00L", "00ULL", "0x0", "0X0", "0x00", "0X0000", "0x0u", "0x0U", "0x0l",
+            "0x0L", "0x0ul", "0x0UL", "0x0ll", "0x0LL", "0x0ull", "0x0ULL", "'\\0'", "'\\00'",
+            "'\\000'", "'\\x0'", "'\\x00'",
+        ] {
+            assert!(is_c11_zero_literal(zero), "expected zero literal: {zero}");
+            assert!(is_null_constant(&[zero]), "expected null constant: {zero}");
+            assert!(
+                is_null_constant(&["(", "void", "*", ")", zero]),
+                "expected (void *){zero} null constant"
+            );
+        }
+
+        for rejected in [
+            "",
+            "1",
+            "1u",
+            "01",
+            "01L",
+            "0x",
+            "0X",
+            "0xu",
+            "0x1",
+            "0X10",
+            "0x0a",
+            "0x0f",
+            "0lL",
+            "0Ll",
+            "0ulL",
+            "0uu",
+            "0lll",
+            "0f",
+            "0e0",
+            "0E0",
+            "0x0p0",
+            "0b0",
+            "0B0",
+            "'0'",
+            "'a'",
+            "'\\1'",
+            "'\\x01'",
+            "'\\0000'",
+            "'\\0a'",
+            "'\\X0'",
+            "'\\x'",
+            "''",
+            "\"\\0\"",
+            "__qcore_literal__",
+            "zero",
+            "flag",
+        ] {
+            assert!(
+                !is_c11_zero_literal(rejected),
+                "expected rejection for {rejected}"
+            );
+            assert!(
+                !is_null_constant(&[rejected]),
+                "expected is_null_constant rejection for {rejected}"
+            );
+        }
+
+        // Token-based check is fail-closed for `__qcore_literal__` with no active source scope.
+        let bare_literal = Token {
+            text: "__qcore_literal__".to_owned(),
+            line: 1,
+            separated_sign: false,
+            offset: Some(0),
+        };
+        assert!(!is_null_constant_tokens(&[bare_literal]));
     }
 }
