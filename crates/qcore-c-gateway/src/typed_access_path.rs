@@ -806,6 +806,21 @@ pub(crate) fn a_certificate_is_analysed() -> bool {
     })
 }
 
+/// Card CONSTANT-DO-WHILE-ZERO-SPELLINGS: whether the currently analysed
+/// source text starts with `prefix` at byte offset `offset`. Returns `false`
+/// (fail-closed) when no source scope is active or `offset` is out of bounds.
+pub(crate) fn analysed_source_starts_with(offset: usize, prefix: &str) -> bool {
+    ANALYSED_SOURCE.with(|cell| {
+        cell.borrow().as_ref().is_some_and(|context| {
+            context
+                .source
+                .as_bytes()
+                .get(offset..)
+                .is_some_and(|rest| rest.starts_with(prefix.as_bytes()))
+        })
+    })
+}
+
 impl Drop for SourceScope {
     fn drop(&mut self) {
         ANALYSED_SOURCE.with(|cell| {

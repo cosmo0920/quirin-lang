@@ -244,8 +244,11 @@ fn only_the_literal_zero_token_loses_the_back_edge() {
     if !clang_available() {
         return;
     }
+    // Amended by card `CONSTANT-DO-WHILE-ZERO-SPELLINGS`: parenthesized
+    // canonical literal zero spellings like `(0)` are now admitted and tested
+    // in `constant_do_while_zero_spellings.rs`. Computed zeros, multi-token
+    // expressions and calls still keep the back edge.
     for condition in [
-        "(0)",          // parenthesized: three tokens, not one
         "1 - 1",        // a computed zero
         "0 == 0",       // a computed zero
         "0 && 0",       // a computed zero

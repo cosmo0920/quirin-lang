@@ -239,26 +239,100 @@ pub(super) fn contains_braces(tokens: &[Token]) -> bool {
         .any(|token| matches!(token.text.as_str(), "{" | "}"))
 }
 
-/// Is a controlling expression the single literal token `0`?
+/// Canonical C11 §6.4.4.1 integer-suffix spellings (empty, `u`/`U`, `l`/`L`,
+/// `ll`/`LL`, and each legal `u`/`U` + `l`/`L`/`ll`/`LL` combination;
+/// mixed-case `lL`/`Ll` is invalid in C11 and refused).
+fn is_c11_integer_suffix(suffix: &str) -> bool {
+    matches!(
+        suffix,
+        "" | "u"
+            | "U"
+            | "l"
+            | "L"
+            | "ll"
+            | "LL"
+            | "ul"
+            | "uL"
+            | "Ul"
+            | "UL"
+            | "lu"
+            | "lU"
+            | "Lu"
+            | "LU"
+            | "ull"
+            | "uLL"
+            | "Ull"
+            | "ULL"
+            | "llu"
+            | "llU"
+            | "LLu"
+            | "LLU"
+    )
+}
+
+/// Whether a single raw C literal token spelling is a canonical C11 integer or
+/// character literal zero (`CONSTANT-DO-WHILE-ZERO-SPELLINGS`):
 ///
-/// This is the whole key of the constant `do … while (0)` rule (card
-/// `C-GATEWAY-CONSTANT-DO-WHILE`). It is deliberately a **token** test and
-/// deliberately the narrowest one:
+/// * Decimal or octal integer zero (`0`, `00`, `000`, …) with an optional C11
+///   integer suffix (`u`, `U`, `l`, `L`, `ul`, `UL`, `lu`, `LU`, `ll`, `LL`,
+///   `ull`, `ULL`, `llu`, `LLU`, and their legal C11 case combinations).
+/// * Hexadecimal integer zero (`0x0`, `0X0`, `0x00`, …) with at least one `0`
+///   digit and an optional C11 integer suffix.
+/// * Canonical NUL character literal `'\0'`.
+///
+/// Every non-zero literal (`1`, `01`, `0x1`, `'0'`, `'a'`, `'\1'`), float
+/// (`0.0`, `0e0`, `0x0p0`), identifier (`x`, `ZERO`), invalid suffix (`0lL`,
+/// `0uu`, `0f`), and digitless prefix (`0x`, `0X`, `0xu`) is refused.
+pub(super) fn is_literal_zero_spelling(text: &str) -> bool {
+    if text == "'\\0'" {
+        return true;
+    }
+    if let Some(rest) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        let zeros = rest.bytes().take_while(|&byte| byte == b'0').count();
+        return zeros >= 1 && is_c11_integer_suffix(&rest[zeros..]);
+    }
+    if text.starts_with('0') {
+        let zeros = text.bytes().take_while(|&byte| byte == b'0').count();
+        return zeros >= 1 && is_c11_integer_suffix(&text[zeros..]);
+    }
+    false
+}
+
+/// Is a controlling expression a canonical C11 literal zero (optionally wrapped
+/// in balanced outer parentheses)?
+///
+/// This is the key of the constant `do … while (0)` rule (card
+/// `C-GATEWAY-CONSTANT-DO-WHILE`, widened by card
+/// `CONSTANT-DO-WHILE-ZERO-SPELLINGS`). It is deliberately a **token** test:
 ///
 /// * Standing constraint 5a forbids deciding control flow from an *evaluated*
 ///   expression, so nothing here folds constants, reads a binding's value or
-///   consults a scalar fact. `while (x)` with `x` known zero, `while (1 - 1)`
-///   and `while ((0))` all answer `false` and keep the back edge.
+///   consults a scalar fact. `while (x)` with `x` known zero, `while (1 - 1)`,
+///   `while (0 == 0)`, `while (0.0)` and calls all answer `false` and keep the
+///   back edge.
 /// * Answering `false` is the conservative answer. Keeping the back edge
 ///   over-approximates the paths, which can only *add* refusals and
 ///   accusations; answering `true` removes paths, which is the admitting
-///   direction invariant 1 governs. Every widening of this predicate
-///   therefore needs its own measured re-pin.
-/// * Only the spelling `0` is claimed. `0u`, `0L`, `0x0` and `'\0'` are
-///   literal zeros too and are **not** claimed here
-///   (`CONSTANT-DO-WHILE-ZERO-SPELLINGS`).
+///   direction invariant 1 governs.
+/// * Balanced outer parentheses around a single canonical literal zero token
+///   (`(0)`, `(0U)`, `((0x0UL))`, `('\0')`) are stripped before checking the
+///   single literal token; multi-token expressions such as `(0) + (0)` or
+///   `(-0)` remain refused.
+/// * Character literals collapse to `__qcore_literal__` in the tokenizer; only
+///   a token whose original source span starts with the exact 4-byte NUL
+///   character constant `'\0'` is admitted, and synthetic/unlocated tokens
+///   fail closed.
 pub(super) fn condition_is_literal_zero(tokens: &[Token]) -> bool {
-    matches!(tokens, [token] if token.text == "0")
+    let inner = Token::strip_parentheses(tokens);
+    let [token] = inner else {
+        return false;
+    };
+    if token.text == "__qcore_literal__" {
+        return token.offset.is_some_and(|offset| {
+            crate::typed_access_path::analysed_source_starts_with(offset, "'\\0'")
+        });
+    }
+    is_literal_zero_spelling(&token.text)
 }
 
 /// Split a `for` header into its three clauses.
