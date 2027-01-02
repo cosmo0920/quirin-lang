@@ -2084,6 +2084,7 @@ enum TypedefTarget {
     },
     Aggregate {
         stars: usize,
+        const_pointee: bool,
     },
     FunctionPointer,
     Unresolved,
@@ -2208,7 +2209,10 @@ fn read_aggregate_typedef<'a>(slice: &[&'a str]) -> Option<(&'a str, TypedefTarg
             specifiers: vec![kind.to_owned(), tag.to_owned()],
             stars,
         },
-        None => TypedefTarget::Aggregate { stars },
+        None => TypedefTarget::Aggregate {
+            stars,
+            const_pointee: false,
+        },
     };
     Some((name, target))
 }
@@ -2438,6 +2442,9 @@ fn project_declarator(
                         specifiers,
                         stars: target_stars,
                     }) => {
+                        if target_stars > 0 && const_pointee {
+                            return None;
+                        }
                         let target = specifiers.iter().map(String::as_str).collect::<Vec<_>>();
                         return project_declarator_resolved(
                             &target,
@@ -2449,7 +2456,16 @@ fn project_declarator(
                     }
                     Some(TypedefTarget::Aggregate {
                         stars: target_stars,
-                    }) => return pointer_projection(target_stars + stars, const_pointee),
+                        const_pointee: target_const,
+                    }) => {
+                        if target_stars > 0 && const_pointee {
+                            return None;
+                        }
+                        return pointer_projection(
+                            target_stars + stars,
+                            target_const || const_pointee,
+                        );
+                    }
                     // `ABI-FNPTR-DEPTH1`: a pointer *to* a function pointer is
                     // an object pointer, and projecting it would put a function
                     // pointer's storage into a custody-bearing spelling.
@@ -2516,11 +2532,18 @@ fn resolve_typedef(
     let (specifiers, stars) = match typedefs.get(name)? {
         TypedefTarget::Unresolved => return None,
         TypedefTarget::FunctionPointer => return Some(TypedefTarget::FunctionPointer),
-        TypedefTarget::Aggregate { stars } => {
-            return Some(TypedefTarget::Aggregate { stars: *stars });
+        TypedefTarget::Aggregate {
+            stars,
+            const_pointee,
+        } => {
+            return Some(TypedefTarget::Aggregate {
+                stars: *stars,
+                const_pointee: *const_pointee,
+            });
         }
         TypedefTarget::Declarator { specifiers, stars } => (specifiers, *stars),
     };
+    let has_const = specifiers.iter().any(|word| word == "const");
     let core = specifiers
         .iter()
         .map(String::as_str)
@@ -2532,9 +2555,17 @@ fn resolve_typedef(
     {
         match resolve_typedef(inner, typedefs, depth + 1) {
             Some(TypedefTarget::Declarator {
-                specifiers: deeper,
+                specifiers: mut deeper,
                 stars: deeper_stars,
             }) => {
+                if has_const {
+                    if deeper_stars > 0 {
+                        return None;
+                    }
+                    if !deeper.iter().any(|word| word == "const") {
+                        deeper.push("const".to_owned());
+                    }
+                }
                 return Some(TypedefTarget::Declarator {
                     specifiers: deeper,
                     stars: deeper_stars + stars,
@@ -2542,9 +2573,14 @@ fn resolve_typedef(
             }
             Some(TypedefTarget::Aggregate {
                 stars: deeper_stars,
+                const_pointee: deeper_const,
             }) => {
+                if has_const && deeper_stars > 0 {
+                    return None;
+                }
                 return Some(TypedefTarget::Aggregate {
                     stars: deeper_stars + stars,
+                    const_pointee: deeper_const || has_const,
                 });
             }
             Some(TypedefTarget::FunctionPointer) if stars == 0 => {
@@ -2698,8 +2734,11 @@ fn project_scalar(
                 }
                 // An aggregate *value* has no spelling in this vocabulary, for
                 // the same reason a `struct tag` value has none.
-                TypedefTarget::Aggregate { stars: 0 } => None,
-                TypedefTarget::Aggregate { stars } => pointer_projection(stars, false),
+                TypedefTarget::Aggregate { stars: 0, .. } => None,
+                TypedefTarget::Aggregate {
+                    stars,
+                    const_pointee,
+                } => pointer_projection(stars, const_pointee),
                 // Read, and unspellable in a manifest entry.
                 TypedefTarget::FunctionPointer => Some(HeaderProjection::Unspellable("fnptr")),
                 TypedefTarget::Unresolved => None,
