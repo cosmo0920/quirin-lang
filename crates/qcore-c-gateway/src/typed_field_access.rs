@@ -305,6 +305,10 @@ struct ChainRecordMembers {
     scalar_array_fields: BTreeSet<String>,
     single_pointer_fields: BTreeSet<String>,
     void_pointer_fields: BTreeSet<String>,
+    /// Card **W44-CALL-ARGUMENT-UNTYPED-ACTUAL**: non-pointer, non-array,
+    /// non-`volatile`, non-`_Atomic` members over a specifier list committed to
+    /// by [`TypedAccessModel::is_non_pointer_object`].
+    non_pointer_fields: BTreeSet<String>,
 }
 
 /// Card **W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED**: per-member classification
@@ -1543,6 +1547,12 @@ impl TypedAccessModel {
                 }
                 if declarator.stars == 0
                     && !qualified
+                    && self.is_non_pointer_object(&specifiers, 0)
+                {
+                    out.non_pointer_fields.insert(name.clone());
+                }
+                if declarator.stars == 0
+                    && !qualified
                     && let DeclaredType::Record(embedded) = self.classify_specifiers(&specifiers, 0)
                 {
                     out.record_fields.insert(name.clone(), embedded);
@@ -1610,6 +1620,7 @@ impl TypedAccessModel {
             out.scalar_array_fields.remove(blocked);
             out.single_pointer_fields.remove(blocked);
             out.void_pointer_fields.remove(blocked);
+            out.non_pointer_fields.remove(blocked);
         }
         Some(out)
     }
@@ -3311,6 +3322,32 @@ impl TypedAccessModel {
                         .chain_members
                         .as_ref()
                         .is_some_and(|m| m.void_pointer_fields.contains(field))
+                }
+        })
+    }
+
+    /// Card **W44-CALL-ARGUMENT-UNTYPED-ACTUAL**: whether `tag` is a
+    /// single-definition, non-`union`, chain-readable `struct` and `field` is
+    /// a clean non-`volatile`, non-`_Atomic` non-pointer member (scalar,
+    /// record, defining-aggregate typedef, or fixed-size 1D scalar/struct
+    /// array). Bitfields, function pointers, inline aggregates,
+    /// anonymous-union arms, pointer members, pointer arrays, and colliding
+    /// names are excluded. Shared [`Self::record_definition_is_complete`] and
+    /// [`Self::addressable_field`] are unchanged.
+    pub(crate) fn chain_addressable_field(&self, tag: &str, field: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            !record.union_tag
+                && record.definitions == 1
+                && if record.complete {
+                    record.non_pointer_fields.contains(field)
+                        || record.scalar_array_fields.contains(field)
+                        || record.record_array_fields.contains_key(field)
+                } else {
+                    record.chain_members.as_ref().is_some_and(|m| {
+                        m.non_pointer_fields.contains(field)
+                            || m.scalar_array_fields.contains(field)
+                            || m.record_array_fields.contains_key(field)
+                    })
                 }
         })
     }

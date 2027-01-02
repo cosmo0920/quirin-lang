@@ -757,7 +757,8 @@ pub(crate) fn parse_chain(
             MemberKind::Other
         };
         let addressable_non_union =
-            admits_chain_non_scalar_member(ChainUseKind::BorrowedCallAddress, member_kind, true);
+            admits_chain_non_scalar_member(ChainUseKind::BorrowedCallAddress, member_kind, true)
+                || model.chain_addressable_field(&tag, field);
         return Ok(ParsedChain {
             end: after,
             root,

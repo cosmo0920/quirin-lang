@@ -530,9 +530,13 @@ fn fold_type_size_tokens(
 }
 
 /// The address of a typed **non-pointer** sub-object: `& B -> F` (`B` declared
-/// `struct T *`), `& S . F` (`S` declared `struct T`) with `F` declared with no
-/// `*` ([`TypedAccessModel::addressable_field`]), or `& B [ I ]` with `B`
-/// declared `SCALAR *` or `SCALAR [N]` and `I` a scalar value with no access.
+/// `struct T *`), `& S . F` (`S` declared `struct T`) with `F` declared as a
+/// clean non-`volatile`, non-`_Atomic` scalar, record, defining-aggregate
+/// typedef, or fixed-size 1D scalar/struct array member on a single-definition,
+/// non-`union`, chain-readable `struct`
+/// ([`TypedAccessModel::chain_addressable_field`], card
+/// **W44-CALL-ARGUMENT-UNTYPED-ACTUAL**), or `& B [ I ]` with `B` declared
+/// `SCALAR *` or `SCALAR [N]` and `I` a scalar value with no access.
 ///
 /// The value is a pointer into `B`'s object that no field link can be reached
 /// through: C's object model keeps a non-pointer member's storage disjoint from
@@ -551,7 +555,7 @@ fn member_address(
             let Some(DeclaredType::RecordPointer(tag)) = types.declared_type(base) else {
                 return None;
             };
-            model.addressable_field(tag, field).then_some(())?;
+            model.chain_addressable_field(tag, field).then_some(())?;
             read.add_base(base, true);
             Some(read)
         }
@@ -559,7 +563,7 @@ fn member_address(
             let Some(DeclaredType::Record(tag)) = types.declared_type(object) else {
                 return None;
             };
-            model.addressable_field(tag, field).then_some(read)
+            model.chain_addressable_field(tag, field).then_some(read)
         }
         ["&", base, "[", .., "]"] if is_name(base) => {
             types.scalar_element(base)?;
@@ -869,6 +873,71 @@ fn alias_member_read(
     let mut read = ArgumentRead::default();
     read.add_base(base, true);
     Some(read)
+}
+
+/// Card **W44-CALL-ARGUMENT-UNTYPED-ACTUAL**: pure admission predicate for a
+/// member-address call actual (`&base->field`, `&s.field`, `&a->b->field`,
+/// `&(a->b)->field`) at a `Borrowed` or variadic-tail position of a
+/// non-withheld contracted callee, mirroring
+/// `QCore.CallArgumentUntypedActual.admitsMemberAddressActual`.
+pub(super) const fn admits_member_address_actual(
+    position: Position,
+    withheld_callee: bool,
+    member_addressable: bool,
+) -> bool {
+    position.admits() && !withheld_callee && member_addressable
+}
+
+/// Card **W44-CALL-ARGUMENT-UNTYPED-ACTUAL**: peel balanced leading
+/// parenthesised postfix prefixes `( prefix ) -> ...` or `( prefix ) . ...`
+/// where `prefix` begins with an identifier or nested `(` (never `*`, so
+/// `(*p)->f` is never flattened). C11 6.5.1p5 gives `(E)->f` and `E->f`
+/// identical semantics when `E` is a postfix member-selection chain, and
+/// `parse_chain` subsequently rejects anything that is not a pure typed chain.
+fn peel_parenthesised_chain_prefixes<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
+    let mut current: Vec<&'a str> = tokens.to_vec();
+    loop {
+        let stripped = strip_parentheses(&current);
+        if stripped.len() != current.len() {
+            current = stripped.to_vec();
+            continue;
+        }
+        if current.first() != Some(&"(") {
+            break;
+        }
+        let mut depth = 0usize;
+        let mut close = None;
+        for (idx, &tok) in current.iter().enumerate() {
+            match tok {
+                "(" => depth += 1,
+                ")" => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        close = Some(idx);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(close) = close else {
+            break;
+        };
+        let inner = &current[1..close];
+        let after = &current[close + 1..];
+        let followed_by_member = matches!(after, ["-", ">", ..] | [".", ..]);
+        let starts_clean = inner
+            .first()
+            .is_some_and(|tok| is_name(tok) || *tok == "(");
+        if !followed_by_member || !starts_clean {
+            break;
+        }
+        let mut next = Vec::with_capacity(current.len() - 2);
+        next.extend_from_slice(inner);
+        next.extend_from_slice(after);
+        current = next;
+    }
+    current
 }
 
 /// Card **W44-CHAIN-CALL**: pure admission predicate for a bounded member-chain
@@ -2078,9 +2147,11 @@ impl Parser<'_> {
         Some(read)
     }
 
-    /// Card **W44-CHAIN-CALL**: a bounded scalar/pointer member-chain read
-    /// (`a->b.c`, `a->b->c`, `a->elems[i].field`) or non-pointer sub-object
-    /// address (`&a->b.c`, `&a->elems[i].key`) at a `Borrowed` position of a
+    /// Card **W44-CHAIN-CALL** & **W44-CALL-ARGUMENT-UNTYPED-ACTUAL**: a
+    /// bounded scalar/pointer member-chain read (`a->b.c`, `a->b->c`,
+    /// `a->elems[i].field`) at a `Borrowed` position, or a non-pointer
+    /// sub-object address (`&a->b.c`, `&a->b->lock`, `&(a->b)->lock`,
+    /// `&a->elems[i].key`) at a `Borrowed` or variadic-tail position of a
     /// non-withheld contracted callee, with every intermediate pointer link's
     /// `W44-INDIRECT-CHAIN-ACCESS` obligation preserved in `chains`.
     fn chain_call_actual_argument(
@@ -2091,17 +2162,28 @@ impl Parser<'_> {
     ) -> Option<ArgumentRead> {
         // The declaration reader types the links; without Clang's reading of
         // the body nothing confirms it, and the chain keeps its refusal.
-        if !self.typed_types.is_readable()
-            || self.typed_positions_index().is_none()
-            || !admits_chain_call_actual(position, withheld_callee, true)
-        {
+        if !self.typed_types.is_readable() || self.typed_positions_index().is_none() {
             return None;
         }
         let unparenthesised = unparenthesise_names(argument, &self.typed_types);
         let stripped = strip_parentheses(&unparenthesised);
-        let (is_address, chain_tokens) = match stripped {
+        let (is_address, raw_chain_tokens) = match stripped {
             ["&", rest @ ..] if !rest.is_empty() => (true, strip_parentheses(rest)),
             other => (false, other),
+        };
+        if is_address {
+            if !admits_member_address_actual(position, withheld_callee, true) {
+                return None;
+            }
+        } else if !admits_chain_call_actual(position, withheld_callee, true) {
+            return None;
+        }
+        let peeled_storage;
+        let chain_tokens = if is_address {
+            peeled_storage = peel_parenthesised_chain_prefixes(raw_chain_tokens);
+            peeled_storage.as_slice()
+        } else {
+            raw_chain_tokens
         };
         let parsed = crate::indirect_chain_access::parse_chain(
             chain_tokens,
@@ -2114,7 +2196,11 @@ impl Parser<'_> {
             return None;
         }
         let pointer_valued = if is_address {
-            if !parsed.addressable_non_union {
+            if !admits_member_address_actual(
+                position,
+                withheld_callee,
+                parsed.addressable_non_union,
+            ) {
                 return None;
             }
             false
