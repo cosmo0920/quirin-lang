@@ -240,13 +240,13 @@ fn safe_iterated_matching_list_entry_element_destroyer_certifies_safe() {
         return;
     }
     let body = "\
-void teardown_admitted_list_entry(ctx_t *ctx) {
+void teardown_admitted_list_entry(struct ctx *ctx) {
     struct mk_list *head;
     struct mk_list *tmp;
-    item_t *e;
+    struct item *e;
 
     mk_list_foreach_safe(head, tmp, &ctx->items) {
-        e = mk_list_entry(head, item_t, _head);
+        e = mk_list_entry(head, struct item, _head);
         elem_destroy(e);
     }
 }
@@ -271,7 +271,10 @@ fn unbound_caller_formal_plain_destroyer_fails_closed_unknown() {
         return;
     }
     let body = "\
-void teardown_unbound_formal(item_t *p) {
+void teardown_unbound_formal(item_t *p, item_t *alt, int pick) {
+    if (pick) {
+        p = alt;
+    }
     item_destroy(p);
 }
 ";
@@ -290,7 +293,10 @@ fn unbound_caller_formal_element_destroyer_fails_closed_unknown() {
         return;
     }
     let body = "\
-void teardown_unbound_formal_elem(item_t *p) {
+void teardown_unbound_formal_elem(item_t *p, item_t *alt, int pick) {
+    if (pick) {
+        p = alt;
+    }
     elem_destroy(p);
 }
 ";

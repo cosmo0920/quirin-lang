@@ -311,12 +311,14 @@ theorem scalar_only_call_preserves_borrow (st : State) (b : Nat) (actuals : List
   have hany : actuals.any (fun a => st.ended.contains a) = false := by
     apply List.any_eq_false.mpr
     intro a ha
-    simp [hnot_ended_actuals a ha]
+    rw [hnot_ended_actuals a ha]
+    decide
   have hends : endsBorrow st.borrows st.scalars b (.names actuals) = false := by
     simp only [endsBorrow]
     apply List.any_eq_false.mpr
     intro a ha
-    simp [hscalars a ha]
+    simp only [hscalars a ha, Bool.not_true, Bool.false_and]
+    decide
   simp only [step, hany, Bool.false_eq_true, ite_false, endMutatedBorrows, List.mem_append,
     not_or]
   refine ⟨?_, hb⟩
@@ -394,7 +396,7 @@ theorem outside_family_call_ends_borrow (st : State) (b other : Nat) (actuals : 
   simp only [step, hno_ended, Bool.false_eq_true, ite_false]
   apply ended_after_endMutatedBorrows st b (.names actuals) hb
   simp only [endsBorrow]
-  exact List.any_eq_true.mpr ⟨other, hmem, by simp [hnot_scalar, hnot_fam]⟩
+  exact List.any_eq_true.mpr ⟨other, hmem, by simp only [hnot_scalar, hnot_fam]; rfl⟩
 
 /-- **Rule 12y parent call termination**: calling any function with the owning
     parent `p` (not a borrow, not a scalar) ends every borrow `b` taken from `p`. -/
@@ -406,7 +408,7 @@ theorem parent_call_ends_borrow (st : State) (b p : Nat)
     (step st (.call [p] false)).ended.contains b = true := by
   apply outside_family_call_ends_borrow st b p [p] hb (by simp) hp_not_scalar
   · exact non_borrow_not_in_family st.borrows b p hp_not_borrow
-  · simp [hp_not_ended]
+  · simp only [List.any_cons, List.any_nil, hp_not_ended, Bool.or_false]
 
 /-- **Rule 12y outside-family store termination**: a store through any non-scalar
     base outside `b`'s admitted family ends `b`. -/
@@ -418,7 +420,7 @@ theorem outside_family_store_ends_borrow (st : State) (b base : Nat)
     (step st (.store base)).ended.contains b = true := by
   simp only [step, hbase_not_ended, Bool.false_eq_true, ite_false]
   apply ended_after_endMutatedBorrows st b (.names [base]) hb
-  simp [endsBorrow, hbase_not_scalar, hbase_not_fam]
+  simp only [endsBorrow, List.any_cons, List.any_nil, hbase_not_scalar, hbase_not_fam]; rfl
 
 /-- **Rule 12y unseen actual termination**: a call with an unread/unseen actual
     (`Mutation.unseen`) ends every live borrow `b`. -/
@@ -442,18 +444,18 @@ theorem unseen_store_ends_borrow (st : State) (b : Nat)
 theorem joinState_preserves_ended_left (a c : State) (b : Nat)
     (ha : a.ended.contains b = true) :
     (joinState a c).ended.contains b = true := by
-  simp [joinState, List.contains_append, ha]
+  simp only [joinState, List.contains_append, ha, Bool.true_or]
 
 theorem joinState_preserves_ended_right (a c : State) (b : Nat)
     (hc : c.ended.contains b = true) :
     (joinState a c).ended.contains b = true := by
-  simp [joinState, List.contains_append, hc]
+  simp only [joinState, List.contains_append, hc, Bool.or_true]
 
 /-- Using an ended borrow sets `refused = true` (`AnalysisStatus.unknown`). -/
 theorem use_after_ended_is_refused (st : State) (b : Nat)
     (h : st.ended.contains b = true) :
     (step st (.use b)).refused = true ∧ (step st (.use b)).status = .unknown := by
-  simp [step, h, State.status]
+  simp only [step, h, ite_true, State.status, and_self]
 
 /-- A `Safe` path (`status = .safe`) never uses an ended borrow. -/
 theorem safe_path_never_uses_ended_borrow (scalars : List Nat) (pre post : List Event) (b : Nat)

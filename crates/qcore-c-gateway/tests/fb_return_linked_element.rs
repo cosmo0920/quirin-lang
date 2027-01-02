@@ -348,7 +348,7 @@ fn publish_then_unlink_then_return_certifies_safe_and_infers_owned() {
     if !clang_available() {
         return;
     }
-    let body = "\
+    let safe_body = "\
 struct timer_entry *timer_publish_unlink_return(struct sched_ctx *sched) {
     struct timer_entry *timer = q_alloc(sizeof(struct timer_entry));
     if (!timer) {
@@ -367,6 +367,17 @@ int caller_frees_unlinked_return(struct sched_ctx *sched) {
     q_free(t);
     return 0;
 }
+";
+    let leak_body = "\
+struct timer_entry *timer_publish_unlink_return(struct sched_ctx *sched) {
+    struct timer_entry *timer = q_alloc(sizeof(struct timer_entry));
+    if (!timer) {
+        return (struct timer_entry *)0;
+    }
+    q_list_add(&timer->_head, &sched->timers);
+    q_list_del(&timer->_head);
+    return timer;
+}
 
 int caller_leaks_unlinked_return(struct sched_ctx *sched) {
     struct timer_entry *t = timer_publish_unlink_return(sched);
@@ -376,7 +387,7 @@ int caller_leaks_unlinked_return(struct sched_ctx *sched) {
     return 0;
 }
 ";
-    let safe_result = analyze_entry(body, "caller_frees_unlinked_return", "");
+    let safe_result = analyze_entry(safe_body, "caller_frees_unlinked_return", "");
     match &safe_result {
         UnrestrictedLegacyResult::Safe(cert) => {
             assert_eq!(
@@ -390,7 +401,7 @@ int caller_leaks_unlinked_return(struct sched_ctx *sched) {
         ),
     }
 
-    let leak_result = analyze_entry(body, "caller_leaks_unlinked_return", "");
+    let leak_result = analyze_entry(leak_body, "caller_leaks_unlinked_return", "");
     assert!(
         matches!(leak_result, UnrestrictedLegacyResult::Unsafe(_)),
         "expected Unsafe when caller leaks publish->unlink->return result, got {leak_result:?}"
@@ -404,7 +415,7 @@ fn unlinked_owned_element_return_positive_control() {
     if !clang_available() {
         return;
     }
-    let body = "\
+    let safe_body = "\
 struct timer_entry *timer_create_unlinked(void) {
     struct timer_entry *timer = q_alloc(sizeof(struct timer_entry));
     if (!timer) {
@@ -421,6 +432,15 @@ int caller_frees_unlinked(void) {
     q_free(t);
     return 0;
 }
+";
+    let leak_body = "\
+struct timer_entry *timer_create_unlinked(void) {
+    struct timer_entry *timer = q_alloc(sizeof(struct timer_entry));
+    if (!timer) {
+        return (struct timer_entry *)0;
+    }
+    return timer;
+}
 
 int caller_leaks_unlinked(void) {
     struct timer_entry *t = timer_create_unlinked();
@@ -430,7 +450,7 @@ int caller_leaks_unlinked(void) {
     return 0;
 }
 ";
-    let safe_result = analyze_entry(body, "caller_frees_unlinked", "");
+    let safe_result = analyze_entry(safe_body, "caller_frees_unlinked", "");
     match &safe_result {
         UnrestrictedLegacyResult::Safe(cert) => {
             assert_eq!(
@@ -442,7 +462,7 @@ int caller_leaks_unlinked(void) {
         other => panic!("expected Safe for unlinked owned return + free, got {other:?}"),
     }
 
-    let leak_result = analyze_entry(body, "caller_leaks_unlinked", "");
+    let leak_result = analyze_entry(leak_body, "caller_leaks_unlinked", "");
     assert!(
         matches!(leak_result, UnrestrictedLegacyResult::Unsafe(_)),
         "expected Unsafe for leaked unlinked owned return, got {leak_result:?}"

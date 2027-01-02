@@ -287,7 +287,7 @@ static const OSSL_DISPATCH quic_cbs[] = {
 
 int register_via_dispatch_table(void *arg) {
     SSL *ssl = ssl_new();
-    if (ssl == (SSL *)0) {
+    if (!ssl) {
         return -1;
     }
     int rc = SSL_set_quic_tls_cbs(ssl, quic_cbs, arg);
@@ -456,11 +456,11 @@ fn closed_neutral_slot_registration_certifies_safe_and_rechecks() {
     let body = "\
 int register_and_free_neutral(void *arg) {
     void *buf = q_alloc(32);
-    if (buf == (void *)0) {
+    if (!buf) {
         return -1;
     }
     SSL *ssl = ssl_new();
-    if (ssl == (SSL *)0) {
+    if (!ssl) {
         q_free(buf);
         return -1;
     }
@@ -484,11 +484,11 @@ int register_and_free_neutral(void *arg) {
     let leak_body = "\
 int register_and_leak_buf(void *arg) {
     void *buf = q_alloc(32);
-    if (buf == (void *)0) {
+    if (!buf) {
         return -1;
     }
     SSL *ssl = ssl_new();
-    if (ssl == (SSL *)0) {
+    if (!ssl) {
         q_free(buf);
         return -1;
     }
