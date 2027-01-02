@@ -58,7 +58,10 @@
 //!
 //! * into a scalar member, a scalar expression (W43's walker: literals,
 //!   declared scalars, enumeration constants, scalar casts and typed scalar
-//!   accesses, whose bases carry their own obligation);
+//!   accesses, whose bases carry their own obligation), or (card
+//!   **W44-CALL-RESULT-INDIRECT-DESTINATION**) one whole call after an
+//!   optional leading scalar cast, admitted by the classifier only when
+//!   `contract_is_static_none` holds;
 //! * into a pointer member, the null constant, a string literal, a declared
 //!   name (optionally cast) that is **not a formal parameter**, or one whole
 //!   call. A formal's pointer is the caller's object: storing it links that
@@ -957,10 +960,33 @@ fn strip_pointer_cast<'a, 'b>(mut right: &'b [&'a str]) -> &'b [&'a str] {
     }
 }
 
+/// Strip leading non-`volatile`, non-`_Atomic` scalar casts `( T )` whose
+/// type resolves to a scalar type name in `model`. Outer parentheses around
+/// the whole call are not stripped so the returned slice remains a suffix of
+/// the statement tokens.
+fn strip_scalar_cast<'a, 'b>(
+    mut right: &'b [&'a str],
+    model: &TypedAccessModel,
+) -> &'b [&'a str] {
+    loop {
+        if right.first() == Some(&"(")
+            && let Some(close) = close_of(right, 0, "(", ")")
+            && close + 1 < right.len()
+            && model.scalar_type_name(&right[1..close])
+        {
+            right = &right[close + 1..];
+            continue;
+        }
+        return right;
+    }
+}
+
 /// Read the value of one store into a member of kind `member`.
 ///
-/// `call` is `Some` exactly when `right` is one whole call after an optional
-/// pointer cast; the caller classifies that call itself.
+/// `ValueSyntax::Call` is returned when `right` is one whole call after an
+/// optional pointer cast (for a pointer member) or an optional leading scalar
+/// cast (for a scalar member, card **W44-CALL-RESULT-INDIRECT-DESTINATION**);
+/// the caller classifies that call itself.
 pub fn read_value(
     right: &[&str],
     member: MemberKind,
@@ -977,6 +1003,13 @@ pub fn read_value(
             }
             if let Some(plan) = typed_scalar_value(right, model, types) {
                 return Ok(ValueSyntax::Scalar(plan.bases));
+            }
+            let core = strip_scalar_cast(right, model);
+            if let [callee, "(", .., ")"] = core
+                && is_name(callee)
+                && close_of(core, 1, "(", ")") == Some(core.len() - 1)
+            {
+                return Ok(ValueSyntax::Call(core.len()));
             }
             Err("value-not-scalar")
         }

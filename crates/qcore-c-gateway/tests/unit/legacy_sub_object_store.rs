@@ -247,7 +247,19 @@ fn values_are_read_by_the_members_kind() {
         scalar("p -> count"),
         Ok(ValueSyntax::Scalar(vec!["p".to_owned()]))
     );
-    assert_eq!(scalar("f ( n )"), Err("value-not-scalar"));
+    // Card W44-CALL-RESULT-INDIRECT-DESTINATION: a single whole call (with
+    // optional leading scalar cast) into a scalar member is read as
+    // `ValueSyntax::Call`; the classifier admits it only when
+    // `contract_is_static_none` holds.
+    assert_eq!(scalar("f ( n )"), Ok(ValueSyntax::Call(4)));
+    assert_eq!(scalar("( int ) f ( n )"), Ok(ValueSyntax::Call(4)));
+    assert_eq!(
+        scalar("( unsigned int ) f ( n )"),
+        Ok(ValueSyntax::Call(4))
+    );
+    assert_eq!(scalar("f ( n ) + 1"), Err("value-not-scalar"));
+    assert_eq!(scalar("( char * ) f ( n )"), Err("value-not-scalar"));
+    assert_eq!(scalar("( volatile int ) f ( n )"), Err("value-not-scalar"));
     assert_eq!(scalar("s"), Err("value-not-scalar"));
     assert_eq!(pointer("( ( void * ) 0 )"), Ok(ValueSyntax::Untracked));
     assert_eq!(pointer("0"), Ok(ValueSyntax::Untracked));

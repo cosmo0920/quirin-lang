@@ -373,3 +373,276 @@ fn verdict_lock_matches() {
         "locks/call_result_indirect_destination.verdicts.lock"
     ));
 }
+
+/// Card W44-CALL-RESULT-INDIRECT-DESTINATION — storing a single whole call
+/// result (with optional leading scalar cast) into a typed scalar sub-object
+/// (`p->count = f_int(x)`, `a[i].count = f_int(x)`, `s.count = f_int(x)`,
+/// `p->inner.count = f_int(x)`), gated by `contract_is_static_none`.
+///
+/// All fixtures use LLP64-safe spellings (`int` for `i32`, `__SIZE_TYPE__` for
+/// `usize`, no hosted headers) so they read identically on Linux LP64 and
+/// Windows LLP64.
+mod scalar_call_indirect_destination {
+    use std::collections::BTreeMap;
+
+    use qcore_c_gateway::legacy_c::{
+        C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
+        UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    };
+    use qcore_contract::contract_loader::load_resource_contract_sources;
+
+    const CONTRACTS: &str = "\
+module contract;\n\
+extern fn f_int(x: ptr<const, u8>) -> i32\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(x);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn f_len(x: ptr<const, u8>) -> usize\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(x);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_dup(s: ptr<const, u8>) -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(s);\n\
+           ensures normal resource_return_owned(nullable); };\n\
+extern fn x_free(p: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_released(p, nullable);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_release_int(p: ptr<mut, u8>) -> i32\n\
+contract { requires resource_contract_v1; ensures normal resource_released(p, nullable);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn x_record() -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_return_owned(nonnull); };\n\
+extern fn x_record_nullable() -> ptr<mut, u8>\n\
+contract { requires resource_contract_v1; ensures normal resource_return_owned(nullable); };\n\
+extern fn x_record_free(r: ptr<mut, u8>) -> unit\n\
+contract { requires resource_contract_v1; ensures normal resource_released(r, nonnull);\n\
+           ensures normal resource_return_none(); };\n\
+extern fn k_open(path: ptr<const, u8>) -> i32\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(path);\n\
+           ensures normal resource_return_owned(sentinel);\n\
+           ensures normal resource_return_kind(descriptor); };";
+
+    // LLP64-safe declarations: `__SIZE_TYPE__` for `usize`, `int` for `i32`.
+    const DECLARATIONS: &str = "\
+int f_int(const char *x); \
+__SIZE_TYPE__ f_len(const char *x); \
+char *x_dup(const char *s); \
+void x_free(void *p); \
+int x_release_int(void *p); \
+int k_open(const char *path); \
+int uncontracted_int(const char *x); \
+struct x_inner { int count; }; \
+struct x_rec { int count; int fd; struct x_inner inner; struct x_rec *next; }; \
+struct x_rec *x_record(void); \
+struct x_rec *x_record_nullable(void); \
+void x_record_free(struct x_rec *r);";
+
+    const GATE: &str = "unsupported:indirect memory access is outside the resource projection";
+
+    fn contracts() -> ResourceContracts {
+        load_resource_contract_sources(&BTreeMap::from([(
+            "call_result_indirect_destination_scalar.qcore".to_owned(),
+            CONTRACTS.to_owned(),
+        )]))
+        .expect("synthetic contracts load")
+    }
+
+    fn analyze(body: &str) -> UnrestrictedLegacyResult {
+        let source = format!("{DECLARATIONS}\n{body}");
+        analyze_unrestricted_c11(
+            &C11TranslationUnit {
+                source: &source,
+                ..Default::default()
+            },
+            "w",
+            &contracts(),
+        )
+        .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
+    }
+
+    fn program(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
+        match result {
+            UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
+            UnrestrictedLegacyResult::Unsafe(summary) => summary,
+            UnrestrictedLegacyResult::Unknown {
+                partial: Some(summary),
+                ..
+            } => summary,
+            other => panic!("no projection at all: {other:?}"),
+        }
+    }
+
+    fn outcome(body: &str) -> (&'static str, Vec<String>) {
+        let result = analyze(body);
+        let status = match &result {
+            UnrestrictedLegacyResult::Safe(certificate) => {
+                check_legacy_safety_certificate(certificate)
+                    .expect("a Safe result carries a certificate that rechecks");
+                "Safe"
+            }
+            UnrestrictedLegacyResult::Unsafe(_) => "Unsafe",
+            UnrestrictedLegacyResult::Unknown { .. } => "Unknown",
+        };
+        let mut keys = program(&result)
+            .functions
+            .get("w")
+            .expect("missing function `w`")
+            .diagnostics
+            .iter()
+            .map(|diagnostic| match &diagnostic.kind {
+                LegacyDiagnosticKind::UnknownAlias { variable } => {
+                    format!("unknown_alias:{variable}")
+                }
+                LegacyDiagnosticKind::Leak { .. } => "leak".to_owned(),
+                LegacyDiagnosticKind::DoubleRelease { .. } => "double_release".to_owned(),
+                LegacyDiagnosticKind::ReleaseAfterEscape { .. } => {
+                    "release_after_escape".to_owned()
+                }
+                LegacyDiagnosticKind::CustodyConflict { .. } => "custody_conflict".to_owned(),
+                LegacyDiagnosticKind::InvalidRelease { .. } => "invalid_release".to_owned(),
+                LegacyDiagnosticKind::UseAfterRelease { .. } => "use_after_release".to_owned(),
+                LegacyDiagnosticKind::KindMismatchedRelease { .. } => "invalid_release".to_owned(),
+                LegacyDiagnosticKind::UseAfterClose { .. } => "use_after_release".to_owned(),
+                LegacyDiagnosticKind::CountedUser { .. } => "counted_user".to_owned(),
+                LegacyDiagnosticKind::Unsupported { description } => {
+                    format!("unsupported:{description}")
+                }
+                LegacyDiagnosticKind::SummaryConflict { .. } => "summary_conflict".to_owned(),
+            })
+            .collect::<Vec<_>>();
+        keys.sort();
+        keys.dedup();
+        (status, keys)
+    }
+
+    fn expect(label: &str, body: &str, status: &str, diagnostics: &[&str]) {
+        if !super::clang_available() {
+            return;
+        }
+        let (actual_status, actual) = outcome(body);
+        let mut wanted = diagnostics
+            .iter()
+            .map(|text| (*text).to_owned())
+            .collect::<Vec<_>>();
+        wanted.sort();
+        assert_eq!(
+            (actual_status, &actual),
+            (status, &wanted),
+            "{label}\n{body}"
+        );
+    }
+
+    // -- Positive cases -------------------------------------------------------
+
+    #[test]
+    fn pointer_member_scalar_call_is_admitted() {
+        expect(
+            "`p->count = f_int(x)`",
+            "void w(struct x_rec *p, const char *x) { p->count = f_int(x); }",
+            "Safe",
+            &[],
+        );
+        expect(
+            "`p->count = (int) f_len(x)` with leading scalar cast",
+            "void w(struct x_rec *p, const char *x) { p->count = (int) f_len(x); }",
+            "Safe",
+            &[],
+        );
+    }
+
+    #[test]
+    fn subscripted_member_scalar_call_is_admitted() {
+        expect(
+            "`a[i].count = f_int(x)` through a pointer formal",
+            "void w(struct x_rec *a, int i, const char *x) { a[i].count = f_int(x); }",
+            "Safe",
+            &[],
+        );
+        expect(
+            "`a[i].count = (int) f_len(x)` into a local struct array",
+            "void w(int i, const char *x) { struct x_rec a[4]; a[i].count = (int) f_len(x); }",
+            "Safe",
+            &[],
+        );
+    }
+
+    #[test]
+    fn local_struct_member_scalar_call_is_admitted() {
+        expect(
+            "`s.count = f_int(x)` into a local struct object",
+            "void w(const char *x) { struct x_rec s; s.count = f_int(x); }",
+            "Safe",
+            &[],
+        );
+    }
+
+    #[test]
+    fn nested_struct_member_scalar_call_is_admitted() {
+        expect(
+            "`p->inner.count = f_int(x)` into a nested aggregate scalar member",
+            "void w(struct x_rec *p, const char *x) { p->inner.count = f_int(x); }",
+            "Safe",
+            &[],
+        );
+    }
+
+    // -- Negative fail-closed controls ----------------------------------------
+
+    #[test]
+    fn descriptor_returning_call_stays_refused() {
+        expect(
+            "`p->fd = k_open(path)` returns a tracked descriptor and stays refused",
+            "void w(struct x_rec *p, const char *path) { p->fd = k_open(path); }",
+            "Unknown",
+            &[GATE],
+        );
+    }
+
+    #[test]
+    fn uncontracted_call_stays_refused() {
+        expect(
+            "`p->count = uncontracted_int(x)` has no contract and stays refused",
+            "void w(struct x_rec *p, const char *x) { p->count = uncontracted_int(x); }",
+            "Unknown",
+            &[GATE],
+        );
+    }
+
+    #[test]
+    fn releasing_call_stays_refused() {
+        expect(
+            "`p->count = x_release_int(b)` releases an argument and stays refused",
+            "void w(struct x_rec *p, const char *x) { char *b = x_dup(x); p->count = x_release_int(b); }",
+            "Unknown",
+            &[GATE],
+        );
+    }
+
+    #[test]
+    fn freed_destination_base_stays_refused() {
+        expect(
+            "`x_record_free(p); p->count = f_int(x);` through a freed base stays refused",
+            "void w(const char *x) { struct x_rec *p = x_record(); x_record_free(p); p->count = f_int(x); }",
+            "Unknown",
+            &[GATE],
+        );
+    }
+
+    #[test]
+    fn unchecked_nullable_destination_base_stays_refused() {
+        expect(
+            "`p->count = f_int(x)` through an unchecked nullable base stays refused",
+            "void w(const char *x) { struct x_rec *p = x_record_nullable(); p->count = f_int(x); if (p) { x_record_free(p); } }",
+            "Unknown",
+            &[GATE],
+        );
+    }
+
+    #[test]
+    fn freed_call_argument_is_detected() {
+        expect(
+            "`p->count = f_int(b)` with freed borrowed argument `b` reports use-after-release",
+            "void w(struct x_rec *p, const char *x) { char *b = x_dup(x); x_free(b); p->count = f_int(b); }",
+            "Unsafe",
+            &["use_after_release"],
+        );
+    }
+}
