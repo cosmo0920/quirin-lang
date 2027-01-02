@@ -76,7 +76,9 @@ use serde_json::Value;
 use crate::indirect_chain_access::AccessChain;
 use crate::typed_access_path::{FieldFacts, Reader, is_pointer_type, qual};
 use crate::typed_c_ast::{children, kind};
-use crate::typed_place::{Decision as PlaceDecision, RootKind, TypedPlace, decide as decide_place};
+use crate::typed_place::{
+    Decision as PlaceDecision, RootKind, StepKind, TypedPlace, decide as decide_place,
+};
 
 /// The stored value's class, read from the Clang AST only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -729,6 +731,37 @@ pub(crate) fn parenthesised_store(node: &Value) -> Option<(&Value, &Value)> {
     }
 }
 
+/// Card **CG11-UNREAD-POINTER-PLACES** (rule 10v): a pointer-valued store
+/// destination must select a record member (`->` or `.`), and must not be an
+/// element-place or array-root form CG10's place grammar refuses:
+///
+/// * pure indirections (`*pp = 0`), formal pointer-array subscripts
+///   (`arr[i] = 0`), double dereferences (`**ppp = 0`), and array roots
+///   (`local_arr[i] = 0`) select no record member and stay refused
+///   fail-closed;
+/// * `ElementPlace` forms (`(*pp)->p`, `arr[i]->p`, `**ppp`) stay refused
+///   fail-closed even on a never-bound root.
+pub(crate) fn admitted_destination(place: &TypedPlace) -> bool {
+    let has_member = place
+        .steps
+        .iter()
+        .any(|step| matches!(step.kind, StepKind::Arrow | StepKind::Dot));
+    if !has_member {
+        return false;
+    }
+    match place.root {
+        RootKind::Pointer => {
+            let kinds = place.steps.iter().map(|step| step.kind).collect::<Vec<_>>();
+            !matches!(
+                decide_place(place.root, &kinds),
+                PlaceDecision::ElementPlace | PlaceDecision::NoRootHop
+            )
+        }
+        RootKind::Record => place.steps.iter().all(|step| !step.kind.hop()),
+        RootKind::Array => false,
+    }
+}
+
 /// The reader hook (rule 10v): `place = value` where `place` has pointer type.
 /// `Some(())` when the store is read as this rule's, with the destination's
 /// obligations (and an address value's) added to `reader`'s plan; `None`
@@ -741,6 +774,10 @@ pub(crate) fn read_store(reader: &mut Reader<'_>, place: &Value, value: &Value) 
             return None;
         }
     };
+    if !admitted_destination(&destination) {
+        record(reader.decisions(), Some(&destination), None, false);
+        return None;
+    }
     // Card K3-POINTER-VALUED-STORES hook (rule 10v amended): the store's
     // classification, with arithmetic over the destination's own object.
     let (mut reading, derived) = classify_store(place, value, &destination, reader.fields());
