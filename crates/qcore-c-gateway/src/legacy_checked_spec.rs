@@ -58,6 +58,9 @@ pub(crate) enum Withdrawal {
     Unreadable,
     /// This unit does not define the body inside its derivation scope.
     NoBody,
+    /// The body is a non-`static` `inline` definition (C11 6.7.4p7) whose
+    /// external definition may be invoked at link time instead.
+    ExternalInline,
     /// The body is a member of a recursive component of the unit.
     Recursive,
     /// The body does not establish the specification.
@@ -74,6 +77,10 @@ impl Withdrawal {
         match self {
             Self::Unreadable => "its declaring texts could not be classified",
             Self::NoBody => "this unit does not define its body",
+            Self::ExternalInline => {
+                "its definition is a non-static inline definition whose external definition may \
+                 be called instead (C11 6.7.4p7)"
+            }
             Self::Recursive => "its body is in a recursive component",
             Self::NotEstablished => {
                 "its body, analysed under it, is not fully modelled, reports a diagnostic or \
@@ -130,7 +137,7 @@ pub(crate) fn diagnostic(
         .map(|withdrawal| not_established(function, withdrawal.reason()))
 }
 
-fn reduced(
+pub(crate) fn reduced(
     contracts: &ResourceContracts,
     withdrawn: &BTreeMap<String, Withdrawal>,
 ) -> ResourceContracts {
@@ -263,6 +270,8 @@ pub(crate) fn settle(tokens: &[Token], scope: &[String], contracts: &ResourceCon
     for name in &checked {
         if !scope.contains(name) {
             withdrawn.insert(name.clone(), Withdrawal::NoBody);
+        } else if super::callee_scope::is_external_inline_definition(tokens, name) {
+            withdrawn.insert(name.clone(), Withdrawal::ExternalInline);
         } else if recursive.contains(name) {
             withdrawn.insert(name.clone(), Withdrawal::Recursive);
         }

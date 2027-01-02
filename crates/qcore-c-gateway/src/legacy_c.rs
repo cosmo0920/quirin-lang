@@ -3280,11 +3280,32 @@ fn analyze_legacy_c_tokens_under_holds(
     // govern this function's call sites. The definitions are read with no
     // conditional marks because this entry's own stream carries none.
     let names = function_names(tokens, &[]).definitions;
-    let gate = declared_modes::ModeGate::apply(tokens, &names, contracts);
+    let checked_spec::Settled {
+        gate,
+        withdrawn: withdrawn_specifications,
+        ..
+    } = checked_spec::settle(tokens, &names, contracts);
+    let settled_contracts = (!withdrawn_specifications.is_empty())
+        .then(|| checked_spec::reduced(contracts, &withdrawn_specifications));
+    let effective_contracts = settled_contracts.as_ref().unwrap_or(contracts);
     let tokens = gate.tokens.as_deref().unwrap_or(tokens);
-    Ok(analyze_cfg(build_function_cfg(
-        tokens, function, contracts,
-    )?))
+    let mut summary = analyze_cfg(build_function_cfg(
+        tokens,
+        function,
+        effective_contracts,
+    )?);
+    if let Some(description) = checked_spec::diagnostic(&withdrawn_specifications, function) {
+        let line = find_function_body(tokens, function).map_or(0, |(_, line)| line);
+        summary.diagnostics.push(LegacyDiagnostic {
+            function: function.to_owned(),
+            line,
+            kind: LegacyDiagnosticKind::Unsupported { description },
+        });
+        summary.diagnostics.sort();
+        summary.diagnostics.dedup();
+        summary.status = classify_diagnostics(&summary.diagnostics);
+    }
+    Ok(summary)
 }
 
 /// The unread-definition gate's refusal (unit **E01-TAIL**): the selected
