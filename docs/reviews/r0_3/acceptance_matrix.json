@@ -9180,13 +9180,6 @@
       "source": "docs/reports/archive/language-and-tooling/docs-compact-3/README.md"
     },
     {
-      "id": "RETURN-POSITION-SUBSHAPE-B",
-      "title": "`return CALL(args)` with a non-neutral contract or summary is withdrawn, with its measurement published",
-      "why": "Card C-GATEWAY-RETURN-POSITION (wave 33) offered two sub-shapes and landed one. Sub-shape B - apply a callee's declared contract or validated W4 summary at a return position - is WITHDRAWN, and the grounds are measured over the real population rather than sampled. Of the 335 `return CALL(...)` leaves among the 511 functions the baseline blocks on the return position alone, only 12 (3.6%) name a callee with a declared contract; 94 name a callee the corpus already reports as uncontracted elsewhere and 227 name one declared nowhere, so for 323 of 335 clearing the return refusal would merely EXCHANGE it for a `call to uncontracted function` leaf and decide nothing. A cross-cut by whether W4 could derive a summary at all puts 236 of 335 (70.5%) in the unit's own .c and 99 outside it. Note also that a call whose contract is all-Borrowed with result None is ALREADY admitted today through admitted_neutral_call, so B's real content is narrower than it sounds. The soundness cost is decisive: applying a callee's Consumed/Released parameter mode at a return position would DISCHARGE a live obligation of the caller at that exit - invariant 1's forbidden direction - on a route whose observe_exit has no arm for a call result at all, constructing ReturnedValue only from EscapeIfOwned/Escape. Discharge: a card that lands a return-position effectful instruction together with its ReturnedValue construction, the matching summary validation and the certificate recheck, and that states up front how many functions it DECIDES rather than how many refusals it converts. Its decisive population today is 12.",
-      "source": "docs/reports/c-gateway-return-position/README.md",
-      "recorded_by": "C-GATEWAY-RETURN-POSITION"
-    },
-    {
       "id": "RETURN-POSITION-TYPED-MEMBER-REACH",
       "title": "Most pure field-chain returns are refused by member typing, and the cost is unmeasured per premise",
       "why": "Card C-GATEWAY-RETURN-POSITION (wave 33) admitted a pointer-valued bounded typed access chain in a `return` and moved 33 of the 511 return-only-blocked functions (6.5%). The natural candidate population is the 75 pure field-chain returns the card's whole-population census measured, of which only 31 are admitted. The remainder fail on F4 premises the card must not weaken: the member is not typed EXACTLY `struct TAG *` (a `char *`, a `cfl_sds_t`, a typedef the reader will not resolve, a `void *`), the record is incomplete, a union or has more than one definition in the unit, or the base is bound because it is named in some call's argument list elsewhere in the body. Discharge: measure, PER REFUSED PREMISE, how many functions a widened member typing would decide - PREDICTED BEFORE IT IS ATTEMPTED, as AOM-POISON-CONDITION-FRAME's discharge condition requires - and only then decide whether any premise can be widened without losing the base-premise argument the wave-33 admission rests on. That argument is that an admitted chain names no place the projection binds; a premise that weakens the base is not a typing change but a soundness change, and must land RETURN-POSITION-ESCAPE-UNREACHABLE's test in the same card.",
@@ -9417,13 +9410,6 @@
       "recorded_by": "WAVE-35-CLOSE"
     },
     {
-      "id": "MUTEX-SHARE-CROSS-MULTI",
-      "title": "The declared crossing is one wrapper, one payload, one mutex, no nesting",
-      "why": "Card MUTEX-SHARE-CROSS (wave 32) bounded its clause to one wrapper, one payload, one mutex and no nesting. Reported by the wave-34 close's hand sweep as reaching no tracker and left to the retrospective wave-32 sweep; that sweep (SWEEP-BLIND-SPOTS, wave 35) ran and the name still reached no tracker, so the wave-35 close registers it. DISCHARGE: a second declared crossing in one child, or a nested declaring child, each with its own rule for what the inner child inherits - MEASURED, NOT ASSUMED, in the card's own words. AMENDED by card MUTEX-SOURCE-TRACE-REMAINING-FORMS: what an inner child without a clause inherits is decided and proved. It is held to the declared payload of the child around it, at any depth (QCore.SourceMutexTrace.a_declared_crossing_bounds_its_subtree); before, it was held to nothing. Still open: a second declared crossing in one child, and a declaring child below a declaring child, which stays refused.",
-      "source": "docs/reports/mutex-share-cross/README.md, docs/reports/mutex-source-trace-remaining-forms/README.md",
-      "recorded_by": "WAVE-35-CLOSE"
-    },
-    {
       "id": "CT42-CELL-DUP-SOURCE",
       "title": "No source form creates two names over one open description (the dup/fdopen shape)",
       "why": "Card CT42-PROTOCOL-CELL (wave 31) \u00a76. A source form creating two names over one open description needs a census-clean surface AND a custody story for the second name; neither exists. DISCHARGE: that source form, with its keyword census under constraint 14 and an explicit rule for what the second name owes.",
@@ -9463,13 +9449,6 @@
       "title": "Three callees W29-SIZE-SIBLINGS-UNDECLARED named stay undeclared, each for its own read reason",
       "why": "Successor raised by card W31-CORPUS-CONTRACTS-2 (wave 31), which resolved W29-CONTENT-SIZE-UNDECLARED outright and resolved W29-SIZE-SIBLINGS-UNDECLARED for ONE sibling (flb_input_chunk_total_size), narrowing the rest to this entry. The three remaining callees stay undeclared, EACH FOR ITS OWN READ REASON - so this is not one deferral but three, and a card taking it must answer them separately. DISCHARGE: a declared .qcore contract per callee that the unit's own C declaration agrees with (constraint 8), or a recorded per-callee statement of why the read reason blocks a faithful declaration.",
       "source": "docs/reports/archive/waves-20-39/w31-corpus-contracts-2/README.md",
-      "recorded_by": "WAVE-35-CLOSE"
-    },
-    {
-      "id": "WRITE-LEND-RELEND",
-      "title": "There are no transitive loans: lend(LOAN, ...) is not admitted",
-      "why": "Card SLICE-PERMISSIONS-WRITE-LEND (wave 29) follow-on table: `lend(LOAN, ...)` - no transitive loans. The read side already HAS the corresponding shape (a slice of a borrow is itself a borrow of the same buffer, constraint 15h), so the asymmetry is between a read loan that narrows and a write loan that cannot. Named as genuine open work reaching no ledger by card SWEEP-BLIND-SPOTS (wave 35). DISCHARGE: a sub-lend that narrows - the read card's slice-of-a-borrow shape, WITH AUTHORITY - decided in the lend-extended cycle-3 ownership IR rather than in a route (constraint 15h forbids moving these rules into a route), with its own exclusivity statement.",
-      "source": "docs/reports/archive/language-and-tooling/slice-permissions-write-lend/README.md",
       "recorded_by": "WAVE-35-CLOSE"
     },
     {
@@ -11884,30 +11863,9 @@
       "recorded_by": "REFCOUNT-RESOURCE-KIND"
     },
     {
-      "id": "REFCOUNT-MEMBER-REFERENCE-DROP",
-      "title": "A drop of a reference a member holds, in its owner's destructor, is refused",
-      "why": "Registered by REFCOUNT-RESOURCE-KIND (rule 13b). A destructor body that drops the reference a member of the object it tears down holds (`rd_kafka_topic_partition_private_destroy`: `rd_kafka_toppar_destroy(parpriv->rktp)`; `rd_kafka_msgbatch_destroy`: the same, then `rkmb->rktp = NULL`) drops a reference the function never took, so it is refused; the member-release rule (W45) reads only a nullable heap release of `B->F` with nothing after it, and the toppar macro copies the member into `_RKTP` first. Size (artifacts/refusals-a3-corpus.json): 3 member-operand and 3 macro-copy leaves, 1 function alone (rd_kafka_msgbatch_destroy); it is why rd_kafka_topic_partition_destroy0 had to be declared rather than inferred. DISCHARGE: the member-release rule extended to a reference drop of a member (through the macro's block-scope copy), with its single-use conditions and Lean, measured. AMENDED (LIBRDKAFKA-HEADER-INLINES, 2026-11-05): librdkafka's reply-queue and enq-once header helpers are the same gap at a member path, 7 callees and 39 pairs on the user's current run at 046accf6, none declarable: rd_kafka_replyq_destroy 21 (drops the reference replyq->q holds; C04.17 drops only the object a parameter designates, and C04.19.6's #released releases the member's object rather than one reference of it), rd_kafka_op_set_replyq 7 (keeps a queue reference into rko->rko_replyq: a keep into a non-plain place is refused), rd_kafka_replyq_enq 3 (takes the member's reference over, enqueues, drops it), and rd_kafka_enq_once_del_source 3, _del_source_return 2, _disable 2, _destroy 1 (an eonce reference drop whose family has no declared constructor or keep, plus the member reply queue's drop; two hand back the op the eonce held). Discharge extended: a reference keep and drop at a member path of a parameter. AMENDED (REFERENCE-DROP-NULL-ACCEPTING, 2026-11-17, opt-in current run at 046accf6 over the OpenSSL callers): the same gap at OpenSSL's NULL-accepting frees: rd_kafka_ssl_ctx_term (SSL_CTX_free(rk->rk_conf.ssl.ctx), ENGINE_free through RD_IF_FREE), rd_kafka_transport_ssl_close (SSL_free(rktrans->rktrans_ssl)), and Monkey contexts_free (SSL_free(cur->ssl) under a NULL test) drop a member-held reference and stay reference-drop-unheld although the drop now accepts NULL; a member-path drop is what they need.",
-      "source": "docs/reports/archive/contracts-and-premises/refcount-resource-kind/README.md, docs/reports/librdkafka-header-inlines/README.md, docs/reports/archive/language-and-tooling/reference-drop-null-accepting/README.md",
-      "recorded_by": "REFCOUNT-RESOURCE-KIND"
-    },
-    {
-      "id": "REFCOUNT-KEEP-INTO-PLACE",
-      "title": "A keep stored straight into a member, or of an operand the route does not name, is refused",
-      "why": "Registered by REFCOUNT-RESOURCE-KIND (rule 13b). `rko->rko_rktp = rd_kafka_toppar_keep(rktp)` and `rd_list_add(list, rd_kafka_toppar_keep(...))` hand the new reference to a place or call the route does not track, and a keep of a binding the route cannot resolve (poisoned by an earlier refusal) refuses. Size (artifacts/refusals-a3-corpus.json): 7 `reference-undecided` leaves, 7 functions, none alone; most keeps into members sit in statements the access gate refuses first. DISCHARGE: a keep into a member of a tracked owner linked as a field link (rule 13b's hand-off), measured.",
-      "source": "docs/reports/archive/contracts-and-premises/refcount-resource-kind/README.md",
-      "recorded_by": "REFCOUNT-RESOURCE-KIND"
-    },
-    {
       "id": "REFCOUNT-CONTAINER-REFERENCE-SET",
       "title": "A call that drops every reference a caller's container holds is not stated",
       "why": "Registered by REFCOUNT-RESOURCE-KIND. rd_kafka_txn_clear_partitions_flag (rdkafka_txnmgr.c:1212-1225) walks a caller's TAILQ of toppars, clears a flag and drops each element's reference, then re-initialises the list: a release of a set reachable from a parameter, which C04.13 records v1 does not state; declaring it borrowed would hide the drops. Size: 2 functions decided alone (rd_kafka_txn_clear_partitions, _clear_pending_partitions). DISCHARGE: a container reference-set clause, or a recorded decision that a container's references are outside the custody projection, measured.",
-      "source": "docs/reports/archive/contracts-and-premises/refcount-resource-kind/README.md",
-      "recorded_by": "REFCOUNT-RESOURCE-KIND"
-    },
-    {
-      "id": "REFCOUNT-INFERRED-REFERENCE-RESULT",
-      "title": "No derived summary publishes a reference result",
-      "why": "Registered by REFCOUNT-RESOURCE-KIND (C04.17, C04.6 rule 7). A body that returns a kept reference (rd_kafka_toppar_list_copy) is Safe on its own row, but inference never publishes a non-heap result, so its callers see an uncontracted callee. Size: 0 measured corpus functions (list_copy is a callback). DISCHARGE: the derived summary admits an owned reference result validated against the body's family balance, with Lean, when a member needs it. AMENDED (REFCOUNT-REFERENCE-RETURNING-DECLARATIONS, corpus 66910c10 7a4595d6 884/9/3,941 -> 79dc429d 880/9/3,945, base e27f98d5b, binary a3398282; system 87/4/357 and slice 45/1/354/4 Pending, no row moves, parity multisets identical): not absorbed. No member needed it: every reference-returning body the card met is declared and checked by rule 13d instead of inferred. Size still 0 measured functions.",
       "source": "docs/reports/archive/contracts-and-premises/refcount-resource-kind/README.md",
       "recorded_by": "REFCOUNT-RESOURCE-KIND"
     },
@@ -12020,23 +11978,9 @@
       "recorded_by": "NULL-SAFETY-PROPERTY"
     },
     {
-      "id": "NULL-CLAUSE-COVERAGE",
-      "title": "Inferred null-deref clauses do not leave their unit; 13 are declared, the rest of the cross-unit callers see no obligation, and calls through function pointers are not checked",
-      "why": "Measured by NULL-SAFETY-PROPERTY (gateway rules 14o-14p): 3512 inferred preconditions on 2931 corpus functions; 13 external-linkage ones are declared (bounds contract v1, pinned at 66910c10 and 046accf6: rd_kafka_destroy, rd_kafka_topic_partition_list_destroy, _add, rd_list_destroy, rd_list_add, rd_kafka_queue_destroy, rd_kafka_message_destroy, cmt_destroy, flb_output_set_context, flb_output_net_default, flb_output_name, flb_output_set_property, flb_input_chunk_get_name; every body that defines one in the corpus checks `necessary`). Ranked but not declarable in bounds v1: the cmetrics setters (cmt_gauge_set 64 calling files, cmt_counter_set 36, _inc 19, _add 18: a `double` or a `char **` parameter, which G05b admits only with a closed frame), mk_event_add (its MK_HAVE_TRACE configuration tests `data` first), ctr_destroy (tests ctx first at 046accf6). 235 calls through a function pointer in 185 functions are not checked (the pointer's own null-ness). DISCHARGE: the next declarations by scripts/clause_rank.py (each body read at both revisions, pinned), a bounds v1 admission of scalar floating and slot parameters in a declaration that carries only null-deref checks, and a check of the function pointer at an indirect call, each measured. Amended by NULL-CANDIDATE-TRIAGE: inferred clauses now travel to callers in other units through exported summaries (rule 14v: an external definition analysed in exactly one unit; corpus 2,590 exported, 3 ambiguous, 6,125 caller checks added) and seven more declarations are pinned at both revisions (rd_kafka_flush, rd_kafka_message_errstr, rd_kafka_queue_poll, rd_kafka_event_error, rd_kafka_outq_len, rd_kafka_op_destroy, rd_kafka_topic_name; every defining body the corpus analyses checks necessary, 16 rows). Left: a bounds v1 admission of scalar floating and slot parameters (the cmetrics setters), and a check of the function pointer at an indirect call (re-measured: 235 calls in 185 corpus functions).",
-      "source": "docs/reports/archive/contracts-and-premises/null-safety-property/README.md",
-      "recorded_by": "NULL-SAFETY-PROPERTY"
-    },
-    {
       "id": "NULL-GRADE-WALK-CORRESPONDENCE",
       "title": "The null walk computes the grade's abstraction (`First`), not a section-L07 `Usage`; its correspondence to the grounded path model is a review premise",
       "why": "Measured by NULL-DEREF-QTT-GROUNDING (USER DECISION 2026-10-11, verbatim: \"We need grounding.\"; contract specification C09.3 'Grounding', language specification L07 'Null-dereference demand', grammar G05d). QCore.NullDerefGrade proves, on its path model, that the walk's `First` abstraction is exactly the L07 grade reading of `quant null-deref #B;` (relevant_accepts_body_iff_inferred, necessary_iff_relevant, branch_join_matches, moved_question_is_sequential_addition, caller_obligation_is_grade_admission), and gradeVectors with exhaustive short-path tests (crates/qcore-core/tests/null_deref_grade.rs, 5 tests) bind qcore_core::null_deref's First, inferred and clause_standing to qcore_core::usage::Usage. Not proved: that crates/qcore-c-gateway/src/null_deref/walk.rs's five `First` sites are that path model (trust boundary 28): the dereference mark in `check` (walk.rs:645), the NULL-test mark in `refine` (:687), the label widening that inserts `Other` (`widen_all`, :1774), `State::join`'s union (:159) and `exit`'s collection (:479). The walk never constructs a `Usage`, so the grade's upper bound is not computed (no admission reads it). DISCHARGE: compute each formal's entry grade with qcore_core::usage inside the walk (or a function it calls) beside `First`, and show the two agree on the corpus, system and slice with the null rows byte-identical; or record the review premise as permanent at a stability review.",
-      "source": "docs/reports/archive/contracts-and-premises/null-deref-qtt-grounding/README.md",
-      "recorded_by": "NULL-DEREF-QTT-GROUNDING"
-    },
-    {
-      "id": "NULL-DEREF-FROM-INDEX-ZERO-BOUNDS",
-      "title": "A discharged `quant checks B, Idx #i: #i == 0` entails `quant null-deref #B` (proved), but no analysis uses it to discharge a NULL obligation",
-      "why": "Recorded by NULL-DEREF-QTT-GROUNDING on the user's direction of 2026-10-11 (verbatim: \"This can be derived from the proven lean. And it can be natural.\"): QCore.DerefDecomposition.checks_zero_entails_null_deref derives, from QCore.IndexExtent's element_access_sound and QCore.IndexQuant's call-side decision, that a caller whose index-0 check is discharged against a count sound for its actual passes a non-NULL value (NULL has no extent), which relevant admits and QCore.NullDeref may read non-null; the converse fails (null_deref_does_not_entail_checks_zero, an_unknown_extent_is_never_in_bounds). Out of the card's scope by the user's instruction: no consumer reads a bounds fact as a NULL proof. Size: no corpus declaration states an index-0 check today (the four quant checks on main, chunkio's file_st_bounds.qv and meta_len_bounds.qv, admit 22..23 and 10..13), and none uses quant deref. DISCHARGE: a behaviour card that lets the null property read a discharged index-0 check (or a source-established extent of at least one element) as a non-null proof, with the theorem as its basis, a Rust control binding the decision, and a measured corpus, system and slice movement attributed.",
       "source": "docs/reports/archive/contracts-and-premises/null-deref-qtt-grounding/README.md",
       "recorded_by": "NULL-DEREF-QTT-GROUNDING"
     },

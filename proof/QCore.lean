@@ -574,6 +574,7 @@ import QCore.MutexInvariant
 import QCore.MutexShareCross
 import QCore.MutexShareCrossArms
 import QCore.MutexShareCrossEmission
+import QCore.MutexShareCrossMulti
 import QCore.MutexSyncKinds
 import QCore.MutexTryLockBranch
 import QCore.NameKeyedHolderShadowing
@@ -600,10 +601,12 @@ import QCore.NewRecordCellGuard
 import QCore.NoBuildScope
 import QCore.NonNullArgumentPremise
 import QCore.NoreturnOperandPositions
+import QCore.NullClauseCoverage
 import QCore.NullConditional
 import QCore.NullConfigurationTravel
 import QCore.NullCountGuard
 import QCore.NullDeref
+import QCore.NullDerefFromIndexZero
 import QCore.NullDerefGrade
 import QCore.NullGuardMultiBranchAlloc
 import QCore.NullJoinCorrelatedGuard
@@ -772,6 +775,9 @@ import QCore.RecordObjectPlace
 import QCore.RecordValueNullMemberDeref
 import QCore.RecordWholeMove
 import QCore.RecursiveComponentBoundary
+import QCore.RefcountInferredResult
+import QCore.RefcountKeepIntoPlace
+import QCore.RefcountMemberDrop
 import QCore.ReferenceBodyValidation
 import QCore.ReferenceCount
 import QCore.ReferenceResult
@@ -853,6 +859,7 @@ import QCore.ReturnPointerResultReads
 import QCore.ReturnPositionAccusingArm
 import QCore.ReturnPositionContractRoute
 import QCore.ReturnPositionEscape
+import QCore.ReturnPositionSubshapeB
 import QCore.ReturnRefusedCallLowering
 import QCore.ReturnStrictMemberNull
 import QCore.ReturnTernary
@@ -1282,6 +1289,7 @@ import QCore.WholeProgram
 import QCore.WidenedNullGuard
 import QCore.WidenedOutSlotDelivery
 import QCore.WriteLend
+import QCore.WriteLendRelendBoundary
 import QCore.WriteLendTasks
 import QCore.WriteLendTasksExercise
 import QCore.WrittenSetDerivation
