@@ -3987,8 +3987,49 @@ pub fn check_legacy_safety_certificate(
         {
             return Err(format!("function `{name}` retains an unknown instruction"));
         }
+        // Card W43-COLLECTION-UNREACHED-ELEMENT-NODE: an element node carries
+        // its classifier refusal as `fallback`. Any graph-unreachable element
+        // node carrying an `Unknown` fallback is rejected directly by the
+        // structural firewall (matching `QCore.CollectionUnreachedElementNode`);
+        // abstractly-pruned unreached element nodes are also refused from the
+        // settled states during reanalysis above.
+        if has_graph_unreachable_element_fallback(&function.cfg) {
+            return Err(format!(
+                "function `{name}` retains an unreached element instruction carrying an unknown fallback"
+            ));
+        }
     }
     Ok(())
+}
+
+/// Card **W43-COLLECTION-UNREACHED-ELEMENT-NODE**: whether `cfg` retains a
+/// graph-unreachable element node (`ElementStore`, `ElementRelease`, or
+/// `BranchOnElementNull`) whose `fallback` is `LegacyInstruction::Unknown`.
+fn has_graph_unreachable_element_fallback(cfg: &LegacyCfg) -> bool {
+    let mut visited = vec![false; cfg.nodes.len()];
+    let mut stack = Vec::new();
+    if cfg.entry < cfg.nodes.len() {
+        visited[cfg.entry] = true;
+        stack.push(cfg.entry);
+    }
+    while let Some(id) = stack.pop() {
+        for &succ in &cfg.nodes[id].successors {
+            if succ < cfg.nodes.len() && !visited[succ] {
+                visited[succ] = true;
+                stack.push(succ);
+            }
+        }
+    }
+    cfg.nodes.iter().enumerate().any(|(id, node)| {
+        !visited[id]
+            && matches!(
+                &node.instruction,
+                LegacyInstruction::ElementStore { fallback, .. }
+                    | LegacyInstruction::ElementRelease { fallback, .. }
+                    | LegacyInstruction::BranchOnElementNull { fallback, .. }
+                    if matches!(fallback.as_ref(), LegacyInstruction::Unknown { .. })
+            )
+    })
 }
 
 /// Recheck a certificate and bind it to a caller-held intended audit context.

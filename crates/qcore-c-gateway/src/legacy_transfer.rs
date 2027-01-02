@@ -4129,6 +4129,10 @@ fn analyze_cfg_with_entry_collected(
         &context.collection_owners(),
         &mut diagnostics,
     );
+    // Card W43-COLLECTION-UNREACHED-ELEMENT-NODE: an element node carrying a
+    // fallback refusal that no abstract state reaches cannot bypass the
+    // certificate firewall's retained-`Unknown` check.
+    report_unreached_element_nodes(&cfg, &incoming, &mut diagnostics);
     // Card W44-LEAK-PIN-AUDIT: the leak-witness census (a measurement only).
     #[cfg(feature = "indirect-census")]
     leak_witness::record(&replay, &incoming, &diagnostics);
@@ -4591,6 +4595,44 @@ pub(super) fn report_collection_violations(
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// Card **W43-COLLECTION-UNREACHED-ELEMENT-NODE**: an element node
+/// (`ElementStore`, `ElementRelease`, `BranchOnElementNull`) wraps the
+/// classifier's `LegacyInstruction::Unknown` refusal as `fallback`. When the
+/// abstract semantics reaches the node (`incoming[node_id].is_some()`), it
+/// either resolves the collection or applies `fallback`; when no state reaches
+/// the node (`incoming[node_id].is_none()`), `transfer` never runs and the
+/// certificate firewall's `LegacyInstruction::Unknown` scan would not see the
+/// wrapped refusal. Emit the fallback's `Unsupported` refusal fail-closed from
+/// the settled states so an unreached element node on a pruned or dead path
+/// cannot bypass the firewall while every reachable resolved element node stays
+/// untouched. Mirrors `QCore.CollectionUnreachedElementNode`.
+fn report_unreached_element_nodes(
+    cfg: &LegacyCfg,
+    incoming: &[Option<AbstractState>],
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    for (node_id, node) in cfg.nodes.iter().enumerate() {
+        if incoming[node_id].is_some() {
+            continue;
+        }
+        let fallback = match &node.instruction {
+            LegacyInstruction::ElementStore { fallback, .. }
+            | LegacyInstruction::ElementRelease { fallback, .. }
+            | LegacyInstruction::BranchOnElementNull { fallback, .. } => fallback.as_ref(),
+            _ => continue,
+        };
+        if let LegacyInstruction::Unknown { description, .. } = fallback {
+            diagnostics.insert(LegacyDiagnostic {
+                function: cfg.function.clone(),
+                line: node.line,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: description.clone(),
+                },
+            });
         }
     }
 }
