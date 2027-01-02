@@ -348,7 +348,9 @@ mod returns {
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
-        return_refused(query.decided)
+        query
+            .decided
+            .is_some_and(return_refused)
             .then(|| parser.elaborated_return(query.expression, query.line))
             .flatten()
     }
@@ -358,7 +360,9 @@ mod returns {
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
-        return_refused(query.decided)
+        query
+            .decided
+            .is_some_and(return_refused)
             .then(|| parser.instantiated_return(query.expression, query.line))
             .flatten()
     }
@@ -369,7 +373,8 @@ mod returns {
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
-        parser.nested_call_return(query.expression, query.line, query.decided)
+        let decided = query.decided?;
+        parser.nested_call_return(query.expression, query.line, decided)
     }
 
     // CG06-VALUE-CONNECTIVES-AND-CONDITIONAL.
@@ -377,7 +382,9 @@ mod returns {
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
-        return_refused(query.decided)
+        query
+            .decided
+            .is_some_and(return_refused)
             .then(|| parser.connective_return(query.expression, query.line))
             .flatten()
     }
@@ -387,8 +394,10 @@ mod returns {
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
-        return_refused(query.decided)
-            .then(|| parser.statement_expression_return(query.expression, query.line, query.origin))
+        let decided = query.decided?;
+        let origin = query.origin?;
+        return_refused(decided)
+            .then(|| parser.statement_expression_return(query.expression, query.line, origin))
             .flatten()
     }
 
@@ -398,7 +407,8 @@ mod returns {
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
-        (return_refused(query.decided) || atomic_route::refused_atomic_return(query.decided))
+        let decided = query.decided?;
+        (return_refused(decided) || atomic_route::refused_atomic_return(decided))
             .then(|| parser.atomic_routed_return(query.expression, query.line))
             .flatten()
     }
@@ -408,7 +418,9 @@ mod returns {
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
-        return_refused(query.decided)
+        query
+            .decided
+            .is_some_and(return_refused)
             .then(|| parser.container_of_return(query.expression, query.line))
             .flatten()
     }
@@ -418,7 +430,9 @@ mod returns {
         parser: &mut Parser<'_>,
         query: &Ask<'_, '_>,
     ) -> Option<Statement> {
-        return_refused(query.decided)
+        query
+            .decided
+            .is_some_and(return_refused)
             .then(|| parser.scalar_return_value(query.expression, query.line))
             .flatten()
     }
@@ -525,8 +539,8 @@ impl Parser<'_> {
         let query = ReturnAsk {
             expression: query.expression,
             line: query.line,
-            origin: query.origin,
-            decided: query.statement,
+            origin: Some(query.origin),
+            decided: Some(query.statement),
         };
         crate::arm_obligations::consult(
             RETURN_FALLBACKS,

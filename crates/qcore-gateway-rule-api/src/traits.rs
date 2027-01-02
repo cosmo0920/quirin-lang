@@ -123,10 +123,13 @@ pub struct StatementQuery<'q, H: Host + ?Sized> {
 pub struct ReturnQuery<'q, H: Host + ?Sized> {
     pub expression: &'q [H::Token],
     pub line: usize,
-    /// The expression's place in the unit's stream.
-    pub origin: usize,
-    /// What the return routes decided so far.
-    pub decided: &'q H::Statement,
+    /// The expression's place in the unit's stream, when known (`None` when
+    /// lowered without a stream place, such as operands handed back by
+    /// elaborators or the first return route).
+    pub origin: Option<usize>,
+    /// What earlier return routes decided so far, or `None` before the first
+    /// return route has run.
+    pub decided: Option<&'q H::Statement>,
 }
 
 /// The statement a condition belongs to (§3).
@@ -342,8 +345,8 @@ mod tests {
         let returned = ReturnQuery::<Toy> {
             expression: &tokens,
             line: 7,
-            origin: 0,
-            decided: &decided_so_far,
+            origin: Some(0),
+            decided: Some(&decided_so_far),
         };
         let decided = consult(
             &packages,
@@ -351,5 +354,13 @@ mod tests {
             |_, package| ReturnFallback::ask(package, &mut host, &returned),
         );
         assert!(decided.is_none(), "10u is off and 10s does not match");
+        let first_route_query = ReturnQuery::<Toy> {
+            expression: &tokens,
+            line: 7,
+            origin: None,
+            decided: None,
+        };
+        assert_eq!(first_route_query.origin, None);
+        assert_eq!(first_route_query.decided, None);
     }
 }

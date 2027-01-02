@@ -236,26 +236,15 @@ impl Parser<'_> {
         expression: &[Token],
         line: usize,
     ) -> Option<Statement> {
-        // Nothing is decided before the first return route: the host's
-        // refusal (not supported, no evaluation), which the route never reads.
-        let refused = Statement::Return {
-            line,
-            expression_supported: false,
-            writes: RefusedWrites::Unbounded,
-            returned_place: None,
-            returned_evaluation: None,
-            returned_evaluation_escapes: false,
-            returns_null_constant: false,
-        };
+        // Card GATEWAY-RULE-API-RETURN-QUERY-FIRST-ROUTE: `return_statement`
+        // is also the lowering of operands the elaborators hand back without
+        // a stream place, and nothing has been decided before the first
+        // return route, so `origin` and `decided` are both `None`.
         let query = package::ReturnQuery {
             expression,
             line,
-            // `return_statement` is also the lowering of operands the
-            // elaborators hand back, which carry no stream place; the rule
-            // reads none (`ReturnQuery::origin` is not optional, a friction
-            // recorded in docs/reports/rule36-pilot/).
-            origin: usize::MAX,
-            decided: &refused,
+            origin: None,
+            decided: None,
         };
         // Card ARM-OBLIGATIONS: an admission's obligations are carried
         // into the unit's rows, or it is refused.

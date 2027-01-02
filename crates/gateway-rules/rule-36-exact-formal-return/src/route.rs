@@ -143,12 +143,11 @@ mod tests {
     }
 
     fn ask(host: &mut Toy, expression: &[&'static str], on: bool) -> Option<String> {
-        let refused = String::from("refused");
         let query = ReturnQuery::<Toy> {
             expression,
             line: 4,
-            origin: 0,
-            decided: &refused,
+            origin: None,
+            decided: None,
         };
         consult(
             &[ExactFormalReturnRoute],
