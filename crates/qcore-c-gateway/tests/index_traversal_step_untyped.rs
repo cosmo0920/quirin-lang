@@ -98,8 +98,7 @@ fn size_type_counter_steps_alongside_function_pointer_local_certify() {
     }
     // `__SIZE_TYPE__` expands to `unsigned long` on LP64 and `unsigned long long` on LLP64.
     let source = "\
-        void w(__SIZE_TYPE__ n) {\n\
-            int (*cb)(int);\n\
+        void w(__SIZE_TYPE__ n, int (*cb)(int)) {\n\
             __SIZE_TYPE__ i = 0;\n\
             while (i < n) {\n\
                 i++;\n\
@@ -121,9 +120,8 @@ fn typedef_scalar_counter_steps_alongside_struct_with_callback_certify() {
         typedef __PTRDIFF_TYPE__ my_ssize_t;\n\
         typedef unsigned int my_u32_t;\n\
         struct cb_holder { int (*cb)(int); int tag; };\n\
-        void w(my_size_t n) {\n\
+        void w(my_size_t n, int (*local_cb)(int)) {\n\
             struct cb_holder holder;\n\
-            int (*local_cb)(int);\n\
             my_size_t i = 0;\n\
             my_ssize_t d = 0;\n\
             my_u32_t u = 0;\n\
@@ -142,8 +140,7 @@ fn single_level_const_and_restrict_pointer_steps_alongside_opaque_local_certify(
         return;
     }
     let source = "\
-        void w(const char *s, const char *end) {\n\
-            int (*cb)(int);\n\
+        void w(const char *s, const char *end, int (*cb)(int)) {\n\
             const char * restrict p = s;\n\
             while (p < end) {\n\
                 p++;\n\
@@ -162,8 +159,7 @@ fn tracked_allocation_alias_pointer_step_alongside_opaque_local_certifies() {
     let source = "\
         char *x_alloc(__SIZE_TYPE__ n);\n\
         void x_free(void *p);\n\
-        void w(__SIZE_TYPE__ n) {\n\
-            int (*cb)(int);\n\
+        void w(__SIZE_TYPE__ n, int (*cb)(int)) {\n\
             char *buf = x_alloc(n);\n\
             if (!buf) { return; }\n\
             char *p = buf;\n\

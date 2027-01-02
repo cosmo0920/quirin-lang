@@ -106,6 +106,7 @@ import QCore.CertificateScope
 import QCore.CflAtomicEffects
 import QCore.ChainBoundRoot
 import QCore.ChainCallActuals
+import QCore.ChainIncompleteRecord
 import QCore.ChainNestedAggregate
 import QCore.ChainNonScalarMember
 import QCore.ChainSubscript
@@ -136,6 +137,8 @@ import QCore.CmetricsHypotheses
 import QCore.CmetricsMetricConditions
 import QCore.CmetricsOptsConditions
 import QCore.CmetricsScalarWrapperConditions
+import QCore.CollectionAccusingArms
+import QCore.CollectionUnreachedElementNode
 import QCore.CollectorIdentity
 import QCore.CompatibleFunctionCast
 import QCore.Compiler
@@ -262,6 +265,7 @@ import QCore.DerivedOutSlot
 import QCore.DerivedResult
 import QCore.DerivedResultInference
 import QCore.DerivedTextAdmission
+import QCore.DescriptorAccusingArms
 import QCore.DescriptorCellProtocol
 import QCore.DescriptorCells
 import QCore.DescriptorCustody
@@ -385,11 +389,13 @@ import QCore.IndexExtent
 import QCore.IndexExtentFrames
 import QCore.IndexQuant
 import QCore.IndexTraversal
+import QCore.IndexTraversalAccusingArm
 import QCore.IndexTraversalConditionAddress
 import QCore.IndexTraversalConditionWrite
 import QCore.IndexTraversalDescriptorPredicate
 import QCore.IndexTraversalFormalCopy
 import QCore.IndexTraversalFormalStep
+import QCore.IndexTraversalStepUntyped
 import QCore.IndexedCollection
 import QCore.IndirectCalls
 import QCore.IndirectChainAccess
@@ -727,6 +733,7 @@ import QCore.Resource
 import QCore.ResourceCalls
 import QCore.ResourceKinds
 import QCore.ResourceViewClassification
+import QCore.ResultAliasAccusingArm
 import QCore.ResultConstructorSwitch
 import QCore.ResultConstructors
 import QCore.ResultHolderRefusal
@@ -766,6 +773,7 @@ import QCore.ReturnFamilyUntrackedDerefCast
 import QCore.ReturnFamilyUntrackedMemberCast
 import QCore.ReturnFamilyUntrackedReversedSubscript
 import QCore.ReturnPointerResultReads
+import QCore.ReturnPositionAccusingArm
 import QCore.ReturnPositionContractRoute
 import QCore.ReturnPositionEscape
 import QCore.ReturnRefusedCallLowering

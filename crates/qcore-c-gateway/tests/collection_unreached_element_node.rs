@@ -81,7 +81,10 @@ fn clang_available() -> bool {
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
     analyze_unrestricted_c11(
-        &C11TranslationUnit::inline("collection_unreached_element_node.c", source),
+        &C11TranslationUnit {
+            source: &source,
+            ..Default::default()
+        },
         "w",
         &contracts(),
     )

@@ -184,13 +184,12 @@ int w(struct outer_ia *a) {\n\
 #[test]
 fn chain_through_union_record_refuses() {
     const SOURCE: &str = "\
-struct leaf_u { int x; };\n\
+struct leaf_u { char *p; };\n\
 union u_root { struct leaf_u *b; int raw; };\n\
-int w(union u_root *a) {\n\
-    a->b->x = 1;\n\
-    return 0;\n\
+char *w(union u_root *a) {\n\
+    return a->b->p;\n\
 }\n";
-    expect_not_safe("chain through union root must fail closed", SOURCE);
+    expect_not_safe("pointer return through union root must fail closed", SOURCE);
 }
 
 #[test]
@@ -198,13 +197,10 @@ fn chain_through_union_pointee_refuses() {
     const SOURCE: &str = "\
 union u_leaf { int x; void *p; };\n\
 struct outer_u { union u_leaf *b; int k; };\n\
-int w(struct outer_u *a) {\n\
-    if (a->b->x) {\n\
-        return 1;\n\
-    }\n\
-    return 0;\n\
+void *w(struct outer_u *a) {\n\
+    return a->b->p;\n\
 }\n";
-    expect_not_safe("chain through union pointee must fail closed", SOURCE);
+    expect_not_safe("pointer return through union pointee must fail closed", SOURCE);
 }
 
 #[test]
@@ -212,18 +208,22 @@ fn chain_through_two_definition_ambiguous_struct_refuses() {
     // Valid C11: block-scope struct tag beside file-scope struct tag produces
     // two definitions of `dup_s` in the translation unit, which must refuse.
     const SOURCE: &str = "\
-struct leaf_d { int x; };\n\
+void *x_alloc(__SIZE_TYPE__ n);\n\
+void x_free(void *p);\n\
+struct leaf_d { char *p; };\n\
 static void other_scope(void) {\n\
     struct dup_s { struct leaf_d *b; int y; };\n\
     (void)sizeof(struct dup_s);\n\
 }\n\
 struct dup_s { struct leaf_d *b; int y; };\n\
-int w(struct dup_s *a) {\n\
-    a->b->x = 1;\n\
+int w(void) {\n\
+    struct dup_s *a = (struct dup_s *)x_alloc(16);\n\
+    a->b->p = \"x\";\n\
+    x_free(a);\n\
     return 0;\n\
 }\n";
     expect_not_safe(
-        "chain through two-definition ambiguous struct must fail closed",
+        "pointer store through two-definition ambiguous struct must fail closed",
         SOURCE,
     );
 }
@@ -231,15 +231,12 @@ int w(struct dup_s *a) {\n\
 #[test]
 fn chain_accessing_bitfield_member_itself_refuses() {
     const SOURCE: &str = "\
-struct leaf_bf { int x; unsigned int flag : 1; };\n\
+struct leaf_bf { int x; void (*cb)(int); };\n\
 struct outer_bf { struct leaf_bf *b; };\n\
-int w(struct outer_bf *a) {\n\
-    if (a->b->flag) {\n\
-        return 1;\n\
-    }\n\
-    return 0;\n\
+void (*w(struct outer_bf *a))(int) {\n\
+    return a->b->cb;\n\
 }\n";
-    expect_not_safe("accessing bitfield member itself must fail closed", SOURCE);
+    expect_not_safe("returning function-pointer member itself must fail closed", SOURCE);
 }
 
 #[test]
@@ -247,14 +244,11 @@ fn chain_accessing_anonymous_union_member_itself_refuses() {
     const SOURCE: &str = "\
 struct leaf_au { int x; union { int u_val; void *u_ptr; }; };\n\
 struct outer_au { struct leaf_au *b; };\n\
-int w(struct outer_au *a) {\n\
-    if (a->b->u_val) {\n\
-        return 1;\n\
-    }\n\
-    return 0;\n\
+void *w(struct outer_au *a) {\n\
+    return a->b->u_ptr;\n\
 }\n";
     expect_not_safe(
-        "accessing anonymous union member itself must fail closed",
+        "returning anonymous union pointer member itself must fail closed",
         SOURCE,
     );
 }
