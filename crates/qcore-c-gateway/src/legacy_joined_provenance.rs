@@ -248,7 +248,74 @@ impl Facts {
                 self.step(access, preserved);
                 self.step(fallback, preserved);
             }
-            _ => {}
+            // Card JPC-TRANSFERSOUND-UNNAMED-PREMISE: flow-decided instructions
+            // may execute either their admitted reading or their fallback
+            // refusal, so the pre-pass must forget what either reading could
+            // have written to satisfy `TransferSound` on every edge.
+            LegacyInstruction::MoveOut { fallback, .. } => {
+                self.step(fallback, preserved);
+            }
+            LegacyInstruction::SelfInitCall { fallback, .. } => {
+                self.step(fallback, preserved);
+                for names in self.bindings.values_mut() {
+                    names.retain(|name| preserved.contains(name));
+                }
+            }
+            LegacyInstruction::TrackedSelfInit {
+                access, fallback, ..
+            } => {
+                self.step(access, preserved);
+                self.step(fallback, preserved);
+                for names in self.bindings.values_mut() {
+                    names.retain(|name| preserved.contains(name));
+                }
+            }
+            LegacyInstruction::OffsetReturn { writes, .. } => {
+                for names in self.bindings.values_mut() {
+                    names.retain(|name| !writes.poisons(name));
+                }
+            }
+            LegacyInstruction::CallbackFormalCall {
+                destination,
+                writes,
+                ..
+            } => {
+                if let Some(destination) = destination {
+                    self.forget(destination);
+                }
+                for names in self.bindings.values_mut() {
+                    names.retain(|name| preserved.contains(name) && !writes.poisons(name));
+                }
+            }
+            // Exhaustive list of instructions that write no additional plain
+            // name beyond `rebound_names` and create no site tracked here.
+            // Listing them explicitly (with no wildcard) ensures any new
+            // `LegacyInstruction` variant must be audited against
+            // `TransferSound` at compile time.
+            LegacyInstruction::Clear { .. }
+            | LegacyInstruction::Release { .. }
+            | LegacyInstruction::Escape { .. }
+            | LegacyInstruction::EscapeIfOwned { .. }
+            | LegacyInstruction::BranchOnNull { .. }
+            | LegacyInstruction::BranchOnValidity { .. }
+            | LegacyInstruction::BranchOnResult { .. }
+            | LegacyInstruction::BranchOnDistinct { .. }
+            | LegacyInstruction::InteriorMoveOut { .. }
+            | LegacyInstruction::CellProtocolStep { .. }
+            | LegacyInstruction::OpaqueValue { .. }
+            | LegacyInstruction::VaArgPointer { .. }
+            | LegacyInstruction::ForgetScalar { .. }
+            | LegacyInstruction::ScalarMemberStore { .. }
+            | LegacyInstruction::IndirectScalarAccess { .. }
+            | LegacyInstruction::CountedLoopHeader { .. }
+            | LegacyInstruction::CountedLoopStep { .. }
+            | LegacyInstruction::CountedLoopEntry { .. }
+            | LegacyInstruction::DecrementLoopHeader { .. }
+            | LegacyInstruction::PointerStep { .. }
+            | LegacyInstruction::ArgumentReads { .. }
+            | LegacyInstruction::NoOp
+            | LegacyInstruction::ExactFormalReturn { .. }
+            | LegacyInstruction::DerivedMemberReturn { .. } => {}
         }
     }
 }
