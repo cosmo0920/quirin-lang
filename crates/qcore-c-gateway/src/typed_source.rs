@@ -845,6 +845,7 @@ enum Stmt {
 }
 
 struct Importer<'a> {
+    function: &'a str,
     admission: &'a NodeAdmission,
     control: &'a ControlAdmission,
     /// Labels already read, in source order: a `goto` to one is backward.
@@ -1057,6 +1058,12 @@ impl Importer<'_> {
                 let name = reference["referencedDecl"]["name"]
                     .as_str()
                     .ok_or("missing call name")?;
+                // CG27-LOOP-RECURSION-RESIDUALS: Route T produces a finite set
+                // of paths with no recursive summary, so direct self-recursion
+                // is refused fail-closed before any profile call-list check.
+                if name == self.function {
+                    return Err(self.control.back_edge_refusal("direct recursion", None));
+                }
                 // This list bounds syntax only. It does not assume these calls
                 // succeed or have a particular custody/destruction effect.
                 if self
@@ -2243,6 +2250,7 @@ fn prepare(
         return Err("unmodeled function parameters/attributes".into());
     }
     let mut importer = Importer {
+        function,
         admission,
         control,
         labels: BTreeSet::new(),

@@ -150,6 +150,7 @@ pub fn import_list_iteration(
         return Err(refusal("the function does not return `void`"));
     }
     let mut importer = Importer {
+        function,
         admission,
         control: &LIST_ITERATION_CONTROL,
         labels: BTreeSet::new(),
