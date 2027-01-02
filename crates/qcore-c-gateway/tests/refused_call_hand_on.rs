@@ -128,13 +128,31 @@ fn a_refused_publication_into_a_local_container_hands_it_on() {
     if !clang_available() {
         return;
     }
-    // `mk_vhost_fdt_worker_init`'s shape: the container is a local object.
+    // `mk_vhost_fdt_worker_init`'s shape: the container is a stack-local
+    // object, and the published entry is non-null so the refusal comes from
+    // the local container rather than nullability (card
+    // GATEWAY-W45-REFUSAL-ARMS-UNREACHED).
     let (status, diagnostics) = analyze(
-        "void subject(struct section *s) { struct section *local = s; struct entry *e = q_maybe_alloc();
-         mk_list_add(&e->_head, &local->entries); }",
+        "void subject(void) { struct section local; struct entry *e = q_alloc();
+         mk_list_add(&e->_head, &local.entries); }",
     );
+    assert_eq!(status, AnalysisStatus::Unknown, "{diagnostics:?}");
     assert_ne!(status, AnalysisStatus::Unsafe, "{diagnostics:?}");
     assert_eq!(leaks(&diagnostics), 0, "{diagnostics:?}");
+    assert!(
+        diagnostics.iter().any(|kind| matches!(
+            kind,
+            LegacyDiagnosticKind::Unsupported { description }
+                if description.contains("does not show outlives it")
+        )),
+        "expected local-container refusal, got: {diagnostics:?}"
+    );
+    assert!(
+        !diagnostics
+            .iter()
+            .any(|kind| matches!(kind, LegacyDiagnosticKind::UnknownAlias { .. })),
+        "refusal must come from the local container, not nullability: {diagnostics:?}"
+    );
 }
 
 #[test]
