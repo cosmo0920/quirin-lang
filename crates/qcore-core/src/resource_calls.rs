@@ -301,6 +301,9 @@ fn analyze_function(
             return Err(bad(function, 0, "duplicate parameter"));
         }
     }
+    if matches!(f.result, Type::ReadBytes | Type::WriteBytes) {
+        return Err(bad(function, 0, "borrowed results are unsupported"));
+    }
     let mut derived = BTreeSet::new();
     let mut returned_extent = None;
     let mut returned = false;
