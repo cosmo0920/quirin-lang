@@ -172,9 +172,10 @@ void w(int n) {\n\
     int fd = k_open(\"p\");\n\
     if (fd < 0) return;\n\
     int cur = fd;\n\
+    int next = cur;\n\
     int i = 0;\n\
     while (i < n) {\n\
-        int next = cur;\n\
+        next = cur;\n\
         cur = next;\n\
         i++;\n\
     }\n\

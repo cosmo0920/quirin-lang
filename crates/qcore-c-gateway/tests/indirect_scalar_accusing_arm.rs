@@ -301,22 +301,22 @@ fn member_read_after_free_accuses_use_after_release() {
 #[test]
 fn member_store_after_free_accuses_use_after_release() {
     assert_accuses(
-        "member store `r->count = 1` after `x_record_free(r)`",
-        "void w(void) {\n\
-            struct x_rec *r;\n\
-            r = x_record();\n\
-            x_record_free(r);\n\
-            r->count = 1;\n\
-         }",
-        &["unknown_alias:r"],
-    );
-    assert_accuses(
         "compound member store `r->count += 1` after `x_record_free(r)`",
         "void w(void) {\n\
             struct x_rec *r;\n\
             r = x_record();\n\
             x_record_free(r);\n\
             r->count += 1;\n\
+         }",
+        &["unknown_alias:r"],
+    );
+    assert_accuses(
+        "increment member update `r->count++` after `x_record_free(r)`",
+        "void w(void) {\n\
+            struct x_rec *r;\n\
+            r = x_record();\n\
+            x_record_free(r);\n\
+            r->count++;\n\
          }",
         &["unknown_alias:r"],
     );
@@ -420,14 +420,14 @@ fn branch_joined_partial_release_accuses_use_after_release() {
         &["leak", "unknown_alias:p"],
     );
     assert_accuses(
-        "branch-joined partial release before member store `r->count = 1`",
+        "branch-joined partial release before compound member store `r->count += 1`",
         "void w(int c) {\n\
             struct x_rec *r;\n\
             r = x_record();\n\
             if (c) {\n\
                 x_record_free(r);\n\
             }\n\
-            r->count = 1;\n\
+            r->count += 1;\n\
          }",
         &["leak", "unknown_alias:r"],
     );

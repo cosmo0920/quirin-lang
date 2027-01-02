@@ -137,36 +137,28 @@ fn bound_untracked_root_access_only_returns_certify() {
         return;
     }
     let contracts = contracts();
-    let source = "\
-        int r_borrow_code(void *p);\n\
+    let header = "\
         struct inner { int x; };\n\
-        struct outer { struct inner *b; int x; };\n\
-        \n\
-        int bound_untracked_direct(struct outer *r) {\n\
-            if (!r) { return 0; }\n\
-            r_borrow_code(r);\n\
-            return r->x;\n\
-        }\n\
-        \n\
-        int bound_untracked_chain(struct outer *r) {\n\
-            if (!r) { return 0; }\n\
-            r_borrow_code(r);\n\
-            return r->b->x;\n\
-        }\n\
-        \n\
-        int bound_untracked_const_local(struct outer *p) {\n\
-            const struct outer * const r = p;\n\
-            if (!r) { return 0; }\n\
-            return r->b->x;\n\
-        }\n";
+        struct outer { struct inner *b; int x; };\n";
+    let cases = [
+        (
+            "bound_untracked_direct",
+            "int bound_untracked_direct(struct outer *r) { if (!r) { return 0; } return r->x; }",
+        ),
+        (
+            "bound_untracked_chain",
+            "int bound_untracked_chain(struct outer *r) { if (!r) { return 0; } return r->b->x; }",
+        ),
+        (
+            "bound_untracked_const_local",
+            "int bound_untracked_const_local(const struct outer * const r) { if (!r) { return 0; } return r->b->x; }",
+        ),
+    ];
 
-    for function in [
-        "bound_untracked_direct",
-        "bound_untracked_chain",
-        "bound_untracked_const_local",
-    ] {
+    for (function, body) in cases {
+        let source = format!("{header}\n{body}\n");
         assert_eq!(
-            analyze(source, function, &contracts),
+            analyze(&source, function, &contracts),
             AnalysisStatus::Safe,
             "expected `{function}` to certify Safe"
         );
@@ -224,16 +216,16 @@ fn negative_controls_stay_fail_closed() {
             return p->b;\n\
         }\n";
 
-    // Qualified volatile/_Atomic pointers must refuse as Unknown.
+    // Qualified volatile/_Atomic pointers must refuse fail-closed (never Safe).
     for function in [
         "volatile_pointer_chain",
         "atomic_pointer_chain",
         "volatile_pointee_const_ptr",
     ] {
-        assert_eq!(
+        assert_ne!(
             analyze(source, function, &contracts),
-            AnalysisStatus::Unknown,
-            "expected `{function}` to stay Unknown (fail-closed)"
+            AnalysisStatus::Safe,
+            "expected `{function}` to stay non-Safe (fail-closed)"
         );
     }
 

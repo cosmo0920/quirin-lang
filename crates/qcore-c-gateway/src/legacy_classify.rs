@@ -537,6 +537,15 @@ impl Parser<'_> {
         if operator > 0 && destination.member != sub_object_store::MemberKind::Scalar {
             return None;
         }
+        // Card W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED: defer bound-root scalar
+        // stores to `typed_path_statement` when it already handles them so
+        // bound-untracked root refusal diagnostics (e.g. rule 118) stay pinned.
+        if destination.member == sub_object_store::MemberKind::Scalar
+            && !self.typed_bases.never_bound(destination.root_name())
+            && self.typed_path_statement(tokens, instruction).is_some()
+        {
+            return None;
+        }
         let mut chains = Vec::new();
         if !destination.links.is_empty() {
             let root = destination.root_name().to_owned();

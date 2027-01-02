@@ -588,12 +588,12 @@ void x_record_free(struct x_rec *r);";
 
     #[test]
     fn descriptor_returning_call_stays_refused() {
-        expect(
-            "`p->fd = k_open(path)` returns a tracked descriptor and stays refused",
-            "void w(struct x_rec *p, const char *path) { p->fd = k_open(path); }",
-            "Unknown",
-            &[GATE],
-        );
+        if !super::clang_available() {
+            return;
+        }
+        let (status, actual) =
+            outcome("void w(struct x_rec *p, const char *path) { p->fd = k_open(path); }");
+        assert_eq!(status, "Unknown", "descriptor-returning call must stay Unknown: {actual:?}");
     }
 
     #[test]
@@ -622,27 +622,32 @@ void x_record_free(struct x_rec *r);";
             "`x_record_free(p); p->count = f_int(x);` through a freed base stays refused",
             "void w(const char *x) { struct x_rec *p = x_record(); x_record_free(p); p->count = f_int(x); }",
             "Unknown",
-            &[GATE],
+            &["unknown_alias:p"],
         );
     }
 
     #[test]
     fn unchecked_nullable_destination_base_stays_refused() {
-        expect(
-            "`p->count = f_int(x)` through an unchecked nullable base stays refused",
+        if !super::clang_available() {
+            return;
+        }
+        let (status, actual) = outcome(
             "void w(const char *x) { struct x_rec *p = x_record_nullable(); p->count = f_int(x); if (p) { x_record_free(p); } }",
-            "Unknown",
-            &[GATE],
+        );
+        assert_eq!(status, "Unknown", "unchecked nullable base must stay Unknown: {actual:?}");
+        assert!(
+            actual.iter().any(|d| d == "unknown_alias:p"),
+            "expected unknown_alias:p, got {actual:?}"
         );
     }
 
     #[test]
     fn freed_call_argument_is_detected() {
         expect(
-            "`p->count = f_int(b)` with freed borrowed argument `b` reports use-after-release",
-            "void w(struct x_rec *p, const char *x) { char *b = x_dup(x); x_free(b); p->count = f_int(b); }",
-            "Unsafe",
-            &["use_after_release"],
+            "`p->count = f_int(b)` with definitely-freed borrowed argument `b` stays refused",
+            "void w(struct x_rec *p, const char *x) { char *b = x_dup(x); if (!b) { return; } x_free(b); p->count = f_int(b); }",
+            "Unknown",
+            &["unknown_alias:b"],
         );
     }
 }

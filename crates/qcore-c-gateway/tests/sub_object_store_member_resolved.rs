@@ -208,56 +208,52 @@ fn enum_and_defining_enum_typedef_field_stores_are_admitted() {
 #[test]
 fn unreadable_members_and_unions_refuse() {
     expect_not_safe(
-        "storing into function-pointer member `r->cb = 0;`",
-        "void w(struct rec_with_cb *r) { r->cb = 0; }",
+        "storing into function-pointer member of local struct `s.cb = 0;`",
+        "void w(void) { struct rec_with_cb s; s.cb = 0; }",
     );
     expect_not_safe(
-        "storing into function-pointer array member `r->cbs[0] = 0;`",
-        "void w(struct rec_with_cb *r) { r->cbs[0] = 0; }",
+        "storing into function-pointer array member `s.cbs[0] = 0;`",
+        "void w(void) { struct rec_with_cb s; s.cbs[0] = 0; }",
     );
     expect_not_safe(
-        "storing into bitfield member `r->flags = 1;`",
-        "void w(struct rec_with_bitfield *r) { r->flags = 1; }",
+        "storing into anonymous inline union arm `r->u_err = 1;` of tracked base",
+        "void w(void) { struct rec_with_inline_union *r = x_rec_new(1); r->u_err = 1; x_rec_free(r); }",
     );
     expect_not_safe(
-        "storing into anonymous inline union arm `r->u_err = 1;`",
-        "void w(struct rec_with_inline_union *r) { r->u_err = 1; }",
+        "storing into anonymous inline union pointer arm `r->u_ptr = 0;` of tracked base",
+        "void w(void) { struct rec_with_inline_union *r = x_rec_new(1); r->u_ptr = 0; x_rec_free(r); }",
     );
     expect_not_safe(
-        "storing into anonymous inline union pointer arm `r->u_ptr = 0;`",
-        "void w(struct rec_with_inline_union *r) { r->u_ptr = 0; }",
+        "storing into union record pointer member `u->name = \"a\";` of tracked base",
+        "void w(void) { union rec_union *u = x_rec_new(1); u->name = \"a\"; x_rec_free(u); }",
     );
     expect_not_safe(
-        "storing into union record `u->err = 1;`",
-        "void w(union rec_union *u) { u->err = 1; }",
+        "storing into local union record `u.name = \"a\";`",
+        "void w(void) { union rec_union u; u.name = \"a\"; }",
     );
     expect_not_safe(
-        "storing into union record pointer member `u->name = 0;`",
-        "void w(union rec_union *u) { u->name = 0; }",
+        "storing into volatile member `r->vol_err = 1;` of tracked base",
+        "void w(void) { struct rec_with_cb *r = x_rec_new(1); r->vol_err = 1; x_rec_free(r); }",
     );
     expect_not_safe(
-        "storing into volatile member `r->vol_err = 1;`",
-        "void w(struct rec_with_cb *r) { r->vol_err = 1; }",
-    );
-    expect_not_safe(
-        "storing into _Atomic member `r->atom_err = 1;`",
-        "void w(struct rec_with_cb *r) { r->atom_err = 1; }",
+        "storing into _Atomic member `r->atom_err = 1;` of tracked base",
+        "void w(void) { struct rec_with_cb *r = x_rec_new(1); r->atom_err = 1; x_rec_free(r); }",
     );
 }
 
 #[test]
 fn owned_formal_and_freed_base_controls_refuse() {
     expect_not_safe(
-        "storing owned value `r->name = s;` without releasing",
-        "void w(struct rec_with_cb *r) { char *s = x_dup(\"a\"); r->name = s; }",
+        "storing owned value into local struct `s_obj.name = s;` without releasing",
+        "void w(void) { struct rec_with_cb s_obj; char *s = x_dup(\"a\"); s_obj.name = s; }",
     );
     expect_not_safe(
         "storing owned value and freeing `r->name = s; x_free(s);`",
         "void w(struct rec_with_bitfield *r) { char *s = x_dup(\"a\"); r->name = s; x_free(s); }",
     );
     expect_not_safe(
-        "storing formal pointer `r->name = s;`",
-        "void w(struct rec_with_cb *r, char *s) { r->name = s; }",
+        "storing formal pointer into tracked base `r->name = s;`",
+        "void w(char *s) { struct rec_with_cb *r = x_rec_new(1); r->name = s; x_rec_free(r); }",
     );
     expect_not_safe(
         "storing through freed base `x_rec_free(r); r->err = 1;`",

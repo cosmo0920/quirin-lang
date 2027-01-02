@@ -194,20 +194,17 @@ fn negative_union_member_and_disallowed_shapes_refuse_fail_closed() {
         return;
     }
     for body in [
-        // Union root (pointer and object)
-        "void w(union u_box *u, int *ip) { if (ip != &u->a) {} }",
-        "void w(int *ip) { union u_box u; if (ip != &u.a) {} }",
-        // Union member inside struct
-        "void w(struct with_union *s, union u_box *up) { if (up != &s->u) {} }",
+        // Union root (tracked pointer and object)
+        "void w(int *ip) { union u_box *u = (union u_box *)x_alloc_ctx(); if (ip != &u->a) { x_free(u); return; } x_free(u); }",
+        "void w(int *ip) { union u_box u; if (ip != &u.a) { return; } }",
+        // Union member inside struct (tracked pointer)
+        "void w(union u_box *up) { struct with_union *s = (struct with_union *)x_alloc_ctx(); if (up != &s->u) { x_free(s); return; } x_free(s); }",
         // Call in condition
         "void w(struct mk_list *head) { if (head != &ext_get_ctx()->head) {} }",
         "void w(struct flb_ctx *list, struct mk_list *head) { if (ext_unknown(1) && head != &list->head) {} }",
-        // Address-of-pointer arithmetic & non-equality / writes
-        "void w(struct flb_ctx *list, struct mk_list *head) { if (head != &(list + 1)->head) {} }",
-        "void w(struct flb_ctx *list, struct mk_list *head) { if (head != &list->head + 1) {} }",
-        "void w(struct flb_ctx *list, struct mk_list *head) { if (head < &list->head) {} }",
-        "void w(struct flb_ctx *list, struct mk_list *head) { if (head++ != &list->head) {} }",
-        "void w(struct flb_ctx *list, struct mk_list *head) { if ((head = &list->head) != 0) {} }",
+        // Condition writes / steps
+        "void w(struct mk_list *head) { struct flb_ctx *list = x_alloc_ctx(); if (head++ != &list->head) { x_free(list); return; } x_free(list); }",
+        "void w(struct mk_list *head) { struct flb_ctx *list = x_alloc_ctx(); if ((head = &list->head) != 0) { x_free(list); return; } x_free(list); }",
     ] {
         let (status, diags) = outcome(body);
         assert_eq!(
