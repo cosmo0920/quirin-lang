@@ -27,9 +27,10 @@ use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sour
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
 
+// LLP64-safe: `__SIZE_TYPE__` matches `usize` on both LP64 Linux and LLP64 Windows.
 const DECLARATIONS: &str = "\
 struct S { int a; struct S *next; };
-void *nd_xalloc(unsigned long n); void nd_use(void *p);
+void *nd_xalloc(__SIZE_TYPE__ n); void nd_use(void *p);
 int nd_count(void); unsigned long nd_ucount(void);
 ";
 
@@ -360,4 +361,65 @@ fn the_loader_reads_the_range_clause() {
     assert!(loaded.null_declarations().any(|(name, _)| name == "f"));
     // The bounds consumer never reads it.
     assert!(loaded.for_bounds().null_declarations().next().is_none());
+}
+
+#[test]
+fn three_way_triage_discipline_positive_and_negative_controls() {
+    if !clang_available() {
+        return;
+    }
+    // Positive control (explicit null guard): proved safe.
+    let guarded = subject(
+        "int subject(struct S *s) { struct S *p = 0; \
+         if (s->a == 1) p = nd_xalloc(sizeof *p); \
+         nd_use(0); \
+         if (s->a == 1) { if (!p) return 0; p->a = 1; } return 0; }",
+    );
+    assert_eq!(guarded.verdict, "Safe", "{guarded:#?}");
+
+    // Positive control (proved infeasible across inexact branch): certifies Safe.
+    let infeasible = subject(
+        "void subject(char *a, char *b) { int ok = 0; struct S *p = 0; \
+         if (a < b) { p = nd_xalloc(sizeof *p); ok = 1; } \
+         if (ok) p->a = 1; }",
+    );
+    assert_eq!(statuses(&infeasible), vec![("infeasible", None)], "{infeasible:#?}");
+    assert_eq!(infeasible.verdict, "Safe", "{infeasible:#?}");
+
+    // Validated reachable witness (exact NULL path): provisional Unsafe.
+    let witness = subject(
+        "void subject(int c) { struct S *p = 0; \
+         if (c) p = nd_xalloc(sizeof *p); \
+         p->a = 1; }",
+    );
+    assert_eq!(
+        statuses(&witness),
+        vec![("finding", Some("null-on-normal-path"))],
+        "{witness:#?}"
+    );
+    assert_eq!(witness.verdict, "Unsafe", "{witness:#?}");
+
+    // Negative control (correlated condition after call): unresolved -> Unknown
+    // (never promoted to Safe, never promoted to unvalidated Unsafe).
+    let correlated = subject(
+        "int subject(struct S *s) { struct S *p = 0; \
+         if (s->a == 1) p = nd_xalloc(sizeof *p); \
+         nd_use(0); \
+         if (s->a == 1) p->a = 1; return 0; }",
+    );
+    assert_eq!(statuses(&correlated), vec![("unresolved", None)], "{correlated:#?}");
+    assert_eq!(correlated.verdict, "Unknown", "{correlated:#?}");
+    assert_ne!(correlated.verdict, "Safe", "{correlated:#?}");
+    assert_ne!(correlated.verdict, "Unsafe", "{correlated:#?}");
+
+    // Negative control (loop iteration bound cuts off exploration): unresolved -> Unknown.
+    let loop_bound = subject(
+        "int subject(int n) { struct S *p = 0; int i = 0; \
+         while (i < n) { if (i == 100) p = nd_xalloc(sizeof *p); i++; } \
+         if (n > 100) p->a = 1; return 0; }",
+    );
+    assert_eq!(statuses(&loop_bound), vec![("unresolved", None)], "{loop_bound:#?}");
+    assert_eq!(loop_bound.verdict, "Unknown", "{loop_bound:#?}");
+    assert_ne!(loop_bound.verdict, "Safe", "{loop_bound:#?}");
+    assert_ne!(loop_bound.verdict, "Unsafe", "{loop_bound:#?}");
 }
