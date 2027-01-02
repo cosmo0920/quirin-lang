@@ -366,7 +366,7 @@ fn resolve_root_type<'a>(
     }
     match model.file_scope_declared_type(name) {
         Some(ty @ (DeclaredType::Record(tag) | DeclaredType::RecordPointer(tag))) => {
-            if model.record_definition_is_complete(tag) {
+            if model.record_definition_is_chain_readable(tag) {
                 Ok(ty)
             } else {
                 Err(ChainRefusal::IncompleteRecord)
@@ -378,9 +378,9 @@ fn resolve_root_type<'a>(
 }
 
 /// Resolve a record-array root (`struct T a[N]`) from the function's own
-/// declarations first, falling back to an unambiguous, complete, non-union
-/// file-scope record array when `name` is not shadowed by any local or
-/// parameter (card **W44-CHAIN-UNDECLARED-ROOT**).
+/// declarations first, falling back to an unambiguous, chain-readable,
+/// non-union file-scope record array when `name` is not shadowed by any local
+/// or parameter (card **W44-CHAIN-UNDECLARED-ROOT**).
 fn resolve_root_record_array<'a>(
     name: &str,
     model: &'a TypedAccessModel,
@@ -396,7 +396,7 @@ fn resolve_root_record_array<'a>(
     let tag = match kind {
         RecordArrayKind::Local(tag) | RecordArrayKind::Formal(tag) => tag,
     };
-    model.record_definition_is_complete(tag).then_some(kind)
+    model.record_definition_is_chain_readable(tag).then_some(kind)
 }
 
 /// The root of a chain-shaped access at `index`: its name, whether it is
@@ -532,13 +532,13 @@ pub(crate) fn parse_chain(
         let after = field_index + 1;
         let arrow = texts.get(after) == Some(&"-") && texts.get(after + 1) == Some(&">");
         if arrow {
-            if !model.record_definition_is_complete(&tag) {
+            if !model.record_definition_is_chain_readable(&tag) {
                 return Err(ChainRefusal::IncompleteRecord);
             }
-            let Some(pointee) = model.record_pointer_field(&tag, field) else {
-                return Err(if model.void_pointer_field(&tag, field) {
+            let Some(pointee) = model.chain_record_pointer_field(&tag, field) else {
+                return Err(if model.chain_void_pointer_field(&tag, field) {
                     ChainRefusal::VoidLink
-                } else if model.single_pointer_field(&tag, field) {
+                } else if model.chain_single_pointer_field(&tag, field) {
                     ChainRefusal::UntypedPointerLink
                 } else {
                     ChainRefusal::NonPointerLink
@@ -553,16 +553,16 @@ pub(crate) fn parse_chain(
             continue;
         }
         match texts.get(after).copied() {
-            // Card W44-CHAIN-NESTED-AGGREGATE: a `.` step through a complete,
+            // Card W44-CHAIN-NESTED-AGGREGATE: a `.` step through a chain-readable,
             // unambiguous, non-union embedded `struct` member stays in the same
             // object (no pointer dereference, so no new entry in `links`),
             // advances `tag` to the embedded struct, and preserves every `->`
             // link obligation before and after it.
             Some(".") => {
-                if !model.record_definition_is_complete(&tag) {
+                if !model.record_definition_is_chain_readable(&tag) {
                     return Err(ChainRefusal::IncompleteRecord);
                 }
-                let Some(embedded) = model.record_field(&tag, field) else {
+                let Some(embedded) = model.chain_record_field(&tag, field) else {
                     return Err(ChainRefusal::DotLink);
                 };
                 if selections >= CHAIN_SELECTION_LIMIT {
@@ -582,7 +582,7 @@ pub(crate) fn parse_chain(
             // - Record pointer array (`struct T *b[N]`): selects pointer element
             //   then dereferences via `->`, pushing `segment[]` into `links`.
             Some("[") => {
-                if !model.record_definition_is_complete(&tag) {
+                if !model.record_definition_is_chain_readable(&tag) {
                     return Err(ChainRefusal::IncompleteRecord);
                 }
                 let close =
@@ -599,7 +599,7 @@ pub(crate) fn parse_chain(
                 let next_arrow =
                     texts.get(next_after) == Some(&"-") && texts.get(next_after + 1) == Some(&">");
                 let next_dot = texts.get(next_after) == Some(&".");
-                if model.scalar_array_field(&tag, field) {
+                if model.chain_scalar_array_field(&tag, field) {
                     if texts.get(next_after) == Some(&"(") {
                         return Err(ChainRefusal::Call);
                     }
@@ -618,7 +618,7 @@ pub(crate) fn parse_chain(
                         selections,
                     });
                 }
-                if let Some(embedded) = model.record_array_field(&tag, field) {
+                if let Some(embedded) = model.chain_record_array_field(&tag, field) {
                     if next_dot {
                         if selections >= CHAIN_SELECTION_LIMIT {
                             return Err(ChainRefusal::DepthLimit);
@@ -654,7 +654,7 @@ pub(crate) fn parse_chain(
                         selections,
                     });
                 }
-                if let Some(pointee) = model.record_pointer_field(&tag, field) {
+                if let Some(pointee) = model.chain_record_pointer_field(&tag, field) {
                     if next_dot {
                         if selections >= CHAIN_SELECTION_LIMIT {
                             return Err(ChainRefusal::DepthLimit);
@@ -691,7 +691,7 @@ pub(crate) fn parse_chain(
                         selections,
                     });
                 }
-                if let Some(pointee) = model.record_pointer_array_field(&tag, field) {
+                if let Some(pointee) = model.chain_record_pointer_array_field(&tag, field) {
                     if next_arrow {
                         if selections >= CHAIN_SELECTION_LIMIT {
                             return Err(ChainRefusal::DepthLimit);
@@ -735,21 +735,21 @@ pub(crate) fn parse_chain(
         if selections < 2 {
             return Err(ChainRefusal::NotAChain);
         }
-        if !model.record_definition_is_complete(&tag) {
+        if !model.record_definition_is_chain_readable(&tag) {
             return Err(ChainRefusal::IncompleteRecord);
         }
-        let member_kind = if model.scalar_field(&tag, field) {
+        let member_kind = if model.chain_scalar_field(&tag, field) {
             MemberKind::Scalar
-        } else if model.borrowable_field(&tag, field) {
+        } else if model.chain_borrowable_field(&tag, field) {
             MemberKind::Pointer
-        } else if model.scalar_array_field(&tag, field)
+        } else if model.chain_scalar_array_field(&tag, field)
             || model
-                .record_array_field(&tag, field)
+                .chain_record_array_field(&tag, field)
                 .is_some_and(|embedded| model.record_definition_is_complete(embedded))
         {
             MemberKind::Array
         } else if model
-            .record_field(&tag, field)
+            .chain_record_field(&tag, field)
             .is_some_and(|embedded| model.record_definition_is_complete(embedded))
         {
             MemberKind::Aggregate
@@ -1859,5 +1859,95 @@ mod tests {
             parse_chain(&texts("g_ptr -> b -> k"), 0, &model, &unreadable_types),
             Err(ChainRefusal::RootUndeclared)
         );
+    }
+
+    #[test]
+    fn incomplete_record_isolated_siblings_admit_clean_links_and_leaves_only() {
+        const INC: &str = "\
+            struct leaf_bf { \
+                int x ; \
+                unsigned int flag : 1 ; \
+                volatile int vx ; \
+                _Atomic int ax ; \
+                union { int u_val ; void * u_ptr ; } ; \
+                void ( * cb ) ( int ) ; \
+            } ; \
+            struct outer_bf { \
+                struct leaf_bf * b ; \
+                volatile struct leaf_bf * vb ; \
+                _Atomic struct leaf_bf * ab ; \
+                unsigned int dirty : 1 ; \
+                union { int raw ; char * str ; } payload ; \
+            } ; \
+            union u_rec { struct leaf_bf * b ; int x ; } ; \
+            struct dup_rec { struct leaf_bf * b ; int x ; } ; \
+            struct dup_rec { struct leaf_bf * b ; int x ; } ; \
+            struct bad_attr { struct leaf_bf * b ; int x __attribute__ ( ( aligned ( 8 ) ) ) ; } ;";
+        let model = TypedAccessModel::read(&texts(INC));
+        // Shared `record_definition_is_complete` stays `false` (no regression).
+        assert!(!model.record_definition_is_complete("leaf_bf"));
+        assert!(!model.record_definition_is_complete("outer_bf"));
+        assert!(model.record_definition_is_chain_readable("leaf_bf"));
+        assert!(model.record_definition_is_chain_readable("outer_bf"));
+        assert!(!model.record_definition_is_chain_readable("u_rec"));
+        assert!(!model.record_definition_is_chain_readable("dup_rec"));
+        assert!(!model.record_definition_is_chain_readable("bad_attr"));
+
+        let params = texts(
+            "struct outer_bf * a , union u_rec * u , struct dup_rec * d , \
+             struct bad_attr * ba , int v",
+        );
+        let body = texts("int y ; y = 0 ;");
+        let types = FunctionTypes::read(&model, &params, &body, &BTreeSet::new());
+        let bases = crate::borrowed_actual::untracked_bases(
+            &body,
+            &BTreeSet::new(),
+            &ResourceContracts::default(),
+            &BTreeSet::new(),
+            &model,
+            &types,
+        );
+
+        // Clean link + clean scalar leaf admitted in statements and conditions.
+        let plan = chain_statement(&texts("a -> b -> x = v"), &model, &types, &bases)
+            .expect("a->b->x = v is admitted");
+        assert_eq!(plan.chains[0].links, vec!["b".to_owned()]);
+        assert_eq!(plan.chains[0].member, "x");
+        assert!(chain_condition(&texts("a -> b -> x"), &model, &types, &bases).is_some());
+
+        // Accesses to bitfield, anonymous union, function pointer, volatile,
+        // _Atomic, union root, ambiguous struct, or unparsed attribute record refuse.
+        for refused in [
+            "a -> b -> flag = 1",
+            "a -> b -> u_val = 1",
+            "a -> b -> u_ptr = 0",
+            "a -> b -> cb = 0",
+            "a -> b -> vx = 1",
+            "a -> b -> ax = 1",
+            "a -> vb -> x = 1",
+            "a -> ab -> x = 1",
+            "u -> b -> x = 1",
+            "d -> b -> x = 1",
+            "ba -> b -> x = 1",
+        ] {
+            assert!(
+                chain_statement(&texts(refused), &model, &types, &bases).is_none(),
+                "`{refused}` must fail closed"
+            );
+        }
+        for refused_cond in [
+            "a -> b -> flag",
+            "a -> b -> u_val",
+            "a -> b -> cb",
+            "a -> b -> vx",
+            "a -> b -> ax",
+            "u -> b -> x",
+            "d -> b -> x",
+        ] {
+            assert!(
+                chain_condition(&texts(refused_cond), &model, &types, &bases).is_none(),
+                "`{refused_cond}` condition must fail closed"
+            );
+        }
     }
 }

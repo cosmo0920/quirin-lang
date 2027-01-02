@@ -279,6 +279,32 @@ struct RecordInfo {
     /// [`crate::legacy_sub_object_store`]. `complete` remains unchanged so
     /// every shared consumer keeps its exact answer.
     sub_object_store_members: Option<BTreeMap<String, SubObjectMemberClass>>,
+    /// Card **W44-CHAIN-INCOMPLETE-RECORD**: chain-only member classification
+    /// of a single-definition, non-`union` `struct` body whose only unreadable
+    /// siblings are bitfields, function-pointer declarators, or inline
+    /// aggregates. `complete` remains unchanged so every shared consumer keeps
+    /// its exact answer.
+    chain_members: Option<ChainRecordMembers>,
+}
+
+/// Card **W44-CHAIN-INCOMPLETE-RECORD**: chain-only member classification of a
+/// single-definition, non-`union` `struct` body whose only unreadable siblings
+/// are bitfields, function-pointer declarators, or inline aggregates.
+///
+/// Every bitfield, function-pointer, inline-aggregate, `volatile`/`_Atomic`,
+/// duplicate, or anonymous-aggregate-colliding member is omitted and scrubbed
+/// so accesses to those members stay refused.
+#[derive(Clone, Debug, Default)]
+struct ChainRecordMembers {
+    scalar_fields: BTreeSet<String>,
+    borrowable_fields: BTreeSet<String>,
+    record_pointer_fields: BTreeMap<String, String>,
+    record_fields: BTreeMap<String, String>,
+    record_array_fields: BTreeMap<String, String>,
+    record_pointer_array_fields: BTreeMap<String, String>,
+    scalar_array_fields: BTreeSet<String>,
+    single_pointer_fields: BTreeSet<String>,
+    void_pointer_fields: BTreeSet<String>,
 }
 
 /// Card **W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED**: per-member classification
@@ -1313,6 +1339,7 @@ impl TypedAccessModel {
             entry.named_union_members.clear();
             entry.union_body = None;
             entry.sub_object_store_members = None;
+            entry.chain_members = None;
             return;
         }
         if entry.union_tag {
@@ -1344,13 +1371,210 @@ impl TypedAccessModel {
             entry.function_pointer_members = members.function_pointer_members;
             entry.function_pointer_fields = members.function_pointer_fields;
             entry.named_union_members = members.named_union_members;
-        } else if let Some(inline_record) = self.read_inline_aggregate_record(body) {
+        } else {
+            if let Some(inline_record) = self.read_inline_aggregate_record(body) {
+                let entry = self.records.entry(tag.to_owned()).or_default();
+                entry.inline_aggregate = Some(inline_record);
+            }
+            let chain_members = self.read_chain_record_body(body);
             let entry = self.records.entry(tag.to_owned()).or_default();
-            entry.inline_aggregate = Some(inline_record);
+            entry.chain_members = chain_members;
         }
         let store_members = self.read_sub_object_store_members(body);
         let entry = self.records.entry(tag.to_owned()).or_default();
         entry.sub_object_store_members = store_members;
+    }
+
+    /// Card **W44-CHAIN-INCOMPLETE-RECORD**: chain-only member classification
+    /// of a single-definition, non-`union` `struct` body whose only unreadable
+    /// siblings are bitfields, function-pointer declarators, or inline
+    /// aggregates.
+    ///
+    /// Clean non-`volatile`, non-`_Atomic` links and leaves are classified
+    /// identically to [`Self::read_record_body`]. Any bitfield, function
+    /// pointer, inline aggregate, duplicate top-level name, or identifier
+    /// colliding with an anonymous inline aggregate is scrubbed so accesses to
+    /// those members stay refused. Unbalanced braces/parentheses, `=` outside
+    /// inline aggregates, non-function-pointer parenthesised members, or
+    /// unparseable declarators refuse the whole record (`None`).
+    fn read_chain_record_body(&self, body: &[&str]) -> Option<ChainRecordMembers> {
+        let members = crate::call_result_union_path::split_top_level_members(body)?;
+        let mut out = ChainRecordMembers::default();
+        let mut seen_names = BTreeSet::new();
+        let mut blocked_names = BTreeSet::new();
+
+        for member in members {
+            if member.is_empty() {
+                continue;
+            }
+            if member.iter().any(|t| matches!(*t, "{" | "}")) {
+                let open = member.iter().position(|t| *t == "{")?;
+                let close = matching_close(member, open, "{", "}")?;
+                let head = &member[..open];
+                let inner = &member[open + 1..close];
+                let tail = &member[close + 1..];
+                if head.iter().any(|t| matches!(*t, "{" | "}" | "="))
+                    || tail.iter().any(|t| matches!(*t, "{" | "}" | "="))
+                {
+                    return None;
+                }
+                if !head.iter().any(|t| matches!(*t, "struct" | "union" | "enum")) {
+                    return None;
+                }
+                if tail.is_empty() {
+                    for &tok in inner {
+                        if is_name(tok) {
+                            blocked_names.insert(tok.to_owned());
+                        }
+                    }
+                } else {
+                    for &tok in tail {
+                        if is_name(tok) {
+                            blocked_names.insert(tok.to_owned());
+                        }
+                    }
+                }
+                continue;
+            }
+            if member.contains(&"=") {
+                return None;
+            }
+            if member.contains(&":") {
+                let mut paren_depth = 0usize;
+                for &tok in member {
+                    match tok {
+                        "(" => paren_depth += 1,
+                        ")" => paren_depth = paren_depth.checked_sub(1)?,
+                        _ => {}
+                    }
+                }
+                if paren_depth != 0 {
+                    return None;
+                }
+                for &tok in member {
+                    if is_name(tok) {
+                        blocked_names.insert(tok.to_owned());
+                    }
+                }
+                continue;
+            }
+            if member.iter().any(|t| matches!(*t, "(" | ")")) {
+                let name = function_pointer_declarator(member)?;
+                blocked_names.insert(name.to_owned());
+                continue;
+            }
+            let mut groups = member.split(|t| *t == ",");
+            let first = groups.next()?;
+            let (specifiers, first_declarator) = split_declarator(first)?;
+            let mut declarators = vec![first_declarator];
+            for group in groups {
+                declarators.push(read_declarator(group)?);
+            }
+            let qualified = specifiers
+                .iter()
+                .any(|text| REJECTING_QUALIFIERS.contains(text));
+            let scalar_specifiers =
+                !qualified && self.classify_specifiers(&specifiers, 0) == DeclaredType::Scalar;
+            for declarator in declarators {
+                let name = declarator.name?;
+                if !seen_names.insert(name.clone()) {
+                    blocked_names.insert(name);
+                    continue;
+                }
+                if declarator.array {
+                    if declarator.fixed_array && !qualified && declarator.dimensions == 1 {
+                        if declarator.stars == 0 {
+                            if scalar_specifiers {
+                                out.scalar_array_fields.insert(name);
+                            } else if let DeclaredType::Record(embedded) =
+                                self.classify_specifiers(&specifiers, 0)
+                            {
+                                out.record_array_fields.insert(name, embedded);
+                            } else if let Some(pointee) =
+                                self.pointer_typedef_member_record_tag(&specifiers)
+                            {
+                                out.record_pointer_array_fields.insert(name, pointee);
+                            }
+                        } else if declarator.stars == 1
+                            && let DeclaredType::Record(pointee) =
+                                self.classify_specifiers(&specifiers, 0)
+                        {
+                            out.record_pointer_array_fields.insert(name, pointee);
+                        }
+                    }
+                    continue;
+                }
+                if declarator.stars == 0
+                    && !qualified
+                    && let DeclaredType::Record(embedded) = self.classify_specifiers(&specifiers, 0)
+                {
+                    out.record_fields.insert(name.clone(), embedded);
+                }
+                if declarator.stars == 0 && scalar_specifiers {
+                    out.scalar_fields.insert(name.clone());
+                    out.borrowable_fields.insert(name);
+                    continue;
+                }
+                if declarator.stars == 0
+                    && !qualified
+                    && self.is_function_pointer_typedef(&specifiers)
+                {
+                    blocked_names.insert(name);
+                    continue;
+                }
+                if declarator.stars == 0
+                    && !qualified
+                    && let Some(pointee) = self.pointer_typedef_member_pointee(&specifiers)
+                {
+                    if crate::pointer_typedef_member::single_pointer_member(true, true, pointee) {
+                        if let Some(record_tag) =
+                            self.pointer_typedef_member_record_tag(&specifiers)
+                        {
+                            out.record_pointer_fields.insert(name.clone(), record_tag);
+                        }
+                        out.single_pointer_fields.insert(name.clone());
+                        out.borrowable_fields.insert(name);
+                    }
+                    continue;
+                }
+                if declarator.stars >= 1 && !qualified {
+                    if let DeclaredType::RecordPointer(pointee) =
+                        self.declared_type(&specifiers, declarator.stars, false)
+                    {
+                        out.record_pointer_fields.insert(name.clone(), pointee);
+                    }
+                    if declarator.stars == 1
+                        && (matches!(
+                            self.classify_specifiers(&specifiers, 0),
+                            DeclaredType::Record(_) | DeclaredType::Scalar
+                        ) || crate::pointer_typedef_member::defining_enum_pointer_member(
+                            self.is_defining_enum_alias(&specifiers, 0),
+                            true,
+                            !qualified,
+                        ))
+                    {
+                        out.single_pointer_fields.insert(name.clone());
+                    }
+                    if declarator.stars == 1 && !qualified && specifiers == ["void"] {
+                        out.void_pointer_fields.insert(name.clone());
+                    }
+                    out.borrowable_fields.insert(name);
+                }
+            }
+        }
+
+        for blocked in &blocked_names {
+            out.scalar_fields.remove(blocked);
+            out.borrowable_fields.remove(blocked);
+            out.record_pointer_fields.remove(blocked);
+            out.record_fields.remove(blocked);
+            out.record_array_fields.remove(blocked);
+            out.record_pointer_array_fields.remove(blocked);
+            out.scalar_array_fields.remove(blocked);
+            out.single_pointer_fields.remove(blocked);
+            out.void_pointer_fields.remove(blocked);
+        }
+        Some(out)
     }
 
     /// Card **W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED**: classify each
@@ -2880,6 +3104,164 @@ impl TypedAccessModel {
                 && !record.union_tag
                 && record.definitions == 1
                 && record.scalar_array_fields.contains(field)
+        })
+    }
+
+    /// Card **W44-CHAIN-INCOMPLETE-RECORD**: whether `tag` has exactly one
+    /// definition in this translation unit, is a `struct` (never a `union`),
+    /// and either every member was read (`complete`) or its only unreadable
+    /// siblings are bitfields, function-pointer declarators, or inline
+    /// aggregates (`chain_members.is_some()`).
+    ///
+    /// Shared [`Self::record_definition_is_complete`] is unchanged so existing
+    /// consumers keep their exact answers.
+    pub(crate) fn record_definition_is_chain_readable(&self, tag: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            !record.union_tag
+                && record.definitions == 1
+                && (record.complete || record.chain_members.is_some())
+        })
+    }
+
+    pub(crate) fn chain_scalar_field(&self, tag: &str, field: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            !record.union_tag
+                && record.definitions == 1
+                && if record.complete {
+                    record.scalar_fields.contains(field)
+                } else {
+                    record
+                        .chain_members
+                        .as_ref()
+                        .is_some_and(|m| m.scalar_fields.contains(field))
+                }
+        })
+    }
+
+    pub(crate) fn chain_borrowable_field(&self, tag: &str, field: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            !record.union_tag
+                && record.definitions == 1
+                && if record.complete {
+                    record.borrowable_fields.contains(field)
+                } else {
+                    record
+                        .chain_members
+                        .as_ref()
+                        .is_some_and(|m| m.borrowable_fields.contains(field))
+                }
+        })
+    }
+
+    pub(crate) fn chain_record_pointer_field(&self, tag: &str, field: &str) -> Option<&str> {
+        let record = self
+            .records
+            .get(tag)
+            .filter(|record| !record.union_tag && record.definitions == 1)?;
+        if record.complete {
+            record.record_pointer_fields.get(field).map(String::as_str)
+        } else {
+            record
+                .chain_members
+                .as_ref()
+                .and_then(|m| m.record_pointer_fields.get(field))
+                .map(String::as_str)
+        }
+    }
+
+    pub(crate) fn chain_record_field(&self, tag: &str, field: &str) -> Option<&str> {
+        let record = self
+            .records
+            .get(tag)
+            .filter(|record| !record.union_tag && record.definitions == 1)?;
+        if record.complete {
+            record.record_fields.get(field).map(String::as_str)
+        } else {
+            record
+                .chain_members
+                .as_ref()
+                .and_then(|m| m.record_fields.get(field))
+                .map(String::as_str)
+        }
+    }
+
+    pub(crate) fn chain_record_array_field(&self, tag: &str, field: &str) -> Option<&str> {
+        let record = self
+            .records
+            .get(tag)
+            .filter(|record| !record.union_tag && record.definitions == 1)?;
+        if record.complete {
+            record.record_array_fields.get(field).map(String::as_str)
+        } else {
+            record
+                .chain_members
+                .as_ref()
+                .and_then(|m| m.record_array_fields.get(field))
+                .map(String::as_str)
+        }
+    }
+
+    pub(crate) fn chain_record_pointer_array_field(&self, tag: &str, field: &str) -> Option<&str> {
+        let record = self
+            .records
+            .get(tag)
+            .filter(|record| !record.union_tag && record.definitions == 1)?;
+        if record.complete {
+            record
+                .record_pointer_array_fields
+                .get(field)
+                .map(String::as_str)
+        } else {
+            record
+                .chain_members
+                .as_ref()
+                .and_then(|m| m.record_pointer_array_fields.get(field))
+                .map(String::as_str)
+        }
+    }
+
+    pub(crate) fn chain_scalar_array_field(&self, tag: &str, field: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            !record.union_tag
+                && record.definitions == 1
+                && if record.complete {
+                    record.scalar_array_fields.contains(field)
+                } else {
+                    record
+                        .chain_members
+                        .as_ref()
+                        .is_some_and(|m| m.scalar_array_fields.contains(field))
+                }
+        })
+    }
+
+    pub(crate) fn chain_single_pointer_field(&self, tag: &str, field: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            !record.union_tag
+                && record.definitions == 1
+                && if record.complete {
+                    record.single_pointer_fields.contains(field)
+                } else {
+                    record
+                        .chain_members
+                        .as_ref()
+                        .is_some_and(|m| m.single_pointer_fields.contains(field))
+                }
+        })
+    }
+
+    pub(crate) fn chain_void_pointer_field(&self, tag: &str, field: &str) -> bool {
+        self.records.get(tag).is_some_and(|record| {
+            !record.union_tag
+                && record.definitions == 1
+                && if record.complete {
+                    record.void_pointer_fields.contains(field)
+                } else {
+                    record
+                        .chain_members
+                        .as_ref()
+                        .is_some_and(|m| m.void_pointer_fields.contains(field))
+                }
         })
     }
 }
