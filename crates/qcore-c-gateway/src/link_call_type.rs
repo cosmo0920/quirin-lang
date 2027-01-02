@@ -631,6 +631,47 @@ fn without_locations(line: &str) -> String {
     }
 }
 
+/// Leading space count after `|` on a Clang canonical record-layout member
+/// line; returns `None` for the `[sizeof=...]` trailer or malformed lines.
+fn member_indent(line: &str) -> Option<usize> {
+    if line.contains("[sizeof=") {
+        return None;
+    }
+    let (_, after) = line.split_once('|')?;
+    Some(after.bytes().take_while(|byte| *byte == b' ').count())
+}
+
+/// Returns `true` when a parsed canonical record-layout block contains any
+/// member line referencing an `(unnamed` or `(anonymous` record/enum whose
+/// fields are not expanded inline immediately beneath it (e.g., a member
+/// pointer `struct { ... } *p`, an array `struct { ... } a[N]`, a function
+/// pointer mentioning an unnamed record, or an unnamed `enum` member).
+///
+/// Card **LINK-STANDING-UNNAMED-RECORD-LAYOUT**: stripping the unit-local
+/// source location (`without_locations`) from such a line would collapse
+/// distinct unnamed definitions in different translation units into identical
+/// text. Marking the enclosing record's layout as unprovable (`None`) keeps
+/// cross-unit layout agreement fail-closed.
+fn has_unexpanded_unnamed_member(block: &[String]) -> bool {
+    for index in 1..block.len() {
+        let line = &block[index];
+        if !(line.contains("(unnamed") || line.contains("(anonymous")) {
+            continue;
+        }
+        let Some(indent) = member_indent(line) else {
+            return true;
+        };
+        let expanded_inline = block
+            .get(index + 1)
+            .and_then(|next| member_indent(next))
+            .is_some_and(|next_indent| next_indent > indent);
+        if !expanded_inline {
+            return true;
+        }
+    }
+    false
+}
+
 pub(crate) fn parse_layouts(text: &str) -> Layouts {
     let mut layouts = Layouts::new();
     let mut lines = text.lines().peekable();
@@ -655,6 +696,10 @@ pub(crate) fn parse_layouts(text: &str) -> Layouts {
         else {
             continue;
         };
+        if has_unexpanded_unnamed_member(&block) {
+            layouts.insert(name, None);
+            continue;
+        }
         let text = block.join("\n");
         layouts
             .entry(name)
@@ -702,7 +747,7 @@ pub fn agree(
             }
             (Some(None), _) | (_, Some(None)) => {
                 return Err(format!(
-                    "{TYPE_DIFFERS}: `{record}` has more than one layout in a unit"
+                    "{TYPE_DIFFERS}: `{record}` has an ambiguous or unprovable layout in a unit"
                 ));
             }
             _ => {}
