@@ -535,10 +535,27 @@ impl super::Parser<'_> {
     /// Card **W45-FOR-CLAUSE-ORIGINAL-SPELLING**: classify a `for` header's
     /// `init` or `increment` clause directly from its original token spelling
     /// (with `(`, `)`, `[`, `]` intact) through [`Parser::classify_simple`],
+    /// then card **W44-CALL-ARGUMENT-NON-STATEMENT**'s
+    /// [`Parser::call_argument_access`] for lexical indirect-access refusals,
     /// followed by rule 41's [`Parser::scalar_form_clause`]. The clause's
-    /// instructions, in order: one, except a comma rule 41 reads (card FQ-20).
+    /// instructions, in order: one, except an admitted call-argument read
+    /// sequence or a comma rule 41 reads (card FQ-20).
     pub(super) fn classify_for_clause(&mut self, original: &[Token]) -> Vec<LegacyInstruction> {
         let instruction = self.classify_simple(original);
+        // Card W44-CALL-ARGUMENT-NON-STATEMENT: a `for` init or increment
+        // clause refused by the lexical indirect-access gate is asked
+        // `call_argument_access`, emitting the typed-read and argument-read
+        // obligations strictly before the contracted call. Custody-taking
+        // positions, uncontracted callees, untyped actuals, and descriptor
+        // reads keep the refusal fail-closed.
+        if let LegacyInstruction::Unknown { description, .. } = &instruction
+            && description == super::call_argument_access::GATE_REFUSAL
+            && crate::gateway_rules::enabled("W44-INDIRECT-CALL-ARGUMENT-ACCESS")
+            && let Some(sequence) = self.call_argument_access(original, &instruction)
+            && !sequence.is_empty()
+        {
+            return sequence;
+        }
         // Card SCALAR-STATEMENT-FORMS (rule 41): a clause refused with one of
         // its five refusals, read from the original spelling (a clause has no
         // fallback table, so this is asked after every route of the clause).
