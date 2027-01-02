@@ -541,6 +541,20 @@ impl super::Parser<'_> {
     /// instructions, in order: one, except an admitted call-argument read
     /// sequence or a comma rule 41 reads (card FQ-20).
     pub(super) fn classify_for_clause(&mut self, original: &[Token]) -> Vec<LegacyInstruction> {
+        // Card CG21-CLEANUP-SCOPE-EXITS (rule 11o): ask the named statement
+        // boundary check first on `for` clauses too, so a `for`-init
+        // declaration carrying `__attribute__((cleanup(f)))` (or another
+        // named boundary) refuses fail-closed by name with unbounded writes.
+        let texts = original
+            .iter()
+            .map(|token| token.text.as_str())
+            .collect::<Vec<_>>();
+        if let Some(boundary) = crate::call_exits::statement_boundary(&texts) {
+            return vec![LegacyInstruction::Unknown {
+                description: boundary.description().to_owned(),
+                writes: super::RefusedWrites::Unbounded,
+            }];
+        }
         let instruction = self.classify_simple(original);
         // Card W44-CALL-ARGUMENT-NON-STATEMENT: a `for` init or increment
         // clause refused by the lexical indirect-access gate is asked
