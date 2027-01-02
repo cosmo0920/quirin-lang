@@ -87,7 +87,7 @@ contract {\n\
 };\n";
 
 const CHECKED_BORROWED_SPECS: &str = "\
-module checked_specs;\n\
+module contract;\n\
 extern fn sb_drain_checked(q: ptr<mut, u8>) -> unit\n\
 contract {\n\
     requires resource_contract_v1;\n\

@@ -458,6 +458,7 @@ import QCore.FunctionTail
 import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer
 import QCore.GatewayRuleApiUnreplacedArms
+import QCore.GatewayRulesProductionSourceScans
 import QCore.GatewayW45RefusalArmsUnreached
 import QCore.GenerationLiveness
 import QCore.GenericSelection
@@ -785,6 +786,7 @@ import QCore.ParenthesisedCallee
 import QCore.ParenthesisedMemberOperand
 import QCore.ParenthesisedWriteReaders
 import QCore.PassCorrelatedLoop
+import QCore.PendingUntypedOutsideReasonedVerdict
 import QCore.PinMismatchRowReason
 import QCore.PinnedConfigurationSelection
 import QCore.PipeDesugaring
@@ -999,6 +1001,7 @@ import QCore.RscmCompilerBuiltinsProvider
 import QCore.RscmMutexThreadIdentitySync
 import QCore.RscmNonzeroArgumentPremise
 import QCore.RscmThreadSpawnLibcCallbacks
+import QCore.Rule36SourceHostTypedHostUnify
 import QCore.RuntimeImports
 import QCore.ScalarAccessorCondition
 import QCore.ScalarAccessorReturn
@@ -1413,8 +1416,13 @@ import QCore.W44CalleeCrossUnitSummary
 import QCore.W44ChainClassNotAChain
 import QCore.W44UnsupportedCloseRouteParity
 import QCore.W45CalleeCascadeResidual
+import QCore.W45FbBacklogMapArms
+import QCore.W45FbBacklogPublicationBlocked
+import QCore.W45FbBacklogReachableRelease
+import QCore.W45FbCrossUnitUserPremises
 import QCore.W45FbOr6ElementIdentity
 import QCore.W45FbOr7FlushCreateOpaque
+import QCore.W45FbUsersReleaseCheck
 import QCore.W45ReviewHeldCallSiteCount
 import QCore.W46FluentMetadataCallbackEffect
 import QCore.W46HeaderInlineDeclaredUnchecked

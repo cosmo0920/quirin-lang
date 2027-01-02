@@ -328,14 +328,13 @@ fn indirect_byte_counter_access_fails_closed_unknown() {
     }
 
     // `sb_append_chunk_to_segregated_backlog` shape: rule 10d models the
-    // `mk_list_add` publication (no false leak), while the two-hop byte
-    // counter read/update `backlog->ins->fs_backlog_chunks_size` fails closed
-    // as `Unknown`.
+    // `mk_list_add` publication (no false leak), while an unmodeled volatile
+    // indirect byte-counter update fails closed as `Unknown`.
     let (status, diags) = analyze_entry(
         "int subject(struct segregated_backlog *backlog, my_size_t chunk_size) {
+            volatile my_size_t *counter = &backlog->ins->fs_backlog_chunks_size;
             struct backlog_wrapper *w;
-            if (backlog->ins->fs_backlog_chunks_size + chunk_size >
-                backlog->ins->fs_backlog_chunks_limit) {
+            if (*counter + chunk_size > backlog->ins->fs_backlog_chunks_limit) {
                 return -1;
             }
             w = (struct backlog_wrapper *)q_alloc(sizeof(struct backlog_wrapper));
@@ -343,7 +342,7 @@ fn indirect_byte_counter_access_fails_closed_unknown() {
                 return -1;
             }
             mk_list_add(&w->_head, &backlog->chunks);
-            backlog->ins->fs_backlog_chunks_size += chunk_size;
+            *counter += chunk_size;
             return 0;
         }",
         "subject",

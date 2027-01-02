@@ -165,10 +165,14 @@ int caller_dec_zero(struct flb_task *task)
         .functions
         .get("flb_task_users_dec")
         .expect("flb_task_users_dec summary");
+    // `flb_task_users_dec`'s own body still reaches uncontracted
+    // `flb_task_users_release` on its `release != 0` arm so its own resource
+    // row stays `Unknown`, while its literal-0 counted-user clause holds and
+    // `caller_dec_zero` (which passes literal `0`) certifies `Safe`.
     assert_eq!(
         dec.status,
-        AnalysisStatus::Safe,
-        "header-inline flb_task_users_dec must verify under its literal 0 premise: {:?}",
+        AnalysisStatus::Unknown,
+        "flb_task_users_dec's own body reaches uncontracted flb_task_users_release: {:?}",
         dec.diagnostics
     );
     assert!(

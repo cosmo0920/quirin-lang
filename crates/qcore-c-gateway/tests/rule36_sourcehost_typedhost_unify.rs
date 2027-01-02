@@ -48,13 +48,13 @@ extern fn u_alloc(n: usize) -> ptr<mut, u8>\n\
 contract {\n\
     requires resource_contract_v1;\n\
     ensures normal resource_borrowed(n);\n\
-    ensures normal resource_return_owned_or_null();\n\
+    ensures normal resource_return_owned(nullable);\n\
 };\n\
 \n\
 extern fn u_free(p: ptr<mut, u8>) -> unit\n\
 contract {\n\
     requires resource_contract_v1;\n\
-    ensures normal resource_released(p);\n\
+    ensures normal resource_released(p, nonnull);\n\
     ensures normal resource_return_none();\n\
 };\n\
 \n\
@@ -71,7 +71,7 @@ contract {\n\
     ensures normal resource_borrowed(dst);\n\
     ensures normal resource_borrowed(src);\n\
     ensures normal resource_borrowed(n);\n\
-    ensures normal resource_return_alias(dst);\n\
+    ensures normal resource_return_alias(dst, nonnull);\n\
 };\n";
 
 // LLP64-safe declarations: `__SIZE_TYPE__` matches Clang's target model on
@@ -153,9 +153,12 @@ char *mismatch_ptr(const char *p, int flag) {\n\
     }\n\
     return 0;\n\
 }\n\
-void w(const char *s) {\n\
+void w(void) {\n\
+    char *s = u_alloc(8);\n\
+    if (!s) return;\n\
     char *p = mismatch_ptr(s, 1);\n\
-    if (p) u_len(p);\n\
+    if (p) u_free(p);\n\
+    else u_free(s);\n\
 }\n";
 
 fn contracts() -> ResourceContracts {
