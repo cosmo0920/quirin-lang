@@ -151,7 +151,10 @@ impl Parser<'_> {
                 Value::Null,
             );
         };
-        if kind(declaration) != "VarDecl" || !declaration["storageClass"].is_null() {
+        if kind(declaration) != "VarDecl"
+            || !declaration["storageClass"].is_null()
+            || !declaration["tls"].is_null()
+        {
             return (
                 "initializer",
                 Err(Refusal::Declaration("not an automatic object")),

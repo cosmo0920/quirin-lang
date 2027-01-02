@@ -1829,7 +1829,7 @@ pub(crate) fn automatic_object(function: &Value, id: &str) -> bool {
         match kind(node) {
             "ParmVarDecl" if node["id"].as_str() == Some(id) => return true,
             "VarDecl" if node["id"].as_str() == Some(id) => {
-                return node["storageClass"].is_null();
+                return node["storageClass"].is_null() && node["tls"].is_null();
             }
             _ => {}
         }

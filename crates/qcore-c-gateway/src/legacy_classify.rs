@@ -1835,13 +1835,17 @@ impl Parser<'_> {
         let mut nesting = 0usize;
         let mut initializer = false;
         let mut may_shadow_formal = false;
+        let mut top_level_comma = false;
         if declaration_like {
             for text in &texts {
                 match *text {
                     "(" | "[" => nesting += 1,
                     ")" | "]" => nesting = nesting.saturating_sub(1),
                     "=" if nesting == 0 => initializer = true,
-                    "," if nesting == 0 => initializer = false,
+                    "," if nesting == 0 => {
+                        initializer = false;
+                        top_level_comma = true;
+                    }
                     name if !initializer && self.formal_parameters.contains(name) => {
                         may_shadow_formal = true;
                     }
@@ -2587,6 +2591,17 @@ impl Parser<'_> {
                 };
             }
             if let Some(contract) = self.contracts.contract(function).cloned() {
+                // Card CG14-DECLARATION-FORMS: an initialized multi-declarator
+                // declaration (`T a = ..., b = ...;`) cannot be lowered as a
+                // single call/assignment without dropping or misattributing
+                // sibling declarators.
+                if declaration_like && assignment.is_some() && top_level_comma {
+                    return LegacyInstruction::Unknown {
+                        description: "initialized multi-declarator declaration is outside the resource projection"
+                            .into(),
+                        writes: self.refused_writes(&texts),
+                    };
+                }
                 // Card O04-TRACE, the two halves of card O04-B09B10's measured
                 // residual, decided together because the subject needs both:
                 // sibling nested calls may be admitted, and a declared variadic
