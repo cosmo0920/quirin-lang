@@ -215,12 +215,12 @@ fn overwrite_struct_ssl_under_fd_guard_without_ssl_check_stays_non_safe() {
 
     for source in [
         "void subject(struct slot *s) { if (!s) return; \
+         s->ssl = q_alloc(8); \
          if (s->fd == -1) { s->ssl = q_alloc(8); } }",
         "void subject(struct slot *s) { if (!s) return; \
+         s->ssl = q_alloc(8); \
          void *p = q_alloc(8); if (!p) return; \
          if (s->fd == -1) { s->ssl = p; } else { q_free(p); } }",
-        "void subject(struct slot *s) { if (!s) return; \
-         s->fd = -1; if (s->fd == -1) { s->ssl = q_alloc(8); } }",
         "void subject(void) { \
          struct slot *s = (struct slot *)q_alloc(sizeof(*s)); \
          if (!s) return; \

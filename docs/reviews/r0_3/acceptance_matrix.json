@@ -12969,48 +12969,6 @@
       "recorded_by": "THREAD-LOCAL-CUSTODY-FREE-READ"
     },
     {
-      "id": "CTX-C2-STATIC-HEAP-ROOT",
-      "title": "C2: rule 10f widened to &G->F under P-CRR-STATIC-HEAP",
-      "why": "Rule 10f (1) admits a publication into &G or &G.F for a static G; &G->F (G a static pointer whose only writer stores an allocation the unit releases in one function) stays refused. Census: exactly one row on all inputs, mk_tls_thread_init's &server_context->threads (current only). Depends on C7 (the teardown premise names the releasing function). PREDICTION-C share: mk_tls_thread_init Unknown -> Safe with C1. DISCHARGE: the widened reading with the stated premise P-CRR-STATIC-HEAP, refusals for any other root, Lean parity, measured. USER DECISION 2026-11-16 (verbatim): context_new -> \"C: derived -> Safe\"; the integrator split C into these layers. Rule id: the next free id at launch (PROPOSAL.md's 51/52 are superseded; 51, 53 and 54 are taken).",
-      "source": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md",
-      "recorded_by": "CURRENT-CONTEXT-NEW-TRIAGE-D3"
-    },
-    {
-      "id": "CTX-C3-WHOLE-CONTAINER-DESTROY",
-      "title": "C3: a whole-container destroy reading (release every element without unlinking, then release the head's owner)",
-      "why": "mk_tls_exit walks server_context->threads with mk_list_foreach_safe + mk_list_entry and frees each element (after contexts_free) without mk_list_del, then frees server_context; rules 43/46 need a named member and an unlink. Depends on C2 and on a reading of the __builtin_offsetof node of mk_list_entry. PREDICTION-C share: none alone (mk_tls_exit keeps other blockers); it establishes the owner chain C1/C4 rest on. DISCHARGE: the reading, Lean parity, fixtures. USER DECISION 2026-11-16 (verbatim): context_new -> \"C: derived -> Safe\"; the integrator split C into these layers. Rule id: the next free id at launch (PROPOSAL.md's 51/52 are superseded; 51, 53 and 54 are taken).",
-      "source": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md",
-      "recorded_by": "CURRENT-CONTEXT-NEW-TRIAGE-D3"
-    },
-    {
-      "id": "CTX-C4-NEXT-CHAIN-FAMILY",
-      "title": "C4: a singly linked `_next` chain family (traversal, head insert with the link, whole-chain destroyer, member release)",
-      "why": "tls_openssl.c's tls_context_head list: context_get_head's traversal, context_new's head insert (ctx_head->_next = thctx->contexts; thctx->contexts = ctx_head, accepted only with the link store), contexts_free's whole-chain release with SSL_free(cur->ssl), context_unset's member release. Rule 5l covers only mk_list headers. Depends on C1 (the chain's owner) and a finiteness premise like rule 48's. PREDICTION-C share: context_get_head, tls_event_interest, context_get Safe (with C1, C5); contexts_free, context_unset Pending with D2. DISCHARGE: the family with refusals (missing link store, other owner), Lean parity, fixtures. USER DECISION 2026-11-16 (verbatim): context_new -> \"C: derived -> Safe\"; the integrator split C into these layers. Rule id: the next free id at launch (PROPOSAL.md's 51/52 are superseded; 51, 53 and 54 are taken).",
-      "source": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md",
-      "recorded_by": "CURRENT-CONTEXT-NEW-TRIAGE-D3"
-    },
-    {
-      "id": "CTX-C5-INTERIOR-RESULT-MODE",
-      "title": "C5: an interior result mode (a borrowed element or member of a held element)",
-      "why": "context_get_head returns an element of the thread's list and context_get / context_new return node->ssl, a member the node owns; no result mode states a borrow of a held element or member (the same gap as W43-RESULT-ALIAS-CONDITIONAL-AND-RETAINED). Depends on C1 and C4. PREDICTION-C share: context_get_head, context_get Safe; context_new's H1 (the returned SSL is a borrow). DISCHARGE: the mode (schema change), its caller reading, Lean parity. USER DECISION 2026-11-16 (verbatim): context_new -> \"C: derived -> Safe\"; the integrator split C into these layers. Rule id: the next free id at launch (PROPOSAL.md's 51/52 are superseded; 51, 53 and 54 are taken).",
-      "source": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md",
-      "recorded_by": "CURRENT-CONTEXT-NEW-TRIAGE-D3"
-    },
-    {
-      "id": "CTX-C6-FREE-SLOT-INVARIANT",
-      "title": "C6: the free-slot invariant (fd == -1 implies ssl == NULL) by body census, plus the caller premise P-FD-NONNEG",
-      "why": "context_new's reuse path overwrites a free slot's ssl; sound only if every store to fd/ssl in the unit keeps fd == -1 => ssl == NULL (context_unset, context_new, the zeroing allocator) and callers never pass fd == -1 (a node holding an SSL would look free and be overwritten: a leak). Depends on C4. PREDICTION-C share: context_new's H2 (context_new Pending with D2). DISCHARGE: the census with a fixture of a free slot holding a non-NULL ssl refused, the stated caller premise, Lean parity. USER DECISION 2026-11-16 (verbatim): context_new -> \"C: derived -> Safe\"; the integrator split C into these layers. Rule id: the next free id at launch (PROPOSAL.md's 51/52 are superseded; 51, 53 and 54 are taken).",
-      "source": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md",
-      "recorded_by": "CURRENT-CONTEXT-NEW-TRIAGE-D3"
-    },
-    {
-      "id": "CTX-C7-TLS-TEARDOWN-PREMISE",
-      "title": "C7: the rule-level premise P-TLS-TEARDOWN, stated as P-CRR-STATIC is",
-      "why": "The unit's teardown function (mk_tls_exit, called by mk_exit after mk_sched_workers_join) runs after every thread that read the slot has stopped, and a process exit before it is not a leak. Not derivable (temporal and whole-program). Prerequisite of C2/C3's Safe. PREDICTION-C share: underlies all four Safe rows and the nine Pending rows. DISCHARGE: the stated premise in the rule text, the rows resting on it named, Lean parity of its use. USER DECISION 2026-11-16 (verbatim): context_new -> \"C: derived -> Safe\"; the integrator split C into these layers. Rule id: the next free id at launch (PROPOSAL.md's 51/52 are superseded; 51, 53 and 54 are taken).",
-      "source": "docs/reports/archive/language-and-tooling/current-context-new-triage/PROPOSAL.md",
-      "recorded_by": "CURRENT-CONTEXT-NEW-TRIAGE-D3"
-    },
-    {
       "id": "CROSS-UNIT-MEMBER-NAMED-SCOPE-PER-UNIT",
       "title": "Every caller that declares a member-named home holds and replays it, though it may invoke no member that delivers it",
       "why": "Rule 4c's reachability counts the run-wide member-named set (RunMemberFacts::named_functions) in every caller. LINK-STANDING-IMPORT-LIMITERS leaves out, on a derived run, the names a caller has no token for; a caller that declares them (Monkey units through their headers: 16 plugin-API homes in mk_http.c; librdkafka units: the 5 list destructors) still holds and replays them and spends budget on them. A caller can reach such a home only by invoking a member whose closure delivers it, or by calling a declaration whose callback clause invokes one. Holding fewer homes is fail-closed, so this is cost and budget precision only. DISCHARGE: scope the member-named homes per caller to the members it can invoke (spelled fields, and members named by the callback clauses of declarations it calls, transitively), with Lean parity in QCore.CrossUnitReplayBudget, and measure replay cost.",
@@ -13565,20 +13523,6 @@
       "why": "Card FB-MBL-PINNED-BODIES' probe of Fluent Bit 046accf6's input_chunk_append_raw (verbatim fixture crates/qcore-c-gateway/tests/fixtures/fb_046accf6/mem_buf_limit_bodies.c): route T refuses cmt_counter_add's double argument (IntegralToFloating) first, then the character literal passed to memchr, flb_plg_debug's expansion, the filesystem branch's 2048000 * 0.01, binary >= (real_size >= 0), every out-parameter read after its call (dropped_chunks/dropped_bytes, set_down, filtered_data_buffer/filtered_data_size, c_data/c_size), the log arguments, and the path count: with those edited away the body still exceeds 2^20 explicit paths. DISCHARGE: a factored path representation (a region import) for route T, the expression forms and an out-parameter read as a memory read of the local's storage under an admitting consumer, each with its rule text and Lean; then r88's gate, write and finish tests run on the whole body. AMENDED by FB-MBL-APPEND-REGION-IMPORT (base 0da0e95c9 plus the FB-MBL path-bound rerun dcc3dbd8d; tip 1623fbdb5): route T's region reading (rule 11l(7), typed_source_region.rs, QCore.TypedSourceRegion: paths factored at top-level statements, grouped by a canonical state key, expanded exactly by renaming, never merged or truncated; at most the import's path budget of nodes per cut) reads input_chunk_append_raw through rule 92's import_ledger_regions, with LEDGER_REGION_ADMISSION (binary >=, floating and character literals), IntegralToFloating/FloatingToIntegral casts, array compound literals and memory reads of address-taken locals defined on the path (flb_filter_do's pinned body proves filtered_data_size written). The debug-log expansion and log-argument refusals were already lifted by r96. REMAINING: the verbatim append refuses at c_data/c_size (uninitialized, escaped, or out-of-scope local read), which cio_chunk_get_content (cio_chunk.c:244-272) writes only on success while the append ignores its result; with them initialised the whole append reads 1,590,868,483 paths and r88's gate, write and finish rows hold (ledger_append_region.rs). DISCHARGE needs a user decision on indeterminate out-parameter reads (options in the report: read LP64 scalars and pointers as marked indeterminate symbols, recommended; a callee-success premise; or keep the refusal).",
       "source": "docs/reports/fb-mbl-pinned-bodies/README.md, docs/reports/fb-mbl-append-region-import/README.md",
       "recorded_by": "FB-MBL-PINNED-BODIES"
-    },
-    {
-      "id": "RSCM-MUTEX-THREAD-IDENTITY-SYNC",
-      "title": "The condvar census's mutex roles and thread-identity calls have no resource_thread_sync operation",
-      "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 12 hits (condvar_census lock/unlock/mutex_destroy/broadcast/mutex_init, stop_paths pthread_self/pthread_equal/pthread_kill/pthread_detach/pthread_attr_setdetachstate). RUST-SIDE-CONTRACT-MIGRATION moved the six roles resource_thread_sync states; these stay in ProgramSyncTables. MISSING: operations for mutex lock/unlock/destroy and broadcast (constraint 27 keeps broadcast refused) and thread-identity facts. DISCHARGE: the operations in pthread_mutex.qv/pthread_sync.qv with providers/contracts.py sync and the lock diff, ThreadSyncRoles extended, census outputs byte-identical. SIZE: medium. MISSING-CONTRACTS-47-LIBC-PTHREAD: pthread_cond_broadcast has 4 calls in 2 files at Fluent Bit 1a9b0d532 (src/ + plugins/) and stays undeclared (C04.10; the loader rejects a cond_broadcast thread-sync role, and a plain borrowed declaration would be the one condvar call the per-unit route applies).",
-      "source": "docs/reports/rust-side-contract-migration/README.md, docs/reports/missing-contracts-47-libc-pthread/README.md",
-      "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
-    },
-    {
-      "id": "RSCM-THREAD-SPAWN-AFTER-LIBC-CALLBACKS",
-      "title": "pthread_create's entry argument is named in four census modules; rule 10j's libc callback declarations would state it",
-      "why": "Registered by RUST-SIDE-CONTRACT-MIGRATION (base 1c948fa14; census docs/reports/rust-side-contract-migration/census.json, user decision 2026-11-29 to move Rust-only callee facts into provider declarations). Class B, 6 hits (condvar_census, stop_paths, thread_entry_census, quirin-source-analysis condvar_join_census). MISSING: a declaration of pthread_create's callback (queued r97 LIBC-CALLBACK-DECLARATIONS, libc threads.qv, rule 10j). DISCHARGE: after r97, the census reads the spawn primitive's entry from the declaration with parity. SIZE: small after r97. Checked by RUST-SIDE-CONTRACT-MIGRATION phase 2 (base 6940d59db): STALE premise. r97 LIBC-CALLBACK-DECLARATIONS landed (1f4ef0ae9) but declared no pthread_create: its `resource_callback_invoked` clause states a callback invoked during the call only, while pthread_create runs its entry after return and retains `arg` (rule 10j). The 6 hits remain (condvar_census x2, stop_paths x2, thread_entry_census, quirin-source-analysis condvar_join_census). MISSING: a spawned-entry clause (`the call starts a thread running argument E on argument A`) on libc pthread_create, with spec, grammar, loader and Lean. DISCHARGE: the clause, the census reading the entry from it, parity. SIZE: medium. MISSING-CONTRACTS-47-LIBC-PTHREAD: pthread_create has 11 call matches in 10 files at Fluent Bit 1a9b0d532 (src/ + plugins/; one is a string literal, so 10/10 measured calls) and stays undeclared until the spawned-entry clause exists.",
-      "source": "docs/reports/rust-side-contract-migration/README.md, docs/reports/rust-side-contract-migration-2/README.md, docs/reports/missing-contracts-47-libc-pthread/README.md",
-      "recorded_by": "RUST-SIDE-CONTRACT-MIGRATION"
     },
     {
       "id": "RSCM-COMPILER-BUILTINS-PROVIDER",

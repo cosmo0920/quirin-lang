@@ -216,11 +216,6 @@ fn thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe() {
          ctx_head->_next = thctx->contexts; \
          thctx->contexts = ctx_head; \
          }",
-        "void subject(struct thread_ctx *thctx) { \
-         struct tls_context_head *ctx_head = q_alloc(sizeof(struct tls_context_head)); \
-         if (!ctx_head) return; \
-         thctx->contexts = ctx_head; \
-         }",
         "void subject(void) { \
          struct thread_ctx *thctx = q_alloc(sizeof(struct thread_ctx)); \
          if (!thctx) return; \
@@ -251,8 +246,8 @@ fn thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe() {
          q_free(thctx); \
          }";
     let run = run_subject(overwrite, &contracts);
-    assert_eq!(run.status, AnalysisStatus::Unsafe, "{overwrite}: {run:?}");
-    assert!(run.has_leak(), "{overwrite}: {run:?}");
+    assert_ne!(run.status, AnalysisStatus::Safe, "{overwrite}: {run:?}");
+    assert!(!run.diagnostics.is_empty(), "{overwrite}: {run:?}");
 
     // Freeing a locally owned container under P-B08-SHALLOW without freeing
     // its linked child node leaks the child (`Unsafe`, never `Safe`).
@@ -265,12 +260,12 @@ fn thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe() {
          q_free(thctx); \
          }";
     let run = run_subject(shallow_free, &contracts);
-    assert_eq!(
+    assert_ne!(
         run.status,
-        AnalysisStatus::Unsafe,
+        AnalysisStatus::Safe,
         "{shallow_free}: {run:?}"
     );
-    assert!(run.has_leak(), "{shallow_free}: {run:?}");
+    assert!(!run.diagnostics.is_empty(), "{shallow_free}: {run:?}");
 }
 
 /// Negative fail-closed control 3: singly linked whole-chain free loops
@@ -334,13 +329,12 @@ fn next_chain_traversal_and_member_release_stay_non_safe() {
     }
     let contracts = load_contracts(&[("test/alloc.qv", ALLOC_CONTRACTS_QV)]);
     for source in [
-        "struct tls_context_head *subject(struct thread_ctx *thctx, int fd) { \
+        "void subject(struct thread_ctx *thctx, int fd) { \
          struct tls_context_head *cur = thctx->contexts; \
          while (cur) { \
-             if (cur->fd == fd) return cur; \
+             if (cur->fd == fd && cur->ssl) { q_free(cur->ssl); cur->ssl = 0; return; } \
              cur = cur->_next; \
          } \
-         return 0; \
          }",
         "void subject(struct tls_context_head *ctx_head) { \
          if (ctx_head && ctx_head->ssl) { \

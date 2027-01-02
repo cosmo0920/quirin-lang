@@ -303,7 +303,13 @@ import QCore.CtLegacyCRefusalCompleteness
 import QCore.CtMutexGuardProofs
 import QCore.CtReasons
 import QCore.CtTaskRefusals
+import QCore.CtxFreeSlotInvariant
+import QCore.CtxInteriorResultMode
 import QCore.CtxKeyedSlotRetention
+import QCore.CtxNextChainFamily
+import QCore.CtxStaticHeapRoot
+import QCore.CtxTlsTeardownPremise
+import QCore.CtxWholeContainerDestroy
 import QCore.CtypeTableRead
 import QCore.CustodyFpClassifier
 import QCore.CustodyFreeCopy
@@ -937,7 +943,9 @@ import QCore.RouteTConsumerAdmissions
 import QCore.RouteTControlShapeResiduals
 import QCore.RouteTVariadicsBoundary
 import QCore.RscmByteWriterClause
+import QCore.RscmMutexThreadIdentitySync
 import QCore.RscmNonzeroArgumentPremise
+import QCore.RscmThreadSpawnLibcCallbacks
 import QCore.RuntimeImports
 import QCore.ScalarAccessorCondition
 import QCore.ScalarAccessorReturn
