@@ -49,6 +49,11 @@ pub struct PremiseVisit {
     /// The function whose joined provenance this thread derived last: the one
     /// whose transfer is visiting the release.
     pub function: String,
+    /// Whether `function`'s entry-reachable CFG is cyclic — i.e., whether
+    /// `legacy_joined_provenance::derive` ran its cyclic fixed-point arm
+    /// (`true`) rather than its acyclic topological pass (`false`).
+    /// Card `JPC-PREMISE-CENSUS-BLIND-TO-CYCLICITY`.
+    pub cyclic: bool,
     /// The released identity and the plain name it is released through.
     pub site: usize,
     pub source: String,
@@ -61,7 +66,7 @@ static SINK: Mutex<Option<Option<BufWriter<File>>>> = Mutex::new(None);
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 thread_local! {
-    static FUNCTION: RefCell<String> = const { RefCell::new(String::new()) };
+    static FUNCTION: RefCell<(String, bool)> = const { RefCell::new((String::new(), false)) };
 }
 
 /// The environment variable that turns collection on and names the file the
@@ -69,13 +74,18 @@ thread_local! {
 /// `release-premise-census` cargo feature, is the census's whole entry point.
 pub const CENSUS_PATH_VARIABLE: &str = "QCORE_RELEASE_PREMISES";
 
-/// Note the function whose provenance is being derived, so that the visits
-/// its transfer makes carry its name.
-pub(super) fn enter(function: &str) {
+/// Note the function whose provenance is being derived and whether its
+/// entry-reachable CFG is cyclic, so that the visits its transfer makes carry
+/// both its name and the arm (`cyclic` vs acyclic) that produced the facts.
+pub(super) fn enter(function: &str, cyclic: bool) {
     if std::env::var_os(CENSUS_PATH_VARIABLE).is_none() {
         return;
     }
-    FUNCTION.with(|current| function.clone_into(&mut current.borrow_mut()));
+    FUNCTION.with(|current| {
+        let mut slot = current.borrow_mut();
+        function.clone_into(&mut slot.0);
+        slot.1 = cyclic;
+    });
 }
 
 /// Record one reached site-premise gate. A no-op unless
@@ -86,9 +96,11 @@ pub(super) fn record(site: usize, source: &str, blockers: &[SitePremise]) {
     if std::env::var_os(CENSUS_PATH_VARIABLE).is_none() {
         return;
     }
+    let (function, cyclic) = FUNCTION.with(|current| current.borrow().clone());
     let visit = PremiseVisit {
         seq: SEQ.fetch_add(1, Ordering::Relaxed),
-        function: FUNCTION.with(|current| current.borrow().clone()),
+        function,
+        cyclic,
         site,
         source: source.to_owned(),
         blockers: blockers.iter().map(|premise| premise.name()).collect(),

@@ -320,9 +320,13 @@ impl Facts {
     }
 }
 
-pub(super) fn derive(cfg: &LegacyCfg) -> Vec<Bindings> {
-    #[cfg(feature = "release-premise-census")]
-    release_premise_census::enter(&cfg.function);
+/// Reachability and Kahn topological-sort classification of `cfg`'s
+/// entry-reachable subgraph (card `JPC-PREMISE-CENSUS-BLIND-TO-CYCLICITY`).
+///
+/// `order.len() != reachable.len()` holds if and only if the entry-reachable
+/// subgraph contains a directed cycle, which is the exact predicate selecting
+/// [`fixed_point`] (the cyclic arm) over the single-pass acyclic route.
+fn classify_reachability(cfg: &LegacyCfg) -> (BTreeSet<usize>, Vec<usize>, bool) {
     let mut reachable = BTreeSet::new();
     let mut pending = vec![cfg.entry];
     while let Some(node) = pending.pop() {
@@ -351,7 +355,24 @@ pub(super) fn derive(cfg: &LegacyCfg) -> Vec<Bindings> {
             }
         }
     }
-    if order.len() != reachable.len() {
+    let cyclic = order.len() != reachable.len();
+    (reachable, order, cyclic)
+}
+
+/// Whether `cfg`'s entry-reachable subgraph contains a directed cycle.
+///
+/// Shares [`classify_reachability`] with [`derive`] so per-function cyclicity
+/// classification and arm dispatch can never drift.
+#[cfg(test)]
+pub(super) fn has_cycle(cfg: &LegacyCfg) -> bool {
+    classify_reachability(cfg).2
+}
+
+pub(super) fn derive(cfg: &LegacyCfg) -> Vec<Bindings> {
+    let (reachable, order, cyclic) = classify_reachability(cfg);
+    #[cfg(feature = "release-premise-census")]
+    release_premise_census::enter(&cfg.function, cyclic);
+    if cyclic {
         return fixed_point(cfg, &reachable);
     }
     let mut incoming = vec![None::<Facts>; cfg.nodes.len()];
@@ -1258,6 +1279,37 @@ mod tests {
         assert_eq!(
             derive(&cfg)[2].get(&7),
             Some(&BTreeSet::from(["p".to_string()]))
+        );
+    }
+
+    #[test]
+    fn has_cycle_distinguishes_acyclic_and_cyclic_reachable_cfgs() {
+        // Card JPC-PREMISE-CENSUS-BLIND-TO-CYCLICITY: `has_cycle` and `derive`
+        // share `classify_reachability`, so per-function cyclicity tagging
+        // matches the arm `derive` actually executes.
+        let plain = |successors: Vec<usize>| {
+            LegacyCfgNode::fixture(LegacyInstruction::NoOp, successors, 0, false)
+        };
+        let mut acyclic_nodes = vec![plain(vec![1, 2]), plain(vec![3]), plain(vec![3]), plain(Vec::new())];
+        acyclic_nodes[3].is_exit = true;
+        let acyclic = LegacyCfg::fixture("acyclic_fn", 0, acyclic_nodes);
+        assert!(!has_cycle(&acyclic), "DAG CFG must be classified acyclic");
+
+        let cyclic = cyclic_cfg(0);
+        assert!(has_cycle(&cyclic), "looping CFG must be classified cyclic");
+
+        // An unreachable cycle does not make the entry-reachable subgraph
+        // cyclic, matching `derive`'s reachable-subgraph arm dispatch.
+        let mut dead_cycle_nodes = vec![
+            plain(vec![1]),
+            plain(Vec::new()),
+            plain(vec![2]), // unreachable self-loop
+        ];
+        dead_cycle_nodes[1].is_exit = true;
+        let dead_cycle = LegacyCfg::fixture("dead_cycle_fn", 0, dead_cycle_nodes);
+        assert!(
+            !has_cycle(&dead_cycle),
+            "unreachable cycle must not classify entry-reachable DAG as cyclic"
         );
     }
 
