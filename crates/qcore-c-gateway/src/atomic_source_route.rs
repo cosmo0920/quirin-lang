@@ -964,8 +964,42 @@ pub fn atomic_node_name(node: &Value) -> Option<String> {
     }
 }
 
+/// Card CG19-ENUMERATOR-ORDER-UNEVALUATED-IN-G-AND-T: evaluate a standard
+/// C11 `memory_order` enumerator name to Clang's canonical numbering
+/// (`QCore.AtomicEnumeratorOrder.evalEnumeratorOrder`). Any other name returns
+/// `None` (fail-closed).
+#[must_use]
+pub fn decode_enumerator_order(name: &str) -> Option<i64> {
+    match name {
+        "memory_order_relaxed" => Some(0),
+        "memory_order_consume" => Some(1),
+        "memory_order_acquire" => Some(2),
+        "memory_order_release" => Some(3),
+        "memory_order_acq_rel" => Some(4),
+        "memory_order_seq_cst" => Some(5),
+        _ => None,
+    }
+}
+
+/// Card CG19-ENUMERATOR-ORDER-UNEVALUATED-IN-G-AND-T: the enumerator resolver
+/// of routes G and T, which read one function's AST without the translation
+/// unit's `enum memory_order` declaration. Evaluates the six standard C11
+/// `memory_order_*` enumerators to their canonical values (`0..=5`) and leaves
+/// every other enumerator unevaluated (`None`, fail-closed).
+///
+/// `memory_order_consume` evaluates to `1` and stays refused by [`route_order`]
+/// / [`route_failure_order`] on loads, read-modify-writes, and
+/// compare-exchanges (a consume fence is an acquire fence by C11 7.17.4.1p2).
+#[must_use]
+pub fn standard_memory_order_enumerator(node: &Value) -> Option<i64> {
+    if node["referencedDecl"]["kind"].as_str() != Some("EnumConstantDecl") {
+        return None;
+    }
+    decode_enumerator_order(node["referencedDecl"]["name"].as_str()?)
+}
+
 /// The enumerator resolver of a route that has only the function's AST
-/// (routes G and T): `memory_order_consume` answers 1, its standard value,
+/// (legacy fallback): `memory_order_consume` answers 1, its standard value,
 /// and every other enumerator is unevaluated. Fail-closed whatever the unit's
 /// enumeration says: 1 is admitted for no operation
 /// (`QCore.AtomicSourceRoute.order_one_never_routed`), so the answer only
@@ -1332,7 +1366,7 @@ pub fn typed_source_qualifier_refusal(c_type: &str) -> String {
 #[must_use]
 pub fn typed_source_refusal(node: &Value) -> Option<String> {
     atomic_node_name(node)?;
-    Some(match classify_builtin(node, &consume_only) {
+    Some(match classify_builtin(node, &standard_memory_order_enumerator) {
         Ok(routed) => format!(
             "atomic `{}` is routed to the weak-memory model, which no typed-source consumer decides (CG19)",
             routed.form

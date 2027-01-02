@@ -59,9 +59,11 @@
 //! The custody projection is order-insensitive, so a routed access's order
 //! is carried only into the parity row: route G publishes no ordering,
 //! race-freedom or liveness claim (the route's single-graph assumption).
-//! A memory order spelled as an enumeration constant is refused here (the
-//! function's AST does not carry the enumerator's value), `memory_order_consume`
-//! by its own name ([`atomic_source_route::consume_only`]).
+//! Standard C11 `memory_order_*` enumerators evaluate to their canonical
+//! values ([`atomic_source_route::standard_memory_order_enumerator`], card
+//! CG19-ENUMERATOR-ORDER-UNEVALUATED-IN-G-AND-T); `memory_order_consume`,
+//! invalid operation/order pairs, unknown enumerators, and non-constant orders
+//! stay refused fail-closed.
 
 use serde_json::{Value, json};
 
@@ -411,8 +413,11 @@ impl Parser<'_> {
         never_bound: &dyn Fn(&str) -> bool,
     ) -> Result<(RoutedAtomic<'n>, Vec<LegacyInstruction>), AtomicRouteRefusal> {
         let records = RecordKindIndex::from_field_facts(&index.fields);
-        let routed =
-            classify_builtin_with(site.atomic, &atomic_source_route::consume_only, &records)?;
+        let routed = classify_builtin_with(
+            site.atomic,
+            &atomic_source_route::standard_memory_order_enumerator,
+            &records,
+        )?;
         let mut instructions = self.lower_routed(index, &routed, never_bound)?;
         if let Some(destination) = &site.destination {
             // Card CG28: a read-modify-write's old value and a

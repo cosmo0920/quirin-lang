@@ -103,9 +103,10 @@ fn g_routes_compare_exchange_and_the_weak_loop() {
     }
 }
 
-/// Fences touch no object: a thread or signal fence with a literal order is
-/// custody-neutral. An enumerator order stays unevaluated in G
-/// (CG19-ENUMERATOR-ORDER-UNEVALUATED-IN-G-AND-T).
+/// Fences touch no object: a thread or signal fence with a literal or standard
+/// `memory_order_*` enumerator order is custody-neutral (card
+/// CG19-ENUMERATOR-ORDER-UNEVALUATED-IN-G-AND-T); a runtime variable order
+/// stays unevaluated and refused fail-closed.
 #[test]
 fn g_routes_fences() {
     if !clang_available() {
@@ -118,11 +119,12 @@ fn g_routes_fences() {
         "void subject(void) { atomic_signal_fence(2); }",
         // A consume fence is an acquire fence (C11 7.17.4.1p2).
         "void subject(void) { __atomic_thread_fence(__ATOMIC_CONSUME); }",
+        "void subject(void) { atomic_thread_fence(memory_order_release); }",
     ] {
         assert_safe(source);
     }
     assert_refused(
-        "void subject(void) { atomic_thread_fence(memory_order_release); }",
+        "void subject(int ord) { atomic_thread_fence(ord); }",
         "memory order of atomic `__c11_atomic_thread_fence` is not an integer constant the atomic route evaluates (CG19)",
     );
 }

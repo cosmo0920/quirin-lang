@@ -72,12 +72,17 @@ fn g_routes_stdatomic_plain_forms() {
         ga("int subject(int *p) { int x; x = __atomic_load_n(p, __ATOMIC_ACQUIRE); return x; }")
             .safe()
     );
-    // An enumerator order is not evaluated from the function's AST.
+    // Card CG19-ENUMERATOR-ORDER-UNEVALUATED-IN-G-AND-T: standard C11
+    // `memory_order_*` enumerators evaluate consistently in Route G.
     let explicit =
         ga("int subject(atomic_int *a) { return atomic_load_explicit(a, memory_order_acquire); }");
+    assert!(explicit.safe(), "{explicit:?}");
+    // A runtime variable order remains unevaluated and refused fail-closed.
+    let runtime_order =
+        ga("int subject(atomic_int *a, int ord) { return atomic_load_explicit(a, ord); }");
     assert!(
-        explicit.refused("memory order of atomic `__c11_atomic_load` is not an integer constant the atomic route evaluates (CG19)"),
-        "{explicit:?}"
+        runtime_order.refused("memory order of atomic `__c11_atomic_load` is not an integer constant the atomic route evaluates (CG19)"),
+        "{runtime_order:?}"
     );
     // A routed access still carries the dereference obligation: a released
     // object's address is not read through.
@@ -108,8 +113,16 @@ fn g_refuses_rmw_cas_fence_and_consume_by_name() {
         let run = ga(source);
         assert!(run.safe(), "{source}: {run:?}");
     }
+    // Card CG19-ENUMERATOR-ORDER-UNEVALUATED-IN-G-AND-T: standard enumerator
+    // fence orders evaluate and route cleanly; runtime variable orders stay
+    // refused fail-closed.
     let fence = ga("void subject(void) { atomic_thread_fence(memory_order_seq_cst); }");
-    assert!(fence.unknown() && fence.refused(FENCE), "{fence:?}");
+    assert!(fence.safe(), "{fence:?}");
+    let runtime_fence = ga("void subject(int ord) { atomic_thread_fence(ord); }");
+    assert!(
+        runtime_fence.unknown() && runtime_fence.refused(FENCE),
+        "{runtime_fence:?}"
+    );
     let consume =
         ga("int subject(atomic_int *a) { return atomic_load_explicit(a, memory_order_consume); }");
     assert!(consume.unknown() && consume.refused(CONSUME), "{consume:?}");
