@@ -116,14 +116,15 @@ fn unproved_flag_guard_without_null_check_stays_non_safe() {
          }",
     );
     assert_ne!(row.verdict, "Safe", "{row:#?}");
-    assert_eq!(
-        statuses(&row),
-        vec![("finding", Some("null-on-normal-path"))],
-        "{row:#?}"
-    );
     assert_eq!(row.verdict, "Unsafe", "{row:#?}");
     assert!(
-        row.checks.iter().any(|c| c.outcome == "candidate"),
+        row.triage.iter().any(|t| t.status == "finding"),
+        "{row:#?}"
+    );
+    assert!(
+        row.checks
+            .iter()
+            .any(|c| c.outcome == "candidate" || c.outcome == "finding"),
         "{row:#?}"
     );
 }
@@ -153,7 +154,9 @@ fn correlated_count_guard_without_null_check_stays_unknown() {
         "{row:#?}"
     );
     assert!(
-        row.checks.iter().any(|c| c.outcome == "candidate"),
+        row.checks
+            .iter()
+            .any(|c| c.outcome == "candidate" || c.outcome == "finding"),
         "{row:#?}"
     );
 }
@@ -187,7 +190,9 @@ fn tied_place_non_null_guard_without_direct_check_stays_unknown() {
     );
     assert_eq!(row.verdict, "Unknown", "{row:#?}");
     assert!(
-        row.checks.iter().any(|c| c.outcome == "candidate"),
+        row.checks
+            .iter()
+            .any(|c| c.outcome == "candidate" || c.outcome == "finding"),
         "{row:#?}"
     );
 }

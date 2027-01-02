@@ -619,9 +619,12 @@ import QCore.MutexChildErrorExit
 import QCore.MutexCondvarWait
 import QCore.MutexInvariant
 import QCore.MutexShareCross
+import QCore.MutexShareCrossArmCRevival
+import QCore.MutexShareCrossArmDRevival
 import QCore.MutexShareCrossArms
 import QCore.MutexShareCrossEmission
 import QCore.MutexShareCrossMulti
+import QCore.MutexShareCrossUnmodeledPlace
 import QCore.MutexSyncKinds
 import QCore.MutexTryLockBranch
 import QCore.NameKeyedHolderShadowing
@@ -660,6 +663,8 @@ import QCore.NullGuardMultiBranchAlloc
 import QCore.NullJoinCorrelatedGuard
 import QCore.NullJoinDischarge
 import QCore.NullLookupEvent
+import QCore.NullLookupStateInvariants
+import QCore.NullLookupTieInfeasibility
 import QCore.NullMemberCopy
 import QCore.NullMemberExitStoreObjId
 import QCore.NullMemberPremise
@@ -669,6 +674,7 @@ import QCore.NullMemberWholeObject
 import QCore.NullPointerConstantPremise
 import QCore.NullShortCircuitFormal
 import QCore.NullTriage
+import QCore.NullTriageCallResultAchievability
 import QCore.NullTriagePaths
 import QCore.NullableGuardedRelease
 import QCore.NullableLazyConstructor
@@ -922,6 +928,7 @@ import QCore.ReturnPointerResultReads
 import QCore.ReturnPositionAccusingArm
 import QCore.ReturnPositionContractRoute
 import QCore.ReturnPositionEscape
+import QCore.ReturnPositionEscapeUnreachable
 import QCore.ReturnPositionSubshapeB
 import QCore.ReturnRefusedCallLowering
 import QCore.ReturnStrictMemberNull
@@ -943,6 +950,7 @@ import QCore.RouteTConsumerAdmissions
 import QCore.RouteTControlShapeResiduals
 import QCore.RouteTVariadicsBoundary
 import QCore.RscmByteWriterClause
+import QCore.RscmCompilerBuiltinsProvider
 import QCore.RscmMutexThreadIdentitySync
 import QCore.RscmNonzeroArgumentPremise
 import QCore.RscmThreadSpawnLibcCallbacks

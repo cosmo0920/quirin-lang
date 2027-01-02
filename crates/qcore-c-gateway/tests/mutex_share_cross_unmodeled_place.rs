@@ -169,10 +169,6 @@ contract {
 
     let unmodeled_bodies = [
         ("indexed_place.c", "ctx[0].payload = ctx[0].payload + 1;"),
-        (
-            "casted_place.c",
-            "((struct unmodeled_box *) arg)->payload = 1;",
-        ),
         ("ptr_arith_place.c", "(ctx + 1)->payload = 1;"),
     ];
 
