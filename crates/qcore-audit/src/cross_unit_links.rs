@@ -1077,7 +1077,7 @@ impl LinkStanding {
         &self,
         home: &qcore_c_gateway::legacy_c::CrossUnitHomeEvidence,
     ) -> std::sync::Arc<HomeType> {
-        use qcore_c_gateway::link_call_type::{read, record_layouts};
+        use qcore_c_gateway::link_call_type::{read_home, record_layouts};
         let key = (
             home.function.clone(),
             home.input_identity.preprocessed_source_sha256.clone(),
@@ -1090,7 +1090,7 @@ impl LinkStanding {
         {
             return found.clone();
         }
-        let read = read(
+        let read = read_home(
             &home.preprocessed_source,
             &home.request,
             home.dialect,
@@ -1128,7 +1128,7 @@ impl LinkStanding {
         qcore_c_gateway::legacy_c::CrossUnitCallerImports,
         Vec<(String, String)>,
     ) {
-        use qcore_c_gateway::link_call_type::{agree, read, record_layouts};
+        use qcore_c_gateway::link_call_type::{agree, read_caller, record_layouts};
         let mut refusals = Vec::new();
         let mut kept = BTreeSet::new();
         let preprocessed = caller.preprocessed_source().ok();
@@ -1153,7 +1153,9 @@ impl LinkStanding {
             } else {
                 let call = preprocessed
                     .ok_or_else(|| "the caller unit was not preprocessed".to_owned())
-                    .and_then(|source| read(source, &request, caller.dialect(), &home.function));
+                    .and_then(|source| {
+                        read_caller(source, &request, caller.dialect(), &home.function)
+                    });
                 let home_type = self.home_type(home);
                 let layouts_of = |name: &str| -> Option<Option<String>> {
                     let layouts = caller_layouts.get_or_init(|| {

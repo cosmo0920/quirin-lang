@@ -64,6 +64,10 @@ pub const TYPE_UNAVAILABLE: &str = "call type unavailable";
 /// Refusal: the caller's type and the home definition's type differ.
 pub const TYPE_DIFFERS: &str = "call type differs from the home definition's type";
 
+/// Prefix of a canonical signature for a zero-parameter function without a
+/// prototype (C11 6.7.6.3p14 & 6.5.2.2p6), disjoint from prototyped `fn(`.
+pub const NO_PROTO_ZERO_PARAMS_PREFIX: &str = "fn-noproto-0(";
+
 /// One unit's reading of a callee's type.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CallType {
@@ -94,13 +98,7 @@ fn view<'a>(
     }
 }
 
-/// Read `name`'s type in a preprocessed unit (step 1 and 2).
-pub fn read(
-    preprocessed: &str,
-    request: &LegacyCertificateRequest,
-    dialect: CCompilerDialect,
-    name: &str,
-) -> Result<CallType, String> {
+fn validate_identifier(name: &str) -> Result<(), String> {
     if name.is_empty()
         || !name
             .bytes()
@@ -109,24 +107,119 @@ pub fn read(
     {
         return Err(format!("{TYPE_UNAVAILABLE}: `{name}` is not an identifier"));
     }
+    Ok(())
+}
+
+fn probe_declarations(
+    preprocessed: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    name: &str,
+) -> Result<Vec<Value>, String> {
+    validate_identifier(name)?;
     let probe = format!("{PROBE_PREFIX}{name}");
     let source = format!("{preprocessed}\ntypedef __typeof__({name}) {probe};\n");
     let unit = view(&source, request, dialect);
-    let values = crate::typed_c_ast::filtered_declarations_uncached(&source, &unit, name)
-        .map_err(|error| format!("{TYPE_UNAVAILABLE}: {error}"))?;
+    crate::typed_c_ast::filtered_declarations_uncached(&source, &unit, name)
+        .map_err(|error| format!("{TYPE_UNAVAILABLE}: {error}"))
+}
+
+/// Read `name`'s prototype type in a preprocessed unit (step 1 and 2).
+///
+/// Prototype-only: refuses `FunctionNoProtoType`. For rule 40's role-aware
+/// narrow zero-parameter no-prototype admission (C11 6.7.6.3p14 & 6.5.2.2p6),
+/// use [`read_home`] and [`read_caller`].
+pub fn read(
+    preprocessed: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    name: &str,
+) -> Result<CallType, String> {
+    let values = probe_declarations(preprocessed, request, dialect, name)?;
     from_declarations(&values, name)
 }
 
-/// Steps 1 and 2 over the filtered dump.
+/// Read `name`'s type in a **home** translation unit (card
+/// `LINK-STANDING-NO-PROTOTYPE-ZERO-PARAMETERS`).
+///
+/// Accepts either a `FunctionProtoType` or, under C11 6.7.6.3p14, a
+/// `FunctionNoProtoType` when the home unit contains exactly one defining
+/// `FunctionDecl` of `name` and that definition has zero `ParmVarDecl`
+/// parameters. Any K&R definition with parameters, missing definition, or
+/// unsupported type fails closed.
+pub fn read_home(
+    preprocessed: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    name: &str,
+) -> Result<CallType, String> {
+    let values = probe_declarations(preprocessed, request, dialect, name)?;
+    from_declarations_home(&values, name)
+}
+
+/// Read `name`'s type in a **caller** translation unit (card
+/// `LINK-STANDING-NO-PROTOTYPE-ZERO-PARAMETERS`).
+///
+/// Accepts either a `FunctionProtoType` or, under C11 6.5.2.2p6, a
+/// `FunctionNoProtoType` when every reference to `name` in the caller's AST
+/// is a direct zero-argument call (`name()`) with no address taken and no
+/// non-zero-argument calls. Any non-zero-argument call, address-taken use,
+/// or indirect use fails closed.
+pub fn read_caller(
+    preprocessed: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    name: &str,
+) -> Result<CallType, String> {
+    let values = probe_declarations(preprocessed, request, dialect, name)?;
+    let (_, function) = function_node(&values, name)?;
+    let mut records = BTreeSet::new();
+    match kind(function) {
+        "FunctionProtoType" => {
+            let signature = canonical(function, &mut records)?;
+            Ok(CallType { signature, records })
+        }
+        "FunctionNoProtoType" => {
+            verify_caller_no_proto_zero_args(preprocessed, request, dialect, name)?;
+            let signature = no_prototype_signature(function, &mut records)?;
+            Ok(CallType { signature, records })
+        }
+        other => Err(format!(
+            "{TYPE_UNAVAILABLE}: `{name}` has no prototype ({other})"
+        )),
+    }
+}
+
+/// Steps 1 and 2 over the filtered dump (prototype-only).
 pub(crate) fn from_declarations(values: &[Value], name: &str) -> Result<CallType, String> {
     let mut records = BTreeSet::new();
     let signature = canonical(prototype_node(values, name)?, &mut records)?;
     Ok(CallType { signature, records })
 }
 
-/// Step 1: the prototype of the one type every file-scope declaration of
-/// `name` spells.
-fn prototype_node<'a>(values: &'a [Value], name: &str) -> Result<&'a Value, String> {
+/// Steps 1 and 2 for a home unit over the filtered dump.
+fn from_declarations_home(values: &[Value], name: &str) -> Result<CallType, String> {
+    let (declarations, function) = function_node(values, name)?;
+    let mut records = BTreeSet::new();
+    match kind(function) {
+        "FunctionProtoType" => {
+            let signature = canonical(function, &mut records)?;
+            Ok(CallType { signature, records })
+        }
+        "FunctionNoProtoType" => {
+            verify_home_no_proto_zero_params(&declarations, name)?;
+            let signature = no_prototype_signature(function, &mut records)?;
+            Ok(CallType { signature, records })
+        }
+        other => Err(format!(
+            "{TYPE_UNAVAILABLE}: `{name}` has no prototype ({other})"
+        )),
+    }
+}
+
+/// Step 1: validate file-scope declarations of `name` and extract the
+/// desugared function type node from the single `__typeof__(name)` probe.
+fn function_node<'a>(values: &'a [Value], name: &str) -> Result<(Vec<&'a Value>, &'a Value), String> {
     let probe = format!("{PROBE_PREFIX}{name}");
     let declarations = values
         .iter()
@@ -168,6 +261,12 @@ fn prototype_node<'a>(values: &'a [Value], name: &str) -> Result<&'a Value, Stri
         ));
     };
     let function = strip_sugar(tree)?;
+    Ok((declarations, function))
+}
+
+/// Step 1 (prototype-only): require `FunctionProtoType`.
+fn prototype_node<'a>(values: &'a [Value], name: &str) -> Result<&'a Value, String> {
+    let (_, function) = function_node(values, name)?;
     if kind(function) != "FunctionProtoType" {
         return Err(format!(
             "{TYPE_UNAVAILABLE}: `{name}` has no prototype ({})",
@@ -175,6 +274,136 @@ fn prototype_node<'a>(values: &'a [Value], name: &str) -> Result<&'a Value, Stri
         ));
     }
     Ok(function)
+}
+
+/// C11 6.7.6.3p14: an empty parameter list in a function definition specifies
+/// that the function has no parameters. Require exactly one body-bearing
+/// definition of `name` in the home unit and zero `ParmVarDecl` children.
+fn verify_home_no_proto_zero_params(declarations: &[&Value], name: &str) -> Result<(), String> {
+    let definitions = declarations
+        .iter()
+        .copied()
+        .filter(|decl| children(decl).iter().any(|child| kind(child) == "CompoundStmt"))
+        .collect::<Vec<_>>();
+    let [definition] = definitions.as_slice() else {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: `{name}` has no prototype and {} home definition(s) (expected 1)",
+            definitions.len()
+        ));
+    };
+    let param_count = children(definition)
+        .iter()
+        .filter(|child| kind(child) == "ParmVarDecl")
+        .count();
+    if param_count != 0 {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: `{name}` has no prototype and its home definition takes {param_count} parameter(s), not 0"
+        ));
+    }
+    Ok(())
+}
+
+/// C11 6.5.2.2p6: every reference to an unprototyped zero-parameter callee in
+/// the caller unit must be a direct zero-argument call (`name()`), with no
+/// address taken and no non-zero-argument calls.
+fn verify_caller_no_proto_zero_args(
+    preprocessed: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    name: &str,
+) -> Result<(), String> {
+    let unit = view(preprocessed, request, dialect);
+    let mut violation: Option<String> = None;
+    crate::typed_c_ast::translation_unit_ast_read(preprocessed, &unit, |reader| {
+        crate::deep_unit_ast::for_each_declaration(reader, |declaration| {
+            if violation.is_none() {
+                if let Err(err) = check_caller_uses(&declaration, name) {
+                    violation = Some(err);
+                }
+            }
+        })
+    })
+    .map_err(|error| format!("{TYPE_UNAVAILABLE}: {error}"))?;
+    if let Some(err) = violation {
+        return Err(err);
+    }
+    Ok(())
+}
+
+fn is_function_decl_ref(node: &Value, name: &str) -> bool {
+    kind(node) == "DeclRefExpr"
+        && node["referencedDecl"]["kind"].as_str() == Some("FunctionDecl")
+        && node["referencedDecl"]["name"].as_str() == Some(name)
+}
+
+fn is_direct_callee_ref(node: &Value, name: &str) -> bool {
+    if kind(node) != "ImplicitCastExpr"
+        || node["castKind"].as_str() != Some("FunctionToPointerDecay")
+    {
+        return false;
+    }
+    let [mut inner] = children(node) else {
+        return false;
+    };
+    while kind(inner) == "ParenExpr" {
+        let [next] = children(inner) else {
+            return false;
+        };
+        inner = next;
+    }
+    is_function_decl_ref(inner, name)
+}
+
+fn check_caller_uses(node: &Value, name: &str) -> Result<(), String> {
+    if kind(node) == "CallExpr" {
+        if let Some((callee, args)) = children(node).split_first() {
+            if is_direct_callee_ref(callee, name) {
+                if !args.is_empty() {
+                    return Err(format!(
+                        "{TYPE_UNAVAILABLE}: `{name}` has no prototype and is called with {} argument(s)",
+                        args.len()
+                    ));
+                }
+                return Ok(());
+            }
+        }
+    }
+    if is_function_decl_ref(node, name) {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: `{name}` has no prototype and is used outside a zero-argument direct call (address taken or indirect use)"
+        ));
+    }
+    for child in children(node) {
+        check_caller_uses(child, name)?;
+    }
+    Ok(())
+}
+
+/// Render a `FunctionNoProtoType`'s canonical zero-parameter signature.
+fn no_prototype_signature(node: &Value, records: &mut BTreeSet<String>) -> Result<String, String> {
+    let [result] = children(node) else {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: unprototyped function type does not have a single return type"
+        ));
+    };
+    let result = canonical(result, records)?;
+    let attributes = function_attributes(node);
+    Ok(format!("{NO_PROTO_ZERO_PARAMS_PREFIX}{result}; {attributes})"))
+}
+
+fn function_attributes(node: &Value) -> String {
+    let mut attributes = node
+        .as_object()
+        .map(|object| {
+            object
+                .iter()
+                .filter(|(key, _)| !matches!(key.as_str(), "id" | "kind" | "type" | "inner"))
+                .map(|(key, value)| format!("{key}={value}"))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    attributes.sort();
+    attributes.join(" ")
 }
 
 /// Card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET: a prototype's canonical
@@ -252,21 +481,10 @@ fn prototype(node: &Value, records: &mut BTreeSet<String>) -> Result<Prototype, 
         };
         parameters.push(canonical(parameter, records)?);
     }
-    let mut attributes = node
-        .as_object()
-        .map(|object| {
-            object
-                .iter()
-                .filter(|(key, _)| !matches!(key.as_str(), "id" | "kind" | "type" | "inner"))
-                .map(|(key, value)| format!("{key}={value}"))
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    attributes.sort();
     Ok(Prototype {
         result,
         parameters,
-        attributes: attributes.join(" "),
+        attributes: function_attributes(node),
         variadic: node["variadic"].as_bool().unwrap_or(false),
         records: BTreeSet::new(),
     })
@@ -462,6 +680,14 @@ pub fn agree(
     let caller = caller.map_err(|error| format!("caller: {error}"))?;
     let home = home.map_err(|error| format!("home: {error}"))?;
     if caller.signature != home.signature {
+        let caller_no_proto = caller.signature.starts_with(NO_PROTO_ZERO_PARAMS_PREFIX);
+        let home_no_proto = home.signature.starts_with(NO_PROTO_ZERO_PARAMS_PREFIX);
+        if caller_no_proto != home_no_proto {
+            return Err(format!(
+                "{TYPE_DIFFERS}: caller `{}` and home `{}` do not both have or omit a prototype (no prototype mismatch)",
+                caller.signature, home.signature
+            ));
+        }
         return Err(format!(
             "{TYPE_DIFFERS}: caller `{}`, home `{}`",
             caller.signature, home.signature
