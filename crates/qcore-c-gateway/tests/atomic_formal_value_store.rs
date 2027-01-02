@@ -78,9 +78,9 @@ fn pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe() {
     );
     assert!(!unchecked_nullable_alloc.safe(), "{unchecked_nullable_alloc:?}");
 
-    // Storing through a known-null `_Atomic int *a` formal branch.
+    // Storing through a known-null branch of a nullable allocation.
     let null_branch = g_function(
-        "void w(_Atomic int *a, int v) { if (!a) { *a = v; } }",
+        "void w(int v) { _Atomic int *a = q_maybe_alloc(); if (!a) { *a = v; } else { q_free(a); } }",
         "w",
     );
     assert!(!null_branch.safe(), "{null_branch:?}");

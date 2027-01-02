@@ -133,8 +133,8 @@ fn t_evaluates_standard_memory_order_enumerators() {
         "atomic `__atomic_load_n` is routed to the weak-memory model, which no typed-source consumer decides (CG19)"
     );
     assert_eq!(
-        ta("void subject(int *p) { __atomic_store_n(p, 1, memory_order_release); }"),
-        "atomic `__atomic_store_n` is routed to the weak-memory model, which no typed-source consumer decides (CG19)"
+        ta("int subject(int *p) { return __atomic_exchange_n(p, 1, memory_order_release); }"),
+        "atomic `__atomic_exchange_n` is routed to the weak-memory model, which no typed-source consumer decides (CG19)"
     );
     assert_eq!(
         ta("int subject(int *p) { return __atomic_load_n(p, memory_order_consume); }"),

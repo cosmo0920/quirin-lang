@@ -5,6 +5,7 @@ import QCore.AdmittedIsolation
 import QCore.AdvancedControl
 import QCore.AggregateComposition
 import QCore.AggregateOwnedField
+import QCore.AggregatePointerCopyBoundary
 import QCore.AggregateStore
 import QCore.AggregateValue
 import QCore.AmpersandRunParity
@@ -13,6 +14,8 @@ import QCore.ArenaConditionalReturn
 import QCore.ArmObligations
 import QCore.ArrayRefinement
 import QCore.AssignmentDestinationSuffix
+import QCore.AtomicEnumeratorOrder
+import QCore.AtomicFormalValueStore
 import QCore.AtomicPublication
 import QCore.AtomicSourceRoute
 import QCore.AuditComposition
@@ -197,6 +200,7 @@ import QCore.CountedUsersConditioned
 import QCore.CounterSource
 import QCore.CrossFunctionDependsOn
 import QCore.CrossModulePointerLink
+import QCore.CrossObjectPathPairs
 import QCore.CrossUnitElementRelease
 import QCore.CrossUnitObligationCarry
 import QCore.CrossUnitRelationalImport
@@ -358,6 +362,7 @@ import QCore.FunctionLinkerParity
 import QCore.FunctionPointerDeclarators
 import QCore.FunctionPointerFormal
 import QCore.FunctionPointerMemberTest
+import QCore.FunctionPointerParameterClosure
 import QCore.FunctionTail
 import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer
@@ -885,6 +890,7 @@ import QCore.StagedCheckpoints
 import QCore.StatementExpressions
 import QCore.StaticConstantFormal
 import QCore.StaticPointerObjectRead
+import QCore.StaticRegistryBoundary
 import QCore.StaticResultPointerStores
 import QCore.StdBuffer
 import QCore.StdEvent
@@ -997,6 +1003,7 @@ import QCore.UninitStoreThroughAddress
 import QCore.UnionArmLayout
 import QCore.UnionBitfieldPlace
 import QCore.UnionMemberAddressActual
+import QCore.UnionPunningBoundary
 import QCore.UnmapWrapper
 import QCore.UnparenthesisedLogicalAndSeed
 import QCore.UnsanctionedStoreSink
@@ -1180,6 +1187,7 @@ import QCore.VerifierEvidenceV2
 import QCore.VerifierPlugin
 import QCore.ViewRefinement
 import QCore.VoidViewReadback
+import QCore.VoidViewReadbackBoundary
 import QCore.WaitFailurePaths
 import QCore.WeakMemory
 import QCore.WholeProgram

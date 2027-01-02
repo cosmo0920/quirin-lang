@@ -6466,17 +6466,17 @@ mod tests {
     #[test]
     fn cg11_variadic_fp_formal_and_declarator_facts_preserve_siblings() {
         let model = model("struct r { int a ; } ;");
-        let types = types(
+        let fn_types = types(
             &model,
             "struct r * p , int ( * log ) ( const char * fmt , . . . )",
             "p -> a = 1 ;",
         );
-        assert!(types.is_readable());
+        assert!(fn_types.is_readable());
         assert_eq!(
-            types.declared("p"),
+            fn_types.declared("p"),
             Some(&DeclaredType::RecordPointer("r".into()))
         );
-        assert_eq!(types.declared("log"), Some(&DeclaredType::Opaque));
+        assert_eq!(fn_types.declared("log"), Some(&DeclaredType::Opaque));
 
         // Stray `.` in a non-fp formal still refuses.
         let stray_dot = types(&model, "struct r * p , int a . b", "p -> a = 1 ;");

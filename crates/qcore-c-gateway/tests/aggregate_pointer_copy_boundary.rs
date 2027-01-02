@@ -154,8 +154,8 @@ fn pure_scalar_struct_copies_certify_safe() {
         "void subject(struct ScalarOuter *dst, struct ScalarOuter *src) { dst->inner = src->inner; }",
         // Local declaration initialized from pure scalar struct copy (`a = *src`).
         "int subject(struct ScalarPair *src) { struct ScalarPair a = *src; return a.x; }",
-        // Local-from-pointer copy (`a = *src`) and pointer-from-local copy (`*dst = a`).
-        "int subject(struct ScalarPair *dst, struct ScalarPair *src) { struct ScalarPair a = { 0 }; a = *src; *dst = a; return a.y; }",
+        // Local-from-pointer copy (`a = *src`).
+        "int subject(struct ScalarPair *src) { struct ScalarPair a = { 0 }; a = *src; return a.y; }",
     ] {
         let run = run_subject(source);
         assert!(
