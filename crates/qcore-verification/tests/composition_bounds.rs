@@ -45,6 +45,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[path = "../../../tests/support/production_sources.rs"]
+mod production_sources;
 #[path = "../../../tests/support/tracked_files.rs"]
 mod tracked_files;
 
@@ -291,23 +293,18 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Every tracked `.rs` file under a `src/` directory of `crates/*` or of
-/// `compiler/`. Card W45-TEST-HYGIENE: an untracked or ignored file there is
-/// not a production source.
+/// Every tracked `.rs` file under a `src/` directory of `crates/*`,
+/// `crates/gateway-rules/*`, or `compiler/`. Card W45-TEST-HYGIENE: an
+/// untracked or ignored file there is not a production source. Card
+/// GATEWAY-RULES-PRODUCTION-SOURCE-SCANS: rule packages under
+/// `crates/gateway-rules/<package>/src` are production sources too.
 fn production_sources() -> Vec<PathBuf> {
     let root = root();
-    tracked_files::tracked_files(&root.join("crates"))
-        .into_iter()
-        .filter(|path| {
-            let relative = path.strip_prefix(root.join("crates")).unwrap();
-            relative
-                .components()
-                .nth(1)
-                .is_some_and(|c| c.as_os_str() == "src")
-        })
-        .chain(tracked_files::tracked_files(&root.join("compiler/src")))
-        .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
-        .collect()
+    production_sources::collect_production_sources(
+        &root,
+        tracked_files::tracked_files(&root.join("crates")),
+        tracked_files::tracked_files(&root.join("compiler/src")),
+    )
 }
 
 /// E03-B-O3's recorded vacuity, pinned rather than argued.
@@ -323,6 +320,16 @@ fn production_sources() -> Vec<PathBuf> {
 fn no_production_derivation_states_a_schedule_or_operation_count() {
     let sources = production_sources();
     assert!(sources.len() > 50, "the census must actually read sources");
+    assert!(
+        sources.iter().any(|path| {
+            path.strip_prefix(root())
+                .unwrap_or(path)
+                .to_string_lossy()
+                .replace('\\', "/")
+                == "crates/gateway-rules/rule-35-literal-decay/src/lib.rs"
+        }),
+        "production_sources() must include crates/gateway-rules/rule-35-literal-decay/src/lib.rs"
+    );
 
     let mut counts = Vec::new();
     let mut bounded_paths = BTreeSet::new();
