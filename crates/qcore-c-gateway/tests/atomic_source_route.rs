@@ -202,15 +202,12 @@ fn g_routes_qualified_stores_and_names_qualified_rmw() {
         return;
     }
     assert!(g("void subject(_Atomic int *a) { *a = 2; }").safe());
-    // A formal-valued store keeps the older route's own answer: the classifier
-    // does not refuse it, so the hook is not asked, and the flow's out-parameter
-    // check refuses it (for `int *` the same store is `Safe`). Registered as
-    // CG19-ATOMIC-FORMAL-VALUE-STORE-OUT-PARAMETER.
+    // Card CG19-ATOMIC-FORMAL-VALUE-STORE-OUT-PARAMETER: a formal-valued
+    // scalar `_Atomic` store through a pointer formal now routes through rule
+    // 11i just like `*a = 2;`, while pointer-valued `_Atomic` stores stay
+    // refused fail-closed (`tests/atomic_formal_value_store.rs`).
     let run = g("void subject(_Atomic int *a, int v) { *a = v; }");
-    assert!(
-        run.unknown() && run.refused("store through `*a` without an out-parameter contract"),
-        "{run:?}"
-    );
+    assert!(run.safe(), "{run:?}");
     // Card CG28 (rule 11t): the compound assignment and increment through a
     // pointer are routed read-modify-writes (custody-`Safe`); of a named
     // `_Atomic` object, the operand shape is not read.

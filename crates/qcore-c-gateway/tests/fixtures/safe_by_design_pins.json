@@ -77,6 +77,18 @@
         "118",
         "QCore.ChainCallActuals"
       ]
+    },
+    {
+      "c_source": "void subject(_Atomic int *a, int v) { *a = v; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "atomic-formal-value-store-11i",
+      "origin": "CG19-ATOMIC-FORMAL-VALUE-STORE-OUT-PARAMETER (was atomic-indirect-scalar-store)",
+      "reason": "Rule 11i routes a standalone scalar _Atomic store of a scalar formal through a pointer formal (*a = v) to IndirectScalarAccess with write frame attached, matching *a = 2.",
+      "rule_refs": [
+        "11i",
+        "QCore.AtomicFormalValueStore"
+      ]
     }
   ],
   "schema_version": 1

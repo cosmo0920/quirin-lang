@@ -5,15 +5,17 @@
         "Unknown",
         "Unsafe"
       ],
-      "c_source": "void subject(_Atomic int *a, int v) { *a = v; }",
+      "c_source": "void subject(_Atomic(void *) *a, void *p) { *a = p; }",
       "contracts": "clang_gap",
       "entry": "subject",
-      "id": "atomic-indirect-scalar-store",
-      "origin": "2026-12-10 d0aea9215",
-      "reason": "Indirect _Atomic store is unsanctioned (plain_scalar_copy bug).",
+      "id": "atomic-indirect-pointer-store",
+      "origin": "CG19-ATOMIC-FORMAL-VALUE-STORE-OUT-PARAMETER (replaces atomic-indirect-scalar-store)",
+      "reason": "Pointer-valued indirect _Atomic store is outside the scalar atomic route and must remain refused fail-closed.",
       "rule_refs": [
+        "10s",
         "11h",
-        "QCore.ScalarGlobalAndMemberAddr"
+        "11i",
+        "QCore.AtomicFormalValueStore"
       ]
     },
     {

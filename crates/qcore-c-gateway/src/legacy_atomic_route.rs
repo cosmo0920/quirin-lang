@@ -72,7 +72,9 @@ use crate::atomic_source_route::{
     self, AtomicRouteRefusal, Operation, RecordKindIndex, RoutedAtomic, atomic_node_name,
     classify_builtin_with, classify_qualified_with,
 };
-use crate::typed_access_path::{StatementIndex, StatementPlan, is_pointer, record_row, strip};
+use crate::typed_access_path::{
+    StatementIndex, StatementPlan, is_pointer, is_scalar, record_row, strip,
+};
 use crate::typed_c_ast::{children, kind};
 
 const UNCONTRACTED: &str = "call to uncontracted function `";
@@ -155,15 +157,29 @@ fn address_of_named(node: &Value) -> Option<&str> {
     target["referencedDecl"]["name"].as_str()
 }
 
-/// Whether a stored value is custody-neutral data: a literal, or a read of a
-/// named non-pointer object or an enumerator.
-fn neutral_value(node: &Value) -> bool {
+/// Whether a stored value is custody-neutral data: a literal, an enumerator,
+/// or a read of a named non-descriptor scalar object. Checking positive
+/// scalar/enum identity (rather than `!is_pointer`, which rejects `_Atomic`,
+/// `volatile`, `union`, and function-pointer spellings) ensures pointer-valued
+/// or tracked-descriptor operands are never admitted fail-open.
+fn neutral_value_with(
+    index: &StatementIndex,
+    node: &Value,
+    is_descriptor: impl Fn(&str) -> bool,
+) -> bool {
     let node = strip_value(node);
     match kind(node) {
         "IntegerLiteral" | "CharacterLiteral" => true,
         "DeclRefExpr" => match node["referencedDecl"]["kind"].as_str() {
             Some("EnumConstantDecl") => true,
-            Some("VarDecl" | "ParmVarDecl") => !is_pointer(node),
+            Some("VarDecl" | "ParmVarDecl") => {
+                let Some(name) = node["referencedDecl"]["name"].as_str() else {
+                    return false;
+                };
+                !is_descriptor(name)
+                    && !is_pointer(node)
+                    && (is_scalar(node) || index.enums.is_enum(node))
+            }
             _ => false,
         },
         _ => false,
@@ -340,7 +356,7 @@ impl Parser<'_> {
                     .and_then(address_of_named)
                     .is_some()
             } else {
-                neutral_value(value)
+                neutral_value_with(index, value, |name| self.descriptor_names.contains(name))
             }
         };
         if routed.value.is_some_and(|value| !neutral(value)) {
@@ -375,7 +391,9 @@ impl Parser<'_> {
             routed.operation,
             Operation::Store | Operation::ReadModifyWrite
         ) || (routed.operation == Operation::Store && routed.value.is_none())
-            || routed.value.is_some_and(|value| !neutral_value(value))
+            || routed.value.is_some_and(|value| {
+                !neutral_value_with(index, value, |name| self.descriptor_names.contains(name))
+            })
         {
             return Err(shape());
         }
@@ -460,22 +478,33 @@ impl Parser<'_> {
     }
 
     /// Hook: a statement the classifier refused as a call to an uncontracted
-    /// atomic builtin. `None` keeps the refusal byte for byte (no unique Clang
-    /// node for the statement).
+    /// atomic builtin, another refusal on a qualified `_Atomic` operator form,
+    /// or (card CG19-ATOMIC-FORMAL-VALUE-STORE-OUT-PARAMETER) an indirect-place
+    /// `Alias`/`Clear` (`*a = v` / `*a = 0`) whose AST node is a qualified
+    /// `_Atomic` store. `None` keeps the existing lowering byte for byte
+    /// (including every non-`_Atomic` out-parameter store).
     pub(super) fn atomic_routed_statement(
         &mut self,
         tokens: &[Token],
         line: usize,
         instruction: &LegacyInstruction,
     ) -> Option<Statement> {
-        let LegacyInstruction::Unknown {
-            description,
-            writes,
-        } = instruction
-        else {
-            return None;
+        let (builtin, writes) = match instruction {
+            LegacyInstruction::Unknown {
+                description,
+                writes,
+            } => (
+                refused_atomic_builtin(description).is_some(),
+                Some(writes.clone()),
+            ),
+            LegacyInstruction::Alias { destination, .. }
+            | LegacyInstruction::Clear { destination }
+                if super::is_indirect_place(destination) =>
+            {
+                (false, None)
+            }
+            _ => return None,
         };
-        let builtin = refused_atomic_builtin(description).is_some();
         let index = self.typed_positions_index().cloned()?;
         let wanted = texts(tokens);
         let node = Self::elaboration_node(&index, tokens.first()?.line, &wanted, &|node| {
@@ -533,7 +562,7 @@ impl Parser<'_> {
             Err(refusal) => Statement::Instruction(
                 LegacyInstruction::Unknown {
                     description: refusal.reason(),
-                    writes: writes.clone(),
+                    writes: writes.unwrap_or_else(|| self.refused_writes(&wanted)),
                 },
                 line,
             ),

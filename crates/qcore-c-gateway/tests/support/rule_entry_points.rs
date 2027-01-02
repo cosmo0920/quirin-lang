@@ -69,7 +69,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
     RuleEntryPoint {
         rule_id: "10s",
         entry_point: "statement-fallback::elaborated_statement",
-        adversarial_case_ids: &["atomic-indirect-scalar-store"],
+        adversarial_case_ids: &["atomic-indirect-pointer-store"],
     },
     RuleEntryPoint {
         rule_id: "11b",
@@ -104,7 +104,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
     RuleEntryPoint {
         rule_id: "11i",
         entry_point: "statement-fallback::atomic_routed_statement",
-        adversarial_case_ids: &["atomic-indirect-scalar-store"],
+        adversarial_case_ids: &["atomic-indirect-pointer-store"],
     },
     RuleEntryPoint {
         rule_id: "11u",
@@ -232,7 +232,7 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         rule_id: "11h",
         entry_point: "storage_duration",
         adversarial_case_ids: &[
-            "atomic-indirect-scalar-store",
+            "atomic-indirect-pointer-store",
             "stack-local-interior-return",
             "volatile-member-access",
         ],
