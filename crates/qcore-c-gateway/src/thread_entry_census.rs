@@ -1484,7 +1484,9 @@ fn dispatch_typing(
     field: &str,
 ) -> Typing {
     use crate::typed_dispatch_census::{TypedRecord, dispatch_key};
-    let Some(records) = typed.and_then(|t| t.dispatches.get(&dispatch_key(path, line, field)))
+    let Some(records) = typed
+        .and_then(|t| t.dispatches.get(&dispatch_key(path, line, field)))
+        .filter(|records| !records.is_empty())
     else {
         return Typing::Untyped;
     };
@@ -2644,9 +2646,10 @@ fn instance_reach(inputs: &InstanceReachInputs<'_>) -> loop_owner_instance::Reac
                 .field_values
                 .get(&format!("{path}|{line}|{field}"))
                 .filter(|records| {
-                    records
-                        .iter()
-                        .all(|r| matches!(r, crate::typed_dispatch_census::TypedRecord::Record(_)))
+                    !records.is_empty()
+                        && records
+                            .iter()
+                            .all(|r| matches!(r, crate::typed_dispatch_census::TypedRecord::Record(_)))
                 })
                 .map(|records| {
                     records
