@@ -341,6 +341,9 @@ fn declared_member_paths_cover(
     let Some(declared) = contracts.retaining_contract(function) else {
         return false;
     };
+    if declared.member_paths_withdrawn || declared.handoff.is_some() {
+        return false;
+    }
     effect.released.iter().all(|(position, paths)| {
         matches!(
             declared.contract.parameters.get(*position),
@@ -351,6 +354,7 @@ fn declared_member_paths_cover(
                     && state.member.path == *path
                     && state.guard.is_none()
                     && state.parameter_guard.is_none()
+                    && !state.state.maybe
                     && matches!(
                         (body_fate, state.state.fate),
                         (
