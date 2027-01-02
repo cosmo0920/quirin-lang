@@ -337,6 +337,7 @@ pub fn load_depends_on_contracts<'a>(
 ) -> Result<DependsOnContractTable, String> {
     let mut table = DependsOnContractTable::default();
     for (file_path, source_text) in sources {
+        crate::contract_inclusion::reject_unresolved_inclusion(file_path, source_text)?;
         if !source_text.contains("#depends_on") {
             continue;
         }

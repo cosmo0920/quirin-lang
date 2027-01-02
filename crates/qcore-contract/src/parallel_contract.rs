@@ -758,6 +758,7 @@ pub fn load_parallel_contracts(
     let mut table = ParallelContractTable::default();
 
     for (file, source) in sources {
+        crate::contract_inclusion::reject_unresolved_inclusion(file, source)?;
         // Fast skip for files that mention neither the selector, `#parallel`,
         // nor `#import std.contract.parallel;`.
         if !source.contains(PARALLEL_CONTRACT_V1_SELECTOR)

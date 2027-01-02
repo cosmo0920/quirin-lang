@@ -490,6 +490,7 @@ pub fn load_array_bounds_contracts(
 ) -> Result<ArrayBoundsContractTable, String> {
     let mut table = ArrayBoundsContractTable::default();
     for (file_path, source_text) in sources {
+        crate::contract_inclusion::reject_unresolved_inclusion(file_path, source_text)?;
         let has_bounds_import = source_text.lines().any(|line| {
             let trimmed = line.trim();
             trimmed == format!("#import {STD_CONTRACT_BOUNDS_IMPORT};")
