@@ -163,6 +163,7 @@ fn analyze_fixture(contracts: &ResourceContracts) -> UnrestrictedLegacyResult {
         ..Default::default()
     };
     analyze_unrestricted_c11(&unit, "run_roundtrip", contracts)
+        .expect("analyze_unrestricted_c11 should succeed")
 }
 
 fn require_safe_certificate(result: UnrestrictedLegacyResult) -> LegacySafetyCertificate {

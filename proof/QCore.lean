@@ -133,6 +133,7 @@ import QCore.CalleeBodyUnvalidated
 import QCore.CalleeDestructorSummary
 import QCore.CalleeExpressionForms
 import QCore.CalleeExternalInline
+import QCore.CalleeNoCorpusBody
 import QCore.CalleeSummaryScope
 import QCore.CallerFrameHoldSwitch
 import QCore.CandidateComposition
@@ -192,6 +193,7 @@ import QCore.CmetricsMetricConditions
 import QCore.CmetricsOptsConditions
 import QCore.CmetricsScalarWrapperConditions
 import QCore.CollectionAccusingArms
+import QCore.CollectionArraysUnresolved
 import QCore.CollectionContractVocabulary
 import QCore.CollectionUnreachedElementNode
 import QCore.CollectorIdentity
@@ -238,6 +240,7 @@ import QCore.ContractDependencies
 import QCore.ContractInherit
 import QCore.ContractInheritPermutedParams
 import QCore.ContractLifecycle
+import QCore.ContractManifestOrderDigest
 import QCore.ContractRequireBundle
 import QCore.ContractRevisionMode
 import QCore.ContractSupersession
@@ -509,6 +512,7 @@ import QCore.LegacySyncBuiltinsBoundary
 import QCore.LexicalClosureNestedAssignment
 import QCore.LexicalGateNonAccess
 import QCore.LibcCallbackPremise
+import QCore.LibcDlsymHandleLifetime
 import QCore.LibcOutPointerAlias
 import QCore.LibcReadingPremises
 import QCore.LibcReadingSiteEvidence
@@ -757,6 +761,7 @@ import QCore.PremiseFormula.PluginGuardedSymbols
 import QCore.PremiseMetadataBridge
 import QCore.PremiseRefinement
 import QCore.PrintRouteSelection
+import QCore.PrintfNestedInnerCallees
 import QCore.ProcessQuotaPlan
 import QCore.ProtectedPointeeStep
 import QCore.ProtectionGrowthEmission
@@ -895,10 +900,13 @@ import QCore.ReturnStrictMemberNull
 import QCore.ReturnSyntheticPlaceBoundary
 import QCore.ReturnTernary
 import QCore.ReturnTypedMemberReach
+import QCore.ReviewHeldDiagnosticCategory
 import QCore.ReviewHoldCrossUnitRefutation
 import QCore.ReviewHoldStanding
 import QCore.ReviewInheritOwnMarker
+import QCore.ReviewPositionPreciseHold
 import QCore.RevisionCompareIdentity
+import QCore.RevisionHoldReporting
 import QCore.RevisionPinRoutes
 import QCore.RkLogCallerFrame
 import QCore.RkMockNestedReturnMemberActual

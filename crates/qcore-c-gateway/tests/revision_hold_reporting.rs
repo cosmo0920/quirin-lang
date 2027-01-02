@@ -201,7 +201,7 @@ fn analyze(body: &str, contracts: &ResourceContracts) -> UnrestrictedLegacyResul
             source: &source,
             ..Default::default()
         },
-        "revision_hold_reporting",
+        "subject",
         contracts,
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
@@ -215,6 +215,7 @@ fn subject_row<'a>(
         UnrestrictedLegacyResult::Unknown {
             reason,
             partial: Some(summary),
+            ..
         } => (
             reason.as_str(),
             summary

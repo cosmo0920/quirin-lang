@@ -57,8 +57,7 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 // LLP64-safe C declarations: `__SIZE_TYPE__` for `size_t`, no plain `long` at
 // contract positions, no `typedef enum`.
 const DECLARATIONS: &str = "\
-typedef __SIZE_TYPE__ size_t;
-void *rp_open(size_t bytes);
+void *rp_open(int bytes);
 void rp_close(void *h, int flags);
 void rp_close_aux(void *h, void *aux, int flags);
 ";
@@ -66,7 +65,7 @@ void rp_close_aux(void *h, void *aux, int flags);
 const BARE_CONTRACTS: &str = "\
 module contract;
 
-extern fn rp_open(bytes: usize) -> ptr<mut, u8>
+extern fn rp_open(bytes: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(bytes);

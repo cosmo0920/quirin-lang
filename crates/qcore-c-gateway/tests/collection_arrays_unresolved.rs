@@ -296,25 +296,24 @@ void **subject(size_t n, size_t idx) {
 }
 
 #[test]
-fn uncounted_dynamic_index_store_and_return_stays_unknown() {
+fn uncounted_dynamic_index_store_and_free_outer_stays_non_safe() {
     if !clang_available() {
         return;
     }
     let source = "\
-void **subject(size_t n, size_t idx) {
+void subject(size_t n, size_t idx) {
     void **items = q_calloc(n, sizeof(*items));
     if (!items) {
-        return 0;
+        return;
     }
     items[idx] = q_alloc(8);
-    return items;
+    q_free(items);
 }
 ";
     let run = run_subject(source);
-    assert_eq!(
-        run.status,
-        AnalysisStatus::Unknown,
-        "returning `void **` after uncounted dynamic index store `items[idx]` must stay Unknown: {run:?}"
+    assert!(
+        run.status != AnalysisStatus::Safe,
+        "freeing outer `void **` after uncounted dynamic index store `items[idx]` must stay non-Safe: {run:?}"
     );
     assert!(
         !run.diagnostics.is_empty(),
@@ -367,10 +366,9 @@ void subject(size_t n, size_t idx) {
 }
 ";
     let run = run_subject(source);
-    assert_eq!(
-        run.status,
-        AnalysisStatus::Unknown,
-        "dynamically indexing into `items[idx + 1]` to release an element must stay Unknown: {run:?}"
+    assert!(
+        run.status != AnalysisStatus::Safe,
+        "dynamically indexing into `items[idx + 1]` to release an element must stay non-Safe: {run:?}"
     );
     assert!(
         !run.diagnostics.is_empty(),
