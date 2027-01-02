@@ -452,12 +452,20 @@ fn is_function_type(spelling: &str) -> bool {
 }
 
 /// Whether a place's type is a `const`-qualified function pointer.
+///
+/// Inspects the desugared pointer declarator rather than a leading `const `
+/// prefix or an arbitrary substring so a mutable pointer to a function
+/// returning a `const`-qualified type (`const void *(*)(void *)`) or taking a
+/// `const` function-pointer parameter (`void (*)(void (*const)(int))`) stays
+/// fail-closed as mutable (card CG22-REGISTRY-OUTSIDE-THE-FRAME).
 fn const_pointer_place(node: &Value) -> bool {
-    let spelling = type_of(node);
-    spelling.contains("(*const)")
-        || node["type"]["qualType"]
-            .as_str()
-            .is_some_and(|q| q.starts_with("const "))
+    let spelling = type_of(node).trim();
+    if spelling.ends_with("*const") && !spelling.contains('(') {
+        return true;
+    }
+    spelling
+        .find('(')
+        .is_some_and(|open| spelling[open..].starts_with("(*const)"))
 }
 
 /// Whether an expression has an effect: a call, an assignment, an increment
