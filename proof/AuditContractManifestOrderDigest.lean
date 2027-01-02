@@ -29,7 +29,7 @@ alongside the positive control for a consistent manifest order.
 #print axioms QCore.ContractManifestOrderDigest.joinStatus_unknown_left_never_safe
 #print axioms QCore.ContractManifestOrderDigest.loadManifest_rejects_empty
 #print axioms QCore.ContractManifestOrderDigest.loadManifest_rejects_duplicate_pair
-#print axioms QCore.ContractManifestOrderDigest.manifestDigest_same_order_eq
+#print axioms QCore.ContractManifestOrderDigest.manifestDigest_eq_iff
 #print axioms QCore.ContractManifestOrderDigest.manifestDigest_order_sensitive
 #print axioms QCore.ContractManifestOrderDigest.manifestDigest_swap_differs
 #print axioms QCore.ContractManifestOrderDigest.canonicalize_swap_eq

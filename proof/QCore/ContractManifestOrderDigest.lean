@@ -160,9 +160,12 @@ def manifestDigest (h : ManifestHashFn) (m : Manifest) : Nat :=
 def sourcesDigest (h : ManifestHashFn) (m : Manifest) : Nat :=
   h (canonicalize m)
 
-/-- Identical manifest order reproduces the exact same manifest digest. -/
-theorem manifestDigest_same_order_eq (h : ManifestHashFn) (m : Manifest) :
-    manifestDigest h m = manifestDigest h m := rfl
+/-- Under an injective digest function, two manifests have the same digest
+    exactly when they list the same modules in the same order. -/
+theorem manifestDigest_eq_iff
+    (h : ManifestHashFn) (hinj : Function.Injective h) (m₁ m₂ : Manifest) :
+    manifestDigest h m₁ = manifestDigest h m₂ ↔ m₁ = m₂ :=
+  ⟨fun heq => hinj heq, fun heq => congrArg (manifestDigest h) heq⟩
 
 /-- Any two distinct manifests (including reorderings of distinct entries)
     produce distinct manifest digests under an injective digest function. -/
