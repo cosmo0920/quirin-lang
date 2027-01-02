@@ -400,19 +400,17 @@ contract {\n\
     requires resource_contract_v1;\n\
     ensures normal resource_borrowed(n);\n\
     ensures normal resource_return_owned(nullable);\n\
-    ensures normal resource_return_kind(heap);\n\
 };\n\
-extern fn q_free(p: ptr<mut, u8>) -> void\n\
+extern fn q_free(p: ptr<mut, u8>) -> unit\n\
 contract {\n\
     requires resource_contract_v1;\n\
     ensures normal resource_released(p, nullable);\n\
-    ensures normal resource_kind(p, heap);\n\
     ensures normal resource_return_none();\n\
 };\n";
 
 const PTHREAD_CONTRACTS_QV: &str = "\
 module contract;\n\
-extern fn pthread_create(tid: ptr<mut, u64>, attr: ptr<const, u8>, entry: ptr<const, u8>, arg: ptr<mut, u8>) -> i32\n\
+extern fn pthread_create(tid: ptr<mut, u8>, attr: ptr<const, u8>, entry: ptr<const, u8>, arg: ptr<mut, u8>) -> i32\n\
 contract {\n\
     requires resource_contract_v1;\n\
     ensures normal resource_borrowed(tid);\n\

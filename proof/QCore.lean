@@ -277,6 +277,7 @@ import QCore.Ct08OverlapWrite
 import QCore.Ct09RecordFields
 import QCore.Ct09RecordLayout
 import QCore.Ct10BitfieldWrites
+import QCore.Ct10TaskFailureLifetime
 import QCore.Ct11SharedAliasWrite
 import QCore.Ct12CreationFailure
 import QCore.Ct13SecondCreateFailure
@@ -298,6 +299,7 @@ import QCore.Ct44Ct47Boundaries
 import QCore.Ct49PartialOrder
 import QCore.Ct50AddressReuse
 import QCore.Ct50LifetimeIdentity
+import QCore.Ct50ProofAddressReuse
 import QCore.CtComposedEpochProofLegs
 import QCore.CtEpochProofLegs
 import QCore.CtLegacyCProofLegs
@@ -661,6 +663,7 @@ import QCore.NullCustodyPremiseResiduals
 import QCore.NullDeref
 import QCore.NullDerefFromIndexZero
 import QCore.NullDerefGrade
+import QCore.NullGradeWalkCorrespondence
 import QCore.NullGuardMultiBranchAlloc
 import QCore.NullJoinCorrelatedGuard
 import QCore.NullJoinDischarge
@@ -805,8 +808,10 @@ import QCore.PtrNullnessHandoff
 import QCore.PublicationCustody
 import QCore.PublicationNestedStoreReader
 import QCore.PublishedResult
+import QCore.QrClosureEpochBoundary
 import QCore.QrClosureMutexBoundary
 import QCore.QrClosureValuesBoundary
+import QCore.QrFfiRouteScope
 import QCore.QrOwnedRecordAcrossCall
 import QCore.QrTaskFfiStructWorker
 import QCore.QrlibHeaderDeclarations
@@ -1377,9 +1382,12 @@ import QCore.WholeProgram
 import QCore.WidenedNullGuard
 import QCore.WidenedOutSlotDelivery
 import QCore.WriteLend
+import QCore.WriteLendLoanByteRead
+import QCore.WriteLendOwnerByteWrite
 import QCore.WriteLendRelendBoundary
 import QCore.WriteLendTasks
 import QCore.WriteLendTasksExercise
+import QCore.WriteLendTasksExtent
 import QCore.WrittenSetDerivation
 
 /-! The executable formal core of QCore-C revision 0.1. -/

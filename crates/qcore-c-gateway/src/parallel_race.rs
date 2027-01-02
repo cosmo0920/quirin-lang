@@ -2694,7 +2694,7 @@ fn scan_expr_tokens(
             if is_release_callee(callee)
                 && let Some(target) = args.first().and_then(|a| extract_simple_ident(a))
             {
-                let after_spawn = state.spawned_roots.contains_key(&target);
+                let after_spawn = !state.live_concurrent_entries(&target).is_empty();
                 summary.releases.push(ReleaseSite {
                     function: function.to_owned(),
                     line: call_line,

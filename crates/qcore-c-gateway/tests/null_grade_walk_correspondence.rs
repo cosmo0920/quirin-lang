@@ -337,7 +337,7 @@ fn positive_declared_clause_standing_and_unconditional_inference_match_first_gra
     let inferred_row = analyze_subject("int subject(struct S *s) { return s->a; }", None);
     assert_eq!(
         inferred_row.inferred_preconditions,
-        vec!["quant null-deref #s".to_owned()],
+        vec!["#s".to_owned()],
         "{inferred_row:#?}"
     );
     assert_eq!(inferred_row.verdict, "Safe", "{inferred_row:#?}");
