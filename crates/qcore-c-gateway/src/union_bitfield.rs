@@ -560,16 +560,56 @@ pub(crate) fn punned(
     found
 }
 
+/// Strip top-level `const`/`restrict`/`__restrict` qualifiers so whole-union
+/// writes or addresses (e.g. `union U`) still match a union read through a
+/// qualified pointer (e.g. `const union U *`).
+fn strip_top_qualifiers(ty: &str) -> &str {
+    let mut ty = ty.trim();
+    loop {
+        let stripped = ty
+            .strip_prefix("const ")
+            .or_else(|| ty.strip_prefix("restrict "))
+            .or_else(|| ty.strip_prefix("__restrict "))
+            .or_else(|| ty.strip_suffix(" const"))
+            .or_else(|| ty.strip_suffix(" restrict"))
+            .or_else(|| ty.strip_suffix(" __restrict"))
+            .map(str::trim);
+        match stripped {
+            Some(next) if next.len() < ty.len() => ty = next,
+            _ => return ty,
+        }
+    }
+}
+
 fn writes_other_member(
-    mut place: &Value,
+    place: &Value,
     facts: &RecordFacts,
     record: &str,
     member: &str,
     union_type: &str,
 ) -> bool {
-    let mut outer = true;
+    writes_other_member_inner(
+        place,
+        facts,
+        record,
+        member,
+        strip_top_qualifiers(union_type),
+        true,
+    )
+}
+
+fn writes_other_member_inner(
+    mut place: &Value,
+    facts: &RecordFacts,
+    record: &str,
+    member: &str,
+    unqualified_union_type: &str,
+    mut outer: bool,
+) -> bool {
     loop {
-        if outer && qual(place) == Some(union_type) {
+        if outer
+            && qual(place).map(strip_top_qualifiers) == Some(unqualified_union_type)
+        {
             return true;
         }
         match kind(place) {
@@ -583,7 +623,33 @@ fn writes_other_member(
                     return true;
                 }
             }
-            "ArraySubscriptExpr" | "UnaryOperator" => outer = false,
+            "ArraySubscriptExpr" => {
+                return children(place).iter().any(|child| {
+                    qual(child).is_none_or(|ty| ty.contains('*') || ty.contains('['))
+                        && writes_other_member_inner(
+                            child,
+                            facts,
+                            record,
+                            member,
+                            unqualified_union_type,
+                            false,
+                        )
+                });
+            }
+            "BinaryOperator" if matches!(place["opcode"].as_str(), Some("+" | "-")) => {
+                return children(place).iter().any(|child| {
+                    qual(child).is_none_or(|ty| ty.contains('*') || ty.contains('['))
+                        && writes_other_member_inner(
+                            child,
+                            facts,
+                            record,
+                            member,
+                            unqualified_union_type,
+                            false,
+                        )
+                });
+            }
+            "UnaryOperator" => outer = false,
             _ => return false,
         }
         let Some(inner) = children(place).first() else {
