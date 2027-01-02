@@ -379,9 +379,10 @@ fn a_double_delete_is_a_candidate() {
 
 /// Rule 11v (6): every copy or escape of a tracked key refuses (README §1
 /// rows 5-12): a copy, an uncontracted callee, a member or global store, a
-/// return, an address, a comparison, an expression actual, `&key` at the
-/// by-value delete, and the setter (its declaration is withheld from the
-/// function map, so its key is no custody actual).
+/// return, an address, a comparison, an expression actual, and `&key` at the
+/// by-value delete. (`pthread_setspecific` on a tracked key is admitted by
+/// card CG25-THREAD-KEY-SETTER-PLACE and tested in
+/// `tests/thread_key_setter_place.rs`.)
 #[test]
 fn copy_and_escape_forms_are_refused() {
     if !clang_available() {
@@ -396,7 +397,6 @@ fn copy_and_escape_forms_are_refused() {
         ("{ pthread_key_t *p = &key; (void) p; }", STRAY),
         ("if (key == 0) return;", STRAY),
         ("v = pthread_getspecific(key + 0); (void) v;", STRAY),
-        ("pthread_setspecific(key, \"value\");", STRAY),
     ] {
         let source = format!("void subject(void) {{ {CREATED} {body} pthread_key_delete(key); }}");
         let run = run(&source);

@@ -969,8 +969,40 @@ impl Parser<'_> {
                 self.retained_spelling(actual(retention.retained))
                     .or_else(|| self.static_object_spelling(actual(retention.retained)))
             };
+            // Card CG25-THREAD-KEY-SETTER-PLACE: when a retaining declaration
+            // carries a by-value `thread_key` use position (`pthread_setspecific`)
+            // and the call names a tracked automatic key `k` of this function,
+            // the key's lifetime is tracked by this frame (it must be deleted
+            // before exit or it leaks), so a `global` retention is held by `k`'s
+            // tracked site rather than `global`. Untracked keys (static or
+            // formal) keep `HolderSpelling::Global`.
+            let tracked_key = declaration
+                .contract
+                .parameter_kinds
+                .iter()
+                .find_map(|(position, kind)| {
+                    (*kind == qcore_schemas::contract::ResourceKind::ThreadKey
+                        && matches!(
+                            declaration.contract.parameters.get(*position),
+                            Some(qcore_schemas::contract::ResourceParameterMode::Borrowed)
+                        ))
+                    .then(|| actual(*position))
+                    .flatten()
+                    .and_then(|argument| match super::strip_parentheses(argument) {
+                        [name] if is_identifier(name) => Some(*name),
+                        _ => None,
+                    })
+                    .filter(|name| {
+                        self.in_place_names.kind(name)
+                            == Some(qcore_schemas::contract::ResourceKind::ThreadKey)
+                            && self.automatic_key(name)
+                    })
+                });
             let held = match retention.holder {
-                RetentionHolder::Global => Some((HolderSpelling::Global, "global".to_owned())),
+                RetentionHolder::Global => match tracked_key {
+                    Some(key) => Some((HolderSpelling::Name(key.to_owned()), key.to_owned())),
+                    None => Some((HolderSpelling::Global, "global".to_owned())),
+                },
                 RetentionHolder::Result { nullable } => {
                     Some((HolderSpelling::Result { nullable }, "result".to_owned()))
                 }
@@ -978,7 +1010,7 @@ impl Parser<'_> {
             };
             let holder_text = match retention.holder {
                 RetentionHolder::Parameter { index } => actual(index).map(|a| a.join(" ")),
-                RetentionHolder::Global => Some("global".to_owned()),
+                RetentionHolder::Global => Some(tracked_key.unwrap_or("global").to_owned()),
                 RetentionHolder::Result { .. } => Some("the returned object".to_owned()),
             }
             .unwrap_or_else(|| "?".to_owned());

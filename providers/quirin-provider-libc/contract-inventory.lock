@@ -2327,7 +2327,7 @@
       "sha256": "32e26f8ea85eb34337760ba2b0f5350ce7fdc683c9551425faffd4e3cd81940f"
     },
     "libc/threads.qv": {
-      "clause_count": 150,
+      "clause_count": 151,
       "declaration_count": 32,
       "declarations": [
         {
@@ -2559,7 +2559,7 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 6,
+          "clauses": 7,
           "name": "pthread_setspecific",
           "resource_mode": null,
           "resource_table": "retaining"
@@ -2696,7 +2696,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "850f652a82e5b2e56c831433313610a9538356a9a0d5e1310bd1656cb2a294bd"
+      "sha256": "080da39429938ac572e9f993f12b5cfcdc5d86162c53427d78427e8664cff9c6"
     },
     "libc/time.qv": {
       "clause_count": 45,

@@ -1447,8 +1447,8 @@
     {
       "function": "pthread_setspecific",
       "module": "libc/threads.qv",
-      "contract_sha256": "b57219a4d59114d8398f2b957040cf208d5a09214f28a9fa01bab825218054dc",
-      "pinned_at": "2026-11-04T16:14:29Z"
+      "contract_sha256": "3f8d3afdbdce69cd4e00db87155430b580a85c1b4fd85b6ed9b5533eb68bed4a",
+      "pinned_at": "2027-01-02T05:41:01Z"
     },
     {
       "function": "pthread_sigmask",

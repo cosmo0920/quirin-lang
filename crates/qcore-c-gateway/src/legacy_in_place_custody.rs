@@ -280,7 +280,10 @@ impl InPlaceNames {
             {
                 continue;
             }
-            let Some(contract) = contracts.contract(callee) else {
+            let Some(contract) = contracts
+                .contract(callee)
+                .or_else(|| contracts.retaining_contract(callee).map(|r| &r.contract))
+            else {
                 continue;
             };
             let Some(spans) = call_argument_spans(&texts, index) else {
@@ -664,6 +667,19 @@ impl Parser<'_> {
                 {
                     return Err(STATIC_KEY_RELEASE_REFUSAL.to_owned());
                 }
+                // Card CG25-THREAD-KEY-SETTER-PLACE: a by-value use of an
+                // automatic local key this function never created with
+                // `pthread_key_create` is an uninitialized key use and must
+                // refuse rather than fall through to the untracked-use reading
+                // (which is for static keys and caller formals).
+                if matches!(
+                    contract.parameters.get(position),
+                    Some(ResourceParameterMode::Borrowed)
+                ) && let Some(name) = named
+                    && self.automatic_object(name)
+                {
+                    return Err(uncertified_use_refusal(name, kind));
+                }
             }
             let name = raw
                 .filter(|_| !by_value)
@@ -704,7 +720,7 @@ impl Parser<'_> {
     /// reference to `name` in the function designates
     /// ([`every_reference_is`]), so no mention of the name can be a
     /// file-scope object the local shadows.
-    fn automatic_key(&self, name: &str) -> bool {
+    pub(super) fn automatic_key(&self, name: &str) -> bool {
         self.in_place_names.kind(name) == Some(ResourceKind::ThreadKey)
             && self.automatic_object(name)
     }
@@ -784,7 +800,8 @@ impl Parser<'_> {
         else {
             return false;
         };
-        if !nested.is_empty() || !self.declared_callees.contains(function) {
+        let declared = crate::retained_by::retained_callee(function).unwrap_or(function);
+        if !nested.is_empty() || !self.declared_callees.contains(declared) {
             return false;
         }
         mentioned.iter().all(|name| {
