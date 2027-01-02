@@ -1363,11 +1363,18 @@ pub enum StepOffset {
 /// stream as every other typed premise (so W4 derivation, W4 validation and
 /// certificate rederivation reproduce them).
 ///
-/// * `scalars`: declared non-pointer arithmetic or enumeration variables. Their
-///   bindings carry only a branch fact (the null constant's "zero"), never a
-///   custody claim, so a path on which one has no fact and a path on which it
-///   has a target-free one join to no fact, and copying one with no fact gives
-///   no fact.
+/// * `scalars`: declared non-pointer arithmetic or enumeration variables that
+///   do not satisfy the custody-carrying value predicate (`descriptor_names`).
+///   Their bindings carry only a branch fact (the null constant's "zero"),
+///   never a custody claim, so a path on which one has no fact and a path on
+///   which it has a target-free one join to no fact, and copying one with no
+///   fact gives no fact.
+/// * `descriptor_names` (card **W43-INDEX-TRAVERSAL-DESCRIPTOR-PREDICATE**):
+///   the names identified by [`descriptor_custody::DescriptorNames`] in this
+///   function. Excluded from `scalars` at build time and re-checked by every
+///   scalar-fact join, copy, and return admission so a descriptor-carrying
+///   `int` is never treated as a custody-free scalar even when its binding has
+///   no target on a path.
 /// * `pointers`: declared `SCALAR *`, `SCALAR [N]` and `struct T *` objects
 ///   other than the formal parameters.
 ///   Copying one that no reaching path bound gives a copy no path binds.
@@ -1383,6 +1390,11 @@ pub enum StepOffset {
 pub struct TraversalNames {
     pub scalars: BTreeSet<String>,
     pub pointers: BTreeSet<String>,
+    /// Card **W43-INDEX-TRAVERSAL-DESCRIPTOR-PREDICATE**: the names the
+    /// custody-carrying value predicate (`descriptor_custody::DescriptorNames`)
+    /// identifies in this function.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub descriptor_names: BTreeSet<String>,
     /// Card **CG10-MEMBER-STORE-RETAINED-BY** (rule 70): the `(copy, source)`
     /// pairs [`retained_formal_copies`] admits.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -1406,6 +1418,15 @@ pub struct TraversalNames {
     /// `null_tested` every write of which is a load, null or a literal.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub loaded_returns: BTreeSet<String>,
+}
+
+impl TraversalNames {
+    /// Card **W43-INDEX-TRAVERSAL-DESCRIPTOR-PREDICATE**: whether `name` is a
+    /// declared scalar that does not satisfy the custody-carrying value
+    /// predicate (`descriptor_names`).
+    pub fn is_custody_free_scalar(&self, name: &str) -> bool {
+        self.scalars.contains(name) && !self.descriptor_names.contains(name)
+    }
 }
 
 /// Card **AOM-BINDING-POISON**. What a refused statement may do to the binding
@@ -5620,7 +5641,14 @@ fn build_function_cfg_unscoped(
             &parser.caller_formals,
         );
     }
-    let (scalars, mut pointers) = parser.typed_types.traversal_names();
+    let (mut scalars, mut pointers) = parser.typed_types.traversal_names();
+    // Card W43-INDEX-TRAVERSAL-DESCRIPTOR-PREDICATE: exclude names the
+    // custody-carrying value predicate (`DescriptorNames`) identifies from
+    // `TraversalNames::scalars` so descriptor-carrying `int` variables are
+    // never read as custody-free traversal scalars by the scalar-fact join,
+    // copy, or return rules.
+    let descriptor_names = parser.descriptor_names.names().clone();
+    scalars.retain(|name| !descriptor_names.contains(name));
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
         let facts = storage_duration_route::mentions_volatile(tokens, body_start)
             .then(|| parser.storage_facts().map(|(_, facts)| facts));
@@ -5676,6 +5704,7 @@ fn build_function_cfg_unscoped(
     cfg.traversal = TraversalNames {
         scalars,
         pointers,
+        descriptor_names,
         retained_copies,
         custody_free,
         borrowed_path,

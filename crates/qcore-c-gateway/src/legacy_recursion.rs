@@ -559,10 +559,16 @@ pub(crate) fn combine(mut zero: LegacyCfg, mut nonzero: LegacyCfg) -> LegacyCfg 
     // or copied fact becomes no fact), so a combination keeps a name only when
     // both contexts declared it the same way. They are built from one body, so
     // this is the identity in practice and the fail-closed answer otherwise.
+    // Card W43-INDEX-TRAVERSAL-DESCRIPTOR-PREDICATE: `descriptor_names` only
+    // excludes, so the union is the fail-closed combination.
+    zero.traversal
+        .descriptor_names
+        .extend(nonzero.traversal.descriptor_names.iter().cloned());
     zero.traversal.scalars = zero
         .traversal
         .scalars
         .intersection(&nonzero.traversal.scalars)
+        .filter(|name| !zero.traversal.descriptor_names.contains(*name))
         .cloned()
         .collect();
     zero.traversal.pointers = zero

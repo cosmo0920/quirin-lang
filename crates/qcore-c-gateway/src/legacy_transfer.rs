@@ -706,7 +706,7 @@ impl AbstractState {
     /// [`Self::join_with_options`] outside a sanctioned out-slot analysis.
     #[cfg(test)]
     pub(super) fn join(&mut self, incoming: &Self, scalars: &BTreeSet<String>) -> bool {
-        self.join_with_options(incoming, scalars, false)
+        self.join_with_options(incoming, scalars, &BTreeSet::new(), false)
     }
 
     /// Forget the guard facts of C04.24 ([`Self::guarded_nonnull`],
@@ -742,12 +742,19 @@ impl AbstractState {
     /// carry a target (a descriptor a contracted call produced) keeps the
     /// generic arm.
     ///
+    /// Card **W43-INDEX-TRAVERSAL-DESCRIPTOR-PREDICATE**: `descriptor_names`
+    /// are the custody-carrying integer names ([`TraversalNames::descriptor_names`]).
+    /// Any name in `descriptor_names` is excluded from the scalar-fact join
+    /// even when its binding carries no target on one path, so a descriptor
+    /// variable joined with a target-free path keeps the generic arm.
+    ///
     /// `allow_mutually_exclusive_out_join` is
     /// [`widened_out_slot::join_edge`]'s: every analysis joins through it.
     pub(super) fn join_with_options(
         &mut self,
         incoming: &Self,
         scalars: &BTreeSet<String>,
+        descriptor_names: &BTreeSet<String>,
         allow_mutually_exclusive_out_join: bool,
     ) -> bool {
         let before = self.clone();
@@ -765,6 +772,7 @@ impl AbstractState {
             .collect::<BTreeSet<_>>();
         for variable in variables {
             let one_sided_scalar_fact = scalars.contains(&variable)
+                && !descriptor_names.contains(&variable)
                 && match (
                     self.pointers.get(&variable),
                     incoming.pointers.get(&variable),
@@ -2318,9 +2326,11 @@ pub(super) fn observe_exit(
     node: &LegacyCfgNode,
     state: &AbstractState,
     entry: &EntryCustody,
-    // Card W43-INDEX-TRAVERSAL: the declared scalars, whose target-free
-    // binding returns no custody (see the `EscapeIfOwned` transfer arm).
-    scalars: &BTreeSet<String>,
+    // Card W43-INDEX-TRAVERSAL & W43-INDEX-TRAVERSAL-DESCRIPTOR-PREDICATE:
+    // the traversal names, whose non-descriptor declared scalars return no
+    // custody when their binding is target-free (see the `EscapeIfOwned`
+    // transfer arm).
+    traversal: &TraversalNames,
     kinds: &BTreeMap<usize, ResourceKind>,
 ) -> ExitObservation {
     let returned = match &node.instruction {
@@ -2362,7 +2372,9 @@ pub(super) fn observe_exit(
         LegacyInstruction::EscapeIfOwned { source } | LegacyInstruction::Escape { source } => {
             match state.pointers.get(source) {
                 None => ReturnedValue::None,
-                Some(pointer) if scalars.contains(source) && pointer.targets.is_empty() => {
+                Some(pointer)
+                    if traversal.is_custody_free_scalar(source) && pointer.targets.is_empty() =>
+                {
                     ReturnedValue::None
                 }
                 // Card W43-RESULT-ALIAS-RETURNED: a derived binding over one
@@ -2414,7 +2426,7 @@ pub(super) fn observe_exit(
             exact_formal_return::Flow::Null
         ),
         LegacyInstruction::EscapeIfOwned { source } | LegacyInstruction::Escape { source } => {
-            !scalars.contains(source)
+            !traversal.is_custody_free_scalar(source)
                 && state.pointers.get(source).is_some_and(|pointer| {
                     !pointer.unknown
                         && pointer.targets.is_empty()
@@ -3811,7 +3823,9 @@ fn analyze_cfg_with_entry_collected(
                 }
                 _ => continue,
             };
-            if context.traversal.scalars.contains(source) || state.guarded_null.contains(source) {
+            if context.traversal.is_custody_free_scalar(source)
+                || state.guarded_null.contains(source)
+            {
                 continue;
             }
             if state.pointers.get(source).is_some_and(|ptr| !ptr.unknown) {
@@ -4037,7 +4051,7 @@ fn analyze_cfg_with_entry_collected(
             node,
             &output,
             entry_custody,
-            &context.traversal.scalars,
+            &context.traversal,
             &context.site_kinds,
         ));
         exits.push(observe_residual(
@@ -7222,8 +7236,8 @@ pub(super) fn transfer_base(
             destination,
             source,
         } if !state.pointers.contains_key(source)
-            && ((context.traversal.scalars.contains(destination)
-                && context.traversal.scalars.contains(source))
+            && ((context.traversal.is_custody_free_scalar(destination)
+                && context.traversal.is_custody_free_scalar(source))
                 || (context.traversal.pointers.contains(destination)
                     && context.traversal.pointers.contains(source))
                 || context
@@ -7457,10 +7471,12 @@ pub(super) fn transfer_base(
             if !state.pointers.contains_key(source)
                 && context.traversal.custody_free.is_const_cursor(source) => {}
         LegacyInstruction::EscapeIfOwned { source } => {
-            // Card W43-INDEX-TRAVERSAL: returning a declared scalar whose
-            // binding carries no target (a counter's zero fact) returns no
-            // custody, exactly as returning one with no binding does.
-            let scalar_fact = context.traversal.scalars.contains(source)
+            // Card W43-INDEX-TRAVERSAL & W43-INDEX-TRAVERSAL-DESCRIPTOR-PREDICATE:
+            // returning a declared non-descriptor scalar whose binding carries
+            // no target (a counter's zero fact) returns no custody, exactly as
+            // returning one with no binding does. A descriptor-carrying `int`
+            // (in `descriptor_names`) is never read as a custody-free scalar.
+            let scalar_fact = context.traversal.is_custody_free_scalar(source)
                 && state
                     .pointers
                     .get(source)

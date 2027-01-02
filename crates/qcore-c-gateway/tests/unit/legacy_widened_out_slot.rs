@@ -98,7 +98,7 @@ fn mutually_exclusive_join_defers_widening_past_eight_targets() {
         if site == 1 {
             joined = branch;
         } else {
-            joined.join_with_options(&branch, &BTreeSet::new(), true);
+            joined.join_with_options(&branch, &BTreeSet::new(), &BTreeSet::new(), true);
         }
     }
     assert!(!joined.widened);

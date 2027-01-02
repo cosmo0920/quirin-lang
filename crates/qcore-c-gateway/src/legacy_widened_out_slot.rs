@@ -137,6 +137,7 @@ pub(in super::super) fn join_edge(
     current.join_with_options(
         edge_output,
         &cfg.traversal.scalars,
+        &cfg.traversal.descriptor_names,
         !context.sanctioned.is_empty(),
     )
 }
