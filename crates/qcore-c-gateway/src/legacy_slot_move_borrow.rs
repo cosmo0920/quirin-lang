@@ -1174,6 +1174,11 @@ fn collect_reads(instruction: &LegacyInstruction, out: &mut BTreeSet<String>) {
                 super::sub_object_store::StoredValue::Untracked => {}
                 super::sub_object_store::StoredValue::Name(name) => push_place_root(out, name),
                 super::sub_object_store::StoredValue::Call(call) => collect_reads(call, out),
+                super::sub_object_store::StoredValue::PointerExpr { untracked_places } => {
+                    for place in untracked_places {
+                        push_place_root(out, place);
+                    }
+                }
             }
             for base in value_bases {
                 push_place_root(out, base);

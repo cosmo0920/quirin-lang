@@ -603,9 +603,36 @@ impl Parser<'_> {
                 chains.extend(rhs_chains);
                 sub_object_store::ValueSyntax::Scalar(rhs_bases)
             }
+            Err(_) if destination.member == sub_object_store::MemberKind::Pointer => {
+                // Card W45-SUB-OBJECT-STORE-VALUE-SHAPES: admit non-owning
+                // pointer-member reads (`x->f = y->g`) and pointer + scalar
+                // offset arithmetic (`w->op_limit = w->op + len`,
+                // `w->end = buf + len`), checking all W43/W44 base and
+                // non-tracking obligations at transfer time.
+                let shape = sub_object_store::read_pointer_value_shape(
+                    right,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.sub_object_roots,
+                    &self.typed_bases,
+                    &self.formal_parameters,
+                )?;
+                chains.extend(shape.chains);
+                sub_object_store::ValueSyntax::PointerExpr {
+                    bases: shape.bases,
+                    untracked_places: shape.untracked_places,
+                }
+            }
             Err(_) => return None,
         };
         let (value, value_bases) = match syntax {
+            sub_object_store::ValueSyntax::PointerExpr {
+                bases,
+                untracked_places,
+            } => (
+                sub_object_store::StoredValue::PointerExpr { untracked_places },
+                bases,
+            ),
             sub_object_store::ValueSyntax::Scalar(bases) if destination.local_array => {
                 (sub_object_store::StoredValue::Untracked, bases)
             }

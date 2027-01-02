@@ -269,6 +269,7 @@ impl Parser<'_> {
                         sub_object_store::ValueSyntax::Untracked => "untracked",
                         sub_object_store::ValueSyntax::Name(_) => "name",
                         sub_object_store::ValueSyntax::Call(_) => "call",
+                        sub_object_store::ValueSyntax::PointerExpr { .. } => "pointer-expr",
                     },
                 ),
             },

@@ -196,6 +196,13 @@ pub enum StoredValue {
     /// `Borrowed`, applied first, whose result is bound to
     /// [`STORE_TEMPORARY`] and then decided as a name.
     Call(Box<super::LegacyInstruction>),
+    /// Card **W45-SUB-OBJECT-STORE-VALUE-SHAPES**: a non-owning pointer-member
+    /// read (`y->g`, `s.g`, `y->a->g`) or pointer + scalar offset arithmetic
+    /// (`w->op + len`, `buf + len`). Every place in `untracked_places` must
+    /// satisfy [`stores_no_identity`] at transfer time (no tracked target, not
+    /// unknown), while all dereferenced bases and intermediate links are
+    /// checked via `value_bases` and `chains`.
+    PointerExpr { untracked_places: Vec<String> },
 }
 
 /// The temporary a stored call result is bound to between the call and the
@@ -1177,6 +1184,254 @@ fn split_top_level_ternary(tokens: &[&str]) -> Option<(usize, usize)> {
     None
 }
 
+/// Card **W45-SUB-OBJECT-STORE-VALUE-SHAPES**: syntactic reading of a
+/// non-owning pointer-member read (`y->g`, `s.g`, `y->a->g`) or pointer +
+/// scalar offset arithmetic (`w->op + len`, `buf + len`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PointerValueShape {
+    /// Bases dereferenced by the RHS (pointer-member roots and any scalar
+    /// offset dereferences), checked via W43 `indirect_scalar_base_resolves`.
+    pub bases: Vec<String>,
+    /// Places whose bindings must satisfy [`stores_no_identity`] at transfer
+    /// time (no tracked target, not unknown).
+    pub untracked_places: Vec<String>,
+    /// W44 intermediate link obligations (for multi-hop pointer-member reads
+    /// or multi-hop scalar offsets).
+    pub chains: Vec<crate::indirect_chain_access::AccessChain>,
+}
+
+fn push_unique(list: &mut Vec<String>, item: String) {
+    if !list.contains(&item) {
+        list.push(item);
+    }
+}
+
+fn is_value_ending_token(token: &str) -> bool {
+    is_name(token)
+        || token == ")"
+        || token == "]"
+        || token.as_bytes().first().is_some_and(u8::is_ascii_digit)
+}
+
+/// Split `tokens` at the rightmost top-level binary `+` or `-`, skipping
+/// `->`, `++`, `--`, and unary `+`/`-`.
+fn split_trailing_additive<'a, 'b>(
+    tokens: &'b [&'a str],
+) -> Option<(&'b [&'a str], &'b [&'a str])> {
+    let mut paren = 0usize;
+    let mut bracket = 0usize;
+    let mut split = None;
+    for (index, &token) in tokens.iter().enumerate() {
+        match token {
+            "(" => paren += 1,
+            ")" => paren = paren.checked_sub(1)?,
+            "[" => bracket += 1,
+            "]" => bracket = bracket.checked_sub(1)?,
+            "+" | "-" if paren == 0 && bracket == 0 && index > 0 && index + 1 < tokens.len() => {
+                if token == "-" && tokens.get(index + 1) == Some(&">") {
+                    continue;
+                }
+                if (token == "+"
+                    && (tokens.get(index + 1) == Some(&"+") || tokens.get(index - 1) == Some(&"+")))
+                    || (token == "-"
+                        && (tokens.get(index + 1) == Some(&"-")
+                            || tokens.get(index - 1) == Some(&"-")))
+                {
+                    continue;
+                }
+                if is_value_ending_token(tokens[index - 1]) {
+                    split = Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    let at = split?;
+    Some((&tokens[..at], &tokens[at + 1..]))
+}
+
+fn read_pure_scalar_offset(
+    offset: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    typed_bases: &super::UntrackedBases,
+    bases: &mut Vec<String>,
+    chains: &mut Vec<crate::indirect_chain_access::AccessChain>,
+) -> bool {
+    if offset.is_empty() {
+        return false;
+    }
+    if is_scalar_value_expression(offset, model, types) {
+        return true;
+    }
+    let extension =
+        |t: &[&str], i: usize| crate::indirect_chain_access::scalar_chain_end(t, i, model, types);
+    let Some(plan) =
+        crate::typed_field_access::typed_scalar_value_with(offset, model, types, &extension)
+    else {
+        return false;
+    };
+    let offset_chains =
+        crate::indirect_chain_access::scalar_chains(offset, model, types, typed_bases);
+    for b in plan.bases {
+        push_unique(bases, b);
+    }
+    for ch in &offset_chains {
+        if ch.dereferenced_root {
+            push_unique(bases, ch.root.clone());
+        }
+    }
+    chains.extend(offset_chains);
+    true
+}
+
+/// Card **W45-SUB-OBJECT-STORE-VALUE-SHAPES**: read a non-owning
+/// pointer-member RHS (`y->g`, `s.g`, `y->a->g`) or pointer + scalar offset
+/// arithmetic (`w->op + len`, `buf + len`) for a store into a pointer member.
+///
+/// Formal pointer bases (`buf + len` where `buf` is a formal), local stack
+/// arrays (`local_buf + len`), local struct array members (`local.buf`),
+/// address-of expressions (`&local`), and non-scalar offsets all refuse
+/// fail-closed (`None`). Tracked/owned bases, freed bases, and unknown
+/// bindings are enforced at transfer time via `bases` and `untracked_places`.
+pub(crate) fn read_pointer_value_shape(
+    right: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    roots: &RecordRoots,
+    typed_bases: &super::UntrackedBases,
+    formals: &std::collections::BTreeSet<String>,
+) -> Option<PointerValueShape> {
+    if !types.is_readable() {
+        return None;
+    }
+    let mut cur = strip_pointer_cast(right);
+    if cur.is_empty() {
+        return None;
+    }
+    let mut bases = Vec::new();
+    let mut untracked_places = Vec::new();
+    let mut chains = Vec::new();
+    let mut saw_offset = false;
+    // Peel up to 8 left-associative trailing `+ scalar` / `- scalar` offsets.
+    for _ in 0..8 {
+        let Some((lhs, offset)) = split_trailing_additive(cur) else {
+            break;
+        };
+        if !read_pure_scalar_offset(offset, model, types, typed_bases, &mut bases, &mut chains) {
+            return None;
+        }
+        saw_offset = true;
+        cur = strip_pointer_cast(lhs);
+        if cur.is_empty() {
+            return None;
+        }
+    }
+
+    // Form (a) / (b1): single-selection pointer-member read (`y->g`, `y[i].g`,
+    // `s.g`, `(&s)->g`, `a[i].g`).
+    if let Ok(dest) = read_destination(cur, model, types, roots)
+        && !dest.local_array
+        && dest.prefix == RootPrefix::Direct
+        && dest.links.is_empty()
+        && dest.member == MemberKind::Pointer
+    {
+        if let Some(base) = dest.base {
+            push_unique(&mut bases, base.clone());
+            push_unique(&mut untracked_places, base);
+        }
+        push_unique(&mut untracked_places, dest.place);
+        return Some(PointerValueShape {
+            bases,
+            untracked_places,
+            chains,
+        });
+    }
+
+    // Pointer-dereferenced scalar-array member (`w->buf` or `(w)->buf` where
+    // `w` is a pointer root, never a local stack struct object).
+    let deref_array_root = match cur {
+        [r, "-", ">", f] if is_name(r) && is_name(f) => Some((*r, *f)),
+        ["(", r, ")", "-", ">", f] if is_name(r) && is_name(f) => Some((*r, *f)),
+        _ => None,
+    };
+    if let Some((root, field)) = deref_array_root
+        && let Some(RootEntry::Record {
+            tag,
+            kind: RootKind::Pointer,
+            ..
+        }) = roots.entry(root)
+        && model.scalar_array_field(tag, field)
+    {
+        push_unique(&mut bases, root.to_owned());
+        push_unique(&mut untracked_places, root.to_owned());
+        return Some(PointerValueShape {
+            bases,
+            untracked_places,
+            chains,
+        });
+    }
+
+    // Multi-hop chain ending in a pointer member (or a dereferenced-root
+    // scalar-array member, never a local stack struct's array).
+    if let Ok(parsed) = crate::indirect_chain_access::parse_chain(cur, 0, model, types)
+        && parsed.end == cur.len()
+        && (parsed.member_kind == crate::indirect_chain_access::MemberKind::Pointer
+            || (parsed.member_kind == crate::indirect_chain_access::MemberKind::Array
+                && parsed.dereferenced_root))
+    {
+        if parsed.dereferenced_root {
+            push_unique(&mut bases, parsed.root.clone());
+            push_unique(&mut untracked_places, parsed.root.clone());
+        }
+        let chain = crate::indirect_chain_access::AccessChain {
+            root_never_bound: typed_bases.never_bound(&parsed.root),
+            root_bound_untracked: false,
+            root_untracked_only: false,
+            root: parsed.root,
+            dereferenced_root: parsed.dereferenced_root,
+            links: parsed.links,
+            member: parsed.member,
+        };
+        chains.push(chain);
+        return Some(PointerValueShape {
+            bases,
+            untracked_places,
+            chains,
+        });
+    }
+
+    // Form (b2): bare non-formal, non-array pointer variable + scalar offset
+    // (`buf + len`, `(char *)buf + n`).
+    if saw_offset
+        && let [name] = cur
+        && is_name(name)
+        && types.declared_type(name).is_some()
+        && !types.declared_is_scalar(name)
+        && types.scalar_element(name) != Some(crate::typed_field_access::ScalarElement::Array)
+        && types.record_array_element(name).is_none()
+        && !matches!(
+            roots.entry(name),
+            Some(
+                RootEntry::Record {
+                    kind: RootKind::Object | RootKind::Array,
+                    ..
+                } | RootEntry::LocalPointerArray
+            )
+        )
+        && !formals.contains(*name)
+    {
+        push_unique(&mut untracked_places, (*name).to_owned());
+        return Some(PointerValueShape {
+            bases,
+            untracked_places,
+            chains,
+        });
+    }
+
+    None
+}
+
 /// The syntactic reading of a value, before the classifier decides a call.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ValueSyntax {
@@ -1186,6 +1441,12 @@ pub enum ValueSyntax {
     /// One whole call: the number of trailing tokens of the right-hand side
     /// that spell it (after any cast).
     Call(usize),
+    /// Card **W45-SUB-OBJECT-STORE-VALUE-SHAPES**: a non-owning pointer-member
+    /// read or pointer + scalar offset arithmetic.
+    PointerExpr {
+        bases: Vec<String>,
+        untracked_places: Vec<String>,
+    },
 }
 
 /// The flow decision of one admitted sub-object store: the `SubObjectStore`
@@ -1272,6 +1533,14 @@ pub(super) fn transfer(
             }
             state.pointers.remove(STORE_TEMPORARY);
         }
+        StoredValue::PointerExpr { untracked_places } => {
+            if !untracked_places
+                .iter()
+                .all(|place| stores_no_identity(&state, place))
+            {
+                return refuse(state, diagnostics);
+            }
+        }
     }
     // The member's old fact no longer describes it.
     state.pointers.remove(&destination.place);
@@ -1282,7 +1551,7 @@ pub(super) fn transfer(
     state.null_member_places.remove(&destination.place);
     if destination.member == MemberKind::Pointer {
         let may_be_null = match value {
-            StoredValue::Untracked | StoredValue::Call(_) => true,
+            StoredValue::Untracked | StoredValue::Call(_) | StoredValue::PointerExpr { .. } => true,
             StoredValue::Name(name) => state
                 .pointers
                 .get(name)
@@ -1338,9 +1607,10 @@ fn bases_resolve(
         }
     });
     dest_ok
-        && value_bases
-            .iter()
-            .all(|read| super::indirect_scalar_base_resolves(state, read))
+        && value_bases.iter().all(|read| {
+            !super::base_is_const_dropped(state, read)
+                && super::indirect_scalar_base_resolves(state, read)
+        })
 }
 
 /// Whether [`transfer`] applies a stored call's effects at this state: its
