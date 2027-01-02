@@ -2161,6 +2161,11 @@ pub struct LegacyProgramSummary {
     pub entry: String,
     pub status: AnalysisStatus,
     pub functions: BTreeMap<String, LegacyFunctionSummary>,
+    /// Card **W45-REVIEW-HELD-CALL-SITE-COUNT**: per pending-review callee,
+    /// the number of textual call sites rewritten by
+    /// `review_hold::hold_call_sites` in this unit. Empty when no pending
+    /// contract held a call site.
+    pub review_held_call_sites: BTreeMap<String, usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4456,7 +4461,11 @@ fn analyze_translation_unit_under_holds_scoped(
     // is already absent from the environment (the loader withholds it); its
     // call sites are rewritten here, before the ABI gate and everything else
     // reads a call, so every consumer of the stream sees the hold.
-    let tokens = review_hold::hold_call_sites(&tokens, contracts).unwrap_or(tokens);
+    // Card W45-REVIEW-HELD-CALL-SITE-COUNT: record the exact per-callee count
+    // of rewritten call sites alongside the rewritten token stream.
+    let review_hold = review_hold::hold_call_sites_with_counts(&tokens, contracts);
+    let review_held_call_sites = review_hold.rewritten_call_sites;
+    let tokens = review_hold.tokens.unwrap_or(tokens);
     // Card W45-CONTRACT-REVISION-MODE: likewise for a pin mismatch.
     let tokens = pin_hold::hold_call_sites(&tokens, contracts).unwrap_or(tokens);
     // Card W48-RK-LOG-CALLER-FRAME (rule 32a): a caller frame's own calls.
@@ -4737,6 +4746,7 @@ fn analyze_translation_unit_under_holds_scoped(
             entry: effective_entry,
             status,
             functions,
+            review_held_call_sites,
         },
         projection_failures,
         summaries: derivation.records(),

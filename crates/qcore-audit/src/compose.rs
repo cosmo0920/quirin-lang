@@ -803,9 +803,17 @@ impl Totals {
         };
         let mut held = HeldCalls::default();
         for call in contracts.held_calls {
-            held.call_sites
-                .insert(call.callee.clone(), call.call_sites as usize);
-            held.functions.insert(call.callee, rows(call.functions));
+            if call.call_sites > 0 {
+                held.call_sites
+                    .insert(call.callee.clone(), call.call_sites as usize);
+            }
+            if call.rewritten_call_sites > 0 {
+                held.rewritten_call_sites
+                    .insert(call.callee.clone(), call.rewritten_call_sites as usize);
+            }
+            if !call.functions.is_empty() {
+                held.functions.insert(call.callee, rows(call.functions));
+            }
         }
         self.held.absorb(held);
         let mut held_retentions = HeldRetentions::default();

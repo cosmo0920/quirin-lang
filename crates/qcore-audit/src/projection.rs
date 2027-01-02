@@ -1859,6 +1859,7 @@ mod inventory_arm_tests {
                 entry: "sr5_guarded".to_owned(),
                 status,
                 functions: BTreeMap::new(),
+                review_held_call_sites: BTreeMap::new(),
             }),
         }
     }
@@ -1954,6 +1955,7 @@ mod inventory_arm_tests {
                 entry: "sr5_guarded".to_owned(),
                 status: AnalysisStatus::Safe,
                 functions: BTreeMap::new(),
+                review_held_call_sites: BTreeMap::new(),
             }),
         };
         // Gateway certificate-scope gate (refused inventory): counted once,

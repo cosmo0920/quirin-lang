@@ -41,7 +41,7 @@ use serde_json::{Value, json};
 use crate::report::AuditReport;
 
 /// What the section means, carried in the section itself.
-pub const MEANING: &str = "declared contracts, or clauses of them, marked `resource_review_pending` (contract spec C06): each is loaded and validated but withheld, discharges nothing and accuses nothing, and every call site that would apply it is held with reason code `awaiting-human-review`, and a function whose only unresolved diagnostics are held calls is Pending, never Safe; a clause-level marker holds exactly the call sites a contract-level one does, because a contract is applied as one conjunction; `held_functions` counts analysed functions with at least one recorded held call of the declaration, and `held_call_sites` counts the held-call refusals the analysis recorded; the analysis of a path stops at its first refused statement, so a later call site on the same path records no refusal of its own and the count is a lower bound on textual call sites; `category` is read from the marker's structure, never from its prose: `must-be-rewritten-before-acceptance` when the marker ends with `rewrite_before_acceptance` (its author states that the text as written is not what the body does, so unwrapping it is not a resolution), `acceptable-as-written-after-review` otherwise, and `rewrite_markers` counts the former; the category never changes a verdict; every function row holding such a call lists each held declaration's markers, reasons verbatim, in its `review_holds` member";
+pub const MEANING: &str = "declared contracts, or clauses of them, marked `resource_review_pending` (contract spec C06): each is loaded and validated but withheld, discharges nothing and accuses nothing, and every call site that would apply it is held with reason code `awaiting-human-review`, and a function whose only unresolved diagnostics are held calls is Pending, never Safe; a clause-level marker holds exactly the call sites a contract-level one does, because a contract is applied as one conjunction; `held_functions` counts analysed functions with at least one recorded held call of the declaration, `held_call_sites` counts the held-call refusals the analysis recorded, and `rewritten_call_sites` counts the call sites the gateway's hold rewrite rewrote per unit; the analysis of a path stops at its first refused statement, so a later call site on the same path records no refusal of its own and `held_call_sites` is a lower bound on `rewritten_call_sites`; `category` is read from the marker's structure, never from its prose: `must-be-rewritten-before-acceptance` when the marker ends with `rewrite_before_acceptance` (its author states that the text as written is not what the body does, so unwrapping it is not a resolution), `acceptable-as-written-after-review` otherwise, and `rewrite_markers` counts the former; the category never changes a verdict; every function row holding such a call lists each held declaration's markers, reasons verbatim, in its `review_holds` member";
 
 /// The `pending_human_review` section for one finished report.
 #[must_use]
@@ -63,6 +63,10 @@ pub fn section(contracts: &ResourceContracts, report: &AuditReport) -> Value {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HeldCalls {
     pub call_sites: BTreeMap<String, usize>,
+    /// Card **W45-REVIEW-HELD-CALL-SITE-COUNT**: per pending callee, the call
+    /// sites the gateway's hold rewrite (`review_hold::hold_call_sites`)
+    /// rewrote across analysed units.
+    pub rewritten_call_sites: BTreeMap<String, usize>,
     pub functions: BTreeMap<String, BTreeSet<(String, String, String)>>,
 }
 
@@ -74,6 +78,16 @@ impl HeldCalls {
         for unit in rows {
             let library = unit["library"].as_str().unwrap_or_default();
             let file = unit["file"].as_str().unwrap_or_default();
+            if let Some(rewritten) = unit["review_held_call_sites"].as_object() {
+                for (callee, count) in rewritten {
+                    if let Some(count) = count.as_u64()
+                        && count > 0
+                    {
+                        *held.rewritten_call_sites.entry(callee.clone()).or_default() +=
+                            count as usize;
+                    }
+                }
+            }
             for function in unit["functions"].as_array().into_iter().flatten() {
                 let name = function["function"].as_str().unwrap_or_default();
                 for diagnostic in function["diagnostics"].as_array().into_iter().flatten() {
@@ -96,6 +110,9 @@ impl HeldCalls {
     pub fn absorb(&mut self, other: Self) {
         for (callee, count) in other.call_sites {
             *self.call_sites.entry(callee).or_default() += count;
+        }
+        for (callee, count) in other.rewritten_call_sites {
+            *self.rewritten_call_sites.entry(callee).or_default() += count;
         }
         for (callee, rows) in other.functions {
             self.functions.entry(callee).or_default().extend(rows);
@@ -177,6 +194,11 @@ pub fn render(markers: &PendingMarkers, held: &HeldCalls) -> Value {
                 "module_sha256": marker.module_sha256,
                 "held_functions": held.functions.get(&marker.function).map_or(0, BTreeSet::len),
                 "held_call_sites": held.call_sites.get(&marker.function).copied().unwrap_or(0),
+                "rewritten_call_sites": held
+                    .rewritten_call_sites
+                    .get(&marker.function)
+                    .copied()
+                    .unwrap_or(0),
             })
         })
         .collect::<Vec<_>>();
@@ -199,6 +221,7 @@ pub fn render(markers: &PendingMarkers, held: &HeldCalls) -> Value {
             .count(),
         "held_functions": held_functions,
         "held_call_sites": held.call_sites.values().sum::<usize>(),
+        "rewritten_call_sites": held.rewritten_call_sites.values().sum::<usize>(),
         "entries": entries,
     })
 }
@@ -263,6 +286,7 @@ contract {
         assert_eq!(value["declarations"], 0);
         assert_eq!(value["markers"], 0);
         assert_eq!(value["held_call_sites"], 0);
+        assert_eq!(value["rewritten_call_sites"], 0);
         assert_eq!(value["entries"], json!([]));
         assert_eq!(
             tally(&value),
@@ -307,8 +331,11 @@ contract {
         assert_eq!(value["held_functions"], 2);
         // `w`'s second call to `k_close` follows its first refused statement,
         // where the analysis of that path stops, so it records no refusal of
-        // its own: the count is of recorded refusals, as the meaning says.
+        // its own: `held_call_sites` counts recorded refusals (2), while
+        // `rewritten_call_sites` counts every call site rewritten by the
+        // gateway's hold rewrite (3; card W45-REVIEW-HELD-CALL-SITE-COUNT).
         assert_eq!(value["held_call_sites"], 2);
+        assert_eq!(value["rewritten_call_sites"], 3);
         let entry = &value["entries"][0];
         assert_eq!(entry["function"], "k_close");
         assert_eq!(entry["scope"], "clause");
@@ -326,6 +353,7 @@ contract {
             qcore_schemas::sha256_hex(CONTRACTS.as_bytes())
         );
         assert_eq!(entry["held_call_sites"], 2);
+        assert_eq!(entry["rewritten_call_sites"], 3);
         // Card W45-HELD-UNIT-REASON-CODE-NAMES-HOLD-FIRST: the unit carries the
         // review code only when nothing else is open.
         let rows = report.unit_rows();

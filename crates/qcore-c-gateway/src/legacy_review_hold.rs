@@ -61,6 +61,8 @@
 //! rule (card W44-LEAK-PIN-AUDIT), so no verdict moves towards `Safe` or
 //! towards `Unsafe` because of a pending contract.
 
+use std::collections::BTreeMap;
+
 use qcore_schemas::contract::ResourceContracts;
 
 use super::Token;
@@ -99,26 +101,52 @@ pub fn held_call(description: &str) -> Option<&str> {
         ))
 }
 
+/// The result of rewriting pending-review call sites in one token stream
+/// (card **W45-REVIEW-HELD-CALL-SITE-COUNT**).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct HoldRewrite {
+    /// The rewritten token stream, or `None` when no call site was rewritten.
+    pub tokens: Option<Vec<Token>>,
+    /// Per pending callee, the number of call sites rewritten in this unit.
+    pub rewritten_call_sites: BTreeMap<String, usize>,
+}
+
+/// Rewrite every call site of a pending callee so that the rest of the analyzer
+/// sees an uncontracted, *named* callee, and return the per-callee count of
+/// rewritten call sites (card **W45-REVIEW-HELD-CALL-SITE-COUNT**).
+pub(crate) fn hold_call_sites_with_counts(
+    tokens: &[Token],
+    contracts: &ResourceContracts,
+) -> HoldRewrite {
+    let pending = contracts.pending_review();
+    if pending.is_empty() {
+        return HoldRewrite::default();
+    }
+    let mut rewritten: Option<Vec<Token>> = None;
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for index in 0..tokens.len() {
+        if tokens.get(index + 1).is_none_or(|token| token.text != "(") {
+            continue;
+        }
+        let callee = &tokens[index].text;
+        if !pending.contains_key(callee) || !is_call_position(tokens, index) {
+            continue;
+        }
+        *counts.entry(callee.clone()).or_default() += 1;
+        let target = rewritten.get_or_insert_with(|| tokens.to_vec());
+        target[index].text = format!("{HELD_PREFIX}{callee}");
+    }
+    HoldRewrite {
+        tokens: rewritten,
+        rewritten_call_sites: counts,
+    }
+}
+
 /// Rewrite every call site of a pending callee so that the rest of the analyzer
 /// sees an uncontracted, *named* callee. `None` means the stream is unchanged.
 pub(crate) fn hold_call_sites(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<Vec<Token>> {
-    let pending = contracts.pending_review();
-    if pending.is_empty() {
-        return None;
-    }
-    let mut rewritten: Option<Vec<Token>> = None;
-    for index in 0..tokens.len() {
-        if tokens.get(index + 1).is_none_or(|token| token.text != "(") {
-            continue;
-        }
-        if !pending.contains_key(&tokens[index].text) || !is_call_position(tokens, index) {
-            continue;
-        }
-        let target = rewritten.get_or_insert_with(|| tokens.to_vec());
-        target[index].text = format!("{HELD_PREFIX}{}", tokens[index].text);
-    }
-    rewritten
+    hold_call_sites_with_counts(tokens, contracts).tokens
 }

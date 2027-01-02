@@ -372,7 +372,7 @@ fn per_configuration_checkpoints_match_whole_and_resume_independently() {
     // RETENTION-HOLD-RUN-SECTION: schema 7 carries held retentions; card
     // CHECKPOINT-COMPOSITION-OMITS-PRODUCTS: schema 8 carries component
     // provenance and S3 lifetime-protocol fold evidence.
-    assert_eq!(summary["schema_version"], 8);
+    assert_eq!(summary["schema_version"], 9);
     assert_eq!(summary["units"].as_array().unwrap().len(), 1);
     let full = fixture.dump(&["--full", sample_path]);
     succeeded(&full);

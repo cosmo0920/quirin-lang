@@ -1715,11 +1715,16 @@ fn compute_group(
             pending_markers: markers.markers.len() as u64,
             held_calls: held
                 .call_sites
-                .iter()
-                .map(|(callee, sites)| {
+                .keys()
+                .chain(held.rewritten_call_sites.keys())
+                .chain(held.functions.keys())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .map(|callee| {
                     held_record(
                         callee,
-                        *sites,
+                        held.call_sites.get(callee).copied().unwrap_or(0),
+                        held.rewritten_call_sites.get(callee).copied().unwrap_or(0),
                         held.functions.get(callee).into_iter().flatten(),
                     )
                 })
@@ -1728,7 +1733,7 @@ fn compute_group(
             pin_held_calls: facts
                 .held
                 .iter()
-                .map(|(callee, (sites, rows))| held_record(callee, *sites, rows))
+                .map(|(callee, (sites, rows))| held_record(callee, *sites, 0, rows))
                 .collect(),
             callback_members,
             bounds_rows,
@@ -1820,11 +1825,13 @@ struct GroupBuilder {
 fn held_record<'a>(
     callee: &str,
     sites: usize,
+    rewritten_sites: usize,
     rows: impl IntoIterator<Item = &'a (String, String, String)>,
 ) -> HeldCallRecord {
     HeldCallRecord {
         callee: callee.to_owned(),
         call_sites: sites as u64,
+        rewritten_call_sites: rewritten_sites as u64,
         functions: rows
             .into_iter()
             .map(|(library, file, function)| HeldFunction {

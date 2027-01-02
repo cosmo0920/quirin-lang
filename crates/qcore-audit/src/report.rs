@@ -1262,13 +1262,22 @@ impl AuditReport {
             .iter()
             .filter(|name| summary.is_none_or(|summary| !summary.functions.contains_key(*name)))
             .collect::<Vec<_>>();
-        self.units.push(json!({
+        let mut unit_row = json!({
             "library": library, "file": file, "status": status, "reason": reason,
             "reason_code": reason_code(reason.as_deref()),
             "source_functions": source_functions, "functions": functions,
             "not_projected": not_projected, "diagnostic_counts": counts,
             "origin_coordinates": origin_coordinates(locations),
-        }));
+        });
+        // Card W45-REVIEW-HELD-CALL-SITE-COUNT: per pending callee, the call
+        // sites the gateway's hold rewrite rewrote in this unit. Omitted when
+        // empty so every unit without pending-review holds is byte-identical.
+        if let Some(summary) = summary
+            && !summary.review_held_call_sites.is_empty()
+        {
+            unit_row["review_held_call_sites"] = json!(summary.review_held_call_sites);
+        }
+        self.units.push(unit_row);
         // Card W45-USER-CONTRACT-PLUGINS: the callee chains of this unit.
         if let (Some(links), Some(row)) = (&self.plugin_links, self.units.last_mut()) {
             crate::user_plugins::fold_unit(links, row, result);

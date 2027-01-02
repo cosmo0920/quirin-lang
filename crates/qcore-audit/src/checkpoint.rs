@@ -79,7 +79,11 @@ pub const FORMAT_VERSION: u16 = 1;
 // fold evidence (`lifetime_fold`) in the global section so composed runs write
 // `.components.json` and `callback_members.lifetime_protocols` byte-identically
 // to a fresh run.
-pub const SCHEMA_VERSION: u32 = 8;
+// Card W45-REVIEW-HELD-CALL-SITE-COUNT: schema 9 carries each pending callee's
+// `rewritten_call_sites` count alongside `call_sites` in `HeldCallRecord` so
+// composed runs publish `pending_human_review.rewritten_call_sites` identically
+// to a fresh run.
+pub const SCHEMA_VERSION: u32 = 9;
 /// The sections of a schema-1 file, in file order.
 pub const SECTIONS: [&str; 10] = [
     "identity",
@@ -656,6 +660,7 @@ pub struct ModuleDigest {
 pub struct HeldCallRecord {
     pub callee: String,
     pub call_sites: u64,
+    pub rewritten_call_sites: u64,
     pub functions: Vec<HeldFunction>,
 }
 
@@ -1921,6 +1926,7 @@ pub(crate) mod tests {
                 pin_held_calls: vec![HeldCallRecord {
                     callee: "k".into(),
                     call_sites: 2,
+                    rewritten_call_sites: 0,
                     functions: vec![HeldFunction {
                         library: "lib".into(),
                         file: "a.c".into(),
@@ -2129,7 +2135,7 @@ pub(crate) mod tests {
     #[test]
     fn old_and_future_schema_versions_are_refused() {
         let sections = sample().encode_sections().unwrap();
-        for version in [2, 3, 7, SCHEMA_VERSION + 1] {
+        for version in [2, 3, 7, 8, SCHEMA_VERSION + 1] {
             let header = Header {
                 schema_version: version,
                 sections: sections
