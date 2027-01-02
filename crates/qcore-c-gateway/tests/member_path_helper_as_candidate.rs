@@ -202,19 +202,20 @@ fn run_subject(source: &str, with_run: bool) -> SubjectRun {
         Arc::new(RunMemberFacts::new(vec![facts], BTreeMap::new()))
     });
     let outcome = scoped(run, || {
-        analyze_unrestricted_c11(
+        let outcome = analyze_unrestricted_c11(
             &C11TranslationUnit {
                 source: &text,
                 ..Default::default()
             },
             "subject",
             &contracts(),
-        )
+        )?;
+        if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
+            check_legacy_safety_certificate(certificate).expect("a Safe result must recheck");
+        }
+        Ok::<_, qcore_c_gateway::legacy_c::LegacyCError>(outcome)
     })
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
-    if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
-        check_legacy_safety_certificate(certificate).expect("a Safe result must recheck");
-    }
     let summary = match &outcome {
         UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
         UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),

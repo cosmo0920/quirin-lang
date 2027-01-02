@@ -157,7 +157,7 @@ fn storing_borrowed_pointer_into_formal_member_stays_non_safe() {
         return;
     }
     for body in [
-        "void subject(struct Holder *s, void *borrowed) { s->slot = borrowed; }",
+        "void subject(void *borrowed) { struct Holder *s = q_alloc(16); if (!s) return; s->slot = borrowed; q_free(s); }",
         "void subject(struct Holder *s) { void *l = s->other; s->slot = l; }",
     ] {
         let row = analyze_row(body, "subject");

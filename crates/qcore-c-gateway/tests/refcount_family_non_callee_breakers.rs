@@ -83,13 +83,14 @@ module contract;
 extern fn q_malloc(n: usize) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
     ensures normal resource_return_owned(nonnull);
 };
 
 extern fn q_free(p: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
-    ensures normal resource_released(p);
+    ensures normal resource_released(p, nullable);
     ensures normal resource_return_none();
 };
 

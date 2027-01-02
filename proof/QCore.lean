@@ -303,6 +303,7 @@ import QCore.CtLegacyCRefusalCompleteness
 import QCore.CtMutexGuardProofs
 import QCore.CtReasons
 import QCore.CtTaskRefusals
+import QCore.CtxKeyedSlotRetention
 import QCore.CtypeTableRead
 import QCore.CustodyFpClassifier
 import QCore.CustodyFreeCopy
@@ -569,6 +570,8 @@ import QCore.MemberClosureVoidPtrSetter
 import QCore.MemberCustodyAttribution
 import QCore.MemberCustodyThroughFormalParent
 import QCore.MemberDefinitionIdentity
+import QCore.MemberEffectStoresBoundary
+import QCore.MemberEffectStoresCallerHalf
 import QCore.MemberEffectStoresHopAliasRoots
 import QCore.MemberEffectStoresReallocSelf
 import QCore.MemberEffectSummary
@@ -578,6 +581,7 @@ import QCore.MemberHandoffBorrowedUseAfter
 import QCore.MemberMoveOut
 import QCore.MemberNonCUnits
 import QCore.MemberPathDirectCall
+import QCore.MemberPathHelperAsCandidate
 import QCore.MemberPathInvocationPremise
 import QCore.MemberPathRelease
 import QCore.MemberPathUnitHelpers
@@ -651,6 +655,7 @@ import QCore.NullJoinCorrelatedGuard
 import QCore.NullJoinDischarge
 import QCore.NullLookupEvent
 import QCore.NullMemberCopy
+import QCore.NullMemberExitStoreObjId
 import QCore.NullMemberPremise
 import QCore.NullMemberQualifier
 import QCore.NullMemberScope
@@ -822,6 +827,7 @@ import QCore.RecursiveComponentBoundary
 import QCore.RefcountByValueAggregateAbi
 import QCore.RefcountContainerSet
 import QCore.RefcountDropOwnBodyTransfer
+import QCore.RefcountFamilyNonCalleeBreakers
 import QCore.RefcountInferredResult
 import QCore.RefcountKeepIntoPlace
 import QCore.RefcountMemberDrop
@@ -930,6 +936,8 @@ import QCore.RouteSelection
 import QCore.RouteTConsumerAdmissions
 import QCore.RouteTControlShapeResiduals
 import QCore.RouteTVariadicsBoundary
+import QCore.RscmByteWriterClause
+import QCore.RscmNonzeroArgumentPremise
 import QCore.RuntimeImports
 import QCore.ScalarAccessorCondition
 import QCore.ScalarAccessorReturn

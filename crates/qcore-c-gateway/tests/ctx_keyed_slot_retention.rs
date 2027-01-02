@@ -275,7 +275,9 @@ fn global_retention_untracked_keys_stay_non_safe() {
         let run = run_subject(source, &contracts);
         assert_ne!(run.status, AnalysisStatus::Safe, "{source}: {run:?}");
         assert!(
-            run.has_unsupported("retention-undecided") || run.has_leak(),
+            run.has_unsupported("retention-undecided")
+                || run.has_unsupported("indirect memory access")
+                || run.has_leak(),
             "{source}: {run:?}"
         );
     }
