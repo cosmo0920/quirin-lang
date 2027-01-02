@@ -610,6 +610,9 @@ pub(super) struct Env<'a> {
     pub(super) checked_results: &'a BTreeSet<String>,
     pub(super) declared: &'a BTreeMap<String, Declared>,
     pub(super) summaries: &'a BTreeMap<String, Summary>,
+    /// Card NULL-TRAVEL-CALLER-REINFERENCE: confirmed cross-unit callee
+    /// exported preconditions for a caller unit's second null pass.
+    pub(super) travelled: &'a BTreeMap<String, super::TravelledCallee>,
     pub(super) newlines: &'a [usize],
     /// Card NULL-CANDIDATE-TRIAGE: declared non-null members, by (tag, field).
     pub(super) members: &'a BTreeMap<(String, String), MemberDecl>,
@@ -2678,6 +2681,31 @@ impl<'a> Walker<'a> {
                 if !summary.derefs.is_empty() {
                     self.consulted.insert(format!("inferred:{callee_name}"));
                 }
+            } else if !self.env.unit.definitions.contains_key(callee_name)
+                && let Some(travelled) = self.env.travelled.get(callee_name)
+            {
+                // Card NULL-TRAVEL-CALLER-REINFERENCE (rule 14v): a confirmed
+                // cross-unit callee's exported inferred clauses enter the
+                // caller's environment. Same-unit definitions never consult
+                // travelled exports, and arity mismatch fails closed.
+                if travelled.parameters == values.len() && !travelled.inferred.is_empty() {
+                    self.consulted.extend(travelled.dependencies.iter().cloned());
+                    self.consulted
+                        .insert(format!("cross-unit-inferred:{callee_name}"));
+                    for (position, formal) in &travelled.inferred {
+                        if *position < values.len() {
+                            let subject = match &travelled.home_file {
+                                Some(home) => format!(
+                                    "cross-unit inferred `{callee_name}` quant null-deref #{formal} ({home})"
+                                ),
+                                None => format!(
+                                    "cross-unit inferred `{callee_name}` quant null-deref #{formal}"
+                                ),
+                            };
+                            obligations.push((*position, subject, None));
+                        }
+                    }
+                }
             }
         }
         for (position, text, held) in obligations {
@@ -2840,6 +2868,11 @@ impl<'a> Walker<'a> {
             && let Some(callee_name) = &name
             && !self.env.unit.definitions.contains_key(callee_name)
             && !self.env.declared.contains_key(callee_name)
+            && !self
+                .env
+                .travelled
+                .get(callee_name)
+                .is_some_and(|t| t.parameters == values.len() && !t.inferred.is_empty())
         {
             for (position, (argument, value)) in arguments.iter().zip(&values).enumerate() {
                 if !is_pointer(ty(argument)) {

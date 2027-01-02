@@ -137,6 +137,97 @@ pub struct TriageRecord {
     pub paths: usize,
 }
 
+/// Card NULL-TRAVEL-CALLER-REINFERENCE (gateway rule 14v): a confirmed
+/// cross-unit callee's exported inferred non-null preconditions, for a caller
+/// unit's second null pass.
+///
+/// Built only from exports confirmed by
+/// [`qcore_core::null_triage::travel_export`] (a sole external definition, or
+/// one definition analysed in several configurations with one source identity
+/// and agreeing summaries; never from an unconfirmed, internal, or ambiguous
+/// callee).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TravelledCallee {
+    pub parameters: usize,
+    /// Exported inferred clause positions and formal names.
+    pub inferred: Vec<(usize, String)>,
+    /// Dependencies the callee's summary rests on.
+    pub dependencies: Vec<String>,
+    /// Optional home file label for check subject rendering.
+    pub home_file: Option<String>,
+}
+
+/// Card NULL-TRAVEL-CALLER-REINFERENCE (gateway rule 14v): confirm cross-unit
+/// exported callee preconditions across analysed units via
+/// [`qcore_core::null_triage::travel_export`].
+///
+/// Each item in `units` is `(library, file, definitions)`. A callee exports
+/// only when every analysed definition of it is external and either there is
+/// exactly one definition or all definitions share one source identity
+/// `(library, file, body_sha256)` and identical summaries, and none of its
+/// dependencies is in `withdrawn`. Internal (`static` / `inline`), ambiguous,
+/// missing-digest multi-configuration, or withdrawn-dependent callees export
+/// nothing (fail-closed).
+#[must_use]
+pub fn confirmed_travelled_callees<'a>(
+    units: impl IntoIterator<Item = (&'a str, &'a str, &'a [DefinitionSummary])>,
+    withdrawn: &BTreeSet<String>,
+) -> BTreeMap<String, TravelledCallee> {
+    let mut grouped: BTreeMap<String, Vec<(&'a str, &'a str, &'a DefinitionSummary)>> =
+        BTreeMap::new();
+    for (library, file, definitions) in units {
+        for def in definitions {
+            grouped
+                .entry(def.function.clone())
+                .or_default()
+                .push((library, file, def));
+        }
+    }
+    let mut confirmed = BTreeMap::new();
+    for (name, defined) in grouped {
+        let Some(&(_, first_file, first_def)) = defined.first() else {
+            continue;
+        };
+        if first_def.inferred.is_empty() {
+            continue;
+        }
+        let external = defined.iter().filter(|(_, _, d)| d.external).count();
+        let identities: Vec<Option<(&str, &str, &str)>> = defined
+            .iter()
+            .map(|(lib, file, d)| d.body_sha256.as_deref().map(|sha| (*lib, *file, sha)))
+            .collect();
+        let one_identity = identities.iter().all(Option::is_some)
+            && identities.iter().collect::<BTreeSet<_>>().len() == 1;
+        let summaries_agree = defined.iter().all(|(_, _, d)| *d == first_def);
+        if qcore_core::null_triage::travel_export(
+            defined.len(),
+            external,
+            one_identity,
+            summaries_agree,
+        ) != qcore_core::null_triage::TravelExport::Exported
+        {
+            continue;
+        }
+        if first_def
+            .dependencies
+            .iter()
+            .any(|dep| withdrawn.contains(dep))
+        {
+            continue;
+        }
+        confirmed.insert(
+            name,
+            TravelledCallee {
+                parameters: first_def.parameters,
+                inferred: first_def.inferred.clone(),
+                dependencies: first_def.dependencies.clone(),
+                home_file: Some(first_file.to_owned()),
+            },
+        );
+    }
+    confirmed
+}
+
 /// Card NULL-CANDIDATE-TRIAGE (rule 14v): what one analysed definition
 /// exports for cross-unit travel.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -885,6 +976,7 @@ fn analyze_on_stack(
     functions: &[String],
     resource: &ResourceContracts,
     bounds: &BoundsContracts,
+    travelled: &BTreeMap<String, TravelledCallee>,
 ) -> Result<NullUnitReport, String> {
     use serde::de::DeserializeSeed;
     let mut read = ast::Unit::default();
@@ -1011,6 +1103,7 @@ fn analyze_on_stack(
                 checked_results: &checked_results,
                 declared: &declared,
                 summaries: &pass.summaries,
+                travelled,
                 newlines: &newlines,
                 members: &members,
                 results: &results,
@@ -1135,11 +1228,33 @@ pub fn analyze_null_preprocessed(
     resource: &ResourceContracts,
     bounds: &BoundsContracts,
 ) -> Result<NullUnitReport, String> {
+    analyze_null_preprocessed_with_travelled(
+        preprocessed,
+        unit,
+        functions,
+        resource,
+        bounds,
+        &BTreeMap::new(),
+    )
+}
+
+/// Card NULL-TRAVEL-CALLER-REINFERENCE: [`analyze_null_preprocessed`] with
+/// confirmed cross-unit callee preconditions (`travelled`) in the caller's
+/// environment so callers whose untested formal reaches a confirmed callee on
+/// every terminating path re-infer their own `quant null-deref` clause.
+pub fn analyze_null_preprocessed_with_travelled(
+    preprocessed: &str,
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+    travelled: &BTreeMap<String, TravelledCallee>,
+) -> Result<NullUnitReport, String> {
     std::thread::scope(|scope| {
         std::thread::Builder::new()
             .stack_size(ANALYSIS_STACK)
             .spawn_scoped(scope, || {
-                analyze_on_stack(preprocessed, unit, functions, resource, bounds)
+                analyze_on_stack(preprocessed, unit, functions, resource, bounds, travelled)
             })
             .map_err(|error| format!("cannot start the null reader: {error}"))?
             .join()
@@ -1257,4 +1372,25 @@ pub fn analyze_null_c11(
     let preprocessed =
         crate::legacy_c::validate_unrestricted_c11(unit).map_err(|e| format!("{e:?}"))?;
     analyze_null_preprocessed(&preprocessed, unit, functions, resource, bounds)
+}
+
+/// Card NULL-TRAVEL-CALLER-REINFERENCE: [`analyze_null_c11`] with confirmed
+/// cross-unit callee preconditions (`travelled`) in the caller's environment.
+pub fn analyze_null_c11_with_travelled(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+    travelled: &BTreeMap<String, TravelledCallee>,
+) -> Result<NullUnitReport, String> {
+    let preprocessed =
+        crate::legacy_c::validate_unrestricted_c11(unit).map_err(|e| format!("{e:?}"))?;
+    analyze_null_preprocessed_with_travelled(
+        &preprocessed,
+        unit,
+        functions,
+        resource,
+        bounds,
+        travelled,
+    )
 }

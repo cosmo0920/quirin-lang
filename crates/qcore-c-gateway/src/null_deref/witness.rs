@@ -1532,6 +1532,15 @@ impl<'a, 'e> Run<'a, 'e> {
                     self.consulted.extend(summary.dependencies.iter().cloned());
                     self.consulted.insert(format!("inferred:{callee_name}"));
                 }
+            } else if !self.env.unit.definitions.contains_key(callee_name)
+                && let Some(travelled) = self.env.travelled.get(callee_name)
+                && travelled.parameters == values.len()
+                && !travelled.inferred.is_empty()
+            {
+                positions.extend(travelled.inferred.iter().map(|(pos, _)| *pos));
+                self.consulted.extend(travelled.dependencies.iter().cloned());
+                self.consulted
+                    .insert(format!("cross-unit-inferred:{callee_name}"));
             }
         }
         for position in positions {
