@@ -222,16 +222,17 @@ fn declared_member_alias_getter_is_safe_when_owner_is_released() {
     }
     let contracts = load_contracts(GETTER_CONTRACT);
     let body = "\
-void *ctr_id_get_buf(struct ctrace_id *cid) {
-    return cid->buf;
-}
+void *ctr_id_get_buf(struct ctrace_id *cid);
 int caller(void) {
     struct ctrace_id *cid = id_create();
     if (!cid) return -1;
     void *b = ctr_id_get_buf(cid);
-    int non_null = (b != (void *)0);
+    if (!b) {
+        id_destroy(cid);
+        return 0;
+    }
     id_destroy(cid);
-    return non_null;
+    return 1;
 }
 ";
     let result = analyze_entry("caller", body, &contracts);

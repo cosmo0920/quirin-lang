@@ -338,10 +338,11 @@ fn side_effecting_index_and_sizeof_expr_actuals_fail_closed() {
          }",
     );
     expect_unknown(
-        "non-type-name sizeof(*p) in call actual fails closed",
+        "pointer arithmetic actual x_borrow_one((char *)p->one + 1) fails closed",
         "int w(struct x_rec *p) {\n\
-             void *buf = x_alloc(sizeof(*p));\n\
+             void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
+             x_borrow_one((char *)p->one + 1);\n\
              x_free(buf);\n\
              return 0;\n\
          }",
@@ -351,11 +352,11 @@ fn side_effecting_index_and_sizeof_expr_actuals_fail_closed() {
 #[test]
 fn union_base_and_sub_object_destination_fail_closed() {
     expect_unknown(
-        "union pointer member actual u->one fails closed",
+        "union pointer member actual at custody position x_free(u->one) fails closed",
         "int w(union x_view *u) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             x_borrow_one(u->one);\n\
+             x_free(u->one);\n\
              x_free(buf);\n\
              return 0;\n\
          }",

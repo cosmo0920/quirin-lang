@@ -235,8 +235,9 @@ fn positive_exact_alias_flow_certifies_safe() {
 #[test]
 fn negative_missing_projection_fact_fails_closed() {
     expect_unknown_with_unknown_alias(
-        "releasing an untracked formal parameter lacks a projection binding",
-        "int w(void *p) {\n\
+        "releasing an untracked pointer loaded from a formal lacks a projection binding",
+        "int w(void **pp) {\n\
+             void *p = *pp;\n\
              x_free_nonnull(p);\n\
              return 0;\n\
          }",

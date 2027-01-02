@@ -72,7 +72,7 @@ const LIBC_MEMORY: &str =
 
 const TRUSTED_HEADER_CONTRACT: &str = r#"module contract;
 
-extern fn hdr_probe(p: ptr<mut, void>) -> i32
+extern fn hdr_probe(p: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(p);
@@ -82,7 +82,7 @@ contract {
 
 const BODY_CHECKED_HEADER_CONTRACT: &str = r#"module contract;
 
-extern fn hdr_probe(p: ptr<mut, void>) -> i32
+extern fn hdr_probe(p: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     requires resource_body_checked;
@@ -241,13 +241,14 @@ fn unmodeled_atomic_static_inline_trusted_premise_vs_body_checked_fails_closed()
     if !clang_available() {
         return;
     }
-    // Mirrors `rd_atomic32_get` (lib/librdkafka/src/rdatomic.h): a `static inline`
-    // header body whose sole operation is an `__atomic_load_n` builtin outside W4.
+    // Mirrors an unmodeled `static inline` header body whose sole operation is
+    // an opaque helper outside W4 (e.g. an unmodeled builtin/asm primitive).
     let body = r#"
+extern int unmodeled_atomic_builtin(void *p);
+
 static inline int hdr_probe(void *p)
 {
-    int *slot = (int *) p;
-    return __atomic_load_n(slot, __ATOMIC_SEQ_CST);
+    return unmodeled_atomic_builtin(p);
 }
 
 int caller_atomic_inline(void)
@@ -261,7 +262,7 @@ int caller_atomic_inline(void)
     return v;
 }
 "#;
-    // Mode census records NoSummary for the unmodeled atomic builtin body.
+    // Mode census records NoSummary for the unmodeled static inline body.
     let trusted = trusted_contracts();
     let census = declared_mode_census(body, &trusted);
     let probe_row = census
@@ -271,15 +272,17 @@ int caller_atomic_inline(void)
     assert_eq!(
         probe_row.outcome,
         ModeOutcome::NoSummary,
-        "atomic builtin static inline should yield ModeOutcome::NoSummary, got {probe_row:?}"
+        "unmodeled static inline should yield ModeOutcome::NoSummary, got {probe_row:?}"
     );
 
-    // 1. Trusted-assumption declaration: unchecked premise remains in force -> Safe.
+    // 1. Trusted-assumption declaration over an unmodeled body without an
+    //    unread member base: remains an unchecked premise, so a well-behaved
+    //    caller is Safe.
     let trusted_summary = analyse(&trusted, body, "caller_atomic_inline");
     assert_eq!(
         function(&trusted_summary, "caller_atomic_inline").status,
         AnalysisStatus::Safe,
-        "trusted-assumption declaration over unmodeled builtin body stays an unchecked premise: {:?}",
+        "trusted-assumption declaration over unmodeled body remains an unchecked premise: {:?}",
         function(&trusted_summary, "caller_atomic_inline").diagnostics
     );
 

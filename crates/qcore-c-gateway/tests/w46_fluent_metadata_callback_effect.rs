@@ -251,7 +251,7 @@ fn contracted_borrowed_log_callback_certifies_safe_and_preserves_custody() {
     if !clang_available() {
         return;
     }
-    let body = "\
+    let safe_body = "\
 void configure_quiet(struct cio_options *opt) {
     opt->log_cb = quiet_log_cb;
 }
@@ -261,13 +261,8 @@ int query_with_custody(struct cio_chunk *ch) {
     q_free(buf);
     return rc;
 }
-int query_leaking_custody(struct cio_chunk *ch) {
-    void *buf = q_alloc(16);
-    int rc = cio_meta_query_checked(ch);
-    return rc;
-}
 ";
-    let safe_result = analyze_entry(body, "query_with_custody", None);
+    let safe_result = analyze_entry(safe_body, "query_with_custody", None);
     match &safe_result {
         UnrestrictedLegacyResult::Safe(cert) => {
             assert_eq!(
@@ -281,7 +276,17 @@ int query_leaking_custody(struct cio_chunk *ch) {
 
     // The borrowed logging callback must not silently discharge caller custody:
     // omitting `q_free(buf)` must still be caught as Unsafe (resource leak).
-    let leak_result = analyze_entry(body, "query_leaking_custody", None);
+    let leak_body = "\
+void configure_quiet(struct cio_options *opt) {
+    opt->log_cb = quiet_log_cb;
+}
+int query_leaking_custody(struct cio_chunk *ch) {
+    void *buf = q_alloc(16);
+    int rc = cio_meta_query_checked(ch);
+    return rc;
+}
+";
+    let leak_result = analyze_entry(leak_body, "query_leaking_custody", None);
     let leak_summary = function_summary(&leak_result, "query_leaking_custody");
     assert_eq!(
         leak_summary.status,
@@ -315,14 +320,19 @@ int query_with_no_registered_logger(struct cio_chunk *ch) {
     .expect("read member facts");
     let run_facts = Arc::new(RunMemberFacts::new(vec![unit_facts], BTreeMap::new()));
 
-    let result = analyze_entry(body, "query_with_no_registered_logger", Some(run_facts));
+    let result = analyze_entry(
+        body,
+        "query_with_no_registered_logger",
+        Some(Arc::clone(&run_facts)),
+    );
     match &result {
         UnrestrictedLegacyResult::Safe(cert) => {
             assert_eq!(
                 cert.summary.functions["query_with_no_registered_logger"].status,
                 AnalysisStatus::Safe
             );
-            check_legacy_safety_certificate(cert).expect("certificate rechecks");
+            scoped(Some(run_facts), || check_legacy_safety_certificate(cert))
+                .expect("certificate rechecks");
         }
         other => panic!("expected Safe for run-closed empty log_cb set, got {other:?}"),
     }

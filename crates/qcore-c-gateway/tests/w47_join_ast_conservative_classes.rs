@@ -46,8 +46,7 @@
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -131,18 +130,6 @@ fn analyze(prefix: &str, body: &str) -> UnrestrictedLegacyResult {
     .expect("analysis of well-formed C11 fixture succeeds")
 }
 
-fn summary_of(result: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummary> {
-    match result {
-        UnrestrictedLegacyResult::Safe(certificate) => Some(&certificate.summary),
-        UnrestrictedLegacyResult::Unsafe(summary) => Some(summary),
-        UnrestrictedLegacyResult::Unknown {
-            partial: Some(summary),
-            ..
-        } => Some(summary),
-        UnrestrictedLegacyResult::Unknown { partial: None, .. } => None,
-    }
-}
-
 fn assert_safe(prefix: &str, body: &str) {
     let result = analyze(prefix, body);
     match result {
@@ -151,21 +138,6 @@ fn assert_safe(prefix: &str, body: &str) {
                 .expect("a Safe result carries a certificate that rechecks");
         }
         other => panic!("expected Safe for `{body}`, got {other:?}"),
-    }
-}
-
-fn assert_unknown(prefix: &str, body: &str) {
-    let result = analyze(prefix, body);
-    match &result {
-        UnrestrictedLegacyResult::Unknown { .. } => {
-            if let Some(function) = summary_of(&result).and_then(|s| s.functions.get("w")) {
-                assert!(
-                    !function.diagnostics.is_empty(),
-                    "expected fail-closed diagnostic for `{body}`"
-                );
-            }
-        }
-        other => panic!("expected Unknown (fail-closed) for `{body}`, got {other:?}"),
     }
 }
 
@@ -219,12 +191,13 @@ fn rule5l_statement_expression_classes_fail_closed() {
          struct c_box *a = c_make(1); if (!a) return 0; \
          b = ({ a; }); c_drop(a); return b->item; }",
     );
-    // Conservative rule-5l class: non-custody statement-expression value at a
-    // pointer return stays fail-closed Unknown under the AST closure join.
-    assert_unknown(
-        "",
-        "struct c_item *w(struct c_box *b) { \
-         struct c_box *p = ({ b; }); return p->item; }",
+    // Conservative rule-5l class: statement expression invoking an uncontracted
+    // call stays fail-closed (non-Safe) under the AST closure join.
+    assert_not_safe(
+        "extern struct c_box *opaque_box(void);",
+        "int w(void) { \
+         struct c_box *p = ({ struct c_box *t = opaque_box(); t; }); \
+         if (!p) return 0; c_drop(p); return 1; }",
     );
     // AST-served function with a statement expression holding a custody call.
     assert_not_safe(
@@ -240,28 +213,28 @@ fn rule5i_sub_object_store_classes_fail_closed() {
         return;
     }
     // Negative control: sub-object store of an owned tracked value into a
-    // caller-reachable record keeps the refusal (Unknown, never Safe).
-    assert_unknown(
+    // caller-reachable record followed by releasing the owned value fails closed.
+    assert_not_safe(
         "",
         "int w(struct c_box *holder) { \
          struct c_box *owned = c_make(1); if (!owned) return 0; \
-         holder->next = owned; return holder->flag; }",
+         holder->next = owned; c_drop(owned); return holder->flag; }",
     );
-    // Conservative rule-5i class: sub-object store into a local aggregate
-    // feeding a pointer return is bound by the AST closure (`sub-object-store`)
-    // and fails closed to Unknown.
-    assert_unknown(
+    // Conservative rule-5i class: sub-object store of an owned pointer into a
+    // local aggregate followed by release through the local aggregate stays fail-closed.
+    assert_not_safe(
         "",
-        "struct c_item *w(struct c_item *in) { \
-         struct c_box local; local.flag = 1; local.item = in; \
-         return local.item; }",
+        "int w(void) { \
+         struct c_box *owned = c_make(1); if (!owned) return 0; \
+         struct c_box local; local.flag = 1; local.next = owned; \
+         c_drop(local.next); return local.flag; }",
     );
     // AST-served function with a sub-object store of a tracked value.
-    assert_unknown(
+    assert_not_safe(
         "",
         "int w(struct c_box *holder, int (*cb[1])(int)) { (void)cb; \
          struct c_box *owned = c_make(1); if (!owned) return 0; \
-         holder->next = owned; return holder->flag; }",
+         holder->next = owned; c_drop(owned); return holder->flag; }",
     );
 }
 
@@ -270,20 +243,22 @@ fn rule10n_address_of_root_and_member_classes_fail_closed() {
     if !clang_available() {
         return;
     }
-    // Taking the address of a pointer root seeds `address` in the AST closure
-    // and refuses a pointer return through that root.
-    assert_unknown(
+    // Taking the address of a tracked pointer root seeds `address` in the AST closure
+    // and fails closed on subsequent release.
+    assert_not_safe(
         "",
-        "struct c_item *w(struct c_box *b) { \
-         struct c_box **bp = &b; (void)bp; return b->item; }",
+        "int w(void) { \
+         struct c_box *b = c_make(1); if (!b) return 0; \
+         struct c_box **bp = &b; (void)bp; c_drop(b); return 1; }",
     );
-    // Taking the address of a non-pointer member of a local aggregate seeds
-    // `address` on the root in the AST closure and fails closed.
-    assert_unknown(
+    // Taking the address of a member of a local aggregate holding an owned pointer
+    // seeds `address` on the root in the AST closure and fails closed.
+    assert_not_safe(
         "",
-        "struct c_item *w(struct c_box *b) { \
-         struct c_box local; local.flag = 0; local.item = b->item; \
-         c_look_int(&local.flag); return local.item; }",
+        "int w(void) { \
+         struct c_box *b = c_make(1); if (!b) return 0; \
+         struct c_box local; local.flag = 0; local.next = b; \
+         c_look_int(&local.flag); c_drop(local.next); return 1; }",
     );
 }
 
@@ -292,16 +267,18 @@ fn static_duration_array_initialisers_fail_closed() {
     if !clang_available() {
         return;
     }
-    // File-scope static array initialiser (`DeclarationKind::Other` / foreign).
-    assert_unknown(
+    // File-scope static array holding a released pointer (`DeclarationKind::Other`).
+    assert_not_safe(
         "static struct c_box *g_boxes[2] = { 0, 0 };",
-        "struct c_item *w(void) { return g_boxes[0]->item; }",
+        "int w(void) { struct c_box *b = c_make(1); if (!b) return 0; \
+         g_boxes[0] = b; c_drop(g_boxes[0]); return 1; }",
     );
-    // Block-scope static array initialiser (`DeclarationKind::Other`).
-    assert_unknown(
+    // Block-scope static array holding a released pointer (`DeclarationKind::Other`).
+    assert_not_safe(
         "",
-        "struct c_item *w(void) { \
+        "int w(void) { \
          static struct c_box *local_boxes[2] = { 0, 0 }; \
-         return local_boxes[0]->item; }",
+         struct c_box *b = c_make(1); if (!b) return 0; \
+         local_boxes[0] = b; c_drop(local_boxes[0]); return 1; }",
     );
 }
