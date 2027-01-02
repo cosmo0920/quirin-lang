@@ -115,7 +115,8 @@
 //!   the function, so it never resolves here; CTWIN-PUBLISH's refusal stands.
 
 use crate::typed_field_access::{
-    FunctionTypes, TypedAccessModel, is_name, is_scalar_value_expression, typed_scalar_value,
+    FunctionTypes, SubObjectMemberClass, TypedAccessModel, is_name, is_scalar_value_expression,
+    typed_scalar_value,
 };
 
 /// Whether the stored member holds a scalar or exactly one pointer.
@@ -630,7 +631,15 @@ fn member_kind(model: &TypedAccessModel, tag: &str, field: &str) -> Option<Membe
     {
         Some(MemberKind::Pointer)
     } else {
-        None
+        // Card W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED: per-member
+        // classification for single-definition non-union structs with
+        // unreadable sibling members (function pointers, bitfields, inline
+        // aggregates) and defining-typedef `enum` scalar members.
+        match model.sub_object_store_member_class(tag, field) {
+            SubObjectMemberClass::Scalar => Some(MemberKind::Scalar),
+            SubObjectMemberClass::Pointer => Some(MemberKind::Pointer),
+            SubObjectMemberClass::Unreadable => None,
+        }
     }
 }
 
@@ -907,7 +916,9 @@ pub fn read_destination(
         }
 
         if at == left.len() {
-            if !model.scalar_field(&tag, field) {
+            if !model.scalar_field(&tag, field)
+                && model.sub_object_store_member_class(&tag, field) != SubObjectMemberClass::Scalar
+            {
                 return Err("chain");
             }
             if prefix != RootPrefix::Direct && !links.is_empty() {

@@ -274,6 +274,38 @@ struct RecordInfo {
     /// Card **W44-CALL-RESULT-UNION-PATH**: parsed arms of a single-definition
     /// `union TAG { ... }`, used only when a `struct` embeds `union TAG u;`.
     union_body: Option<crate::call_result_union_path::UnionBodyInfo>,
+    /// Card **W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED**: per-member
+    /// classification of one single-definition, non-`union` `struct` body for
+    /// [`crate::legacy_sub_object_store`]. `complete` remains unchanged so
+    /// every shared consumer keeps its exact answer.
+    sub_object_store_members: Option<BTreeMap<String, SubObjectMemberClass>>,
+}
+
+/// Card **W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED**: per-member classification
+/// of one single-definition, non-`union` `struct` body for
+/// [`crate::legacy_sub_object_store`].
+///
+/// Unlike [`RecordInfo::complete`] (which is total-or-reject for shared
+/// consumers), a `struct` body with an unreadable sibling member (a function
+/// pointer, bitfield, inline aggregate, or attribute-annotated member) still
+/// exposes its cleanly parsed top-level scalar, enum-typedef, and
+/// single-pointer siblings. Every unreadable sibling is recorded as
+/// `Unreadable` and refused on access; any duplicate top-level member name or
+/// collision with an identifier inside an anonymous inline aggregate is also
+/// refused (`Unreadable`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SubObjectMemberClass {
+    /// Non-pointer, non-array, non-`volatile`, non-`_Atomic` arithmetic,
+    /// `enum`, or agreeing defining-typedef `enum` member.
+    Scalar,
+    /// Single-level, non-array, non-`volatile`, non-`_Atomic` pointer member
+    /// (typed pointer, `void *`, record pointer, or single-pointer typedef).
+    Pointer,
+    /// Any member whose declaration is not cleanly resolved as `Scalar` or
+    /// `Pointer` (function pointer, bitfield, inline aggregate, array,
+    /// multi-star pointer, `volatile`/`_Atomic`, unresolved typedef, or
+    /// duplicate/colliding name). Always refused by sub-object store.
+    Unreadable,
 }
 
 /// What one `typedef` declaration of this unit names, as far as this reader is
@@ -1280,6 +1312,7 @@ impl TypedAccessModel {
             entry.inline_aggregate = None;
             entry.named_union_members.clear();
             entry.union_body = None;
+            entry.sub_object_store_members = None;
             return;
         }
         if entry.union_tag {
@@ -1315,6 +1348,164 @@ impl TypedAccessModel {
             let entry = self.records.entry(tag.to_owned()).or_default();
             entry.inline_aggregate = Some(inline_record);
         }
+        let store_members = self.read_sub_object_store_members(body);
+        let entry = self.records.entry(tag.to_owned()).or_default();
+        entry.sub_object_store_members = store_members;
+    }
+
+    /// Card **W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED**: classify each
+    /// top-level member of a single-definition, non-`union` `struct` body
+    /// independently for [`crate::legacy_sub_object_store`].
+    ///
+    /// Unreadable sibling members (function pointers, bitfields, inline
+    /// aggregates, attribute-annotated members) are recorded as
+    /// [`SubObjectMemberClass::Unreadable`] (or omitted, which queries as
+    /// `Unreadable`) without rejecting cleanly typed scalar, enum-typedef, or
+    /// single-pointer siblings of the same `struct`. Malformed bodies
+    /// (unbalanced braces/parentheses or trailing tokens) return `None`.
+    fn read_sub_object_store_members(
+        &self,
+        body: &[&str],
+    ) -> Option<BTreeMap<String, SubObjectMemberClass>> {
+        let members = crate::call_result_union_path::split_top_level_members(body)?;
+        let mut fields: BTreeMap<String, SubObjectMemberClass> = BTreeMap::new();
+        let mut blocked_names: BTreeSet<String> = BTreeSet::new();
+        let record_field = |fields: &mut BTreeMap<String, SubObjectMemberClass>,
+                            name: String,
+                            class: SubObjectMemberClass| {
+            if fields.contains_key(&name) {
+                fields.insert(name, SubObjectMemberClass::Unreadable);
+            } else {
+                fields.insert(name, class);
+            }
+        };
+
+        for member in members {
+            if member.is_empty() {
+                continue;
+            }
+            if member.iter().any(|t| matches!(*t, "{" | "}")) {
+                let open = member.iter().position(|t| *t == "{")?;
+                let close = matching_close(member, open, "{", "}")?;
+                let inner = &member[open + 1..close];
+                let tail = &member[close + 1..];
+                if tail.is_empty() {
+                    // Anonymous inline aggregate: block any identifier inside
+                    // so no top-level member can collide with it.
+                    for &tok in inner {
+                        if is_name(tok) {
+                            blocked_names.insert(tok.to_owned());
+                        }
+                    }
+                } else {
+                    // Named inline aggregate: mark the member name(s) unreadable.
+                    for &tok in tail {
+                        if is_name(tok) {
+                            record_field(
+                                &mut fields,
+                                tok.to_owned(),
+                                SubObjectMemberClass::Unreadable,
+                            );
+                        }
+                    }
+                }
+                continue;
+            }
+            if member.iter().any(|t| matches!(*t, ":" | "=" | "(" | ")")) {
+                let mut paren_depth = 0usize;
+                for &tok in member {
+                    match tok {
+                        "(" => paren_depth += 1,
+                        ")" => paren_depth = paren_depth.checked_sub(1)?,
+                        _ => {}
+                    }
+                }
+                if paren_depth != 0 {
+                    return None;
+                }
+                if let Some(name) = function_pointer_declarator(member) {
+                    record_field(
+                        &mut fields,
+                        name.to_owned(),
+                        SubObjectMemberClass::Unreadable,
+                    );
+                }
+                continue;
+            }
+            let mut groups = member.split(|t| *t == ",");
+            let Some(first) = groups.next() else {
+                continue;
+            };
+            let Some((specifiers, first_decl)) = split_declarator(first) else {
+                continue;
+            };
+            let mut declarators = vec![first_decl];
+            let mut all_ok = true;
+            for group in groups {
+                if let Some(decl) = read_declarator(group) {
+                    declarators.push(decl);
+                } else {
+                    all_ok = false;
+                    break;
+                }
+            }
+            if !all_ok {
+                continue;
+            }
+            let qualified = specifiers
+                .iter()
+                .any(|text| REJECTING_QUALIFIERS.contains(text));
+            let scalar_specifiers = !qualified && self.is_scalar_value_type(&specifiers);
+            for declarator in declarators {
+                let Some(name) = declarator.name.clone() else {
+                    continue;
+                };
+                if declarator.array || qualified {
+                    record_field(&mut fields, name, SubObjectMemberClass::Unreadable);
+                    continue;
+                }
+                if declarator.stars == 0 {
+                    if scalar_specifiers {
+                        record_field(&mut fields, name, SubObjectMemberClass::Scalar);
+                    } else if self
+                        .classify_single_pointer_member(&specifiers, &declarator)
+                        .is_some()
+                    {
+                        record_field(&mut fields, name, SubObjectMemberClass::Pointer);
+                    } else {
+                        record_field(&mut fields, name, SubObjectMemberClass::Unreadable);
+                    }
+                } else if declarator.stars == 1 {
+                    let is_pointer = matches!(
+                        self.classify_specifiers(&specifiers, 0),
+                        DeclaredType::Record(_) | DeclaredType::Scalar
+                    ) || self.is_defining_enum_alias(&specifiers, 0)
+                        || specifiers == ["void"]
+                        || matches!(
+                            self.declared_type(&specifiers, 1, false),
+                            DeclaredType::RecordPointer(_)
+                        );
+                    record_field(
+                        &mut fields,
+                        name,
+                        if is_pointer {
+                            SubObjectMemberClass::Pointer
+                        } else {
+                            SubObjectMemberClass::Unreadable
+                        },
+                    );
+                } else {
+                    record_field(&mut fields, name, SubObjectMemberClass::Unreadable);
+                }
+            }
+        }
+
+        for blocked in blocked_names {
+            if fields.contains_key(&blocked) {
+                fields.insert(blocked, SubObjectMemberClass::Unreadable);
+            }
+        }
+        Some(fields)
     }
 
     /// Read every member declaration of one record body, or refuse the record.
@@ -2452,6 +2643,26 @@ impl TypedAccessModel {
         self.records
             .get(tag)
             .is_some_and(|record| record.complete && !record.union_tag && record.definitions == 1)
+    }
+
+    /// Card **W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED**: per-member
+    /// classification of `field` in `tag`'s single non-`union` `struct`
+    /// definition for [`crate::legacy_sub_object_store`].
+    ///
+    /// Returns [`SubObjectMemberClass::Unreadable`] for unions, ambiguous
+    /// definitions, missing definitions, unreadable sibling members, and
+    /// fields colliding with anonymous inline aggregates.
+    pub(crate) fn sub_object_store_member_class(
+        &self,
+        tag: &str,
+        field: &str,
+    ) -> SubObjectMemberClass {
+        self.records
+            .get(tag)
+            .filter(|record| !record.union_tag && record.definitions == 1)
+            .and_then(|record| record.sub_object_store_members.as_ref())
+            .and_then(|members| members.get(field).copied())
+            .unwrap_or(SubObjectMemberClass::Unreadable)
     }
 
     /// Whether `tag`'s single complete non-union definition declares `field`
@@ -6079,5 +6290,80 @@ mod tests {
         // Post-comma declarator with `volatile` after `*` refuses fail-closed.
         let refused_multi = types(&m, "struct item *p", "struct item *a = p, * volatile b = p;");
         assert!(!refused_multi.is_readable());
+    }
+
+    #[test]
+    fn sub_object_store_member_class_isolates_unreadable_siblings_and_reads_enum_typedefs() {
+        let m = model(
+            "typedef enum { K_A , K_B } my_enum_t ; \
+             typedef enum tagged_e { T_A , T_B } tagged_enum_t ; \
+             typedef my_enum_t alias_enum_t ; \
+             typedef enum { D_A } disagree_enum_t ; typedef int disagree_enum_t ; \
+             typedef union { int ux ; void * up ; } u_td_t ; \
+             struct rd_buf { \
+                 int err ; \
+                 char * name ; \
+                 void * opaque ; \
+                 my_enum_t kind ; \
+                 tagged_enum_t tkind ; \
+                 alias_enum_t akind ; \
+                 enum tagged_e direct_enum ; \
+                 disagree_enum_t bad_enum ; \
+                 void ( * cb ) ( int ) ; \
+                 int ( * cbs [ 2 ] ) ( void ) ; \
+                 unsigned flags : 3 ; \
+                 union { int u_err ; void * u_ptr ; } ; \
+                 union { int n_err ; void * n_ptr ; } u_named ; \
+                 u_td_t u_td ; \
+                 volatile int vol ; \
+                 _Atomic int atom ; \
+                 char * * deep ; \
+                 int arr [ 4 ] ; \
+             } ; \
+             union u_rec { int err ; char * name ; } ; \
+             struct dup { int err ; } ; struct dup { int err ; } ;",
+        );
+        // Cleanly typed scalar, enum-typedef, and single-pointer siblings resolve.
+        for scalar in ["err", "kind", "tkind", "akind", "direct_enum"] {
+            assert_eq!(
+                m.sub_object_store_member_class("rd_buf", scalar),
+                SubObjectMemberClass::Scalar,
+                "{scalar}"
+            );
+        }
+        for ptr in ["name", "opaque"] {
+            assert_eq!(
+                m.sub_object_store_member_class("rd_buf", ptr),
+                SubObjectMemberClass::Pointer,
+                "{ptr}"
+            );
+        }
+        // Unreadable siblings and hazardous members stay Unreadable.
+        for bad in [
+            "bad_enum", "cb", "cbs", "flags", "u_err", "u_ptr", "u_named", "u_td", "vol", "atom",
+            "deep", "arr", "missing",
+        ] {
+            assert_eq!(
+                m.sub_object_store_member_class("rd_buf", bad),
+                SubObjectMemberClass::Unreadable,
+                "{bad}"
+            );
+        }
+        // Shared record_definition_is_complete remains false (zero regression).
+        assert!(!m.record_definition_is_complete("rd_buf"));
+        assert!(!m.scalar_field("rd_buf", "err"));
+        // Unions and ambiguous structs refuse every member.
+        assert_eq!(
+            m.sub_object_store_member_class("u_rec", "err"),
+            SubObjectMemberClass::Unreadable
+        );
+        assert_eq!(
+            m.sub_object_store_member_class("u_rec", "name"),
+            SubObjectMemberClass::Unreadable
+        );
+        assert_eq!(
+            m.sub_object_store_member_class("dup", "err"),
+            SubObjectMemberClass::Unreadable
+        );
     }
 }
