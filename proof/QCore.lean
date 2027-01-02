@@ -30,6 +30,7 @@ import QCore.AlignmentUndecidedBoundary
 import QCore.AmpersandRunParity
 import QCore.AppRkCallbacks
 import QCore.ArenaConditionalReturn
+import QCore.ArithmeticRmwValueDomain
 import QCore.ArmObligations
 import QCore.ArrayRefinement
 import QCore.AssignmentDestinationSuffix
@@ -67,7 +68,9 @@ import QCore.BoundsBodyStanding
 import QCore.BoundsFrameAndByteView
 import QCore.BoundsPinHold
 import QCore.BoundsPointerExtents
+import QCore.BoundsSymbolicRanges
 import QCore.BoundsTransport
+import QCore.BoundsUnsupportedForms
 import QCore.BranchArms
 import QCore.BranchConditionCall
 import QCore.BranchJoin
@@ -106,6 +109,7 @@ import QCore.CallbackCoverage
 import QCore.CallbackForward
 import QCore.CallbackLiteralPremise
 import QCore.CallbackMemberAttribution
+import QCore.CallbackRegistryBoundary
 import QCore.CallbackReleasedEffectOrder
 import QCore.CallbackRequirementFold
 import QCore.CallbackReturnOut
@@ -312,6 +316,7 @@ import QCore.DestroyerHelperComposition
 import QCore.DetachSameItem
 import QCore.DiagnosticOwnership
 import QCore.DialectTargetIdentity
+import QCore.DialectTargetTypeBoundary
 import QCore.DisjointFootprint
 import QCore.DispositionTestPositions
 import QCore.DistinctTypeDisjointness
@@ -349,6 +354,7 @@ import QCore.ExecutableModel
 import QCore.ExecutionCoverage
 import QCore.ExitClassLinkPrecondition
 import QCore.ExitResiduals
+import QCore.ExitSpecificBlockedHelpers
 import QCore.ExternCall
 import QCore.ExternRouteReviewCategory
 import QCore.ExternValueBranches
@@ -459,6 +465,7 @@ import QCore.JumpedShadowFormalReadings
 import QCore.KeyedLookupComparatorEffects
 import QCore.KeyedRemovedSelection
 import QCore.KindedCustody
+import QCore.KindedWrapperResults
 import QCore.LaterDeclarator
 import QCore.LayoutExtents
 import QCore.LedgerLoop
@@ -967,6 +974,7 @@ import QCore.SubcommandRowComposition
 import QCore.SummaryArgConditionalNull
 import QCore.SummaryValidationPremises
 import QCore.SwitchConditional
+import QCore.SwitchCorrelationBoundary
 import QCore.SymbolicClassAdmission
 import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
