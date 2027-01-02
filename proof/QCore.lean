@@ -66,6 +66,7 @@ import QCore.BoundUntracked
 import QCore.BoundUntrackedStoreAndAddress
 import QCore.BoundsBodyStanding
 import QCore.BoundsFrameAndByteView
+import QCore.BoundsFrameAndSlotPrecision
 import QCore.BoundsPinHold
 import QCore.BoundsPointerExtents
 import QCore.BoundsSymbolicRanges
@@ -102,6 +103,7 @@ import QCore.CallUseAdmission
 import QCore.CallbackActualBesideAccess
 import QCore.CallbackBinding
 import QCore.CallbackBodyValidation
+import QCore.CallbackCandidateContracts
 import QCore.CallbackCandidatePremise
 import QCore.CallbackCandidateScope
 import QCore.CallbackContracts
@@ -114,6 +116,7 @@ import QCore.CallbackReleasedEffectOrder
 import QCore.CallbackRequirementFold
 import QCore.CallbackReturnOut
 import QCore.CallbackSource
+import QCore.CallbackSpanningRelations
 import QCore.CallbackSuppliedNull
 import QCore.CallbackTableMemberPathStates
 import QCore.CallbackTaskHandoff
@@ -380,6 +383,7 @@ import QCore.FloatRenderRoundtrip
 import QCore.FloatText
 import QCore.FloatTypes
 import QCore.Flow
+import QCore.FootprintConsumerBoundary
 import QCore.ForClauseOriginalSpelling
 import QCore.ForClauseSequences
 import QCore.ForgetMarkedUse
@@ -434,6 +438,7 @@ import QCore.InOutReallocSlot
 import QCore.InPlaceCertifiedUse
 import QCore.InPlaceFailureUse
 import QCore.InPlaceMentionGuard
+import QCore.InPlaceResidualPairs
 import QCore.Index
 import QCore.IndexExtent
 import QCore.IndexExtentFrames
@@ -612,6 +617,7 @@ import QCore.NullableLazyConstructor
 import QCore.NullableReferenceDrop
 import QCore.NullableRemoval
 import QCore.NullableResultRetention
+import QCore.NumericArithmeticBoundary
 import QCore.ObsReordering
 import QCore.ObservationLeakRefusal
 import QCore.ObservedWaitComposition
@@ -777,6 +783,7 @@ import QCore.RegionJoinsDuties
 import QCore.RegionJoinsLoan
 import QCore.RegionTaskCredit
 import QCore.RegistrationById
+import QCore.RegistryOutsideFrame
 import QCore.RelationalForwarding
 import QCore.RelationalInitDeclarator
 import QCore.RelationalPost
@@ -918,6 +925,7 @@ import QCore.SourceContractGate
 import QCore.SourceCoordinate
 import QCore.SourceEnumeration
 import QCore.SourceExtensions
+import QCore.SourceFragmentExtraction
 import QCore.SourceLivenessTrace
 import QCore.SourceLocationBuiltins
 import QCore.SourceLoop
