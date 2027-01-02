@@ -346,18 +346,29 @@ impl Replay<'_, '_> {
                     &mut edge_output,
                     &context.site_kinds,
                 )
-                .map(|(_, refinement)| {
-                    super::borrowed_path_local_route::guard_refinement(
-                        refinement,
-                        &node.instruction,
-                        &output,
-                        &context.traversal,
+                .map(|(source, refinement)| {
+                    (
+                        source,
+                        super::borrowed_path_local_route::guard_refinement(
+                            refinement,
+                            &node.instruction,
+                            &output,
+                            &context.traversal,
+                        ),
                     )
                 });
-                observer.on_edge_unknown(matches!(refinement, Some(PointerRefinement::Unknown)));
-                if let Some(refinement) = refinement {
+                observer.on_edge_unknown(matches!(
+                    refinement,
+                    Some((_, PointerRefinement::Unknown))
+                ));
+                if let Some((source, refinement)) = refinement {
                     match refinement {
-                        PointerRefinement::Infeasible if node.loop_exit_edge == Some(edge) => {
+                        PointerRefinement::Infeasible
+                            if node.loop_exit_edge == Some(edge)
+                                || super::transfer::loop_body_edge_retained(
+                                    cfg, node_id, edge, source,
+                                ) =>
+                        {
                             edge_output = output.clone();
                             edge_output.unmodeled = true;
                         }

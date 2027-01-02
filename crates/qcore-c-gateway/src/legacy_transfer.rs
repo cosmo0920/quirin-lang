@@ -2562,6 +2562,165 @@ pub(super) fn report_retained_loop_exit_edges(
     }
 }
 
+/// Card **SCALAR-ROUTE-BACK-EDGE-UNDEFENDED**: whether a loop header's
+/// body/back edge (`edge != exit_edge`) must be retained when
+/// `refine_pointer_null` answers `Infeasible` for `source`.
+///
+/// Returns `false` for non-loop branches (`loop_exit_edge.is_none()`) and for
+/// the exit edge itself (handled unconditionally by `SCALAR-ROUTE-EXIT-EDGE`).
+///
+/// For a loop header's body edge, pruning from a modelled value is only
+/// permitted when `source` is proved loop-invariant across the loop body:
+/// 1. `source` is in `cfg.conditional_names` (unshadowed automatic local,
+///    never address-taken, not a formal parameter or static/global object;
+///    `volatile` objects are also stripped by CG15 `settle_volatile`).
+/// 2. Every CFG node reachable from `body_entry` without passing through
+///    `header_id` or `exit_target` has an instruction provably non-mutating
+///    for `source` (no write/forget/clear/rebind of `source`, and no `Unknown`
+///    or unmodeled fallback-bearing instruction that could spare a write to
+///    `source`).
+///
+/// Purely static on `cfg`, so retaining the edge is monotone and keeps the
+/// fixed point order-independent (constraint 6).
+pub(super) fn loop_body_edge_retained(
+    cfg: &LegacyCfg,
+    header_id: usize,
+    edge: usize,
+    source: &str,
+) -> bool {
+    let node = &cfg.nodes[header_id];
+    let Some(exit_edge) = node.loop_exit_edge else {
+        return false;
+    };
+    if edge == exit_edge {
+        return false;
+    }
+    if !cfg.conditional_names.contains(source) {
+        return true;
+    }
+    let Some(&body_entry) = node.successors.get(edge) else {
+        return true;
+    };
+    let exit_target = node.successors.get(exit_edge).copied();
+    let mut seen = BTreeSet::new();
+    let mut work = vec![body_entry];
+    while let Some(curr) = work.pop() {
+        if curr == header_id || Some(curr) == exit_target || !seen.insert(curr) {
+            continue;
+        }
+        if !instruction_preserves_loop_condition_var(&cfg.nodes[curr].instruction, source) {
+            return true;
+        }
+        for &succ in &cfg.nodes[curr].successors {
+            if succ != header_id && Some(succ) != exit_target && !seen.contains(&succ) {
+                work.push(succ);
+            }
+        }
+    }
+    false
+}
+
+fn instruction_preserves_loop_condition_var(
+    instruction: &LegacyInstruction,
+    source: &str,
+) -> bool {
+    use LegacyInstruction::*;
+    match instruction {
+        NoOp
+        | Release { .. }
+        | Escape { .. }
+        | EscapeIfOwned { .. }
+        | BranchOnNull { .. }
+        | BranchOnValidity { .. }
+        | BranchOnResult { .. }
+        | BranchOnDistinct { .. }
+        | CountedLoopHeader { .. }
+        | CountedLoopEntry { .. }
+        | ArgumentReads { .. }
+        | CellProtocolStep { .. }
+        | ScalarMemberStore { .. }
+        | AggregateStore { .. }
+        | ExactFormalReturn { .. }
+        | DerivedMemberReturn { .. } => true,
+
+        Acquire { destination, .. }
+        | Alias { destination, .. }
+        | Clear { destination }
+        | ForgetScalar { destination }
+        | OpaqueValue { destination, .. }
+        | VaArgPointer { destination }
+        | PointerStep { destination, .. }
+        | InteriorMoveOut { destination, .. } => destination != source,
+
+        MoveOut {
+            destination,
+            fallback,
+            ..
+        } => destination != source && instruction_preserves_loop_condition_var(fallback, source),
+
+        BranchOnElementNull { fallback, .. } => {
+            instruction_preserves_loop_condition_var(fallback, source)
+        }
+
+        ContractCall { destination, .. } => destination.as_deref() != Some(source),
+
+        IndirectScalarAccess {
+            destination, frame, ..
+        } => destination.as_deref() != Some(source) && frame.is_none(),
+
+        CountedLoopStep { index } | DecrementLoopHeader { index, .. } => index != source,
+
+        // Fail-closed: refused / unmodeled instructions, indirect stores with
+        // fallbacks, and callback calls cannot be proved to preserve `source`
+        // (constraint 10a's `Sparing` completeness is not assumed).
+        Unknown { .. }
+        | ElementStore { .. }
+        | ElementRelease { .. }
+        | SubObjectStore { .. }
+        | PointerStore { .. }
+        | SelfInitCall { .. }
+        | TrackedSelfInit { .. }
+        | OffsetReturn { .. }
+        | CallbackFormalCall { .. } => false,
+    }
+}
+
+/// Card **SCALAR-ROUTE-BACK-EDGE-UNDEFENDED**: report each loop header whose
+/// body/back edge the value route called infeasible and the work list retained
+/// because the condition variable is not proved loop-invariant across the loop
+/// body. Read from the settled incoming states (constraint 6).
+pub(super) fn report_retained_loop_body_edges(
+    cfg: &LegacyCfg,
+    incoming: &[Option<AbstractState>],
+    kinds: &BTreeMap<usize, ResourceKind>,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    for (node_id, node) in cfg.nodes.iter().enumerate() {
+        let (Some(exit_edge), Some(state)) = (node.loop_exit_edge, incoming[node_id].as_ref())
+        else {
+            continue;
+        };
+        for edge in 0..node.successors.len() {
+            if edge == exit_edge {
+                continue;
+            }
+            let mut probe = state.clone();
+            if let Some((source, PointerRefinement::Infeasible)) =
+                refine_edge(&node.instruction, edge, &mut probe, kinds)
+                && loop_body_edge_retained(cfg, node_id, edge, source)
+            {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: cfg.function.clone(),
+                    line: node.line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: LOOP_BODY_EDGE_RETAINED.to_owned(),
+                    },
+                });
+            }
+        }
+    }
+}
+
 /// Card W43-LIBC-RESULT-ALIAS: the derived-pointer violation candidates, read
 /// from the settled incoming states.
 ///
@@ -3690,7 +3849,10 @@ fn analyze_cfg_with_entry_collected(
                     // `require_live_borrowed_actuals` reads its must-fact.
                     // Retaining the edge is itself monotone, so the fixed point
                     // stays order-independent.
-                    PointerRefinement::Infeasible if node.loop_exit_edge == Some(edge) => {
+                    PointerRefinement::Infeasible
+                        if node.loop_exit_edge == Some(edge)
+                            || loop_body_edge_retained(&cfg, node_id, edge, source) =>
+                    {
                         edge_output = output.clone();
                         edge_output.unmodeled = true;
                     }
@@ -3922,6 +4084,7 @@ fn analyze_cfg_with_entry_collected(
         &mut diagnostics,
     );
     report_retained_loop_exit_edges(&cfg, &incoming, &context.site_kinds, &mut diagnostics);
+    report_retained_loop_body_edges(&cfg, &incoming, &context.site_kinds, &mut diagnostics);
     // Card CG04-LOOP-SITE-GENERATIONS: the re-acquisitions an earlier
     // generation reaches, from the settled states (parity only).
     loop_generations_route::record_exposure(&cfg, &incoming);
@@ -11140,6 +11303,13 @@ pub(super) enum PointerRefinement {
 /// the fail-closed answer for a path whose absence the analyzer cannot prove.
 pub(crate) const LOOP_EXIT_EDGE_RETAINED: &str =
     "loop exit edge retained: a modeled value cannot remove it";
+
+/// Card **SCALAR-ROUTE-BACK-EDGE-UNDEFENDED**: the refusal a loop header
+/// reports when the value route called its body/back edge infeasible and the
+/// edge was retained because the condition variable is not proved
+/// loop-invariant across the loop body.
+pub(crate) const LOOP_BODY_EDGE_RETAINED: &str =
+    "loop body edge retained: a modeled value cannot remove it";
 
 /// The null edge of a decided null test: `site` does not exist on it. Its
 /// status, nullability, replacement, collection and incoming aggregate edges
