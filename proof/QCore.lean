@@ -17,6 +17,7 @@
 import QCore.AbiEnumConstPointer
 import QCore.AbiEnumUnitFrontendFlags
 import QCore.AccessPathPositionResiduals
+import QCore.AcquireNominalTypeUnpublished
 import QCore.AddressArrowPlace
 import QCore.AddressDerefPlace
 import QCore.AdmittedIsolation
@@ -73,6 +74,7 @@ import QCore.BoundRootNullableOrTracked
 import QCore.BoundRootPathRefused
 import QCore.BoundUntracked
 import QCore.BoundUntrackedStoreAndAddress
+import QCore.BoundsAllocationSizedByAnotherType
 import QCore.BoundsBodyStanding
 import QCore.BoundsFrameAndByteView
 import QCore.BoundsFrameAndSlotPrecision
@@ -184,6 +186,7 @@ import QCore.ChunkLifecycle
 import QCore.ChunkLifecycleCoverage
 import QCore.ChunkSource
 import QCore.CjsonRepresentationPremises
+import QCore.Class1UndeclarableRetainers
 import QCore.CleanupOutcome
 import QCore.CleanupReplayAgreement
 import QCore.CleanupScopeExitsBoundary
@@ -416,6 +419,7 @@ import QCore.ExternValueBranches
 import QCore.ExternalIntegration
 import QCore.F02TypedPayloads
 import QCore.FbEventLoopCrossFunctionLifetime
+import QCore.FbMblAppendRegionImport
 import QCore.FbReturnLinkedElement
 import QCore.FbTeardownReleaseActualIdentities
 import QCore.FfiHeaderBuildIdentity
@@ -538,6 +542,7 @@ import QCore.JpcTransferSoundPremise
 import QCore.JpcUniquenessEntryAgreement
 import QCore.JsonTextCanonicalOrder
 import QCore.JumpedShadowFormalReadings
+import QCore.K2BuiltinBitCounts
 import QCore.KeyedLookupComparatorEffects
 import QCore.KeyedRemovedSelection
 import QCore.KindedCustody
@@ -628,6 +633,7 @@ import QCore.MemberPathIndirectExternal
 import QCore.MemberPathInvocationPremise
 import QCore.MemberPathRelease
 import QCore.MemberPathUnitHelpers
+import QCore.MemberPrepassAssemblyUnits
 import QCore.MemberPrepassMixedSpelling
 import QCore.MemberPrepassRoutes
 import QCore.MemberPrepassSourceLocation
@@ -733,6 +739,7 @@ import QCore.NullableReferenceDrop
 import QCore.NullableRemoval
 import QCore.NullableResultRetention
 import QCore.NumericArithmeticBoundary
+import QCore.O00ChunkBackendConstructors
 import QCore.ObsReordering
 import QCore.ObservationLeakRefusal
 import QCore.ObservedWaitComposition
@@ -1219,6 +1226,7 @@ import QCore.TypedSubstitutionResiduals
 import QCore.TypedefAggregateBase
 import QCore.TypedefAliasActual
 import QCore.TypedefAliasMemberAddress
+import QCore.TypedefAnonymousAggregateUnreached
 import QCore.TypedefChainRoot
 import QCore.TypedefProjection
 import QCore.TypedefResolution

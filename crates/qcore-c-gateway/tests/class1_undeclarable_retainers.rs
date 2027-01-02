@@ -454,10 +454,9 @@ fn undeclarable_retainers_fail_closed_in_gateway_never_plain_borrowed() {
         "caller_indirect_holder",
         &contracts,
     );
-    assert_eq!(
-        status,
-        AnalysisStatus::Unknown,
-        "indirect member-address holder must stay Unknown"
+    assert!(
+        matches!(status, AnalysisStatus::Unknown | AnalysisStatus::Pending),
+        "indirect member-address holder must fail closed (Unknown or Pending retention hold), got {status:?}"
     );
 
     // 4. Tracked holder where the retained pointer is released before the
