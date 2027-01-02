@@ -301,13 +301,32 @@ fn local_validates(
 
 /// Rule 13d: whether `body` validates a returned reference of the stated
 /// nullability.
+#[cfg(test)]
 pub(super) fn validated(
     body: &[&str],
     formals: &[String],
     nullable: bool,
     contracts: &ResourceContracts,
 ) -> bool {
-    if body.contains(&"goto") {
+    validated_with_types(
+        body,
+        formals,
+        nullable,
+        contracts,
+        &super::parenthesised_callee::TypeNames::default(),
+    )
+}
+
+fn validated_with_types(
+    body: &[&str],
+    formals: &[String],
+    nullable: bool,
+    contracts: &ResourceContracts,
+    types: &super::parenthesised_callee::TypeNames,
+) -> bool {
+    if body.contains(&"goto")
+        || super::reference_route::has_non_callee_breaker(body, contracts, types)
+    {
         return false;
     }
     let mut returns = 0usize;
@@ -405,11 +424,16 @@ pub(super) fn settle(tokens: &[Token], contracts: &ResourceContracts) -> Option<
                 }),
         )
         .collect::<Vec<_>>();
+    let mut unit_types: Option<super::parenthesised_callee::TypeNames> = None;
     for (name, nullable, declaration) in candidates {
         let Some((parameters, body)) = super::slot_move_route::defined_body(tokens, &name) else {
             continue;
         };
-        if !validated(&body, &parameters, nullable, contracts) {
+        let types = unit_types.get_or_insert_with(|| {
+            let texts = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
+            super::parenthesised_callee::TypeNames::read(&texts, 0..texts.len())
+        });
+        if !validated_with_types(&body, &parameters, nullable, contracts, types) {
             withdrawn.push((name, declaration));
         } else {
             // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g).

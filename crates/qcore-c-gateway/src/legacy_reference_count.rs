@@ -797,19 +797,58 @@ fn null_guarded(body: &[&str], name: &str) -> bool {
     after_test.is_some_and(|after| after.starts_with(&[")", "return", ";"]))
 }
 
+/// Card **REFCOUNT-FAMILY-NON-CALLEE-BREAKERS**: whether a reference-family
+/// body (`keep`, `drop`, or reference-returning) hits a non-callee breaker
+/// that route G cannot validate structurally:
+///
+/// * a statement boundary (`asm`/`__asm__`/`__asm`, `asm goto`, SEH,
+///   `&&label`, or `__attribute__((cleanup(...)))`);
+/// * an undeclarable C call (returns-twice / non-local exit such as
+///   `setjmp`/`longjmp`/`siglongjmp`/`pthread_exit`) or a callee declared
+///   `resource_non_local_exit()`;
+/// * an unmodeled indirect call (`(*fp)(...)`, `(expr)(...)`, `arr[i](...)`,
+///   `get_fn()(...)`, or member function-pointer call `p->cb(...)` / `s.cb(...)`).
+pub(super) fn has_non_callee_breaker(
+    body: &[&str],
+    contracts: &ResourceContracts,
+    types: &super::parenthesised_callee::TypeNames,
+) -> bool {
+    if crate::call_exits::statement_boundary(body).is_some() {
+        return true;
+    }
+    let non_local_exits = crate::call_exits::declared_non_local_exit(contracts);
+    if body.iter().any(|word| {
+        crate::call_exits::undeclarable_call(word).is_some() || non_local_exits.contains(*word)
+    }) {
+        return true;
+    }
+    if body
+        .windows(3)
+        .any(|w| matches!(w[0], "->" | ".") && is_identifier(w[1]) && w[2] == "(")
+        || body
+            .windows(4)
+            .any(|w| w[0] == "-" && w[1] == ">" && is_identifier(w[2]) && w[3] == "(")
+    {
+        return true;
+    }
+    super::parenthesised_callee::opaque_call(body, types)
+}
+
 /// Rule 13c: whether a keep's or a drop's body validates the clause on the
 /// parameter `name`. Structural: `name` is never assigned, never has its
 /// address taken, is never stored or returned (except a keep's `return
 /// name;`), and is mentioned only through member accesses, as a whole actual
-/// of a call, or in a null test; the body has no `goto`; and it touches the
-/// object (a member access, or a whole actual at the same reference position
-/// of a declared callee).
+/// of a call, or in a null test; the body has no `goto` and no non-callee
+/// breaker (inline assembly, non-local exit, indirect call); and it touches
+/// the object (a member access, or a whole actual at the same reference
+/// position of a declared callee).
 ///
 /// Card **REFERENCE-DROP-NULL-ACCEPTING**: a NULL-accepting drop (`nullable`)
 /// also does nothing on NULL, structurally: its body opens with a return on a
 /// NULL `name` ([`null_guarded`]), or it touches the object only by
 /// forwarding it whole to a declared NULL-accepting drop at the same
 /// position, never through a member access.
+#[cfg(test)]
 pub(super) fn validated(
     body: &[&str],
     name: &str,
@@ -818,7 +857,30 @@ pub(super) fn validated(
     alias: bool,
     contracts: &ResourceContracts,
 ) -> bool {
-    if name.is_empty() || body.contains(&"goto") {
+    validated_with_types(
+        body,
+        name,
+        operation,
+        nullable,
+        alias,
+        contracts,
+        &super::parenthesised_callee::TypeNames::default(),
+    )
+}
+
+fn validated_with_types(
+    body: &[&str],
+    name: &str,
+    operation: ReferenceOperation,
+    nullable: bool,
+    alias: bool,
+    contracts: &ResourceContracts,
+    types: &super::parenthesised_callee::TypeNames,
+) -> bool {
+    if name.is_empty()
+        || body.contains(&"goto")
+        || has_non_callee_breaker(body, contracts, types)
+    {
         return false;
     }
     let unguarded = nullable && !null_guarded(body, name);
@@ -937,6 +999,7 @@ pub(crate) fn settle(tokens: &[Token], contracts: &ResourceContracts) -> Option<
 /// Rule 13c proper: the keep and drop clauses.
 fn settle_clauses(tokens: &[Token], contracts: &ResourceContracts) -> Option<ResourceContracts> {
     let mut withdrawn = Vec::new();
+    let mut unit_types: Option<super::parenthesised_callee::TypeNames> = None;
     for (name, declaration) in contracts.retaining() {
         if declaration.references.is_empty() || declaration.references_withdrawn {
             continue;
@@ -944,18 +1007,23 @@ fn settle_clauses(tokens: &[Token], contracts: &ResourceContracts) -> Option<Res
         let Some((parameters, body)) = super::slot_move_route::defined_body(tokens, name) else {
             continue;
         };
+        let types = unit_types.get_or_insert_with(|| {
+            let texts = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
+            super::parenthesised_callee::TypeNames::read(&texts, 0..texts.len())
+        });
         let alias = matches!(
             declaration.contract.result,
             ResourceReturnMode::Derived { .. }
         );
         let valid = declaration.references.iter().all(|clause| {
-            validated(
+            validated_with_types(
                 &body,
                 parameters.get(clause.parameter).map_or("", String::as_str),
                 clause.operation,
                 clause.nullable,
                 alias,
                 contracts,
+                types,
             )
         });
         if !valid {
