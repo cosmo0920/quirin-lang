@@ -4044,11 +4044,14 @@ fn read_parameters(
     // Card CG26-VARIADICS (rule 11w): a variadic definition's trailing
     // `, ...` declares no object, so the named parameters before it are the
     // whole declared set. The tokenizer delivers the ellipsis as three `.`
-    // tokens; any other `.` still refuses below.
+    // tokens; a `.` inside a function-pointer formal's own parameter list
+    // (`int (*log)(const char *, ...)`) is checked by
+    // `function_pointer_declarator`, while any `.` in a non-fp group still
+    // refuses below (card CG11-FUNCTION-POINTER-PARAMETER-CLOSURE).
     let parameters = crate::variadic_tail::named_parameters(parameters);
     if let Some(offending) = parameters
         .iter()
-        .find(|text| matches!(**text, "{" | "}" | "." | ";" | "="))
+        .find(|text| matches!(**text, "{" | "}" | ";" | "="))
     {
         note_refusal!(
             census,
@@ -4063,11 +4066,12 @@ fn read_parameters(
         model
             .record_types
             .declared(group, Position::Parameter, pointed);
-        // Card FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS: a function-pointer
-        // formal `R ( * cb ) ( P )` declares `cb` with no committed type
-        // (`Opaque`, which no typed rule admits) instead of refusing every
-        // declaration of the function. Any other parenthesised parameter
-        // still refuses them all, as before.
+        // Card FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS /
+        // CG11-FUNCTION-POINTER-PARAMETER-CLOSURE: a function-pointer formal
+        // `R ( * cb ) ( P )` declares `cb` with no committed type (`Opaque`,
+        // which no typed rule admits) instead of refusing every declaration
+        // of the function. Any other parenthesised parameter still refuses
+        // them all, as before.
         if group.iter().any(|text| matches!(*text, "(" | ")")) {
             let Some(name) = function_pointer_declarator(group) else {
                 let offending = group
@@ -4090,6 +4094,13 @@ fn read_parameters(
             record_record_array(record_arrays, name, None);
             record_variable(variables, name.to_owned(), DeclaredType::Opaque, census);
             continue;
+        }
+        if group.contains(&".") {
+            note_refusal!(
+                census,
+                crate::indirect_census::DeclRefusal::ParameterListToken(".".to_owned())
+            );
+            return false;
         }
         let Some((specifiers, declarator)) = split_declarator(group) else {
             note_refusal!(
@@ -5962,14 +5973,27 @@ pub(crate) fn declarator_facts(parameters: &[&str], body: &[&str]) -> Option<Vec
             });
         }
     };
+    // Card CG11-FUNCTION-POINTER-PARAMETER-CLOSURE: align parameter-list
+    // reading with `read_parameters` so a function-pointer formal
+    // `SPEC+ ( * NAME ) ( P )` stays opaque/unadmitted (omitted from `facts`)
+    // without aborting the reading of sibling formals. Any other parenthesised
+    // parameter or stray `.` still refuses fail-closed (`None`).
+    let parameters = crate::variadic_tail::named_parameters(parameters);
     if parameters
         .iter()
-        .any(|text| matches!(*text, "(" | ")" | "{" | "}" | "." | ";" | "="))
+        .any(|text| matches!(*text, "{" | "}" | ";" | "="))
     {
         return None;
     }
     if !(parameters.is_empty() || parameters == ["void"]) {
-        for group in parameters.split(|text| *text == ",") {
+        for group in parameter_groups(parameters) {
+            if group.iter().any(|text| matches!(*text, "(" | ")")) {
+                function_pointer_declarator(group)?;
+                continue;
+            }
+            if group.contains(&".") {
+                return None;
+            }
             let (specifiers, declarator) = split_declarator(group)?;
             push(&specifiers, declarator);
         }
@@ -6433,6 +6457,45 @@ mod tests {
             let types = types(&model, parameters, "p -> a = 1 ;");
             assert!(!types.is_readable(), "{parameters}");
         }
+    }
+
+    /// Card **CG11-FUNCTION-POINTER-PARAMETER-CLOSURE**: a variadic
+    /// function-pointer formal (`int (*log)(const char *, ...)`) and
+    /// `declarator_facts` keep sibling formals readable while leaving the
+    /// function-pointer formal opaque/unadmitted.
+    #[test]
+    fn cg11_variadic_fp_formal_and_declarator_facts_preserve_siblings() {
+        let model = model("struct r { int a ; } ;");
+        let types = types(
+            &model,
+            "struct r * p , int ( * log ) ( const char * fmt , . . . )",
+            "p -> a = 1 ;",
+        );
+        assert!(types.is_readable());
+        assert_eq!(
+            types.declared("p"),
+            Some(&DeclaredType::RecordPointer("r".into()))
+        );
+        assert_eq!(types.declared("log"), Some(&DeclaredType::Opaque));
+
+        // Stray `.` in a non-fp formal still refuses.
+        let stray_dot = types(&model, "struct r * p , int a . b", "p -> a = 1 ;");
+        assert!(!stray_dot.is_readable());
+
+        // `declarator_facts` reads sibling formals before and after a fp formal
+        // without admitting the fp formal itself, and refuses malformed shapes.
+        for params in [
+            "struct r * s , void ( * g ) ( void )",
+            "int ( * cb ) ( int , void * ) , struct r * s",
+            "struct r * s , int ( * log ) ( const char * fmt , . . . )",
+        ] {
+            let facts = declarator_facts(&texts(params), &[]).expect(params);
+            assert_eq!(facts.len(), 1, "{params}");
+            assert_eq!(facts[0].name, "s", "{params}");
+            assert_eq!(facts[0].stars, 1, "{params}");
+        }
+        assert!(declarator_facts(&texts("struct r * s , int ( * cb [ 2 ] ) ( void )"), &[]).is_none());
+        assert!(declarator_facts(&texts("struct r * s , int a . b"), &[]).is_none());
     }
 
     #[test]
