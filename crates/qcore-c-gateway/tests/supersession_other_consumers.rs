@@ -44,7 +44,7 @@ use qcore_schemas::reason::{ReasonCategory, ReasonSubject};
 
 const OPEN: &str = "module contract;
 
-extern fn k_alloc(len: usize) -> ptr<mut, u8>
+extern fn k_alloc(len: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(len);
@@ -55,7 +55,7 @@ contract {
 /// Bundle A: `k_release` consumes/releases its pointer.
 const RELEASING: &str = "module contract;
 
-extern fn k_release(p: ptr<mut, u8>, len: usize, flags: i32) -> unit
+extern fn k_release(p: ptr<mut, u8>, len: i32, flags: i32) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(p, nonnull);
@@ -75,7 +75,7 @@ contract {
     ensures normal resource_return_none();
 };
 
-extern fn k_release(p: ptr<mut, u8>, len: usize, flags: i32) -> unit
+extern fn k_release(p: ptr<mut, u8>, len: i32, flags: i32) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(p);
@@ -87,14 +87,13 @@ contract {
 
 // LLP64-safe declarations: `__SIZE_TYPE__` for `usize` and `int` for `i32`.
 const PRELUDE: &str = "\
-typedef __SIZE_TYPE__ size_t;
-void *k_alloc(size_t len);
-void k_release(void *p, size_t len, int flags);
+void *k_alloc(int len);
+void k_release(void *p, int len, int flags);
 void k_touch(int flags);
 ";
 
 const BALANCED: &str = "\
-void w(size_t len) {
+void w(int len) {
     void *p;
     p = k_alloc(len);
     if (!p) { return; }
@@ -272,7 +271,7 @@ fn all_conflicted_environment_still_reports_contract_conflict_on_extern_bridge()
         (
             "b/release.qcore".to_owned(),
             "module contract;\n\
-             extern fn k_release(p: ptr<mut, u8>, len: usize, flags: i32) -> unit\n\
+             extern fn k_release(p: ptr<mut, u8>, len: i32, flags: i32) -> unit\n\
              contract {\n    requires resource_contract_v1;\n    \
              ensures normal resource_borrowed(p);\n    \
              ensures normal resource_borrowed(len);\n    \

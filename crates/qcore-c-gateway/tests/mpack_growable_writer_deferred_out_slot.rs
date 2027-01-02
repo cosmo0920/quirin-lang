@@ -167,7 +167,7 @@ fn deferred_growable_writer_with_free_stays_unknown() {
     let body = "\
 int encode_growable_with_free(void) {
     mpack_writer_t writer;
-    char *data = (char *)0;
+    char *data = 0;
     size_t size = 0;
     int err;
 
@@ -197,7 +197,7 @@ fn deferred_growable_writer_omitted_free_fails_closed_never_safe() {
     let body = "\
 int encode_growable_leaking_buffer(void) {
     mpack_writer_t writer;
-    char *data = (char *)0;
+    char *data = 0;
     size_t size = 0;
     int err;
 
@@ -253,7 +253,7 @@ fn immediate_single_call_out_slot_balanced_free_certifies_safe() {
     }
     let body = "\
 int encode_immediate_balanced(void) {
-    char *data = (char *)0;
+    char *data = 0;
     size_t size = 0;
     int rc = immediate_encode_out(&data, &size);
     if (rc != 0) {
@@ -285,7 +285,7 @@ fn immediate_single_call_out_slot_omitted_free_detected_as_unsafe() {
     }
     let body = "\
 int encode_immediate_leaked(void) {
-    char *data = (char *)0;
+    char *data = 0;
     size_t size = 0;
     int rc = immediate_encode_out(&data, &size);
     if (rc != 0) {
@@ -312,7 +312,7 @@ fn deferred_growable_writer_with_independent_local_alloc_stays_unknown() {
 int encode_growable_with_local_alloc(void) {
     void *tmp = q_alloc(64);
     mpack_writer_t writer;
-    char *data = (char *)0;
+    char *data = 0;
     size_t size = 0;
     int err;
 

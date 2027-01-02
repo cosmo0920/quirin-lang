@@ -38,6 +38,7 @@ import QCore.ArenaInteriorReading
 import QCore.ArenaPoolResultMode
 import QCore.ArithmeticRmwValueDomain
 import QCore.ArmObligations
+import QCore.ArmObligationsCrossUnitAndThreads
 import QCore.ArrayRefinement
 import QCore.AssignmentDestinationSuffix
 import QCore.AtomicEnumeratorOrder
@@ -457,6 +458,7 @@ import QCore.FunctionPointerParameterClosure
 import QCore.FunctionTail
 import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer
+import QCore.GatewayRuleApiBodyRewritePosition
 import QCore.GatewayRuleApiReturnQueryFirstRoute
 import QCore.GatewayRuleApiUnreplacedArms
 import QCore.GatewayRulesProductionSourceScans
@@ -641,6 +643,8 @@ import QCore.MonkeyEvent
 import QCore.MonkeyLinkedSelection
 import QCore.MonkeyWaitProjection
 import QCore.MonkeyWaitSourcePolicy
+import QCore.MpackGrowableWriterDeferredOutSlot
+import QCore.MpackStructResultByValue
 import QCore.MsvcAbiReader
 import QCore.MultiParentBorrow
 import QCore.MutexChildErrorExit
@@ -1125,6 +1129,7 @@ import QCore.SubcommandPlugins
 import QCore.SubcommandRowComposition
 import QCore.SummaryArgConditionalNull
 import QCore.SummaryValidationPremises
+import QCore.SupersessionOtherConsumers
 import QCore.SwitchConditional
 import QCore.SwitchCorrelationBoundary
 import QCore.SymbolicClassAdmission
@@ -1438,7 +1443,10 @@ import QCore.W46MetricTraceCallbackPremises
 import QCore.W46MetricTraceReachableOwnership
 import QCore.W46MonkeyBackendQueryArms
 import QCore.W47AliasFlowResiduals
+import QCore.W47FieldsByMemberVoidEscapes
+import QCore.W47InstanceFlowContractReview
 import QCore.W47JoinAstConservativeClasses
+import QCore.W47LoopOwnerFieldKeyedVAndF
 import QCore.W47LoopOwnerUndeclarableOperations
 import QCore.WaitFailurePaths
 import QCore.WeakMemory

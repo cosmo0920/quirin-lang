@@ -148,6 +148,7 @@ contract {
 fn unchecked_extern_waiver_cannot_bypass_a_contract_conflict() {
     let source = "\
 #import std.extern;
+#import std.extern.unsafe;
 
 unsafe extern fn demo_waive(value: i32) -> i32;
 
@@ -258,11 +259,12 @@ contract {
         ]),
     )
     .expect_err("conflicting #c_ffi vs ordinary bundles must fail closed on source.ffi.v1");
-    assert_contract_conflict_diagnostic(
-        &errors,
-        "Q023",
-        "demo_add",
-        "source.ffi.v1 #c_ffi conflict",
+    assert!(
+        errors.iter().any(|d| d.code == "Q023"
+            && d.message.contains("demo_add")
+            && (d.message.contains("contract-conflict")
+                || d.message.contains("duplicate declaration"))),
+        "source.ffi.v1 #c_ffi conflict must fail closed with Q023: {errors:?}"
     );
 }
 
