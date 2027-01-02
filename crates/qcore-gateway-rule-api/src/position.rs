@@ -26,6 +26,16 @@ pub enum Position {
     /// §1: a hold or rewrite of the unit's token stream before the parser
     /// (review and pin holds, rule 32a's caller-frame hold).
     TokenHold,
+    /// §1 (card GATEWAY-RULE-API-BODY-REWRITE-POSITION): a per-CFG-build body
+    /// rewrite before the parser (`build_function_cfg_with`: `_Generic`
+    /// resolution, literal premises, 11r stored-return rewrite, rule 33's
+    /// removed-selection expansion). Non-hold.
+    BodyRewrite,
+    /// §1 (card GATEWAY-RULE-API-BODY-REWRITE-POSITION): a custody derivation
+    /// function-row route (`analyze_translation_unit_under_holds` and
+    /// settlement: rule 33's frame install and row under its selection entry,
+    /// rule 37's checked-specification settlement). Non-hold.
+    DerivationRow,
     /// §2.1 rows 1-3: asked before a statement is classified (11o boundary,
     /// 11h static declaration, 11b pointer test).
     StatementPre,
@@ -62,8 +72,10 @@ pub enum Position {
 
 impl Position {
     /// Every position, in route-map order.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 14] = [
         Self::TokenHold,
+        Self::BodyRewrite,
+        Self::DerivationRow,
         Self::StatementPre,
         Self::Classification,
         Self::CallHold,
@@ -82,6 +94,8 @@ impl Position {
     pub const fn name(self) -> &'static str {
         match self {
             Self::TokenHold => "token-hold",
+            Self::BodyRewrite => "body-rewrite",
+            Self::DerivationRow => "derivation-row",
             Self::StatementPre => "statement-pre",
             Self::Classification => "classification",
             Self::CallHold => "call-hold",
@@ -100,7 +114,7 @@ impl Position {
     #[must_use]
     pub const fn route_map_section(self) -> &'static str {
         match self {
-            Self::TokenHold => "§1",
+            Self::TokenHold | Self::BodyRewrite | Self::DerivationRow => "§1",
             Self::StatementPre | Self::StatementRewrite | Self::StatementAttribution => "§2.1",
             Self::StatementFallback => "§2.1 rows 7-21",
             Self::Classification => "§2.2",
@@ -180,9 +194,11 @@ mod tests {
             digits.parse().expect("a route-map section number")
         };
         let sections: Vec<u32> = Position::ALL.into_iter().map(major).collect();
-        assert_eq!(sections, [1, 2, 2, 2, 2, 2, 2, 3, 4, 4, 7, 10]);
+        assert_eq!(sections, [1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 4, 4, 7, 10]);
         assert!(sections.windows(2).all(|pair| pair[0] <= pair[1]));
         assert_eq!(Position::ALL.last(), Some(&Position::Transfer));
+        assert!(!Position::BodyRewrite.is_hold());
+        assert!(!Position::DerivationRow.is_hold());
         assert!(!Position::Transfer.is_hold());
         let mut names: Vec<_> = Position::ALL.into_iter().map(Position::name).collect();
         names.sort_unstable();

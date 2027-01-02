@@ -268,16 +268,15 @@ placements = [
   { position = "classification", arm = "scalar-for-clause", route = "legacy_scalar_statement_forms::scalar_form_clause" },
 ]
 
-# Card RULE33-PILOT: rule 33's body lives in its own package (the frame
-# bodies' word shapes, the caller expansion and the selection decisions); the
-# host reads each frame against its contracts and type model. Two arms: the
-# body rewrite of each CFG build, which expands a checked frame's own body and
-# its decimal-constant caller statements into the constituent calls (no
-# route-map position names CFG-build rewrites, ROUTE-MAP §1, so it sits at the
-# statement rewrite, its effect), and the frame's own row under the selection
-# entry, whose materialization is read at the frame's lookup call (the
-# contracted arm, §2.2). Off expands nothing and installs no frame, which is
-# the gateway before rule 33.
+# Card RULE33-PILOT / GATEWAY-RULE-API-BODY-REWRITE-POSITION: rule 33's body
+# lives in its own package (the frame bodies' word shapes, the caller expansion
+# and the selection decisions); the host reads each frame against its contracts
+# and type model. Two arms: the per-CFG-build body rewrite (`body-rewrite`,
+# ROUTE-MAP §1), which expands a checked frame's own body and its
+# decimal-constant caller statements into the constituent calls, and the
+# frame's own row under the selection entry (`derivation-row`, ROUTE-MAP §1),
+# whose materialization is read at the frame's lookup call. Off expands nothing
+# and installs no frame, which is the gateway before rule 33.
 [[rule]]
 id = "33"
 crate = "rule-33-removed-selection"
@@ -285,8 +284,8 @@ lean = ["QCore.RemovedSelection", "QCore.RemovedSelectionSwitch", "QCore.KeyedRe
 document = "docs/agents/rules/33.md"
 off = "refuses"
 placements = [
-  { position = "statement-rewrite", arm = "removed-selection-expansion", route = "selection_route::expand" },
-  { position = "classification", arm = "removed-selection-entry", route = "selection_route::row" },
+  { position = "body-rewrite", arm = "removed-selection-expansion", route = "selection_route::expand" },
+  { position = "derivation-row", arm = "removed-selection-entry", route = "selection_route::row" },
 ]
 
 # Card RULE36-PILOT: rule 36's body lives in its own package. Its one
@@ -320,7 +319,7 @@ document = "docs/agents/rules/37.md"
 off = "refuses"
 placements = [
   { position = "typed-reader", arm = "sizeof-operand-exemption", route = "sizeof_operand::decide" },
-  { position = "classification", arm = "asserted-allocation-premise", route = "asserted_allocation::decide" },
+  { position = "derivation-row", arm = "asserted-allocation-premise", route = "asserted_allocation::decide" },
 ]
 
 # Card MK-EVENT-DESCRIPTOR-QUANT: rule 38's cell table lives in its own

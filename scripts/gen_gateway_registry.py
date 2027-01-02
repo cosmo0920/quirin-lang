@@ -58,6 +58,10 @@ END = "// generated:registry:end"
 # route-map order of `Position::ALL` (the Python suite checks both).
 POSITIONS = {
     "token-hold": "TokenHold",
+    # Card GATEWAY-RULE-API-BODY-REWRITE-POSITION: per-CFG-build body rewrites
+    # and custody derivation function-row routes (route map §1, non-hold).
+    "body-rewrite": "BodyRewrite",
+    "derivation-row": "DerivationRow",
     "statement-pre": "StatementPre",
     "classification": "Classification",
     "call-hold": "CallHold",

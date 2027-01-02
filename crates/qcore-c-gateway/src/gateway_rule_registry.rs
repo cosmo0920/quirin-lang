@@ -266,8 +266,8 @@ pub const REGISTRY: &[RuleEntry] = &[
         id: "33",
         crate_name: "rule-33-removed-selection",
         placements: &[
-            Placement { position: Position::StatementRewrite, order: None, arm: Some("removed-selection-expansion"), route: "selection_route::expand" },
-            Placement { position: Position::Classification, order: None, arm: Some("removed-selection-entry"), route: "selection_route::row" },
+            Placement { position: Position::BodyRewrite, order: None, arm: Some("removed-selection-expansion"), route: "selection_route::expand" },
+            Placement { position: Position::DerivationRow, order: None, arm: Some("removed-selection-entry"), route: "selection_route::row" },
         ],
         lean: &["QCore.RemovedSelection", "QCore.RemovedSelectionSwitch", "QCore.KeyedRemovedSelection"],
         document: "docs/agents/rules/33.md",
@@ -290,7 +290,7 @@ pub const REGISTRY: &[RuleEntry] = &[
         crate_name: "rule-37-result-constructors",
         placements: &[
             Placement { position: Position::TypedReader, order: None, arm: Some("sizeof-operand-exemption"), route: "sizeof_operand::decide" },
-            Placement { position: Position::Classification, order: None, arm: Some("asserted-allocation-premise"), route: "asserted_allocation::decide" },
+            Placement { position: Position::DerivationRow, order: None, arm: Some("asserted-allocation-premise"), route: "asserted_allocation::decide" },
         ],
         lean: &["QCore.ResultConstructors", "QCore.ResultConstructorSwitch"],
         document: "docs/agents/rules/37.md",

@@ -13,8 +13,8 @@
 // limitations under the License.
 
 //! The registry's routes for rule 33's two arms: `selection_route::expand`
-//! (statement rewrite, `removed-selection-expansion`) and
-//! `selection_route::row` (classification, `removed-selection-entry`). Each
+//! (body rewrite, `removed-selection-expansion`) and
+//! `selection_route::row` (derivation row, `removed-selection-entry`). Each
 //! is the arm's decision; the gateway asks them from `legacy_selection`.
 
 use qcore_gateway_rule_api::{Answer, BodyQuery, EntryRow, Expanded, StatementExpansion};

@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Arm `asserted-allocation-premise` (classification), the registry's route
+//! Arm `asserted-allocation-premise` (derivation row), the registry's route
 //! `asserted_allocation::decide`. The gateway asks it from
 //! `legacy_checked_spec::settle` through `result_constructor_rule`.
 
