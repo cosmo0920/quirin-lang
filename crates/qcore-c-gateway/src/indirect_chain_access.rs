@@ -1064,7 +1064,7 @@ pub(crate) fn chain_owner(view: &impl ChainView, chain: &AccessChain) -> Result<
                     return Err(place);
                 };
                 let link = view.field_link(site, field);
-                if binding.may_be_null || !binding.identity {
+                if binding.may_be_null || !binding.identity || view.member_may_be_null(&place) {
                     return Err(place);
                 }
                 if binding.targets.is_empty() {
@@ -1287,6 +1287,7 @@ mod tests {
         bindings: BTreeMap<String, (BTreeSet<usize>, bool, bool, bool)>,
         live: BTreeSet<usize>,
         links: BTreeMap<(usize, String), BTreeSet<usize>>,
+        bound_untracked_roots: BTreeSet<String>,
         null_members: BTreeSet<String>,
     }
 
@@ -1306,6 +1307,9 @@ mod tests {
         }
         fn field_link(&self, owner: usize, field: &str) -> Option<&BTreeSet<usize>> {
             self.links.get(&(owner, field.to_owned()))
+        }
+        fn bound_untracked(&self, root: &str) -> bool {
+            self.bound_untracked_roots.contains(root)
         }
         fn member_may_be_null(&self, place: &str) -> bool {
             self.null_members.contains(place)
@@ -1464,6 +1468,51 @@ mod tests {
         view.null_members.insert("r->b".to_owned());
         assert_eq!(
             chain_resolves(&view, &chain(true, &["b"])),
+            Err("r->b".to_owned())
+        );
+    }
+
+    #[test]
+    fn bound_untracked_root_and_tracked_null_member_controls() {
+        let mut view = View::default();
+        let mut bu_chain = chain(false, &["b", "c"]);
+        bu_chain.root_bound_untracked = true;
+
+        // Without bound_untracked premise, refuses at root.
+        assert_eq!(chain_resolves(&view, &bu_chain), Err("r".to_owned()));
+
+        // With bound_untracked premise and non-null links, resolves.
+        view.bound_untracked_roots.insert("r".to_owned());
+        assert_eq!(chain_resolves(&view, &bu_chain), Ok(()));
+
+        // Null intermediate link refuses fail-closed even under bound_untracked.
+        view.null_members.insert("r->b".to_owned());
+        assert_eq!(chain_resolves(&view, &bu_chain), Err("r->b".to_owned()));
+        view.null_members.clear();
+
+        // Nullable root refuses fail-closed even under bound_untracked.
+        view.bindings
+            .insert("r".to_owned(), (BTreeSet::new(), true, true, true));
+        assert_eq!(chain_resolves(&view, &bu_chain), Err("r".to_owned()));
+
+        // Tracked live root with live child refuses when member_may_be_null is set.
+        let mut tracked_view = View::default();
+        tracked_view
+            .bindings
+            .insert("r".to_owned(), (one(1), false, false, true));
+        tracked_view.live.insert(1);
+        tracked_view
+            .bindings
+            .insert("r->b".to_owned(), (one(2), false, false, true));
+        tracked_view.links.insert((1, "b".to_owned()), one(2));
+        tracked_view.live.insert(2);
+        assert_eq!(
+            chain_resolves(&tracked_view, &chain(false, &["b"])),
+            Ok(())
+        );
+        tracked_view.null_members.insert("r->b".to_owned());
+        assert_eq!(
+            chain_resolves(&tracked_view, &chain(false, &["b"])),
             Err("r->b".to_owned())
         );
     }

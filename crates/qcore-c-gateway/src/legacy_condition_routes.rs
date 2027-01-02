@@ -322,12 +322,16 @@ impl Parser<'_> {
                 // Card AG3-FUNCTION-POINTER-MEMBER-TEST: a function-pointer
                 // member truth or NULL test in a condition is a custody-neutral
                 // typed read carrying each dereferenced base's obligation.
-                let fp_test = crate::function_pointer_member_test::condition_test(
+                let mut fp_test = crate::function_pointer_member_test::condition_test(
                     &texts,
                     &self.typed_model,
                     &self.typed_types,
                     &self.typed_bases,
                 )?;
+                super::bound_untracked_store_address_route::mark_scalar_chains(
+                    self,
+                    &mut fp_test.chains,
+                );
                 return Some(Box::new(LegacyInstruction::IndirectScalarAccess {
                     typed_alternative: None,
                     alias_reads: fp_test

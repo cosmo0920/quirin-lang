@@ -2338,7 +2338,7 @@ impl Parser<'_> {
         position: Position,
         withheld_callee: bool,
     ) -> Option<ArgumentRead> {
-        function_pointer_member_read(
+        let mut read = function_pointer_member_read(
             argument,
             &self.typed_model,
             &self.typed_types,
@@ -2346,7 +2346,9 @@ impl Parser<'_> {
             aliases,
             position,
             withheld_callee,
-        )
+        )?;
+        super::bound_untracked_store_address_route::mark_scalar_chains(self, &mut read.chains);
+        Some(read)
     }
 
     /// The candidate actuals of one refused statement. Also returns, for the

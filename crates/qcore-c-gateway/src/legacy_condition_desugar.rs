@@ -1168,6 +1168,10 @@ impl Parser<'_> {
                                         links: dest.links.clone(),
                                         member: dest.place.clone(),
                                     });
+                                    super::bound_untracked_store_address_route::mark_scalar_chains(
+                                        self,
+                                        &mut chains,
+                                    );
                                 }
                                 let frame = if dest.base.is_some() {
                                     Some(RefusedWrites::Sparing(self.frame_protected.clone()))

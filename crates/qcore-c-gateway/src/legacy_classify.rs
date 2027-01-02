@@ -683,6 +683,9 @@ impl Parser<'_> {
                 )
             }
         };
+        // Card W44-CHAIN-BOUND-ROOT: populate `root_bound_untracked` on
+        // dereferenced chains in sub-object store destinations and RHS values.
+        super::bound_untracked_store_address_route::mark_scalar_chains(self, &mut chains);
         Some(LegacyInstruction::SubObjectStore {
             alias_read: self.read_alias(destination.base.as_deref()),
             destination,

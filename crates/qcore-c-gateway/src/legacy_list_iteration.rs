@@ -876,12 +876,13 @@ impl super::Parser<'_> {
             return None;
         }
         let head = shape.head.iter().map(String::as_str).collect::<Vec<_>>();
-        let read = head_read(
+        let mut read = head_read(
             &head,
             &self.typed_model,
             &self.typed_types,
             &self.typed_bases,
         )?;
+        super::bound_untracked_store_address_route::mark_scalar_chains(self, &mut read.chains);
         // P-ILI-BRACED and P-ILI-BODY.
         if self.text() != Some("{") {
             return None;
@@ -1075,12 +1076,16 @@ impl super::Parser<'_> {
                 let close = close_of(&pointer, 0)?;
                 match &pointer[close + 1..] {
                     ["-", ">", direction] if matches!(*direction, "next" | "prev") => {
-                        let read = head_read(
+                        let mut read = head_read(
                             &pointer[1..close],
                             &self.typed_model,
                             &self.typed_types,
                             &self.typed_bases,
                         )?;
+                        super::bound_untracked_store_address_route::mark_scalar_chains(
+                            self,
+                            &mut read.chains,
+                        );
                         origin = Some(owned(&pointer[1..close]));
                         (read.bases, read.chains)
                     }
