@@ -349,6 +349,13 @@ impl Parser<'_> {
         ) {
             return Ok(Vec::new());
         }
+        // Card CG28-UNREAD-ATOMIC-OPERAND-SHAPES: `__atomic_test_and_set` has
+        // an implicit written value and a byte-flag operand shape route G does
+        // not lower; refuse fail-closed even when the object argument is
+        // already `char *` and Clang emits no `BitCast`.
+        if routed.form == "__atomic_test_and_set" {
+            return Err(shape());
+        }
         let neutral = |value: &Value| {
             if routed.value_by_pointer {
                 strip(value)
