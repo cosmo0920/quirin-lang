@@ -3507,7 +3507,12 @@ impl<'a> Analysis<'a> {
             self.full_expression(condition, &mut at_condition, "condition");
         }
         let mut body_state = entry.clone();
-        if let Some(condition) = condition.filter(|c| !kind(c).is_empty()) {
+        // Card CG16-BOUNDS-UNSUPPORTED-FORMS: a `do { body } while (condition);`
+        // loop executes `body` before testing `condition`, so `condition`
+        // neither guards the first iteration nor proves `body` unreachable.
+        if node_kind != "DoStmt"
+            && let Some(condition) = condition.filter(|c| !kind(c).is_empty())
+        {
             self.guard(condition, true, &mut body_state);
             if self.constant_condition(condition, &entry) == Some(false) {
                 body_state.live = false;
