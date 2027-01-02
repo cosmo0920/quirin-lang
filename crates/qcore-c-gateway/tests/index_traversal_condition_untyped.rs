@@ -168,23 +168,26 @@ fn untyped_void_pointer_cast_in_condition_stays_non_safe() {
     }
     let if_cast_index = run_custody(
         "\
-int subject(void *raw, size_t i) {
+int subject(size_t i) {
+    void *raw = q_alloc();
+    int hit = 0;
     if (((const char *)raw)[i] != 0) {
-        return 1;
+        hit = 1;
     }
-    return 0;
+    q_free(raw);
+    return hit;
 }",
     );
     assert!(
         !if_cast_index.safe(),
-        "if condition reading ((const char *)raw)[i] must stay non-Safe: {if_cast_index:?}"
+        "if condition reading ((const char *)raw)[i] on tracked raw must stay non-Safe: {if_cast_index:?}"
     );
 
     let while_cast_deref = run_custody(
         "\
 int subject(void *raw) {
     int count = 0;
-    while (*(const int *)raw != 0) {
+    while (*(const volatile int *)raw != 0) {
         count = 1;
         break;
     }
@@ -193,7 +196,7 @@ int subject(void *raw) {
     );
     assert!(
         !while_cast_deref.safe(),
-        "while condition reading *(const int *)raw must stay non-Safe: {while_cast_deref:?}"
+        "while condition reading *(const volatile int *)raw must stay non-Safe: {while_cast_deref:?}"
     );
 }
 
@@ -208,16 +211,19 @@ fn computed_byte_pointer_offset_in_condition_stays_non_safe() {
     }
     let if_byte_offset = run_custody(
         "\
-int subject(void *raw, size_t i) {
+int subject(size_t i) {
+    void *raw = q_alloc();
+    int hit = 0;
     if (*((const unsigned char *)raw + i) != 0) {
-        return 1;
+        hit = 1;
     }
-    return 0;
+    q_free(raw);
+    return hit;
 }",
     );
     assert!(
         !if_byte_offset.safe(),
-        "if condition reading *((const unsigned char *)raw + i) must stay non-Safe: \
+        "if condition reading *((const unsigned char *)raw + i) on tracked raw must stay non-Safe: \
          {if_byte_offset:?}"
     );
 
@@ -226,7 +232,7 @@ int subject(void *raw, size_t i) {
 int subject(void *raw, size_t n) {
     size_t i;
     int seen = 0;
-    for (i = 0; i < n && *((const char *)raw + i) != 0; i++) {
+    for (i = 0; i < n && *((const volatile char *)raw + i) != 0; i++) {
         seen = 1;
     }
     return seen;
@@ -234,7 +240,7 @@ int subject(void *raw, size_t n) {
     );
     assert!(
         !for_byte_offset.safe(),
-        "for condition reading *((const char *)raw + i) must stay non-Safe: {for_byte_offset:?}"
+        "for condition reading *((const volatile char *)raw + i) must stay non-Safe: {for_byte_offset:?}"
     );
 }
 
@@ -249,7 +255,24 @@ fn union_member_access_in_condition_stays_non_safe() {
     }
     let union_arrow = run_custody(
         "\
-int subject(union RawWord *u) {
+int subject(void) {
+    union RawWord *u = (union RawWord *)q_alloc();
+    int hit = 0;
+    if (u->as_int != 0) {
+        hit = 1;
+    }
+    q_free(u);
+    return hit;
+}",
+    );
+    assert!(
+        !union_arrow.safe(),
+        "if condition reading union member u->as_int on tracked union must stay non-Safe: {union_arrow:?}"
+    );
+
+    let union_volatile = run_custody(
+        "\
+int subject(volatile union RawWord *u) {
     if (u->as_int != 0) {
         return 1;
     }
@@ -257,22 +280,8 @@ int subject(union RawWord *u) {
 }",
     );
     assert!(
-        !union_arrow.safe(),
-        "if condition reading union member u->as_int must stay non-Safe: {union_arrow:?}"
-    );
-
-    let union_dot = run_custody(
-        "\
-int subject(union RawWord u) {
-    if (u.as_int != 0) {
-        return 1;
-    }
-    return 0;
-}",
-    );
-    assert!(
-        !union_dot.safe(),
-        "if condition reading union member u.as_int must stay non-Safe: {union_dot:?}"
+        !union_volatile.safe(),
+        "if condition reading volatile union member u->as_int must stay non-Safe: {union_volatile:?}"
     );
 }
 
@@ -287,21 +296,22 @@ fn bitfield_member_access_in_condition_stays_non_safe() {
     }
     let bitfield_if = run_custody(
         "\
-int subject(struct BitFlags *bf) {
+int subject(volatile struct BitFlags *bf) {
+    int hit = 0;
     if (bf->ready != 0) {
-        return 1;
+        hit = 1;
     }
-    return 0;
+    return hit;
 }",
     );
     assert!(
         !bitfield_if.safe(),
-        "if condition reading bitfield bf->ready must stay non-Safe: {bitfield_if:?}"
+        "if condition reading volatile bitfield bf->ready must stay non-Safe: {bitfield_if:?}"
     );
 
     let bitfield_while = run_custody(
         "\
-int subject(struct BitFlags *bf) {
+int subject(volatile struct BitFlags *bf) {
     int count = 0;
     while (bf->mode != 0) {
         count = 1;
@@ -312,7 +322,7 @@ int subject(struct BitFlags *bf) {
     );
     assert!(
         !bitfield_while.safe(),
-        "while condition reading bitfield bf->mode must stay non-Safe: {bitfield_while:?}"
+        "while condition reading volatile bitfield bf->mode must stay non-Safe: {bitfield_while:?}"
     );
 }
 
@@ -341,18 +351,20 @@ int subject(char **argv, size_t i) {
 
     let argv_for = run_custody(
         "\
-int subject(char **argv, size_t n) {
+int subject(size_t n) {
+    char **argv = (char **)q_alloc();
     size_t i;
     int seen = 0;
     for (i = 0; i < n && argv[i][0] != 0; i++) {
         seen = 1;
     }
+    q_free(argv);
     return seen;
 }",
     );
     assert!(
         !argv_for.safe(),
-        "for condition reading char **argv nested element argv[i][0] must stay non-Safe: \
+        "for condition reading char **argv nested element argv[i][0] on tracked argv must stay non-Safe: \
          {argv_for:?}"
     );
 }

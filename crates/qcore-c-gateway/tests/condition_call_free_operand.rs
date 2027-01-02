@@ -296,15 +296,15 @@ void subject(size_t n) {{
 }
 
 #[test]
-fn string_literal_deref_beside_call_in_and_and_or_stays_unknown() {
+fn volatile_cast_deref_beside_call_in_and_and_or_stays_unknown() {
     if !clang_available() {
         return;
     }
     let cases = [
-        "*\"q\" != 0 && r_borrow_code(p) == 0",
-        "r_borrow_code(p) == 0 && *\"q\" != 0",
-        "*\"q\" != 0 || r_borrow_code(p) == 0",
-        "r_borrow_code(p) == 0 || *\"q\" != 0",
+        "*(volatile int *)p != 0 && r_borrow_code(p) == 0",
+        "r_borrow_code(p) == 0 && *(volatile int *)p != 0",
+        "*(volatile int *)p != 0 || r_borrow_code(p) == 0",
+        "r_borrow_code(p) == 0 || *(volatile int *)p != 0",
     ];
     for cond in cases {
         let source = format!(
@@ -321,11 +321,11 @@ void subject(void) {{
         assert_eq!(
             run.status,
             AnalysisStatus::Unknown,
-            "string literal deref `{cond}` must stay Unknown: {run:?}"
+            "volatile cast deref `{cond}` must stay Unknown: {run:?}"
         );
         assert!(
             run.has_branch_condition_refusal(),
-            "string literal deref `{cond}` must keep branch refusal: {run:?}"
+            "volatile cast deref `{cond}` must keep branch refusal: {run:?}"
         );
     }
 }

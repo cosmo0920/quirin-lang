@@ -205,12 +205,13 @@ int subject(void) {
         loaded_void.summary()
     );
 
-    // `void *` cast to `struct Item *` when an alias peer of `struct Item *`
-    // is declared in the same function (`view_has_alias_peers`).
+    // `void *` cast to `struct Item *` on a tracked allocation with alias peer.
     let aliased_void = run_custody(
         "\
-void subject(void *raw, struct Item *peer) {
+void subject(struct Item *peer) {
+    void *raw = q_alloc();
     ((struct Item *)raw)->value = peer->value;
+    q_free(raw);
 }",
     );
     assert!(
@@ -307,11 +308,14 @@ fn dereference_of_computed_char_offset_stays_non_safe() {
         return;
     }
 
-    // Type-punned read of a computed `char *` byte offset.
+    // Type-punned read of a computed `char *` byte offset on a tracked allocation.
     let punned_read = run_custody(
         "\
-int subject(char *buf, size_t off) {
-    return *(int *)(buf + off);
+int subject(size_t off) {
+    char *buf = (char *)q_alloc();
+    int v = *(int *)(buf + off);
+    q_free(buf);
+    return v;
 }",
     );
     assert!(
@@ -333,11 +337,13 @@ void subject(char *buf, size_t off) {
         punned_write.summary()
     );
 
-    // Computed `char *` byte offset over a `struct Item *` cast.
+    // Computed `char *` byte offset write over a tracked `struct Item *` cast.
     let struct_byte_offset = run_custody(
         "\
-char subject(struct Item *item, size_t off) {
-    return *((char *)item + off);
+void subject(size_t off) {
+    struct Item *item = (struct Item *)q_alloc();
+    *((char *)item + off) = 1;
+    q_free(item);
 }",
     );
     assert!(

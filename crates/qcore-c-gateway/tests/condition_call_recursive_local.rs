@@ -181,11 +181,11 @@ fn direct_self_recursion_in_if_condition_stays_unknown() {
         return;
     }
     let source = "\
-static int self_rec_if(int n) {
+static int self_rec_if(void *p, int n) {
     if (n <= 0) {
         return 0;
     }
-    if (self_rec_if(n - 1)) {
+    if (self_rec_if(p, n - 1)) {
         return 1;
     }
     return 0;
@@ -213,11 +213,11 @@ fn direct_self_recursion_in_while_condition_stays_unknown() {
         return;
     }
     let source = "\
-static int self_rec_while(int n) {
+static int self_rec_while(void *p, int n) {
     if (n <= 0) {
         return 0;
     }
-    while (self_rec_while(n - 1)) {
+    while (self_rec_while(p, n - 1)) {
         return 1;
     }
     return 0;
@@ -245,23 +245,23 @@ fn mutual_recursion_in_if_condition_stays_unknown() {
         return;
     }
     let source = "\
-static int mut_b(int n);
+static int mut_b(void *p, int n);
 
-static int mut_a(int n) {
+static int mut_a(void *p, int n) {
     if (n <= 0) {
         return 0;
     }
-    if (mut_b(n - 1)) {
+    if (mut_b(p, n - 1)) {
         return 1;
     }
     return 0;
 }
 
-static int mut_b(int n) {
+static int mut_b(void *p, int n) {
     if (n <= 0) {
         return 0;
     }
-    return mut_a(n - 1);
+    return mut_a(p, n - 1);
 }
 ";
     let report = analyze_function(source, "mut_a", "mut_a", "mut_b");

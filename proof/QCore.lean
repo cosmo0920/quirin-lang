@@ -205,7 +205,11 @@ import QCore.ConcurrencyPrelude
 import QCore.ConditionAcquisition
 import QCore.ConditionCallAssignment
 import QCore.ConditionCallDesugar
+import QCore.ConditionCallFreeOperand
 import QCore.ConditionCallIndirectArg
+import QCore.ConditionCallRecursiveLocal
+import QCore.ConditionCallRefusedShapes
+import QCore.ConditionCallUncontracted
 import QCore.ConditionDiscardedDerivedResult
 import QCore.ConditionLeafReads
 import QCore.ConditionalGroupDepth
@@ -326,6 +330,7 @@ import QCore.DescriptorCustody
 import QCore.DescriptorNativeObservation
 import QCore.DescriptorObservation
 import QCore.DescriptorOutBinding
+import QCore.DescriptorRefusedShapes
 import QCore.DesignatorActualElaboration
 import QCore.DestroyerHelperComposition
 import QCore.DetachSameItem
@@ -458,6 +463,7 @@ import QCore.IndexQuant
 import QCore.IndexTraversal
 import QCore.IndexTraversalAccusingArm
 import QCore.IndexTraversalConditionAddress
+import QCore.IndexTraversalConditionUntyped
 import QCore.IndexTraversalConditionWrite
 import QCore.IndexTraversalDescriptorPredicate
 import QCore.IndexTraversalFormalCopy
@@ -469,6 +475,7 @@ import QCore.IndirectChainAccess
 import QCore.IndirectPointerValueStore
 import QCore.IndirectScalarAccess
 import QCore.IndirectScalarAccusingArm
+import QCore.IndirectUntypedSingleAccess
 import QCore.InferredReleaseNullability
 import QCore.InlineFnptrLocalDecl
 import QCore.InteriorBorrow
@@ -478,6 +485,7 @@ import QCore.IntrusiveRefcountAcquire
 import QCore.JoinedProvenanceCallFrames
 import QCore.JoinedProvenanceCycleSites
 import QCore.JoinedProvenanceCycles
+import QCore.JoinedProvenanceReleaseNullable
 import QCore.JoinedProvenanceRoundBound
 import QCore.JsonTextCanonicalOrder
 import QCore.JumpedShadowFormalReadings
