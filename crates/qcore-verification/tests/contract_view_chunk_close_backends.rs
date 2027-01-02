@@ -122,7 +122,7 @@ fn filesystem_and_unsupported_close_policies_are_separate_from_cio_chunk_close_v
         "unexpected set of modules declaring cio_chunk_close"
     );
     assert_eq!(vocabulary(&close_decls[0]), Vocabulary::Language);
-    assert_eq!(vocabulary(&close_decls[1]), Vocabulary::AtomicLifecycle);
+    assert_eq!(vocabulary(&close_decls[1]), Vocabulary::IntegerObservation);
     assert_eq!(vocabulary(&close_decls[2]), Vocabulary::ResourceV1);
 
     // Filesystem and unsupported close policies declare distinct policy names

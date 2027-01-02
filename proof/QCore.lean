@@ -242,6 +242,7 @@ import QCore.ContractBundle
 import QCore.ContractDeferredReview
 import QCore.ContractDependencies
 import QCore.ContractInherit
+import QCore.ContractInheritFlbStringBodies
 import QCore.ContractInheritNonV1Consumers
 import QCore.ContractInheritPermutedParams
 import QCore.ContractLifecycle
@@ -251,6 +252,7 @@ import QCore.ContractRevisionMode
 import QCore.ContractSupersession
 import QCore.ContractTipMode
 import QCore.ContractUnion
+import QCore.ContractViewChunkCloseBackends
 import QCore.ContractViewErrorResetEquiv
 import QCore.ContractViewProjection
 import QCore.ContractViewSmallModelExact
@@ -589,6 +591,7 @@ import QCore.MeasureConnect
 import QCore.MemBufLimitBound
 import QCore.MemberAddress
 import QCore.MemberAddressReader
+import QCore.MemberCandidateDependencies
 import QCore.MemberClosureVoidPtrSetter
 import QCore.MemberCustodyAttribution
 import QCore.MemberCustodyThroughFormalParent
@@ -606,6 +609,7 @@ import QCore.MemberMoveOut
 import QCore.MemberNonCUnits
 import QCore.MemberPathDirectCall
 import QCore.MemberPathHelperAsCandidate
+import QCore.MemberPathIndirectExternal
 import QCore.MemberPathInvocationPremise
 import QCore.MemberPathRelease
 import QCore.MemberPathUnitHelpers
@@ -697,7 +701,9 @@ import QCore.NullMemberWholeObject
 import QCore.NullPointerConstantPremise
 import QCore.NullResultBodyUnproved
 import QCore.NullShortCircuitFormal
+import QCore.NullSystemConfigAmbiguity
 import QCore.NullTravelCallerReinference
+import QCore.NullTravelledCheckTriage
 import QCore.NullTriage
 import QCore.NullTriageCallResultAchievability
 import QCore.NullTriagePaths
@@ -1400,6 +1406,8 @@ import QCore.ViewRefinement
 import QCore.VoidViewReadback
 import QCore.VoidViewReadbackBoundary
 import QCore.VoidViewResidualForms
+import QCore.W44CalleeCrossUnitSummary
+import QCore.W44ChainClassNotAChain
 import QCore.WaitFailurePaths
 import QCore.WeakMemory
 import QCore.WholeProgram

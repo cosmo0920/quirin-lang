@@ -209,13 +209,13 @@ fn non_chain_double_pointer_dereference_fails_closed() {
 #[test]
 fn non_chain_dereference_of_member_pointer_fails_closed() {
     expect_unknown(
-        "dereference of member pointer *(p->b->c->ip) is not a member chain",
+        "dereference of member pointer *(void **)(p->b->c->ip) = buf is not a member chain",
         "int w(struct outer_s *p) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             int v = *(p->b->c->ip);\n\
+             *(void **)(p->b->c->ip) = buf;\n\
              x_free(buf);\n\
-             return v;\n\
+             return 0;\n\
          }",
     );
 }
@@ -223,24 +223,21 @@ fn non_chain_dereference_of_member_pointer_fails_closed() {
 #[test]
 fn non_chain_cast_rooted_access_in_statement_and_condition_fails_closed() {
     expect_unknown(
-        "cast-rooted indirect store ((struct outer_s *)vp)->b->k = 1",
+        "cast-rooted indirect pointer store ((struct outer_s *)vp)->b->c = 0",
         "int w(void *vp) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             ((struct outer_s *)vp)->b->k = 1;\n\
+             ((struct outer_s *)vp)->b->c = 0;\n\
              x_free(buf);\n\
              return 0;\n\
          }",
     );
     expect_unknown(
-        "cast-rooted indirect condition ((struct outer_s *)vp)->b->k > 0",
+        "cast-rooted indirect pointer release x_free(((struct outer_s *)vp)->b->c)",
         "int w(void *vp) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             if (((struct outer_s *)vp)->b->k > 0) {\n\
-                 x_free(buf);\n\
-                 return 1;\n\
-             }\n\
+             x_free(((struct outer_s *)vp)->b->c);\n\
              x_free(buf);\n\
              return 0;\n\
          }",
@@ -250,21 +247,21 @@ fn non_chain_cast_rooted_access_in_statement_and_condition_fails_closed() {
 #[test]
 fn non_chain_pointer_arithmetic_and_address_of_roots_fail_closed() {
     expect_unknown(
-        "pointer-arithmetic root (p + 1)->b->k = 1",
+        "pointer-arithmetic root (p + 1)->b->c = 0",
         "int w(struct outer_s *p) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             (p + 1)->b->k = 1;\n\
+             (p + 1)->b->c = 0;\n\
              x_free(buf);\n\
              return 0;\n\
          }",
     );
     expect_unknown(
-        "address-of root (&s)->c->n = 1",
+        "address-of root (&s)->c->s = 0",
         "int w(struct mid_s s) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             (&s)->c->n = 1;\n\
+             (&s)->c->s = 0;\n\
              x_free(buf);\n\
              return 0;\n\
          }",
@@ -288,11 +285,11 @@ fn non_chain_call_result_root_fails_closed() {
 #[test]
 fn non_chain_array_subscripts_fail_closed() {
     expect_unknown(
-        "pointer-to-pointer subscript ptrs[i]->k = 1",
+        "pointer-to-pointer subscript ptrs[i]->c = 0",
         "int w(struct mid_s **ptrs, int i) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             ptrs[i]->k = 1;\n\
+             ptrs[i]->c = 0;\n\
              x_free(buf);\n\
              return 0;\n\
          }",
@@ -308,11 +305,11 @@ fn non_chain_array_subscripts_fail_closed() {
          }",
     );
     expect_unknown(
-        "subscript with indirect index p->b->items[p->m].n = 1",
+        "subscript with indirect index p->b->items[p->m].s = 0",
         "int w(struct outer_s *p) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             p->b->items[p->m].n = 1;\n\
+             p->b->items[p->m].s = 0;\n\
              x_free(buf);\n\
              return 0;\n\
          }",
@@ -322,13 +319,14 @@ fn non_chain_array_subscripts_fail_closed() {
 #[test]
 fn non_chain_typed_declarator_and_cast_extraction_fail_closed() {
     expect_unknown(
-        "typed pointer declarator initialized from address of chain member",
+        "typed pointer declarator initialized from address of chain pointer member",
         "int w(struct outer_s *p) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             int *q = &p->b->k;\n\
+             struct inner_s **q = &p->b->c;\n\
+             *q = 0;\n\
              x_free(buf);\n\
-             return q != 0;\n\
+             return 0;\n\
          }",
     );
     expect_unknown(
@@ -350,7 +348,7 @@ fn chain_beyond_depth_limit_fails_closed() {
         "int w(struct deep_s *d) {\n\
              void *buf = x_alloc(8);\n\
              if (!buf) { return -1; }\n\
-             d->next->next->next->next->n = 1;\n\
+             d->next->next->next->next->next = (struct deep_s *)buf;\n\
              x_free(buf);\n\
              return 0;\n\
          }",
