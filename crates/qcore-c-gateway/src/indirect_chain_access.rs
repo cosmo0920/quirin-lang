@@ -396,7 +396,9 @@ fn resolve_root_record_array<'a>(
     let tag = match kind {
         RecordArrayKind::Local(tag) | RecordArrayKind::Formal(tag) => tag,
     };
-    model.record_definition_is_chain_readable(tag).then_some(kind)
+    model
+        .record_definition_is_chain_readable(tag)
+        .then_some(kind)
 }
 
 /// The root of a chain-shaped access at `index`: its name, whether it is
@@ -1507,10 +1509,7 @@ mod tests {
             .insert("r->b".to_owned(), (one(2), false, false, true));
         tracked_view.links.insert((1, "b".to_owned()), one(2));
         tracked_view.live.insert(2);
-        assert_eq!(
-            chain_resolves(&tracked_view, &chain(false, &["b"])),
-            Ok(())
-        );
+        assert_eq!(chain_resolves(&tracked_view, &chain(false, &["b"])), Ok(()));
         tracked_view.null_members.insert("r->b".to_owned());
         assert_eq!(
             chain_resolves(&tracked_view, &chain(false, &["b"])),

@@ -414,13 +414,7 @@ fn parse_record_field_decl(
         }
         return;
     }
-    parse_field_declarator_list(
-        decl,
-        is_union,
-        current_bitfield_run,
-        next_bitfield_run,
-        out,
-    );
+    parse_field_declarator_list(decl, is_union, current_bitfield_run, next_bitfield_run, out);
 }
 
 fn bitfield_width_is_zero(width_tokens: &[Token]) -> bool {

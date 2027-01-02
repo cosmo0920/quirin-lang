@@ -357,10 +357,8 @@ impl Replay<'_, '_> {
                         ),
                     )
                 });
-                observer.on_edge_unknown(matches!(
-                    refinement,
-                    Some((_, PointerRefinement::Unknown))
-                ));
+                observer
+                    .on_edge_unknown(matches!(refinement, Some((_, PointerRefinement::Unknown))));
                 if let Some((source, refinement)) = refinement {
                     match refinement {
                         PointerRefinement::Infeasible

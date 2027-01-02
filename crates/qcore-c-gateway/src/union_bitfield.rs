@@ -607,9 +607,7 @@ fn writes_other_member_inner(
     mut outer: bool,
 ) -> bool {
     loop {
-        if outer
-            && qual(place).map(strip_top_qualifiers) == Some(unqualified_union_type)
-        {
+        if outer && qual(place).map(strip_top_qualifiers) == Some(unqualified_union_type) {
             return true;
         }
         match kind(place) {

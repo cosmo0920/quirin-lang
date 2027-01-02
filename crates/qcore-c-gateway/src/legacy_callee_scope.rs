@@ -194,11 +194,7 @@ pub(crate) fn is_external_inline_definition(tokens: &[Token], function: &str) ->
 
 /// Whether any file-scope declaration or definition of `function` in `tokens`
 /// carries `specifier` among its declaration specifiers.
-fn file_scope_declaration_has_specifier(
-    tokens: &[Token],
-    function: &str,
-    specifier: &str,
-) -> bool {
+fn file_scope_declaration_has_specifier(tokens: &[Token], function: &str, specifier: &str) -> bool {
     let mut braces = 0usize;
     for (index, token) in tokens.iter().enumerate() {
         match token.text.as_str() {

@@ -199,22 +199,21 @@ fn steppable_untyped(name: &str, types: &FunctionTypes) -> bool {
 /// The one name a `++`/`--` applies to, and whether it increments, checking
 /// [`crate::legacy_c::Token::is_step_pair`] so separated `+ +` / `- -` are
 /// never misread as a step.
-fn unary_step_tokens<'a>(tokens: &'a [crate::legacy_c::Token]) -> Option<(&'a str, bool)> {
+fn unary_step_tokens(tokens: &[crate::legacy_c::Token]) -> Option<(&str, bool)> {
     let stripped = crate::legacy_c::Token::strip_parentheses(tokens);
-    let (operand, increment) = if stripped.len() >= 3
-        && crate::legacy_c::Token::is_step_pair(&stripped[..2])
-    {
-        (&stripped[2..], stripped[0].text == "+")
-    } else if stripped.len() >= 3
-        && crate::legacy_c::Token::is_step_pair(&stripped[stripped.len() - 2..])
-    {
-        (
-            &stripped[..stripped.len() - 2],
-            stripped[stripped.len() - 1].text == "+",
-        )
-    } else {
-        return None;
-    };
+    let (operand, increment) =
+        if stripped.len() >= 3 && crate::legacy_c::Token::is_step_pair(&stripped[..2]) {
+            (&stripped[2..], stripped[0].text == "+")
+        } else if stripped.len() >= 3
+            && crate::legacy_c::Token::is_step_pair(&stripped[stripped.len() - 2..])
+        {
+            (
+                &stripped[..stripped.len() - 2],
+                stripped[stripped.len() - 1].text == "+",
+            )
+        } else {
+            return None;
+        };
     match crate::legacy_c::Token::strip_parentheses(operand) {
         [name] if is_name(name.text.as_str()) => Some((name.text.as_str(), increment)),
         _ => None,
@@ -334,9 +333,9 @@ pub(crate) fn pointer_step_untyped(
             || !specifiers[..star_pos]
                 .iter()
                 .all(|text| crate::legacy_c::is_identifier(text))
-            || !specifiers[star_pos + 1..].iter().all(|text| {
-                matches!(*text, "const" | "restrict" | "__restrict" | "__restrict__")
-            })
+            || !specifiers[star_pos + 1..]
+                .iter()
+                .all(|text| matches!(*text, "const" | "restrict" | "__restrict" | "__restrict__"))
             || specifiers
                 .iter()
                 .any(|text| matches!(*text, "volatile" | "_Atomic"))

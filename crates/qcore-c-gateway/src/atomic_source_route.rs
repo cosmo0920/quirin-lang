@@ -1366,13 +1366,15 @@ pub fn typed_source_qualifier_refusal(c_type: &str) -> String {
 #[must_use]
 pub fn typed_source_refusal(node: &Value) -> Option<String> {
     atomic_node_name(node)?;
-    Some(match classify_builtin(node, &standard_memory_order_enumerator) {
-        Ok(routed) => format!(
-            "atomic `{}` is routed to the weak-memory model, which no typed-source consumer decides (CG19)",
-            routed.form
-        ),
-        Err(refusal) => refusal.reason(),
-    })
+    Some(
+        match classify_builtin(node, &standard_memory_order_enumerator) {
+            Ok(routed) => format!(
+                "atomic `{}` is routed to the weak-memory model, which no typed-source consumer decides (CG19)",
+                routed.form
+            ),
+            Err(refusal) => refusal.reason(),
+        },
+    )
 }
 
 #[cfg(test)]

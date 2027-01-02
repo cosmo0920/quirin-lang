@@ -976,28 +976,29 @@ impl Parser<'_> {
             // before exit or it leaks), so a `global` retention is held by `k`'s
             // tracked site rather than `global`. Untracked keys (static or
             // formal) keep `HolderSpelling::Global`.
-            let tracked_key = declaration
-                .contract
-                .parameter_kinds
-                .iter()
-                .find_map(|(position, kind)| {
-                    (*kind == qcore_schemas::contract::ResourceKind::ThreadKey
-                        && matches!(
-                            declaration.contract.parameters.get(*position),
-                            Some(qcore_schemas::contract::ResourceParameterMode::Borrowed)
-                        ))
-                    .then(|| actual(*position))
-                    .flatten()
-                    .and_then(|argument| match super::strip_parentheses(argument) {
-                        [name] if is_identifier(name) => Some(*name),
-                        _ => None,
-                    })
-                    .filter(|name| {
-                        self.in_place_names.kind(name)
-                            == Some(qcore_schemas::contract::ResourceKind::ThreadKey)
-                            && self.automatic_key(name)
-                    })
-                });
+            let tracked_key =
+                declaration
+                    .contract
+                    .parameter_kinds
+                    .iter()
+                    .find_map(|(position, kind)| {
+                        (*kind == qcore_schemas::contract::ResourceKind::ThreadKey
+                            && matches!(
+                                declaration.contract.parameters.get(*position),
+                                Some(qcore_schemas::contract::ResourceParameterMode::Borrowed)
+                            ))
+                        .then(|| actual(*position))
+                        .flatten()
+                        .and_then(|argument| match super::strip_parentheses(argument) {
+                            [name] if is_identifier(name) => Some(*name),
+                            _ => None,
+                        })
+                        .filter(|name| {
+                            self.in_place_names.kind(name)
+                                == Some(qcore_schemas::contract::ResourceKind::ThreadKey)
+                                && self.automatic_key(name)
+                        })
+                    });
             let held = match retention.holder {
                 RetentionHolder::Global => match tracked_key {
                     Some(key) => Some((HolderSpelling::Name(key.to_owned()), key.to_owned())),

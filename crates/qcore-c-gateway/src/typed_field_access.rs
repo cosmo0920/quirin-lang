@@ -1459,7 +1459,10 @@ impl TypedAccessModel {
                 {
                     return None;
                 }
-                if !head.iter().any(|t| matches!(*t, "struct" | "union" | "enum")) {
+                if !head
+                    .iter()
+                    .any(|t| matches!(*t, "struct" | "union" | "enum"))
+                {
                     return None;
                 }
                 if tail.is_empty() {
@@ -1545,9 +1548,7 @@ impl TypedAccessModel {
                     }
                     continue;
                 }
-                if declarator.stars == 0
-                    && !qualified
-                    && self.is_non_pointer_object(&specifiers, 0)
+                if declarator.stars == 0 && !qualified && self.is_non_pointer_object(&specifiers, 0)
                 {
                     out.non_pointer_fields.insert(name.clone());
                 }
@@ -1645,11 +1646,10 @@ impl TypedAccessModel {
         let record_field = |fields: &mut BTreeMap<String, SubObjectMemberClass>,
                             name: String,
                             class: SubObjectMemberClass| {
-            if fields.contains_key(&name) {
-                fields.insert(name, SubObjectMemberClass::Unreadable);
-            } else {
-                fields.insert(name, class);
-            }
+            fields
+                .entry(name)
+                .and_modify(|seen| *seen = SubObjectMemberClass::Unreadable)
+                .or_insert(class);
         };
 
         for member in members {
@@ -3094,7 +3094,8 @@ impl TypedAccessModel {
         if !is_name(alias) {
             return None;
         }
-        if let Some(Some((key, const_pointee))) = self.defining_struct_pointer_typedefs.get(*alias) {
+        if let Some(Some((key, const_pointee))) = self.defining_struct_pointer_typedefs.get(*alias)
+        {
             return Some((key.clone(), *const_pointee));
         }
         if let Some(Some(target)) = self.pointer_typedefs.get(*alias) {
@@ -5587,7 +5588,10 @@ pub(crate) fn is_step_scalar_value_expression_tokens(
                 continue;
             }
             // Single-token binary operators (never `=` assignment, never `->`, never `++`/`--`).
-            if matches!(text, "+" | "-" | "*" | "/" | "%" | "<" | ">" | "&" | "|" | "^") {
+            if matches!(
+                text,
+                "+" | "-" | "*" | "/" | "%" | "<" | ">" | "&" | "|" | "^"
+            ) {
                 if matches!(text, "+" | "-") && is_step_at(&texts, Some(tokens), index) {
                     return false;
                 }
@@ -6494,7 +6498,9 @@ mod tests {
             assert_eq!(facts[0].name, "s", "{params}");
             assert_eq!(facts[0].stars, 1, "{params}");
         }
-        assert!(declarator_facts(&texts("struct r * s , int ( * cb [ 2 ] ) ( void )"), &[]).is_none());
+        assert!(
+            declarator_facts(&texts("struct r * s , int ( * cb [ 2 ] ) ( void )"), &[]).is_none()
+        );
         assert!(declarator_facts(&texts("struct r * s , int a . b"), &[]).is_none());
     }
 
@@ -7156,7 +7162,11 @@ mod tests {
         }
 
         // Post-comma declarator with `volatile` after `*` refuses fail-closed.
-        let refused_multi = types(&m, "struct item *p", "struct item *a = p, * volatile b = p;");
+        let refused_multi = types(
+            &m,
+            "struct item *p",
+            "struct item *a = p, * volatile b = p;",
+        );
         assert!(!refused_multi.is_readable());
     }
 

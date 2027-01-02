@@ -761,10 +761,11 @@ mod tests {
         });
     }
 
-    /// Card FQ-20: rule 41 on reads a `for`-clause comma as its operands in
-    /// order; off, the clause keeps its step refusal byte for byte.
+    /// Card FQ-20: rule 41 reads a `for`-clause comma as its operands in order.
+    /// With the rule off, card CG02-FOR-CLAUSE-SEQUENCES reads the same clause
+    /// the same way (it kept its step refusal before that card).
     #[test]
-    fn off_a_comma_clause_keeps_its_refusal() {
+    fn off_a_comma_clause_is_still_read_in_order() {
         if crate::clang_command().is_err() {
             return;
         }
@@ -772,13 +773,7 @@ mod tests {
             for (j = 5; j > 0; j--, c++) { out[c] = 'a'; } return c; }";
         assert_eq!(outcome(body), ("Safe", Vec::new()));
         with_rules_off("41", || {
-            assert_eq!(
-                outcome(body),
-                (
-                    "Unknown",
-                    vec!["unmodeled increment or decrement expression".to_owned()]
-                )
-            );
+            assert_eq!(outcome(body), ("Safe", Vec::new()));
         });
     }
 

@@ -925,9 +925,7 @@ fn peel_parenthesised_chain_prefixes<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
         let inner = &current[1..close];
         let after = &current[close + 1..];
         let followed_by_member = matches!(after, ["-", ">", ..] | [".", ..]);
-        let starts_clean = inner
-            .first()
-            .is_some_and(|tok| is_name(tok) || *tok == "(");
+        let starts_clean = inner.first().is_some_and(|tok| is_name(tok) || *tok == "(");
         if !followed_by_member || !starts_clean {
             break;
         }

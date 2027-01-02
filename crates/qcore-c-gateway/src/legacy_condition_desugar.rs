@@ -1357,7 +1357,8 @@ impl Parser<'_> {
                 }
             }
         }
-        let mut sequence = Vec::with_capacity(plan.effects.len() + usize::from(plan.read.is_some()));
+        let mut sequence =
+            Vec::with_capacity(plan.effects.len() + usize::from(plan.read.is_some()));
         if let Some(read_plan) = plan.read {
             let bases = read_plan
                 .bases

@@ -377,7 +377,7 @@ pub(super) fn pointer_null_condition(tokens: &[Token]) -> Option<PointerNullCond
 
 /// Card `SCALAR-ROUTE-ZERO-SPELLINGS`: token-preserving null-condition reader.
 ///
-/// Mirrors [`null_condition_text`] while keeping `Token` offsets intact so a
+/// Keeps `Token` offsets intact so a
 /// C11 zero character constant (`'\0'`, tokenized to `__qcore_literal__`) is
 /// recognized on `==` and `!=` operands via [`is_null_constant_tokens`].
 pub(super) fn null_condition_tokens(tokens: &[Token]) -> Option<PointerNullCondition> {
@@ -419,50 +419,6 @@ pub(super) fn null_condition_tokens(tokens: &[Token]) -> Option<PointerNullCondi
                 return Some(PointerNullCondition {
                     source,
                     true_is_null: tokens[index].text == "=",
-                    validity: None,
-                    result_test: None,
-                });
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-#[cfg(test)]
-pub(super) fn null_condition_text(texts: &[&str]) -> Option<PointerNullCondition> {
-    let texts = strip_parentheses(texts);
-    if let Some(rest) = texts.strip_prefix(&["!"]) {
-        let mut condition = null_condition_text(rest)?;
-        condition.true_is_null = !condition.true_is_null;
-        return Some(condition);
-    }
-    if let Some(source) = canonical_place(texts) {
-        return Some(PointerNullCondition {
-            source,
-            true_is_null: false,
-            validity: None,
-            result_test: None,
-        });
-    }
-    let mut depth = 0usize;
-    for index in 0..texts.len().saturating_sub(1) {
-        match texts[index] {
-            "(" | "[" => depth += 1,
-            ")" | "]" => depth = depth.checked_sub(1)?,
-            "=" | "!" if depth == 0 && texts[index + 1] == "=" => {
-                let left = &texts[..index];
-                let right = &texts[index + 2..];
-                let source = if is_null_constant(left) {
-                    canonical_place(right)?
-                } else if is_null_constant(right) {
-                    canonical_place(left)?
-                } else {
-                    return None;
-                };
-                return Some(PointerNullCondition {
-                    source,
-                    true_is_null: texts[index] == "=",
                     validity: None,
                     result_test: None,
                 });
@@ -578,11 +534,9 @@ pub(crate) fn is_null_constant(tokens: &[&str]) -> bool {
     matches!(
         tokens,
         [token] if *token == "NULL" || *token == "nullptr" || is_c11_zero_literal(token)
-    ) || tokens
-        .strip_prefix(&["(", "void", "*", ")"])
-        .is_some_and(|rest| {
-            matches!(strip_parentheses(rest), [token] if is_c11_zero_literal(token))
-        })
+    ) || tokens.strip_prefix(&["(", "void", "*", ")"]).is_some_and(
+        |rest| matches!(strip_parentheses(rest), [token] if is_c11_zero_literal(token)),
+    )
 }
 
 /// Card `SCALAR-ROUTE-ZERO-SPELLINGS`: [`is_null_constant`] over `&[Token]`,

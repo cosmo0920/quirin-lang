@@ -1457,9 +1457,10 @@ fn formal_cursor_use_admitted(
             (is_read_only_deref_lvalue(ancestors_above_user), None)
         }
         ("UnaryOperator", Some("*")) => (is_read_only_deref_lvalue(ancestors_above_user), None),
-        ("CallExpr", _) if !first_child(user, value) => {
-            (is_strict_borrowed_call_consumer(user, value, contracts), None)
-        }
+        ("CallExpr", _) if !first_child(user, value) => (
+            is_strict_borrowed_call_consumer(user, value, contracts),
+            None,
+        ),
         ("BinaryOperator", Some("+" | "-")) => {
             // Pointer difference (`end - p`) yields a scalar integer and cannot
             // escape a pointer identity.

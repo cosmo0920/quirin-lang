@@ -1091,7 +1091,10 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
         ("upstream".into(), JsonText::string(text(&upstream)?)),
         ("source".into(), JsonText::string(text(&source)?)),
         ("build".into(), JsonText::string(text(&build)?)),
-        ("compiler_version".into(), JsonText::string(&compiler_version)),
+        (
+            "compiler_version".into(),
+            JsonText::string(&compiler_version),
+        ),
         (
             "configure_command".into(),
             JsonText::strings(configure.clone()),
@@ -1110,7 +1113,10 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
             "source_sha256".into(),
             JsonText::string(digest(&selected_source)?),
         ),
-        ("cmake_cache_sha256".into(), JsonText::string(digest(&cache)?)),
+        (
+            "cmake_cache_sha256".into(),
+            JsonText::string(digest(&cache)?),
+        ),
         (
             "static_library_sha256".into(),
             if request.skip_native_build {

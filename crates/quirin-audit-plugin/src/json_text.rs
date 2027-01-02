@@ -295,18 +295,23 @@ mod tests {
         // booleans, nulls, and trailing newline.
         let value = JsonText::Object(vec![
             ("z_null".into(), JsonText::Null),
-            ("m_bools".into(), JsonText::Array(vec![
-                JsonText::Bool(true),
-                JsonText::Bool(false),
-            ])),
-            ("a_ints".into(), JsonText::Array(vec![
-                JsonText::Integer(0),
-                JsonText::Integer(-42),
-                JsonText::Integer(9_007_199_254_740_993),
-            ])),
+            (
+                "m_bools".into(),
+                JsonText::Array(vec![JsonText::Bool(true), JsonText::Bool(false)]),
+            ),
+            (
+                "a_ints".into(),
+                JsonText::Array(vec![
+                    JsonText::Integer(0),
+                    JsonText::Integer(-42),
+                    JsonText::Integer(9_007_199_254_740_993),
+                ]),
+            ),
             (
                 "k_escaped".into(),
-                JsonText::string("quote:\" slash:\\ nl:\n cr:\r tab:\t bs:\u{8} ff:\u{c} ctl:\u{1} bmp:é astral:😀"),
+                JsonText::string(
+                    "quote:\" slash:\\ nl:\n cr:\r tab:\t bs:\u{8} ff:\u{c} ctl:\u{1} bmp:é astral:😀",
+                ),
             ),
             ("empty_arr".into(), JsonText::Array(vec![])),
             ("empty_obj".into(), JsonText::Object(vec![])),
