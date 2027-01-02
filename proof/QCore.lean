@@ -242,6 +242,7 @@ import QCore.ContractBundle
 import QCore.ContractDeferredReview
 import QCore.ContractDependencies
 import QCore.ContractInherit
+import QCore.ContractInheritNonV1Consumers
 import QCore.ContractInheritPermutedParams
 import QCore.ContractLifecycle
 import QCore.ContractManifestOrderDigest
@@ -252,6 +253,8 @@ import QCore.ContractTipMode
 import QCore.ContractUnion
 import QCore.ContractViewErrorResetEquiv
 import QCore.ContractViewProjection
+import QCore.ContractViewSmallModelExact
+import QCore.ContractViewUnenforcedPremises
 import QCore.ControlFlow
 import QCore.CopyBindSocketShape
 import QCore.CorpusModuleTally
@@ -590,6 +593,7 @@ import QCore.MemberClosureVoidPtrSetter
 import QCore.MemberCustodyAttribution
 import QCore.MemberCustodyThroughFormalParent
 import QCore.MemberDefinitionIdentity
+import QCore.MemberEffectDeclaredForm
 import QCore.MemberEffectStoresBoundary
 import QCore.MemberEffectStoresCallerHalf
 import QCore.MemberEffectStoresHopAliasRoots
@@ -605,6 +609,7 @@ import QCore.MemberPathHelperAsCandidate
 import QCore.MemberPathInvocationPremise
 import QCore.MemberPathRelease
 import QCore.MemberPathUnitHelpers
+import QCore.MemberPrepassMixedSpelling
 import QCore.MemberPrepassRoutes
 import QCore.MemberPrepassSourceLocation
 import QCore.MemberRelease
@@ -692,9 +697,11 @@ import QCore.NullMemberWholeObject
 import QCore.NullPointerConstantPremise
 import QCore.NullResultBodyUnproved
 import QCore.NullShortCircuitFormal
+import QCore.NullTravelCallerReinference
 import QCore.NullTriage
 import QCore.NullTriageCallResultAchievability
 import QCore.NullTriagePaths
+import QCore.NullTriageUnresolvedPaths
 import QCore.NullableGuardedRelease
 import QCore.NullableLazyConstructor
 import QCore.NullableReferenceDrop
@@ -904,6 +911,7 @@ import QCore.ReservedSpelling
 import QCore.ResidualAccessReadings
 import QCore.Resource
 import QCore.ResourceCalls
+import QCore.ResourceHelpersCRefinement
 import QCore.ResourceHelpersGeneralAbi
 import QCore.ResourceHelpersSubloans
 import QCore.ResourceHelpersTypedErrors

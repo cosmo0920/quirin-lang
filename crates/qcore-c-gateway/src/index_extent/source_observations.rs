@@ -6444,16 +6444,11 @@ impl Review<'_> {
                 // `sizeof(*dst)`.
                 let size_idx = if name == "rd_slice_read" { 2 } else { 3 };
                 let size_arg = arguments.get(size_idx)?;
-                let covers = exact_sizeof_arg(
-                    size_arg,
-                    id,
-                    self.local_types.get(id).map(String::as_str),
-                    self.decl_desugared_types.get(id).map(String::as_str),
-                ) || full_object_size_arg(
-                    size_arg,
-                    id,
-                    self.local_types.get(id).map(String::as_str),
-                );
+                let written_ty = self.local_types.get(id).map(String::as_str);
+                let desugared_ty = self.decl_desugared_types.get(id).map(String::as_str);
+                let covers = exact_sizeof_arg(size_arg, id, written_ty, desugared_ty)
+                    || full_object_size_arg(size_arg, id, written_ty)
+                    || self.slice_len_covers_object(size_arg, state, written_ty, desugared_ty);
                 if !rd_slice_write_covers_object(true, covers, true) {
                     return None;
                 }
@@ -6643,6 +6638,28 @@ impl Review<'_> {
                 slice_underflow_recorded(true, true, true, true, true).then_some((skey, combined))
             }
             _ => None,
+        }
+    }
+
+    /// Whether `size_arg` (including an unmutated block-local `size_t __len2 = (size_t)sizeof(v);`
+    /// alias tracked in `state.slice_len_aliases`) provably covers the full destination object.
+    fn slice_len_covers_object(
+        &self,
+        size_arg: &Value,
+        state: &State,
+        written_ty: Option<&str>,
+        desugared_ty: Option<&str>,
+    ) -> bool {
+        match self.positive_slice_len(size_arg, state) {
+            Some(SliceLen::Const(n)) => written_ty
+                .and_then(fixed_scalar_type_size)
+                .or_else(|| desugared_ty.and_then(fixed_scalar_type_size))
+                .is_some_and(|expected| n >= expected),
+            Some(SliceLen::SizeofType(ty)) => {
+                written_ty.is_some_and(|w| normalize_c_type(w) == ty)
+                    || desugared_ty.is_some_and(|d| normalize_c_type(d) == ty)
+            }
+            _ => false,
         }
     }
 
@@ -18641,6 +18658,31 @@ err_parse:
     return -1;
 }
 
+int ok_correlated_read_i32_len2_alias(rd_kafka_buf_t *rkbuf) {
+    int32_t x;
+    do {
+        int32_t _v;
+        int32_t *_vp = &x;
+        do {
+            size_t __len2 = (size_t)(sizeof(_v));
+            if (!rd_slice_read(&rkbuf->rkbuf_reader, &_v, __len2)) {
+                do {
+                    size_t __len0 = (size_t)(__len2);
+                    if (__builtin_expect(!!(__len0 > rd_slice_remains(&rkbuf->rkbuf_reader)), 0)) {
+                        parse_fail(rkbuf);
+                        goto err_parse;
+                    }
+                } while (0);
+            }
+        } while (0);
+        *_vp = bswap32(_v);
+    } while (0);
+    sink_i32(x);
+    return 0;
+err_parse:
+    return -1;
+}
+
 int ok_correlated_check_len_flipped(rd_kafka_buf_t *rkbuf) {
     int32_t v;
     if (!rd_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
@@ -18871,6 +18913,19 @@ err_parse:
     return -1;
 }
 
+int bad_partial_len2_alias(rd_kafka_buf_t *rkbuf) {
+    int32_t _v;
+    size_t __len2 = (size_t)(2);
+    if (!rd_slice_read(&rkbuf->rkbuf_reader, &_v, __len2)) {
+        if (__len2 > rd_slice_remains(&rkbuf->rkbuf_reader))
+            goto err_parse;
+    }
+    sink_i32(bswap32(_v));
+    return 0;
+err_parse:
+    return -1;
+}
+
 int bad_no_contract_writer(rd_kafka_buf_t *rkbuf) {
     int32_t v;
     if (!unknown_slice_read(&rkbuf->rkbuf_reader, &v, sizeof(v))) {
@@ -18890,6 +18945,7 @@ err_parse:
             "ok_unconditional_return",
             "ok_correlated_check_len_macro",
             "ok_correlated_read_i32_with_alias",
+            "ok_correlated_read_i32_len2_alias",
             "ok_correlated_check_len_flipped",
             "ok_correlated_larger_check_len",
             "ok_correlated_status_var",
@@ -18915,6 +18971,7 @@ err_parse:
             "bad_wrong_polarity",
             "bad_partial_write_sizeof_minus_1",
             "bad_partial_write_small_const",
+            "bad_partial_len2_alias",
             "bad_partial_write_zero_len",
             "bad_partial_write_peek",
             "bad_different_slice",
