@@ -34,7 +34,7 @@ use qcore_schemas::sha256_hex;
 use serde_json::{Value, json};
 
 use crate::checkpoint::{
-    AnalyzerIdentity, BinaryValue, CategoryCount, CertificateOutcome, CertificateRecord,
+    AnalyzerIdentity, BinaryValue, CategoryCount, CertificateRecord,
     CertificatesSection, Checkpoint, CheckpointReader, CompilerIdentity, ContractSetIdentity,
     ContractsSection, CountsRecord, EnvironmentValue, GlobalSection, GroupIdentity, HeldCallRecord,
     HeldFunction, HeldRetentionRecord, IdentitySection, LockDigest, ModuleDigest,
@@ -1896,23 +1896,13 @@ impl GroupBuilder {
         self.verdicts.push(verdicts);
         let status = row["status"].as_str().unwrap_or_default();
         let reason = row["reason"].as_str();
-        let refused =
-            reason.filter(|reason| reason.starts_with("certificate context binding refused"));
-        self.certificates.push(CertificateRecord {
-            file,
-            outcome: if status == "Safe" {
-                CertificateOutcome::PublishedSafe
-            } else if refused.is_some() {
-                CertificateOutcome::BindingRefused
-            } else {
-                CertificateOutcome::NotPublished
-            },
-            compile_task_identity_json_sha256: configuration
-                .get("compile_task_identity")
-                .map(json_sha256)
-                .transpose()?,
-            reason: refused.map(str::to_owned),
-        });
+        self.certificates
+            .push(crate::checkpoint::derive_certificate_record(
+                file,
+                status,
+                reason,
+                Some(configuration),
+            )?);
         self.held.absorb(HeldCalls::from_rows(fragment.unit_rows()));
         self.held_retentions
             .absorb(HeldRetentions::from_rows(fragment.unit_rows()));

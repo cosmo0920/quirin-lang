@@ -612,6 +612,126 @@ pub struct CertificateRecord {
     pub reason: Option<String>,
 }
 
+/// Card **W45-CHECKPOINT-CERTIFICATE-BODIES**: derive a unit's certificate
+/// binding outcome from its row fields without fabricating any certificate body
+/// or callee summary. Fails closed if a `Safe` row carries a binding refusal or
+/// lacks a `compile_task_identity` to bind its certificate.
+pub fn derive_certificate_record(
+    file: String,
+    status: &str,
+    reason: Option<&str>,
+    compile_configuration: Option<&Value>,
+) -> Result<CertificateRecord, String> {
+    let refused =
+        reason.filter(|reason| reason.starts_with("certificate context binding refused"));
+    if status == "Safe" && refused.is_some() {
+        return Err(format!(
+            "unit `{file}` is Safe despite a certificate context binding refusal"
+        ));
+    }
+    let outcome = if status == "Safe" {
+        CertificateOutcome::PublishedSafe
+    } else if refused.is_some() {
+        CertificateOutcome::BindingRefused
+    } else {
+        CertificateOutcome::NotPublished
+    };
+    let compile_task_identity_json_sha256 = compile_configuration
+        .and_then(|configuration| configuration.get("compile_task_identity"))
+        .map(json_sha256)
+        .transpose()?;
+    if outcome == CertificateOutcome::PublishedSafe && compile_task_identity_json_sha256.is_none() {
+        return Err(format!(
+            "unit `{file}` is Safe without a compile_task_identity to bind its certificate"
+        ));
+    }
+    Ok(CertificateRecord {
+        file,
+        outcome,
+        compile_task_identity_json_sha256,
+        reason: refused.map(str::to_owned),
+    })
+}
+
+/// Card **W45-CHECKPOINT-CERTIFICATE-BODIES**: verify that every recorded
+/// [`CertificateRecord`] matches the binding outcome derived from its unit's
+/// `preparation`, `lowering`, and `verdicts` step sections. Fails closed on
+/// unit-count mismatch, outcome/verdict contradiction, or
+/// `compile_task_identity` digest mismatch.
+pub fn validate_certificate_outcomes(
+    steps: [&RowStepSection; 3],
+    certificates: &CertificatesSection,
+) -> Result<(), String> {
+    let [preparation, lowering, verdicts] = steps;
+    let count = preparation.units.len();
+    if lowering.units.len() != count
+        || verdicts.units.len() != count
+        || certificates.units.len() != count
+    {
+        return Err(format!(
+            "certificates section has {} unit(s), step sections have ({}, {}, {})",
+            certificates.units.len(),
+            preparation.units.len(),
+            lowering.units.len(),
+            verdicts.units.len(),
+        ));
+    }
+    for (index, (((prep, low), verd), record)) in preparation
+        .units
+        .iter()
+        .zip(&lowering.units)
+        .zip(&verdicts.units)
+        .zip(&certificates.units)
+        .enumerate()
+    {
+        let file_value = prep
+            .members
+            .iter()
+            .find(|member| member.key == "file")
+            .map(|member| member.value.to_json())
+            .transpose()?;
+        let file = file_value
+            .as_ref()
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("unit {index}: preparation step has no `file` string"))?;
+        let compile_configuration = prep
+            .members
+            .iter()
+            .find(|member| member.key == "compile_configuration")
+            .map(|member| member.value.to_json())
+            .transpose()?;
+        let reason_value = low
+            .members
+            .iter()
+            .find(|member| member.key == "reason")
+            .map(|member| member.value.to_json())
+            .transpose()?;
+        let reason = reason_value.as_ref().and_then(Value::as_str);
+        let status_value = verd
+            .members
+            .iter()
+            .find(|member| member.key == "status")
+            .map(|member| member.value.to_json())
+            .transpose()?;
+        let status = status_value
+            .as_ref()
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let expected = derive_certificate_record(
+            file.to_owned(),
+            status,
+            reason,
+            compile_configuration.as_ref(),
+        )?;
+        if *record != expected {
+            return Err(format!(
+                "unit {index} (`{file}`): certificates section disagrees with row binding outcome"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The contract set in force, and the unit's held calls.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1127,6 +1247,10 @@ impl Checkpoint {
             &self.global,
             [&self.preparation, &self.lowering, &self.verdicts],
             &self.contracts,
+        )?;
+        validate_certificate_outcomes(
+            [&self.preparation, &self.lowering, &self.verdicts],
+            &self.certificates,
         )
     }
 
@@ -1465,11 +1589,12 @@ impl CheckpointReader {
         let preparation = self.section::<RowStepSection>("preparation")?;
         let lowering = self.section::<RowStepSection>("lowering")?;
         let verdicts = self.section::<RowStepSection>("verdicts")?;
-        self.section::<CertificatesSection>("certificates")?;
+        let certificates = self.section::<CertificatesSection>("certificates")?;
         let contracts = self.section::<ContractsSection>("contracts")?;
         self.section::<ResultSection>("result")?;
         self.section::<ProvenanceSection>("provenance")?;
-        validate_payloads(&global, [&preparation, &lowering, &verdicts], &contracts)
+        validate_payloads(&global, [&preparation, &lowering, &verdicts], &contracts)?;
+        validate_certificate_outcomes([&preparation, &lowering, &verdicts], &certificates)
     }
 
     /// The content digest of this file's manifest.
