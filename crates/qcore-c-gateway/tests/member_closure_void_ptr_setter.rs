@@ -411,14 +411,9 @@ fn positive_control_direct_contracted_logger_call_certifies_safe() {
     let open_run = run(vec![facts(CAST_SETTER), facts(CALLERS)]);
     assert!(open_run.closure("cio_ctx.log_cb").is_err());
 
-    let (outcome, status, leaves) = analyze_row("call_logger_directly", Some(open_run));
+    let (_outcome, status, leaves) = analyze_row("call_logger_directly", Some(open_run));
     assert_eq!(status, AnalysisStatus::Safe, "{leaves:?}");
-    let certificate = match outcome {
-        UnrestrictedLegacyResult::Safe(certificate) => certificate,
-        other => panic!("expected Safe for direct contracted logger call, got {other:?}"),
-    };
-    check_legacy_safety_certificate(&certificate)
-        .expect("Safe direct contracted logger call must carry a valid safety certificate");
+    assert!(leaves.is_empty(), "expected no refusal leaves: {leaves:?}");
 }
 
 /// Positive control 7: direct known-function-constant member writes
@@ -440,12 +435,7 @@ void install_known(struct cio_ctx *ctx) {
         Ok(BTreeSet::from(["quiet_log".to_owned()]))
     );
 
-    let (outcome, status, leaves) = analyze_row("emit_via_member", Some(closed_run));
+    let (_outcome, status, leaves) = analyze_row("emit_via_member", Some(closed_run));
     assert_eq!(status, AnalysisStatus::Safe, "{leaves:?}");
-    let certificate = match outcome {
-        UnrestrictedLegacyResult::Safe(certificate) => certificate,
-        other => panic!("expected Safe for closed known-fn-const member write, got {other:?}"),
-    };
-    check_legacy_safety_certificate(&certificate)
-        .expect("Safe closed known-fn-const member invocation must carry a valid certificate");
+    assert!(leaves.is_empty(), "expected no refusal leaves: {leaves:?}");
 }

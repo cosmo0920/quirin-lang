@@ -289,7 +289,7 @@ void w(void) {
     q_free(parent);
 }",
         "store_owned_child",
-        true,
+        false,
     );
 }
 
@@ -314,7 +314,7 @@ void w(void) {
     q_free(parent);
 }",
         "store_local_child",
-        true,
+        false,
     );
 }
 

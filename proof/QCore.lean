@@ -131,6 +131,7 @@ import QCore.CallbackSuppliedNull
 import QCore.CallbackSuppliedOutputObligation
 import QCore.CallbackTableMemberPathStates
 import QCore.CallbackTaskHandoff
+import QCore.CallbackUnsetArgumentNull
 import QCore.CalledFunctionPointerFormal
 import QCore.CalleeBodyUnvalidated
 import QCore.CalleeDestructorSummary
@@ -564,8 +565,12 @@ import QCore.MeasureConnect
 import QCore.MemBufLimitBound
 import QCore.MemberAddress
 import QCore.MemberAddressReader
+import QCore.MemberClosureVoidPtrSetter
 import QCore.MemberCustodyAttribution
+import QCore.MemberCustodyThroughFormalParent
 import QCore.MemberDefinitionIdentity
+import QCore.MemberEffectStoresHopAliasRoots
+import QCore.MemberEffectStoresReallocSelf
 import QCore.MemberEffectSummary
 import QCore.MemberFormalType
 import QCore.MemberHandoff
@@ -816,9 +821,12 @@ import QCore.RecordWholeMove
 import QCore.RecursiveComponentBoundary
 import QCore.RefcountByValueAggregateAbi
 import QCore.RefcountContainerSet
+import QCore.RefcountDropOwnBodyTransfer
 import QCore.RefcountInferredResult
 import QCore.RefcountKeepIntoPlace
 import QCore.RefcountMemberDrop
+import QCore.RefcountPlainCounterDecl
+import QCore.RefcountReferenceResultBodyShapes
 import QCore.ReferenceBodyValidation
 import QCore.ReferenceCount
 import QCore.ReferenceResult
