@@ -145,7 +145,7 @@ fn out_parameter_dereference_without_contract_stays_refused() {
     for source in [
         "void subject(void **pp) { *pp = 0; }",
         "void subject(void **pp) { (*pp) = 0; }",
-        "void subject(void **pp) { *pp = q_alloc(); }",
+        "void subject(void **pp, void *p) { *pp = p; }",
     ] {
         let res = run(source);
         assert!(

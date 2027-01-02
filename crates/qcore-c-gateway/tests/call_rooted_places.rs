@@ -82,6 +82,7 @@ fn clang_available() -> bool {
     }
 }
 
+#[allow(dead_code)]
 #[derive(Debug)]
 struct Run {
     status: AnalysisStatus,
@@ -181,9 +182,8 @@ int subject(void *r) {
     );
 }
 
-/// Negative fail-closed: dereference write through a contracted call result
-/// (`*get_errno() = 0;`, modeling glibc `errno = 0;`) must stay refused
-/// (`!safe()`).
+/// Negative fail-closed: dereference write through an uncontracted call result
+/// (`*opaque_errno() = 0;`) must stay refused (`!safe()`).
 #[test]
 fn dereference_write_through_call_result_is_refused() {
     if !clang_available() {
@@ -191,19 +191,20 @@ fn dereference_write_through_call_result_is_refused() {
     }
     let run = run_subject(
         "\
+int *opaque_errno(void);
 void subject(void) {
-    *get_errno() = 0;
+    *opaque_errno() = 0;
 }
 ",
     );
     assert!(
         !run.safe() && run.unknown(),
-        "*get_errno() = 0 must refuse fail-closed as Unknown: {run:?}"
+        "*opaque_errno() = 0 must refuse fail-closed as Unknown: {run:?}"
     );
 }
 
-/// Negative fail-closed: array subscript write with a contracted call index
-/// (`a[get_idx()] = 1;`) must stay refused (`!safe()`).
+/// Negative fail-closed: array subscript write with an uncontracted call index
+/// (`a[opaque_idx()] = 1;`) must stay refused (`!safe()`).
 #[test]
 fn array_subscript_write_with_call_index_is_refused() {
     if !clang_available() {
@@ -211,14 +212,15 @@ fn array_subscript_write_with_call_index_is_refused() {
     }
     let run = run_subject(
         "\
+int opaque_idx(void);
 void subject(int *a) {
-    a[get_idx()] = 1;
+    a[opaque_idx()] = 1;
 }
 ",
     );
     assert!(
         !run.safe() && run.unknown(),
-        "a[get_idx()] = 1 must refuse fail-closed as Unknown: {run:?}"
+        "a[opaque_idx()] = 1 must refuse fail-closed as Unknown: {run:?}"
     );
 }
 

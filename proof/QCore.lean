@@ -26,6 +26,7 @@ import QCore.AggregatePointerCopyBoundary
 import QCore.AggregateStore
 import QCore.AggregateValue
 import QCore.AggregateValuePositions
+import QCore.AlignmentUndecidedBoundary
 import QCore.AmpersandRunParity
 import QCore.AppRkCallbacks
 import QCore.ArenaConditionalReturn
@@ -92,6 +93,7 @@ import QCore.CallResultBaseLoads
 import QCore.CallResultIndirectDestination
 import QCore.CallResultUnionPath
 import QCore.CallResultUse
+import QCore.CallRootedPlaces
 import QCore.CallUseAdmission
 import QCore.CallbackActualBesideAccess
 import QCore.CallbackBinding
@@ -819,6 +821,7 @@ import QCore.ReturnFamilyUntrackedConditionalAccess
 import QCore.ReturnFamilyUntrackedDerefCast
 import QCore.ReturnFamilyUntrackedMemberCast
 import QCore.ReturnFamilyUntrackedReversedSubscript
+import QCore.ReturnOperandResiduals
 import QCore.ReturnPointerResultReads
 import QCore.ReturnPositionAccusingArm
 import QCore.ReturnPositionContractRoute
@@ -834,6 +837,7 @@ import QCore.RevisionPinRoutes
 import QCore.RkLogCallerFrame
 import QCore.RkMockNestedReturnMemberActual
 import QCore.RouteSelection
+import QCore.RouteTConsumerAdmissions
 import QCore.RouteTControlShapeResiduals
 import QCore.RouteTVariadicsBoundary
 import QCore.RuntimeImports
@@ -1046,11 +1050,13 @@ import QCore.UninitLocalPointerAlias
 import QCore.UninitStoreThroughAddress
 import QCore.UnionArmLayout
 import QCore.UnionBitfieldPlace
+import QCore.UnionLeavesOtherCauses
 import QCore.UnionMemberAddressActual
 import QCore.UnionPunningBoundary
 import QCore.UnmapWrapper
 import QCore.UnparenthesisedLogicalAndSeed
 import QCore.UnreadAtomicOperandShapes
+import QCore.UnreadPointerPlaces
 import QCore.UnresolvedOwnerPointerStores
 import QCore.UnsanctionedStoreSink
 import QCore.UnsupportedClose
@@ -1062,6 +1068,7 @@ import QCore.UsageDemand
 import QCore.UserContractBodyReplay
 import QCore.UserContractWitnessReplay
 import QCore.VaProtocolDoWhileZero
+import QCore.ValueConnectiveResiduals
 import QCore.ValueConnectives
 import QCore.ValueIdentityBinding
 import QCore.ValueRefinement
@@ -1071,6 +1078,7 @@ import QCore.VariadicNested
 import QCore.VariadicNestedSiblings
 import QCore.VariadicTailActuals
 import QCore.VariadicTailTrackedRead
+import QCore.VariadicTailUnmatched
 import QCore.Variadics
 import QCore.Vectors.ArrayRefinementVectors
 import QCore.Vectors.AxisDeclarationCasesVectors

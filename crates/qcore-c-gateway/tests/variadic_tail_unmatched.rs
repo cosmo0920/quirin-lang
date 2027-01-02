@@ -128,7 +128,11 @@ fn tail_with_generic_macro_stays_non_safe() {
     if !clang_available() {
         return;
     }
-    let summary = run("void subject(const char *fmt, int x) { cg_fmt(fmt, CG_GENERIC_INT(x)); }");
+    let summary = run(
+        "void subject(const char *fmt, void *p, int x) { \
+             cg_fmt(fmt, _Generic((x), int: *(int *)p, default: *(int *)p)); \
+         }",
+    );
     assert_ne!(
         summary.status,
         AnalysisStatus::Safe,

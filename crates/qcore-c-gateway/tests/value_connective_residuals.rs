@@ -57,8 +57,8 @@ fn assignment_inside_boolean_connective_operand_stays_non_safe() {
         return;
     }
     for source in [
-        "int subject(int a, int b) { int ok = (a = 1) && (b > 0); return ok; }",
-        "int subject(int a, int b) { int ok = (a > 0) || (b = 1); return ok; }",
+        "int opaque_i(void); int subject(int a, int b) { int ok = (a = opaque_i()) && (b > 0); return ok; }",
+        "int opaque_i(void); int subject(int a, int b) { int ok = (a > 0) || (b = opaque_i()); return ok; }",
         "struct S { void *p; }; void subject(struct S *s) { int ok = (s->p = q_alloc()) && 1; }",
     ] {
         let run = g(source);

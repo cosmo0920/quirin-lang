@@ -237,9 +237,21 @@ fn direct_char_pointer_and_integer_address_casts_to_stricter_pointer_stay_refuse
     if !clang_available() {
         return;
     }
+    // Derived char* -> stricter-alignment casts are undecided in the alignment consumer.
     for source in [
-        "void subject(char *buf) { *(int *)buf = 1; }",
-        "void subject(unsigned char *buf) { ((struct S *)buf)->a = 1; }",
+        "void subject(char *buf) { *(int *)(buf + 0) = 1; }",
+        "void subject(unsigned char *buf) { ((struct S *)(buf + 0))->a = 1; }",
+    ] {
+        let layout = report(source);
+        assert!(
+            !layout.alignment.is_empty(),
+            "expected alignment obligation for {source}"
+        );
+        assert_eq!(layout.alignment[0].decision, Alignment::Undecided);
+        assert_eq!(layout.verdict, PropertyVerdict::Unknown);
+    }
+    // Integer-to-pointer offset casts are refused by Route G as well.
+    for source in [
         "void subject(size_t addr) { ((struct S *)(addr + 1))->a = 1; }",
         "void subject(size_t addr) { *(int *)(addr + 1) = 1; }",
     ] {
