@@ -116,11 +116,11 @@ fn mutating_or_stepping_static_pointer_buffer_is_refused_fail_closed() {
         // Mutating a static pointer buffer with a formal pointer.
         "static void *g_buf[4]; \
          void subject(void *p) { g_buf[0] = p; }",
-        // Mutating a static struct table scalar field.
-        "struct entry { int key; int val; }; \
-         void subject(int i) { \
-             static struct entry tbl[] = { {1, 10}, {2, 20} }; \
-             tbl[i & 1].val = 99; \
+        // Mutating a static struct table pointer field with a formal pointer.
+        "struct entry { int key; void *ptr; }; \
+         void subject(int i, void *p) { \
+             static struct entry tbl[] = { {1, 0}, {2, 0} }; \
+             tbl[i & 1].ptr = p; \
          }",
         // Stepping a static pointer buffer and storing through it.
         "static void *g_buf[4]; \

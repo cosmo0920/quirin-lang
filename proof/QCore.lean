@@ -8,6 +8,7 @@ import QCore.AggregateOwnedField
 import QCore.AggregatePointerCopyBoundary
 import QCore.AggregateStore
 import QCore.AggregateValue
+import QCore.AggregateValuePositions
 import QCore.AmpersandRunParity
 import QCore.AppRkCallbacks
 import QCore.ArenaConditionalReturn
@@ -280,12 +281,14 @@ import QCore.DescriptorCustody
 import QCore.DescriptorNativeObservation
 import QCore.DescriptorObservation
 import QCore.DescriptorOutBinding
+import QCore.DesignatorActualElaboration
 import QCore.DestroyerHelperComposition
 import QCore.DetachSameItem
 import QCore.DiagnosticOwnership
 import QCore.DialectTargetIdentity
 import QCore.DisjointFootprint
 import QCore.DistinctTypeDisjointness
+import QCore.DlsymSymbolLifetime
 import QCore.DuplicateTypedefReading
 import QCore.ElaborationCore
 import QCore.ElaborationPathReversedSubscript
@@ -343,6 +346,7 @@ import QCore.FloatText
 import QCore.FloatTypes
 import QCore.Flow
 import QCore.ForClauseOriginalSpelling
+import QCore.ForClauseSequences
 import QCore.ForgetMarkedUse
 import QCore.ForgetPublishedJoin
 import QCore.FormalArrayElementRelease
@@ -657,6 +661,7 @@ import QCore.PointerStoreDerived
 import QCore.PointerStoreSelfOrNeutral
 import QCore.PointerTypedefFormal
 import QCore.PointerTypedefMember
+import QCore.PointerVaArgBoundary
 import QCore.PredefinedValueComparisons
 import QCore.PremiseFlow
 import QCore.PremiseFlowConsumer
@@ -893,11 +898,13 @@ import QCore.Sr5DeclaredReleaseShallow
 import QCore.Sr5Soundness
 import QCore.StackCapture
 import QCore.StagedCheckpoints
+import QCore.StatementExpressionPositions
 import QCore.StatementExpressions
 import QCore.StaticConstantFormal
 import QCore.StaticPointerObjectRead
 import QCore.StaticRegistryBoundary
 import QCore.StaticResultPointerStores
+import QCore.StaticTableResiduals
 import QCore.StdBuffer
 import QCore.StdEvent
 import QCore.StdHttp
@@ -1014,6 +1021,7 @@ import QCore.UnionMemberAddressActual
 import QCore.UnionPunningBoundary
 import QCore.UnmapWrapper
 import QCore.UnparenthesisedLogicalAndSeed
+import QCore.UnreadAtomicOperandShapes
 import QCore.UnsanctionedStoreSink
 import QCore.UnsupportedClose
 import QCore.UntrackedMemberStore
