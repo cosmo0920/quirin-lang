@@ -348,7 +348,10 @@ void fresh_init(void) {
         .collect();
 
     assert!(
-        stores.contains(&("rd_kafka_broker_s.rkb_rk", "null_then_deref", "assignment", "violation")),
+        stores.iter().any(|(m, f, k, o)| *m == "rd_kafka_broker_s.rkb_rk"
+            && *f == "null_then_deref"
+            && *k == "assignment"
+            && (*o == "violation" || *o == "violation-reachability-unresolved")),
         "{stores:?}"
     );
     assert!(

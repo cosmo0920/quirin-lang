@@ -275,9 +275,10 @@ fn failing_and_withdrawn_declarations_stay_failed_and_never_promote() {
     );
     assert!(!run_fail.record.validated.contains_key("w"));
 
-    // Mode-withdrawn declaration: body retains formal instead of releasing it.
+    // Mode-withdrawn declaration: body merely ignores formal (derived Borrowed)
+    // instead of releasing it (declared Released), triggering ModeGate withdrawal.
     let nonnull = contracts(W_RELEASE_NONNULL);
-    let header_keep = "static inline void w(void *p) { keep = p; }";
+    let header_keep = "static inline void w(void *p) { if (p) { return; } }";
     let run_withdrawn = run("withdrawn-mode", header_keep, USER_CALLS_W, &nonnull, true);
     assert_eq!(
         run_withdrawn.record.body_outcomes().get("w"),

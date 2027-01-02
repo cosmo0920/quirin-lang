@@ -260,6 +260,7 @@ import QCore.ContractViewErrorResetEquiv
 import QCore.ContractViewProjection
 import QCore.ContractViewSmallModelExact
 import QCore.ContractViewUnenforcedPremises
+import QCore.ContributionLedgerRule32And32a
 import QCore.ControlFlow
 import QCore.CopyBindSocketShape
 import QCore.CorpusModuleTally
@@ -333,6 +334,7 @@ import QCore.Cycle18Composition
 import QCore.DeclarationBody
 import QCore.DeclarationHead
 import QCore.DeclaredAbiAgreement
+import QCore.DeclaredAssumptionBodyCheckResiduals
 import QCore.DeclaredBodyUnreadBase
 import QCore.DeclaredEntryCheck
 import QCore.DeclaredMemberAddress
@@ -668,6 +670,7 @@ import QCore.MutexSyncKinds
 import QCore.MutexTryLockBranch
 import QCore.NameKeyedHolderShadowing
 import QCore.NativeHandleIdentity
+import QCore.NativeHeaderAbiEnumConstPp
 import QCore.NativeLibrary
 import QCore.NativeLibraryContract
 import QCore.NativeLibraryHeader
@@ -712,6 +715,7 @@ import QCore.NullMemberPremise
 import QCore.NullMemberQualifier
 import QCore.NullMemberScope
 import QCore.NullMemberScopeEntryInference
+import QCore.NullMemberStableCensus
 import QCore.NullMemberWholeObject
 import QCore.NullPointerConstantPremise
 import QCore.NullResultBodyUnproved
@@ -1055,6 +1059,7 @@ import QCore.ScalarStatementForms
 import QCore.ScalarTasks
 import QCore.ScalarTypedErrors
 import QCore.ScalarTypes
+import QCore.SchedDestroyerPremises
 import QCore.SchedulerLifetime
 import QCore.ScopedTasks
 import QCore.SequentialEffectRow
@@ -1416,7 +1421,9 @@ import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.Vectors.WidenedNullGuardVectors
 import QCore.Vectors.WidenedOutSlotDeliveryVectors
+import QCore.VerdictCountedUserClauseEvidence
 import QCore.VerdictSemigroup
+import QCore.VerdictStructuralDeclarationCustodyClauses
 import QCore.VerificationCore
 import QCore.VerificationOracle
 import QCore.VerifierEvidenceV2
@@ -1456,6 +1463,7 @@ import QCore.W47InstanceFlowContractReview
 import QCore.W47JoinAstConservativeClasses
 import QCore.W47LoopOwnerFieldKeyedVAndF
 import QCore.W47LoopOwnerUndeclarableOperations
+import QCore.W48LibcurlTypecheckStubs
 import QCore.WaitFailurePaths
 import QCore.WeakMemory
 import QCore.WholeProgram

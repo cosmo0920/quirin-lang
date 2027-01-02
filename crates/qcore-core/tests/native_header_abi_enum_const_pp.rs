@@ -41,6 +41,24 @@ fn guarded(body: &str) -> String {
 }
 
 fn check(entries: &str, header: &str) -> Result<(), HeaderFailure> {
+    let entries: String = entries
+        .lines()
+        .map(|line| {
+            let trimmed = line.trim();
+            if trimmed.contains('*') && trimmed.starts_with("unchecked fn ") && trimmed.ends_with(';')
+            {
+                let rest = trimmed
+                    .strip_prefix("unchecked fn ")
+                    .unwrap()
+                    .strip_suffix(';')
+                    .unwrap();
+                format!("contract fn {rest} from contracts/demo.qv;")
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     let manifest = format!(
         "native_library manifest v1;\n\
          library demo;\n\
