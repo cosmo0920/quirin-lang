@@ -342,9 +342,10 @@ fn is_direct_callee_ref(node: &Value, name: &str) -> bool {
     {
         return false;
     }
-    let [mut inner] = children(node) else {
+    let [first] = children(node) else {
         return false;
     };
+    let mut inner = first;
     while kind(inner) == "ParenExpr" {
         let [next] = children(inner) else {
             return false;

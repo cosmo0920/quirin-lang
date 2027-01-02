@@ -250,6 +250,7 @@ import QCore.ContractRevisionMode
 import QCore.ContractSupersession
 import QCore.ContractTipMode
 import QCore.ContractUnion
+import QCore.ContractViewErrorResetEquiv
 import QCore.ContractViewProjection
 import QCore.ControlFlow
 import QCore.CopyBindSocketShape
@@ -511,6 +512,8 @@ import QCore.JoinedProvenanceCycleSites
 import QCore.JoinedProvenanceCycles
 import QCore.JoinedProvenanceReleaseNullable
 import QCore.JoinedProvenanceRoundBound
+import QCore.JpcOffCycleReach
+import QCore.JpcTransferSoundPremise
 import QCore.JsonTextCanonicalOrder
 import QCore.JumpedShadowFormalReadings
 import QCore.KeyedLookupComparatorEffects
@@ -535,6 +538,8 @@ import QCore.LibcurlContractPlugin
 import QCore.LibraryVersionRange
 import QCore.LifecyclePathFeasibility
 import QCore.LifetimeCorrespondence
+import QCore.LinkStandingNoProtoZeroParams
+import QCore.LinkStandingUnnamedRecordLayout
 import QCore.ListIteration
 import QCore.ListLengthBound
 import QCore.ListLookup
@@ -603,6 +608,7 @@ import QCore.MemberReleaseChains
 import QCore.MemberReleasePremises
 import QCore.MemberReleaseTypedMember
 import QCore.MemberReleaseUntypedBase
+import QCore.MemberScopeRecheckRawText
 import QCore.MemberSlotOutParam
 import QCore.MemberStoreRetention
 import QCore.MemberSummaryOrder
@@ -676,6 +682,7 @@ import QCore.NullMemberExitStoreObjId
 import QCore.NullMemberPremise
 import QCore.NullMemberQualifier
 import QCore.NullMemberScope
+import QCore.NullMemberScopeEntryInference
 import QCore.NullMemberWholeObject
 import QCore.NullPointerConstantPremise
 import QCore.NullResultBodyUnproved
@@ -892,6 +899,7 @@ import QCore.ReservedSpelling
 import QCore.ResidualAccessReadings
 import QCore.Resource
 import QCore.ResourceCalls
+import QCore.ResourceHelpersUncalledProof
 import QCore.ResourceKinds
 import QCore.ResourceViewClassification
 import QCore.ResultAliasAccusingArm

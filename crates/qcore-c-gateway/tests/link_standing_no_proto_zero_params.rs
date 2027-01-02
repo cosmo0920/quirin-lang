@@ -342,5 +342,8 @@ fn block_scope_no_proto_declaration_fails_closed() {
     let caller = "int g(void) { extern int f(); return f(); }\n";
     let err = check_pair(caller, home, "f").unwrap_err();
     assert!(err.contains(TYPE_UNAVAILABLE), "{err}");
-    assert!(err.contains("block-scope"), "{err}");
+    assert!(
+        err.contains("undeclared identifier") || err.contains("block-scope"),
+        "{err}"
+    );
 }

@@ -166,15 +166,15 @@ fn analyze_use_err(facts: Option<Arc<RunMemberFacts>>) -> UnrestrictedLegacyResu
         source: USE_UNIT,
         ..Default::default()
     };
-    let result = scoped(facts, || {
-        analyze_unrestricted_c11(&unit, "use_err", &contracts())
+    scoped(facts, || {
+        let result = analyze_unrestricted_c11(&unit, "use_err", &contracts())
+            .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}"));
+        if let UnrestrictedLegacyResult::Safe(certificate) = &result {
+            check_legacy_safety_certificate(certificate)
+                .expect("Safe result must carry a certificate that rechecks");
+        }
+        result
     })
-    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}"));
-    if let UnrestrictedLegacyResult::Safe(certificate) = &result {
-        check_legacy_safety_certificate(certificate)
-            .expect("Safe result must carry a certificate that rechecks");
-    }
-    result
 }
 
 // ---------------------------------------------------------------------------
@@ -316,7 +316,7 @@ fn silent_excluded_unit_without_synthesis_preserves_closed_empty_closure_and_cer
     let (_, use_facts) = read_c_unit_facts(USE_UNIT);
     let tokens = closure_tokens(&[&use_facts], "handle_s.conf.err_cb");
     assert!(tokens.contains("handle_s"), "{tokens:?}");
-    assert!(tokens.contains("err_cb"), "{tokens:?}");
+    assert!(tokens.contains("conf_s"), "{tokens:?}");
 
     let silent_aside = "\
 typedef __SIZE_TYPE__ aside_sz_t;

@@ -252,7 +252,7 @@ contract {
     assert_eq!(
         boolean,
         Ok(3),
-        "boolean evaluator accepts writes to `lock` when `P = {busy}` omits `lock`"
+        "boolean evaluator accepts writes to `lock` when `P = {{busy}}` omits `lock`"
     );
 }
 
