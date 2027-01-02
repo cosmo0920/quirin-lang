@@ -15,6 +15,7 @@
 -- you may not use this file except in compliance with the License.
 /-! The executable formal core of QCore-C revision 0.1. -/
 import QCore.AbiEnumConstPointer
+import QCore.AccessPathPositionResiduals
 import QCore.AddressArrowPlace
 import QCore.AddressDerefPlace
 import QCore.AdmittedIsolation
@@ -26,10 +27,13 @@ import QCore.AggregatePointerCopyBoundary
 import QCore.AggregateStore
 import QCore.AggregateValue
 import QCore.AggregateValuePositions
+import QCore.AliasCalleeBorrowedClosure
+import QCore.AliasNonnullAllocatorResults
 import QCore.AlignmentUndecidedBoundary
 import QCore.AmpersandRunParity
 import QCore.AppRkCallbacks
 import QCore.ArenaConditionalReturn
+import QCore.ArenaPoolResultMode
 import QCore.ArithmeticRmwValueDomain
 import QCore.ArmObligations
 import QCore.ArrayRefinement
@@ -479,6 +483,7 @@ import QCore.LedgerSignedness
 import QCore.LegacyCAnalyzer
 import QCore.LegacySyncBuiltinsBoundary
 import QCore.LexicalClosureNestedAssignment
+import QCore.LexicalGateNonAccess
 import QCore.LibcCallbackPremise
 import QCore.LibcReadingPremises
 import QCore.LibcReadingSiteEvidence
@@ -519,6 +524,7 @@ import QCore.LoopSwitchCallEvaluation
 import QCore.LoopWindows
 import QCore.Lowering
 import QCore.MayAlias
+import QCore.MayAliasRefinementResiduals
 import QCore.MeasureChainCheckpoints
 import QCore.MeasureChainReverse
 import QCore.MeasureComposeCurrentDigests
@@ -760,6 +766,7 @@ import QCore.ReallocatedReturnWrapper
 import QCore.ReasonCarrier
 import QCore.ReasonCategory
 import QCore.Reclamation
+import QCore.ReclamationSourceRoute
 import QCore.RecordFieldWholeWrite
 import QCore.RecordObjectPlace
 import QCore.RecordValueNullMemberDeref
@@ -804,6 +811,7 @@ import QCore.ResourceViewClassification
 import QCore.ResultAliasAccusingArm
 import QCore.ResultConstructorSwitch
 import QCore.ResultConstructors
+import QCore.ResultHolderDestructorEffect
 import QCore.ResultHolderRefusal
 import QCore.ResultSet
 import QCore.RetainedBy

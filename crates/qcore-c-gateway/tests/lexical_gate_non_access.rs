@@ -198,9 +198,9 @@ fn negative_braced_statement_expression_stays_unknown() {
         return;
     }
     for source in [
-        "int subject(void) { int y = ({ int x = 1; x; }); return y; }",
-        "void subject(void) { void *h = q_alloc(); int y = ({ int x = 1; x; }); (void)y; q_free(h); }",
-        "void subject(void) { ({ int x = 1; x; }); }",
+        "int opaque_i(void); int subject(void) { int y = ({ int x = opaque_i(); x; }); return y; }",
+        "int opaque_i(void); void subject(void) { void *h = q_alloc(); int y = ({ int x = opaque_i(); x; }); (void)y; q_free(h); }",
+        "int opaque_i(void); void subject(void) { ({ int x = opaque_i(); x; }); }",
     ] {
         let outcome = run(source);
         assert_eq!(

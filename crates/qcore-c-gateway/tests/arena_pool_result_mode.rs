@@ -87,6 +87,7 @@ extern fn arena_alloc(arena: ptr<mut, u8>, size: usize) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(size);
     ensures normal resource_return_arena_or_owned(arena, nullable);
 };
 
@@ -94,6 +95,7 @@ extern fn arena_interior_alloc(arena: ptr<mut, u8>, size: usize) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(size);
     ensures normal resource_return_interior(arena, nullable);
 };
 

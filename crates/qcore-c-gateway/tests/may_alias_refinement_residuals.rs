@@ -42,13 +42,23 @@ const CONTRACTS: &str = include_str!("fixtures/contracts/q_base.qv");
 const DECLARATIONS: &str = "\
 struct item { __SIZE_TYPE__ len; int tag; }; \
 void *q_alloc(void); \
-void q_free(void *p);";
+void q_free(void *p); \
+void q_observe(void *p);";
 
 fn contracts() -> ResourceContracts {
-    load_resource_contract_sources(&BTreeMap::from([(
-        "q_base.qv".to_owned(),
-        CONTRACTS.to_owned(),
-    )]))
+    let observe_qv = "\
+module contract;
+extern fn q_observe(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+";
+    load_resource_contract_sources(&BTreeMap::from([
+        ("q_base.qv".to_owned(), CONTRACTS.to_owned()),
+        ("q_observe.qv".to_owned(), observe_qv.to_owned()),
+    ]))
     .expect("q_base.qv contract fixture loads")
 }
 
@@ -223,7 +233,7 @@ fn positive_guarded_ne_release_pair_certifies_safe() {
     assert_safe(
         "guarded by p != q",
         "void w(struct item *p, struct item *q) \
-         { if (p != q) { q_free(p); q_free(q); } else { q_free(p); } }",
+         { if (p != q) { q_free(p); q_observe(q); } else { q_free(p); } }",
     );
 }
 
@@ -233,8 +243,8 @@ fn positive_guarded_eq_else_release_pair_certifies_safe() {
         return;
     }
     assert_safe(
-        "guarded by p == q with pair release on else edge",
+        "guarded by p == q with release+observe on else edge",
         "void w(struct item *p, struct item *q) \
-         { if (p == q) { q_free(p); } else { q_free(p); q_free(q); } }",
+         { if (p == q) { q_free(p); } else { q_free(p); q_observe(q); } }",
     );
 }
