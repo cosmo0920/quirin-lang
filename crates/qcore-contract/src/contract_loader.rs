@@ -4543,6 +4543,9 @@ fn load_function_in(
             QuantVariantArm, QuantVariantContract, QuantVariantFragment,
         };
 
+        if !review.is_empty() {
+            return Err("quant variant block cannot be combined with a review marker".into());
+        }
         if result != ResourceReturnMode::None {
             return Err("quant variant block requires `resource_return_none()`".into());
         }
