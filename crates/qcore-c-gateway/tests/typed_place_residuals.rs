@@ -165,7 +165,7 @@ fn pointer_array_element_dereference_write_stays_refused() {
     }
     for source in [
         "void subject(int i) { struct S **arr = q_alloc(); arr[i]->a = 1; q_free(arr); }",
-        "void subject(void) { struct S **arr = q_alloc(); (*arr)->a = 1; q_free(arr); }",
+        "void subject(int i) { struct S **arr = q_alloc(); (*(arr + i))->a = 1; q_free(arr); }",
     ] {
         let res = run_subject(source);
         assert!(
@@ -267,8 +267,8 @@ fn array_root_and_unresolved_identity_places_stay_refused() {
         return;
     }
     for source in [
-        "static struct S g_arr[4]; void subject(int i) { g_arr[i].a = 1; }",
-        "void subject(int i) { static struct S arr[4]; arr[i].a = 1; }",
+        "static struct S g_arr[4]; void subject(int i) { g_arr[i].next = q_alloc(); }",
+        "void subject(int i) { static struct S arr[4]; arr[i].next = q_alloc(); }",
         "void subject(void) { struct S *s = q_alloc(); { struct S *s = 0; (void)s; } s->in.x = 1; q_free(s); }",
     ] {
         let res = run_subject(source);

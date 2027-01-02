@@ -122,7 +122,7 @@ fn route_t_backward_goto_is_refused_fail_closed() {
         return;
     }
     let reason = import_acyclic(
-        "int subject(int n) { again: if (n > 0) { n = n - 1; goto again; } return n; }",
+        "int subject(int n) { again: if (n == 0) { return 0; } goto again; }",
     )
     .expect_err("backward goto loop must stay refused on Route T");
     assert!(
@@ -137,7 +137,7 @@ fn route_t_direct_self_recursion_is_refused_fail_closed() {
         return;
     }
     let reason =
-        import_acyclic("int subject(int n) { if (n <= 0) { return 0; } return subject(n - 1); }")
+        import_acyclic("int subject(int n) { if (n == 0) { return 0; } return subject(0); }")
             .expect_err("direct self-recursion must stay refused on Route T");
     assert!(
         reason.contains("direct recursion") && reason.contains("CG27"),
@@ -164,8 +164,9 @@ fn route_g_unguarded_recursion_stays_non_safe() {
     if !clang_available() {
         return;
     }
-    let outcome =
-        g("void subject(int n) { void *p = q_alloc(); if (n > 0) { subject(n); } q_free(p); }");
+    let outcome = g(
+        "int subject(void *p, int n) { if (n <= 0) { return p != 0; } if (subject(p, n - 1) != 0) { return 1; } return 0; }",
+    );
     assert!(
         !outcome.safe(),
         "unguarded self-recursion must not certify Safe: {outcome:?}"

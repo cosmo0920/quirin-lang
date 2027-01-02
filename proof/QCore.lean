@@ -66,6 +66,7 @@ import QCore.BoundUntrackedStoreAndAddress
 import QCore.BoundsBodyStanding
 import QCore.BoundsFrameAndByteView
 import QCore.BoundsPinHold
+import QCore.BoundsPointerExtents
 import QCore.BoundsTransport
 import QCore.BranchArms
 import QCore.BranchConditionCall
@@ -199,6 +200,7 @@ import QCore.ConstructedStateReads
 import QCore.ConstructorCallbackRunStore
 import QCore.ConsumedReturnRefusal
 import QCore.ContainerClauseBodyCheck
+import QCore.ContainerOfListLookups
 import QCore.ContainerPublication
 import QCore.ContainerRootReach
 import QCore.ContextualCustody
@@ -318,6 +320,7 @@ import QCore.DuplicateTypedefReading
 import QCore.ElaborationCore
 import QCore.ElaborationPathReversedSubscript
 import QCore.ElaboratorCallFootprints
+import QCore.ElaboratorFootprintlessCalls
 import QCore.ElementDestroyer
 import QCore.ElementDestroyerSwitch
 import QCore.ElementLinkPremises
@@ -498,6 +501,7 @@ import QCore.LoopLifetimeSummary
 import QCore.LoopOwner
 import QCore.LoopOwnerCoroPlugin
 import QCore.LoopReacquisitionLeak
+import QCore.LoopRecursionResiduals
 import QCore.LoopSiteGenerations
 import QCore.LoopSwitchCallEvaluation
 import QCore.LoopWindows
@@ -611,6 +615,7 @@ import QCore.OnigmoContractPlugin
 import QCore.OpCallbacks
 import QCore.OpaqueBoundaries
 import QCore.OpaqueCallbackSlots
+import QCore.OpenIndirectCalls
 import QCore.OpensslBioReaders
 import QCore.OpensslBioSlots
 import QCore.OpensslCalleeShapes
@@ -1026,11 +1031,13 @@ import QCore.TypedErrorPayloads
 import QCore.TypedErrors
 import QCore.TypedFieldAccess
 import QCore.TypedPlace
+import QCore.TypedPlaceResiduals
 import QCore.TypedRootDeclarations
 import QCore.TypedSourceControl
 import QCore.TypedSourceOperators
 import QCore.TypedSourcePathBudget
 import QCore.TypedSourceRegion
+import QCore.TypedSubstitutionResiduals
 import QCore.TypedefAggregateBase
 import QCore.TypedefAliasActual
 import QCore.TypedefAliasMemberAddress
@@ -1041,6 +1048,7 @@ import QCore.TypedefScalarElement
 import QCore.UncastLaterLowerings
 import QCore.UncastReturnAttribution
 import QCore.UncheckedLinkage
+import QCore.UnconsultedConditionLeaves
 import QCore.UncontractedAccessAttribution
 import QCore.UncontractedInnerCallees
 import QCore.UnestablishedNoreturnFp
