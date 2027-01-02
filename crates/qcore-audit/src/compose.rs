@@ -545,12 +545,21 @@ fn summarize_rows(members: &mut [Member]) -> Result<crate::refuted_contracts::Ro
             for member in preparation.members.iter().chain(&verdicts.members) {
                 if matches!(
                     member.key.as_str(),
-                    "library" | "file" | "status" | "functions"
+                    "library" | "file" | "status" | "reason_code" | "functions"
                 ) {
                     unit.insert(member.key.clone(), member.value.to_json()?);
                 }
             }
             let unit = Value::Object(unit);
+            if unit["status"].as_str() == Some("Pending")
+                && crate::checkpoint::row_unit_verdict(&unit) != Verdict::Pending
+            {
+                return Err(format!(
+                    "{}: unit `{}` is Pending without a human-resolvable reason code",
+                    member.path.display(),
+                    unit["file"].as_str().unwrap_or("")
+                ));
+            }
             println!("{}", summary.unit_line(&unit));
             tally.absorb(&unit);
         }

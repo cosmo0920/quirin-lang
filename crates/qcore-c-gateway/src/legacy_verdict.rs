@@ -51,7 +51,7 @@
 //! [`diagnostic_verdict`] matches every diagnostic kind by name, so a new kind
 //! cannot be added without deciding its verdict.
 
-use qcore_schemas::verdict::Verdict;
+use qcore_schemas::verdict::{PendingReason, Verdict};
 
 use super::{
     AnalysisStatus, LegacyDiagnostic, LegacyDiagnosticKind, LegacyFunctionSummary,
@@ -82,18 +82,37 @@ impl AnalysisStatus {
     }
 }
 
-/// `true` when `description` is a held call's refusal: a call whose declared
-/// contract is withheld awaiting review or for a pin mismatch.
+/// The typed [`PendingReason`] a held-call refusal description denotes, or
+/// `None` when the description does not name one of the closed human-resolvable
+/// hold forms (card `PENDING-UNTYPED-OUTSIDE-REASONEDVERDICT`, §L21.2).
+///
+/// Every gateway `Verdict::Pending` is backed by a [`PendingReason`] from this
+/// function; any other `Unsupported` description fails closed to `Unknown`.
 #[must_use]
-pub fn is_held_call(description: &str) -> bool {
-    review_hold::held_call(description).is_some()
-        || pin_hold::held_call(description).is_some()
+pub fn held_call_pending_reason(description: &str) -> Option<PendingReason> {
+    if review_hold::held_call(description).is_some()
         // Card CELL-PROTOCOL-RELEASE-WINDOW-FRAMES (rule 38g): a call a
         // declared, unestablished callee frame holds for review.
         || super::cell_frames_route::frame_held_call(description).is_some()
+    {
+        Some(PendingReason::AwaitingHumanReview)
+    } else if pin_hold::held_call(description).is_some() {
+        Some(PendingReason::ContractPinMismatch)
+    } else if is_retention_hold(description) {
         // Card FQ-41 (rule 12t amended): a named retention held for a
         // lifetime review.
-        || is_retention_hold(description)
+        Some(PendingReason::RetentionUndecided)
+    } else {
+        None
+    }
+}
+
+/// `true` when `description` is a held call's refusal: a call whose declared
+/// contract is withheld awaiting review or for a pin mismatch, or a named
+/// retention held for a lifetime review.
+#[must_use]
+pub fn is_held_call(description: &str) -> bool {
+    held_call_pending_reason(description).is_some()
 }
 
 /// Card FQ-41: `true` when `description` is a named retention held for a
@@ -101,6 +120,16 @@ pub fn is_held_call(description: &str) -> bool {
 #[must_use]
 pub fn is_retention_hold(description: &str) -> bool {
     crate::retained_by::named_undecided_retention(description).is_some()
+}
+
+/// The typed [`PendingReason`] a diagnostic carries, if and only if it is a
+/// held call; `None` for every other diagnostic.
+#[must_use]
+pub fn diagnostic_pending_reason(kind: &LegacyDiagnosticKind) -> Option<PendingReason> {
+    match kind {
+        LegacyDiagnosticKind::Unsupported { description } => held_call_pending_reason(description),
+        _ => None,
+    }
 }
 
 /// The verdict one diagnostic contributes to its function.
@@ -116,7 +145,9 @@ pub fn diagnostic_verdict(kind: &LegacyDiagnosticKind) -> Verdict {
         | LegacyDiagnosticKind::KindMismatchedRelease { .. }
         | LegacyDiagnosticKind::UseAfterClose { .. }
         | LegacyDiagnosticKind::CountedUser { .. } => Verdict::Unsafe,
-        LegacyDiagnosticKind::Unsupported { description } if is_held_call(description) => {
+        LegacyDiagnosticKind::Unsupported { description }
+            if held_call_pending_reason(description).is_some() =>
+        {
             Verdict::Pending
         }
         LegacyDiagnosticKind::UnknownAlias { .. }

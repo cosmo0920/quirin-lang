@@ -103,6 +103,28 @@ impl Verdict {
     pub const fn is_safe(self) -> bool {
         matches!(self, Self::Safe)
     }
+
+    /// Read a `(status, reason_code)` pair from a published report or row
+    /// (card `PENDING-UNTYPED-OUTSIDE-REASONEDVERDICT`, §L21.2).
+    ///
+    /// `"Pending"` is preserved only when `reason_code` names one of the
+    /// closed human-resolvable [`PendingReason`] categories; a bare
+    /// `"Pending"` without a valid human-resolvable reason code fails closed
+    /// to `Unknown`. Returns `None` for any status outside the four-value
+    /// verdict spelling.
+    #[must_use]
+    pub fn from_status_with_reason(status: &str, reason_code: Option<&str>) -> Option<Self> {
+        match status.parse::<Self>().ok()? {
+            Self::Pending => {
+                if reason_code.and_then(PendingReason::from_code).is_some() {
+                    Some(Self::Pending)
+                } else {
+                    Some(Self::Unknown)
+                }
+            }
+            other => Some(other),
+        }
+    }
 }
 
 impl fmt::Display for Verdict {
@@ -183,6 +205,15 @@ impl PendingReason {
         Self::ALL
             .into_iter()
             .find(|reason| reason.category() == category)
+    }
+
+    /// Parse a §L21.1 reason code into a [`PendingReason`] if and only if it
+    /// names one of the closed human-resolvable categories.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        code.parse::<ReasonCategory>()
+            .ok()
+            .and_then(Self::from_category)
     }
 }
 
@@ -299,6 +330,39 @@ impl ReasonedVerdict {
     #[must_use]
     pub fn fold(verdicts: impl IntoIterator<Item = Self>) -> Self {
         verdicts.into_iter().fold(Self::safe(), Self::join)
+    }
+
+    /// Reconstruct a [`ReasonedVerdict`] from a `(status, reason_code)` pair
+    /// (card `PENDING-UNTYPED-OUTSIDE-REASONEDVERDICT`, §L21.2).
+    ///
+    /// `"Pending"` constructs [`Self::pending`] only when `reason_code` parses
+    /// to a [`PendingReason`]; otherwise it fails closed to `Unknown` under
+    /// [`ReasonCategory::MissingPremise`]. Returns `None` for any status
+    /// outside the four-value verdict spelling.
+    #[must_use]
+    pub fn from_status_with_reason(
+        status: &str,
+        reason_code: Option<&str>,
+        detail: impl Into<String>,
+    ) -> Option<Self> {
+        let verdict = status.parse::<Verdict>().ok()?;
+        let detail = detail.into();
+        Some(match verdict {
+            Verdict::Safe => Self::safe(),
+            Verdict::Pending => match reason_code.and_then(PendingReason::from_code) {
+                Some(pending) => Self::pending(pending, detail),
+                None => Self::unknown(ReasonCategory::MissingPremise, detail)
+                    .expect("MissingPremise is not human-resolvable"),
+            },
+            Verdict::Unknown => {
+                let category = reason_code
+                    .and_then(|code| code.parse::<ReasonCategory>().ok())
+                    .filter(|category| !category.is_human_resolvable())
+                    .unwrap_or(ReasonCategory::IncompleteObligationCoverage);
+                Self::unknown(category, detail).expect("non-human-resolvable category")
+            }
+            Verdict::Unsafe => Self::violation(reason_code.unwrap_or("violation"), detail),
+        })
     }
 }
 

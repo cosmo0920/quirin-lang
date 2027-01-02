@@ -714,6 +714,32 @@ pub fn unit_verdict(status: &str) -> Verdict {
     }
 }
 
+/// Read a unit row's `(status, reason_code)` as a four-value verdict
+/// (card `PENDING-UNTYPED-OUTSIDE-REASONEDVERDICT`, §L21.2):
+/// `"Pending"` is preserved only when `reason_code` names a closed
+/// human-resolvable [`qcore_schemas::verdict::PendingReason`]; a bare
+/// `"Pending"` without a valid human-resolvable reason code fails closed to
+/// `Unknown` (matching `subcommand_plugins::host_verdicts`). `"data_only"` is
+/// `Safe`; a gateway failure or any unknown status is `Unknown`.
+#[must_use]
+pub fn unit_verdict_with_reason(status: &str, reason_code: Option<&str>) -> Verdict {
+    match Verdict::from_status_with_reason(status, reason_code) {
+        Some(verdict) => verdict,
+        None if status == "data_only" => Verdict::Safe,
+        None => Verdict::Unknown,
+    }
+}
+
+/// Read a JSON unit row's status and `reason_code` through
+/// [`unit_verdict_with_reason`], failing closed to `Unknown` when a
+/// `"Pending"` row carries no human-resolvable `reason_code`.
+#[must_use]
+pub fn row_unit_verdict(row: &Value) -> Verdict {
+    let status = row["status"].as_str().unwrap_or("");
+    let reason_code = row["reason_code"].as_str();
+    unit_verdict_with_reason(status, reason_code)
+}
+
 /// The verdict a group's tallies imply: the join of one representative verdict
 /// per nonzero category. A group's recorded verdict must equal it; composition
 /// refuses a checkpoint where it does not.

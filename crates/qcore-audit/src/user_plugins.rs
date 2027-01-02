@@ -956,6 +956,46 @@ fn merge_row_taint(row: &mut Value, added: &TaintMask) {
     }
 }
 
+/// Read a function row's status as a four-value verdict
+/// (card `PENDING-UNTYPED-OUTSIDE-REASONEDVERDICT`, §L21.2): `"Pending"` is
+/// preserved only when backed by a closed human-resolvable [`PendingReason`]
+/// in `reason_code`, `plugin_links`, or a held-call diagnostic; otherwise it
+/// fails closed to `Unknown`.
+fn function_row_verdict(function_row: &Value) -> Option<Verdict> {
+    use qcore_schemas::verdict::PendingReason;
+
+    let status = function_row["status"].as_str()?;
+    match status.parse::<Verdict>().ok()? {
+        Verdict::Pending => {
+            let has_reason = function_row["reason_code"]
+                .as_str()
+                .and_then(PendingReason::from_code)
+                .is_some()
+                || function_row["plugin_links"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|link| link["reasons"].as_array().into_iter().flatten())
+                    .filter_map(|reason| reason["code"].as_str())
+                    .any(|code| PendingReason::from_code(code).is_some())
+                || function_row["diagnostics"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|diag| diag["description"].as_str())
+                    .any(|desc| {
+                        qcore_c_gateway::legacy_c::verdict::held_call_pending_reason(desc).is_some()
+                    });
+            Some(if has_reason {
+                Verdict::Pending
+            } else {
+                Verdict::Unknown
+            })
+        }
+        other => Some(other),
+    }
+}
+
 /// Fold the checker links of every bound declaration a just-annotated unit
 /// row's functions rest on (`contract_dependencies.declarations`, rule 13f)
 /// and [`fold_unit`] did not link: a contracted call the analysis admits
@@ -969,7 +1009,7 @@ pub(crate) fn fold_dependencies(links: &PluginLinks, row: &mut Value) {
     }
     let Some(unit_verdict) = row["status"]
         .as_str()
-        .and_then(|status| status.parse::<Verdict>().ok())
+        .and_then(|status| Verdict::from_status_with_reason(status, row["reason_code"].as_str()))
     else {
         return;
     };
@@ -978,10 +1018,7 @@ pub(crate) fn fold_dependencies(links: &PluginLinks, row: &mut Value) {
     let mut link_reasons: Vec<(Verdict, VerdictReason)> = Vec::new();
     let mut linked_any = false;
     for function_row in row["functions"].as_array_mut().into_iter().flatten() {
-        let Some(own) = function_row["status"]
-            .as_str()
-            .and_then(|status| status.parse::<Verdict>().ok())
-        else {
+        let Some(own) = function_row_verdict(function_row) else {
             continue;
         };
         let linked = function_row["plugin_links"]
@@ -1079,7 +1116,7 @@ pub(crate) fn fold_unit(
     };
     let Some(unit_verdict) = row["status"]
         .as_str()
-        .and_then(|status| status.parse::<Verdict>().ok())
+        .and_then(|status| Verdict::from_status_with_reason(status, row["reason_code"].as_str()))
     else {
         return;
     };

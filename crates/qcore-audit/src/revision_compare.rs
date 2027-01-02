@@ -53,7 +53,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use qcore_c_gateway::legacy_c::pin_hold;
 use qcore_schemas::sha256_hex;
 use serde_json::{Value, json};
 
@@ -182,10 +181,8 @@ fn refusal_reasons(function: &Value) -> Vec<String> {
     }
     for diagnostic in function["diagnostics"].as_array().into_iter().flatten() {
         let description = diagnostic["description"].as_str().unwrap_or_default();
-        if pin_hold::held_call(description).is_some() {
-            reasons.insert(pin_hold::CONTRACT_PIN_MISMATCH.to_owned());
-        } else if qcore_c_gateway::legacy_c::held_call(description).is_some() {
-            reasons.insert("awaiting-human-review".to_owned());
+        if let Some(pending) = qcore_c_gateway::legacy_c::verdict::held_call_pending_reason(description) {
+            reasons.insert(pending.category().as_str().to_owned());
         } else if qcore_c_gateway::legacy_c::refuted_contract::held_call(description).is_some() {
             // Card W45-REFUTED-CONTRACT-WITHDRAWAL.
             reasons.insert(
@@ -201,6 +198,41 @@ fn refusal_reasons(function: &Value) -> Vec<String> {
         }
     }
     reasons.into_iter().collect()
+}
+
+/// Effective status of a unit row (card `PENDING-UNTYPED-OUTSIDE-REASONEDVERDICT`,
+/// §L21.2): `"Pending"` is preserved only when `reason_code` names a closed
+/// human-resolvable [`qcore_schemas::verdict::PendingReason`]; a bare `"Pending"`
+/// without one fails closed to `"Unknown"`.
+fn unit_effective_status(unit: &Value) -> Option<&str> {
+    let status = unit["status"].as_str()?;
+    if status == "Pending" {
+        let valid = unit["reason_code"]
+            .as_str()
+            .and_then(qcore_schemas::verdict::PendingReason::from_code)
+            .is_some();
+        return Some(if valid { "Pending" } else { "Unknown" });
+    }
+    Some(status)
+}
+
+/// Effective status of a function row (card `PENDING-UNTYPED-OUTSIDE-REASONEDVERDICT`,
+/// §L21.2): `"Pending"` is preserved only when backed by a closed human-resolvable
+/// [`qcore_schemas::verdict::PendingReason`] (in `reason_code`, `plugin_links`, or a
+/// held-call diagnostic); otherwise it fails closed to `"Unknown"`.
+fn function_effective_status(function: &Value) -> Option<&str> {
+    let status = function["status"].as_str()?;
+    if status == "Pending" {
+        let has_reason = function["reason_code"]
+            .as_str()
+            .and_then(qcore_schemas::verdict::PendingReason::from_code)
+            .is_some()
+            || refusal_reasons(function)
+                .iter()
+                .any(|code| qcore_schemas::verdict::PendingReason::from_code(code).is_some());
+        return Some(if has_reason { "Pending" } else { "Unknown" });
+    }
+    Some(status)
 }
 
 fn classify(before: Option<&str>, after: Option<&str>) -> &'static str {
@@ -229,11 +261,11 @@ fn verdict_tallies(report: &Value) -> Value {
         functions.insert(verdict.as_str().to_owned(), 0);
     }
     for unit in report["units"].as_array().into_iter().flatten() {
-        if let Some(status) = unit["status"].as_str() {
+        if let Some(status) = unit_effective_status(unit) {
             *units.entry(status.to_owned()).or_default() += 1;
         }
         for function in unit["functions"].as_array().into_iter().flatten() {
-            if let Some(status) = function["status"].as_str() {
+            if let Some(status) = function_effective_status(function) {
                 *functions.entry(status.to_owned()).or_default() += 1;
             }
         }
@@ -545,8 +577,8 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
     let mut classes: BTreeMap<&'static str, Vec<Value>> = BTreeMap::new();
     for key in before_keys.union(&after_keys) {
         let (old, new) = (before_units.get(key), after_units.get(key));
-        let old_status = old.and_then(|unit| unit["status"].as_str());
-        let new_status = new.and_then(|unit| unit["status"].as_str());
+        let old_status = old.and_then(|unit| unit_effective_status(unit));
+        let new_status = new.and_then(|unit| unit_effective_status(unit));
         if old_status != new_status {
             let mut record = key_json(key);
             record["before"] = json!(old_status);
@@ -593,8 +625,8 @@ pub fn compare(before: &Path, after: &Path) -> Result<Value, String> {
                     obligation_removed.push(record);
                 }
             }
-            let old_status = old_function.and_then(|f| f["status"].as_str());
-            let new_status = new_function.and_then(|f| f["status"].as_str());
+            let old_status = old_function.and_then(|f| function_effective_status(f));
+            let new_status = new_function.and_then(|f| function_effective_status(f));
             let class = classify(old_status, new_status);
             if class == "unchanged" {
                 continue;
