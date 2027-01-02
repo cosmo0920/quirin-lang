@@ -635,6 +635,15 @@ pub(crate) enum Refusal {
     /// expression's pointer value where its block takes the address of one
     /// of its own objects, whose lifetime ends at the block.
     InnerEscape(String),
+    /// Card CG22-DESIGNATOR-ACTUAL-ELABORATION: a function designator decaying
+    /// to a function pointer outside a direct `CallExpr` callee position (e.g.
+    /// passed as a callback actual `register_cb(my_cb)`). Refused fail-closed
+    /// under its own label rather than as an indirect call.
+    FunctionDesignator,
+    /// Card CG22-DESIGNATOR-ACTUAL-ELABORATION: a compiler builtin call
+    /// (`BuiltinFnToFnPtr` decay, e.g. `__builtin_expect`, `__builtin_clz`),
+    /// owned by card CG21's builtin boundary rather than CG22's indirect calls.
+    BuiltinCall(String),
     Declaration(&'static str),
     Unlisted(&'static str),
     UnlistedKind(String),
@@ -680,6 +689,8 @@ impl Refusal {
             Refusal::InnerEscape(name) => {
                 format!("statement expression value may point into its own object `{name}` (CG07)")
             }
+            Refusal::FunctionDesignator => "function designator value (CG22)".to_owned(),
+            Refusal::BuiltinCall(name) => format!("builtin call `{name}` (CG21)"),
             Refusal::Declaration(reason) => format!("declaration: {reason}"),
             Refusal::Unlisted(form) => format!("unlisted form: {form}"),
             Refusal::UnlistedKind(kind) => format!("unlisted form `{kind}`"),
@@ -1370,7 +1381,17 @@ impl<C: Context> Elaborator<'_, C> {
                 }
                 self.expression(inner)
             }
-            "FunctionToPointerDecay" => Err(refused("indirect call")),
+            // Card CG22-DESIGNATOR-ACTUAL-ELABORATION: `FunctionToPointerDecay`
+            // reaches `implicit_cast` only outside a direct `CallExpr` callee
+            // (e.g. a function designator passed as a callback actual). Refuse
+            // fail-closed under its own label rather than as an indirect call.
+            "FunctionToPointerDecay" => Err(Refusal::FunctionDesignator),
+            "BuiltinFnToFnPtr" => {
+                let name = strip_parens(inner)["referencedDecl"]["name"]
+                    .as_str()
+                    .unwrap_or("builtin");
+                Err(Refusal::BuiltinCall(name.to_owned()))
+            }
             // Card CG08 (rule 11b): the representation table.
             _ => self.representation(node, inner),
         }
@@ -1851,7 +1872,15 @@ impl<C: Context> Elaborator<'_, C> {
         let (callee, actuals) = children(node)
             .split_first()
             .ok_or(Refusal::Unlisted("call without a callee"))?;
-        let name = direct_callee(callee).ok_or_else(|| refused("indirect call"))?;
+        let name = match direct_callee(callee) {
+            Some(name) => name,
+            None => {
+                if let Some(builtin) = builtin_callee(callee) {
+                    return Err(Refusal::BuiltinCall(builtin.to_owned()));
+                }
+                return Err(refused("indirect call"));
+            }
+        };
         self.in_actual = true;
         let mut operands = Vec::new();
         let mut all = Vec::new();
@@ -1961,6 +1990,22 @@ pub(crate) fn direct_callee(callee: &Value) -> Option<&str> {
             _ => return None,
         }
     }
+}
+
+/// Card CG22-DESIGNATOR-ACTUAL-ELABORATION: the named compiler builtin a
+/// callee designates through Clang's `BuiltinFnToFnPtr` decay, when it is one
+/// (owned by card CG21's builtin boundary rather than CG22's indirect calls).
+pub(crate) fn builtin_callee(callee: &Value) -> Option<&str> {
+    let node = strip_parens(callee);
+    if kind(node) == "ImplicitCastExpr" && node["castKind"].as_str() == Some("BuiltinFnToFnPtr") {
+        let inner = strip_parens(children(node).first()?);
+        if kind(inner) == "DeclRefExpr"
+            && inner["referencedDecl"]["kind"].as_str() == Some("FunctionDecl")
+        {
+            return inner["referencedDecl"]["name"].as_str();
+        }
+    }
+    None
 }
 
 /// The reads of a path's address computation: every operand of an

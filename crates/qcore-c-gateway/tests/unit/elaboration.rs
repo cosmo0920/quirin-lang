@@ -1050,3 +1050,52 @@ fn reversed_subscript_path_place_and_elaboration_track_pointer_base() {
         );
     }
 }
+
+#[test]
+fn cg22_designator_actual_and_builtin_are_distinguished_from_indirect_calls() {
+    if !clang_available() {
+        return;
+    }
+    // Function designator passed as an actual (`FunctionToPointerDecay` outside
+    // a direct `CallExpr` callee) is refused under its own CG22 label.
+    let designator = run(
+        "void helper(void *p); int register_cb(void (*cb)(void *)); \
+         int subject(void) { int x = 0; x = register_cb(helper); return x; }",
+    )
+    .unwrap_err();
+    assert_eq!(designator, Refusal::FunctionDesignator);
+    assert_eq!(designator.reason(), "function designator value (CG22)");
+
+    // Unmodeled compiler builtin (`BuiltinFnToFnPtr`) is refused under CG21's
+    // builtin boundary rather than as an indirect call.
+    let builtin = run("int subject(unsigned int a) { int x = 0; x = __builtin_clz(a); return x; }")
+        .unwrap_err();
+    assert_eq!(builtin, Refusal::BuiltinCall("__builtin_clz".to_owned()));
+    assert_eq!(builtin.reason(), "builtin call `__builtin_clz` (CG21)");
+
+    // Genuine indirect calls (`fp(a)`, `(*fp)(a)`, `s->cb(a)`) keep `"indirect call (CG22)"`.
+    for source in [
+        "int subject(void (*fp)(int), int a) { int x = 0; x = (fp(a), a); return x; }",
+        "int subject(void (*fp)(int), int a) { int x = 0; x = ((*fp)(a), a); return x; }",
+        "struct S { void (*cb)(int); }; \
+         int subject(struct S *s, int a) { int x = 0; x = (s->cb(a), a); return x; }",
+    ] {
+        let indirect = run(source).unwrap_err();
+        assert_eq!(indirect, refused("indirect call"), "{source}");
+        assert_eq!(indirect.reason(), "indirect call (CG22)", "{source}");
+        assert_ne!(designator.reason(), indirect.reason());
+        assert_ne!(builtin.reason(), indirect.reason());
+    }
+    assert_ne!(designator.reason(), builtin.reason());
+
+    // Direct call continues to elaborate normally.
+    let direct = run("int helper(int a); int subject(int a) { int x = 0; x = helper(a); return x; }")
+        .expect("direct call elaborates");
+    assert!(
+        direct
+            .graph
+            .events
+            .iter()
+            .any(|event| matches!(event, Event::Call { callee } if callee == "helper"))
+    );
+}
