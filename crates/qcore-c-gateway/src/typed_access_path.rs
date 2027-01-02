@@ -44,11 +44,15 @@ use crate::typed_field_access::TypedScalarPlan;
 
 pub(crate) const PARITY_PATH: &str = "QCORE_TYPED_PATH_PARITY";
 
-/// Card **W47-ACCESS-PATH-POSITIONS**, step B: the owner-aware enum arm.
+/// Card **W47-ACCESS-PATH-POSITIONS**, step B (card
+/// **GATEWAY-RULE-API-UNREPLACED-ARMS**, which replaced the compile-time
+/// `ENUM_ARM`): the owner-aware enum arm, switched by registry rule `10k`.
 /// With it, a value whose type is `enum TAG` for a declared `EnumDecl`, or a
 /// typedef whose own declaration is directly an `EnumType`, is a scalar.
-/// Every other typedef spelling keeps the positive-builtin refusal.
-pub(crate) const ENUM_ARM: bool = true;
+/// Off, every other typedef spelling keeps the positive-builtin refusal.
+pub(crate) fn enum_arm() -> bool {
+    crate::gateway_rules::enabled("10k")
+}
 static PARITY_SINK: Mutex<Option<ParitySink>> = Mutex::new(None);
 
 struct ParitySink {
@@ -1509,7 +1513,7 @@ impl StatementIndex {
                 self.function.as_ref(),
                 &|node| {
                     is_scalar(node)
-                        || (ENUM_ARM && self.enums.is_enum(node))
+                        || (enum_arm() && self.enums.is_enum(node))
                         || crate::typed_position_shapes::anonymous_enum_member(&self.enums, node)
                 },
             )
@@ -1874,7 +1878,7 @@ impl<'a> Reader<'a> {
     /// A proven builtin scalar, or (step B) a positively proven enumeration.
     pub(crate) fn scalar(&self, node: &Value) -> bool {
         is_scalar(node)
-            || (ENUM_ARM && self.enums.is_enum(node))
+            || (enum_arm() && self.enums.is_enum(node))
             || crate::typed_position_shapes::anonymous_enum_member(self.enums, node)
     }
 
@@ -3099,7 +3103,7 @@ mod tests {
     /// a pointer to an enumeration.
     #[test]
     fn the_enum_arm_needs_positive_enum_evidence() {
-        const { assert!(ENUM_ARM) };
+        assert!(enum_arm());
         let anonymous = "typedef enum { A, B } mode_t2; struct S { mode_t2 m; }; int f(struct S *s) { s->m = B; return 0; }";
         assert!(plan(anonymous, "s->m = B").is_some());
         let tagged = "enum color { RED }; typedef enum color color_t; struct S { color_t c; enum color d; }; int f(struct S *s) { int x = s->c == RED && s->d == RED; return x; }";

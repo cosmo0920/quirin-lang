@@ -87,13 +87,21 @@ pub(crate) fn anonymous_enum_spelling(text: &str) -> bool {
         && !inner.contains(['(', ')', '*', '['])
 }
 
-/// Step 1 of rule 10n: an address `&PATH` is a pointer value.
-pub(crate) const ADDRESS_ARM: bool = true;
+/// The rule's switch, registry rule `10n` (card
+/// **GATEWAY-RULE-API-UNREPLACED-ARMS**, which replaced the compile-time
+/// `ADDRESS_ARM`, `SCOPE_MATCH`, `ANONYMOUS_ENUM_ARM`, and
+/// `RETURN_CONNECTIVES`): step 1 admits `&PATH` / `(&X)->f`, step 2 matches
+/// ambiguous operands within controlling/return scope, step 3 admits inline
+/// anonymous enumeration members as scalars, and step 4 desugars scalar
+/// connective returns. Off restores every pre-10n refusal.
+pub(crate) fn rule_10n_arm() -> bool {
+    crate::gateway_rules::enabled("10n")
+}
 
 /// `(&X)->f` read as `X.f`: the base of an arrow member that is, through
 /// parentheses, the address of a place. Anything else is returned unchanged.
 pub(crate) fn arrow_through_address(base: &Value, arrow: bool) -> (&Value, bool) {
-    if !ADDRESS_ARM || !arrow {
+    if !rule_10n_arm() || !arrow {
         return (base, arrow);
     }
     let mut cursor = base;
@@ -128,7 +136,7 @@ impl crate::typed_access_path::Reader<'_> {
     /// `PATH` is a member or subscript place; the address of a whole object
     /// (`&name`) or of `*p` is refused.
     pub(crate) fn address(&mut self, node: &Value, handed_to_a_callee: bool) -> Option<()> {
-        if !ADDRESS_ARM || kind(node) != "UnaryOperator" || node["opcode"].as_str() != Some("&") {
+        if !rule_10n_arm() || kind(node) != "UnaryOperator" || node["opcode"].as_str() != Some("&") {
             return None;
         }
         let mut place = children(node).first()?;
@@ -181,8 +189,8 @@ impl crate::typed_access_path::Reader<'_> {
 }
 
 /// Step 2 of rule 10n: an ambiguous operand is matched within the
-/// controlling expressions and returned values of the body.
-pub(crate) const SCOPE_MATCH: bool = true;
+/// controlling expressions and returned values of the body (switched by
+/// [`rule_10n_arm`]).
 
 /// Collect every expression node inside a controlling expression (`if`,
 /// `while`, `do`, `switch`, a `for` condition) or a `return` value of the
@@ -259,7 +267,7 @@ pub(crate) fn controlling_scope<'a>(
     body: &'a Value,
     candidates: &[&'a Value],
 ) -> Option<&'a Value> {
-    if !SCOPE_MATCH {
+    if !rule_10n_arm() {
         return None;
     }
     let mut scope = Vec::new();
@@ -284,8 +292,8 @@ pub(crate) fn controlling_scope<'a>(
     }
 }
 
-/// Step 3 of rule 10n: an inline anonymous enumeration member is a scalar.
-pub(crate) const ANONYMOUS_ENUM_ARM: bool = true;
+/// Step 3 of rule 10n: an inline anonymous enumeration member is a scalar
+/// (switched by [`rule_10n_arm`]).
 
 /// Collect, from one `RecordDecl`, the `FieldDecl` ids whose type is an
 /// anonymous enumeration defined inline in the same record: Clang places the
@@ -330,7 +338,7 @@ pub(crate) fn collect_anonymous_enum_members(record: &Value, out: &mut BTreeSet<
 /// [`collect_anonymous_enum_members`] proved. Its value is an integer
 /// constant of the enumeration: no resource identity.
 pub(crate) fn anonymous_enum_member(enums: &EnumFacts, node: &Value) -> bool {
-    if !ANONYMOUS_ENUM_ARM || !qual(node).is_some_and(anonymous_enum_spelling) {
+    if !rule_10n_arm() || !qual(node).is_some_and(anonymous_enum_spelling) {
         return false;
     }
     let mut cursor = node;

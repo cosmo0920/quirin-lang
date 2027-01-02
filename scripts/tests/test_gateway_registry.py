@@ -73,13 +73,17 @@ class GatewayRegistryTests(unittest.TestCase):
 
     def test_replaced_arm_constants_are_gone(self):
         # Rule 35's arms moved into their package (card RULE35-PILOT).
+        # Card GATEWAY-RULE-API-UNREPLACED-ARMS replaced ENUM_ARM (rule 10k)
+        # and ADDRESS_ARM, SCOPE_MATCH, ANONYMOUS_ENUM_ARM, RETURN_CONNECTIVES (rule 10n).
         paths = [ROOT / "crates/qcore-c-gateway/src" / path
                  for path in ("rule_hosts.rs", "typed_const_pointer_value.rs",
-                              "scalar_element_address.rs")]
+                              "scalar_element_address.rs", "typed_access_path.rs",
+                              "typed_position_shapes.rs", "legacy_typed_residuals.rs")]
         paths += [ROOT / "crates/gateway-rules/rule-35-literal-decay/src" / path
                   for path in ("lib.rs", "literal_read.rs", "array_member_decay.rs")]
         for name in ("LITERAL_ARM", "DECAY_ARM", "CONST_VALUE_ARM", "VOID_BIT_CAST_ARM",
-                     "ELEMENT_ARM"):
+                     "ELEMENT_ARM", "ENUM_ARM", "ADDRESS_ARM", "SCOPE_MATCH",
+                     "ANONYMOUS_ENUM_ARM", "RETURN_CONNECTIVES"):
             for path in paths:
                 self.assertNotIn(f"const {name}", path.read_text(encoding="utf-8"))
 

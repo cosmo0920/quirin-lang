@@ -36,8 +36,8 @@ use super::{Parser, Statement, Token, contains_braces, contains_call, descriptor
 use crate::typed_access_path::{is_scalar, record_row};
 use crate::typed_c_ast::{children, kind};
 
-/// Step 2 of rule 10n: a scalar connective return is desugared.
-pub(crate) const RETURN_CONNECTIVES: bool = true;
+/// Step 4 of rule 10n: a scalar connective return is desugared (switched by
+/// [`crate::typed_position_shapes::rule_10n_arm`], registry rule `10n`).
 
 impl Parser<'_> {
     /// Hook: the last route of a `return` expression, after every older route
@@ -48,7 +48,7 @@ impl Parser<'_> {
         expression: &[Token],
         line: usize,
     ) -> Option<Statement> {
-        if !RETURN_CONNECTIVES
+        if !crate::typed_position_shapes::rule_10n_arm()
             || expression.is_empty()
             || contains_call(expression)
             || contains_braces(expression)

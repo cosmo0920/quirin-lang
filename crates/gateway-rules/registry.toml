@@ -221,6 +221,36 @@ placements = [
   { position = "typed-reader", arm = "scalar-element-address", route = "scalar_element_address::shape_admitted" },
 ]
 
+# Card GATEWAY-RULE-API-UNREPLACED-ARMS: replaces the compile-time `ENUM_ARM`
+# constant of card W47-ACCESS-PATH-POSITIONS step B (rule 10k(4)) with its
+# registry-backed switch. Off restores the positive-builtin scalar refusal.
+[[rule]]
+id = "10k"
+crate = "qcore-c-gateway"
+lean = ["QCore.TypedAccessPathPositions"]
+document = "docs/agents/rules/10k.md"
+off = "refuses"
+placements = [
+  { position = "typed-reader", arm = "owner-aware-enum", route = "typed_access_path::enum_arm" },
+]
+
+# Card GATEWAY-RULE-API-UNREPLACED-ARMS: replaces all four compile-time arm
+# constants of card W47-ACCESS-PATH-POSITION-RESIDUALS (rule 10n: `ADDRESS_ARM`,
+# `SCOPE_MATCH`, `ANONYMOUS_ENUM_ARM`, `RETURN_CONNECTIVES`) with their
+# registry-backed switch. Off restores every pre-10n refusal.
+[[rule]]
+id = "10n"
+crate = "qcore-c-gateway"
+lean = ["QCore.TypedAccessPathPositionResiduals"]
+document = "docs/agents/rules/10n.md"
+off = "refuses"
+placements = [
+  { position = "typed-reader", arm = "address-arrow-and-place", route = "typed_position_shapes::arrow_through_address" },
+  { position = "typed-reader", arm = "controlling-scope-match", route = "typed_position_shapes::controlling_scope" },
+  { position = "typed-reader", arm = "anonymous-enum-member", route = "typed_position_shapes::anonymous_enum_member" },
+  { position = "return-fallback", arm = "scalar-connective-return", route = "legacy_typed_residuals::typed_connective_return" },
+]
+
 # Card SCALAR-STATEMENT-FORMS (round 26 E): rule 41 is asked after every
 # older route of a statement (after the statement fallbacks and rules
 # 14a/14b, an attribution of the refusal) and of a `for` clause, and amends

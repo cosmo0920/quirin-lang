@@ -357,5 +357,15 @@ mod tests {
             assert!(!pointer_value(&const_value));
             assert!(literal_read(&literal_star, 0), "35 stays on");
         });
+        assert!(crate::typed_access_path::enum_arm());
+        assert!(crate::typed_position_shapes::rule_10n_arm());
+        with_rules_off("10k", || {
+            assert!(!crate::typed_access_path::enum_arm());
+            assert!(crate::typed_position_shapes::rule_10n_arm(), "10n stays on");
+        });
+        with_rules_off("10n", || {
+            assert!(!crate::typed_position_shapes::rule_10n_arm());
+            assert!(crate::typed_access_path::enum_arm(), "10k stays on");
+        });
     }
 }

@@ -161,6 +161,11 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         adversarial_case_ids: &["released-root-multi-hop-addr"],
     },
     RuleEntryPoint {
+        rule_id: "10n",
+        entry_point: "typed_position_shapes::rule_10n_arm",
+        adversarial_case_ids: &[],
+    },
+    RuleEntryPoint {
         rule_id: "41",
         entry_point: "legacy_scalar_statement_forms::scalar_statement_form",
         adversarial_case_ids: &["out-slot-char-store-poisons-frame"],

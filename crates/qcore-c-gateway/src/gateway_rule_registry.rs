@@ -225,6 +225,31 @@ pub const REGISTRY: &[RuleEntry] = &[
         off: Off::Refuses,
     },
     RuleEntry {
+        id: "10k",
+        crate_name: "qcore-c-gateway",
+        placements: &[
+            Placement { position: Position::TypedReader, order: None, arm: Some("owner-aware-enum"), route: "typed_access_path::enum_arm" },
+        ],
+        lean: &["QCore.TypedAccessPathPositions"],
+        document: "docs/agents/rules/10k.md",
+        reason_keys: &[],
+        off: Off::Refuses,
+    },
+    RuleEntry {
+        id: "10n",
+        crate_name: "qcore-c-gateway",
+        placements: &[
+            Placement { position: Position::TypedReader, order: None, arm: Some("address-arrow-and-place"), route: "typed_position_shapes::arrow_through_address" },
+            Placement { position: Position::TypedReader, order: None, arm: Some("controlling-scope-match"), route: "typed_position_shapes::controlling_scope" },
+            Placement { position: Position::TypedReader, order: None, arm: Some("anonymous-enum-member"), route: "typed_position_shapes::anonymous_enum_member" },
+            Placement { position: Position::ReturnFallback, order: None, arm: Some("scalar-connective-return"), route: "legacy_typed_residuals::typed_connective_return" },
+        ],
+        lean: &["QCore.TypedAccessPathPositionResiduals"],
+        document: "docs/agents/rules/10n.md",
+        reason_keys: &[],
+        off: Off::Refuses,
+    },
+    RuleEntry {
         id: "41",
         crate_name: "qcore-c-gateway",
         placements: &[
