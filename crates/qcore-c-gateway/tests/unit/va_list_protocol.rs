@@ -299,3 +299,62 @@ fn valoop_lean_loop_graphs_are_decided_alike() {
     assert_eq!(run(&leaking), Err((0, None)));
     assert_eq!(run(&lower(leaking, 3)), Err((0, None)));
 }
+
+// ---------------------------------------------------------------------------
+// Card CG26-VA-PROTOCOL-PRECISION: literal-zero `do { ... } while (0)`
+// condition classification.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn cg26_is_literal_zero_condition_accepts_only_pure_zero_literals() {
+    use serde_json::json;
+
+    // Bare 0 and parenthesised (0) / ((0)) are accepted.
+    assert!(is_literal_zero_condition(&json!({
+        "kind": "IntegerLiteral",
+        "value": "0"
+    })));
+    assert!(is_literal_zero_condition(&json!({
+        "kind": "ParenExpr",
+        "inner": [{"kind": "IntegerLiteral", "value": "0"}]
+    })));
+    assert!(is_literal_zero_condition(&json!({
+        "kind": "ParenExpr",
+        "inner": [{
+            "kind": "ParenExpr",
+            "inner": [{"kind": "IntegerLiteral", "value": "0"}]
+        }]
+    })));
+
+    // Non-zero literals, casts, variables, calls, operators, and malformed
+    // nodes are rejected so the `DoStmt` retains its back-edge fail-closed.
+    assert!(!is_literal_zero_condition(&json!({
+        "kind": "IntegerLiteral",
+        "value": "1"
+    })));
+    assert!(!is_literal_zero_condition(&json!({
+        "kind": "DeclRefExpr",
+        "referencedDecl": {"name": "cond"}
+    })));
+    assert!(!is_literal_zero_condition(&json!({
+        "kind": "CallExpr",
+        "inner": [{"kind": "DeclRefExpr"}]
+    })));
+    assert!(!is_literal_zero_condition(&json!({
+        "kind": "BinaryOperator",
+        "opcode": ",",
+        "inner": [
+            {"kind": "CallExpr"},
+            {"kind": "IntegerLiteral", "value": "0"}
+        ]
+    })));
+    assert!(!is_literal_zero_condition(&json!({
+        "kind": "ImplicitCastExpr",
+        "inner": [{"kind": "IntegerLiteral", "value": "0"}]
+    })));
+    assert!(!is_literal_zero_condition(&json!({
+        "kind": "IntegerLiteral",
+        "value": "0",
+        "inner": [{"kind": "CallExpr"}]
+    })));
+}

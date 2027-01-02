@@ -595,6 +595,27 @@ fn strip_reads(mut node: &Value) -> &Value {
     node
 }
 
+/// Whether `node` is a side-effect-free literal zero integer expression
+/// (`0`, `0u`, `0L`, `0UL`, `0LL`, `0ULL`, optionally parenthesised as `(0)`).
+///
+/// Card **CG26-VA-PROTOCOL-PRECISION**: a `do { ... } while (0)` macro wrapper
+/// executes its body once (the controlling expression always evaluates to 0
+/// with no side effects, calls, or `va_*` events). Any other expression —
+/// non-zero literal, variable, cast, operator, or call — returns `false` so
+/// the `DoStmt` retains its back-edge fail-closed.
+pub(crate) fn is_literal_zero_condition(node: &Value) -> bool {
+    let mut current = node;
+    while kind(current) == "ParenExpr" {
+        let [inner] = children(current) else {
+            return false;
+        };
+        current = inner;
+    }
+    kind(current) == "IntegerLiteral"
+        && children(current).is_empty()
+        && current["value"].as_str() == Some("0")
+}
+
 /// One node of the protocol graph: at most one event, then its successors.
 #[derive(Clone, Debug, Default)]
 struct Node {
@@ -736,7 +757,9 @@ impl Graph<'_, '_> {
                 end.extend(self.continues.pop().flatten().unwrap_or_default());
                 let event = self.reader.full_expression(condition)?;
                 let test = self.node(&end, event);
-                self.edge(&[test], entry);
+                if !is_literal_zero_condition(condition) {
+                    self.edge(&[test], entry);
+                }
                 let mut after = vec![test];
                 after.extend(breaks);
                 Ok(after)
