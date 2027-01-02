@@ -74,7 +74,7 @@ use super::call_instantiation_route::CallRefusal;
 use super::condition_acquisition_route as acquisition;
 use super::{
     CfgBuilder, LegacyInstruction, LegacyNodeId, Parser, RefusedWrites, TYPE_OPERATORS, Token,
-    contains_braces, descriptor_custody, is_identifier, matching, sub_object_store,
+    contains_braces, contains_call, descriptor_custody, is_identifier, matching, sub_object_store,
 };
 use crate::call_instantiation::{Decline, ResultUse};
 use crate::condition_acquisition::{self as acquisition_rule, LeafRoute, Split};
@@ -89,6 +89,10 @@ use crate::typed_field_access::ScalarElement;
 /// `false`, so the census answers are the rule's own while nothing was
 /// admitted; the admission commit sets it.
 pub(super) const ADMIT: bool = true;
+
+/// Card **W43-INDEX-TRAVERSAL-CONDITION-WRITE**: widening bit indicating that
+/// at least one call-free leaf was lowered by `Parser::condition_write_leaf`.
+const WIDENED_CONDITION_WRITE: u8 = 8;
 
 /// The controlling-expression position a plan is built for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -692,6 +696,7 @@ impl Parser<'_> {
         // numbered in the order C creates them.
         let mut plans = Vec::with_capacity(spans.len());
         let mut observed = Vec::with_capacity(spans.len());
+        let call_free_condition = !acquisition::holds_real_call(condition);
         for &(start, end) in &spans {
             let leaf = &condition[start..end];
             let (plan, observation) = match self.scalar_accessor_condition(leaf) {
@@ -699,7 +704,7 @@ impl Parser<'_> {
                     plan,
                     crate::scalar_accessor_condition::observation(&texts[start..end]),
                 ),
-                None => (self.leaf_plan(leaf, position)?, None),
+                None => (self.leaf_plan(leaf, position, call_free_condition)?, None),
             };
             plans.push(Some(plan));
             observed.push(observation);
@@ -840,12 +845,17 @@ impl Parser<'_> {
             return Err("a connective (CG06)".to_owned());
         };
         let plan = self
-            .leaf_plan(&expression[start..end], position)
+            .leaf_plan(&expression[start..end], position, false)
             .map_err(refuse)?;
         Ok((plan.calls, plan.decision))
     }
 
-    fn leaf_plan(&mut self, tokens: &[Token], position: Position) -> Result<LeafPlan, Refusal> {
+    fn leaf_plan(
+        &mut self,
+        tokens: &[Token],
+        position: Position,
+        call_free_condition: bool,
+    ) -> Result<LeafPlan, Refusal> {
         let texts = tokens
             .iter()
             .map(|token| token.text.as_str())
@@ -878,15 +888,24 @@ impl Parser<'_> {
             // Card CG04-CONDITION-ACQUISITION (rule 10x): the elaborator
             // (rule 10s), asked last: the leaf's events, then a branch that
             // refines nothing.
-            let events = self
-                .elaborated_leaf(tokens)
-                .ok_or(Refusal::CallFreeLeafRefused)?;
-            self.condition_widening
-                .set(self.condition_widening.get() | acquisition::WIDENED_ELABORATED_LEAF);
-            return Ok(LeafPlan {
-                calls: events,
-                decision: LegacyInstruction::NoOp,
-            });
+            if let Some(events) = self.elaborated_leaf(tokens) {
+                self.condition_widening
+                    .set(self.condition_widening.get() | acquisition::WIDENED_ELABORATED_LEAF);
+                return Ok(LeafPlan {
+                    calls: events,
+                    decision: LegacyInstruction::NoOp,
+                });
+            }
+            // Card W43-INDEX-TRAVERSAL-CONDITION-WRITE: narrow, fail-closed
+            // admission for call-free scalar/pointer step writes and local
+            // scalar assignments in controlling expressions (`while (*p++)`,
+            // `while (n--)`, `while (--n > 0)`, `if ((c = *p) == ':')`).
+            if call_free_condition && let Some(plan) = self.condition_write_leaf(tokens) {
+                self.condition_widening
+                    .set(self.condition_widening.get() | WIDENED_CONDITION_WRITE);
+                return Ok(plan);
+            }
+            return Err(Refusal::CallFreeLeafRefused);
         }
         let saved = self.probe_state();
         match self.call_bearing_leaf_plan(tokens, &texts, position) {
@@ -1296,6 +1315,82 @@ impl Parser<'_> {
         })
     }
 
+    /// Card **W43-INDEX-TRAVERSAL-CONDITION-WRITE**: lower one call-free
+    /// condition leaf carrying a narrow scalar step, scalar-pointer deref step
+    /// (`*p++`, `*p--`), or local scalar assignment (`(c = *p) == ':'`) to its
+    /// typed read obligation (if any) followed by its step/forget effects and a
+    /// neutral branch.
+    fn condition_write_leaf(&self, tokens: &[Token]) -> Option<LeafPlan> {
+        if contains_call(tokens) || contains_braces(tokens) || self.opaque_callee(tokens) {
+            return None;
+        }
+        let plan = crate::index_traversal::condition_write_tokens(
+            tokens,
+            &self.typed_model,
+            &self.typed_types,
+        )?;
+        if let Some(dest) = plan.assigned_local.as_deref()
+            && (self.formal_parameters.contains(dest) || self.descriptor_names.contains(dest))
+        {
+            return None;
+        }
+        for effect in &plan.effects {
+            match effect {
+                crate::index_traversal::TraversalEffect::Step(step) => {
+                    if self.descriptor_names.contains(&step.destination)
+                        || !self.formal_pointer_step_permitted(&step.destination, &step.source)
+                    {
+                        return None;
+                    }
+                }
+                crate::index_traversal::TraversalEffect::Forget(name) => {
+                    if self.descriptor_names.contains(name)
+                        || self.protected_formals.contains(name)
+                        || self.fixed_formals.contains(name)
+                    {
+                        return None;
+                    }
+                }
+            }
+        }
+        let mut sequence = Vec::with_capacity(plan.effects.len() + usize::from(plan.read.is_some()));
+        if let Some(read_plan) = plan.read {
+            let bases = read_plan
+                .bases
+                .into_iter()
+                .filter(|base| !self.is_local_address_pointer(base))
+                .collect();
+            sequence.push(LegacyInstruction::IndirectScalarAccess {
+                typed_alternative: None,
+                alias_reads: read_plan
+                    .record_bases
+                    .iter()
+                    .filter_map(|base| self.read_alias(Some(base)))
+                    .collect(),
+                bases,
+                destination: None,
+                frame: None,
+                chains: Vec::new(),
+                borrowed_destination: false,
+                readback: None,
+            });
+        }
+        sequence.extend(plan.effects.into_iter().map(|effect| match effect {
+            crate::index_traversal::TraversalEffect::Step(step) => LegacyInstruction::PointerStep {
+                destination: step.destination,
+                source: step.source,
+                offset: step.offset,
+            },
+            crate::index_traversal::TraversalEffect::Forget(name) => {
+                LegacyInstruction::ForgetScalar { destination: name }
+            }
+        }));
+        Some(LeafPlan {
+            calls: sequence,
+            decision: LegacyInstruction::NoOp,
+        })
+    }
+
     /// Card **W47-ACCESS-PATH-POSITIONS**: the plan of a refused call-free
     /// controlling expression, kept only when at least one operand was
     /// decided by the typed access-path reader. A plan that is not kept
@@ -1314,6 +1409,7 @@ impl Parser<'_> {
         // Card CG04-CONDITION-ACQUISITION (rule 10x): a leaf the elaborator
         // decided keeps the plan as a typed operand does.
         let elaborated = self.condition_widening.get() & acquisition::WIDENED_ELABORATED_LEAF != 0;
+        let condition_write = self.condition_widening.get() & WIDENED_CONDITION_WRITE != 0;
         if elaborated {
             self.record_condition_desugar(
                 condition,
@@ -1337,7 +1433,12 @@ impl Parser<'_> {
         match outcome {
             Ok(plan)
                 if ADMIT
-                    && crate::call_free_condition_reads::keep(typed, elaborated, checked_read) =>
+                    && (condition_write
+                        || crate::call_free_condition_reads::keep(
+                            typed,
+                            elaborated,
+                            checked_read,
+                        )) =>
             {
                 Some(Box::new(plan))
             }

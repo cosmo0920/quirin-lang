@@ -47,8 +47,8 @@
 pub(crate) use crate::legacy_c::StepOffset;
 use crate::typed_field_access::{
     FunctionTypes, PointerKind, TypedAccessModel, TypedScalarPlan, is_name,
-    is_scalar_value_expression, is_scalar_value_expression_tokens, typed_scalar_statement,
-    typed_scalar_value_tokens,
+    is_scalar_value_expression, is_scalar_value_expression_tokens, typed_scalar_condition,
+    typed_scalar_statement, typed_scalar_value_tokens,
 };
 
 /// One recognised pointer step: `destination = source ± offset`.
@@ -100,6 +100,23 @@ pub(crate) enum TraversalEffect {
     Step(PointerStepPlan),
     /// `[ X ++ ]`: the declared scalar index's old fact is forgotten.
     Forget(String),
+}
+
+/// Card **W43-INDEX-TRAVERSAL-CONDITION-WRITE**: one recognised call-free
+/// controlling expression (or condition leaf) that writes a scalar or steps a
+/// scalar pointer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ConditionWritePlan {
+    /// Typed scalar read obligations evaluated BEFORE the write/step effects.
+    /// `None` when the expression performs no memory access (e.g. `while (n--)`).
+    pub(crate) read: Option<TypedScalarPlan>,
+    /// Sequenced effects executed AFTER the read obligations and BEFORE the
+    /// branch decision.
+    pub(crate) effects: Vec<TraversalEffect>,
+    /// For local scalar assignment (`(c = *p) == ':'`), the destination scalar
+    /// variable name (the caller verifies it is a local, not a formal or
+    /// descriptor).
+    pub(crate) assigned_local: Option<String>,
 }
 
 /// Strip parentheses that enclose the whole run.
@@ -625,6 +642,349 @@ fn stepped_access_inner(
         return None;
     }
     Some((plan, effects))
+}
+
+fn is_plain_assignment_at(texts: &[&str], index: usize) -> bool {
+    if texts.get(index) != Some(&"=") || texts.get(index + 1) == Some(&"=") {
+        return false;
+    }
+    let prev = index.checked_sub(1).map(|i| texts[i]);
+    !matches!(
+        prev,
+        Some("=" | "!" | "<" | ">" | "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^")
+    )
+}
+
+fn has_compound_assignment(texts: &[&str]) -> bool {
+    texts.iter().enumerate().any(|(i, text)| {
+        *text == "="
+            && texts.get(i + 1) != Some(&"=")
+            && i.checked_sub(1).is_some_and(|p| {
+                matches!(texts[p], "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^")
+                    || (matches!(texts[p], "<" | ">")
+                        && p.checked_sub(1).map(|q| texts[q]) == Some(texts[p]))
+            })
+    })
+}
+
+fn split_top_level_comparison(texts: &[&str]) -> Option<(usize, usize)> {
+    let mut depth = 0usize;
+    let mut found: Option<(usize, usize)> = None;
+    let mut i = 0usize;
+    while i < texts.len() {
+        match texts[i] {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.checked_sub(1)?,
+            "=" | "!" if depth == 0 && texts.get(i + 1) == Some(&"=") => {
+                if found.is_some() {
+                    return None;
+                }
+                found = Some((i, i + 2));
+                i += 2;
+                continue;
+            }
+            "<" | ">" if depth == 0 => {
+                if texts.get(i + 1) == Some(&texts[i]) {
+                    // Shift operator `<<` / `>>`, not a comparison.
+                    i += 2;
+                    continue;
+                }
+                if found.is_some() {
+                    return None;
+                }
+                let end = if texts.get(i + 1) == Some(&"=") {
+                    i + 2
+                } else {
+                    i + 1
+                };
+                found = Some((i, end));
+                i = end;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    found
+}
+
+/// Rewrite stepped pointer dereferences (`*p++`, `*p--`, `*(p++)`, `*(p--)`),
+/// stepped subscripts (`[i++]`, `[i--]`, `[++i]`, `[--i]`), and bare declared
+/// scalar steps (`n++`, `n--`, `++n`, `--n`) into their pre-step read forms,
+/// collecting the corresponding [`TraversalEffect`]s and stepped variable
+/// names. Uses [`crate::legacy_c::Token::is_step_pair`] so separated `- -` /
+/// `+ +` is never misread as a step.
+fn rewrite_condition_steps<'a>(
+    tokens: &'a [crate::legacy_c::Token],
+    types: &FunctionTypes,
+) -> Option<(
+    Vec<crate::legacy_c::Token>,
+    Vec<TraversalEffect>,
+    Vec<&'a str>,
+)> {
+    let texts: Vec<&str> = tokens.iter().map(|t| t.text.as_str()).collect();
+    let is_step_at = |at: usize| -> bool {
+        tokens
+            .get(at..at + 2)
+            .is_some_and(crate::legacy_c::Token::is_step_pair)
+    };
+    let mut rewritten = Vec::with_capacity(tokens.len());
+    let mut effects = Vec::new();
+    let mut stepped = Vec::new();
+    let mut index = 0usize;
+    while index < texts.len() {
+        let rest = &texts[index..];
+        // `* P ++`, `* P --`, `* ( P ++ )`, `* ( P -- )`.
+        let deref = match rest {
+            ["*", name, "+", "+", ..] if is_step_at(index + 2) => Some((*name, true, 4, 1)),
+            ["*", name, "-", "-", ..] if is_step_at(index + 2) => Some((*name, false, 4, 1)),
+            ["*", "(", name, "+", "+", ")", ..] if is_step_at(index + 3) => {
+                Some((*name, true, 6, 2))
+            }
+            ["*", "(", name, "-", "-", ")", ..] if is_step_at(index + 3) => {
+                Some((*name, false, 6, 2))
+            }
+            _ => None,
+        };
+        if let Some((name, increment, width, name_offset)) = deref {
+            if !is_name(name) || types.pointer_kind(name) != Some(PointerKind::Scalar) {
+                return None;
+            }
+            rewritten.push(tokens[index].clone());
+            rewritten.push(tokens[index + name_offset].clone());
+            effects.push(TraversalEffect::Step(PointerStepPlan {
+                destination: name.to_owned(),
+                source: name.to_owned(),
+                offset: if increment {
+                    StepOffset::Forward
+                } else {
+                    StepOffset::Unknown
+                },
+            }));
+            stepped.push(name);
+            index += width;
+            continue;
+        }
+        // `[ X ++ ]`, `[ X -- ]`, `[ ++ X ]`, `[ -- X ]`.
+        let subscript = match rest {
+            ["[", name, "+", "+", "]", ..] | ["[", name, "-", "-", "]", ..]
+                if is_step_at(index + 2) =>
+            {
+                Some((*name, 1))
+            }
+            ["[", "+", "+", name, "]", ..] | ["[", "-", "-", name, "]", ..]
+                if is_step_at(index + 1) =>
+            {
+                Some((*name, 3))
+            }
+            _ => None,
+        };
+        if let Some((name, name_offset)) = subscript {
+            if !is_name(name) || !types.declared_is_scalar(name) {
+                return None;
+            }
+            rewritten.push(tokens[index].clone());
+            rewritten.push(tokens[index + name_offset].clone());
+            rewritten.push(tokens[index + 4].clone());
+            effects.push(TraversalEffect::Forget(name.to_owned()));
+            stepped.push(name);
+            index += 5;
+            continue;
+        }
+        // Bare declared scalar step: `n++`, `n--`, `++n`, `--n` (never a member
+        // `r->n++` / `s.n++`, never a dereference `*++p` / `*p++`).
+        let prev = index.checked_sub(1).map(|i| texts[i]);
+        let member_or_deref_prev = matches!(prev, Some("." | ">" | "*"));
+        let scalar_step = if !member_or_deref_prev {
+            match rest {
+                [name, "+", "+", ..] | [name, "-", "-", ..] if is_step_at(index + 1) => {
+                    Some((*name, 0, 3))
+                }
+                ["+", "+", name, ..] | ["-", "-", name, ..] if is_step_at(index) => {
+                    Some((*name, 2, 3))
+                }
+                _ => None,
+            }
+        } else {
+            None
+        };
+        if let Some((name, name_offset, width)) = scalar_step {
+            if !is_name(name) || !types.declared_is_scalar(name) {
+                return None;
+            }
+            rewritten.push(tokens[index + name_offset].clone());
+            effects.push(TraversalEffect::Forget(name.to_owned()));
+            stepped.push(name);
+            index += width;
+            continue;
+        }
+        rewritten.push(tokens[index].clone());
+        index += 1;
+    }
+    if crate::legacy_c::Token::contains_step(&rewritten) {
+        return None;
+    }
+    Some((rewritten, effects, stepped))
+}
+
+/// Card **W43-INDEX-TRAVERSAL-CONDITION-WRITE**: pure syntactic + type
+/// recogniser for a call-free controlling expression (or condition leaf) that
+/// performs a narrow, sequenced scalar or pointer-deref write:
+///
+/// * `while (n--)`, `while (--n > 0)`, `while (n++ < limit)` (declared scalar);
+/// * `while (*p++)`, `while (*p++ != '\0')`, `while (*(p--))` (declared
+///   single-level scalar pointer);
+/// * `if ((c = *p) == ':')`, `while ((c = *p++) != '\0')` (declared scalar
+///   assigned from a typed scalar read, optionally compared to a scalar).
+///
+/// Any call, brace, comma, connective, compound assignment, unsequenced
+/// read/write of a stepped/assigned name, or untyped/non-scalar root returns
+/// `None` (fail-closed). Custody and formal-parameter checks happen in the
+/// caller and flow transfer.
+pub(crate) fn condition_write_tokens(
+    tokens: &[crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<ConditionWritePlan> {
+    if !types.is_readable() || tokens.is_empty() {
+        return None;
+    }
+    let texts: Vec<&str> = tokens.iter().map(|t| t.text.as_str()).collect();
+    if texts
+        .iter()
+        .any(|t| matches!(*t, "{" | "}" | ";" | "," | "?" | ":"))
+        || texts
+            .windows(2)
+            .any(|pair| matches!(pair, ["&", "&"] | ["|", "|"]))
+        || texts
+            .windows(2)
+            .any(|pair| is_name(pair[0]) && pair[1] == "(")
+        || has_compound_assignment(&texts)
+    {
+        return None;
+    }
+
+    let plain_assigns: Vec<usize> = (0..texts.len())
+        .filter(|&i| is_plain_assignment_at(&texts, i))
+        .collect();
+
+    if !plain_assigns.is_empty() {
+        // Assignment form: `(c = E)` / `!(c = E)` / `(c = E) <cmp> S` / `S <cmp> (c = E)`.
+        if plain_assigns.len() != 1 {
+            return None;
+        }
+        let (mut start, mut end) = strip_enclosing_range(&texts, 0, tokens.len());
+        if start < end && texts[start] == "!" {
+            (start, end) = strip_enclosing_range(&texts, start + 1, end);
+        }
+        if start >= end {
+            return None;
+        }
+        let slice_texts = &texts[start..end];
+        let (assign_start, assign_end, peer_range) =
+            if let Some((cmp_start, cmp_end)) = split_top_level_comparison(slice_texts) {
+                let left_has_eq = slice_texts[..cmp_start]
+                    .iter()
+                    .enumerate()
+                    .any(|(i, _)| is_plain_assignment_at(&slice_texts[..cmp_start], i));
+                let right_has_eq = slice_texts[cmp_end..]
+                    .iter()
+                    .enumerate()
+                    .any(|(i, _)| is_plain_assignment_at(&slice_texts[cmp_end..], i));
+                match (left_has_eq, right_has_eq) {
+                    (true, false) => (start, start + cmp_start, Some((start + cmp_end, end))),
+                    (false, true) => (start + cmp_end, end, Some((start, start + cmp_start))),
+                    _ => return None,
+                }
+            } else {
+                (start, end, None)
+            };
+
+        // Check comparison peer (if any) is a plain scalar expression with no
+        // steps and no assignments.
+        if let Some((ps, pe)) = peer_range {
+            let peer_tokens = &tokens[ps..pe];
+            if crate::legacy_c::Token::contains_step(peer_tokens)
+                || !is_scalar_value_expression_tokens(peer_tokens, model, types)
+            {
+                return None;
+            }
+        }
+
+        let (as_start, as_end) = strip_enclosing_range(&texts, assign_start, assign_end);
+        let assign_texts = &texts[as_start..as_end];
+        let eq_rel = top_level_assignment(assign_texts)?;
+        let (lhs_start, lhs_end) = strip_enclosing_range(&texts, as_start, as_start + eq_rel);
+        let [dest] = &texts[lhs_start..lhs_end] else {
+            return None;
+        };
+        if !is_name(dest) || !types.declared_is_scalar(dest) {
+            return None;
+        }
+        let rhs_tokens = &tokens[as_start + eq_rel + 1..as_end];
+        if rhs_tokens.is_empty() {
+            return None;
+        }
+        let (rewritten_rhs, mut effects, stepped) = rewrite_condition_steps(rhs_tokens, types)?;
+        let rewritten_rhs_texts: Vec<&str> =
+            rewritten_rhs.iter().map(|t| t.text.as_str()).collect();
+        // `dest` may not appear anywhere in RHS or the comparison peer.
+        let peer_texts = peer_range.map_or(&[][..], |(ps, pe)| &texts[ps..pe]);
+        if rewritten_rhs_texts.contains(dest) || peer_texts.contains(dest) {
+            return None;
+        }
+        // Every stepped name must appear exactly once across the whole leaf.
+        for name in &stepped {
+            if name == dest {
+                return None;
+            }
+            let count_rhs = rewritten_rhs_texts.iter().filter(|t| *t == name).count();
+            let count_peer = peer_texts.iter().filter(|t| *t == name).count();
+            if count_rhs != 1 || count_peer != 0 {
+                return None;
+            }
+        }
+        let read = if let Some(plan) = typed_scalar_value_tokens(&rewritten_rhs, model, types) {
+            Some(plan)
+        } else if is_scalar_value_expression_tokens(&rewritten_rhs, model, types) {
+            None
+        } else {
+            return None;
+        };
+        effects.push(TraversalEffect::Forget((*dest).to_owned()));
+        return Some(ConditionWritePlan {
+            read,
+            effects,
+            assigned_local: Some((*dest).to_owned()),
+        });
+    }
+
+    // Step-only form (`n--`, `--n > 0`, `*p++`, `*p++ != '\0'`, `s[i++] != 0`).
+    if !crate::legacy_c::Token::contains_step(tokens) {
+        return None;
+    }
+    let (rewritten, effects, stepped) = rewrite_condition_steps(tokens, types)?;
+    if effects.is_empty() {
+        return None;
+    }
+    let rewritten_texts: Vec<&str> = rewritten.iter().map(|t| t.text.as_str()).collect();
+    for name in &stepped {
+        if rewritten_texts.iter().filter(|t| *t == name).count() != 1 {
+            return None;
+        }
+    }
+    let read = if let Some(plan) = typed_scalar_condition(&rewritten_texts, model, types) {
+        Some(plan)
+    } else if is_scalar_value_expression_tokens(&rewritten, model, types) {
+        None
+    } else {
+        return None;
+    };
+    Some(ConditionWritePlan {
+        read,
+        effects,
+        assigned_local: None,
+    })
 }
 
 /// W48 bottom-up batch 2 / W43-INDEX-TRAVERSAL-FORMAL-STEP: a scalar-pointer

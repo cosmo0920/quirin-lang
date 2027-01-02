@@ -213,7 +213,7 @@ impl Parser<'_> {
     /// pointers (`s = other + 1`), out-parameter formals, custody-taking
     /// formals, written-through formals, and released/escaped formals all
     /// remain strictly fail-closed (`false`).
-    fn formal_pointer_step_permitted(&self, destination: &str, source: &str) -> bool {
+    pub(super) fn formal_pointer_step_permitted(&self, destination: &str, source: &str) -> bool {
         if !self.formal_parameters.contains(destination) {
             return true;
         }
