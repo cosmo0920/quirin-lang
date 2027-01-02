@@ -407,13 +407,13 @@ fn a_condition_with_a_call_or_a_write_keeps_its_refusal() {
         ],
     );
     expect(
-        "`while (*p++)` writes in the condition",
-        "void w(const char *s) { const char *p; p = s; while (*p++) { } }",
+        "`while ((*p++) = 0)` pointee write in the condition keeps its refusal",
+        "void w(char *s) { char *p; p = s; while ((*p++) = 0) { } }",
         "Unknown",
-        // `p = s` is now soundly admitted as a read-only const-scalar cursor
-        // (`d58cc928e`, `QCore.ConstScalarCursor`), so only the unmodeled
-        // condition write refuses (`Unknown`).
-        &["unsupported:unmodeled call, aggregate or indirect access in loop condition"],
+        &[
+            "unknown_alias:s",
+            "unsupported:unmodeled call, aggregate or indirect access in loop condition",
+        ],
     );
 }
 

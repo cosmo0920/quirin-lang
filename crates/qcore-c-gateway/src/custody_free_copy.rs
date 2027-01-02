@@ -1218,7 +1218,7 @@ fn is_read_only_deref_lvalue(ancestors_above_deref: &[&Value]) -> bool {
 /// Whether `expr` sits in a discarded statement position (e.g., `p++;`,
 /// `for (...; ...; p++)`, `p += 2;`), so its pointer result cannot be handed
 /// to a call, store, or return.
-fn is_discarded_stmt_position(mut expr: &Value, ancestors_above_expr: &[&Value]) -> bool {
+fn is_discarded_stmt_position<'a>(mut expr: &'a Value, ancestors_above_expr: &[&'a Value]) -> bool {
     let mut len = ancestors_above_expr.len();
     while len > 0 {
         let parent = ancestors_above_expr[len - 1];

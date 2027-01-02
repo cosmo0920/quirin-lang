@@ -102,16 +102,35 @@ fn run(body: &str) -> Run {
     )
     .unwrap();
     match outcome {
-        UnrestrictedLegacyResult::Analyzed(report) => Run {
-            status: report.status,
-            diagnostics: report
-                .diagnostics
-                .into_iter()
-                .map(|diagnostic| diagnostic.kind)
-                .collect(),
-        },
-        UnrestrictedLegacyResult::Unsupported { reason, .. } => {
-            panic!("gateway rejected subject:\n{source}\nreason: {reason}")
+        UnrestrictedLegacyResult::Safe(report) => {
+            let func = report
+                .summary
+                .functions
+                .get("subject")
+                .expect("missing `subject`");
+            Run {
+                status: func.status,
+                diagnostics: func.diagnostics.iter().map(|d| d.kind.clone()).collect(),
+            }
+        }
+        UnrestrictedLegacyResult::Unsafe(report) => {
+            let func = report.functions.get("subject").expect("missing `subject`");
+            Run {
+                status: func.status,
+                diagnostics: func.diagnostics.iter().map(|d| d.kind.clone()).collect(),
+            }
+        }
+        UnrestrictedLegacyResult::Unknown {
+            reason, partial, ..
+        } => {
+            let Some(report) = partial else {
+                panic!("gateway rejected subject without partial report:\n{source}\nreason: {reason}")
+            };
+            let func = report.functions.get("subject").expect("missing `subject`");
+            Run {
+                status: func.status,
+                diagnostics: func.diagnostics.iter().map(|d| d.kind.clone()).collect(),
+            }
         }
     }
 }
@@ -394,17 +413,17 @@ fn non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed() 
     }
 }
 
-/// Decoupling from `CONSTANT-DO-WHILE-ZERO-SPELLINGS`: `condition_is_literal_zero`
-/// is a separate predicate on `do ... while (E)` conditions and must NOT move
-/// when `is_null_constant` is widened. `do { ... } while (0u);` and friends
-/// still keep their back edge (reporting double release on the second
+/// Decoupling from `CONSTANT-DO-WHILE-ZERO-SPELLINGS`: `is_null_constant`
+/// admits `(void *)0` and `(void *)0x0` on the scalar value route, whereas
+/// `condition_is_literal_zero` on `do ... while (E)` refuses pointer-cast
+/// expressions and keeps the back edge (reporting double release on the second
 /// iteration).
 #[test]
 fn constant_do_while_zero_spellings_remains_decoupled() {
     if !clang_available() {
         return;
     }
-    for spelling in ["0u", "0L", "0x0", "00", "'\\0'"] {
+    for spelling in ["(void *)0", "(void *)0x0", "1 - 1"] {
         let result = run(&format!(
             "void subject(void) {{ void *p = q_alloc(); \
              do {{ q_free(p); }} while ({spelling}); }}"

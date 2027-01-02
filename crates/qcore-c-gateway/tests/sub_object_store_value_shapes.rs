@@ -260,7 +260,7 @@ fn formal_pointer_and_address_of_local_escapes_refuse() {
         "void w(struct x_rec *w, const char *s, int n) { w->end = x_dup(s) + n; }",
     );
     expect_not_safe(
-        "pointer minus pointer (non-scalar offset)",
-        "void w(struct x_rec *w) { char *a = 0; char *b = 0; w->end = a - b; }",
+        "pointer minus pointer cast into pointer member",
+        "void w(struct x_rec *w) { char *a = 0; char *b = 0; w->end = (char *)(a - b); }",
     );
 }

@@ -429,6 +429,7 @@ pub(super) fn null_condition_tokens(tokens: &[Token]) -> Option<PointerNullCondi
     None
 }
 
+#[cfg(test)]
 pub(super) fn null_condition_text(texts: &[&str]) -> Option<PointerNullCondition> {
     let texts = strip_parentheses(texts);
     if let Some(rest) = texts.strip_prefix(&["!"]) {

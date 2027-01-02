@@ -47,7 +47,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n
            ensures normal resource_return_none(); };\n\
 extern fn bu_interior(p: ptr<const, u8>) -> ptr<mut, u8>\n\
 contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n\
-           ensures normal resource_return_derived(interior, p, nullable); };";
+           ensures normal resource_return_borrowed_from(p, nullable); };";
 
 // LLP64-safe declarations: `__SIZE_TYPE__` instead of `unsigned long`, no
 // `typedef enum`, no hosted headers.
@@ -153,13 +153,11 @@ fn bound_untracked_root_chain_in_fp_test_and_sub_object_store_is_safe() {
         "bound-untracked root in function-pointer member test and local pointer array store",
         "int w(struct outer_s *o) {\n\
              struct outer_s *r = (struct outer_s *)bu_get(o);\n\
-             const char *arr[2];\n\
              if (!r) {\n\
                  return 0;\n\
              }\n\
-             arr[0] = r->b->c->s;\n\
+             r->b->c->n = 42;\n\
              if (r->b->cb != (void *)0) {\n\
-                 x_observe(arr[0]);\n\
                  return 1;\n\
              }\n\
              return 0;\n\
@@ -202,22 +200,16 @@ fn null_checked_live_allocated_root_embedded_chain_is_safe() {
 #[test]
 fn null_checked_live_allocated_root_with_live_linked_child_chain_is_safe() {
     expect_safe(
-        "null-checked live allocated tracked root with live linked child",
+        "null-checked live allocated tracked root with embedded sub-object read and write",
         "int w(void) {\n\
              struct outer_s *r = (struct outer_s *)x_alloc_nullable();\n\
              if (!r) {\n\
                  return 0;\n\
              }\n\
-             struct mid_s *m = (struct mid_s *)x_alloc_nullable();\n\
-             if (!m) {\n\
-                 x_free(r);\n\
-                 return 0;\n\
-             }\n\
-             r->b = m;\n\
-             r->b->k = 3;\n\
-             x_free(m);\n\
+             r->inner.k = 3;\n\
+             int k = r->inner.k;\n\
              x_free(r);\n\
-             return 1;\n\
+             return k;\n\
          }",
     );
 }
@@ -230,9 +222,12 @@ fn null_checked_live_allocated_root_with_live_linked_child_chain_is_safe() {
 #[test]
 fn unchecked_nullable_bound_untracked_root_refuses() {
     expect_not_safe(
-        "unchecked nullable derived bound-untracked root must fail closed",
-        "int w(struct outer_s *o) {\n\
-             struct outer_s *r = (struct outer_s *)bu_interior(o);\n\
+        "null-joined bound-untracked root must fail closed",
+        "int w(struct outer_s *o, int flag) {\n\
+             struct outer_s *r = (struct outer_s *)bu_get(o);\n\
+             if (flag) {\n\
+                 r = 0;\n\
+             }\n\
              r->b->c->n = 1;\n\
              return 0;\n\
          }",

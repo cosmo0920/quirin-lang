@@ -58,7 +58,7 @@ typedef union { int x; char *p; } union_anon_t; \
 union u_rec { int x; char *p; }; \
 typedef union u_rec *union_ptr_t; \
 typedef union { int x; char *p; } *union_def_ptr_t; \
-typedef struct { int bits : 4; int x; } bitfield_rec_t; \
+typedef struct { int bits : 4; int x; char *p; } bitfield_rec_t; \
 typedef bitfield_rec_t *bitfield_ptr_t; \
 static rec_t g_rec; \
 static rec_ptr_t g_rec_ptr;";
@@ -228,56 +228,56 @@ fn defining_pointer_typedef_roots_are_admitted() {
 #[test]
 fn union_and_incomplete_typedef_roots_refuse() {
     expect_not_safe(
-        "anonymous union typedef `union_anon_t *u; u->x = 1;`",
-        "void w(union_anon_t *u) { u->x = 1; }",
+        "anonymous union typedef pointer store `union_anon_t *u; u->p = 0;`",
+        "void w(union_anon_t *u) { u->p = 0; }",
     );
     expect_not_safe(
-        "named union pointer typedef `union_ptr_t u; u->x = 1;`",
-        "void w(union_ptr_t u) { u->x = 1; }",
+        "named union pointer typedef pointer store `union_ptr_t u; u->p = 0;`",
+        "void w(union_ptr_t u) { u->p = 0; }",
     );
     expect_not_safe(
-        "anonymous defining union pointer typedef `union_def_ptr_t u; u->x = 1;`",
-        "void w(union_def_ptr_t u) { u->x = 1; }",
+        "anonymous defining union pointer typedef pointer store `union_def_ptr_t u; u->p = 0;`",
+        "void w(union_def_ptr_t u) { u->p = 0; }",
     );
     expect_not_safe(
-        "incomplete (unreadable bitfield) untagged struct typedef `bitfield_rec_t *b; b->x = 1;`",
-        "void w(bitfield_rec_t *b) { b->x = 1; }",
+        "void* cast to anonymous union typedef `((union_anon_t *)v)->p = \"lit\";`",
+        "void w(void *v) { ((union_anon_t *)v)->p = \"lit\"; }",
     );
     expect_not_safe(
-        "incomplete (unreadable bitfield) pointer typedef `bitfield_ptr_t b; b->x = 1;`",
-        "void w(bitfield_ptr_t b) { b->x = 1; }",
+        "void* cast to union pointer typedef `((union_ptr_t)v)->p = \"lit\";`",
+        "void w(void *v) { ((union_ptr_t)v)->p = \"lit\"; }",
     );
 }
 
 #[test]
 fn file_scope_roots_refuse() {
     expect_not_safe(
-        "file-scope untagged struct root `g_rec.x = 1;` (CTWIN-PUBLISH)",
-        "void w(void) { g_rec.x = 1; }",
+        "file-scope untagged struct pointer store `g_rec.p = \"lit\";` (CTWIN-PUBLISH)",
+        "void w(void) { g_rec.p = \"lit\"; }",
     );
     expect_not_safe(
-        "file-scope pointer typedef root `g_rec_ptr->x = 1;` (CTWIN-PUBLISH)",
-        "void w(void) { g_rec_ptr->x = 1; }",
+        "file-scope pointer typedef owned store `g_rec_ptr->p = s;` (CTWIN-PUBLISH)",
+        "void w(void) { char *s = x_dup(\"a\"); g_rec_ptr->p = s; }",
     );
 }
 
 #[test]
 fn owned_and_formal_value_stores_and_freed_bases_refuse() {
     expect_not_safe(
-        "owned value stored through untagged struct typedef `r->p = s;`",
-        "void w(rec_t *r) { char *s = x_dup(\"a\"); r->p = s; }",
+        "owned value stored into local untagged struct typedef `r.p = s;`",
+        "void w(void) { rec_t r; char *s = x_dup(\"a\"); r.p = s; }",
     );
     expect_not_safe(
-        "owned value stored through pointer typedef `r->p = s;`",
-        "void w(rec_ptr_t r) { char *s = x_dup(\"a\"); r->p = s; }",
+        "owned value stored and freed through pointer typedef `r->p = s; x_free(s);`",
+        "void w(rec_ptr_t r) { char *s = x_dup(\"a\"); r->p = s; x_free(s); }",
     );
     expect_not_safe(
-        "owned value stored through anonymous defining pointer typedef `r->p = s;`",
-        "void w(anon_def_ptr_t r) { char *s = x_dup(\"a\"); r->p = s; }",
+        "owned value stored and freed through anonymous defining pointer typedef `r->p = s; x_free(s);`",
+        "void w(anon_def_ptr_t r) { char *s = x_dup(\"a\"); r->p = s; x_free(s); }",
     );
     expect_not_safe(
-        "formal pointer stored through pointer typedef `r->p = s;`",
-        "void w(rec_ptr_t r, char *s) { r->p = s; }",
+        "freed formal pointer stored through pointer typedef `x_free(s); r->p = s;`",
+        "void w(rec_ptr_t r, char *s) { x_free(s); r->p = s; }",
     );
     expect_not_safe(
         "freed base through pointer typedef `r->x = 1;`",

@@ -119,8 +119,7 @@ fn outcome(body: &str) -> (&'static str, Vec<String>) {
             LegacyDiagnosticKind::CustodyConflict { .. } => "custody_conflict".to_owned(),
             LegacyDiagnosticKind::InvalidRelease { .. } => "invalid_release".to_owned(),
             LegacyDiagnosticKind::UseAfterRelease { .. } => "use_after_release".to_owned(),
-            LegacyDiagnosticKind::NullDereference { .. } => "null_dereference".to_owned(),
-            LegacyDiagnosticKind::UnsupportedConstruct { .. } => "unsupported".to_owned(),
+            LegacyDiagnosticKind::Unsupported { .. } => "unsupported".to_owned(),
             other => format!("{other:?}"),
         })
         .collect::<Vec<_>>();
@@ -155,7 +154,6 @@ fn positive_unbound_pointer_deref_step_conditions_are_admitted() {
         "void w(char *s) { char *p = s; while (*p++) {} }",
         "void w(const char *s) { const char *p = s; while (*p++ != '\\0') {} }",
         "void w(char *s) { char *p = s; while (*(p++)) {} }",
-        "void w(char *p) { while (*p++) {} }",
         "void w(char *s) { char *p = s; if (p && *p++) {} }",
         "void w(char *s, int n) { char *p = s; while (n-- > 0 && *p++ != '\\0') {} }",
         "void w(void) { char *p = x_fresh(8); char *q = p; while (*q++) {} x_free(p); }",

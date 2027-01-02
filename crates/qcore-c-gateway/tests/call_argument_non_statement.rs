@@ -133,6 +133,10 @@ impl Run {
                 LegacyInstruction::IndirectScalarAccess { bases, chains, .. }
                     if bases.iter().any(|b| b == base)
                         || chains.iter().any(|c| c.root == base)
+            ) || matches!(
+                &node.instruction,
+                LegacyInstruction::ContractCall { borrowed_actual_bases, .. }
+                    if borrowed_actual_bases.iter().any(|b| b == base)
             )
         })
     }

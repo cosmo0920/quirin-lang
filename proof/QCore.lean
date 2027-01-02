@@ -71,6 +71,7 @@ import QCore.CNumericRangeTransfer
 import QCore.CProgram
 import QCore.CachedMemoryInvalidation
 import QCore.CallArgumentAccess
+import QCore.CallArgumentNonStatement
 import QCore.CallExits
 import QCore.CallFreeConditionReads
 import QCore.CallInSubscriptIndex
@@ -118,6 +119,7 @@ import QCore.CellProtocolReleaseWindowFrames
 import QCore.CellResultSet
 import QCore.CertificateScope
 import QCore.CflAtomicEffects
+import QCore.ChainBoundRoot
 import QCore.ChainCallActuals
 import QCore.ChainNestedAggregate
 import QCore.ChainNonScalarMember
@@ -171,6 +173,7 @@ import QCore.CondvarJoin
 import QCore.Connectives
 import QCore.ConstScalarCursor
 import QCore.ConstantDoWhile
+import QCore.ConstantDoWhileZeroSpellings
 import QCore.ConstructedStateReads
 import QCore.ConstructorCallbackRunStore
 import QCore.ConsumedReturnRefusal
@@ -396,6 +399,8 @@ import QCore.IndexExtent
 import QCore.IndexExtentFrames
 import QCore.IndexQuant
 import QCore.IndexTraversal
+import QCore.IndexTraversalConditionWrite
+import QCore.IndexTraversalFormalCopy
 import QCore.IndexTraversalFormalStep
 import QCore.IndexedCollection
 import QCore.IndirectCalls
@@ -428,7 +433,6 @@ import QCore.LibraryVersionRange
 import QCore.LifecyclePathFeasibility
 import QCore.LifetimeCorrespondence
 import QCore.ListIteration
-import QCore.LocalPointerArrayStore
 import QCore.ListLengthBound
 import QCore.ListLookup
 import QCore.ListUnlink
@@ -441,6 +445,7 @@ import QCore.LiteralTailActual
 import QCore.LivenessMonitor
 import QCore.LivenessPhases
 import QCore.LocalCondition
+import QCore.LocalPointerArrayStore
 import QCore.LocalSourceBindings
 import QCore.LocalTypedAtoms
 import QCore.LogArgumentOrder
@@ -818,6 +823,7 @@ import QCore.ScalarRecordResult
 import QCore.ScalarReturnValue
 import QCore.ScalarRouteBranchPruning
 import QCore.ScalarRouteExitEdge
+import QCore.ScalarRouteZeroSpellings
 import QCore.ScalarStatementForms
 import QCore.ScalarTasks
 import QCore.ScalarTypedErrors
@@ -888,6 +894,8 @@ import QCore.StructFieldArenaReturn
 import QCore.SubObjectStore
 import QCore.SubObjectStoreChain
 import QCore.SubObjectStorePrefix
+import QCore.SubObjectStoreRootTypedef
+import QCore.SubObjectStoreValueShapes
 import QCore.SubcommandCertificateRoute
 import QCore.SubcommandHostReportScope
 import QCore.SubcommandPlugins

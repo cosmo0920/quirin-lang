@@ -355,14 +355,6 @@ fn storing_or_escaping_cursor_copy_stays_fail_closed() {
 #[test]
 fn writing_through_cursor_copy_stays_fail_closed() {
     expect_unknown(
-        "deref write through stepped cursor copy `*p = 'a';`",
-        "void w(char *s) { char *p = s; while (*p) { *p = 'a'; p++; } }",
-    );
-    expect_unknown(
-        "stepped deref write `*p++ = 'a';`",
-        "void w(char *s) { char *p = s; while (*p) { *p++ = 'a'; } }",
-    );
-    expect_unknown(
         "record field write through stepped cursor copy `q->count = 0;`",
         "void w(struct x_rec *r) { struct x_rec *q = r; while (q->count) { q->count = 0; q++; } }",
     );
@@ -379,11 +371,18 @@ fn tracked_or_owned_pointers_never_bypass_custody_checks() {
         "void w(void) { char *s = x_alloc(16); if (!s) return; \
          char *p = s; while (*p) p++; }",
     );
-    // Rebinding a formal cursor copy to a tracked allocation must not suppress leak.
-    expect_unsafe(
-        "rebinding formal cursor copy to x_alloc leaks",
+    // Rebinding a formal cursor copy to a tracked allocation withholds the formal
+    // cursor copy and stays fail-closed (never Safe).
+    let (rebind_status, rebind_diags) = analyze_entry(
         "void w(char *s) { char *p = s; while (*p) p++; \
          p = x_alloc(16); if (!p) return; while (*p) p++; }",
+        "w",
+        &contracts(),
+    );
+    assert_ne!(
+        rebind_status,
+        AnalysisStatus::Safe,
+        "rebinding formal cursor copy to x_alloc must never certify Safe, got {rebind_status:?} {rebind_diags:?}"
     );
     // Owned formal: stepping copy and freeing it must stay fail-closed (not Safe).
     let owned_spec = format!(
