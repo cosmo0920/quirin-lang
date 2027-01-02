@@ -62,13 +62,16 @@ fn is_ident(s: &str) -> bool {
     crate::composable_syntax::is_c_non_keyword_ident(s)
 }
 
-/// Declared array dimensionality of a struct/union member.
+/// Declared array / bit-field kind of a struct/union member.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MemberDeclKind {
     /// Array member with `dims >= 1` dimensions (e.g. `int buf[16]` has `1`,
     /// `int mat[4][4]` has `2`, `char flex[]` has `1`).
     Array { dims: usize },
-    /// Non-array member (scalar, pointer, struct/union value, function pointer).
+    /// Non-zero-width bit-field belonging to contiguous storage-unit run `unit`
+    /// inside its enclosing record (C11 §3.14p3 / card `CT10-TASK-FAILURE-LIFETIME`).
+    Bitfield { unit: usize },
+    /// Non-array, non-bitfield member (scalar, pointer, struct/union value, function pointer).
     NonArray,
 }
 
@@ -110,9 +113,9 @@ impl RecordMemberTable {
                         MemberDeclKind::Array { dims } if subscript_count < dims => {
                             MemberDeclClass::DecayingArray
                         }
-                        MemberDeclKind::Array { .. } | MemberDeclKind::NonArray => {
-                            MemberDeclClass::NonArray
-                        }
+                        MemberDeclKind::Array { .. }
+                        | MemberDeclKind::Bitfield { .. }
+                        | MemberDeclKind::NonArray => MemberDeclClass::NonArray,
                     };
                 }
                 match self.aliases.get(ty) {
@@ -140,6 +143,43 @@ impl RecordMemberTable {
             MemberDeclClass::UnknownType
         }
     }
+
+    /// Return the bit-field storage-unit identifier for `field` on `owner_type`
+    /// (following typedef aliases up to 8 hops), if `field` is declared as a
+    /// non-zero-width bit-field.
+    ///
+    /// Fail-closed: when `owner_type` is unknown and multiple records declare
+    /// `field` as a bit-field in different units, returns `Some(usize::MAX)` so
+    /// concurrent accesses conservatively collide.
+    fn bitfield_unit(&self, owner_type: Option<&str>, field: &str) -> Option<usize> {
+        if let Some(mut ty) = owner_type {
+            for _ in 0..8 {
+                if let Some(fields) = self.records.get(ty)
+                    && let Some(&kind) = fields.get(field)
+                {
+                    return match kind {
+                        MemberDeclKind::Bitfield { unit } => Some(unit),
+                        MemberDeclKind::Array { .. } | MemberDeclKind::NonArray => None,
+                    };
+                }
+                match self.aliases.get(ty) {
+                    Some(next) if next != ty => ty = next.as_str(),
+                    _ => break,
+                }
+            }
+        }
+        let mut found: Option<usize> = None;
+        for fields in self.records.values() {
+            if let Some(&MemberDeclKind::Bitfield { unit }) = fields.get(field) {
+                match found {
+                    None => found = Some(unit),
+                    Some(prev) if prev == unit => {}
+                    Some(_) => return Some(usize::MAX),
+                }
+            }
+        }
+        found
+    }
 }
 
 /// Extract struct/union member declarations and typedef aliases from `tokens`.
@@ -163,7 +203,7 @@ fn extract_record_members(tokens: &[Token]) -> RecordMemberTable {
                 && let Some(close) = matching(tokens, i + 2, "{", "}")
             {
                 let key = format!("{kw} {}", tokens[i + 1].text);
-                let fields = parse_record_body(&tokens[i + 3..close], &mut table);
+                let fields = parse_record_body(&tokens[i + 3..close], kw == "union", &mut table);
                 table.records.entry(key).or_default().extend(fields);
                 i = close + 1;
                 continue;
@@ -209,7 +249,7 @@ fn parse_typedef_stmt(stmt: &[Token], table: &mut RecordMemberTable) {
         if let Some(open) = brace_pos
             && let Some(close) = matching(stmt, open, "{", "}")
         {
-            let fields = parse_record_body(&stmt[open + 1..close], table);
+            let fields = parse_record_body(&stmt[open + 1..close], kw == "union", table);
             if let Some(ref tag_key) = tag {
                 table
                     .records
@@ -289,11 +329,19 @@ fn extract_non_pointer_typedef_names(tokens: &[Token]) -> Vec<String> {
 }
 
 /// Parse the field declarations inside a `struct { ... }` / `union { ... }` body.
+///
+/// Tracks contiguous runs of non-zero-width bit-fields (C11 §3.14p3 / §6.7.2.1p12):
+/// a zero-width bit-field (`: 0`) or a non-bitfield member breaks the current
+/// storage-unit run inside a `struct`; inside a `union`, all bit-fields share
+/// storage unit `0`.
 fn parse_record_body(
     body: &[Token],
+    is_union: bool,
     table: &mut RecordMemberTable,
 ) -> BTreeMap<String, MemberDeclKind> {
     let mut fields = BTreeMap::new();
+    let mut current_bitfield_run: Option<usize> = None;
+    let mut next_bitfield_run: usize = 0;
     let mut i = 0usize;
     let mut stmt_start = 0usize;
     let mut depth = 0usize;
@@ -302,7 +350,14 @@ fn parse_record_body(
             "{" | "(" | "[" => depth += 1,
             "}" | ")" | "]" => depth = depth.saturating_sub(1),
             ";" if depth == 0 => {
-                parse_record_field_decl(&body[stmt_start..i], table, &mut fields);
+                parse_record_field_decl(
+                    &body[stmt_start..i],
+                    is_union,
+                    &mut current_bitfield_run,
+                    &mut next_bitfield_run,
+                    table,
+                    &mut fields,
+                );
                 stmt_start = i + 1;
             }
             _ => {}
@@ -314,6 +369,9 @@ fn parse_record_body(
 
 fn parse_record_field_decl(
     decl: &[Token],
+    is_union: bool,
+    current_bitfield_run: &mut Option<usize>,
+    next_bitfield_run: &mut usize,
     table: &mut RecordMemberTable,
     out: &mut BTreeMap<String, MemberDeclKind>,
 ) {
@@ -324,7 +382,11 @@ fn parse_record_field_decl(
     if let Some(open) = decl.iter().position(|t| t.text == "{")
         && let Some(close) = matching(decl, open, "{", "}")
     {
-        let inner_fields = parse_record_body(&decl[open + 1..close], table);
+        if !is_union {
+            *current_bitfield_run = None;
+        }
+        let nested_is_union = decl[..open].iter().any(|t| t.text == "union");
+        let inner_fields = parse_record_body(&decl[open + 1..close], nested_is_union, table);
         // Register named nested struct/union tag if present.
         if open >= 2
             && matches!(decl[open - 2].text.as_str(), "struct" | "union")
@@ -342,14 +404,50 @@ fn parse_record_field_decl(
             // Anonymous nested struct/union: members are promoted into the parent.
             out.extend(inner_fields);
         } else {
-            parse_field_declarator_list(tail, out);
+            parse_field_declarator_list(
+                tail,
+                is_union,
+                current_bitfield_run,
+                next_bitfield_run,
+                out,
+            );
         }
         return;
     }
-    parse_field_declarator_list(decl, out);
+    parse_field_declarator_list(
+        decl,
+        is_union,
+        current_bitfield_run,
+        next_bitfield_run,
+        out,
+    );
 }
 
-fn parse_field_declarator_list(tokens: &[Token], out: &mut BTreeMap<String, MemberDeclKind>) {
+fn bitfield_width_is_zero(width_tokens: &[Token]) -> bool {
+    let mut slice = width_tokens;
+    while slice.len() >= 2
+        && slice.first().is_some_and(|t| t.text == "(")
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    matches!(
+        slice
+            .iter()
+            .map(|t| t.text.as_str())
+            .collect::<Vec<_>>()
+            .as_slice(),
+        ["0"] | ["0u"] | ["0U"] | ["0l"] | ["0L"] | ["0ul"] | ["0UL"] | ["0ull"] | ["0ULL"]
+    )
+}
+
+fn parse_field_declarator_list(
+    tokens: &[Token],
+    is_union: bool,
+    current_bitfield_run: &mut Option<usize>,
+    next_bitfield_run: &mut usize,
+    out: &mut BTreeMap<String, MemberDeclKind>,
+) {
     let mut start = 0usize;
     let mut depth = 0usize;
     for idx in 0..=tokens.len() {
@@ -372,7 +470,12 @@ fn parse_field_declarator_list(tokens: &[Token], out: &mut BTreeMap<String, Memb
         };
         if split {
             let part = &tokens[start..idx];
-            if let Some((name, kind)) = parse_single_field_declarator(part) {
+            if let Some((name, kind)) = parse_single_field_declarator(
+                part,
+                is_union,
+                current_bitfield_run,
+                next_bitfield_run,
+            ) {
                 out.insert(name, kind);
             }
             start = idx + 1;
@@ -380,25 +483,72 @@ fn parse_field_declarator_list(tokens: &[Token], out: &mut BTreeMap<String, Memb
     }
 }
 
-fn parse_single_field_declarator(part: &[Token]) -> Option<(String, MemberDeclKind)> {
+fn parse_single_field_declarator(
+    part: &[Token],
+    is_union: bool,
+    current_bitfield_run: &mut Option<usize>,
+    next_bitfield_run: &mut usize,
+) -> Option<(String, MemberDeclKind)> {
     if part.is_empty() {
         return None;
     }
-    // Strip bitfield `: width` at depth 0.
+    // Detect bit-field `: width` at depth 0.
     let mut depth = 0usize;
-    let mut end = part.len();
+    let mut colon_pos: Option<usize> = None;
     for (idx, tok) in part.iter().enumerate() {
         match tok.text.as_str() {
             "(" | "[" | "{" => depth += 1,
             ")" | "]" | "}" => depth = depth.saturating_sub(1),
             ":" if depth == 0 => {
-                end = idx;
+                colon_pos = Some(idx);
                 break;
             }
             _ => {}
         }
     }
-    let slice = &part[..end];
+    if let Some(colon) = colon_pos {
+        if bitfield_width_is_zero(&part[colon + 1..]) {
+            if !is_union {
+                *current_bitfield_run = None;
+            }
+            return None;
+        }
+        let unit = if is_union {
+            0
+        } else {
+            *current_bitfield_run.get_or_insert_with(|| {
+                let u = *next_bitfield_run;
+                *next_bitfield_run += 1;
+                u
+            })
+        };
+        let slice = &part[..colon];
+        let mut last_ident_pos: Option<usize> = None;
+        let mut pos = 0usize;
+        while pos < slice.len() {
+            match slice[pos].text.as_str() {
+                "(" => {
+                    pos = matching(slice, pos, "(", ")").map_or(slice.len(), |c| c + 1);
+                    continue;
+                }
+                t if is_ident(t) => {
+                    last_ident_pos = Some(pos);
+                }
+                _ => {}
+            }
+            pos += 1;
+        }
+        let name_pos = last_ident_pos?;
+        let name = slice[name_pos].text.clone();
+        if is_c_scalar_or_qualifier(&name) {
+            return None;
+        }
+        return Some((name, MemberDeclKind::Bitfield { unit }));
+    }
+    if !is_union {
+        *current_bitfield_run = None;
+    }
+    let slice = part;
     if slice.is_empty() {
         return None;
     }
@@ -1307,10 +1457,11 @@ struct FlowState {
     deferred_roots: BTreeMap<String, BTreeSet<(String, Option<String>)>>,
     /// Formal parameters and locals directly aliased from them (`ctx = arg;`).
     param_aliases: BTreeSet<String>,
-    /// Most recent spawn result variable -> `(arg_root, entry_function, thread_id)`,
-    /// so a spawn-failure check (`if (!th)` / `if (ret != 0)` / `if (ret < 0)`)
-    /// clears only that failed worker on the failure branch.
-    spawn_result_roots: BTreeMap<String, (String, String, Option<String>)>,
+    /// Most recent spawn result variable -> `(arg_root, entry_function, thread_id, polarity)`,
+    /// so a spawn-failure check (`if (!th)` for null-fails handles, or `if (ret != 0)` /
+    /// `if (ret < 0)` for zero-is-success spawners like `pthread_create`) clears only that
+    /// failed worker on the failure branch and NEVER clears a live worker on `if (ret == 0)`.
+    spawn_result_roots: BTreeMap<String, (String, String, Option<String>, SpawnFailurePolarity)>,
     /// Locals freshly heap-allocated inside the current loop body
     /// (`th_ins = flb_calloc(...)`), so each loop iteration passes a disjoint
     /// per-worker object.
@@ -1589,10 +1740,16 @@ fn walk_block(
                         summary,
                     );
                     let mut then_state = state.clone();
-                    if let Some((failed_root, failed_entry, failed_tid)) =
-                        spawn_failure_root_in_condition(cond_tokens, &state.spawn_result_roots)
+                    let spawn_branch =
+                        spawn_branch_outcome_in_condition(cond_tokens, &state.spawn_result_roots);
+                    if let Some((
+                        SpawnBranchOutcome::ThenFailed,
+                        failed_root,
+                        failed_entry,
+                        failed_tid,
+                    )) = &spawn_branch
                     {
-                        then_state.remove_failed_worker(&failed_root, &failed_entry, &failed_tid);
+                        then_state.remove_failed_worker(failed_root, failed_entry, failed_tid);
                     }
                     if let Some((ev_var, loop_key)) = &state.active_foreach_event
                         && state.waited_loops.contains(loop_key)
@@ -1621,6 +1778,15 @@ fn walk_block(
                         .is_some_and(|t| t.text == "else")
                     {
                         let mut else_state = state.clone();
+                        if let Some((
+                            SpawnBranchOutcome::ElseFailed,
+                            failed_root,
+                            failed_entry,
+                            failed_tid,
+                        )) = &spawn_branch
+                        {
+                            else_state.remove_failed_worker(failed_root, failed_entry, failed_tid);
+                        }
                         let (next_after_else, else_exited) = walk_single_stmt(
                             tokens,
                             next_after_then + 1,
@@ -2198,9 +2364,15 @@ fn scan_expr_tokens(
                         .or_default()
                         .insert((entry_function.clone(), tid.clone()));
                     if let Some(lhs) = assigned_lhs {
-                        state
-                            .spawn_result_roots
-                            .insert(lhs, (arg_root.clone(), entry_function.clone(), tid.clone()));
+                        state.spawn_result_roots.insert(
+                            lhs,
+                            (
+                                arg_root.clone(),
+                                entry_function.clone(),
+                                tid.clone(),
+                                SpawnFailurePolarity::NullFails,
+                            ),
+                        );
                     }
                     summary.spawns.push(SpawnSite {
                         caller: function.to_owned(),
@@ -2242,9 +2414,10 @@ fn scan_expr_tokens(
                     && tokens[i - 1].text == "="
                     && is_ident(&tokens[i - 2].text)
                 {
-                    state
-                        .spawn_result_roots
-                        .insert(tokens[i - 2].text.clone(), (arg_root, entry, tid));
+                    state.spawn_result_roots.insert(
+                        tokens[i - 2].text.clone(),
+                        (arg_root, entry, tid, SpawnFailurePolarity::NonZeroFails),
+                    );
                 }
                 i = close_paren + 1;
                 continue;
@@ -2327,7 +2500,12 @@ fn scan_expr_tokens(
                     if i >= 2 && tokens[i - 1].text == "=" && is_ident(&tokens[i - 2].text) {
                         state.spawn_result_roots.insert(
                             tokens[i - 2].text.clone(),
-                            (arg_root.clone(), entry_function.clone(), tid.clone()),
+                            (
+                                arg_root.clone(),
+                                entry_function.clone(),
+                                tid.clone(),
+                                SpawnFailurePolarity::NonZeroFails,
+                            ),
                         );
                     }
                     summary.spawns.push(SpawnSite {
@@ -2916,6 +3094,8 @@ fn record_selection(
                 must_held_locks: state.must_held_locks.clone(),
             });
         }
+        let bitfield_unit =
+            records.bitfield_unit(state.var_types.get(root).map(String::as_str), field);
         for kind in kinds {
             let live_worker_entries = state.live_concurrent_entries(root);
             let acc_idx = summary.accesses.len();
@@ -2928,7 +3108,7 @@ fn record_selection(
                 kind,
                 must_held_locks: state.must_held_locks.clone(),
                 after_spawn_before_join: !live_worker_entries.is_empty(),
-                live_worker_entries,
+                live_worker_entries: live_worker_entries.clone(),
                 is_shared_root: state.is_shared_root(root),
                 before_send_channels: BTreeSet::new(),
                 must_received_channels: state.must_received_channels.clone(),
@@ -2937,6 +3117,28 @@ fn record_selection(
                 state
                     .pre_send_accesses
                     .insert(acc_idx, state.may_sent_channels.clone());
+            }
+            if let Some(unit) = bitfield_unit {
+                let unit_acc_idx = summary.accesses.len();
+                summary.accesses.push(FieldAccess {
+                    function: summary.function.clone(),
+                    line: tokens[i].line,
+                    root: root.to_owned(),
+                    owner_type: state.var_types.get(root).cloned(),
+                    field: format!("__bitfield_unit_{unit}"),
+                    kind,
+                    must_held_locks: state.must_held_locks.clone(),
+                    after_spawn_before_join: !live_worker_entries.is_empty(),
+                    live_worker_entries,
+                    is_shared_root: state.is_shared_root(root),
+                    before_send_channels: BTreeSet::new(),
+                    must_received_channels: state.must_received_channels.clone(),
+                });
+                if !in_loop {
+                    state
+                        .pre_send_accesses
+                        .insert(unit_acc_idx, state.may_sent_channels.clone());
+                }
             }
         }
         return Some(after);
@@ -4503,23 +4705,91 @@ fn arg_has_array_subscript(arg: &[Token]) -> bool {
     arg.iter().any(|t| t.text == "[")
 }
 
-/// Detect a spawn-failure test on a recorded spawn result variable:
-/// `!th`, `th == NULL`, `th == 0`, `ret != 0`, `ret < 0`, `ret == -1`.
-fn spawn_failure_root_in_condition(
+/// Return-value failure convention of a recorded thread-spawn call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SpawnFailurePolarity {
+    /// Zero indicates success; non-zero / negative indicates failure
+    /// (`pthread_create`, `thrd_create`, `flb_worker_create`, `start_worker`).
+    NonZeroFails,
+    /// Null / zero indicates failure (pointer-returning `register_worker`).
+    NullFails,
+}
+
+/// Which arm of an `if (cond)` branch corresponds to spawn failure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SpawnBranchOutcome {
+    /// The `then` arm is the spawn-failure path.
+    ThenFailed,
+    /// The `else` arm is the spawn-failure path (`then` is the live-worker path).
+    ElseFailed,
+}
+
+/// Classify a branch condition on a recorded spawn result variable respecting
+/// the spawner's return-value polarity.
+///
+/// Soundness (card `CT10-TASK-FAILURE-LIFETIME`): for `NonZeroFails` spawners
+/// such as `pthread_create`, `ret == 0` and `!ret` mean spawn *succeeded* and
+/// must NEVER remove the live worker from the `then` branch.
+fn spawn_branch_outcome_in_condition(
     cond: &[Token],
-    spawn_result_roots: &BTreeMap<String, (String, String, Option<String>)>,
-) -> Option<(String, String, Option<String>)> {
+    spawn_result_roots: &BTreeMap<String, (String, String, Option<String>, SpawnFailurePolarity)>,
+) -> Option<(SpawnBranchOutcome, String, String, Option<String>)> {
     if spawn_result_roots.is_empty() {
         return None;
     }
     let texts: Vec<&str> = cond.iter().map(|t| t.text.as_str()).collect();
     match texts.as_slice() {
-        ["!", name] => spawn_result_roots.get(*name).cloned(),
-        [name, "!", "=", "0"]
-        | [name, "<", "0"]
-        | [name, "=", "=", "NULL"]
-        | [name, "=", "=", "0"]
-        | [name, "=", "=", "-", "1"] => spawn_result_roots.get(*name).cloned(),
+        ["!", name] => {
+            let (root, entry, tid, polarity) = spawn_result_roots.get(*name)?;
+            let outcome = match polarity {
+                SpawnFailurePolarity::NullFails => SpawnBranchOutcome::ThenFailed,
+                SpawnFailurePolarity::NonZeroFails => SpawnBranchOutcome::ElseFailed,
+            };
+            Some((outcome, root.clone(), entry.clone(), tid.clone()))
+        }
+        [name, "=", "=", "0"] => {
+            let (root, entry, tid, polarity) = spawn_result_roots.get(*name)?;
+            let outcome = match polarity {
+                SpawnFailurePolarity::NullFails => SpawnBranchOutcome::ThenFailed,
+                SpawnFailurePolarity::NonZeroFails => SpawnBranchOutcome::ElseFailed,
+            };
+            Some((outcome, root.clone(), entry.clone(), tid.clone()))
+        }
+        [name, "!", "=", "0"] => {
+            let (root, entry, tid, polarity) = spawn_result_roots.get(*name)?;
+            let outcome = match polarity {
+                SpawnFailurePolarity::NonZeroFails => SpawnBranchOutcome::ThenFailed,
+                SpawnFailurePolarity::NullFails => SpawnBranchOutcome::ElseFailed,
+            };
+            Some((outcome, root.clone(), entry.clone(), tid.clone()))
+        }
+        [name, "<", "0"] | [name, "=", "=", "-", "1"] => {
+            let (root, entry, tid, _) = spawn_result_roots.get(*name)?;
+            Some((
+                SpawnBranchOutcome::ThenFailed,
+                root.clone(),
+                entry.clone(),
+                tid.clone(),
+            ))
+        }
+        [name, "=", "=", "NULL"] => {
+            let (root, entry, tid, _) = spawn_result_roots.get(*name)?;
+            Some((
+                SpawnBranchOutcome::ThenFailed,
+                root.clone(),
+                entry.clone(),
+                tid.clone(),
+            ))
+        }
+        [name, "!", "=", "NULL"] => {
+            let (root, entry, tid, _) = spawn_result_roots.get(*name)?;
+            Some((
+                SpawnBranchOutcome::ElseFailed,
+                root.clone(),
+                entry.clone(),
+                tid.clone(),
+            ))
+        }
         _ => None,
     }
 }
