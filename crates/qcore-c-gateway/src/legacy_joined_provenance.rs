@@ -320,6 +320,27 @@ impl Facts {
     }
 }
 
+/// Canonical entry-state seed shared by both the acyclic topological pass
+/// (`derive`) and the cyclic greatest-fixed-point pass (`iterate`).
+///
+/// Card `JPC-UNIQUENESS-ENTRY-AGREEMENT-UNSTATED`:
+/// `QCore.JoinedProvenanceCycles.acyclic_solution_is_unique` proves uniqueness
+/// on an acyclic graph only **among solutions agreeing at the entry**
+/// (`QCore.JpcUniquenessEntryAgreement.acyclic_solutions_agree_iff_entry_agrees`).
+/// Sharing this helper makes entry-seed agreement structural across both routes
+/// (`two_routes_with_empty_entry_agree`), and keeping it empty (`Facts::default()`)
+/// makes `iterate`'s `node == cfg.entry` pinning sound even when a back edge
+/// returns directly to `cfg.entry` (`pinned_empty_entry_sound_with_back_edges_to_entry`).
+fn entry_facts() -> Facts {
+    Facts::default()
+}
+
+fn seed_incoming(cfg: &LegacyCfg) -> Vec<Option<Facts>> {
+    let mut incoming = vec![None::<Facts>; cfg.nodes.len()];
+    incoming[cfg.entry] = Some(entry_facts());
+    incoming
+}
+
 /// Reachability and Kahn topological-sort classification of `cfg`'s
 /// entry-reachable subgraph (card `JPC-PREMISE-CENSUS-BLIND-TO-CYCLICITY`).
 ///
@@ -375,8 +396,7 @@ pub(super) fn derive(cfg: &LegacyCfg) -> Vec<Bindings> {
     if cyclic {
         return fixed_point(cfg, &reachable);
     }
-    let mut incoming = vec![None::<Facts>; cfg.nodes.len()];
-    incoming[cfg.entry] = Some(Facts::default());
+    let mut incoming = seed_incoming(cfg);
     for node in order {
         let Some(facts) = incoming[node].clone() else {
             continue;
@@ -536,8 +556,7 @@ fn iterate(
             predecessors[next].push(node);
         }
     }
-    let mut incoming = vec![None::<Facts>; cfg.nodes.len()];
-    incoming[cfg.entry] = Some(Facts::default());
+    let mut incoming = seed_incoming(cfg);
     for round in 0..cap {
         let mut next_round = incoming.clone();
         for &node in reachable {
@@ -1347,5 +1366,118 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn acyclic_topological_and_fixed_point_routes_agree_under_shared_entry_seed() {
+        // Card JPC-UNIQUENESS-ENTRY-AGREEMENT-UNSTATED: on an acyclic diamond
+        // CFG `0 -> {1, 2}`, `1 -> 3`, `2 -> 3` with conditional acquisition on
+        // branch 1, the topological pass (`derive`) and the fixed-point sweep
+        // (`iterate`) share `seed_incoming` (`entry_facts()`) and produce
+        // identical non-empty bindings at every node.
+        let plain = |instruction, successors: Vec<usize>| {
+            LegacyCfgNode::fixture(instruction, successors, 0, false)
+        };
+        let mut nodes = vec![
+            plain(LegacyInstruction::NoOp, vec![1, 2]),
+            plain(
+                LegacyInstruction::Acquire {
+                    destination: "p".to_string(),
+                    site: 7,
+                },
+                vec![3],
+            ),
+            plain(LegacyInstruction::NoOp, vec![3]),
+            plain(LegacyInstruction::NoOp, Vec::new()),
+        ];
+        nodes[3].is_exit = true;
+        let cfg = LegacyCfg {
+            conditional_names: BTreeSet::from(["p".to_string()]),
+            ..LegacyCfg::fixture("subject", 0, nodes)
+        };
+        let topo: Vec<Bindings> = derive(&cfg)
+            .into_iter()
+            .map(|mut b| {
+                b.retain(|_, names| !names.is_empty());
+                b
+            })
+            .collect();
+        let reachable: BTreeSet<usize> = (0..cfg.nodes.len()).collect();
+        let sites = acyclic_sites(&cfg, &reachable);
+        let Settled::Converged { solution: gfp, .. } =
+            iterate(&cfg, &reachable, &sites, round_bound(&cfg, &reachable))
+        else {
+            panic!("acyclic CFG must converge within round_bound");
+        };
+        assert_eq!(topo, gfp, "both routes must agree everywhere on acyclic CFG");
+        assert!(topo[0].is_empty(), "entry must stay empty");
+        assert_eq!(
+            topo[3].get(&7),
+            Some(&BTreeSet::from(["p".to_string()])),
+            "join node must carry site 7 -> {{p}}"
+        );
+    }
+
+    #[test]
+    fn differing_entry_seeds_yield_distinct_fixed_point_solutions_on_acyclic_cfg() {
+        // Mirrors `QCore.JpcUniquenessEntryAgreement.counterexampleGraph`:
+        // `0 -> 1` with NoOp transfer. Seeding node 0 with `entry_facts()` vs
+        // a non-empty claim yields two distinct fixed-point solutions.
+        let plain = |successors: Vec<usize>| {
+            LegacyCfgNode::fixture(LegacyInstruction::NoOp, successors, 0, false)
+        };
+        let mut nodes = vec![plain(vec![1]), plain(Vec::new())];
+        nodes[1].is_exit = true;
+        let cfg = LegacyCfg {
+            conditional_names: BTreeSet::from(["p".to_string()]),
+            ..LegacyCfg::fixture("subject", 0, nodes)
+        };
+        let empty_entry = entry_facts();
+        let claimed_entry = named("p");
+        let out_empty = outgoing(&cfg, 0, &empty_entry);
+        let out_claimed = outgoing(&cfg, 0, &claimed_entry);
+        assert_ne!(
+            empty_entry.bindings, claimed_entry.bindings,
+            "entry states differ"
+        );
+        assert_ne!(
+            out_empty[0].bindings, out_claimed[0].bindings,
+            "node 1 fixed-point values must differ when entry states differ"
+        );
+        assert!(out_empty[0].bindings.is_empty());
+        assert_eq!(
+            out_claimed[0].bindings.get(&7),
+            Some(&BTreeSet::from(["p".to_string()]))
+        );
+    }
+
+    #[test]
+    fn entry_state_remains_pinned_when_back_edge_targets_entry() {
+        // Mirrors `QCore.JpcUniquenessEntryAgreement.pinned_empty_entry_sound_with_back_edges_to_entry`:
+        // `0 -> 1 -> {0, 2}` has a back edge directly to `cfg.entry` (node 0).
+        // Entry must remain pinned to empty `Facts::default()`, and a site
+        // created at entry (on the cycle) must derive no fact anywhere.
+        let plain = |successors: Vec<usize>| {
+            LegacyCfgNode::fixture(LegacyInstruction::NoOp, successors, 0, false)
+        };
+        let mut nodes = vec![plain(vec![1]), plain(vec![0, 2]), plain(Vec::new())];
+        nodes[0].instruction = LegacyInstruction::Acquire {
+            destination: "p".to_string(),
+            site: 7,
+        };
+        nodes[2].is_exit = true;
+        let cfg = LegacyCfg {
+            conditional_names: BTreeSet::from(["p".to_string()]),
+            ..LegacyCfg::fixture("subject", 0, nodes)
+        };
+        let facts = derive(&cfg);
+        assert!(
+            facts[0].is_empty(),
+            "entry node must remain pinned to empty facts even with back edge to entry: {facts:?}"
+        );
+        assert!(
+            facts.iter().all(|b| b.is_empty()),
+            "on-cycle acquisition at entry must derive nothing: {facts:?}"
+        );
     }
 }
