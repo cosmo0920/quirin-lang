@@ -352,11 +352,15 @@ impl UnitTypes {
         types.signatures = prototypes
             .into_iter()
             .map(|(name, read)| {
-                let records = read
-                    .records
+                let (reachable, indirect) = crate::link_call_type::transitive_records_with_indirect(
+                    &read.records,
+                    &layouts,
+                );
+                let records = reachable
                     .into_iter()
                     .map(|record| {
                         let layout = match layouts.get(&record) {
+                            None if indirect.contains(&record) => RecordLayout::Ambiguous,
                             None => RecordLayout::Incomplete,
                             Some(None) => RecordLayout::Ambiguous,
                             Some(Some(text)) => {

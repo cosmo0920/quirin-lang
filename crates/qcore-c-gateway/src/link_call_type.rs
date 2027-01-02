@@ -39,17 +39,21 @@
 //!    compared by tag. Where both units complete it, Clang's canonical
 //!    record layout (`-fdump-record-layouts-complete
 //!    -fdump-record-layouts-canonical`: offsets, member names and canonical
-//!    member types, embedded records expanded) must be equal. A record that
-//!    only one unit completes is opaque to the other, which cannot read its
-//!    members. Records reached only through a member pointer are compared by
-//!    tag alone.
+//!    member types, embedded records expanded) must be equal. A direct
+//!    signature record that only one unit completes is opaque to the other,
+//!    which cannot read its members. Card **LINK-STANDING-INDIRECT-RECORD-IDENTITY**
+//!    extends this check transitively: every tagged record referenced through
+//!    a member of a completed record (member pointers, pointer arrays,
+//!    function-pointer members, etc.) must be complete in both units and have
+//!    identical canonical layout; differing, ambiguous/unprovable, or
+//!    opaque/incomplete indirect records refuse fail-closed.
 //!
 //! Premises: faithful Clang extraction (trust boundary 28); C11 6.2.7 and
 //! 6.5.2.2p9: a call through a type compatible with the definition's is
 //! defined, and equal canonical types are compatible. The comparison is
 //! `QCore.CrossUnitSummary.typeAgrees`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde_json::Value;
 
@@ -714,9 +718,110 @@ pub(crate) fn parse_layouts(text: &str) -> Layouts {
     layouts
 }
 
+/// Extract every tagged record (`struct T`, `union U`) referenced by members
+/// of a Clang canonical record-layout block (card
+/// **LINK-STANDING-INDIRECT-RECORD-IDENTITY**).
+///
+/// Skips the header line (`0 | struct outer`) and the `[sizeof=...]` trailer,
+/// and skips Clang's qualified embedded-unnamed syntax (`struct outer::(unnamed)`),
+/// whose member fields are already expanded inline on subsequent lines.
+pub fn referenced_records_in_layout(layout: &str) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    for line in layout.lines().skip(1) {
+        if line.contains("[sizeof=") {
+            continue;
+        }
+        let Some((_, rhs)) = line.split_once('|') else {
+            continue;
+        };
+        let bytes = rhs.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if !is_ident_start(bytes[i]) {
+                i += 1;
+                continue;
+            }
+            let start = i;
+            while i < bytes.len() && is_ident_continue(bytes[i]) {
+                i += 1;
+            }
+            let token = &rhs[start..i];
+            if token != "struct" && token != "union" {
+                continue;
+            }
+            let mut j = i;
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if j == i || j >= bytes.len() || !is_ident_start(bytes[j]) {
+                continue;
+            }
+            let name_start = j;
+            while j < bytes.len() && is_ident_continue(bytes[j]) {
+                j += 1;
+            }
+            // Skip Clang's qualified unnamed/anonymous record prefix
+            // (`struct outer::(unnamed)`): its fields are expanded inline.
+            if rhs[j..].starts_with("::") {
+                i = j;
+                continue;
+            }
+            let name = &rhs[name_start..j];
+            found.insert(format!("{token} {name}"));
+            i = j;
+        }
+    }
+    found
+}
+
+fn is_ident_start(byte: u8) -> bool {
+    byte == b'_' || byte.is_ascii_alphabetic()
+}
+
+fn is_ident_continue(byte: u8) -> bool {
+    byte == b'_' || byte.is_ascii_alphanumeric()
+}
+
+/// Compute the transitive closure of tagged records reachable from `roots`
+/// through `layouts`, returning `(all_reachable, indirect_records)` where
+/// `indirect_records` are those referenced inside any complete reachable
+/// record's canonical layout (card **LINK-STANDING-INDIRECT-RECORD-IDENTITY**).
+pub fn transitive_records_with_indirect(
+    roots: &BTreeSet<String>,
+    layouts: &Layouts,
+) -> (BTreeSet<String>, BTreeSet<String>) {
+    let mut reachable = BTreeSet::new();
+    let mut indirect = BTreeSet::new();
+    let mut queue: VecDeque<String> = roots.iter().cloned().collect();
+    while let Some(record) = queue.pop_front() {
+        if !reachable.insert(record.clone()) {
+            continue;
+        }
+        if let Some(Some(text)) = layouts.get(&record) {
+            for nested in referenced_records_in_layout(text) {
+                indirect.insert(nested.clone());
+                if !reachable.contains(&nested) {
+                    queue.push_back(nested);
+                }
+            }
+        }
+    }
+    (reachable, indirect)
+}
+
+/// Compute the transitive closure of tagged records reachable from `roots`
+/// through `layouts` (card **LINK-STANDING-INDIRECT-RECORD-IDENTITY**).
+pub fn transitive_records(roots: &BTreeSet<String>, layouts: &Layouts) -> BTreeSet<String> {
+    transitive_records_with_indirect(roots, layouts).0
+}
+
 /// Rule 40's type condition: both units give a type, the signatures are
-/// equal, and every named record that both units lay out has one layout
-/// (`QCore.CrossUnitSummary.typeAgrees`).
+/// equal, every direct named record that both units lay out has one layout,
+/// and every transitively reachable indirect record (reached through a member
+/// pointer or other member reference of a completed record) is complete in
+/// both units with identical canonical layout
+/// (`QCore.CrossUnitSummary.typeAgrees`,
+/// `QCore.LinkStandingIndirectRecordIdentity`).
 pub fn agree(
     caller: Result<&CallType, &str>,
     caller_layouts: &dyn Fn(&str) -> Option<Option<String>>,
@@ -739,19 +844,45 @@ pub fn agree(
             caller.signature, home.signature
         ));
     }
-    for record in &caller.records {
-        match (caller_layouts(record), home_layouts(record)) {
-            (Some(Some(left)), Some(Some(right))) if left != right => {
-                return Err(format!(
-                    "{TYPE_DIFFERS}: `{record}` has different layouts in the two units"
-                ));
+    let mut expanded = BTreeSet::new();
+    let mut direct_checked = BTreeSet::new();
+    let mut queue: VecDeque<(String, bool)> = caller
+        .records
+        .iter()
+        .map(|record| (record.clone(), false))
+        .collect();
+    while let Some((record, is_indirect)) = queue.pop_front() {
+        if expanded.contains(&record) {
+            continue;
+        }
+        if !is_indirect && !direct_checked.insert(record.clone()) {
+            continue;
+        }
+        match (caller_layouts(&record), home_layouts(&record)) {
+            (Some(Some(left)), Some(Some(right))) => {
+                if left != right {
+                    return Err(format!(
+                        "{TYPE_DIFFERS}: `{record}` has different layouts in the two units"
+                    ));
+                }
+                expanded.insert(record);
+                for nested in referenced_records_in_layout(&left) {
+                    if !expanded.contains(&nested) {
+                        queue.push_back((nested, true));
+                    }
+                }
             }
             (Some(None), _) | (_, Some(None)) => {
                 return Err(format!(
                     "{TYPE_DIFFERS}: `{record}` has an ambiguous or unprovable layout in a unit"
                 ));
             }
-            _ => {}
+            (None, _) | (_, None) if is_indirect => {
+                return Err(format!(
+                    "{TYPE_DIFFERS}: indirect record `{record}` is opaque or incomplete in a unit"
+                ));
+            }
+            (None, _) | (_, None) => {}
         }
     }
     Ok(())

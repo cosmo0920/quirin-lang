@@ -1100,9 +1100,11 @@ impl LinkStanding {
             let layouts = if call.records.is_empty() {
                 BTreeMap::new()
             } else {
-                record_layouts(&home.preprocessed_source, &home.request, home.dialect)?
-                    .into_iter()
-                    .filter(|(name, _)| call.records.contains(name))
+                let all = record_layouts(&home.preprocessed_source, &home.request, home.dialect)?;
+                let reachable =
+                    qcore_c_gateway::link_call_type::transitive_records(&call.records, &all);
+                all.into_iter()
+                    .filter(|(name, _)| reachable.contains(name))
                     .collect()
             };
             Ok((call, layouts))
