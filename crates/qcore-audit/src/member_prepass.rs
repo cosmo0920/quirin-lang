@@ -234,9 +234,19 @@ fn hash(word: &str) -> u32 {
     (value ^ (value >> 32)) as u32
 }
 
-/// The identifiers of `text`, hashed, sorted and deduplicated. Words inside
-/// literals are kept: an extra word only reads one more unit.
+/// The identifiers of `text`, hashed, sorted and deduplicated. C translation
+/// phase-2 line continuations (`\\\r\n`, `\\\n`) are spliced before scanning
+/// so raw-text token checks never miss a line-spliced identifier (card
+/// MEMBER-SCOPE-RECHECK-RAW-TEXT). Words inside literals are kept: an extra
+/// word only reads one more unit.
 fn identifiers(text: &str) -> Vec<u32> {
+    let spliced;
+    let text = if text.contains("\\\n") || text.contains("\\\r\n") {
+        spliced = text.replace("\\\r\n", "").replace("\\\n", "");
+        spliced.as_str()
+    } else {
+        text
+    };
     let bytes = text.as_bytes();
     let mut out = Vec::new();
     let mut at = 0;
@@ -522,14 +532,28 @@ pub(crate) fn scope_external_sha256(
 }
 
 /// Card MEMBER-PREPASS-OTHER-ROUTES: re-verify one excluded unit's evidence
-/// against the run's sources, up to the token test: the files whose text
-/// must name no token (none for a linkage evidence), or why the evidence
+/// Card MEMBER-SCOPE-RECHECK-RAW-TEXT: the re-verification evidence for one
+/// excluded unit. When a `tokens-absent` unit exists on disk with no
+/// unresolved includes, its own `-E` preprocessed text is also scanned
+/// (`preprocessed_ids`) so macro `##` token pasting cannot hide a final token.
+/// When the unit is absent or has unresolved generated includes, `preprocessed_ids`
+/// is `None` and the check rests on the raw-text files under the stated
+/// no-synthesis premise (`QCore.MemberScopeRecheckRawText`).
+struct ExclusionEvidence {
+    files: Vec<PathBuf>,
+    preprocessed_ids: Option<Vec<u32>>,
+}
+
+/// Card MEMBER-PREPASS-OTHER-ROUTES / MEMBER-SCOPE-RECHECK-RAW-TEXT:
+/// re-verify one excluded unit's evidence against the run's sources, up to the
+/// token test: the files whose text must name no token (none for a linkage
+/// evidence) plus any available preprocessed identifiers, or why the evidence
 /// cannot hold whatever the tokens.
-fn exclusion_files(
+fn exclusion_evidence(
     entry: &CompileEntry,
     outside: &Outside,
     source_root: Option<&Path>,
-) -> Result<Vec<PathBuf>, String> {
+) -> Result<ExclusionEvidence, String> {
     match &outside.evidence {
         Evidence::NotLinked {
             links,
@@ -556,7 +580,10 @@ fn exclusion_files(
                     return Err(format!("link line {} names `{unlinked}`", path.display()));
                 }
             }
-            Ok(Vec::new())
+            Ok(ExclusionEvidence {
+                files: Vec::new(),
+                preprocessed_ids: None,
+            })
         }
         Evidence::TokensAbsent { sources, generated } => {
             let mut files = Vec::new();
@@ -619,11 +646,31 @@ fn exclusion_files(
                     "`{name}` is generated but the scope names no source it is generated from"
                 ));
             }
+            let preprocessed_ids = if entry.file.is_file() && missing.is_empty() {
+                let preprocessed = preprocess_own(entry, &["-E"]).map_err(|why| {
+                    format!("its preprocessing failed despite no unresolved includes: {why}")
+                })?;
+                Some(identifiers(&preprocessed))
+            } else {
+                None
+            };
             files.sort();
             files.dedup();
-            Ok(files)
+            Ok(ExclusionEvidence {
+                files,
+                preprocessed_ids,
+            })
         }
     }
+}
+
+#[cfg(test)]
+fn exclusion_files(
+    entry: &CompileEntry,
+    outside: &Outside,
+    source_root: Option<&Path>,
+) -> Result<Vec<PathBuf>, String> {
+    exclusion_evidence(entry, outside, source_root).map(|ev| ev.files)
 }
 
 fn read_identifiers(entry: &CompileEntry, scope: &[Outside]) -> Reading {
@@ -982,7 +1029,7 @@ pub fn run(
             _ => None,
         })
         .collect::<Vec<_>>();
-    let mut evidence: BTreeMap<usize, Result<Vec<PathBuf>, String>> = BTreeMap::new();
+    let mut evidence: BTreeMap<usize, Result<ExclusionEvidence, String>> = BTreeMap::new();
     let _ = crate::parallel::run_ordered(
         excluded,
         jobs,
@@ -990,7 +1037,7 @@ pub fn run(
         |(index, outside)| {
             (
                 index,
-                exclusion_files(&entries[index], &scope.outside[outside], source_root),
+                exclusion_evidence(&entries[index], &scope.outside[outside], source_root),
             )
         },
         |(index, files)| {
@@ -1000,8 +1047,8 @@ pub fn run(
     );
     let paths = evidence
         .values()
-        .filter_map(|files| files.as_ref().ok())
-        .flatten()
+        .filter_map(|ev| ev.as_ref().ok())
+        .flat_map(|ev| &ev.files)
         .cloned()
         .collect::<BTreeSet<_>>();
     let mut file_ids: BTreeMap<PathBuf, Result<Vec<u32>, String>> = BTreeMap::new();
@@ -1085,22 +1132,45 @@ pub fn run(
                     };
                     let why = match &evidence[&index] {
                         Err(why) => why.clone(),
-                        Ok(files) => {
-                            let named = files.iter().find_map(|file| match &file_ids[file] {
-                                Err(why) => Some(why.clone()),
-                                Ok(ids) if names(ids) => Some(format!(
-                                    "{} names a token of the pre-pass ({})",
-                                    file.display(),
-                                    tokens
-                                        .iter()
-                                        .filter(|token| ids.binary_search(&hash(token)).is_ok())
-                                        .take(3)
-                                        .map(|token| format!("`{token}`"))
-                                        .collect::<Vec<_>>()
-                                        .join(", ")
-                                )),
-                                Ok(_) => None,
-                            });
+                        Ok(ev) => {
+                            let named = ev
+                                .files
+                                .iter()
+                                .find_map(|file| match &file_ids[file] {
+                                    Err(why) => Some(why.clone()),
+                                    Ok(ids) if names(ids) => Some(format!(
+                                        "{} names a token of the pre-pass ({})",
+                                        file.display(),
+                                        tokens
+                                            .iter()
+                                            .filter(|token| ids.binary_search(&hash(token)).is_ok())
+                                            .take(3)
+                                            .map(|token| format!("`{token}`"))
+                                            .collect::<Vec<_>>()
+                                            .join(", ")
+                                    )),
+                                    Ok(_) => None,
+                                })
+                                .or_else(|| {
+                                    ev.preprocessed_ids
+                                        .as_ref()
+                                        .filter(|ids| names(ids.as_slice()))
+                                        .map(|ids| {
+                                            format!(
+                                                "{} preprocessed text names a token of the pre-pass ({})",
+                                                entries[index].file.display(),
+                                                tokens
+                                                    .iter()
+                                                    .filter(|token| {
+                                                        ids.binary_search(&hash(token)).is_ok()
+                                                    })
+                                                    .take(3)
+                                                    .map(|token| format!("`{token}`"))
+                                                    .collect::<Vec<_>>()
+                                                    .join(", ")
+                                            )
+                                        })
+                                });
                             named?
                         }
                     };
@@ -1850,6 +1920,59 @@ mod tests {
         let mut sorted = ids.clone();
         sorted.dedup();
         assert_eq!(sorted, ids);
+    }
+
+    #[test]
+    fn identifiers_splice_phase_two_line_continuations() {
+        let ids = identifiers("struct hand\\\nle_s *h; h->conf.err\\\r\n_cb = rogue;");
+        for word in ["handle_s", "err_cb", "rogue"] {
+            assert!(ids.binary_search(&hash(word)).is_ok(), "{word}");
+        }
+    }
+
+    #[test]
+    fn tokens_absent_without_missing_headers_scans_preprocessed_pasted_tokens() {
+        let Ok(command) = qcore_c_gateway::clang_command() else {
+            assert!(std::env::var_os("QCORE_CLANG").is_none());
+            return;
+        };
+        let compiler = command.get_program().to_str().unwrap().replace('\\', "/");
+        let root = std::env::temp_dir().join(format!(
+            "qcore-member-recheck-paste-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("src")).unwrap();
+        let pasted_source = "\
+#define PASTE(a, b) a##b
+struct PASTE(handle, _s) { int PASTE(err, _cb); };
+";
+        fs::write(root.join("src/pasted.c"), pasted_source).unwrap();
+        let entry = CompileEntry {
+            directory: root.clone(),
+            command: format!("\"{compiler}\" -std=c11 -c src/pasted.c"),
+            file: root.join("src/pasted.c"),
+        };
+        let outside = Outside {
+            fragment: "/src/pasted.c".into(),
+            why: "test".into(),
+            evidence: Evidence::TokensAbsent {
+                sources: Vec::new(),
+                generated: BTreeSet::new(),
+            },
+        };
+        let ev = exclusion_evidence(&entry, &outside, None)
+            .expect("unit with no unresolved includes produces preprocessed_ids");
+        let raw_ids = identifiers(pasted_source);
+        assert!(raw_ids.binary_search(&hash("handle_s")).is_err());
+        assert!(raw_ids.binary_search(&hash("err_cb")).is_err());
+        let pre_ids = ev
+            .preprocessed_ids
+            .expect("preprocessed_ids present when no unresolved includes");
+        assert!(pre_ids.binary_search(&hash("handle_s")).is_ok());
+        assert!(pre_ids.binary_search(&hash("err_cb")).is_ok());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
