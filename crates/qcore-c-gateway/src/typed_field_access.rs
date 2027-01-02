@@ -316,6 +316,14 @@ fn anon_struct_key(name: &str) -> String {
     format!("@anon:{name}")
 }
 
+/// Card **W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED**: synthetic record key for an
+/// anonymous defining pointer typedef `typedef [const] struct { … } * NAME;`.
+/// Leading `@` guarantees it never collides with any C identifier tag or with
+/// `@anon:<NAME>`.
+fn anon_ptr_struct_key(name: &str) -> String {
+    format!("@anon_ptr:{name}")
+}
+
 /// The member classifications one readable record body yields.
 #[derive(Clone, Debug, Default)]
 struct RecordMembers {
@@ -374,6 +382,16 @@ pub(crate) struct TypedAccessModel {
     /// still answers the name unresolved.
     pointer_typedefs: BTreeMap<String, Option<Vec<String>>>,
     // --- CG10-INDIRECT-ACCESS-SOLE-RESIDUALS r3 (rule 68) hook: end ---
+    /// Card **W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED**: typedef names whose every
+    /// declaration in this unit is a single-pointer defining `struct` typedef:
+    /// `typedef [const] struct { … } * NAME;` or
+    /// `typedef [const] struct TAG { … } * NAME;`.
+    /// Maps `NAME -> Some((record_key, const_pointee))`; `None` once any
+    /// declaration of `NAME` disagrees or has another shape. Read only by
+    /// [`Self::record_pointer_typedef_tag`] for
+    /// [`crate::legacy_sub_object_store::RecordRoots`]; no shared
+    /// [`DeclaredType`] answer changes.
+    defining_struct_pointer_typedefs: BTreeMap<String, Option<(String, bool)>>,
     /// Card **MAY-ALIAS-TYPEDEF-RECORD** (rule 5f): the unit's typedefs, read
     /// for [`FunctionTypes::pointed_records`] only. Shared, as the model is
     /// cloned for each function.
@@ -614,6 +632,45 @@ fn read_aggregate_definition(slice: &[&str]) -> Option<TypedefTarget> {
         return Some(TypedefTarget::AnonymousStruct(anon_struct_key(name)));
     }
     Some(TypedefTarget::Aggregate(head))
+}
+
+/// Card **W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED**: read one `typedef`
+/// declaration that defines a `struct` and declares a single-pointer typedef
+/// to it:
+///
+/// ```text
+/// [const] struct [TAG] { … } * NAME
+/// ```
+///
+/// Returns `Some((record_key, const_pointee))` where `record_key` is `TAG` for
+/// a tagged `struct` or `@anon_ptr:<NAME>` for an untagged `struct`. Unions,
+/// enums, `volatile`/`_Atomic`, multi-star pointers, qualified pointers
+/// (`* const NAME`), arrays, and multi-declarator typedefs all return `None`.
+fn read_defining_struct_pointer_typedef(slice: &[&str]) -> Option<(String, bool)> {
+    let (const_pointee, rest) = if slice.first() == Some(&"const") {
+        (true, &slice[1..])
+    } else {
+        (false, slice)
+    };
+    if *rest.first()? != "struct" {
+        return None;
+    }
+    let (key, open) = match rest.get(1) {
+        Some(&"{") => {
+            let name = *rest.last()?;
+            if !is_name(name) {
+                return None;
+            }
+            (anon_ptr_struct_key(name), 1usize)
+        }
+        Some(tag) if is_name(tag) && rest.get(2) == Some(&"{") => ((*tag).to_owned(), 2usize),
+        _ => return None,
+    };
+    let close = matching_close(rest, open, "{", "}")?;
+    if close + 3 != rest.len() || rest[close + 1] != "*" || !is_name(rest[close + 2]) {
+        return None;
+    }
+    Some((key, const_pointee))
 }
 
 /// Card **FB-LOOP-CHAIN-ACCESS-IDENTITY-BLOCKERS**: the name one declaration
@@ -1061,6 +1118,8 @@ impl TypedAccessModel {
                     .entry(name.to_owned())
                     .and_modify(|agreed| *agreed &= unqualified)
                     .or_insert(unqualified);
+                self.defining_struct_pointer_typedefs
+                    .insert(name.to_owned(), None);
                 continue;
             }
             let Some(last) = slice.last() else { continue };
@@ -1101,6 +1160,21 @@ impl TypedAccessModel {
                 last,
                 struct_head(resolved.as_ref()),
             );
+            // W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED: record defining single-
+            // pointer struct typedefs (`typedef [const] struct [TAG] { … } * A;`),
+            // retiring `A` to `None` on any disagreeing or other-shape typedef.
+            let defining_ptr = read_defining_struct_pointer_typedef(slice);
+            match self.defining_struct_pointer_typedefs.get(*last) {
+                Some(existing) if *existing == defining_ptr => {}
+                Some(_) => {
+                    self.defining_struct_pointer_typedefs
+                        .insert((*last).to_owned(), None);
+                }
+                None => {
+                    self.defining_struct_pointer_typedefs
+                        .insert((*last).to_owned(), defining_ptr);
+                }
+            }
             match self.typedefs.get(*last) {
                 Some(existing) if *existing == resolved => {}
                 Some(existing) => {
@@ -1136,15 +1210,30 @@ impl TypedAccessModel {
                     continue;
                 };
                 let slice = &texts[index + 1..end];
-                if slice.first() == Some(&"struct")
-                    && slice.get(1) == Some(&"{")
-                    && let Some(close) = matching_close(slice, 1, "{", "}")
-                    && close + 2 == slice.len()
-                    && is_name(slice[close + 1])
+                let rest = if slice.first() == Some(&"const") {
+                    &slice[1..]
+                } else {
+                    slice
+                };
+                if rest.first() == Some(&"struct")
+                    && rest.get(1) == Some(&"{")
+                    && let Some(close) = matching_close(rest, 1, "{", "}")
                 {
-                    let key = anon_struct_key(slice[close + 1]);
-                    let body = slice[2..close].to_vec();
-                    self.record_struct_definition(&key, false, &body);
+                    if close + 2 == rest.len()
+                        && slice.first() == Some(&"struct")
+                        && is_name(rest[close + 1])
+                    {
+                        let key = anon_struct_key(rest[close + 1]);
+                        let body = rest[2..close].to_vec();
+                        self.record_struct_definition(&key, false, &body);
+                    } else if close + 3 == rest.len()
+                        && rest[close + 1] == "*"
+                        && is_name(rest[close + 2])
+                    {
+                        let key = anon_ptr_struct_key(rest[close + 2]);
+                        let body = rest[2..close].to_vec();
+                        self.record_struct_definition(&key, false, &body);
+                    }
                 }
                 continue;
             }
@@ -2409,18 +2498,88 @@ impl TypedAccessModel {
         })
     }
 
-    /// Card **W45-SUB-OBJECT-STORES**: the `struct` tag a specifier list
+    /// Card **W45-SUB-OBJECT-STORES** & **W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED**:
+    /// the `struct` tag (or anonymous struct key `@anon:<T>`) a specifier list
     /// names, read through this unit's typedefs, including a typedef that
-    /// itself defines `struct TAG { … }` (which [`Self::classify_specifiers`]
-    /// deliberately answers `Opaque`). A side reading consulted only by
-    /// `legacy_c::sub_object_store`: no [`DeclaredType`] answer changes.
-    /// `volatile`/`_Atomic`, `union`, an untagged aggregate and every typedef
-    /// this reader does not resolve answer `None`.
+    /// itself defines `struct TAG { … }` or `struct { … }` (which
+    /// [`Self::classify_specifiers`] may answer `Opaque`). A side reading
+    /// consulted only by `legacy_c::sub_object_store`: no [`DeclaredType`]
+    /// answer changes. `volatile`/`_Atomic`, `union`, and every typedef this
+    /// reader does not resolve answer `None`.
     pub(crate) fn record_tag(&self, specifiers: &[&str]) -> Option<String> {
-        self.record_tag_at(specifiers, 0)
+        self.record_tag_with_const_at(specifiers, 0)
+            .map(|(tag, _)| tag)
     }
 
-    fn record_tag_at(&self, specifiers: &[&str], depth: usize) -> Option<String> {
+    /// Like [`Self::record_tag`], also reporting whether `const` appeared on
+    /// the specifier list or any typedef target along the resolution chain.
+    pub(crate) fn record_tag_with_const(&self, specifiers: &[&str]) -> Option<(String, bool)> {
+        self.record_tag_with_const_at(specifiers, 0)
+    }
+
+    fn record_tag_with_const_at(
+        &self,
+        specifiers: &[&str],
+        depth: usize,
+    ) -> Option<(String, bool)> {
+        if depth >= TYPEDEF_DEPTH_LIMIT
+            || specifiers
+                .iter()
+                .any(|text| REJECTING_QUALIFIERS.contains(text) || *text == "typedef")
+        {
+            return None;
+        }
+        let has_const = specifiers.contains(&"const");
+        let core = specifiers
+            .iter()
+            .copied()
+            .filter(|text| !IGNORED_SPECIFIERS.contains(text))
+            .collect::<Vec<_>>();
+        match core.as_slice() {
+            ["struct", tag] if is_name(tag) => Some(((*tag).to_owned(), has_const)),
+            [name] if is_name(name) => match self.typedefs.get(*name)? {
+                Some(TypedefTarget::Specifiers(target)) => {
+                    let target = target.iter().map(String::as_str).collect::<Vec<_>>();
+                    let (tag, inner_const) = self.record_tag_with_const_at(&target, depth + 1)?;
+                    Some((tag, has_const || inner_const))
+                }
+                Some(TypedefTarget::Aggregate(head)) => {
+                    match head.split(' ').collect::<Vec<_>>()[..] {
+                        ["struct", tag] if is_name(tag) => Some((tag.to_owned(), has_const)),
+                        _ => None,
+                    }
+                }
+                Some(TypedefTarget::AnonymousStruct(key)) => Some((key.clone(), has_const)),
+                None => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Card **W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED**: resolve a specifier list
+    /// naming a single-pointer typedef to a `struct` (directly or through
+    /// agreeing non-pointer typedef aliases up to `TYPEDEF_DEPTH_LIMIT`).
+    ///
+    /// Returns `Some((record_key, const_pointee))` when the specifier list
+    /// resolves to either:
+    /// - an agreeing single-pointer typedef (`typedef SPEC * A;`) whose `SPEC`
+    ///   resolves via [`Self::record_tag_with_const_at`] to a `struct` tag or
+    ///   anonymous struct key, or
+    /// - an agreeing defining single-pointer struct typedef
+    ///   (`typedef [const] struct [TAG] { … } * A;`).
+    ///
+    /// Unions, disagreeing redeclarations, double-pointer typedefs,
+    /// `volatile`/`_Atomic` specifiers, and chains exceeding
+    /// `TYPEDEF_DEPTH_LIMIT` all answer `None`.
+    pub(crate) fn record_pointer_typedef_tag(&self, specifiers: &[&str]) -> Option<(String, bool)> {
+        self.record_pointer_typedef_tag_at(specifiers, 0)
+    }
+
+    fn record_pointer_typedef_tag_at(
+        &self,
+        specifiers: &[&str],
+        depth: usize,
+    ) -> Option<(String, bool)> {
         if depth >= TYPEDEF_DEPTH_LIMIT
             || specifiers
                 .iter()
@@ -2433,24 +2592,24 @@ impl TypedAccessModel {
             .copied()
             .filter(|text| !IGNORED_SPECIFIERS.contains(text))
             .collect::<Vec<_>>();
-        match core.as_slice() {
-            ["struct", tag] if is_name(tag) => Some((*tag).to_owned()),
-            [name] if is_name(name) => match self.typedefs.get(*name)? {
-                Some(TypedefTarget::Specifiers(target)) => {
-                    let target = target.iter().map(String::as_str).collect::<Vec<_>>();
-                    self.record_tag_at(&target, depth + 1)
-                }
-                Some(TypedefTarget::Aggregate(head)) => {
-                    match head.split(' ').collect::<Vec<_>>()[..] {
-                        ["struct", tag] if is_name(tag) => Some(tag.to_owned()),
-                        _ => None,
-                    }
-                }
-                Some(TypedefTarget::AnonymousStruct(key)) => Some(key.clone()),
-                None => None,
-            },
-            _ => None,
+        let [alias] = core.as_slice() else {
+            return None;
+        };
+        if !is_name(alias) {
+            return None;
         }
+        if let Some(Some((key, const_pointee))) = self.defining_struct_pointer_typedefs.get(*alias) {
+            return Some((key.clone(), *const_pointee));
+        }
+        if let Some(Some(target)) = self.pointer_typedefs.get(*alias) {
+            let target = target.iter().map(String::as_str).collect::<Vec<_>>();
+            return self.record_tag_with_const_at(&target, depth + 1);
+        }
+        if let Some(Some(TypedefTarget::Specifiers(next))) = self.typedefs.get(*alias) {
+            let next = next.iter().map(String::as_str).collect::<Vec<_>>();
+            return self.record_pointer_typedef_tag_at(&next, depth + 1);
+        }
+        None
     }
 
     pub(crate) fn record_pointer_field(&self, tag: &str, field: &str) -> Option<&str> {

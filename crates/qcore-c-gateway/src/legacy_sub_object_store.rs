@@ -352,13 +352,31 @@ impl RecordRoots {
                 && is_local_pointer_array_specifiers(&specifiers)
             {
                 Some(RootEntry::LocalPointerArray)
+            } else if let Some((tag, target_const)) = model.record_pointer_typedef_tag(&specifiers)
+            {
+                // Card W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED: pointer typedef
+                // (`typedef struct foo *foo_t;`, `typedef struct { … } *T_ptr;`,
+                // or agreeing alias to one) carries one implicit pointer level.
+                let ptr_kind = match (fact.stars, fact.dimensions) {
+                    (0, 0) => Some(RootKind::Pointer),
+                    (1, 0) => Some(RootKind::DoublePointer),
+                    (0, 1) if formal => Some(RootKind::DoublePointer),
+                    _ => None,
+                };
+                let const_pointee = specifiers.contains(&"const") || target_const;
+                ptr_kind.map(|kind| RootEntry::Record {
+                    tag,
+                    kind,
+                    const_pointee,
+                })
             } else {
                 let const_pointee = specifiers.contains(&"const");
                 kind.and_then(|kind| {
+                    let (tag, target_const) = model.record_tag_with_const(&specifiers)?;
                     Some(RootEntry::Record {
-                        tag: model.record_tag(&specifiers)?,
+                        tag,
                         kind,
-                        const_pointee,
+                        const_pointee: const_pointee || target_const,
                     })
                 })
             };
@@ -405,7 +423,37 @@ fn parse_struct_pointer_cast(group: &[&str], model: &TypedAccessModel) -> Option
             star_pos = Some(idx);
         }
     }
-    let star = star_pos?;
+    let Some(star) = star_pos else {
+        // Card W45-SUB-OBJECT-STORE-ROOT-UNRESOLVED: a cast to a single-pointer
+        // struct typedef (`(foo_t)p` / `(T_ptr)p`) carries its one `*` inside
+        // the typedef. Refuse any `const`, `volatile`, `_Atomic`, storage class,
+        // or parenthesized declarator, and require a complete non-union struct
+        // with a non-`const` pointee.
+        if group.is_empty()
+            || group.iter().any(|token| {
+                matches!(
+                    *token,
+                    "const"
+                        | "volatile"
+                        | "__volatile"
+                        | "__volatile__"
+                        | "_Atomic"
+                        | "typedef"
+                        | "static"
+                        | "extern"
+                        | "("
+                        | ")"
+                )
+            })
+        {
+            return None;
+        }
+        let (tag, const_pointee) = model.record_pointer_typedef_tag(group)?;
+        if const_pointee {
+            return None;
+        }
+        return model.record_definition_is_complete(&tag).then_some(tag);
+    };
     let before_star = &group[..star];
     let after_star = &group[star + 1..];
     if before_star.is_empty()
@@ -430,7 +478,10 @@ fn parse_struct_pointer_cast(group: &[&str], model: &TypedAccessModel) -> Option
     {
         return None;
     }
-    let tag = model.record_tag(before_star)?;
+    let (tag, const_pointee) = model.record_tag_with_const(before_star)?;
+    if const_pointee {
+        return None;
+    }
     model.record_definition_is_complete(&tag).then_some(tag)
 }
 

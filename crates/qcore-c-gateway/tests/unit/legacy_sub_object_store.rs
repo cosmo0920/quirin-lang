@@ -311,3 +311,111 @@ fn strip_pointer_cast_reads_qualified_pointers_and_refuses_controls() {
         assert_eq!(pointer(refused), Err("value-shape"), "{refused}");
     }
 }
+
+#[test]
+fn untagged_and_pointer_typedef_roots_resolve_and_refuse_fail_closed() {
+    let decls = "\
+        struct r { int x; char *p; }; \
+        struct fwd; \
+        union u { int x; char *p; }; \
+        typedef struct { int x; char *p; } anon_rec_t; \
+        typedef anon_rec_t anon_rec_alias_t; \
+        typedef anon_rec_t *anon_rec_ptr_t; \
+        typedef struct r *r_ptr_t; \
+        typedef r_ptr_t r_ptr_alias_t; \
+        typedef const struct r *const_r_ptr_t; \
+        typedef struct { int x; char *p; } *anon_def_ptr_t; \
+        typedef anon_def_ptr_t anon_def_ptr_alias_t; \
+        typedef struct tagged_def { int x; char *p; } *tagged_def_ptr_t; \
+        typedef struct fwd *fwd_ptr_t; \
+        typedef union u *u_ptr_t; \
+        typedef union { int x; char *p; } *u_anon_ptr_t; \
+        typedef struct r **r_pptr_t; \
+        typedef struct { int x; } dup_anon_t; \
+        typedef struct { int x; } dup_anon_t; \
+        typedef struct { int x; } *dup_anon_ptr_t; \
+        typedef struct { int x; } *dup_anon_ptr_t; \
+        typedef struct r *conflict_t; \
+        typedef int conflict_t; \
+        typedef struct { int x; } *conflict_def_t; \
+        typedef struct r *conflict_def_t;";
+    let model = TypedAccessModel::read(&texts(decls));
+    let parameters = "anon_rec_t *ap, r_ptr_t rp, anon_def_ptr_t adp, r_ptr_t arr[2], int i";
+    let body = "\
+        anon_rec_t ao; anon_rec_alias_t *aap; anon_rec_ptr_t arp; \
+        r_ptr_alias_t rpa; r_ptr_t *rpp; const_r_ptr_t crp; const_r_ptr_t *crpp; \
+        anon_def_ptr_alias_t adpa; anon_def_ptr_t *adpp; tagged_def_ptr_t tdp; \
+        void *v; fwd_ptr_t fp; fwd_ptr_t *fpp; u_ptr_t up; u_anon_ptr_t uap; \
+        r_pptr_t rpp2; dup_anon_t *da; dup_anon_ptr_t dap; \
+        conflict_t cf; conflict_def_t cdf; r_ptr_t local_arr[2];";
+    let formals = ["ap", "rp", "adp", "arr", "i"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+    let types = FunctionTypes::read(&model, &texts(parameters), &texts(body), &BTreeSet::new());
+    let roots = RecordRoots::read(&model, &texts(parameters), &texts(body), &formals);
+
+    let admitted = [
+        ("ap -> x", Some("ap"), "ap->x", MemberKind::Scalar, RootPrefix::Direct),
+        ("ap -> p", Some("ap"), "ap->p", MemberKind::Pointer, RootPrefix::Direct),
+        ("ao . x", None, "ao.x", MemberKind::Scalar, RootPrefix::Direct),
+        ("aap -> x", Some("aap"), "aap->x", MemberKind::Scalar, RootPrefix::Direct),
+        ("arp -> x", Some("arp"), "arp->x", MemberKind::Scalar, RootPrefix::Direct),
+        ("rp -> x", Some("rp"), "rp->x", MemberKind::Scalar, RootPrefix::Direct),
+        ("rp -> p", Some("rp"), "rp->p", MemberKind::Pointer, RootPrefix::Direct),
+        ("rp [ i ] . x", Some("rp"), "rp[].x", MemberKind::Scalar, RootPrefix::Direct),
+        ("rpa -> x", Some("rpa"), "rpa->x", MemberKind::Scalar, RootPrefix::Direct),
+        ("( * rpp ) -> x", Some("rpp"), "*rpp->x", MemberKind::Scalar, RootPrefix::Dereference),
+        ("( * arr ) -> x", Some("arr"), "*arr->x", MemberKind::Scalar, RootPrefix::Dereference),
+        ("adp -> x", Some("adp"), "adp->x", MemberKind::Scalar, RootPrefix::Direct),
+        ("adp -> p", Some("adp"), "adp->p", MemberKind::Pointer, RootPrefix::Direct),
+        ("adpa -> x", Some("adpa"), "adpa->x", MemberKind::Scalar, RootPrefix::Direct),
+        ("( * adpp ) -> x", Some("adpp"), "*adpp->x", MemberKind::Scalar, RootPrefix::Dereference),
+        ("tdp -> x", Some("tdp"), "tdp->x", MemberKind::Scalar, RootPrefix::Direct),
+        ("( ( r_ptr_t ) v ) -> x", Some("v"), "v->x", MemberKind::Scalar, RootPrefix::VoidCast),
+        ("( ( anon_def_ptr_t ) v ) -> x", Some("v"), "v->x", MemberKind::Scalar, RootPrefix::VoidCast),
+        ("( ( anon_rec_t * ) v ) -> x", Some("v"), "v->x", MemberKind::Scalar, RootPrefix::VoidCast),
+    ];
+    for (left, base, place, member, prefix) in admitted {
+        let dest = read_destination(&texts(left), &model, &types, &roots)
+            .unwrap_or_else(|r| panic!("{left} refused: {r}"));
+        assert_eq!(
+            dest,
+            Destination {
+                base: base.map(str::to_owned),
+                place: place.to_owned(),
+                member,
+                links: Vec::new(),
+                prefix,
+                local_array: false,
+            },
+            "{left}"
+        );
+    }
+
+    let refused = [
+        ("fp -> x", "member"),
+        ("( * fpp ) -> x", "incomplete-record"),
+        ("( ( fwd_ptr_t ) v ) -> x", "prefix"),
+        ("up -> x", "root-untyped"),
+        ("uap -> x", "root-untyped"),
+        ("( ( u_ptr_t ) v ) -> x", "prefix"),
+        ("( ( u_anon_ptr_t ) v ) -> x", "prefix"),
+        ("rpp2 -> x", "root-untyped"),
+        ("da -> x", "member"),
+        ("dap -> x", "member"),
+        ("cf -> x", "root-untyped"),
+        ("cdf -> x", "root-untyped"),
+        ("( * crpp ) -> x", "cast-const"),
+        ("( ( r_ptr_t ) crp ) -> x", "cast-mismatch"),
+        ("( ( const_r_ptr_t ) v ) -> x", "prefix"),
+        ("( * local_arr ) -> x", "root-untyped"),
+    ];
+    for (left, reason) in refused {
+        assert_eq!(
+            read_destination(&texts(left), &model, &types, &roots),
+            Err(reason),
+            "{left}"
+        );
+    }
+}
