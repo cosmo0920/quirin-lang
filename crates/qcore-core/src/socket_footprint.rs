@@ -202,6 +202,17 @@ pub enum SocketCellError {
         binding: String,
         listener: String,
     },
+    /// `Q085`: a `connect` that remained queued on its listener at the end of
+    /// the program with no matching `accept` (card `CT42-CELL-PENDING-PHASE`).
+    /// Unreachable for an admitted `source.socket.v1` program (the transport
+    /// checker refuses closing a listener with a queued connect and refuses
+    /// leaked sockets), and a **refusal** rather than independent singleton
+    /// cells when reached directly.
+    SurvivingPendingConnect {
+        event: usize,
+        client: String,
+        listener: String,
+    },
     /// A `disjoint` question naming a socket the derivation enumerated no
     /// entry for. Unreachable after the transport checker admitted the
     /// program (it refuses such a name at `Q081`), kept as a refusal so the
@@ -226,7 +237,9 @@ impl SocketCellError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::Transport(errors) => errors.first().map_or("Q080", SocketError::code),
-            Self::UnpairedConnect { .. } | Self::UnpairedAccept { .. } => "Q085",
+            Self::UnpairedConnect { .. }
+            | Self::UnpairedAccept { .. }
+            | Self::SurvivingPendingConnect { .. } => "Q085",
             Self::NotASocket { .. } => "Q081",
             Self::Footprint { diagnostic, .. } => diagnostic.code(),
         }
@@ -239,6 +252,7 @@ impl SocketCellError {
             Self::Transport(errors) => errors.first().map_or(0, SocketError::event),
             Self::UnpairedConnect { event, .. }
             | Self::UnpairedAccept { event, .. }
+            | Self::SurvivingPendingConnect { event, .. }
             | Self::NotASocket { event, .. }
             | Self::Footprint { event, .. } => *event,
         }
@@ -279,6 +293,14 @@ impl fmt::Display for SocketCellError {
                  accept binding `{binding}`, so it derives no cell rather than a singleton one; \
                  an accept with nothing queued is outside what this program's own history \
                  determines"
+            ),
+            Self::SurvivingPendingConnect {
+                client, listener, ..
+            } => write!(
+                formatter,
+                "the protocol-cell derivation found a surviving pending connect of `{client}` on \
+                 `{listener}` with no matching accept, so it refuses rather than deriving \
+                 independent singleton cells (`CT42-CELL-PENDING-PHASE`)"
             ),
             Self::NotASocket { name, .. } => write!(
                 formatter,
@@ -390,14 +412,15 @@ pub fn derive_socket_cells(program: &SocketProgram) -> Result<SocketCells, Socke
 ///
 /// # Errors
 ///
-/// [`SocketCellError::UnpairedConnect`] and [`SocketCellError::UnpairedAccept`].
+/// [`SocketCellError::UnpairedConnect`], [`SocketCellError::UnpairedAccept`],
+/// and [`SocketCellError::SurvivingPendingConnect`].
 pub fn derive_cells_of_admitted(
     program: &SocketProgram,
     resolution: &AddressResolution,
 ) -> Result<SocketCells, SocketCellError> {
     let mut entries: Vec<SocketCellEntry> = Vec::new();
     let mut connections: Vec<(String, String)> = Vec::new();
-    let mut pending: BTreeMap<String, VecDeque<String>> = BTreeMap::new();
+    let mut pending: BTreeMap<String, VecDeque<(usize, String)>> = BTreeMap::new();
     let mut next: u32 = 0;
 
     let mut acquire = |entries: &mut Vec<SocketCellEntry>, name: &str, cell: Option<u32>| {
@@ -438,12 +461,13 @@ pub fn derive_cells_of_admitted(
                 pending
                     .entry(listener.clone())
                     .or_default()
-                    .push_back(client.clone());
+                    .push_back((index, client.clone()));
             }
             SocketStatement::Accept { binding, listener } => {
                 let connector = pending
                     .get_mut(listener)
-                    .and_then(std::collections::VecDeque::pop_front);
+                    .and_then(std::collections::VecDeque::pop_front)
+                    .map(|(_, client)| client);
                 let cell = connector
                     .as_ref()
                     .and_then(|connector| entries.iter().find(|entry| &entry.name == connector))
@@ -469,6 +493,26 @@ pub fn derive_cells_of_admitted(
             }
             _ => {}
         }
+    }
+
+    if let Some((event, client, listener)) = pending
+        .into_iter()
+        .flat_map(|(listener, queue)| {
+            queue
+                .into_iter()
+                .map(move |(event, client)| (event, client, listener.clone()))
+        })
+        .min_by_key(|(event, _, _)| *event)
+    {
+        // Fail closed on any surviving pending connect (`CT42-CELL-PENDING-PHASE`):
+        // without a pending-phase cell, returning singleton cells would let the
+        // footprint checker judge `{client, listener}` disjoint while a queued
+        // connect couples them.
+        return Err(SocketCellError::SurvivingPendingConnect {
+            event,
+            client,
+            listener,
+        });
     }
 
     Ok(SocketCells {
