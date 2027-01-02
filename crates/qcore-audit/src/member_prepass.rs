@@ -61,6 +61,13 @@
 //! amended in place): a unit the gateway's preprocessing does not read falls
 //! back to its own `-E -P` text only when that text names no deferred
 //! source-location builtin ([`read_unit_text`]); otherwise it is unread.
+//!
+//! Card **MEMBER-PREPASS-MIXED-SPELLING** (rule 12n, amended in place):
+//! evidence files of a `TokensAbsent` exclusion are deduplicated and ordered
+//! by located path ([`crate::input_paths::locate`]) while keeping the spelled
+//! path for publication, scope fragment matching uses located paths, and
+//! generator sources / link-line paths resolving outside their declared root
+//! are refused fail-closed (`QCore.MemberPrepassMixedSpelling`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -485,11 +492,36 @@ fn files_under(directory: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
 }
 
 /// The CMake build root above a unit's compile directory: the nearest
-/// ancestor holding `CMakeCache.txt`.
-fn cmake_root(directory: &Path) -> Option<&Path> {
-    directory
+/// ancestor holding `CMakeCache.txt`, falling back to the directory's located
+/// path when the compile directory is reached through a symlink outside the
+/// build tree (card MEMBER-PREPASS-MIXED-SPELLING).
+fn cmake_root(directory: &Path) -> Option<PathBuf> {
+    if let Some(root) = directory
         .ancestors()
         .find(|dir| dir.join("CMakeCache.txt").is_file())
+    {
+        return Some(root.to_path_buf());
+    }
+    let located = crate::input_paths::locate(directory);
+    located
+        .path()
+        .ancestors()
+        .find(|dir| dir.join("CMakeCache.txt").is_file())
+        .map(Path::to_path_buf)
+}
+
+/// Card **MEMBER-PREPASS-MIXED-SPELLING**: match a compile entry's file
+/// against `scope` using its located path (`crate::input_paths::locate`), so
+/// symlinked and relative compile-database spellings agree with canonical
+/// spellings, while an escaping symlink placed under an excluded directory is
+/// never falsely excluded.
+#[must_use]
+pub fn matching_outside_index(file: &Path, scope: &[Outside]) -> Option<usize> {
+    let located = crate::input_paths::locate(file);
+    let path = located.path().to_string_lossy().replace('\\', "/");
+    scope
+        .iter()
+        .position(|outside| path.contains(&outside.fragment))
 }
 
 /// Card **CHECKPOINT-RESUME-REPAYS-PREPASSES**: digest any external CMake link
@@ -502,26 +534,31 @@ pub(crate) fn scope_external_sha256(
 ) -> Result<Option<String>, String> {
     let mut records = Vec::new();
     for entry in entries {
-        let path = entry.file.to_string_lossy().replace('\\', "/");
-        let Some(outside) = scope
-            .outside
-            .iter()
-            .find(|outside| path.contains(&outside.fragment))
-        else {
+        let Some(index) = matching_outside_index(&entry.file, &scope.outside) else {
             continue;
         };
+        let outside = &scope.outside[index];
         if let Evidence::NotLinked { links, .. } = &outside.evidence {
             let root = cmake_root(&entry.directory);
             let link_digests = links
                 .iter()
                 .map(|link| {
                     let digest = root
-                        .map(|dir| dir.join(link))
+                        .as_deref()
+                        .and_then(|dir| {
+                            let file = dir.join(link);
+                            matches!(
+                                crate::input_paths::place(&file, dir),
+                                crate::input_paths::Placement::Inside(_)
+                            )
+                            .then_some(file)
+                        })
                         .and_then(|file| fs::read(&file).ok())
                         .map(|bytes| qcore_schemas::sha256_hex(&bytes));
                     json!([link, digest])
                 })
                 .collect::<Vec<_>>();
+            let path = entry.file.to_string_lossy().replace('\\', "/");
             records.push(json!([path, link_digests]));
         }
     }
@@ -529,6 +566,34 @@ pub(crate) fn scope_external_sha256(
         return Ok(None);
     }
     crate::checkpoint::json_sha256(&Value::Array(records)).map(Some)
+}
+
+/// Card **MEMBER-PREPASS-MIXED-SPELLING**: one evidence file of a
+/// `TokensAbsent` exclusion, pairing its located path
+/// (`crate::input_paths::locate`, for deduplication and deterministic ordering
+/// across symlinked or relative checkout spellings) with its spelled path (for
+/// publication in dropped-exclusion reasons).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EvidenceFile {
+    pub located: PathBuf,
+    pub spelled: PathBuf,
+}
+
+/// Card **MEMBER-PREPASS-MIXED-SPELLING**: deduplicate and order a
+/// `TokensAbsent` exclusion's evidence files by located path
+/// (`crate::input_paths::locate`), keeping the first spelled path seen for
+/// each located file for publication.
+#[must_use]
+pub fn dedupe_evidence_files(raw: Vec<PathBuf>) -> Vec<EvidenceFile> {
+    let mut by_located: BTreeMap<PathBuf, PathBuf> = BTreeMap::new();
+    for spelled in raw {
+        let located = crate::input_paths::locate(&spelled).path().to_path_buf();
+        by_located.entry(located).or_insert(spelled);
+    }
+    by_located
+        .into_iter()
+        .map(|(located, spelled)| EvidenceFile { located, spelled })
+        .collect()
 }
 
 /// Card MEMBER-PREPASS-OTHER-ROUTES: re-verify one excluded unit's evidence
@@ -540,7 +605,7 @@ pub(crate) fn scope_external_sha256(
 /// is `None` and the check rests on the raw-text files under the stated
 /// no-synthesis premise (`QCore.MemberScopeRecheckRawText`).
 struct ExclusionEvidence {
-    files: Vec<PathBuf>,
+    files: Vec<EvidenceFile>,
     preprocessed_ids: Option<Vec<u32>>,
 }
 
@@ -568,6 +633,16 @@ fn exclusion_evidence(
             })?;
             for link in links {
                 let path = root.join(link);
+                if !matches!(
+                    crate::input_paths::place(&path, &root),
+                    crate::input_paths::Placement::Inside(_)
+                ) {
+                    return Err(format!(
+                        "link line {} resolves outside CMake build root {}",
+                        path.display(),
+                        root.display()
+                    ));
+                }
                 let text = fs::read_to_string(&path)
                     .map_err(|error| format!("link line {}: {error}", path.display()))?;
                 if !text.contains(linked.as_str()) {
@@ -607,6 +682,16 @@ fn exclusion_evidence(
                 base.extend(["-M", "-MG"].map(str::to_owned));
                 for source in sources {
                     let path = root.join(source);
+                    if !matches!(
+                        crate::input_paths::place(&path, root),
+                        crate::input_paths::Placement::Inside(_)
+                    ) {
+                        return Err(format!(
+                            "source {} resolves outside source root {}",
+                            path.display(),
+                            root.display()
+                        ));
+                    }
                     if path.is_dir() {
                         files_under(&path, &mut files)?;
                         continue;
@@ -654,8 +739,7 @@ fn exclusion_evidence(
             } else {
                 None
             };
-            files.sort();
-            files.dedup();
+            let files = dedupe_evidence_files(files);
             Ok(ExclusionEvidence {
                 files,
                 preprocessed_ids,
@@ -670,15 +754,12 @@ fn exclusion_files(
     outside: &Outside,
     source_root: Option<&Path>,
 ) -> Result<Vec<PathBuf>, String> {
-    exclusion_evidence(entry, outside, source_root).map(|ev| ev.files)
+    exclusion_evidence(entry, outside, source_root)
+        .map(|ev| ev.files.into_iter().map(|file| file.spelled).collect())
 }
 
 fn read_identifiers(entry: &CompileEntry, scope: &[Outside]) -> Reading {
-    let path = entry.file.to_string_lossy().replace('\\', "/");
-    if let Some(index) = scope
-        .iter()
-        .position(|outside| path.contains(&outside.fragment))
-    {
+    if let Some(index) = matching_outside_index(&entry.file, scope) {
         return Reading::Outside(index);
     }
     match preprocess_own(entry, &["-E"]) {
@@ -1048,7 +1129,7 @@ pub fn run(
     let paths = evidence
         .values()
         .filter_map(|ev| ev.as_ref().ok())
-        .flat_map(|ev| &ev.files)
+        .flat_map(|ev| ev.files.iter().map(|file| &file.located))
         .cloned()
         .collect::<BTreeSet<_>>();
     let mut file_ids: BTreeMap<PathBuf, Result<Vec<u32>, String>> = BTreeMap::new();
@@ -1056,14 +1137,14 @@ pub fn run(
         paths.into_iter().collect::<Vec<_>>(),
         jobs,
         None,
-        |path| {
-            let ids = fs::read(&path)
+        |located| {
+            let ids = fs::read(&located)
                 .map(|bytes| identifiers(&String::from_utf8_lossy(&bytes)))
-                .map_err(|error| format!("{}: {error}", path.display()));
-            (path, ids)
+                .map_err(|error| error.to_string());
+            (located, ids)
         },
-        |(path, ids)| {
-            file_ids.insert(path, ids);
+        |(located, ids)| {
+            file_ids.insert(located, ids);
             Ok::<(), ()>(())
         },
     );
@@ -1136,11 +1217,11 @@ pub fn run(
                             let named = ev
                                 .files
                                 .iter()
-                                .find_map(|file| match &file_ids[file] {
-                                    Err(why) => Some(why.clone()),
+                                .find_map(|file| match &file_ids[&file.located] {
+                                    Err(why) => Some(format!("{}: {why}", file.spelled.display())),
                                     Ok(ids) if names(ids) => Some(format!(
                                         "{} names a token of the pre-pass ({})",
-                                        file.display(),
+                                        file.spelled.display(),
                                         tokens
                                             .iter()
                                             .filter(|token| ids.binary_search(&hash(token)).is_ok())
