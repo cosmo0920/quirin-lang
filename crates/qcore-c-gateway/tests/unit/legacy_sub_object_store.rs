@@ -103,6 +103,7 @@ fn each_admitted_destination_shape_names_its_member_place() {
                 member,
                 links: Vec::new(),
                 prefix: RootPrefix::Direct,
+                local_array: false,
             },
             "{left}"
         );
@@ -184,6 +185,7 @@ fn cast_and_dereference_prefix_roots_are_admitted() {
                 member,
                 links: Vec::new(),
                 prefix,
+                local_array: false,
             },
             "{left}"
         );

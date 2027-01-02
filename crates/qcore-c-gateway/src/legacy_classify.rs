@@ -588,9 +588,27 @@ impl Parser<'_> {
                 chains.extend(rhs_chains);
                 sub_object_store::ValueSyntax::Scalar(plan.bases)
             }
+            Err(_) if destination.local_array => {
+                // Card W45-LOCAL-POINTER-ARRAY-STORE: admit non-owning pointer
+                // member reads (`ctx->owner`, `ins->pu->name`, `ctx->stage`)
+                // and string-literal ternaries into a function-local pointer
+                // array, attaching all W43/W44 base and chain obligations.
+                let (rhs_bases, rhs_chains) = sub_object_store::read_local_pointer_array_rhs(
+                    right,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.sub_object_roots,
+                    &self.typed_bases,
+                )?;
+                chains.extend(rhs_chains);
+                sub_object_store::ValueSyntax::Scalar(rhs_bases)
+            }
             Err(_) => return None,
         };
         let (value, value_bases) = match syntax {
+            sub_object_store::ValueSyntax::Scalar(bases) if destination.local_array => {
+                (sub_object_store::StoredValue::Untracked, bases)
+            }
             sub_object_store::ValueSyntax::Scalar(bases) => (
                 sub_object_store::StoredValue::Scalar {
                     bases: bases.clone(),
@@ -603,8 +621,12 @@ impl Parser<'_> {
             // A formal's pointer is the caller's object: storing it into a
             // record hands that object on in a way no summary mode states
             // (the derived summary would call the formal borrowed), so the
-            // store keeps its refusal.
-            sub_object_store::ValueSyntax::Name(name) if self.formal_parameters.contains(&name) => {
+            // store keeps its refusal. A function-local pointer array
+            // (`destination.local_array`) is stack storage, not a caller
+            // record, and still runs `stores_no_identity` at transfer time.
+            sub_object_store::ValueSyntax::Name(name)
+                if !destination.local_array && self.formal_parameters.contains(&name) =>
+            {
                 return None;
             }
             sub_object_store::ValueSyntax::Name(name) => {

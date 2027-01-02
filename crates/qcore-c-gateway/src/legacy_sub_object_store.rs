@@ -165,6 +165,12 @@ pub struct Destination {
     /// `VoidCast`, or `Dereference`).
     #[serde(default, skip_serializing_if = "RootPrefix::is_direct")]
     pub prefix: RootPrefix,
+    /// Card **W45-LOCAL-POINTER-ARRAY-STORE**: true when the destination is an
+    /// element of a function-local pointer array (`char *labels[N]; labels[i] = ...`).
+    /// Storing into local stack storage does not escape a formal parameter into
+    /// caller-owned records.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub local_array: bool,
 }
 
 impl Destination {
@@ -239,6 +245,28 @@ enum RootEntry {
         const_pointee: bool,
     },
     VoidPointer,
+    /// Card **W45-LOCAL-POINTER-ARRAY-STORE**: a non-formal, non-static,
+    /// non-volatile, non-atomic local array of single-level pointers
+    /// (`char *labels[N];`, `const char *labels[N];`).
+    LocalPointerArray,
+}
+
+fn is_local_pointer_array_specifiers(specifiers: &[&str]) -> bool {
+    !specifiers.is_empty()
+        && !specifiers.iter().any(|text| {
+            matches!(
+                *text,
+                "volatile"
+                    | "__volatile"
+                    | "__volatile__"
+                    | "_Atomic"
+                    | "typedef"
+                    | "static"
+                    | "extern"
+                    | "_Thread_local"
+                    | "__thread"
+            )
+        })
 }
 
 fn is_mutable_void_specifiers(specifiers: &[&str]) -> bool {
@@ -318,6 +346,12 @@ impl RecordRoots {
                 && is_mutable_void_specifiers(&specifiers)
             {
                 Some(RootEntry::VoidPointer)
+            } else if !formal
+                && fact.stars == 1
+                && fact.dimensions == 1
+                && is_local_pointer_array_specifiers(&specifiers)
+            {
+                Some(RootEntry::LocalPointerArray)
             } else {
                 let const_pointee = specifiers.contains(&"const");
                 kind.and_then(|kind| {
@@ -552,6 +586,28 @@ pub fn read_destination(
     if !types.is_readable() {
         return Err("declarations-unreadable");
     }
+    // Card W45-LOCAL-POINTER-ARRAY-STORE: `A [ I ]` or `( A ) [ I ]` where `A`
+    // is a function-local array of single-level pointers (`char *labels[N]`).
+    if let Some((arr_name, sub_open)) = match left {
+        [name, "[", ..] if is_name(name) => Some((*name, 1)),
+        ["(", name, ")", "[", ..] if is_name(name) => Some((*name, 3)),
+        _ => None,
+    } && matches!(roots.entry(arr_name), Some(RootEntry::LocalPointerArray))
+        && close_of(left, sub_open, "[", "]") == Some(left.len() - 1)
+    {
+        let index = &left[sub_open + 1..left.len() - 1];
+        if !is_scalar_value_expression(index, model, types) {
+            return Err("subscript-index");
+        }
+        return Ok(Destination {
+            base: None,
+            place: format!("{arr_name}[]"),
+            member: MemberKind::Pointer,
+            links: Vec::new(),
+            prefix: RootPrefix::Direct,
+            local_array: true,
+        });
+    }
     // The root: `N`, `( N )`, `( & N )`, `(( T * ) p )`, or `( * pp )`.
     let parsed = parse_root(left, model, roots)?;
     let root = parsed.name;
@@ -626,6 +682,7 @@ pub fn read_destination(
             member,
             links: Vec::new(),
             prefix,
+            local_array: false,
         });
     }
 
@@ -716,6 +773,7 @@ pub fn read_destination(
                         member: MemberKind::Scalar,
                         links,
                         prefix,
+                        local_array: false,
                     });
                 }
                 return Err("chain");
@@ -800,6 +858,7 @@ pub fn read_destination(
                 member: MemberKind::Scalar,
                 links,
                 prefix,
+                local_array: false,
             });
         }
     }
@@ -888,6 +947,183 @@ pub fn read_value(
             }
         }
     }
+}
+
+/// Card **W45-LOCAL-POINTER-ARRAY-STORE**: read a non-owning pointer RHS for a
+/// store into a function-local pointer array (`labels[i] = ...`):
+/// - a single-selection pointer or scalar-array member read (`ctx->owner`,
+///   `ctx->stage`, `s.name`), or a W44 multi-hop chain ending in a pointer or
+///   scalar-array member (`ins->pu->name`), returning its dereferenced root in
+///   `bases` and any intermediate link obligations in `chains`;
+/// - a conditional expression (`cond ? "a" : cond2 ? "b" : "c"`) whose every
+///   leaf is a string literal or NULL and whose every condition is a pure
+///   scalar expression (attaching W43/W44 bases and chains for each condition).
+pub(crate) fn read_local_pointer_array_rhs(
+    right: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    roots: &RecordRoots,
+    typed_bases: &super::UntrackedBases,
+) -> Option<(Vec<String>, Vec<crate::indirect_chain_access::AccessChain>)> {
+    let core = strip_pointer_cast(right);
+    if core.is_empty() {
+        return None;
+    }
+    // Form 1: ternary of string literals / NULL.
+    if let Some((bases, chains)) =
+        read_literal_ternary_rhs(core, model, types, typed_bases)
+    {
+        return Some((bases, chains));
+    }
+    // Form 2: single-selection pointer or scalar-array member read (`ctx->owner`, `ctx->stage`).
+    if let Ok(dest) = read_destination(core, model, types, roots)
+        && !dest.local_array
+        && dest.prefix == RootPrefix::Direct
+        && dest.links.is_empty()
+        && dest.member == MemberKind::Pointer
+    {
+        let bases = dest.base.into_iter().collect();
+        return Some((bases, Vec::new()));
+    }
+    if let Some(bases) = read_single_scalar_array_member(core, model, roots) {
+        return Some((bases, Vec::new()));
+    }
+    // Form 3: multi-hop chain (`ins->pu->name`) ending in a pointer or scalar-array field.
+    if let Ok(parsed) = crate::indirect_chain_access::parse_chain(core, 0, model, types)
+        && parsed.end == core.len()
+        && matches!(
+            parsed.member_kind,
+            crate::indirect_chain_access::MemberKind::Pointer
+                | crate::indirect_chain_access::MemberKind::Array
+        )
+    {
+        let mut bases = Vec::new();
+        if parsed.dereferenced_root {
+            bases.push(parsed.root.clone());
+        }
+        let chain = crate::indirect_chain_access::AccessChain {
+            root_never_bound: typed_bases.never_bound(&parsed.root),
+            root_bound_untracked: false,
+            root_untracked_only: false,
+            root: parsed.root,
+            dereferenced_root: parsed.dereferenced_root,
+            links: parsed.links,
+            member: parsed.member,
+        };
+        return Some((bases, vec![chain]));
+    }
+    None
+}
+
+fn read_single_scalar_array_member(
+    core: &[&str],
+    model: &TypedAccessModel,
+    roots: &RecordRoots,
+) -> Option<Vec<String>> {
+    let (root, through_pointer, field) = match core {
+        [r, "-", ">", f] if is_name(r) && is_name(f) => (*r, true, *f),
+        [r, ".", f] if is_name(r) && is_name(f) => (*r, false, *f),
+        _ => return None,
+    };
+    let Some(RootEntry::Record { tag, kind, .. }) = roots.entry(root) else {
+        return None;
+    };
+    let kind_ok = if through_pointer {
+        *kind == RootKind::Pointer
+    } else {
+        *kind == RootKind::Object
+    };
+    if !kind_ok || !model.scalar_array_field(tag, field) {
+        return None;
+    }
+    Some(if through_pointer {
+        vec![root.to_owned()]
+    } else {
+        Vec::new()
+    })
+}
+
+fn read_literal_ternary_rhs(
+    tokens: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    typed_bases: &super::UntrackedBases,
+) -> Option<(Vec<String>, Vec<crate::indirect_chain_access::AccessChain>)> {
+    let tokens = strip_outer_parens(tokens);
+    let (q_idx, c_idx) = split_top_level_ternary(tokens)?;
+    let cond = &tokens[..q_idx];
+    let then_arm = &tokens[q_idx + 1..c_idx];
+    let else_arm = &tokens[c_idx + 1..];
+    if cond.is_empty() || then_arm.is_empty() || else_arm.is_empty() {
+        return None;
+    }
+    let mut bases = Vec::new();
+    let mut chains = Vec::new();
+    if !is_scalar_value_expression(cond, model, types) {
+        let extension = |t: &[&str], i: usize| {
+            crate::indirect_chain_access::scalar_chain_end(t, i, model, types)
+        };
+        let plan =
+            crate::typed_field_access::typed_scalar_value_with(cond, model, types, &extension)?;
+        let cond_chains =
+            crate::indirect_chain_access::scalar_chains(cond, model, types, typed_bases);
+        for b in plan.bases {
+            if !bases.contains(&b) {
+                bases.push(b);
+            }
+        }
+        for ch in &cond_chains {
+            if ch.dereferenced_root && !bases.contains(&ch.root) {
+                bases.push(ch.root.clone());
+            }
+        }
+        chains.extend(cond_chains);
+    }
+    for arm in [then_arm, else_arm] {
+        let arm_core = strip_pointer_cast(arm);
+        if is_null_constant(arm_core) || arm_core == ["__qcore_literal__"] {
+            continue;
+        }
+        let (arm_bases, arm_chains) =
+            read_literal_ternary_rhs(arm_core, model, types, typed_bases)?;
+        for b in arm_bases {
+            if !bases.contains(&b) {
+                bases.push(b);
+            }
+        }
+        chains.extend(arm_chains);
+    }
+    Some((bases, chains))
+}
+
+fn split_top_level_ternary(tokens: &[&str]) -> Option<(usize, usize)> {
+    let mut paren = 0usize;
+    let mut bracket = 0usize;
+    let mut q_idx = None;
+    let mut ternary_depth = 0usize;
+    for (i, &t) in tokens.iter().enumerate() {
+        match t {
+            "(" => paren += 1,
+            ")" => paren = paren.checked_sub(1)?,
+            "[" => bracket += 1,
+            "]" => bracket = bracket.checked_sub(1)?,
+            "?" if paren == 0 && bracket == 0 => {
+                if q_idx.is_none() {
+                    q_idx = Some(i);
+                } else {
+                    ternary_depth += 1;
+                }
+            }
+            ":" if paren == 0 && bracket == 0 && q_idx.is_some() => {
+                if ternary_depth == 0 {
+                    return Some((q_idx?, i));
+                }
+                ternary_depth -= 1;
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The syntactic reading of a value, before the classifier decides a call.

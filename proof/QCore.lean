@@ -428,6 +428,7 @@ import QCore.LibraryVersionRange
 import QCore.LifecyclePathFeasibility
 import QCore.LifetimeCorrespondence
 import QCore.ListIteration
+import QCore.LocalPointerArrayStore
 import QCore.ListLengthBound
 import QCore.ListLookup
 import QCore.ListUnlink

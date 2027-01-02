@@ -3511,6 +3511,7 @@ fn const_dropped_write_refusal_unit() {
                 member: sub_object_store::MemberKind::Scalar,
                 links: Vec::new(),
                 prefix: sub_object_store::RootPrefix::Direct,
+                local_array: false,
             },
             value: sub_object_store::StoredValue::Scalar {
                 bases: value_bases.clone(),
