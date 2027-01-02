@@ -68,6 +68,14 @@
 //! path for publication, scope fragment matching uses located paths, and
 //! generator sources / link-line paths resolving outside their declared root
 //! are refused fail-closed (`QCore.MemberPrepassMixedSpelling`).
+//!
+//! Card **MEMBER-PREPASS-ASSEMBLY-UNITS** (rule 12n, amended in place): C's
+//! token-skipping premise does not hold for assembly (`.S`, `.s`) or other
+//! non-C/non-C++ units, which write through offsets and symbols no record
+//! names (and whose `-E` output for `.s` is empty). Every non-C unit that is
+//! not a whole-text C++ unit ([`non_c_prepass_action`]) is recorded as unread
+//! without scoping and opens every member, even when its `-E` text names no
+//! watched token (`QCore.MemberPrepassAssemblyUnits`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -786,6 +794,37 @@ fn read_identifiers(entry: &CompileEntry, scope: &[Outside]) -> Reading {
     }
 }
 
+/// Card **MEMBER-PREPASS-ASSEMBLY-UNITS** (rule 12n, amended in place):
+/// how the member pre-pass classifies a preprocessed non-C unit
+/// (`QCore.MemberPrepassAssemblyUnits.NonCAction`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NonCPrepassAction {
+    /// Whole-text C++ unit naming no watched token: skipped under C/C++'s
+    /// record-definition premise.
+    Skip,
+    /// Whole-text C++ unit naming at least one watched token: recorded as
+    /// unread and scoped to the watched tokens it names.
+    UnreadScoped,
+    /// Assembly unit (`.S`, `.s`, etc.), other non-C/non-C++ unit, or C++
+    /// unit whose `-E` text is not the whole unit: recorded as unread
+    /// without scoping, opening every member fail-closed regardless of
+    /// whether its `-E` text names any watched token.
+    UnreadOpenAll,
+}
+
+/// Pure decision function for a preprocessed non-C unit
+/// (`QCore.MemberPrepassAssemblyUnits.nonCAction`).
+#[must_use]
+pub const fn non_c_prepass_action(whole_text_cxx: bool, names_any_token: bool) -> NonCPrepassAction {
+    if !whole_text_cxx {
+        NonCPrepassAction::UnreadOpenAll
+    } else if names_any_token {
+        NonCPrepassAction::UnreadScoped
+    } else {
+        NonCPrepassAction::Skip
+    }
+}
+
 /// The extensions of a C++ unit (the driver's own).
 const CXX_EXTENSIONS: &[&str] = &["cc", "cp", "cxx", "cpp", "CPP", "c++", "C"];
 
@@ -1339,9 +1378,12 @@ pub fn run(
         );
         round_progress.end("read");
     }
-    // The units the final tokens make relevant but that are not read: a
-    // unit that is not C naming a token, a unit whose preprocessing failed
-    // (its tokens are unknown), and a C unit whose AST failed.
+    // The units that are not read: a whole-text C++ unit naming a final token
+    // (scoped to the tokens it names), any assembly or other non-whole-text-C++
+    // unit regardless of whether its `-E` text names a token (card
+    // MEMBER-PREPASS-ASSEMBLY-UNITS: C's token-skipping premise does not hold
+    // for assembly), a unit whose preprocessing failed (its tokens are
+    // unknown), and a C unit whose AST failed.
     let hashes = tokens
         .iter()
         .map(|token| hash(token))
@@ -1353,18 +1395,24 @@ pub fn run(
     for (index, reading) in readings.iter().enumerate() {
         let key = label(&entries[index]);
         match reading {
-            Reading::Other(ids, why, scope) if names(ids) => {
-                if *scope {
-                    scoped.insert(
-                        key.clone(),
-                        tokens
-                            .iter()
-                            .filter(|token| ids.binary_search(&hash(token)).is_ok())
-                            .cloned()
-                            .collect(),
-                    );
+            Reading::Other(ids, why, whole_text_cxx) => {
+                match non_c_prepass_action(*whole_text_cxx, names(ids)) {
+                    NonCPrepassAction::Skip => {}
+                    NonCPrepassAction::UnreadScoped => {
+                        scoped.insert(
+                            key.clone(),
+                            tokens
+                                .iter()
+                                .filter(|token| ids.binary_search(&hash(token)).is_ok())
+                                .cloned()
+                                .collect(),
+                        );
+                        unread.insert(key, why.clone());
+                    }
+                    NonCPrepassAction::UnreadOpenAll => {
+                        unread.insert(key, why.clone());
+                    }
                 }
-                unread.insert(key, why.clone());
             }
             Reading::Failed(why) => {
                 unread.insert(key, why.clone());
@@ -1372,7 +1420,7 @@ pub fn run(
             Reading::Outside(entry) => {
                 outside.insert(key, scope.outside[*entry].why.clone());
             }
-            _ => {}
+            Reading::C(_) => {}
         }
     }
     for (index, why) in failed_asts {
