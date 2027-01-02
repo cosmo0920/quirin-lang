@@ -333,6 +333,121 @@ impl RunMemberFacts {
         })
     }
 
+    /// Card **LINK-STANDING-MEMBER-CALL-TYPE** (rule 40): every member key
+    /// (`TAG.FIELD`) whose run-wide flows can deliver `function` as a callback
+    /// candidate — directly stored into the member, forwarded through another
+    /// member (`Flow::Member`), or passed as an actual to a setter formal
+    /// (`Flow::Formal` / `Flow::ErasedFormal`), transitively.
+    #[must_use]
+    pub fn members_delivering(&self, function: &str) -> BTreeSet<String> {
+        let mut all_members = BTreeSet::new();
+        for unit in &self.units {
+            all_members.extend(unit.stores.keys().cloned());
+        }
+        let mut delivering = BTreeSet::new();
+        for root in all_members {
+            let mut seen_members = BTreeSet::from([root.clone()]);
+            let mut member_queue = vec![root.clone()];
+            let mut seen_formals = BTreeSet::new();
+            let mut formal_queue = Vec::new();
+            let mut found = false;
+
+            while !found && (!member_queue.is_empty() || !formal_queue.is_empty()) {
+                while let Some(member) = member_queue.pop() {
+                    for unit in &self.units {
+                        if let Some(flows) = unit.stores.get(&member) {
+                            for flow in flows {
+                                match flow {
+                                    Flow::Function { name } if name == function => {
+                                        found = true;
+                                        break;
+                                    }
+                                    Flow::Member { member: next } => {
+                                        if seen_members.insert(next.clone()) {
+                                            member_queue.push(next.clone());
+                                        }
+                                    }
+                                    Flow::Formal {
+                                        function: callee,
+                                        index,
+                                    }
+                                    | Flow::ErasedFormal {
+                                        function: callee,
+                                        index,
+                                    } => {
+                                        let key = (callee.clone(), *index);
+                                        if seen_formals.insert(key.clone()) {
+                                            formal_queue.push(key);
+                                        }
+                                    }
+                                    Flow::Function { .. } | Flow::Null | Flow::Open { .. } => {}
+                                }
+                            }
+                        }
+                        if found {
+                            break;
+                        }
+                    }
+                    if found {
+                        break;
+                    }
+                }
+                if found {
+                    break;
+                }
+                while let Some((callee, index)) = formal_queue.pop() {
+                    for unit in &self.units {
+                        for calls in [&unit.calls, &unit.erased_calls] {
+                            if let Some(flows) = calls.get(&callee).and_then(|at| at.get(&index)) {
+                                for flow in flows {
+                                    match flow {
+                                        Flow::Function { name } if name == function => {
+                                            found = true;
+                                            break;
+                                        }
+                                        Flow::Member { member: next } => {
+                                            if seen_members.insert(next.clone()) {
+                                                member_queue.push(next.clone());
+                                            }
+                                        }
+                                        Flow::Formal {
+                                            function: next_callee,
+                                            index: next_index,
+                                        }
+                                        | Flow::ErasedFormal {
+                                            function: next_callee,
+                                            index: next_index,
+                                        } => {
+                                            let key = (next_callee.clone(), *next_index);
+                                            if seen_formals.insert(key.clone()) {
+                                                formal_queue.push(key);
+                                            }
+                                        }
+                                        Flow::Function { .. } | Flow::Null | Flow::Open { .. } => {}
+                                    }
+                                }
+                            }
+                            if found {
+                                break;
+                            }
+                        }
+                        if found {
+                            break;
+                        }
+                    }
+                    if found {
+                        break;
+                    }
+                }
+            }
+
+            if found {
+                delivering.insert(root);
+            }
+        }
+        delivering
+    }
+
     /// Card CALLBACK-MEMBER-NON-C-UNITS: the same facts, with the unread
     /// units whose reading is scoped to the members they name. A unit of
     /// `scoped` that is not in `unread` is ignored (it opens nothing it

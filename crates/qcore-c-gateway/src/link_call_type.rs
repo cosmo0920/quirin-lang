@@ -63,6 +63,10 @@ use crate::typed_c_ast::{children, kind};
 /// The probe typedef's name prefix.
 pub const PROBE_PREFIX: &str = "__quirin_link_call_type_";
 
+/// Card `LINK-STANDING-MEMBER-CALL-TYPE`: the member-type probe typedef's name
+/// prefix.
+pub const MEMBER_PROBE_PREFIX: &str = "__quirin_link_member_type_";
+
 /// Refusal: the unit gives no type for the callee.
 pub const TYPE_UNAVAILABLE: &str = "call type unavailable";
 /// Refusal: the caller's type and the home definition's type differ.
@@ -126,6 +130,110 @@ fn probe_declarations(
     let unit = view(&source, request, dialect);
     crate::typed_c_ast::filtered_declarations_uncached(&source, &unit, name)
         .map_err(|error| format!("{TYPE_UNAVAILABLE}: {error}"))
+}
+
+fn parse_member_key(member: &str) -> Result<(&str, Vec<&str>), String> {
+    let mut parts = member.split('.');
+    let Some(tag) = parts.next() else {
+        return Err(format!("{TYPE_UNAVAILABLE}: empty member key"));
+    };
+    let fields: Vec<&str> = parts.collect();
+    if fields.is_empty() {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: member key `{member}` has no field segment"
+        ));
+    }
+    validate_identifier(tag).map_err(|_| {
+        format!("{TYPE_UNAVAILABLE}: member key `{member}` has non-identifier record tag `{tag}`")
+    })?;
+    for &field in &fields {
+        validate_identifier(field).map_err(|_| {
+            format!("{TYPE_UNAVAILABLE}: member key `{member}` has non-identifier field `{field}`")
+        })?;
+    }
+    Ok((tag, fields))
+}
+
+fn probe_member_declarations(
+    preprocessed: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    member: &str,
+) -> Result<(Vec<Value>, String), String> {
+    let (tag, fields) = parse_member_key(member)?;
+    let field_chain = fields.join(".");
+    let probe = format!("{MEMBER_PROBE_PREFIX}{tag}_{}", fields.join("_"));
+    let source = format!(
+        "{preprocessed}\ntypedef __typeof__(((struct {tag} *)0)->{field_chain}) {probe};\n"
+    );
+    let unit = view(&source, request, dialect);
+    let values = crate::typed_c_ast::filtered_declarations_uncached(&source, &unit, &probe)
+        .map_err(|error| format!("{TYPE_UNAVAILABLE}: member `{member}`: {error}"))?;
+    Ok((values, probe))
+}
+
+/// Read the canonical function-pointer pointee type of a record member
+/// (`TAG.FIELD` or `TAG.f1.f2`) in a preprocessed unit (card
+/// `LINK-STANDING-MEMBER-CALL-TYPE`, rule 40).
+///
+/// Fails closed (`TYPE_UNAVAILABLE`) if `member` is not a valid `TAG.FIELD...`
+/// path, if `struct TAG` is missing or incomplete, if the field is absent, if
+/// the member is not a pointer to a prototyped function (`FunctionProtoType`),
+/// or if its pointee signature names an untagged record/enum or unsupported
+/// Clang type node.
+pub fn read_member(
+    preprocessed: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    member: &str,
+) -> Result<CallType, String> {
+    let (values, probe) = probe_member_declarations(preprocessed, request, dialect, member)?;
+    from_member_declarations(&values, &probe, member)
+}
+
+fn from_member_declarations(
+    values: &[Value],
+    probe: &str,
+    member: &str,
+) -> Result<CallType, String> {
+    let probes = values
+        .iter()
+        .filter(|value| kind(value) == "TypedefDecl" && value["name"].as_str() == Some(probe))
+        .collect::<Vec<_>>();
+    let [typedef] = probes.as_slice() else {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: member `{member}` has no single type probe"
+        ));
+    };
+    let [tree] = children(typedef) else {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: member `{member}` type probe has no type tree"
+        ));
+    };
+    let field_type = strip_sugar(tree)?;
+    // C11 6.3.2.1p2: lvalue conversion drops top-level qualifiers on the
+    // function-pointer member itself (e.g. `void (* const cb)(int)`).
+    let field_type = if kind(field_type) == "QualType" {
+        strip_sugar(first(field_type)?)?
+    } else {
+        field_type
+    };
+    if kind(field_type) != "PointerType" {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: member `{member}` is not a function pointer ({})",
+            kind(field_type)
+        ));
+    }
+    let pointee = strip_sugar(first(field_type)?)?;
+    if kind(pointee) != "FunctionProtoType" {
+        return Err(format!(
+            "{TYPE_UNAVAILABLE}: member `{member}` pointee is not a prototyped function ({})",
+            kind(pointee)
+        ));
+    }
+    let mut records = BTreeSet::new();
+    let signature = canonical(pointee, &mut records)?;
+    Ok(CallType { signature, records })
 }
 
 /// Read `name`'s prototype type in a preprocessed unit (step 1 and 2).

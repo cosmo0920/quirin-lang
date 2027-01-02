@@ -1119,8 +1119,12 @@ impl LinkStanding {
 
     /// Rule 40 for one caller: keep a held home only when the caller is
     /// linked and the callee's type in the caller unit equals the home
-    /// definition's. Returns the kept imports and each refused home with
-    /// its reason.
+    /// definition's. For a member-delivered candidate (card
+    /// `LINK-STANDING-MEMBER-CALL-TYPE`), every delivering member's
+    /// function-pointer pointee type in the caller unit must also be readable
+    /// and agree with the home definition's type (fail-closed on mismatch or
+    /// missing member type). Returns the kept imports and each refused home
+    /// with its reason.
     pub fn admit(
         &self,
         scoped: qcore_c_gateway::legacy_c::CrossUnitCallerImports,
@@ -1130,7 +1134,7 @@ impl LinkStanding {
         qcore_c_gateway::legacy_c::CrossUnitCallerImports,
         Vec<(String, String)>,
     ) {
-        use qcore_c_gateway::link_call_type::{agree, read_caller, record_layouts};
+        use qcore_c_gateway::link_call_type::{agree, read_caller, read_member, record_layouts};
         let mut refusals = Vec::new();
         let mut kept = BTreeSet::new();
         let preprocessed = caller.preprocessed_source().ok();
@@ -1140,6 +1144,7 @@ impl LinkStanding {
             preprocessor_options: caller.preprocessor_options().to_vec(),
             input: caller.input().clone(),
         };
+        let run_facts = qcore_c_gateway::member_run_facts::installed();
         let caller_layouts = std::cell::OnceCell::new();
         for home in &scoped.homes {
             let facts = if caller_linked {
@@ -1153,11 +1158,6 @@ impl LinkStanding {
             let outcome = if decide(facts).is_some() {
                 Err((Refusal::CallerUnlinked, String::new()))
             } else {
-                let call = preprocessed
-                    .ok_or_else(|| "the caller unit was not preprocessed".to_owned())
-                    .and_then(|source| {
-                        read_caller(source, &request, caller.dialect(), &home.function)
-                    });
                 let home_type = self.home_type(home);
                 let layouts_of = |name: &str| -> Option<Option<String>> {
                     let layouts = caller_layouts.get_or_init(|| {
@@ -1176,24 +1176,79 @@ impl LinkStanding {
                         .ok()
                         .and_then(|(_, layouts)| layouts.get(name).cloned())
                 };
-                agree(
-                    call.as_ref().map_err(String::as_str),
-                    &layouts_of,
-                    home_type
-                        .as_ref()
-                        .as_ref()
-                        .map(|(call, _)| call)
-                        .map_err(String::as_str),
-                    &home_layouts,
-                )
-                .map_err(|detail| {
-                    let refusal = if call.is_ok() && home_type.is_ok() {
-                        Refusal::TypeDiffers
-                    } else {
-                        Refusal::TypeUnavailable
-                    };
-                    (refusal, detail)
-                })
+                let delivering_members = run_facts
+                    .as_ref()
+                    .map(|facts| facts.members_delivering(&home.function))
+                    .unwrap_or_default();
+                let caller_mentions_name = preprocessed
+                    .is_some_and(|source| contains_c_identifier(source, &home.function));
+
+                let mut result: Result<(), (Refusal, String)> = Ok(());
+
+                // Direct call / caller declaration check: always required when
+                // the home is not member-delivered or when the caller unit
+                // mentions the home's name (so a bad/mismatched/block-scope
+                // declaration still fails closed).
+                if delivering_members.is_empty() || caller_mentions_name {
+                    let call = preprocessed
+                        .ok_or_else(|| "the caller unit was not preprocessed".to_owned())
+                        .and_then(|source| {
+                            read_caller(source, &request, caller.dialect(), &home.function)
+                        });
+                    result = agree(
+                        call.as_ref().map_err(String::as_str),
+                        &layouts_of,
+                        home_type
+                            .as_ref()
+                            .as_ref()
+                            .map(|(call, _)| call)
+                            .map_err(String::as_str),
+                        &home_layouts,
+                    )
+                    .map_err(|detail| {
+                        let refusal = if call.is_ok() && home_type.is_ok() {
+                            Refusal::TypeDiffers
+                        } else {
+                            Refusal::TypeUnavailable
+                        };
+                        (refusal, detail)
+                    });
+                }
+
+                // Card LINK-STANDING-MEMBER-CALL-TYPE: every member whose run
+                // closure can deliver `home.function` must have a readable
+                // prototyped function-pointer type in the caller unit whose
+                // canonical signature and named record layouts agree with the
+                // home definition.
+                if result.is_ok() && !delivering_members.is_empty() {
+                    for member in &delivering_members {
+                        let member_call = preprocessed
+                            .ok_or_else(|| "the caller unit was not preprocessed".to_owned())
+                            .and_then(|source| {
+                                read_member(source, &request, caller.dialect(), member)
+                            });
+                        if let Err(detail) = agree(
+                            member_call.as_ref().map_err(String::as_str),
+                            &layouts_of,
+                            home_type
+                                .as_ref()
+                                .as_ref()
+                                .map(|(call, _)| call)
+                                .map_err(String::as_str),
+                            &home_layouts,
+                        ) {
+                            let refusal = if member_call.is_ok() && home_type.is_ok() {
+                                Refusal::TypeDiffers
+                            } else {
+                                Refusal::TypeUnavailable
+                            };
+                            result = Err((refusal, format!("member `{member}`: {detail}")));
+                            break;
+                        }
+                    }
+                }
+
+                result
             };
             match outcome {
                 Ok(()) => {
@@ -1216,6 +1271,28 @@ impl LinkStanding {
         });
         (scoped, refusals)
     }
+}
+
+/// Whether `source` contains `ident` as a standalone C identifier token.
+fn contains_c_identifier(source: &str, ident: &str) -> bool {
+    let bytes = source.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'_' || b.is_ascii_alphabetic() {
+            let start = i;
+            i += 1;
+            while i < bytes.len() && (bytes[i] == b'_' || bytes[i].is_ascii_alphanumeric()) {
+                i += 1;
+            }
+            if &source[start..i] == ident {
+                return true;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -2410,6 +2487,131 @@ extern fn protocol_host(c: ptr<mut, u8>) -> unit contract { requires resource_co
             assert_eq!(refusals.len(), 1, "{refusals:?}");
             assert_eq!(refusals[0].0, "named");
             assert!(refusals[0].1.contains("no prototype"), "{refusals:?}");
+        });
+    }
+
+    /// Card `LINK-STANDING-MEMBER-CALL-TYPE` (rule 40): a member-delivered
+    /// candidate is typed against every delivering member's function-pointer
+    /// pointee type in the caller unit. Even when the caller's declaration of
+    /// the function name matches the home definition, a mismatched or missing
+    /// member function-pointer type fails closed; a matching member type
+    /// admits the candidate (both with and without a name declaration).
+    #[test]
+    fn member_delivered_candidate_requires_matching_member_function_pointer_type() {
+        use qcore_c_gateway::legacy_c::{cross_unit_for_caller, cross_unit_for_linked_caller};
+        if qcore_c_gateway::clang_command().is_err() {
+            return;
+        }
+        let fixture = artifact(vec![strong("cb_home", 0)]);
+        let cb_home_src =
+            "struct s { int a; };\ntypedef struct s s_t;\nvoid cb_home(s_t *p) { return; }\n";
+        let (derived, environment, homes) = derived_homes(&fixture, cb_home_src);
+        assert_eq!(homes.len(), 1);
+        let mut facts = qcore_c_gateway::callback_member_closure::MemberFacts::default();
+        facts.stores.insert(
+            "T.cb".into(),
+            BTreeSet::from([qcore_c_gateway::callback_member_closure::Flow::Function {
+                name: "cb_home".into(),
+            }]),
+        );
+        let run = std::sync::Arc::new(qcore_c_gateway::member_run_facts::RunMemberFacts::new(
+            vec![facts],
+            BTreeMap::new(),
+        ));
+        let held = |scoped: &qcore_c_gateway::legacy_c::CrossUnitCallerImports| {
+            scoped
+                .homes
+                .iter()
+                .map(|home| home.function.clone())
+                .collect::<Vec<_>>()
+        };
+
+        // Negative control 1: caller's declaration of `cb_home` matches home,
+        // but `T.cb` has a mismatched function-pointer type -> refuses.
+        let mismatched_member = prepared(
+            "struct s { int a; };\n\
+             struct T { int (*cb)(int, int); };\n\
+             void cb_home(struct s *);\n\
+             void caller(struct T *t) { (void)t; }\n",
+        );
+        qcore_c_gateway::member_run_facts::scoped(Some(run.clone()), || {
+            let linked = cross_unit_for_linked_caller(
+                mismatched_member.preprocessed_source().unwrap(),
+                &environment,
+                &homes,
+            );
+            assert_eq!(held(&linked), ["cb_home"]);
+            let (kept, refusals) = derived.standing.admit(linked, true, &mismatched_member);
+            assert!(held(&kept).is_empty(), "{:?}", held(&kept));
+            assert_eq!(refusals.len(), 1, "{refusals:?}");
+            assert_eq!(refusals[0].0, "cb_home");
+            assert!(
+                refusals[0].1.starts_with(Refusal::TypeDiffers.phrase())
+                    && refusals[0].1.contains("member `T.cb`"),
+                "{refusals:?}"
+            );
+        });
+
+        // Negative control 2: caller's declaration of `cb_home` matches home,
+        // but `struct T` is missing in caller -> refuses fail-closed.
+        let missing_member = prepared(
+            "struct s { int a; };\n\
+             void cb_home(struct s *);\n\
+             void caller(void) { }\n",
+        );
+        qcore_c_gateway::member_run_facts::scoped(Some(run.clone()), || {
+            let linked = cross_unit_for_linked_caller(
+                missing_member.preprocessed_source().unwrap(),
+                &environment,
+                &homes,
+            );
+            assert_eq!(held(&linked), ["cb_home"]);
+            let (kept, refusals) = derived.standing.admit(linked, true, &missing_member);
+            assert!(held(&kept).is_empty(), "{:?}", held(&kept));
+            assert_eq!(refusals.len(), 1, "{refusals:?}");
+            assert_eq!(refusals[0].0, "cb_home");
+            assert!(
+                refusals[0].1.starts_with(Refusal::TypeUnavailable.phrase())
+                    && refusals[0].1.contains("member `T.cb`"),
+                "{refusals:?}"
+            );
+        });
+
+        // Positive control 1: both caller declaration and `T.cb` match home -> admitted.
+        let matching_both = prepared(
+            "struct s { int a; };\n\
+             struct T { void (*cb)(struct s *); };\n\
+             void cb_home(struct s *);\n\
+             void caller(struct T *t, struct s *p) { t->cb(p); }\n",
+        );
+        qcore_c_gateway::member_run_facts::scoped(Some(run.clone()), || {
+            let linked = cross_unit_for_linked_caller(
+                matching_both.preprocessed_source().unwrap(),
+                &environment,
+                &homes,
+            );
+            let (kept, refusals) = derived.standing.admit(linked, true, &matching_both);
+            assert_eq!(held(&kept), ["cb_home"]);
+            assert!(refusals.is_empty(), "{refusals:?}");
+        });
+
+        // Positive control 2: caller does not declare `cb_home`, only defines
+        // matching `T.cb` -> admitted when held through member facts.
+        let matching_member_only = prepared(
+            "struct s { int a; };\n\
+             struct T { void (*cb)(struct s *); };\n\
+             void caller(struct T *t, struct s *p) { t->cb(p); }\n",
+        );
+        qcore_c_gateway::member_run_facts::scoped(Some(run), || {
+            let scoped = cross_unit_for_caller(
+                matching_member_only.preprocessed_source().unwrap(),
+                &environment,
+                &homes,
+            );
+            assert_eq!(held(&scoped), ["cb_home"]);
+            let (kept, refusals) = derived.standing.admit(scoped, true, &matching_member_only);
+            assert_eq!(held(&kept), ["cb_home"]);
+            assert!(refusals.is_empty(), "{refusals:?}");
         });
     }
 }
