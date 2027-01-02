@@ -686,6 +686,17 @@ impl Parser<'_> {
         {
             return None;
         }
+        if root_is_incomplete
+            && destination.member == sub_object_store::MemberKind::Pointer
+            && destination.base.is_some()
+            && (matches!(
+                syntax,
+                sub_object_store::ValueSyntax::Name(_)
+                    | sub_object_store::ValueSyntax::PointerExpr { .. }
+            ) || !super::value_connective_route::idle())
+        {
+            return None;
+        }
         let (value, value_bases) = match syntax {
             sub_object_store::ValueSyntax::PointerExpr {
                 bases,

@@ -26,19 +26,19 @@ mod clang_gap;
 use clang_gap::*;
 
 /// Negative fail-closed: a self-recursive helper called in a branch condition
-/// (`if (rec_helper(n))`) lies in its own recursive component and must not be
-/// admitted on a provisional summary.
+/// (`if (rec_helper(p, n - 1) != 0)`) lies in its own recursive component and
+/// must not be admitted on a provisional summary.
 #[test]
 fn self_recursive_helper_in_condition_is_refused() {
     if !clang_available() {
         return;
     }
     let source = "\
-int rec_helper(int n) {
+int rec_helper(void *p, int n) {
     if (n <= 0) {
-        return 0;
+        return p != 0;
     }
-    if (rec_helper(n - 1)) {
+    if (rec_helper(p, n - 1) != 0) {
         return 1;
     }
     return 0;
@@ -49,29 +49,29 @@ int rec_helper(int n) {
 }
 
 /// Negative fail-closed: a mutually-recursive helper called in a branch
-/// condition (`if (ping(n))`) shares the caller's recursive component and
-/// must not be admitted on a provisional summary.
+/// condition (`if (ping(p, n) != 0)`) shares the caller's recursive component
+/// and must not be admitted on a provisional summary.
 #[test]
 fn mutually_recursive_helper_in_condition_is_refused() {
     if !clang_available() {
         return;
     }
     let source = "\
-static int ping(int n);
-int subject(int n) {
+static int ping(void *p, int n);
+int subject(void *p, int n) {
     if (n <= 0) {
-        return 0;
+        return p != 0;
     }
-    if (ping(n)) {
+    if (ping(p, n) != 0) {
         return 1;
     }
     return 0;
 }
-static int ping(int n) {
+static int ping(void *p, int n) {
     if (n <= 0) {
-        return 0;
+        return p != 0;
     }
-    return subject(n - 1);
+    return subject(p, n - 1);
 }
 ";
     let run = g(source);

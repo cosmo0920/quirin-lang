@@ -849,6 +849,11 @@ pub(crate) fn has_pointer_store(cfg: &crate::legacy_c::LegacyCfg) -> bool {
                 if !(store.owner.is_none()
                     && store.value == "null"
                     && store.place.ends_with(" (initializer)"))
+        ) || matches!(
+            &node.instruction,
+            crate::legacy_c::LegacyInstruction::SubObjectStore { destination, .. }
+                if destination.member == crate::legacy_c::sub_object_store::MemberKind::Pointer
+                    && !destination.local_array
         )
     })
 }
