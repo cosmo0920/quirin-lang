@@ -512,8 +512,11 @@ import QCore.JoinedProvenanceCycleSites
 import QCore.JoinedProvenanceCycles
 import QCore.JoinedProvenanceReleaseNullable
 import QCore.JoinedProvenanceRoundBound
+import QCore.JpcConsumptionExitCustody
 import QCore.JpcOffCycleReach
+import QCore.JpcPremiseCensusCyclicity
 import QCore.JpcTransferSoundPremise
+import QCore.JpcUniquenessEntryAgreement
 import QCore.JsonTextCanonicalOrder
 import QCore.JumpedShadowFormalReadings
 import QCore.KeyedLookupComparatorEffects
@@ -538,6 +541,8 @@ import QCore.LibcurlContractPlugin
 import QCore.LibraryVersionRange
 import QCore.LifecyclePathFeasibility
 import QCore.LifetimeCorrespondence
+import QCore.LinkStandingIndirectRecordIdentity
+import QCore.LinkStandingMemberCallType
 import QCore.LinkStandingNoProtoZeroParams
 import QCore.LinkStandingUnnamedRecordLayout
 import QCore.ListIteration
@@ -899,6 +904,9 @@ import QCore.ReservedSpelling
 import QCore.ResidualAccessReadings
 import QCore.Resource
 import QCore.ResourceCalls
+import QCore.ResourceHelpersGeneralAbi
+import QCore.ResourceHelpersSubloans
+import QCore.ResourceHelpersTypedErrors
 import QCore.ResourceHelpersUncalledProof
 import QCore.ResourceKinds
 import QCore.ResourceViewClassification

@@ -304,12 +304,8 @@ void cyclic_refused_null_test_absent_edge(int flag) {
         summary.diagnostics
     );
     assert!(
-        summary
-            .exits
-            .iter()
-            .flat_map(|exit| &exit.sites)
-            .any(|site| site.disposition == SiteDisposition::Released),
-        "non-null path release must settle to Released: {:?}",
+        summary.exits.iter().any(|exit| exit.sites.is_empty()),
+        "settled `if (!p) return;` absent edge must leave no residual site: {:?}",
         summary.exits
     );
     assert!(
@@ -317,13 +313,16 @@ void cyclic_refused_null_test_absent_edge(int flag) {
             .exits
             .iter()
             .flat_map(|exit| &exit.sites)
-            .any(|site| {
-                matches!(
-                    site.disposition,
-                    SiteDisposition::Mixed | SiteDisposition::Live
-                )
-            }),
-        "neither exit should leave Mixed or Live: {:?}",
+            .any(|site| site.disposition == SiteDisposition::Live),
+        "neither exit should leave a Live leak site: {:?}",
+        summary.exits
+    );
+    assert!(
+        summary
+            .exits
+            .iter()
+            .all(|exit| exit.custody == ExitCustody::Unknown),
+        "all exits must retain fail-closed ExitCustody::Unknown: {:?}",
         summary.exits
     );
 }

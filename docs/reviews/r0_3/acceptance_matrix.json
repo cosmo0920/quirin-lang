@@ -9395,13 +9395,6 @@
       "source": "docs/reports/archive/language-and-tooling/card-scope-guard/README.md"
     },
     {
-      "id": "JPC-UNIQUENESS-ENTRY-AGREEMENT-UNSTATED",
-      "title": "acyclic_solution_is_unique holds only among solutions agreeing at the entry, and the ledger states it without that condition",
-      "why": "AGENTS.md: 'the fixed-point equation has exactly one solution on an acyclic graph (acyclic_solution_is_unique), so no acyclic body's verdict can move.' The theorem (proof/QCore/JoinedProvenanceCycles.lean:101) additionally requires (root : a g.entry = b g.entry), so it proves uniqueness only AMONG SOLUTIONS AGREEING AT THE ENTRY. As written the ledger sentence is false - solutions differing at the entry exist - and what is true is 'exactly one solution per entry value'. The load-bearing step, that the wave-31 topological pass and the fixed point seed the entry identically, is unstated in both the report (:144-147) and AGENTS.md. DISCHARGE: state the entry-agreement condition where the theorem is cited, and state or prove that the two routes agree at the entry.",
-      "source": "docs/reports/archive/language-and-tooling/stability-reeval-2/README.md",
-      "recorded_by": "STABILITY-REEVAL-2"
-    },
-    {
       "id": "FOREVER-FOR-EXIT-EDGE-UNOWNED",
       "title": "Constraint 5c says modelling for(;;) exactly is untaken and would need Lean plus a re-pin; the shipped CFG builder has done it since Cycle 19 with neither",
       "why": "AGENTS.md constraint 5c: 'the rule does not generalise to while (1) or for (;;): modelling those exactly would remove an EXIT edge, which is the accusing direction and needs its own Lean statement and re-pin (CONSTANT-DO-WHILE-OTHER-CONSTANTS).' True of while (1): Statement::While sets successors = vec![body_entry, continuation] UNCONDITIONALLY (legacy_c.rs:5027). FALSE of for (;;): legacy_c.rs:3277 sets condition_always_true = condition.is_empty(), and legacy_c.rs:5056 then makes the header's successors vec![body_entry], removing the exit edge. Dated by git log -S to 490f5151 'Complete Cycle 19 control-flow foundation', untouched by wave 35, and proof/QCore/ConstantDoWhile.lean contains no statement about it. NOT A SOUNDNESS CLAIM: an omitted for condition is replaced by a nonzero constant (C11 6.8.5.3) so the removal is exact, and break still reaches continuation because the builder pushes break_targets before compiling the body. The finding is that a STANDING CONSTRAINT ASSERTS A PROPERTY OF THE CODE THE CODE CONTRADICTS, and that the neighbour it misdescribes is unowned - the same shape as CONSTANT-DO-WHILE-SCALAR-ROUTE-UNOWNED, which WAS recorded. DISCHARGE: narrow 5c's sentence to while (1), record the pre-existing for(;;) route as a second unowned neighbour, and add a pinning test driving for(;;) with and without a break. AMENDED (FT-1, base d861b75a6): rule 5c (docs/agents/rules/5c.md:21-33) is now narrowed to while(1) and records for(;;), and scalar_route_exit_edge.rs:412 pins for(;;) without break; the CFG builder moved to crates/qcore-c-gateway/src/legacy_cfg_builder.rs, and the for(;;) with-break pinning test and Lean ownership remain open.",
@@ -9433,20 +9426,6 @@
       "id": "JPC-40-UNARCHIVED",
       "title": "The '40 deriving functions' and the 14-site premise table are report sentences with no archived script, log or test",
       "why": "docs/reports/joined-provenance-cycles/README.md:36 and :228 publish '40 of them derive at least one real site fact' and :237-242 the 14-reached/0-passed premise table. Neither is backed by an archived artifact: logs/census.txt does not contain 40 nor any deriving-function count, scripts/census.py computes only populations 1-3 (659/74/67) and never reads fixed-point output, and section 10's reproduction recipe does not invoke the one thing that could produce them - scripts/legacy_joined_provenance.instrumented.rs's QCORE_JPC_FIXPOINT and QCORE_JPC_PREMISE emitters. The data is re-derivable but the reduction was done by hand and not kept. DISCHARGE: add the two reducer scripts and their logs under docs/reports/joined-provenance-cycles/{scripts,logs}/ and list them in section 10, or restate both numbers in the report as measured once and not archived.",
-      "source": "docs/reports/archive/language-and-tooling/stability-reeval-2/README.md",
-      "recorded_by": "STABILITY-REEVAL-2"
-    },
-    {
-      "id": "JPC-PREMISE-CENSUS-BLIND-TO-CYCLICITY",
-      "title": "The archived premise census records no function name and no cyclicity flag, so it cannot say whether the cyclic arm's output ever reached a consumer",
-      "why": "docs/reports/joined-provenance-cycles/scripts/legacy_joined_provenance.instrumented.rs:456-459 emits only {\"site\":N,\"blocking\":\"...\"}. The 40 functions that derive facts and the 14 sites that reach the release_site gate may therefore be entirely disjoint sets, and the corpus evidence does not establish that the CYCLIC arm's output has ever reached a downstream consumer. The test suite does drive cyclic-to-consumed (see JPC-CONSUMPTION-ONLY-IN-EXIT-CUSTODY); the corpus does not, and cannot be asked. DISCHARGE: re-run the premise census with function and cyclic on each line and publish the cyclic/acyclic split of the 14, and whether they intersect the 40.",
-      "source": "docs/reports/archive/language-and-tooling/stability-reeval-2/README.md",
-      "recorded_by": "STABILITY-REEVAL-2"
-    },
-    {
-      "id": "JPC-CONSUMPTION-ONLY-IN-EXIT-CUSTODY",
-      "title": "A cyclic-derived fact is consumed only through exit custody in tests and never at all on the corpus",
-      "why": "MEASURED, both halves. The consumption chain is real and verdict-bearing: legacy_c.rs:6224 derive -> :6250 release_site -> :6263 finish_release, which at legacy_joined_provenance.rs:388-389 inserts RELEASED and clears unresolved_effect_sites, both then read by report_leaks (legacy_c.rs:7945), site_disposition (:5919), observe_exit (:5950) and W4 at legacy_summary.rs:705. The test a_cycle_beside_an_off_cycle_acquisition_still_settles_the_release (crates/qcore-c-gateway/tests/unit/legacy_c.rs:1693) drives it, and the card's own logs/mutations.txt shows three separate mutations turn it red, so it is non-vacuous. BUT the assertions are only on exit-site disposition (Released present, Mixed absent), i.e. the ExitCustody/W4-summary channel; no test drives a cyclic CFG to a changed diagnostic, leak row or function status, and on the pinned corpus the release_site gate passes 0 times in 14 so nothing is consumed there at all. DISCHARGE: a test in which a cyclic body's settled release changes a derived parameter mode at legacy_summary.rs:705 or an ExitCustody a caller reads, or an explicit statement that this route's consumption channel is exit custody only.",
       "source": "docs/reports/archive/language-and-tooling/stability-reeval-2/README.md",
       "recorded_by": "STABILITY-REEVAL-2"
     },
@@ -10109,27 +10088,6 @@
       "title": "Connect additional executable annotation surfaces to checked value types",
       "why": "This wave extends only legacy integer literal annotations; other routes retain exact grammars. Discharge for a widened route requires connecting its established value type to annotation compatibility and adding reference/emission evidence.",
       "source": "docs/reports/archive/language-and-tooling/source-annotation-enforcement/README.md",
-      "recorded_by": "RESOURCE-BOUNDARIES-INTEGRATION"
-    },
-    {
-      "id": "RESOURCE-HELPERS-GENERAL-ABI",
-      "title": "Extend resource calls beyond the closed executable profile",
-      "why": "Direct acyclic resource helpers are not a general resource function type system or separately compiled ABI. Discharge requires checked call boundaries for separately compiled resource functions.",
-      "source": "docs/reports/resource-helper-functions/README.md",
-      "recorded_by": "RESOURCE-BOUNDARIES-INTEGRATION"
-    },
-    {
-      "id": "RESOURCE-HELPERS-SUBLOANS",
-      "title": "Model resource helper subloans and returned borrows",
-      "why": "Loans cover a whole buffer for one call. Discharge requires checked lifetime/path rules for range subloans, returned/stored loans and relending.",
-      "source": "docs/reports/resource-helper-functions/README.md",
-      "recorded_by": "RESOURCE-BOUNDARIES-INTEGRATION"
-    },
-    {
-      "id": "RESOURCE-HELPERS-TYPED-ERRORS",
-      "title": "Add resource helper typed errors and recovery",
-      "why": "Allocation failure has process-exit behavior and refuses surviving ownership. Discharge requires a checked per-error-edge cleanup model for typed errors, recovery and resource payloads.",
-      "source": "docs/reports/resource-helper-functions/README.md",
       "recorded_by": "RESOURCE-BOUNDARIES-INTEGRATION"
     },
     {
@@ -12548,13 +12506,6 @@
       "recorded_by": "CURRENT-MONKEY-LINKED-CONFIGURATION"
     },
     {
-      "id": "LINK-STANDING-INDIRECT-RECORD-IDENTITY",
-      "title": "Rule 40's call-type check compares records reached through a member pointer by tag only",
-      "why": "Rule 40 (LINK-STANDING) compares a cross-unit callee's canonical signature and, for each tagged record the signature names, Clang's canonical layout where both units complete it. A record reached only through a member pointer of such a record is compared by tag alone, and enumeration constants are not compared, so two units whose same-tag definitions differ one pointer level down would still agree (an incompatible-type call the C standard leaves undefined). DISCHARGE: a transitive layout comparison over every record reachable from the signature, or a DWARF cross-check of the home object's subprogram type against the caller's, with the measured refusals.",
-      "source": "docs/reports/archive/language-and-tooling/link-standing/README.md",
-      "recorded_by": "LINK-STANDING"
-    },
-    {
       "id": "GATE-SLOT-LANE-DEFAULTS-REVIEW",
       "title": "Review the short lane's bounds against receipts",
       "why": "Registered by GATE-SLOT-SHORT-JOB-LANE. The lane's two slots, 30 min default and 1 h cap wall bound, 1G/2G declared budgets, 4 GiB hard stop, and the hour-long wait of a suite for lane jobs (SHORT_DRAIN_BOUND) were chosen from one measured case (prepare clang-build --link: 3 min 17 s, 832 MB largest process), not from a census. Receipts now carry limits.max_wall_seconds, lane.* and the tree's peak resident set. DISCHARGE: a review of a period of lane receipts (waits, overruns, memory stops, suite waits for the lane) with the defaults kept or changed by a recorded decision. Related: whether a cargo build of the root workspace qualifies (it was not measured; six rustc jobs may sum past the hard stop).",
@@ -12781,13 +12732,6 @@
       "why": "OPENSSL-PROVIDER-PLUGIN's census: src/tls/openssl.c (73 OpenSSL functions, 133 sites), flb_crypto.c, flb_hmac.c, flb_hash.c, flb_oauth2.c, flb_fips.c, flb_utils.c and out_azure_kusto call OpenSSL, and none is a unit of the corpus, system, slice or the user's current run (Monkey's lib/monkey/plugins/tls/tls_openssl.c neither). DISCHARGE: a selection that brings them into a route (with the OpenSSL user load path), measured.",
       "source": "docs/reports/archive/contracts-and-premises/openssl-provider-plugin/README.md",
       "recorded_by": "OPENSSL-PROVIDER-PLUGIN"
-    },
-    {
-      "id": "LINK-STANDING-MEMBER-CALL-TYPE",
-      "title": "Rule 40 types a member-delivered candidate by the caller's declaration of its name, not by the member's function-pointer type",
-      "why": "A home reached through a member invocation (a candidate of the member's run closure) is admitted by rule 40 when the caller's declaration of its name has the home definition's type (conditions 14 and 15). The call itself goes through the member's function-pointer type, which rule 40 does not compare with the definition; the storing unit's assignment is the only place their compatibility is checked, by the compiler. Observation, not a measured defect: no admitted member-delivered home has been shown to differ. DISCHARGE: compare the invoked member's pointee type with the home definition's (both canonical, as condition 15) for a candidate held only through member facts, or show the store-site compatibility is enforced, with Lean parity in QCore.CrossUnitSummary.",
-      "source": "docs/reports/archive/language-and-tooling/link-standing-import-limiters/README.md",
-      "recorded_by": "LINK-STANDING-IMPORT-LIMITERS"
     },
     {
       "id": "UNKNOWN-ALIAS-REFUSAL-HAND-ON-CENSUS",
