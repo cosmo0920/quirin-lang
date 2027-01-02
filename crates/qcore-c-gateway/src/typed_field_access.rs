@@ -2687,28 +2687,28 @@ struct Declarator {
     dimensions: usize,
 }
 
-/// Split one declaration group into its specifiers and its first declarator.
-fn split_declarator<'a>(group: &[&'a str]) -> Option<(Vec<&'a str>, Declarator)> {
-    let declarator = read_declarator(group)?;
-    let mut rest = group;
-    if declarator.array {
-        while rest.last() == Some(&"]") {
-            let open = rest.iter().rposition(|text| *text == "[")?;
-            rest = &rest[..open];
-        }
-    }
-    if declarator.name.is_some() {
-        rest = &rest[..rest.len().checked_sub(1)?];
-    }
-    for _ in 0..declarator.stars {
-        rest = &rest[..rest.len().checked_sub(1)?];
-    }
-    Some((rest.to_vec(), declarator))
+/// Card **W43-RETURN-ACCESS-OPERANDS**: pointer qualifiers that may follow `*`
+/// in a C pointer declarator (`const T * const p`, `T * restrict p`, etc.)
+/// without introducing side-effecting access semantics. `volatile` and
+/// `_Atomic` are deliberately absent so `* volatile p` and `* _Atomic p` stay
+/// refused fail-closed. Mirrors `QCore.ReturnAccessOperands.admittedPointerQualifier`.
+const ADMITTED_POINTER_QUALIFIERS: &[&str] = &["const", "restrict", "__restrict", "__restrict__"];
+
+fn is_admitted_pointer_qualifier(token: &str) -> bool {
+    ADMITTED_POINTER_QUALIFIERS.contains(&token)
 }
 
-/// Read one declarator suffix: trailing array brackets, a name, and the stars
-/// that precede it. An abstract declarator (`const char *`) has no name.
-fn read_declarator(group: &[&str]) -> Option<Declarator> {
+/// Parse a declarator suffix from the right of `group`, returning the leading
+/// unconsumed slice (the declaration specifiers for the first declarator, or
+/// empty for a subsequent comma-separated declarator) together with the parsed
+/// [`Declarator`].
+///
+/// Card **W43-RETURN-ACCESS-OPERANDS**: accepts top-level pointer qualifiers
+/// (`const`, `restrict`, `__restrict`, `__restrict__`) after `*` (for example
+/// `const struct item * const p`, `struct item * const p`, or abstract
+/// `const struct item * const`), while leaving `volatile` and `_Atomic`
+/// unconsumed so they remain rejected fail-closed.
+fn read_declarator_prefix<'s, 'a>(group: &'s [&'a str]) -> Option<(&'s [&'a str], Declarator)> {
     let mut rest = group;
     let mut array = false;
     let mut fixed_array = true;
@@ -2738,14 +2738,46 @@ fn read_declarator(group: &[&str]) -> Option<Declarator> {
             rest.get(rest.len().wrapping_sub(2)),
             Some(&"struct") | Some(&"union") | Some(&"enum")
         ) {
-            return Some(declarator);
+            return Some((rest, declarator));
         }
         declarator.name = Some(last.to_owned());
         rest = &rest[..rest.len() - 1];
     }
-    while rest.last() == Some(&"*") {
-        declarator.stars += 1;
-        rest = &rest[..rest.len() - 1];
+    // Peel `* [const|restrict|__restrict|__restrict__]*` groups from the right.
+    // Only consume trailing pointer qualifiers when a `*` actually precedes
+    // them, so specifier qualifiers like `int const x` remain in `rest`.
+    loop {
+        let mut before_quals = rest;
+        while before_quals
+            .last()
+            .is_some_and(|text| is_admitted_pointer_qualifier(text))
+        {
+            before_quals = &before_quals[..before_quals.len() - 1];
+        }
+        if before_quals.last() == Some(&"*") {
+            declarator.stars += 1;
+            rest = &before_quals[..before_quals.len() - 1];
+        } else {
+            break;
+        }
+    }
+    Some((rest, declarator))
+}
+
+/// Split one declaration group into its specifiers and its first declarator.
+fn split_declarator<'a>(group: &[&'a str]) -> Option<(Vec<&'a str>, Declarator)> {
+    let (rest, declarator) = read_declarator_prefix(group)?;
+    Some((rest.to_vec(), declarator))
+}
+
+/// Read one declarator suffix (after `,`): trailing array brackets, a name,
+/// and the stars (with optional admitted pointer qualifiers) that precede it.
+/// Any unconsumed prefix (such as `* volatile b` or `* _Atomic b`) refuses
+/// fail-closed.
+fn read_declarator(group: &[&str]) -> Option<Declarator> {
+    let (rest, declarator) = read_declarator_prefix(group)?;
+    if !rest.is_empty() {
+        return None;
     }
     Some(declarator)
 }
@@ -5977,5 +6009,75 @@ mod tests {
             typedef union u_item { struct sub *sub; int tag; } u_item_t;\n\
             void f(u_item_t *p, struct sub *s) { p->sub = s; }\n";
         assert_eq!(analyze_status(union_store_src), "Unknown");
+    }
+
+    #[test]
+    fn w43_return_access_operands_pointer_qualifiers() {
+        let m = model(
+            "\
+            struct item { const struct item * const next; int x; }; \
+            typedef struct item item_t;",
+        );
+
+        // Positive: top-level `const`, `restrict`, `__restrict`, `__restrict__`
+        // after `*` resolve to `RecordPointer("item")`.
+        for params in [
+            "const struct item * const p",
+            "struct item * const p",
+            "struct item * restrict p",
+            "struct item * __restrict p",
+            "struct item * __restrict__ p",
+            "const struct item * const restrict p",
+            "const item_t * const p",
+            "item_t * const p",
+        ] {
+            let fn_types = types(&m, params, "");
+            assert_eq!(
+                fn_types.declared("p"),
+                Some(&DeclaredType::RecordPointer("item".into())),
+                "expected RecordPointer(\"item\") for `{params}`"
+            );
+        }
+
+        // Local declaration with top-level pointer qualifier and multi-declarator.
+        let local_types = types(
+            &m,
+            "const struct item * const p",
+            "const struct item * const a = p, * const b = p;",
+        );
+        assert_eq!(
+            local_types.declared("a"),
+            Some(&DeclaredType::RecordPointer("item".into()))
+        );
+        assert_eq!(
+            local_types.declared("b"),
+            Some(&DeclaredType::RecordPointer("item".into()))
+        );
+
+        // Struct member `const struct item * const next;` is continuable.
+        assert_eq!(m.record_pointer_field("item", "next"), Some("item"));
+
+        // Negative controls: `volatile` and `_Atomic` after `*` (or on pointee)
+        // stay `Opaque` fail-closed.
+        for params in [
+            "struct item * volatile p",
+            "struct item * _Atomic p",
+            "const struct item * const volatile p",
+            "const struct item * volatile const p",
+            "struct item * const _Atomic p",
+            "volatile struct item * const p",
+            "_Atomic struct item * const p",
+        ] {
+            let fn_types = types(&m, params, "");
+            assert_eq!(
+                fn_types.declared("p"),
+                Some(&DeclaredType::Opaque),
+                "expected Opaque for `{params}`"
+            );
+        }
+
+        // Post-comma declarator with `volatile` after `*` refuses fail-closed.
+        let refused_multi = types(&m, "struct item *p", "struct item *a = p, * volatile b = p;");
+        assert!(!refused_multi.is_readable());
     }
 }

@@ -363,7 +363,11 @@ impl Parser<'_> {
         if plan.is_none() {
             self.record_residual_shape(line, &texts, Residual::Return);
         }
-        Some((self.typed_read(plan?), false))
+        let mut plan = plan?;
+        // Card W43-RETURN-ACCESS-OPERANDS: ensure dereferenced bound-untracked
+        // roots in access-only return expressions are marked for flow check.
+        super::bound_untracked_store_address_route::mark_scalar_chains(self, &mut plan.chains);
+        Some((self.typed_read(plan), false))
     }
 
     /// Hook: one call actual the lexical recogniser refused, at a position the
