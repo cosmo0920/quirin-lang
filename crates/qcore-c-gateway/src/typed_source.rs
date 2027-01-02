@@ -1033,6 +1033,14 @@ impl Importer<'_> {
                 ))
             }
             ("CallExpr", [callee, arguments @ ..]) => {
+                // CG19/CG28-LEGACY-SYNC-BUILTINS (rules 11i, 11t): atomic and
+                // legacy `__sync_*` builtins lowered by Clang as `CallExpr`
+                // (`__sync_synchronize`, sized `__sync_*_{1,2,4,8}`, fences)
+                // must be refused by the atomic source route rather than
+                // admitted as ordinary calls.
+                if let Some(reason) = crate::atomic_source_route::typed_source_refusal(node) {
+                    return Err(reason);
+                }
                 let [reference] = children(callee) else {
                     return Err("indirect or unmodeled call".into());
                 };
