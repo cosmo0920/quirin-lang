@@ -5225,6 +5225,15 @@ fn admit_unchecked_callee(
         );
         return None;
     }
+    // Card SUPERSESSION-OTHER-CONSUMERS: a conflicted callee is declared in
+    // the selected environment (withheld because its bundles conflict), so an
+    // `unsafe extern fn` waiver must not silently bypass the conflict.
+    if let Some(message) =
+        contracts.and_then(|c| qcore_contract::extern_bridge::contract_conflict_refusal(name, c))
+    {
+        refuse("Q034", message);
+        return None;
+    }
     // Card `NATIVE-LIBRARY-CONTRACT-SLICE`, the third face of the same rule, and
     // a **measured non-addition**. `Q034` refuses a waiver for a name the
     // contract *environment* declares; `Q042` refuses a contract for a name the
@@ -5856,6 +5865,21 @@ fn admit_extern_callees(
             // uncontracted as an undeclared one; the refusal names the review.
             if let Some(message) =
                 qcore_contract::extern_bridge::pending_review_refusal(name, contracts)
+            {
+                diagnostics.push(map_raw_diagnostic(
+                    "Q023",
+                    SemanticPass::ExternCall,
+                    *span,
+                    message,
+                    ranges,
+                ));
+                continue;
+            }
+            // Card SUPERSESSION-OTHER-CONSUMERS: a function withheld for
+            // conflicting contract bundles is in no table; name the conflict
+            // (`contract-conflict`) rather than reporting an absent contract.
+            if let Some(message) =
+                qcore_contract::extern_bridge::contract_conflict_refusal(name, contracts)
             {
                 diagnostics.push(map_raw_diagnostic(
                     "Q023",
@@ -8456,8 +8480,12 @@ fn compile_ffi_source(
                 ranges,
             )]
         })?;
+        // Card SUPERSESSION-OTHER-CONSUMERS: read `#c_ffi` declarations from
+        // the post-supersession retained sources so a conflicted `#c_ffi`
+        // declaration is withheld rather than admitted from raw inputs.
         let marked =
-            qcore_contract::contract_loader::ffi_declarations(sources).map_err(load_refusal)?;
+            qcore_contract::contract_loader::ffi_declarations(contracts.source_assumptions())
+                .map_err(load_refusal)?;
         let signatures =
             qcore_contract::extern_bridge::declared_signatures(&contracts).map_err(load_refusal)?;
         for declaration in declarations {
@@ -8526,6 +8554,21 @@ fn compile_ffi_source(
                 });
             if let Some(message) =
                 qcore_contract::extern_bridge::unevaluated_pin_refusal(name, &contracts)
+            {
+                errors.push(map_raw_diagnostic(
+                    "Q023",
+                    SemanticPass::ExternCall,
+                    span,
+                    message,
+                    ranges,
+                ));
+                continue;
+            }
+            // Card SUPERSESSION-OTHER-CONSUMERS: a conflicted callee is
+            // withheld from both marked `#c_ffi` and ordinary contract tables;
+            // report `contract-conflict` rather than an absent contract.
+            if let Some(message) =
+                qcore_contract::extern_bridge::contract_conflict_refusal(name, &contracts)
             {
                 errors.push(map_raw_diagnostic(
                     "Q023",

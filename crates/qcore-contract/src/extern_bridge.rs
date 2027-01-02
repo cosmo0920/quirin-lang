@@ -59,6 +59,16 @@ pub fn declared_signatures(
     contracts: &ResourceContracts,
 ) -> Result<BTreeMap<String, DeclaredExternSignature>, String> {
     if contracts.source_assumptions().is_empty() {
+        // Card SUPERSESSION-OTHER-CONSUMERS: when every declaration in the
+        // selected modules was withheld as a contract conflict, the loader
+        // drops all empty modules from `source_assumptions` and records the
+        // conflicts in `contract_conflict()`. Return an empty signature map so
+        // callers reach `contract_conflict_refusal` rather than misreporting
+        // a programmatically constructed environment. Zero contracts are
+        // admitted, so this remains fail-closed.
+        if !contracts.contract_conflict().is_empty() {
+            return Ok(BTreeMap::new());
+        }
         return Err(
             "the selected extern contract environment retains no declared source text; a programmatically constructed environment is not source-backed"
                 .into(),
@@ -162,6 +172,35 @@ pub fn unevaluated_pin_refusal(name: &str, contracts: &ResourceContracts) -> Opt
     Some(format!(
         "`{name}`'s declared contract carries a pinned revision mode whose pin has not been \
          evaluated against an audited source on this route (unevaluated-pin), so it admits no call"
+    ))
+}
+
+/// Card SUPERSESSION-OTHER-CONSUMERS (contract spec §C06.6): the refusal for a
+/// callee whose contract bundles conflict and are withheld from every table, or
+/// `None` if it is not conflicted.
+///
+/// The loader withholds such a declaration from every function table, so
+/// `contracts.contract(name)` and `contracts.relational_contract(name)` are
+/// already `None` and every route already refuses the callee; this names the
+/// conflict reason and candidate modules with the `contract-conflict` marker
+/// (`ReasonCategory::ContractConflict`, `Unknown`, never `Safe`, `Unsafe` or
+/// `Pending`) so non-legacy consumers report a contract conflict rather than an
+/// absent declaration. A conflicted contract is never joined into a
+/// [`DeclaredContract`], so it can neither admit a call nor contribute a
+/// custody effect.
+#[must_use]
+pub fn contract_conflict_refusal(name: &str, contracts: &ResourceContracts) -> Option<String> {
+    let conflict = contracts.contract_conflict().get(name)?;
+    let modules = conflict
+        .declarations
+        .iter()
+        .map(|declaration| declaration.candidate.module.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(format!(
+        "`{name}` is a callee whose contract bundles conflict ({}; contract-conflict), so it \
+         admits no call: {modules}",
+        conflict.reason.as_str()
     ))
 }
 
@@ -329,8 +368,63 @@ const fn return_mode(mode: ResourceReturnMode) -> Option<ContractReturnMode> {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{declared_contract, declared_signatures, pending_review_refusal};
+    use super::{
+        contract_conflict_refusal, declared_contract, declared_signatures, pending_review_refusal,
+    };
     use crate::contract_loader::load_resource_contract_sources;
+    use qcore_schemas::reason::ReasonCategory;
+
+    /// Card SUPERSESSION-OTHER-CONSUMERS: a callee withheld for conflicting
+    /// contract bundles produces a `contract-conflict` refusal that classifies
+    /// as `ReasonCategory::ContractConflict` (never `AwaitingHumanReview`), and
+    /// `declared_signatures` stays usable even when every declaration in the
+    /// selected modules is conflicted.
+    #[test]
+    fn contract_conflict_refusal_names_conflict_reason_and_modules() {
+        let contracts = load_resource_contract_sources(&BTreeMap::from([
+            (
+                "a/k.qv".to_owned(),
+                "module contract;\n\
+                 extern fn k_conflict(p: ptr<mut, u8>) -> unit\n\
+                 contract {\n    requires resource_contract_v1;\n    \
+                 ensures normal resource_released(p, nonnull);\n    \
+                 ensures normal resource_return_none();\n};\n"
+                    .to_owned(),
+            ),
+            (
+                "b/k.qv".to_owned(),
+                "module contract;\n\
+                 extern fn k_conflict(p: ptr<mut, u8>) -> unit\n\
+                 contract {\n    requires resource_contract_v1;\n    \
+                 ensures normal resource_borrowed(p);\n    \
+                 ensures normal resource_return_none();\n};\n"
+                    .to_owned(),
+            ),
+        ]))
+        .expect("conflicting modules load with the callee withheld");
+        assert!(contracts.contract("k_conflict").is_none());
+        assert!(contracts.source_assumptions().is_empty());
+        let signatures = declared_signatures(&contracts)
+            .expect("all-conflicted environment yields empty signatures rather than an error");
+        assert!(signatures.is_empty());
+        assert!(contract_conflict_refusal("k_absent", &contracts).is_none());
+        let refusal = contract_conflict_refusal("k_conflict", &contracts)
+            .expect("conflicted callee must produce a refusal");
+        assert!(
+            refusal.contains("whose contract bundles conflict"),
+            "{refusal}"
+        );
+        assert!(refusal.contains("unpinned"), "{refusal}");
+        assert!(refusal.contains("contract-conflict"), "{refusal}");
+        assert!(
+            refusal.contains("a/k.qv") && refusal.contains("b/k.qv"),
+            "{refusal}"
+        );
+        assert_eq!(
+            ReasonCategory::classify(&refusal),
+            Ok(ReasonCategory::ContractConflict)
+        );
+    }
 
     /// Card W47-EXTERN-ROUTE-REVIEW-CATEGORY: the Q023 pending-review refusal
     /// names each review marker's target (clause or `contract`), structural

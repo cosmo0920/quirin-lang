@@ -166,6 +166,13 @@ fn compile_quant_variant(input: &RouteInput<'_>) -> Result<CompiledModule, Vec<F
         {
             return Err(diagnostic("Q023", SemanticPass::ExternCall, span, message));
         }
+        // Card SUPERSESSION-OTHER-CONSUMERS: name `contract-conflict` for a
+        // withheld relational contract rather than an absent contract.
+        if let Some(message) =
+            qcore_contract::extern_bridge::contract_conflict_refusal(name, &contracts)
+        {
+            return Err(diagnostic("Q023", SemanticPass::ExternCall, span, message));
+        }
         let Some(selected) = contracts.relational_contract(name) else {
             return Err(diagnostic(
                 "Q023",
