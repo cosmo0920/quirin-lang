@@ -150,7 +150,8 @@ fn unchanged_header_rechecks_ok_and_mutated_header_fails_closed() {
         "w44_prov_cfg.h",
         "#define W44_ALLOC_BYTES 16\n\
          #define W44_RELEASE_STMT(p) x_free(p)\n\
-         #define W44_STATUS_CODE 0\n",
+         #define W44_STATUS_CODE 0\n\
+         typedef int w44_hdr_marker_t;\n",
     );
     let unit = C11TranslationUnit {
         source: UNIT_SOURCE,
@@ -207,7 +208,8 @@ fn line_marked_only_header_mutation_fails_closed_under_main_source_scope() {
         "w44_prov_cfg.h",
         "#define W44_ALLOC_BYTES 16\n\
          #define W44_RELEASE_STMT(p) x_free(p)\n\
-         #define W44_STATUS_CODE 0\n",
+         #define W44_STATUS_CODE 0\n\
+         typedef int w44_hdr_marker_t;\n",
     );
     let unit = C11TranslationUnit {
         source: UNIT_SOURCE,
@@ -225,14 +227,16 @@ fn line_marked_only_header_mutation_fails_closed_under_main_source_scope() {
     };
     check_legacy_safety_certificate_for(&cert, &expected_v1).expect("v1 context matches");
 
-    // Add extra blank lines / comments to the header. Even if the token stream
-    // of the C function is identical, line-marked preprocessing changes.
+    // Add extra blank lines / comments before the header declaration so the
+    // preprocessed C token stream of `run_unit` is identical, while the
+    // line-marked header provenance shifts.
     dir.write_header(
         "w44_prov_cfg.h",
         "\n\n/* stale header comment shift */\n\n\
          #define W44_ALLOC_BYTES 16\n\
          #define W44_RELEASE_STMT(p) x_free(p)\n\
-         #define W44_STATUS_CODE 0\n",
+         #define W44_STATUS_CODE 0\n\
+         typedef int w44_hdr_marker_t;\n",
     );
     let expected_v2 = legacy_certificate_expected_context(&unit).expect("v2 expected context");
     assert_ne!(
@@ -256,7 +260,8 @@ fn tampered_preprocessed_source_or_identity_fails_closed() {
         "w44_prov_cfg.h",
         "#define W44_ALLOC_BYTES 16\n\
          #define W44_RELEASE_STMT(p) x_free(p)\n\
-         #define W44_STATUS_CODE 0\n",
+         #define W44_STATUS_CODE 0\n\
+         typedef int w44_hdr_marker_t;\n",
     );
     let unit = C11TranslationUnit {
         source: UNIT_SOURCE,
@@ -323,7 +328,8 @@ fn mutated_header_introducing_leak_is_unsafe_and_rejects_stale_certificate() {
         "w44_prov_cfg.h",
         "#define W44_ALLOC_BYTES 16\n\
          #define W44_RELEASE_STMT(p) x_free(p)\n\
-         #define W44_STATUS_CODE 0\n",
+         #define W44_STATUS_CODE 0\n\
+         typedef int w44_hdr_marker_t;\n",
     );
     let unit = C11TranslationUnit {
         source: UNIT_SOURCE,

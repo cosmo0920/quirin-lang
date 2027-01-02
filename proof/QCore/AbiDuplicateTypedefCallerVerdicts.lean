@@ -115,7 +115,7 @@ inductive OwnedResultDisposition where
 /-- Published analysis verdict for the caller. -/
 inductive CallerVerdict where
   | safe
-  | unsafe
+  | unsafeVerdict
   | unknown
   deriving DecidableEq, Repr
 
@@ -133,7 +133,7 @@ def callerVerdict
       | .balanced =>
           match disp with
           | .releasedOrTransferred => .safe
-          | .leaked => .unsafe
+          | .leaked => .unsafeVerdict
 
 /-- End-to-end caller verdict under the base (pre-FQ-44) typedef reader. -/
 def baseCallerVerdict
@@ -195,7 +195,7 @@ theorem balanced_caller_moves_unknown_to_safe :
 /-- Leaking caller that drops the owned nullable result moves `Unknown → Unsafe`. -/
 theorem leaking_caller_moves_unknown_to_unsafe :
     baseCallerVerdict glibcClangVaListPair true .balanced .leaked = .unknown ∧
-    tipCallerVerdict glibcClangVaListPair true .balanced .leaked = .unsafe := by
+    tipCallerVerdict glibcClangVaListPair true .balanced .leaked = .unsafeVerdict := by
   decide
 
 /-- Caller with an unbalanced `va_list` protocol (e.g. missing `va_end`) stays `Unknown`. -/
@@ -316,7 +316,7 @@ theorem safe_requires_agreed_va_list_and_balanced_custody
     7. parameter ABI mismatch (`declMatches = false`) → `Unknown` -/
 theorem control_abi_duplicate_typedef_caller_verdicts_matrix :
     tipCallerVerdict glibcClangVaListPair true .balanced .releasedOrTransferred = .safe ∧
-    tipCallerVerdict glibcClangVaListPair true .balanced .leaked = .unsafe ∧
+    tipCallerVerdict glibcClangVaListPair true .balanced .leaked = .unsafeVerdict ∧
     tipCallerVerdict glibcClangVaListPair true .unbalanced .releasedOrTransferred = .unknown ∧
     tipCallerVerdict [.spelled vaListSpelling 0, .spelled 1 0] true .balanced .releasedOrTransferred = .unknown ∧
     tipCallerVerdict [.spelled vaListSpelling 0, .unread] true .balanced .releasedOrTransferred = .unknown ∧

@@ -137,8 +137,8 @@ static struct {
     int *p;
 } g_anon;
 
-int read_inline_anon(int v) {
-    g_anon.x = v;
+int read_inline_anon(int *q) {
+    g_anon.p = q;
     return g_anon.x;
 }
 "#;
@@ -159,8 +159,8 @@ static struct inline_box_s {
     int *p;
 } g_inline;
 
-int read_inline_tagged(int v) {
-    g_inline.x = v;
+int read_inline_tagged(int *q) {
+    g_inline.p = q;
     return g_inline.x;
 }
 "#;
@@ -185,13 +185,13 @@ fn under_reported_parenthesized_and_union_file_scope_declarations_stay_unknown()
     let paren_decl = r#"
 struct box_s {
     int x;
-    int y;
+    int *p;
 };
 
 extern struct box_s (*g_arr_ptr)[2];
 
-int read_paren_file_scope(int v) {
-    (*g_arr_ptr)[0].x = v;
+int read_paren_file_scope(int *q) {
+    (*g_arr_ptr)[0].p = q;
     return (*g_arr_ptr)[0].x;
 }
 "#;

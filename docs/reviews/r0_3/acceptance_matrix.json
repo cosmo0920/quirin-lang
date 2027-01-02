@@ -9433,13 +9433,6 @@
       "recorded_by": "STABILITY-REEVAL-1"
     },
     {
-      "id": "GATEWAY-CONSERVATIVE-UNATTACHED",
-      "title": "The project description's 'conservative checker' claim carries no theorem and no pointer",
-      "why": "Card STABILITY-REEVAL-1 (wave 34) swept every theorem-shaped identifier in AGENTS.md and CLAUDE.md (18 of them) against proof/ and found EVERY ONE resolves to a real theorem - a genuine positive result. The one unattached claim word is AGENTS.md's 'It also ships a conservative checker for existing C source (the unrestricted-C gateway)', which carries no theorem and no pointer. Conservativity of the gateway AS IMPLEMENTED is precisely what GATEWAY-LEAN-ABSTRACT-NOT-EXTRACTION shows is proved nowhere: the Lean modules prove rule-level properties of abstract models under a faithful-extraction premise. Every other use of 'conservative' in the file is attached to a named theorem. Discharge: point the phrase at the rule-level theorems with the abstract-model qualifier, or restate it as a design intent rather than a property. AMENDED (FT-1, base d861b75a6): the overview moved from AGENTS.md to README.md; README.md:9 still reads 'provides a conservative checker for existing C' with no theorem pointer or abstract-model qualifier.",
-      "source": "docs/reports/archive/language-and-tooling/stability-reeval-1/README.md, docs/reports/ft-1-followup-triage/README.md",
-      "recorded_by": "STABILITY-REEVAL-1"
-    },
-    {
       "id": "WINDOWS-COHERENCE-GATES-UNCARDED",
       "title": "An uncarded, unindexed commit moved two pinned expectations and disabled four tests on Windows",
       "why": "Commit 37bc9004 'Fix Windows coherence gates' appears in NO increment record, has NO docs/reports/<card>/ entry, and is in NO reconciliation record; its message is one line. Card STABILITY-REEVAL-1 (wave 34) separated its parts and EXONERATES the digest move on the merits: the two pins it changes in compiler/tests/windows_threads.rs:31,36 (6524b41d0ccb910f -> 6df369991465940e and 0719a8dcb0192e7e -> 0da423be2f16b8bb) are exactly the values card WRITE-LEND-TASKS (wave 31) re-pinned deliberately (write-lend-tasks/README.md:246-247); that card moved the Linux copy in f02_trace_relation.rs:79-80 and MISSED the Windows-only twin, which #![cfg(target_os = \"windows\")] keeps out of every Linux gate. So this brings a stale duplicate into agreement - a repair, not a new pin. What stands as the finding: a pinned expectation moved in a commit whose message does not say so and which no report indexes, against CLAUDE.md's 'update the pin deliberately and say so in the commit message and report' (one of the two is CT01's digest, and CT01 is proof-gated); and the commit separately adds #![cfg(unix)] to three providers/conformance/tests/ files, removing four test functions from the Windows provider gate, where the three shared fixtures use no unix-only API so it is a behavioural exclusion rather than a compile fix. Discharge: a retrospective record for 37bc9004 stating the re-pin deliberately, as CARD-SCOPE-SELF-MERGE was retro-promoted. The code is not challenged.",
@@ -9852,12 +9845,6 @@
       "id": "BASE-CAUSE-SECOND-DISCOUNT-PARTIAL",
       "title": "The second discount could be applied to one of fourteen base-type causes, so the 47-function union is not comparable with the 12 and the 17",
       "why": "Introduced by BASE-TYPE-READER-CENSUS (wave 37). Committing a base's declared type yields a record TAG, not an admission: the member must then classify and the access rule must then admit it. The card could test that second step for exactly ONE cause - TypedefDefinesAggregate, whose payload names the record - where it cut the cleared set from 30 to 12. Every other cause's CLEAR column in the card's section 6.1 still carries the untested assumption, so the union figure of 47 functions and the per-cause figures of 5, 3, 2, 2, 2, 1, 1 and 1 are upper bounds on upper bounds and must not be added to or compared with the 12 and the 17. DISCHARGE: stream the tag a committed base WOULD have yielded for the remaining causes and re-run the second discount, or state per cause that the question cannot be asked and why.",
-      "source": "docs/reports/archive/language-and-tooling/base-type-reader-census/README.md"
-    },
-    {
-      "id": "BASE-TYPE-CENSUS-FILE-SCOPE-APPROXIMATE",
-      "title": "The census's file-scope name table under-reports, so the FileScopeDeclaration / Unknown split is approximate in one direction",
-      "why": "Introduced by BASE-TYPE-READER-CENSUS (wave 37). To separate `this unit declares the base at file scope` (161 leaves) from `nothing declares it anywhere the census can see` (69 leaves), the card builds a file-scope name table using the SAME is_declaration_candidate / statement_end / read_declaration reader the function bodies use - deliberately, because a second reader here would be the mistake the census exists to avoid. The consequence is that a file-scope declaration that reader will not read is absent from the table and its name is reported Unknown, so the split under-reports FileScopeDeclaration. Neither cause decides more than one function, so nothing in the card's recommendation turns on it. DISCHARGE: measure the gap against a Clang-derived file-scope set, or record the axis as bounded in the refusing direction and stop splitting it.",
       "source": "docs/reports/archive/language-and-tooling/base-type-reader-census/README.md"
     },
     {
@@ -10521,13 +10508,6 @@
       "recorded_by": "W44-TEST-SUITE-WALL-TIME"
     },
     {
-      "id": "W44-NO-BUILD-HEADER-PROVENANCE",
-      "title": "A no-build verdict can rest on untracked or stale headers, bound only through the preprocessed text",
-      "why": "Measured by card W44-CONTRACTS-ONLY-NO-BUILD (docs/reports/archive/waves-40-47/w44-contracts-only-no-build/README.md, section 4.3): `quirin-audit contracts` reads headers as found on disk. In the Fluent Bit checkout an earlier in-tree configure left the git-ignored include/fluent-bit/flb_info.h and lib/cmetrics/include/cmetrics/cmt_info.h (whose CMT_SOURCE_DIR differs from a clean clone's); with the source-tree include directories on the path the prepared cmetrics units and flb_input_chunk.c read those stale bytes. Verdicts agreed with the build-configured run, and the assumption record now states that headers are read tracked or not, but the report binds header bytes only through each unit's preprocessed-text digest and names no header file. DISCHARGE: record each unit's included files (from the line-marked preprocessing the gateway already runs) with their digests, and optionally refuse or flag headers outside a declared tracked set; or record a decision that the preprocessed-text digest is the intended header binding for no-build verdicts.",
-      "source": "docs/reports/archive/waves-40-47/w44-contracts-only-no-build/README.md",
-      "recorded_by": "W44-CONTRACTS-ONLY-NO-BUILD"
-    },
-    {
       "id": "W44-NO-BUILD-GENERATED-CONFIGURATION",
       "title": "Without a configure step, most Cycle 19 units stay Unknown on generated headers and build-only definitions",
       "why": "Measured by card W44-CONTRACTS-ONLY-NO-BUILD on Fluent Bit 864c3d97 (section 4): with the source tree's own include directories, 97 of the 156 Cycle 19 files the build-configured run audits stay Unknown on headers only a configure step generates (librdkafka's ../config.h 83, chunkio/cio_info.h 13, mk_core/mk_core_info.h 1), and 7 cmetrics units fail to parse without the per-file -D__CMT_FILENAME__ that cmetrics' CMake supplies. Every unit both runs prepared agrees with the configured verdict (1,202 function pairs, 0 favourable-direction differences), so the residual is coverage, not soundness. The route deliberately guesses no configuration header. DISCHARGE: a declared, reviewable configuration input for no-build runs (for example an explicit generated-header directory or definitions file recorded as an assumption and bound into the source-profile digest), measured against the configured run with the same attribution; or record a decision that these units stay Unknown without a build.",
@@ -10970,13 +10950,6 @@
       "source": "docs/reports/archive/waves-40-47/w47-flb-lib-lifecycle/README.md",
       "recorded_by": "W47-CONDVAR-JOIN-PUBLICATION",
       "amended_by": "W47-FLB-LIB-LIFECYCLE"
-    },
-    {
-      "id": "W47-LOOP-OWNER-UNTYPED-SITES",
-      "title": "Type the census's field dispatch sites the build's typed reading does not see",
-      "why": "W47-LOOP-OWNER-TYPED-DISPATCH keys the thread-entry census's field dispatch by the Clang record type (typed_dispatch_census.rs), but only where Clang's reading of the recorded build names the site; every other site keeps the field-keyed reading (sound, never narrower). At the 90978ac6 export (configured census) 577 of 911 field dispatch sites are untyped: 572 in files the production build does not compile (disabled or platform plugins, Monkey extras), 4 in headers no compiled unit reaches at that line, 1 in a compiled unit (lib/monkey/mk_server/mk_http.c:746, cb_upgrade); and 4 of 559 selected build units fail Clang on headers the reading does not find (plugins/processor_sql/parser/sql_parser.c, src/record_accessor/flb_ra_parser.c, src/stream_processor/parser/flb_sp_parser.c: bison-generated headers; src/flb_dump.c: backtrace.h). An untyped registration is reached by every dispatch of its field whatever the record: e.g. in_unix_socket's .cb_collect (not built) is still reached by the Go proxy's go.c:248 dispatch, which keeps flb_proxy_input_cb_collect's yield path; no declared site is measured to depend on the fallback alone (not measured). DISCHARGE: type the untyped sites (a configuration that compiles them, or a declared record for a file outside the build) or show them outside the program, measured on the census.",
-      "source": "docs/reports/archive/waves-40-47/w47-loop-owner-typed-dispatch/README.md",
-      "recorded_by": "W47-LOOP-OWNER-TYPED-DISPATCH"
     },
     {
       "id": "W47-CONDVAR-JOIN-INSTANCE-IDENTITY",
@@ -11602,13 +11575,6 @@
       "recorded_by": "OUTER-CONTRACT"
     },
     {
-      "id": "LEXICAL-TYPED-TAIL-APPEND-ACTUAL-IDENTITY",
-      "title": "Tail append retains the actual-read file identity refusal after a lexical scalar route discharges",
-      "why": "Fresh slice34155955 on lexical implementation913a72a91 replaces the generic unsupported indirect-access leaf at plugins/in_tail/tail_file.c:1838, tail_signal_manager(file->config), with unresolved resource identity file. The row remains Unknown. The gate-built one-unit CFG probe (exit0) pins L20871/node94 Call tail_signal_manager(file->config) reads[file->config]; preceding flb_hash_table_add remains outside its declared literal-argument premise and the function retains168 diagnostics. This is an analyzer boundary, not a validated violation or upstream defect. DISCHARGE: independently trace and decide the actual file identity together with every preceding effect/literal-argument premise, preserving held/source/ABI/custody/alias/null guards, or state why refusal must remain; any semantic extension needs Rust/Lean, full gate and all-route repin with every moved row read. Exact source/config/binary/probe provenance is in artifacts/tail-append-actual/identity.json.",
-      "source": "docs/reports/lexical-routes-typed-fallbacks/README.md",
-      "recorded_by": "LEXICAL-ROUTES-PREEMPT-TYPED-FALLBACKS"
-    },
-    {
       "id": "S3-RUNTIME-PROTOCOL-ENVELOPE-IDENTITY",
       "title": "Reviewable outer identities for qualified S3 protocol and conditional prerequisites",
       "why": "S3 forwards exact registration obligations under source-qualified named DeclaredAssumptions and projects their member/premise dependencies. Existing envelopes cover no such protocol promise, and internal digest-qualified protocol identifiers cannot be stated by current #premise NAME grammar. This is a runtime Unknown boundary, not a build/tracking exception. DISCHARGE: define a reviewable source-bound outer identity/envelope surface, check per-loader reach and per-instance correlation, retain/replay those dependencies, with Rust/Lean and complete static/runtime measurements; never broaden unrelated RK or Fluent Bit promises merely to gain Pending or Safe.",
@@ -11670,13 +11636,6 @@
       "why": "PREMISE-DECOMPOSITION-CYCLE1 publishes a report-owned replayable variant with nine opaque/open representation atoms with explicit Lean Props and conditional model theorems while preserving the exact production detach_list_representation reader. The production companion is rejected because its new name changes closed-world classification even under Unknown; a neutral graph-attachment interface must preserve that classification before production publication. No proof equates the old prose and conjunction, identifies imported C heaps with the mathematical environment, or establishes arbitrary callers and writer traces satisfy the antecedents. DISCHARGE: prove/review precise prose-to-formal correspondence, independently bind exact heap/trace/source/build/bounds contexts, exercise missing/refuted/incompatible antecedents and transitive result impact, and retain declared/evidence-only standing until a separately reviewed typed consumer exists. Opaque text, observed source shape, agreement and LLM proposals confer no semantic authority. This card does not cover allocator hooks, insertion invariant or sibling-release/lookup/Removed transport residuals. AMENDED (PREMISE-EVIDENCE-CONTRACTS): a production same-name graph-v2 neutral attachment now preserves exact legacy name/text/singleton/erasure and all closed-world facts; nine formal references, prerequisite/environment IDs and explicit content-addressed model/audit bindings resolve integrity-only. Six fresh eight-home pairs preserve every static/null/runtime/standing/classification record; actual-context refutation impact and real direct/summary controls pass. The attachment interface portion is complete. All source/prose correspondences, actual heap/trace antecedents, evidence transport and typed semantic discharge remain Open; reference integrity is not truth. See docs/reports/premise-evidence-contracts/README.md, including the retained historical classifier-helper correction. AMENDED (PREMISE-LOCAL-SOURCE-BINDINGS): Complete typed actual detach-body/three-field representation comparison plus adapter-owned actual native11-case heap-domain execution, eight local entry equations, detach/remaining postchecks, fixed Context/property/guard identity and sealed three-atom four-flow evaluation. REMAINS OPEN: English-to-mathematical equivalence; arbitrary heap/custody/alias/lifetime/writer/allocator universal claims; whole-C extraction and Rust-Lean correspondence. Actual finite property/context bindings and complete recorded-source domains are in docs/reports/premise-local-source-bindings/README.md; source/math extraction and semantic consumers remain separately guarded.",
       "source": "docs/reports/premise-decomposition-cycle1/README.md",
       "recorded_by": "PREMISE-DECOMPOSITION-CYCLE1"
-    },
-    {
-      "id": "LIBC-READING-PREMISES-TYPED-DISCHARGE",
-      "title": "Bind libc reading propositions to independently checked source contexts before typed discharge",
-      "why": "Cycle1B migrates __errno_location and strerror nested_call_admission to3/5opaque atoms with stable formal proposition IDs, exact Context bindings, conditional Lean decomposition/counterexample theorems and direct/summary dependency controls. No typed registry entry, semantic consumer, verified library body or automatic verdict invalidation exists. DISCHARGE: independently establish each entire guarded proposition for its exact artifact/property/profile/scope/bounds/assumptions/source/build/evidence version and retained expected graph; preserve the accessor either-route alternative rather than requiring both. Any evidence recontextualization or checked verdict invalidation needs a separate scoped rule and matching proof; Unknown is not false and a refuted assumption is not a reachable C violation. Operator proposals AND/forbidden/OR/terminal remain separate semantics work. LIBC-READING-SITE-EVIDENCE-V1 adds transactional finite local-checker observations with exact spans, sibling sets, graph/atom/Context/environment references, named Prop leaves and conservative held-source replay controls. Selected successful captures do not enumerate the complete relevant reading domain or prove any of the eight opaque universal atoms; all remain Open. Source/preparation/environment reproduction refusals are evidence boundaries, not refutations or C violations. AMENDED (PREMISE-LOCAL-SOURCE-BINDINGS): All148 selected recorded BASE observations independently source-replayed:24system+2slice+122corpus in20 complete selected owner/declaration domains; exact old receipts, original scalar-OR-nested checks, effective environments, compile/source/profile/all9Context/graphs, consultation closure and truncation controls. Corpus imports reconstructed by8independently exported summaries from5actual home sources; complete other-unit recorded definition census and actual link/interposition truth remain explicit prerequisites. REMAINS OPEN: all8original universal atoms; complete all-relevant guarded-reading universe; external libc implementation/body mode truth; whole-C extraction and Rust-Lean correspondence. Actual finite property/context bindings and complete recorded-source domains are in docs/reports/premise-local-source-bindings/README.md; source/math extraction and semantic consumers remain separately guarded.",
-      "source": "docs/reports/libc-reading-site-evidence/README.md",
-      "recorded_by": "LIBC-READING-SITE-EVIDENCE-V1"
     },
     {
       "id": "PLUGIN-PREMISE-SOURCE-BINDING",
@@ -12852,13 +12811,6 @@
       "recorded_by": "CONNECT-LIBC-EFFECT-CLAIMS"
     },
     {
-      "id": "OTEL-PROTO-SPAN-TYPE-ABSENT",
-      "title": "opentelemetry.proto.trace.v1.Span.type (field 17, string) is absent from the vendored generated code",
-      "why": "Conformance difference D1 of card OTEL-PROTO-AUDIT: the pinned protocol declares Span.type = 17 (implicit presence); the vendored trace.pb-c.c has no descriptor for it, so ctraces' decoder keeps it only as an unknown field and its encoder cannot emit it. A fact, not a defect claim; nothing is filed upstream. DISCHARGE: the vendored code regenerated at a protocol that has it (an upstream matter), or the Phase B basis decision recording it as not decodable.",
-      "source": "docs/reports/otel-proto-audit/README.md",
-      "recorded_by": "OTEL-PROTO-AUDIT"
-    },
-    {
       "id": "OTEL-PROTO-PROCESSCONTEXT-ABSENT",
       "title": "opentelemetry.proto.processcontext.v1development.ProcessContext has no vendored generated code",
       "why": "Conformance difference D2 of card OTEL-PROTO-AUDIT: process_context.proto (2 fields, added after v1.10.0) has no .pb-c.c counterpart; no Fluent Bit unit names the message. DISCHARGE: recorded as outside the decodable set in the Phase B basis decision, or generated code appears and is audited.",
@@ -13108,12 +13060,6 @@
       "why": "FQ-41 made only the named call-site retention refusal Pending. The exit refusals (exit_description, poisoned_exit_description), including CB-4's withheld path-held leak, stay Unknown: whether the holder took custody or outlives the frame is not one named review under the USER DECISION 2026-10-05 alone, and CB-4 withholds a leak behind the same leaf. Needs a user decision before any of them may be Pending; then the review-standing analysis must also accept it.",
       "source": "docs/reports/fq-41-retention-undecided-pending/README.md",
       "recorded_by": "FQ-41"
-    },
-    {
-      "id": "ABI-DUPLICATE-TYPEDEF-CALLER-VERDICTS",
-      "title": "The verdict movement of rd_kafka_error_new_v's callers after its va_list declaration agrees is unmeasured",
-      "why": "FQ-44 made rd_kafka_error_new_v's declaration agree in all 58 librdkafka units (declared-ABI census, Fluent Bit 046accf6), so its contract (borrowed code/fmt/ap, owned nullable result) is now in force at every call site where it was withdrawn before. The card measured the census only: the four callers ABI-DUPLICATE-TYPEDEF-READING named (rd_kafka_error_new, rd_kafka_error_new_fatal, rd_kafka_error_new_retriable, rd_kafka_error_new_txn_requires_abort) and every other caller were not re-run on a route because the shared audit queue was busy. DISCHARGE: an opt-in current route run on the merged tip against its base, reporting every row that moves with its attribution (Unknown -> Safe where the contract discharges the obligation, a leak candidate where a caller drops the owned result), and no Safe -> non-Safe move left unexplained.",
-      "source": "docs/reports/fq-44-abi-duplicate-typedef-reading/README.md"
     },
     {
       "id": "VENDORED-UNITS-BEYOND-ADMITTED-DEPTH",

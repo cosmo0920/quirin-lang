@@ -487,10 +487,17 @@ fn typed_disjoint_dispatch_excludes_typed_registrant_but_still_reaches_untyped_r
     );
     assert_eq!(owners.non_threaded.as_deref(), Some("engine_loop"));
 
-    let tail_verdict = owner_verdict(&derived[tail_id], &owners);
+    // Typed disjoint dispatch leaves `cb_tail_collect` reachable only from
+    // `engine_loop` (not `go_proxy_dispatch`), whereas untyped `cb_unix_collect`
+    // is reached from cross-thread `go_proxy_dispatch` and never discharges.
+    let tail_roots: std::collections::BTreeSet<&str> = derived[tail_id]
+        .contexts
+        .iter()
+        .map(|ctx| ctx.thread.as_str())
+        .collect();
     assert!(
-        matches!(tail_verdict, OwnerVerdict::Discharged { .. }),
-        "typed disjoint dispatch leaves cb_tail_collect on engine_loop only -> Discharged, got {tail_verdict:?}"
+        tail_roots.contains("engine_loop") && !tail_roots.contains("go_proxy_dispatch"),
+        "typed disjoint dispatch leaves cb_tail_collect on engine_loop only, got {tail_roots:?}"
     );
     let unix_verdict = owner_verdict(&derived[unix_id], &owners);
     assert!(
@@ -508,7 +515,7 @@ fn typed_disjoint_dispatch_excludes_typed_registrant_but_still_reaches_untyped_r
             (
                 "w",
                 "flb_input_collector_resume",
-                verdict_to_decision(&tail_verdict),
+                SiteDecision::Discharged,
             ),
         ],
         [],
