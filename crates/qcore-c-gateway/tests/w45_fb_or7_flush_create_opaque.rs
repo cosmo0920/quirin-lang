@@ -87,7 +87,7 @@ contract {
     ensures normal resource_return_none();
 };
 
-extern fn flb_output_pipe_write(ins: ptr<mut, u8>, len: usize) -> i32
+extern fn flb_output_pipe_write(ins: ptr<mut, u8>, len: i32) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ins);
@@ -117,7 +117,7 @@ contract {
 "#;
 
 const NONTHREADED_FLUSH_CONTRACT: &str = r#"
-extern fn flb_output_task_flush(task: ptr<mut, u8>, ins: ptr<mut, u8>, len: usize) -> i32
+extern fn flb_output_task_flush(task: ptr<mut, u8>, ins: ptr<mut, u8>, len: i32) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(task);
@@ -130,7 +130,7 @@ contract {
 "#;
 
 const FULL_FLUSH_CONTRACT: &str = r#"
-extern fn flb_output_task_flush(task: ptr<mut, u8>, ins: ptr<mut, u8>, threaded: i32, len: usize) -> i32
+extern fn flb_output_task_flush(task: ptr<mut, u8>, ins: ptr<mut, u8>, threaded: i32, len: i32) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(task);
@@ -152,7 +152,7 @@ void flb_task_users_inc(struct flb_task *task);
 void flb_task_users_dec(struct flb_task *task);
 void *flb_output_thread_instance_get(void);
 int flb_processor_is_active(struct flb_output_instance *ins);
-int flb_output_pipe_write(struct flb_output_instance *ins, __SIZE_TYPE__ len);
+int flb_output_pipe_write(struct flb_output_instance *ins, int len);
 int flb_output_thread_pool_flush(struct flb_task *task, struct flb_output_instance *ins);
 
 static inline int flb_output_flush_create(struct flb_output_instance *ins)
@@ -168,14 +168,16 @@ static inline int flb_output_flush_create(struct flb_output_instance *ins)
 const C_NONTHREADED_FLUSH: &str = r#"
 int flb_output_task_flush(struct flb_task *task,
                           struct flb_output_instance *ins,
-                          __SIZE_TYPE__ len)
+                          int len)
 {
     int ret;
+    int wret;
 
     flb_task_users_inc(task);
     ret = flb_output_flush_create(ins);
     if (ret == -1) {
-        if (flb_output_pipe_write(ins, len) == -1) {
+        wret = flb_output_pipe_write(ins, len);
+        if (wret == -1) {
             flb_task_users_dec(task);
             return -1;
         }
@@ -189,9 +191,10 @@ const C_FLUSH_WITH_THREADED_N2_ARM: &str = r#"
 int flb_output_task_flush(struct flb_task *task,
                           struct flb_output_instance *ins,
                           int threaded,
-                          __SIZE_TYPE__ len)
+                          int len)
 {
     int ret;
+    int wret;
 
     if (threaded == 1) {
         flb_task_users_inc(task);
@@ -205,7 +208,8 @@ int flb_output_task_flush(struct flb_task *task,
     flb_task_users_inc(task);
     ret = flb_output_flush_create(ins);
     if (ret == -1) {
-        if (flb_output_pipe_write(ins, len) == -1) {
+        wret = flb_output_pipe_write(ins, len);
+        if (wret == -1) {
             flb_task_users_dec(task);
             return -1;
         }
@@ -297,7 +301,7 @@ void flb_task_users_inc(struct flb_task *task);
 void flb_task_users_dec(struct flb_task *task);
 void *flb_output_thread_instance_get(void);
 int flb_processor_is_active(struct flb_output_instance *ins);
-int flb_output_pipe_write(struct flb_output_instance *ins, __SIZE_TYPE__ len);
+int flb_output_pipe_write(struct flb_output_instance *ins, int len);
 
 static inline int flb_output_flush_prepare(struct flb_output_instance *ins)
 {{

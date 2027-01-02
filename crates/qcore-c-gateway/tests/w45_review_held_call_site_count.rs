@@ -40,7 +40,7 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 
 const BARE_CONTRACTS: &str = "module contract;
 
-extern fn k_open(n: usize) -> ptr<mut, u8>
+extern fn k_open(n: i32) -> ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(n);
@@ -64,7 +64,7 @@ contract {
 ";
 
 // LLP64-safe prelude: `__SIZE_TYPE__` matches `usize` on both LP64 and LLP64.
-const PRELUDE: &str = "unsigned char *k_open(__SIZE_TYPE__ n);\n\
+const PRELUDE: &str = "unsigned char *k_open(int n);\n\
                        void k_close(unsigned char *h, int n);\n\
                        void k_touch(unsigned char *h);\n";
 
@@ -181,7 +181,7 @@ fn multiple_pending_callees_are_counted_independently_per_callee() {
     assert_eq!(summary.review_held_call_sites.get("k_touch").copied(), Some(2));
     assert_eq!(summary.review_held_call_sites.get("k_close").copied(), Some(2));
     assert_eq!(recorded_held_refusals(&summary, "k_touch"), 1);
-    assert_eq!(recorded_held_refusals(&summary, "k_close"), 0);
+    assert_eq!(recorded_held_refusals(&summary, "k_close"), 1);
     assert_ne!(summary.functions["w"].status, AnalysisStatus::Safe);
     assert_ne!(summary.functions["w"].status, AnalysisStatus::Unsafe);
 }

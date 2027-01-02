@@ -60,7 +60,8 @@ contract {\n\
 const DECLARATIONS: &str = "\
 typedef __SIZE_TYPE__ my_size_t;\n\
 enum color_e { COLOR_RED = 0, COLOR_BLUE = 1 };\n\
-struct with_enum_s { enum color_e c; enum color_e d; };\n\
+struct inner_enum_s { enum color_e c; };\n\
+struct with_enum_s { struct inner_enum_s *sub; };\n\
 struct inner_s { int count; };\n\
 struct with_addr_s { struct inner_s inner; };\n\
 struct with_anon_s {\n\
@@ -69,29 +70,31 @@ struct with_anon_s {\n\
 };\n\
 void x_use_ptr(void *p, my_size_t n);\n";
 
-/// Rule `10k(4)` (`enum_arm`, formerly `ENUM_ARM`): declared tagged `enum`
-/// members read in a multi-access expression outside the single-hop lexical
-/// reader.
+/// Rule `10k(4)` (`enum_arm`, formerly `ENUM_ARM`): frame-local address
+/// pointer to a declared tagged `enum` (`enum color_e *cp = &c; *cp = ...`),
+/// which requires `enum_arm()` to classify `enum color_e` as a scalar.
 const FIXTURE_10K_ENUM: &str = "\
-int f(struct with_enum_s *s) {\n\
-    int x = s->c + s->d;\n\
-    return x;\n\
+int f(void) {\n\
+    enum color_e c = COLOR_RED;\n\
+    enum color_e *cp = &c;\n\
+    *cp = COLOR_BLUE;\n\
+    return c == COLOR_BLUE;\n\
 }";
 
-/// Rule `10n(1)` (`rule_10n_arm`, formerly `ADDRESS_ARM`): address of a
-/// non-pointer struct member handed to a `Borrowed` contract actual.
+/// Rule `10n(1)` (`rule_10n_arm`, formerly `ADDRESS_ARM`): `(&X)->f` read as
+/// `X.f` through `typed_position_shapes::arrow_through_address`.
 const FIXTURE_10N_ADDRESS: &str = "\
 int f(struct with_addr_s *s) {\n\
-    x_use_ptr(&s->inner, 1);\n\
+    (&s->inner)->count = 1;\n\
     return 0;\n\
 }";
 
 /// Rule `10n(3)` (`rule_10n_arm`, formerly `ANONYMOUS_ENUM_ARM`): inline
-/// anonymous enumeration members read as scalars in a multi-access expression.
+/// anonymous enumeration member write requiring `anonymous_enum_member`.
 const FIXTURE_10N_ANON_ENUM: &str = "\
 int f(struct with_anon_s *s) {\n\
-    int x = s->a + s->b;\n\
-    return x;\n\
+    s->a = ST_DONE;\n\
+    return 0;\n\
 }";
 
 fn contracts() -> ResourceContracts {

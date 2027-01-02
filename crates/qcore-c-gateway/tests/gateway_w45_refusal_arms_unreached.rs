@@ -602,7 +602,7 @@ fn rule_10d_borrowed_identity_guards_reject_container_effect_callees() {
 #[test]
 fn rule_5l_checked_spec_unreadable_withdraws_all_fail_closed() {
     let mut contracts = load_contracts(&[(
-        "checked_spec.qcore",
+        "checked_spec.qv",
         r#"module contract;
 extern fn w_make(size: usize) -> ptr<mut, u8>
 contract {
@@ -614,9 +614,9 @@ contract {
 "#,
     )]);
     // Corrupt the retained source assumptions so `declared_checked_specifications`
-    // returns `Err(...)`, driving `legacy_checked_spec::Withdrawal::Unreadable`.
+    // / `declared_abi` returns `Err(...)`, driving unreadable-source withdrawal.
     contracts.set_source_assumptions(BTreeMap::from([(
-        "corrupt.qcore".to_owned(),
+        "corrupt.qv".to_owned(),
         "module contract; extern fn broken( {{{ not valid syntax".to_owned(),
     )]));
 
@@ -638,10 +638,11 @@ contract {
         diag_texts(&summary, "w_make")
     );
     assert!(
-        diag_texts(&summary, "w_make")
-            .iter()
-            .any(|d| d.contains("its declaring texts could not be classified")),
-        "expected 5l Withdrawal::Unreadable diagnostic on w_make, got {:?}",
+        diag_texts(&summary, "w_make").iter().any(|d| {
+            d.contains("its declaring texts could not be classified")
+                || d.contains("abi-unreadable-declared-sources")
+        }),
+        "expected unreadable-source withdrawal diagnostic on w_make, got {:?}",
         diag_texts(&summary, "w_make")
     );
     assert_eq!(

@@ -291,10 +291,12 @@ int caller_query_and_store(struct mk_backend_ctx *ctx)
         //    W4-derived summary (`ModeOutcome::Agreed`).
         let source = format!("{BASE_C_DECLS}{body}\n");
         let trusted = trusted_contracts();
-        let census = declared_mode_census(&source, &trusted)
-            .unwrap_or_else(|err| panic!("{backend_file}: mode census failed: {err:?}"));
+        let census = declared_mode_census(&source, &trusted);
         assert_eq!(
-            census.get("mk_event_backend").copied(),
+            census
+                .iter()
+                .find(|r| r.function == "mk_event_backend")
+                .map(|r| r.outcome),
             Some(ModeOutcome::Agreed),
             "{backend_file} ({literal}): trusted declaration must agree with derived summary"
         );
@@ -380,10 +382,12 @@ int caller_discard_backend(struct mk_backend_ctx *ctx)
     //    `mk_event_backend` and its caller fail closed (`Unknown`).
     let source = format!("{BASE_C_DECLS}{body}\n");
     let trusted = trusted_contracts();
-    let census = declared_mode_census(&source, &trusted)
-        .unwrap_or_else(|err| panic!("mode census failed: {err:?}"));
+    let census = declared_mode_census(&source, &trusted);
     assert_eq!(
-        census.get("mk_event_backend").copied(),
+        census
+            .iter()
+            .find(|r| r.function == "mk_event_backend")
+            .map(|r| r.outcome),
         Some(ModeOutcome::Contradicted(
             ModeRefusal::ResultCustodyContradiction
         )),

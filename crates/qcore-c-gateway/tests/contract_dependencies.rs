@@ -211,7 +211,7 @@ fn example() -> (UnitRecord, LegacyProgramSummary, ResourceContracts) {
             .iter()
             .map(|(function, callees)| ((*function).to_owned(), row(function, callees)))
             .collect(),
-        review_held_call_sites: BTreeMap::new(),
+        review_held_call_sites: std::collections::BTreeMap::new(),
     };
     let environment = ResourceContracts::new([
         ("free", ResourceApiKind::Release),
@@ -278,7 +278,7 @@ fn relied_example() -> (UnitRecord, LegacyProgramSummary, ResourceContracts) {
             .iter()
             .map(|function| ((*function).to_owned(), row(function, &[])))
             .collect(),
-        review_held_call_sites: BTreeMap::new(),
+        review_held_call_sites: std::collections::BTreeMap::new(),
     };
     let environment = ResourceContracts::new([
         ("destroy", ResourceApiKind::Release),

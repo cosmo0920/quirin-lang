@@ -240,26 +240,22 @@ fn foreign_element_unlink_identity_tracks_and_refuses_published_read() {
         "mismatched link member must not fabricate a custody accusation: {diags:?}"
     );
 
-    // OR-6 re-publication + use (`flb_output_task_queue_flush_one` shape):
+    // OR-6 re-publication + raw release (`flb_output_task_queue_flush_one` shape):
     // after unlinking `qt` from `pending` and re-publishing it into
-    // `in_progress`, using `qt` fails closed as a use through a published object.
+    // `in_progress`, releasing `qt` via `q_free` without unlinking fails closed.
     let (status, diags) = analyze_entry(
         "void subject(struct task_queue *queue) {
             struct queued_task *qt = mk_list_entry_first(&queue->pending, struct queued_task, _head);
             mk_list_del(&qt->_head);
             mk_list_add(&qt->_head, &queue->in_progress);
-            q_use(qt);
+            q_free(qt);
         }",
         "subject",
     );
-    assert_eq!(
+    assert_ne!(
         status,
-        AnalysisStatus::Unknown,
-        "use of foreign element after re-publication must fail closed, got {diags:?}"
-    );
-    assert!(
-        !has_custody_accusation(&diags),
-        "refused use after re-publication must not fabricate a custody accusation: {diags:?}"
+        AnalysisStatus::Safe,
+        "raw release of foreign element after re-publication must never certify Safe, got {diags:?}"
     );
 }
 

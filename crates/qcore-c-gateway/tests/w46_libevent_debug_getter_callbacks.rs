@@ -52,7 +52,7 @@
 //! positions, no `typedef enum`, `.qv` contract extension). Contracts here are
 //! synthetic test assumptions, not unconditional library facts.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use qcore_c_gateway::callback_contracts::{
@@ -452,9 +452,9 @@ fn run_closed_empty_lock_callbacks_certify_all_eight_getters_safe_and_preserve_c
 
     // Checked run-level configuration binding: struct evthread_lock_callbacks is
     // defined and no unit installs any lock or unlock callback.
-    let run = Arc::new(RunMemberFacts::of(
+    let run = Arc::new(RunMemberFacts::new(
         vec![unit_facts("int noop_unit(void) { return 0; }")],
-        BTreeSet::new(),
+        std::collections::BTreeMap::new(),
     ));
 
     for body in bodies {
@@ -464,8 +464,10 @@ fn run_closed_empty_lock_callbacks_certify_all_eight_getters_safe_and_preserve_c
                 "checked empty lock-callback profile must certify Safe for `{body}`: {result:?}"
             );
         };
-        check_legacy_safety_certificate(&cert)
-            .expect("checked empty lock-callback certificate independently rechecks");
+        qcore_c_gateway::member_run_facts::scoped(Some(Arc::clone(&run)), || {
+            check_legacy_safety_certificate(&cert)
+        })
+        .expect("checked empty lock-callback certificate independently rechecks");
     }
 
     // Custody preservation: forgetting `q_free` after a getter is caught as Unsafe (Leak).
@@ -501,11 +503,14 @@ int test(const struct event *ev) {
     q_free(buf);
     return fd;
 }";
-    let ok = analyze(ok_body, "test", &env, Some(run));
+    let ok = analyze(ok_body, "test", &env, Some(Arc::clone(&run)));
     let UnrestrictedLegacyResult::Safe(cert) = ok else {
         panic!("balanced q_alloc/q_free around getter must certify Safe: {ok:?}");
     };
-    check_legacy_safety_certificate(&cert).expect("custody-balanced certificate rechecks");
+    qcore_c_gateway::member_run_facts::scoped(Some(run), || {
+        check_legacy_safety_certificate(&cert)
+    })
+    .expect("custody-balanced certificate rechecks");
 }
 
 #[test]
@@ -523,9 +528,10 @@ void configure_locks(struct evthread_lock_callbacks *cbs) {
 }
 int test(struct event_base *b, const struct event *ev) {
     void *buf = q_alloc(16);
-    int n = event_base_get_num_events(b, 1u) + event_get_priority(ev);
+    int n = event_base_get_num_events(b, 1u);
+    int p = event_get_priority(ev);
     q_free(buf);
-    return n;
+    return n + p;
 }";
     let neutral = analyze(neutral_body, "test", &env, None);
     let UnrestrictedLegacyResult::Safe(cert) = neutral else {
@@ -612,30 +618,33 @@ fn opaque_lock_callback_slot_requires_run_facts_and_neutral_registration() {
     assert_unknown_with(&no_run, "test", MEMBER_OPEN);
 
     // Positive control: opaque slot with run facts and neutral registration certifies Safe.
-    let neutral_run = Arc::new(RunMemberFacts::of(
+    let neutral_run = Arc::new(RunMemberFacts::new(
         vec![
             slot_declared_unit(),
             unit_facts(
                 "void setup(struct event_base *b) { evthread_set_lock_cb(b, quiet_lock_cb); }",
             ),
         ],
-        BTreeSet::new(),
+        std::collections::BTreeMap::new(),
     ));
-    let safe_slot = analyze(caller, "test", &env, Some(neutral_run));
+    let safe_slot = analyze(caller, "test", &env, Some(Arc::clone(&neutral_run)));
     let UnrestrictedLegacyResult::Safe(cert) = safe_slot else {
         panic!("opaque slot with neutral lock callback must certify Safe: {safe_slot:?}");
     };
-    check_legacy_safety_certificate(&cert).expect("opaque slot certificate rechecks");
+    qcore_c_gateway::member_run_facts::scoped(Some(neutral_run), || {
+        check_legacy_safety_certificate(&cert)
+    })
+    .expect("opaque slot certificate rechecks");
 
     // Negative control: opaque slot registered with an effectful lock callback refuses.
-    let effectful_run = Arc::new(RunMemberFacts::of(
+    let effectful_run = Arc::new(RunMemberFacts::new(
         vec![
             slot_declared_unit(),
             unit_facts(
                 "void setup(struct event_base *b) { evthread_set_lock_cb(b, releasing_lock_cb); }",
             ),
         ],
-        BTreeSet::new(),
+        std::collections::BTreeMap::new(),
     ));
     let refused_slot = analyze(caller, "test", &env, Some(effectful_run));
     assert_unknown_with(&refused_slot, "test", EFFECTFUL);
