@@ -70,7 +70,7 @@ contract {\n\
 const DECLARATIONS: &str = "\
 char *rq_alloc(__SIZE_TYPE__ n);\n\
 void rq_free(void *p);\n\
-void *rq_copy(void *restrict dst, const void *restrict src, __SIZE_TYPE__ n);\n";
+char *rq_copy(char *dst, const char *src, __SIZE_TYPE__ n);\n";
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
@@ -320,8 +320,8 @@ int entry(const char *src) {\n\
         return 0;\n\
     }\n\
     char *same = id_ptr(buf);\n\
-    char *copied = rq_copy(same, src, 4);\n\
-    rq_free(copied);\n\
+    rq_copy(same, src, 4);\n\
+    rq_free(buf);\n\
     return 1;\n\
 }\n";
 
@@ -390,7 +390,7 @@ int entry(char *other) {\n\
                 entry_summary.diagnostics.iter().any(|d| matches!(
                     &d.kind,
                     LegacyDiagnosticKind::Unsupported { description }
-                        if description == "call to uncontracted function"
+                        if description.contains("call to uncontracted function")
                 )),
                 "caller must fail closed with uncontracted call diagnostic: {:?}",
                 entry_summary.diagnostics

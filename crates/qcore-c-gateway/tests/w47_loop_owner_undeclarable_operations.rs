@@ -131,7 +131,7 @@ fn analyze_with_facts(
     facts: Option<Arc<RunSyncFacts>>,
 ) -> (&'static str, Vec<LegacyDiagnosticKind>) {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let result = scoped_sync_facts(facts, || {
+    let result = scoped_sync_facts(facts.clone(), || {
         analyze_unrestricted_c11(
             &C11TranslationUnit {
                 source: &source,
@@ -145,7 +145,7 @@ fn analyze_with_facts(
 
     let status = match &result {
         UnrestrictedLegacyResult::Safe(certificate) => {
-            check_legacy_safety_certificate(certificate)
+            scoped_sync_facts(facts, || check_legacy_safety_certificate(certificate))
                 .expect("a Safe result carries a certificate that rechecks");
             "Safe"
         }

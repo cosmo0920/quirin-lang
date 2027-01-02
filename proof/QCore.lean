@@ -457,6 +457,7 @@ import QCore.FunctionPointerParameterClosure
 import QCore.FunctionTail
 import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer
+import QCore.GatewayRuleApiReturnQueryFirstRoute
 import QCore.GatewayRuleApiUnreplacedArms
 import QCore.GatewayRulesProductionSourceScans
 import QCore.GatewayW45RefusalArmsUnreached
@@ -1416,15 +1417,21 @@ import QCore.W44CalleeCrossUnitSummary
 import QCore.W44ChainClassNotAChain
 import QCore.W44UnsupportedCloseRouteParity
 import QCore.W45CalleeCascadeResidual
+import QCore.W45CheckpointCertificateBodies
+import QCore.W45FbBacklogCioResidencyState
 import QCore.W45FbBacklogMapArms
 import QCore.W45FbBacklogPublicationBlocked
 import QCore.W45FbBacklogReachableRelease
+import QCore.W45FbBacklogReferenceVocabulary
 import QCore.W45FbCrossUnitUserPremises
 import QCore.W45FbOr6ElementIdentity
 import QCore.W45FbOr7FlushCreateOpaque
+import QCore.W45FbSchedRandomRange
 import QCore.W45FbUsersReleaseCheck
+import QCore.W45IliPremises
 import QCore.W45ReviewHeldCallSiteCount
 import QCore.W46FluentMetadataCallbackEffect
+import QCore.W46FluentTlsRetainedResult
 import QCore.W46HeaderInlineDeclaredUnchecked
 import QCore.W46LibeventDebugGetterCallbacks
 import QCore.W46MetricTraceCallbackPremises
@@ -1432,6 +1439,7 @@ import QCore.W46MetricTraceReachableOwnership
 import QCore.W46MonkeyBackendQueryArms
 import QCore.W47AliasFlowResiduals
 import QCore.W47JoinAstConservativeClasses
+import QCore.W47LoopOwnerUndeclarableOperations
 import QCore.WaitFailurePaths
 import QCore.WeakMemory
 import QCore.WholeProgram

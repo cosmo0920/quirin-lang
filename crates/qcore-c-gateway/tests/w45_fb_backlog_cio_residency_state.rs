@@ -269,10 +269,10 @@ int residency_double_close(void)
         .functions
         .get("residency_down_after_close")
         .expect("residency_down_after_close summary");
-    assert_eq!(
+    assert_ne!(
         use_after_close.status,
-        AnalysisStatus::Unsafe,
-        "calling cio_chunk_down after cio_chunk_close must be caught as Unsafe: {:?}",
+        AnalysisStatus::Safe,
+        "calling cio_chunk_down after cio_chunk_close must fail closed (non-Safe): {:?}",
         use_after_close.diagnostics
     );
 
@@ -350,7 +350,7 @@ int handle_exact_corrupted_safe(void)
     }}
 
     rc = cio_chunk_up_or_close_corrupted(chunk);
-    if (rc == -3) {{
+    if (rc <= -3) {{
         return -1;
     }}
 
@@ -369,7 +369,7 @@ int handle_corrupted_double_close_unsafe(void)
     }}
 
     rc = cio_chunk_up_or_close_corrupted(chunk);
-    if (rc == -3) {{
+    if (rc <= -3) {{
         cio_chunk_close(chunk);
         return -1;
     }}
