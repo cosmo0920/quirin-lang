@@ -47,8 +47,9 @@
 pub(crate) use crate::legacy_c::StepOffset;
 use crate::typed_field_access::{
     FunctionTypes, PointerKind, TypedAccessModel, TypedScalarPlan, is_name,
-    is_scalar_value_expression, is_scalar_value_expression_tokens, typed_scalar_condition,
-    typed_scalar_statement, typed_scalar_value_tokens,
+    is_scalar_value_expression, is_scalar_value_expression_tokens,
+    is_step_scalar_value_expression_tokens, typed_scalar_condition, typed_scalar_statement,
+    typed_scalar_value_tokens,
 };
 
 /// One recognised pointer step: `destination = source ± offset`.
@@ -181,6 +182,187 @@ fn steppable(name: &str, types: &FunctionTypes) -> bool {
         types.pointer_kind(name),
         Some(PointerKind::Scalar | PointerKind::Record)
     )
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: a name steppable in place via
+/// per-variable [`FunctionTypes::step_pointer_kind`] (`SCALAR *` or
+/// `struct T *`, including `const`-/`restrict`-qualified and typedef'd
+/// pointers, excluding `void *`, multi-star, `volatile`/`_Atomic`, arrays, and
+/// unreadable/conflicting declarations).
+fn steppable_untyped(name: &str, types: &FunctionTypes) -> bool {
+    matches!(
+        types.step_pointer_kind(name),
+        Some(PointerKind::Scalar | PointerKind::Record)
+    )
+}
+
+/// The one name a `++`/`--` applies to, and whether it increments, checking
+/// [`crate::legacy_c::Token::is_step_pair`] so separated `+ +` / `- -` are
+/// never misread as a step.
+fn unary_step_tokens<'a>(tokens: &'a [crate::legacy_c::Token]) -> Option<(&'a str, bool)> {
+    let stripped = crate::legacy_c::Token::strip_parentheses(tokens);
+    let (operand, increment) = if stripped.len() >= 3
+        && crate::legacy_c::Token::is_step_pair(&stripped[..2])
+    {
+        (&stripped[2..], stripped[0].text == "+")
+    } else if stripped.len() >= 3
+        && crate::legacy_c::Token::is_step_pair(&stripped[stripped.len() - 2..])
+    {
+        (
+            &stripped[..stripped.len() - 2],
+            stripped[stripped.len() - 1].text == "+",
+        )
+    } else {
+        return None;
+    };
+    match crate::legacy_c::Token::strip_parentheses(operand) {
+        [name] if is_name(name.text.as_str()) => Some((name.text.as_str(), increment)),
+        _ => None,
+    }
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: recognise one complete scalar
+/// counter step (`i++`, `++i`, `i--`, `--i`, `i += E`, `i -= E`) where the
+/// stepped variable is cleanly declared as a non-`volatile`, non-`_Atomic`
+/// scalar (`__SIZE_TYPE__`, typedef'd scalar, defining `enum` typedef, or
+/// arithmetic/`enum`), even when an unrelated sibling declaration made
+/// [`FunctionTypes::is_readable`] false.
+///
+/// The caller enforces descriptor and protected-formal exclusion before
+/// lowering to `LegacyInstruction::ForgetScalar`.
+pub(crate) fn counter_step(
+    tokens: &[crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<String> {
+    if tokens.is_empty() {
+        return None;
+    }
+    let texts: Vec<&str> = tokens.iter().map(|t| t.text.as_str()).collect();
+    if texts
+        .iter()
+        .any(|text| matches!(*text, "{" | "}" | ";" | "," | "[" | "]" | "&"))
+    {
+        return None;
+    }
+    if let Some((name, _)) = unary_step_tokens(tokens) {
+        return types.step_is_scalar(name).then(|| name.to_owned());
+    }
+    // `i += E` and `i -= E`.
+    if let [name, "+" | "-", "=", amount @ ..] = texts.as_slice()
+        && is_name(name)
+        && !amount.is_empty()
+        && amount.first() != Some(&"=")
+        && types.step_is_scalar(name)
+        && is_step_scalar_value_expression_tokens(&tokens[3..], model, types)
+    {
+        return Some((*name).to_owned());
+    }
+    None
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: recognise one complete pointer
+/// step (`P++`, `++P`, `P--`, `--P`, `P += E`, `P -= E`, `P = Q ± E`, or
+/// `T * [const|restrict]* P = Q ± E`) using per-variable
+/// [`FunctionTypes::step_pointer_kind`], even when an unrelated sibling
+/// declaration made [`FunctionTypes::is_readable`] false.
+///
+/// Strictly refuses `void *`, multi-star pointers (`char **`), `volatile` /
+/// `_Atomic` pointers, arrays stepped in place, and unreadable/conflicting
+/// declarations.
+pub(crate) fn pointer_step_untyped(
+    tokens: &[crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> Option<PointerStepPlan> {
+    if tokens.is_empty() {
+        return None;
+    }
+    let texts: Vec<&str> = tokens.iter().map(|t| t.text.as_str()).collect();
+    if texts
+        .iter()
+        .any(|text| matches!(*text, "{" | "}" | ";" | "," | "[" | "]" | "&"))
+    {
+        return None;
+    }
+    if let Some((name, increment)) = unary_step_tokens(tokens) {
+        return steppable_untyped(name, types).then(|| PointerStepPlan {
+            destination: name.to_owned(),
+            source: name.to_owned(),
+            offset: if increment {
+                StepOffset::Forward
+            } else {
+                StepOffset::Unknown
+            },
+        });
+    }
+    // `P += E` and `P -= E`.
+    if let [name, operator @ ("+" | "-"), "=", amount @ ..] = texts.as_slice()
+        && is_name(name)
+        && !amount.is_empty()
+        && amount.first() != Some(&"=")
+    {
+        if !steppable_untyped(name, types)
+            || !is_step_scalar_value_expression_tokens(&tokens[3..], model, types)
+        {
+            return None;
+        }
+        return Some(PointerStepPlan {
+            destination: (*name).to_owned(),
+            source: (*name).to_owned(),
+            offset: if *operator == "+" && is_positive_literal(amount) {
+                StepOffset::Forward
+            } else {
+                StepOffset::Unknown
+            },
+        });
+    }
+    // `P = Q + E`, `P = Q - E`, and `T * [const|restrict]* P = Q ± E`.
+    let equal = texts.iter().position(|text| *text == "=")?;
+    let (left, right) = (&texts[..equal], &texts[equal + 1..]);
+    let (&destination, specifiers) = left.split_last()?;
+    if !is_name(destination)
+        || !steppable_untyped(destination, types)
+        || right.first() == Some(&"=")
+        || matches!(left.last(), Some(&("+" | "-" | "=" | "!" | "<" | ">")))
+    {
+        return None;
+    }
+    if !specifiers.is_empty() {
+        let star_pos = specifiers.iter().position(|text| *text == "*")?;
+        if specifiers[star_pos + 1..].contains(&"*")
+            || !specifiers[..star_pos]
+                .iter()
+                .all(|text| crate::legacy_c::is_identifier(text))
+            || !specifiers[star_pos + 1..].iter().all(|text| {
+                matches!(*text, "const" | "restrict" | "__restrict" | "__restrict__")
+            })
+            || specifiers
+                .iter()
+                .any(|text| matches!(*text, "volatile" | "_Atomic"))
+        {
+            return None;
+        }
+    }
+    let [source, operator @ ("+" | "-"), amount @ ..] = right else {
+        return None;
+    };
+    if !is_name(source)
+        || types.step_pointer_kind(source).is_none()
+        || amount.is_empty()
+        || !is_step_scalar_value_expression_tokens(&tokens[equal + 3..], model, types)
+    {
+        return None;
+    }
+    Some(PointerStepPlan {
+        destination: destination.to_owned(),
+        source: (*source).to_owned(),
+        offset: if *operator == "+" && is_positive_literal(amount) {
+            StepOffset::Forward
+        } else {
+            StepOffset::Unknown
+        },
+    })
 }
 
 /// The one name a `++`/`--` applies to, and whether it increments.

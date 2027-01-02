@@ -230,7 +230,9 @@ impl Parser<'_> {
         destination == source
             && crate::index_traversal::formal_step_eligible(
                 matches!(
-                    self.typed_types.pointer_kind(source),
+                    self.typed_types
+                        .pointer_kind(source)
+                        .or_else(|| self.typed_types.step_pointer_kind(source)),
                     Some(crate::typed_field_access::PointerKind::Scalar)
                 ),
                 self.fixed_formals.contains(source),
@@ -274,6 +276,13 @@ impl Parser<'_> {
                 .collect::<Vec<_>>();
             if let Some(step) =
                 crate::index_traversal::pointer_step(&texts, &self.typed_model, &self.typed_types)
+                    .or_else(|| {
+                        crate::index_traversal::pointer_step_untyped(
+                            tokens,
+                            &self.typed_model,
+                            &self.typed_types,
+                        )
+                    })
                 && ((!self.formal_parameters.contains(&step.destination)
                     && !self.formal_parameters.contains(&step.source))
                     || (self.formal_parameters.contains(&step.destination)
@@ -393,6 +402,13 @@ impl Parser<'_> {
                     &self.typed_model,
                     &self.typed_types,
                 )
+                .or_else(|| {
+                    crate::index_traversal::pointer_step_untyped(
+                        tokens,
+                        &self.typed_model,
+                        &self.typed_types,
+                    )
+                })
                 && self.formal_pointer_step_permitted(&step.destination, &step.source)
             {
                 let instruction = LegacyInstruction::PointerStep {
@@ -401,6 +417,26 @@ impl Parser<'_> {
                     offset: step.offset,
                 };
                 self.record_legacy_typed_parity(tokens, "index_traversal", &instruction);
+                return instruction;
+            }
+            // Card W43-INDEX-TRAVERSAL-STEP-UNTYPED: a clean declared scalar
+            // counter step (`i++`, `++i`, `i--`, `--i`, `i += k`, `i -= k`)
+            // when the stepped variable itself is cleanly typed as a
+            // non-`volatile`, non-`_Atomic` scalar (including typedef'd
+            // scalars and defining `enum` typedefs), even if an unrelated
+            // sibling declaration made `FunctionTypes::is_readable()` false.
+            // Descriptors and protected formals stay strictly refused.
+            if matches!(instruction, LegacyInstruction::Unknown { .. })
+                && let Some(destination) = crate::index_traversal::counter_step(
+                    tokens,
+                    &self.typed_model,
+                    &self.typed_types,
+                )
+                && !self.descriptor_names.contains(&destination)
+                && !self.protected_formals.contains(&destination)
+            {
+                let instruction = LegacyInstruction::ForgetScalar { destination };
+                self.record_legacy_typed_parity(tokens, "index_traversal_counter", &instruction);
                 return instruction;
             }
             // W46-ACCESS-PATH-STATEMENTS: only a residual access refusal

@@ -507,12 +507,49 @@ pub(crate) struct FunctionTypes {
     /// two scopes has both answers. Empty when the reader refused this
     /// function's declarations.
     pointed: PointedNames,
+    /// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: per-variable step
+    /// classification collected independently of whole-function
+    /// [`Self::is_readable`]. Unreadable sibling declarations (such as a
+    /// function-pointer local or inline anonymous aggregate) poison only their
+    /// own declared names to [`StepVarClass::Unreadable`] without erasing
+    /// cleanly typed scalar counters and single-level pointers in the same
+    /// function. Shared consumers continue to read [`Self::variables`] and
+    /// [`Self::is_readable`] unchanged.
+    step_vars: BTreeMap<String, StepVarClass>,
     /// Card **BASE-TYPE-READER-CENSUS**: the rule that refused this function's
     /// declarations, and the specifier-level cause of every name the reader
     /// answered `Opaque` for. Written by the reader at the return that decided
     /// it; read only by the census. Absent with the feature off.
     #[cfg(feature = "indirect-census")]
     pub(crate) census: DeclCensus,
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: per-variable classification for
+/// counter and pointer steps, independent of whole-function
+/// [`FunctionTypes::is_readable`].
+///
+/// Mirrors `QCore.IndexTraversalStepUntyped.StepVarClass`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StepVarClass {
+    /// Clean non-`volatile`, non-`_Atomic`, non-array, non-pointer arithmetic,
+    /// `enum`, typedef'd scalar, or defining `enum` typedef.
+    Scalar,
+    /// Clean non-`volatile`, non-`_Atomic`, non-array single-level pointer to
+    /// a scalar (including `const`-/`restrict`-qualified, typedef'd scalar,
+    /// defining `enum` typedef, or agreeing scalar-pointer typedef).
+    ScalarPointer,
+    /// Clean non-`volatile`, non-`_Atomic`, non-array single-level pointer to
+    /// a named `struct` (including `const`-/`restrict`-qualified, struct
+    /// typedef, or agreeing struct-pointer typedef).
+    RecordPointer,
+    /// Clean non-`volatile`, non-`_Atomic` single-dimension scalar array
+    /// (`SCALAR name[N]`). Never steppable in place; valid as `source` in
+    /// `p = buf + n`.
+    ScalarArray,
+    /// Poisoned / unreadable / opaque / `void *` / multi-star / `volatile` /
+    /// `_Atomic` / function pointer / struct-by-value / union / conflicting
+    /// redeclaration. Always refused.
+    Unreadable,
 }
 
 /// Arithmetic type keywords. `void`, `_Complex` and `_Imaginary` are absent by
@@ -2740,6 +2777,19 @@ impl TypedAccessModel {
             && self.classify_specifiers(specifiers, 0) == DeclaredType::Scalar
     }
 
+    /// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: whether `specifiers` names
+    /// a non-`volatile`, non-`_Atomic` scalar type (arithmetic, `enum`,
+    /// typedef'd scalar, or defining `enum` typedef).
+    pub(crate) fn step_scalar_type_name(&self, specifiers: &[&str]) -> bool {
+        !specifiers.is_empty()
+            && specifiers.iter().all(|text| {
+                text.chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+            })
+            && (self.classify_specifiers(specifiers, 0) == DeclaredType::Scalar
+                || self.is_defining_enum_alias(specifiers, 0))
+    }
+
     fn declared_type(&self, specifiers: &[&str], stars: usize, array: bool) -> DeclaredType {
         self.declared_type_noting(specifiers, stars, array, &mut OpaqueNote::default())
     }
@@ -3479,6 +3529,7 @@ impl FunctionTypes {
     ) -> Self {
         let bound = bound_names(body, protected_formals);
         let function_pointer_formals = parameters.contains(&"(");
+        let step_vars = read_step_vars(model, parameters, body);
         let mut variables = BTreeMap::new();
         let mut elements = BTreeMap::new();
         let mut record_arrays = BTreeMap::new();
@@ -3493,7 +3544,15 @@ impl FunctionTypes {
             &mut pointed,
             &mut census,
         ) {
-            return Self::build(None, bound, BTreeMap::new(), BTreeMap::new(), false, census);
+            return Self::build(
+                None,
+                bound,
+                BTreeMap::new(),
+                BTreeMap::new(),
+                false,
+                step_vars,
+                census,
+            );
         }
         if !read_locals(
             model,
@@ -3504,7 +3563,15 @@ impl FunctionTypes {
             &mut pointed,
             &mut census,
         ) {
-            return Self::build(None, bound, BTreeMap::new(), BTreeMap::new(), false, census);
+            return Self::build(
+                None,
+                bound,
+                BTreeMap::new(),
+                BTreeMap::new(),
+                false,
+                step_vars,
+                census,
+            );
         }
         Self {
             pointed,
@@ -3514,6 +3581,7 @@ impl FunctionTypes {
                 elements,
                 record_arrays,
                 function_pointer_formals,
+                step_vars,
                 census,
             )
         }
@@ -3528,6 +3596,7 @@ impl FunctionTypes {
         elements: BTreeMap<String, Option<ScalarElement>>,
         record_arrays: BTreeMap<String, Option<RecordArrayKind>>,
         function_pointer_formals: bool,
+        step_vars: BTreeMap<String, StepVarClass>,
         census: DeclCensus,
     ) -> Self {
         Self {
@@ -3537,6 +3606,7 @@ impl FunctionTypes {
             record_arrays,
             function_pointer_formals,
             pointed: PointedNames::new(),
+            step_vars,
             #[cfg(feature = "indirect-census")]
             census,
         }
@@ -3615,6 +3685,28 @@ impl FunctionTypes {
     /// typed rule may admit anything in it.
     pub(crate) fn is_readable(&self) -> bool {
         self.variables.is_some()
+    }
+
+    /// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: whether `name` is cleanly
+    /// declared as a non-`volatile`, non-`_Atomic` scalar (arithmetic, `enum`,
+    /// typedef'd scalar, or defining `enum` typedef) in this function, even
+    /// when an unrelated sibling declaration made [`Self::is_readable`] false.
+    pub(crate) fn step_is_scalar(&self, name: &str) -> bool {
+        self.step_vars.get(name) == Some(&StepVarClass::Scalar)
+    }
+
+    /// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: what kind of single-level
+    /// pointer object `name` is cleanly declared as in this function, even
+    /// when an unrelated sibling declaration made [`Self::is_readable`] false.
+    /// `void *`, multi-star pointers, `volatile`/`_Atomic` pointers, unions,
+    /// and conflicting/unreadable declarations always return `None`.
+    pub(crate) fn step_pointer_kind(&self, name: &str) -> Option<PointerKind> {
+        match self.step_vars.get(name) {
+            Some(StepVarClass::ScalarPointer) => Some(PointerKind::Scalar),
+            Some(StepVarClass::RecordPointer) => Some(PointerKind::Record),
+            Some(StepVarClass::ScalarArray) => Some(PointerKind::Array),
+            _ => None,
+        }
     }
 
     /// Whether this function may bind `name` to a resource identity.
@@ -4101,6 +4193,192 @@ pub(crate) fn unique_local_names(model: &TypedAccessModel, body: &[&str]) -> BTr
     }
     seen.retain(|name| !repeated.contains(name));
     seen
+}
+
+fn record_step_var(map: &mut BTreeMap<String, StepVarClass>, name: String, class: StepVarClass) {
+    match map.get(&name) {
+        Some(existing) if *existing != class => {
+            map.insert(name, StepVarClass::Unreadable);
+        }
+        Some(_) => {}
+        None => {
+            map.insert(name, class);
+        }
+    }
+}
+
+fn classify_step_var(
+    model: &TypedAccessModel,
+    specifiers: &[&str],
+    declarator: &Declarator,
+) -> StepVarClass {
+    if specifiers
+        .iter()
+        .any(|text| REJECTING_QUALIFIERS.contains(text))
+    {
+        return StepVarClass::Unreadable;
+    }
+    let is_scalar_spec = model.step_scalar_type_name(specifiers);
+    if declarator.array {
+        if declarator.stars == 0 && declarator.dimensions == 1 && is_scalar_spec {
+            return StepVarClass::ScalarArray;
+        }
+        return StepVarClass::Unreadable;
+    }
+    match declarator.stars {
+        0 => {
+            if is_scalar_spec {
+                return StepVarClass::Scalar;
+            }
+            if model.pointer_typedef_formal_element(specifiers, declarator)
+                == Some(ScalarElement::Pointer)
+            {
+                return StepVarClass::ScalarPointer;
+            }
+            if model
+                .pointer_typedef_record_pointer(specifiers, 0, 0, false)
+                .is_some()
+            {
+                return StepVarClass::RecordPointer;
+            }
+            StepVarClass::Unreadable
+        }
+        1 => {
+            if is_scalar_spec {
+                return StepVarClass::ScalarPointer;
+            }
+            if matches!(
+                model.classify_specifiers(specifiers, 0),
+                DeclaredType::Record(_)
+            ) {
+                return StepVarClass::RecordPointer;
+            }
+            StepVarClass::Unreadable
+        }
+        _ => StepVarClass::Unreadable,
+    }
+}
+
+fn poison_unreadable_group(map: &mut BTreeMap<String, StepVarClass>, group: &[&str]) {
+    if let Some(name) = function_pointer_declarator(group) {
+        record_step_var(map, name.to_owned(), StepVarClass::Unreadable);
+        return;
+    }
+    let mut brace_depth = 0usize;
+    let mut prev: Option<&str> = None;
+    for &tok in group {
+        match tok {
+            "{" => brace_depth += 1,
+            "}" => brace_depth = brace_depth.saturating_sub(1),
+            _ if brace_depth == 0
+                && is_name(tok)
+                && !matches!(prev, Some("struct" | "union" | "enum")) =>
+            {
+                record_step_var(map, tok.to_owned(), StepVarClass::Unreadable);
+            }
+            _ => {}
+        }
+        prev = Some(tok);
+    }
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: collect per-variable
+/// [`StepVarClass`] facts across parameters and locals without aborting on
+/// unrelated unreadable sibling declarations. Any unreadable declaration group
+/// poisons its own declared names to [`StepVarClass::Unreadable`]; any
+/// conflicting redeclaration of a name also poisons it to `Unreadable`.
+fn read_step_vars(
+    model: &TypedAccessModel,
+    parameters: &[&str],
+    body: &[&str],
+) -> BTreeMap<String, StepVarClass> {
+    let mut map = BTreeMap::new();
+
+    // Parameters.
+    let named_params = crate::variadic_tail::named_parameters(parameters);
+    if !named_params.is_empty() && named_params != ["void"] {
+        for group in parameter_groups(named_params) {
+            if group
+                .iter()
+                .any(|text| matches!(*text, "{" | "}" | "." | ";" | "=" | "(" | ")"))
+            {
+                poison_unreadable_group(&mut map, group);
+                continue;
+            }
+            if let Some((specifiers, declarator)) = split_declarator(group) {
+                if let Some(name) = declarator.name.clone() {
+                    let class = classify_step_var(model, &specifiers, &declarator);
+                    record_step_var(&mut map, name, class);
+                }
+            } else {
+                poison_unreadable_group(&mut map, group);
+            }
+        }
+    }
+
+    // Locals.
+    let skipped = crate::legacy_c::list_iteration::element_expression_spans(body);
+    for start in 0..body.len() {
+        if start > 0 && !matches!(body[start - 1], "{" | "}" | ";" | "(" | ":") {
+            continue;
+        }
+        if skipped
+            .iter()
+            .any(|(open, close)| *open < start && start <= *close)
+        {
+            continue;
+        }
+        if !is_declaration_candidate(body, start) {
+            continue;
+        }
+        let Some(end) = statement_end(body, start) else {
+            // Malformed or over-limit declaration: fail-closed for the whole map.
+            return BTreeMap::new();
+        };
+        let declaration = &body[start..end];
+        let mut groups = split_top_level(declaration, ",").into_iter();
+        let Some(first_raw) = groups.next() else {
+            continue;
+        };
+        let first = truncate_at_initializer(&first_raw);
+        if unreadable_declarator_token(&first).is_some() {
+            poison_unreadable_group(&mut map, &first);
+            for group in groups {
+                let group = truncate_at_initializer(&group);
+                poison_unreadable_group(&mut map, &group);
+            }
+            continue;
+        }
+        let Some((specifiers, first_decl)) = split_declarator(&first) else {
+            poison_unreadable_group(&mut map, &first);
+            for group in groups {
+                let group = truncate_at_initializer(&group);
+                poison_unreadable_group(&mut map, &group);
+            }
+            continue;
+        };
+        if let Some(name) = first_decl.name.clone() {
+            let class = classify_step_var(model, &specifiers, &first_decl);
+            record_step_var(&mut map, name, class);
+        }
+        for group in groups {
+            let group = truncate_at_initializer(&group);
+            if unreadable_declarator_token(&group).is_some() {
+                poison_unreadable_group(&mut map, &group);
+                continue;
+            }
+            if let Some(decl) = read_declarator(&group) {
+                if let Some(name) = decl.name.clone() {
+                    let class = classify_step_var(model, &specifiers, &decl);
+                    record_step_var(&mut map, name, class);
+                }
+            } else {
+                poison_unreadable_group(&mut map, &group);
+            }
+        }
+    }
+
+    map
 }
 
 #[cfg_attr(not(feature = "indirect-census"), allow(unused_variables))]
@@ -5171,6 +5449,114 @@ fn is_scalar_value_expression_inner(
             .any(|text| matches!(*text, "{" | "}" | ";" | ","))
         && typed_scalar_expression(texts, tokens, model, types, &mut TypedScalarPlan::default())
             == Some(0)
+}
+
+/// Card **W43-INDEX-TRAVERSAL-STEP-UNTYPED**: whether `tokens` is a pure
+/// scalar value expression with no memory access, call, assignment, or step,
+/// evaluated using per-variable [`FunctionTypes::step_is_scalar`] and
+/// [`TypedAccessModel::step_scalar_type_name`] so it works even when an
+/// unrelated sibling declaration made [`FunctionTypes::is_readable`] false.
+pub(crate) fn is_step_scalar_value_expression_tokens(
+    tokens: &[crate::legacy_c::Token],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+) -> bool {
+    if tokens.is_empty() {
+        return false;
+    }
+    let texts: Vec<&str> = tokens.iter().map(|t| t.text.as_str()).collect();
+    if texts
+        .iter()
+        .any(|text| matches!(*text, "{" | "}" | ";" | "," | "[" | "]" | "."))
+    {
+        return false;
+    }
+    let mut expect_operand = true;
+    let mut depth = 0usize;
+    let mut index = 0usize;
+    while index < texts.len() {
+        let text = texts[index];
+        if expect_operand {
+            if text == "(" {
+                let Some(close) = matching_close(&texts, index, "(", ")") else {
+                    return false;
+                };
+                let inner = &texts[index + 1..close];
+                if !inner.is_empty() && model.step_scalar_type_name(inner) {
+                    index = close + 1;
+                    continue;
+                }
+                depth += 1;
+                index += 1;
+                continue;
+            }
+            if matches!(text, "-" | "+" | "!" | "~") {
+                if is_step_at(&texts, Some(tokens), index) {
+                    return false;
+                }
+                index += 1;
+                continue;
+            }
+            if is_numeric_literal(text) || text == "__qcore_literal__" {
+                expect_operand = false;
+                index += 1;
+                continue;
+            }
+            if is_name(text)
+                && texts.get(index + 1) != Some(&"(")
+                && (types.step_is_scalar(text) || model.is_enum_constant(text))
+            {
+                expect_operand = false;
+                index += 1;
+                continue;
+            }
+            return false;
+        } else {
+            if text == ")" {
+                let Some(next_depth) = depth.checked_sub(1) else {
+                    return false;
+                };
+                depth = next_depth;
+                index += 1;
+                continue;
+            }
+            // Two-token binary operators (`<<`, `>>`, `<=`, `>=`, `==`, `!=`, `&&`, `||`).
+            if let Some(&next) = texts.get(index + 1)
+                && matches!(
+                    (text, next),
+                    ("<", "<")
+                        | (">", ">")
+                        | ("<", "=")
+                        | (">", "=")
+                        | ("=", "=")
+                        | ("!", "=")
+                        | ("&", "&")
+                        | ("|", "|")
+                )
+            {
+                expect_operand = true;
+                index += 2;
+                continue;
+            }
+            // Single-token binary operators (never `=` assignment, never `->`, never `++`/`--`).
+            if matches!(text, "+" | "-" | "*" | "/" | "%" | "<" | ">" | "&" | "|" | "^") {
+                if matches!(text, "+" | "-") && is_step_at(&texts, Some(tokens), index) {
+                    return false;
+                }
+                if text == "-" && texts.get(index + 1) == Some(&">") {
+                    return false;
+                }
+                if texts.get(index + 1) == Some(&"=") {
+                    return false;
+                }
+                expect_operand = true;
+                index += 1;
+                continue;
+            }
+            return false;
+        }
+    }
+    !expect_operand && depth == 0
 }
 
 /// Card **W44-INDIRECT-CALL-ARGUMENT-ACCESS**: one whole call actual that is a
