@@ -61,6 +61,7 @@ fn sample() -> CustodyFreeCopies {
         const_cursors: BTreeSet::new(),
         literal_fallback_formals: BTreeSet::new(),
         scalar_formals: ["bsid".to_owned()].into(),
+        formal_cursor_copies: BTreeSet::new(),
     }
 }
 

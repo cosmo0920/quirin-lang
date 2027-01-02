@@ -151,6 +151,11 @@ pub struct CustodyFreeCopies {
     /// be rebound to a literal or enumeration constant when unbound.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub scalar_formals: BTreeSet<String>,
+    /// Card W43-INDEX-TRAVERSAL-FORMAL-COPY: read-only/stepping local cursor
+    /// copies `(destination, source)` of an unbound single-level object-pointer
+    /// formal (Lean `QCore.IndexTraversalFormalCopy`).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub formal_cursor_copies: BTreeSet<(String, String)>,
 }
 
 /// Which reading admits one copy.
@@ -160,6 +165,7 @@ pub(crate) enum Reading {
     Constant,
     FormalCopy,
     ConstScalarCursor,
+    FormalCursorCopy,
 }
 
 impl CustodyFreeCopies {
@@ -171,6 +177,7 @@ impl CustodyFreeCopies {
             && self.const_cursors.is_empty()
             && self.literal_fallback_formals.is_empty()
             && self.scalar_formals.is_empty()
+            && self.formal_cursor_copies.is_empty()
     }
 
     /// Whether `name` is a verified read-only `const` scalar byte-pointer cursor
@@ -208,6 +215,12 @@ impl CustodyFreeCopies {
             .contains(&(destination.to_owned(), source.to_owned()))
         {
             return Some(Reading::ConstScalarCursor);
+        }
+        if self
+            .formal_cursor_copies
+            .contains(&(destination.to_owned(), source.to_owned()))
+        {
+            return Some(Reading::FormalCursorCopy);
         }
         if !self.locals.contains(destination) {
             return None;
@@ -747,6 +760,16 @@ pub(crate) fn read(
         is_enum,
         excluded_scalar_formal,
     );
+    let formal_cursor_copies = read_formal_cursor_copies(
+        &visits,
+        &parameters,
+        &variables,
+        &references,
+        contracts,
+        &automatic,
+        formal_root,
+        excluded_scalar_formal,
+    );
     CustodyFreeCopies {
         literals,
         constants,
@@ -756,6 +779,7 @@ pub(crate) fn read(
         const_cursors,
         literal_fallback_formals,
         scalar_formals,
+        formal_cursor_copies,
     }
 }
 
@@ -1148,6 +1172,491 @@ fn read_const_scalar_cursors(
 
 fn contains_call_expr(node: &Value) -> bool {
     kind(node) == "CallExpr" || children(node).iter().any(contains_call_expr)
+}
+
+/// Like [`consumer`], also returning the ancestor slice strictly above the
+/// consuming node.
+fn consumer_with_ancestors<'a, 'b>(
+    mut value: &'a Value,
+    ancestors: &'b [&'a Value],
+) -> Option<(&'a Value, &'a Value, &'b [&'a Value])> {
+    let mut len = ancestors.len();
+    while len > 0 {
+        let parent = ancestors[len - 1];
+        let transparent = kind(parent) == "ParenExpr"
+            || (matches!(kind(parent), "ImplicitCastExpr" | "CStyleCastExpr")
+                && matches!(parent["castKind"].as_str(), Some("NoOp" | "BitCast")));
+        if !transparent {
+            return Some((parent, value, &ancestors[..len - 1]));
+        }
+        value = parent;
+        len -= 1;
+    }
+    None
+}
+
+/// Whether `deref_node` (`*p`, `p[i]`, or `p->m`) is strictly consumed as a
+/// read (wrapped, through optional `ParenExpr` and direct `.` member chains,
+/// in `ImplicitCastExpr(LValueToRValue)`), never as a store target (`*p = v`,
+/// `p->m = v`, `(*p)++`) or address-of operand (`&*p`, `&p[i]`, `&p->m`).
+fn is_read_only_deref_lvalue(ancestors_above_deref: &[&Value]) -> bool {
+    let mut len = ancestors_above_deref.len();
+    while len > 0 {
+        let parent = ancestors_above_deref[len - 1];
+        if kind(parent) == "ParenExpr"
+            || (kind(parent) == "MemberExpr" && parent["isArrow"].as_bool() == Some(false))
+        {
+            len -= 1;
+            continue;
+        }
+        return kind(parent) == "ImplicitCastExpr"
+            && parent["castKind"].as_str() == Some("LValueToRValue");
+    }
+    false
+}
+
+/// Whether `expr` sits in a discarded statement position (e.g., `p++;`,
+/// `for (...; ...; p++)`, `p += 2;`), so its pointer result cannot be handed
+/// to a call, store, or return.
+fn is_discarded_stmt_position(mut expr: &Value, ancestors_above_expr: &[&Value]) -> bool {
+    let mut len = ancestors_above_expr.len();
+    while len > 0 {
+        let parent = ancestors_above_expr[len - 1];
+        let transparent = kind(parent) == "ParenExpr"
+            || (kind(parent) == "CStyleCastExpr" && parent["castKind"].as_str() == Some("ToVoid"));
+        if !transparent {
+            let inner = children(parent);
+            return match kind(parent) {
+                "CompoundStmt" => true,
+                "IfStmt" => {
+                    let arms = if parent["hasElse"].as_bool() == Some(true) {
+                        2
+                    } else {
+                        1
+                    };
+                    inner
+                        .iter()
+                        .position(|c| std::ptr::eq(c, expr))
+                        .is_some_and(|idx| idx >= inner.len().saturating_sub(arms))
+                }
+                "ForStmt" => {
+                    inner.len() == 5
+                        && inner
+                            .iter()
+                            .position(|c| std::ptr::eq(c, expr))
+                            .is_some_and(|idx| matches!(idx, 0 | 3 | 4))
+                }
+                "WhileStmt" | "SwitchStmt" | "LabelStmt" | "CaseStmt" | "DefaultStmt"
+                | "AttributedStmt" => last_child(parent, expr),
+                "DoStmt" => first_child(parent, expr),
+                _ => false,
+            };
+        }
+        expr = parent;
+        len -= 1;
+    }
+    false
+}
+
+/// Whether `value` is passed directly to a contracted direct callee at a
+/// strictly `Borrowed` parameter position with no non-heap custody kind.
+fn is_strict_borrowed_call_consumer(
+    user: &Value,
+    value: &Value,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+) -> bool {
+    if kind(user) != "CallExpr" {
+        return false;
+    }
+    let args = children(user);
+    let Some(callee_expr) = args.first() else {
+        return false;
+    };
+    let Some(arg_index) = args[1..]
+        .iter()
+        .position(|child| std::ptr::eq(child, value))
+    else {
+        return false;
+    };
+    let Some(callee_name) = direct_callee_name(callee_expr) else {
+        return false;
+    };
+    let Some(contract) = contracts.contract(callee_name) else {
+        return false;
+    };
+    !contract.parameter_kinds.contains_key(&arg_index)
+        && matches!(
+            contract.parameters.get(arg_index),
+            Some(qcore_schemas::contract::ResourceParameterMode::Borrowed)
+        )
+}
+
+/// Peel parentheses and pointer-preserving casts downwards.
+fn peel_pointer_expr(mut node: &Value) -> &Value {
+    loop {
+        let transparent = kind(node) == "ParenExpr"
+            || (matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr")
+                && matches!(
+                    node["castKind"].as_str(),
+                    Some("LValueToRValue" | "NoOp" | "BitCast")
+                ));
+        if !transparent {
+            return node;
+        }
+        let Some(inner) = children(node).first() else {
+            return node;
+        };
+        node = inner;
+    }
+}
+
+/// Extract the root pointer variable name of an initializer or assignment RHS
+/// for a cursor local: either a direct reference `src`, or pointer arithmetic
+/// `src ± offset` (or `offset + src`) where `offset` contains no call.
+fn cursor_rhs_root(rhs: &Value) -> Option<&str> {
+    let expr = peel_pointer_expr(rhs);
+    if kind(expr) == "DeclRefExpr"
+        && matches!(
+            expr["referencedDecl"]["kind"].as_str(),
+            Some("ParmVarDecl" | "VarDecl")
+        )
+    {
+        return expr["referencedDecl"]["name"].as_str();
+    }
+    if kind(expr) == "BinaryOperator"
+        && matches!(expr["opcode"].as_str(), Some("+" | "-"))
+        && children(expr).len() == 2
+    {
+        let left = &children(expr)[0];
+        let right = &children(expr)[1];
+        let left_peeled = peel_pointer_expr(left);
+        if kind(left_peeled) == "DeclRefExpr"
+            && matches!(
+                left_peeled["referencedDecl"]["kind"].as_str(),
+                Some("ParmVarDecl" | "VarDecl")
+            )
+            && type_of(left_peeled).is_some_and(single_level_pointer)
+            && !contains_call_expr(right)
+        {
+            return left_peeled["referencedDecl"]["name"].as_str();
+        }
+        if expr["opcode"].as_str() == Some("+") {
+            let right_peeled = peel_pointer_expr(right);
+            if kind(right_peeled) == "DeclRefExpr"
+                && matches!(
+                    right_peeled["referencedDecl"]["kind"].as_str(),
+                    Some("ParmVarDecl" | "VarDecl")
+                )
+                && type_of(right_peeled).is_some_and(single_level_pointer)
+                && !contains_call_expr(left)
+            {
+                return right_peeled["referencedDecl"]["name"].as_str();
+            }
+        }
+    }
+    None
+}
+
+/// Card **W43-INDEX-TRAVERSAL-FORMAL-COPY**: classify one reference to a
+/// single-level object-pointer formal (`is_formal = true`) or one of its
+/// automatic cursor copies (`is_formal = false`). Admits strictly read-only
+/// observations, discarded/read-dereferenced local steps, pointer comparisons
+/// and differences, safe pointer arithmetic, copies into automatic single-level
+/// pointer locals, and strictly `Borrowed` call arguments. Any escape, return
+/// of a copy, pointee write, address-taking, or custody/uncontracted call fails
+/// closed (`(false, None)`).
+fn formal_cursor_use_admitted(
+    visit: &Visit<'_>,
+    is_formal: bool,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+    cursor_local: &dyn Fn(&Value) -> Option<String>,
+) -> (bool, Option<String>) {
+    let Some((reference, parent, ancestors_above_parent)) =
+        unwrap_parens(visit.node, &visit.ancestors)
+    else {
+        return (false, None);
+    };
+    match (kind(parent), parent["opcode"].as_str()) {
+        ("UnaryOperator", Some("&")) => return (false, None),
+        ("ImplicitCastExpr", _) if parent["castKind"].as_str() == Some("ArrayToPointerDecay") => {
+            return (false, None);
+        }
+        ("UnaryOperator", Some("++" | "--")) => {
+            if is_formal {
+                return (false, None);
+            }
+            if is_discarded_stmt_position(parent, ancestors_above_parent) {
+                return (true, None);
+            }
+            // Read-only stepped dereference `*p++` / `*p--`.
+            if let Some((_, star, ancestors_above_star)) =
+                unwrap_parens(parent, ancestors_above_parent)
+                && kind(star) == "UnaryOperator"
+                && star["opcode"].as_str() == Some("*")
+                && is_read_only_deref_lvalue(ancestors_above_star)
+            {
+                return (true, None);
+            }
+            return (false, None);
+        }
+        ("CompoundAssignOperator", Some("+=" | "-=")) if first_child(parent, reference) => {
+            if is_formal {
+                return (false, None);
+            }
+            let ok = is_discarded_stmt_position(parent, ancestors_above_parent)
+                && !children(parent).last().is_some_and(contains_call_expr);
+            return (ok, None);
+        }
+        ("CompoundAssignOperator", _) => return (false, None),
+        ("BinaryOperator", Some("=")) if first_child(parent, reference) => {
+            // Rebinding the formal itself is refused; rebinding a cursor copy
+            // is admitted here and its RHS root is verified after closure.
+            return (!is_formal, None);
+        }
+        ("MemberExpr", _) if parent["isArrow"].as_bool() == Some(true) => {
+            return (is_read_only_deref_lvalue(ancestors_above_parent), None);
+        }
+        ("MemberExpr", _) => return (false, None),
+        _ => {}
+    }
+    if !(kind(parent) == "ImplicitCastExpr"
+        && parent["castKind"].as_str() == Some("LValueToRValue"))
+    {
+        return (false, None);
+    }
+    let Some((user, value, ancestors_above_user)) =
+        consumer_with_ancestors(parent, ancestors_above_parent)
+    else {
+        return (false, None);
+    };
+    match (kind(user), user["opcode"].as_str()) {
+        ("ImplicitCastExpr", _) if user["castKind"].as_str() == Some("PointerToBoolean") => {
+            (true, None)
+        }
+        ("BinaryOperator", Some("=")) if last_child(user, value) => {
+            match children(user).first().and_then(cursor_local) {
+                Some(local) => (true, Some(local)),
+                None => (false, None),
+            }
+        }
+        ("VarDecl", _) => match cursor_local(user) {
+            Some(local) => (true, Some(local)),
+            None => (false, None),
+        },
+        ("ReturnStmt", _) => (is_formal, None),
+        ("BinaryOperator", Some("==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||"))
+        | ("UnaryOperator", Some("!")) => (true, None),
+        ("IfStmt" | "WhileStmt" | "ConditionalOperator", _) if first_child(user, value) => {
+            (true, None)
+        }
+        ("DoStmt", _) if last_child(user, value) => (true, None),
+        ("MemberExpr", _) if user["isArrow"].as_bool() == Some(true) => {
+            (is_read_only_deref_lvalue(ancestors_above_user), None)
+        }
+        ("ArraySubscriptExpr", _) if first_child(user, value) => {
+            (is_read_only_deref_lvalue(ancestors_above_user), None)
+        }
+        ("UnaryOperator", Some("*")) => (is_read_only_deref_lvalue(ancestors_above_user), None),
+        ("CallExpr", _) if !first_child(user, value) => {
+            (is_strict_borrowed_call_consumer(user, value, contracts), None)
+        }
+        ("BinaryOperator", Some("+" | "-")) => {
+            // Pointer difference (`end - p`) yields a scalar integer and cannot
+            // escape a pointer identity.
+            if user["opcode"].as_str() == Some("-") && !type_of(user).is_some_and(object_pointer) {
+                return (true, None);
+            }
+            // Pointer arithmetic (`s + n`, `p + 1`) is admitted only when its
+            // consumer is itself a safe cursor destination, read-only deref,
+            // comparison/null test, or strictly borrowed call argument.
+            let Some((grand, gval, ancestors_above_grand)) =
+                consumer_with_ancestors(user, ancestors_above_user)
+            else {
+                return (false, None);
+            };
+            match (kind(grand), grand["opcode"].as_str()) {
+                ("VarDecl", _) => match cursor_local(grand) {
+                    Some(local) => (true, Some(local)),
+                    None => (false, None),
+                },
+                ("BinaryOperator", Some("=")) if last_child(grand, gval) => {
+                    match children(grand).first().and_then(cursor_local) {
+                        Some(local) => (true, Some(local)),
+                        None => (false, None),
+                    }
+                }
+                ("UnaryOperator", Some("*")) => {
+                    (is_read_only_deref_lvalue(ancestors_above_grand), None)
+                }
+                ("ArraySubscriptExpr", _) if first_child(grand, gval) => {
+                    (is_read_only_deref_lvalue(ancestors_above_grand), None)
+                }
+                ("MemberExpr", _) if grand["isArrow"].as_bool() == Some(true) => {
+                    (is_read_only_deref_lvalue(ancestors_above_grand), None)
+                }
+                ("ImplicitCastExpr", _)
+                    if grand["castKind"].as_str() == Some("PointerToBoolean") =>
+                {
+                    (true, None)
+                }
+                ("BinaryOperator", Some("==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||"))
+                | ("UnaryOperator", Some("!")) => (true, None),
+                ("CallExpr", _) if !first_child(grand, gval) => (
+                    is_strict_borrowed_call_consumer(grand, gval, contracts),
+                    None,
+                ),
+                _ => (false, None),
+            }
+        }
+        _ => (false, None),
+    }
+}
+
+/// Card **W43-INDEX-TRAVERSAL-FORMAL-COPY**: read-only/stepping local cursor
+/// copies over unbound single-level object-pointer formals (Lean
+/// `QCore.IndexTraversalFormalCopy`).
+#[allow(clippy::too_many_arguments)]
+fn read_formal_cursor_copies(
+    visits: &[Visit<'_>],
+    parameters: &BTreeMap<&str, Vec<&Value>>,
+    variables: &BTreeMap<&str, Vec<&Value>>,
+    references: &BTreeMap<&str, Vec<Reference<'_>>>,
+    contracts: &qcore_schemas::contract::ResourceContracts,
+    automatic: &dyn Fn(&str) -> bool,
+    formal_root: &dyn Fn(&str) -> bool,
+    excluded_formal: &dyn Fn(&str) -> bool,
+) -> BTreeSet<(String, String)> {
+    let cursor_local = |node: &Value| -> Option<String> {
+        let node = strip_paren_expr(node);
+        let name = match kind(node) {
+            "DeclRefExpr" if node["referencedDecl"]["kind"].as_str() == Some("VarDecl") => {
+                node["referencedDecl"]["name"].as_str()?
+            }
+            "VarDecl" => node["name"].as_str()?,
+            _ => return None,
+        };
+        (automatic(name)
+            && variables.get(name).is_some_and(|decls| {
+                decls
+                    .iter()
+                    .all(|d| type_of(d).is_some_and(single_level_pointer))
+            }))
+        .then(|| name.to_owned())
+    };
+    let mut pairs = BTreeSet::new();
+    let mut claimed_copies = BTreeSet::new();
+    for (name, declarations) in parameters {
+        let [declaration] = declarations.as_slice() else {
+            continue;
+        };
+        let Some(id) = declaration["id"].as_str() else {
+            continue;
+        };
+        if variables.contains_key(name)
+            || excluded_formal(name)
+            || !type_of(declaration).is_some_and(single_level_pointer)
+            || !formal_root(name)
+        {
+            continue;
+        }
+        let Some(uses) = references.get(name) else {
+            continue;
+        };
+        if uses.iter().any(|r| r.id != id) {
+            continue;
+        }
+        let mut ok = true;
+        let mut frontier = Vec::new();
+        for reference in uses {
+            let (admitted, target) =
+                formal_cursor_use_admitted(&visits[reference.at], true, contracts, &cursor_local);
+            if !admitted {
+                ok = false;
+                break;
+            }
+            frontier.extend(target);
+        }
+        if !ok || frontier.is_empty() {
+            continue;
+        }
+        let mut own = BTreeSet::new();
+        while let Some(cursor) = frontier.pop() {
+            if !own.insert(cursor.clone()) {
+                continue;
+            }
+            for reference in references.get(cursor.as_str()).into_iter().flatten() {
+                if !reference.ty.is_some_and(single_level_pointer) {
+                    ok = false;
+                    break;
+                }
+                let (admitted, target) = formal_cursor_use_admitted(
+                    &visits[reference.at],
+                    false,
+                    contracts,
+                    &cursor_local,
+                );
+                if !admitted {
+                    ok = false;
+                    break;
+                }
+                frontier.extend(target);
+            }
+            if !ok {
+                break;
+            }
+        }
+        if !ok || own.iter().any(|c| claimed_copies.contains(c)) {
+            continue;
+        }
+        // Post-closure verification: every initializer and every plain
+        // assignment into a cursor in `own` must come strictly from `name` or
+        // another cursor in `own` (never an external/tracked pointer or call).
+        let is_own_root = |root: &str| root == *name || own.contains(root);
+        for cursor in &own {
+            for decl in variables.get(cursor.as_str()).into_iter().flatten() {
+                if let Some(init) = children(decl).first()
+                    && !cursor_rhs_root(init).is_some_and(is_own_root)
+                {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                break;
+            }
+            for reference in references.get(cursor.as_str()).into_iter().flatten() {
+                if let Some((lhs, parent, _)) =
+                    unwrap_parens(visits[reference.at].node, &visits[reference.at].ancestors)
+                    && kind(parent) == "BinaryOperator"
+                    && parent["opcode"].as_str() == Some("=")
+                    && first_child(parent, lhs)
+                    && !children(parent)
+                        .last()
+                        .and_then(cursor_rhs_root)
+                        .is_some_and(is_own_root)
+                {
+                    ok = false;
+                    break;
+                }
+            }
+            if !ok {
+                break;
+            }
+        }
+        if !ok {
+            continue;
+        }
+        for dst in &own {
+            claimed_copies.insert(dst.clone());
+            pairs.insert((dst.clone(), (*name).to_owned()));
+            for src in &own {
+                if dst != src {
+                    pairs.insert((dst.clone(), src.clone()));
+                }
+            }
+        }
+    }
+    pairs
 }
 
 #[cfg(test)]
