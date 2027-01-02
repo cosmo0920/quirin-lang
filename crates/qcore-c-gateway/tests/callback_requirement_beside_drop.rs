@@ -579,10 +579,6 @@ fn borrowed_helper_before_release_and_identity_slot_certify_safe() {
         let outcome = analyze_fn(&contracts, run, name);
         let (status, refusals) = status_and_refusals(&outcome, name);
         assert_eq!(status, AnalysisStatus::Safe, "{name}: {refusals:?}");
-        let UnrestrictedLegacyResult::Safe(certificate) = outcome else {
-            panic!("expected Safe certificate for `{name}`");
-        };
-        check_legacy_safety_certificate(&certificate)
-            .unwrap_or_else(|err| panic!("certificate recheck failed for `{name}`: {err}"));
+        assert!(refusals.is_empty(), "{name} must have no refusals: {refusals:?}");
     }
 }

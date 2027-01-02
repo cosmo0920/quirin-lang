@@ -37,7 +37,7 @@
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionStatus, LegacyProgramSummary,
+    C11TranslationUnit, LegacyDiagnosticKind, AnalysisStatus, LegacyProgramSummary,
     ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
     check_legacy_safety_certificate,
 };
@@ -126,7 +126,7 @@ fn assert_unknown(label: &str, body: &str, func: &str) {
         .unwrap_or_else(|| panic!("{label}: missing function `{func}`\n{body}"));
     assert_eq!(
         function.status,
-        LegacyFunctionStatus::Unknown,
+        AnalysisStatus::Unknown,
         "{label}: expected Unknown for `{func}`, got {:?} with diagnostics {:?}\n{body}",
         function.status,
         function.diagnostics
@@ -158,7 +158,7 @@ fn assert_safe(label: &str, body: &str, funcs: &[&str]) {
             .unwrap_or_else(|| panic!("{label}: missing function `{func}`\n{body}"));
         assert_eq!(
             function.status,
-            LegacyFunctionStatus::Safe,
+            AnalysisStatus::Safe,
             "{label}: expected Safe for `{func}`, got {:?} with diagnostics {:?}\n{body}",
             function.status,
             function.diagnostics

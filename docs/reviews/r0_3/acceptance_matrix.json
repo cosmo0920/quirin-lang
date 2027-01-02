@@ -11796,13 +11796,6 @@
       "recorded_by": "NULL-MEMBER-INVARIANT-SCOPE"
     },
     {
-      "id": "CALLBACK-STORED-IN-FRAME-MAP",
-      "title": "A callback a body stores into a frame-local map initializer and invokes through the map has no checkable clause (3 callees, 6 corpus functions alone)",
-      "why": "Measured by W45-CALLEE-CASCADE-RESIDUAL round 3 (corpus 66910c10, base ef6b32192, binary 551fa31b, ded14632 915/9/3,910 -> cdb0267b 933/9/3,892; system 91/4/353 -> 93/4/351; slice 50/1/349/4 Pending -> 52/1/347/4 Pending): rd_kafka_topic_partition_list_difference0, _intersection0 and _union0 (rdkafka_partition.c:4961-5034, static, byte-identical at 66910c10 and 046accf6) each decide 2 corpus functions alone (the _by_id and _by_name wrappers). Each passes its `cmp` and `hash` formals to `RD_MAP_INITIALIZER` (a frame-local map), which RD_MAP_SET and RD_MAP_GET then call during the call; nothing outlives it, and the result is a fresh partition list of copies. `resource_callback_invoked` is the closest clause, but rule 13y's body check admits it only where the body names the callback solely as the callee of direct calls, so it would be withdrawn in the one unit that holds every caller, and a borrowed reading of a callback is forbidden (C04.19). DISCHARGE: a body check (or a clause) for a callback stored into a frame object that does not escape and is invoked only through it, with its Lean model; then declare the three and measure.",
-      "source": "docs/reports/archive/waves-40-47/w45-callee-cascade-residual-r3/README.md",
-      "recorded_by": "W45-CALLEE-CASCADE-RESIDUAL"
-    },
-    {
       "id": "ROUTE-TABLE-CLOSURE-GENERAL-RULE-UNDRIVEN",
       "title": "The route table's general closure refusal (every row after the two scoped-task rows) is reached by no fixture, and its unreachability rests on an untested parser property",
       "why": "Recorded by ROUTE-SELECTION-ORDER-RESTATED (base 1a399e6a1). The closure refusal of compile_elaborated_source now reads the selected row's closure rule (crates/qcore-verification/src/driver/source_routes.rs, SOURCE_ROUTES): rows 0-4 carry the FFI, field-footprint, epoch (two rows) and mutex refusals, rows 5-6 (the composed-task and scoped-task routes) host closures, and rows 7-21 carry the general refusal `a closure is a spawn target of the scoped-task routes ...` (Q600), which was the closure if-chain's `else` arm on the base. The FFI and field-footprint rules are now driven (compiler/tests/route_selection_table.rs), the epoch and mutex rules by compiler/tests/closures.rs; the general rule is driven by nothing. By reading it looks unreachable: the parser lifts a closure only at a `spawn SCOPE |...|` head (frontend_tasks.rs find_closures / is_closure_head), and source_tasks::has_source_tasks holds for every module with a task expression or a `thread scope`, so row 6 or an earlier row selects a module with a closure whenever its spawn is a recorded task expression or stands in a `thread scope`. Nothing tests that every lifted closure is (stability-review item 1: a stated boundary, not a claim). Fail-closed either way. DISCHARGE: a test or Lean argument that every parsed closure makes has_source_tasks hold (then the rule is unreachable by construction and can be stated so), or a fixture that reaches it.",
@@ -12776,41 +12769,6 @@
       "recorded_by": "BUILTIN-EXPECT-NULL-TEST"
     },
     {
-      "id": "OUT-PARAMETER-ENUM-RESULT-CLASSES",
-      "title": "Rule 11r(4)'s exit-specific reading admits only an int result with literal returns",
-      "why": "OUT-PARAMETER-BODY-SUMMARY's census: of the 127 functions storing through an uncontracted out slot, 26 return only integer literals and so reach rule 11r(4) and 11r(6); 40 return `rd_kafka_resp_err_t` (enumerator returns such as RD_KAFKA_RESP_ERR_NO_ERROR, not literals after preprocessing) and 4 `rd_kafka_error_t *`. DISCHARGE: an exit-specific reading over an enumeration-typed result whose every return is an enumerator of that type (classes keyed by the enumerator's value, the consumer's decided test extended to enumerator constants), with Lean parity, or a record that these stay refused.",
-      "source": "docs/reports/archive/language-and-tooling/out-parameter-body-summary/README.md",
-      "recorded_by": "OUT-PARAMETER-BODY-SUMMARY"
-    },
-    {
-      "id": "OUT-PARAMETER-BORROWED-SLOT",
-      "title": "No body-derived summary for an out slot that receives a borrowed pointer",
-      "why": "OUT-PARAMETER-BODY-SUMMARY's census: 10 sites in 8 functions store a borrowed interior or list element through a formal out slot (mk_vhost_get, sole-blocked: `*vhost = entry_host; *alias = entry_alias;`), 4 sites in 3 functions a string literal, and 7 sites a local with no assignment seen. W4 infers only fresh `Out` slots; a derived out slot (rule 12z, C04.16) is declared, never inferred. DISCHARGE: an inferred borrowed out slot (the parent's extent, ended by the parent's release or mutation, as rule 12z's declared form), validated on the body with Lean parity, or a record that these stay refused.",
-      "source": "docs/reports/archive/language-and-tooling/out-parameter-body-summary/README.md",
-      "recorded_by": "OUT-PARAMETER-BODY-SUMMARY"
-    },
-    {
-      "id": "OUT-PARAMETER-NULLABLE-SITE",
-      "title": "An out slot holding a possibly-null fresh site yields no summary",
-      "why": "OUT-PARAMETER-BODY-SUMMARY: rd_kafka_consumer_group_metadata_write (sole-blocked) stores an unchecked `rd_malloc` result (libc malloc, nullable) through `*bufferp` on its one exit; W4's `out_mode` claims `Out(nullable)` only for an exit that stores the null constant and refuses a possibly-null site. DISCHARGE: decide whether `Out(nullable)` may describe a possibly-null fresh site (the caller then null-tests the slot before use), with fixtures and Lean parity, or record that it stays refused.",
-      "source": "docs/reports/archive/language-and-tooling/out-parameter-body-summary/README.md",
-      "recorded_by": "OUT-PARAMETER-BODY-SUMMARY"
-    },
-    {
-      "id": "OUT-SLOT-SCALAR-CALL-VALUE",
-      "title": "A scalar store through a macro-local pointer whose value is a call stays an out-slot refusal",
-      "why": "OUT-PARAMETER-BODY-SUMMARY's census: 50 sites in 7 functions (rd_kafka_parse_Metadata0, rd_kafka_handle_Produce_parse, rd_kafka_fetch_reply_handle and others) are librdkafka's `rd_kafka_buf_read_*` macros, `int64_t *_vp = dstptr; *_vp = be64toh(_v);`: the value is a call, which no typed statement route reads, so rule 10k(5) does not reach them. DISCHARGE: a scalar store whose value is one call with a scalar result and a declared or validated borrowed contract, read with the call's own obligations, or a record that these stay refused.",
-      "source": "docs/reports/archive/language-and-tooling/out-parameter-body-summary/README.md",
-      "recorded_by": "OUT-PARAMETER-BODY-SUMMARY"
-    },
-    {
-      "id": "OUT-SLOT-CALL-WRITE-FRESH-ACTUAL",
-      "title": "A call through a local pointer to an object the body allocated still poisons a bound out slot",
-      "why": "Found by OUT-SLOT-CALL-WRITE-ALIASING (rule 11r(8)): after `*buf = data;`, `free(tmp)`, `memcpy(data, src, n)` or any call whose actual is a local pointer's value poisons the slot, even when the local is bound only to an object this body acquired, which cannot be the caller's slot object. Admitting it needs a stated reading that an owned result designates an object no caller pointer reaches (a `Removed` or reference result does not), and, for a release or destructor, that the object holds no caller pointer it writes through. No Safe row of the census needs it (precision only). DISCHARGE: decide the reading, then exempt such an actual with fixtures and Lean parity, or keep the refusal. OUT-SLOT-CALL-WRITE-FRESH-OBJECT's rule 11r(9) discharges the release half: free(tmp) or any contracted release of a clean fresh local (fresh heap result of a call handed no address, mentioned only in the rule's list) keeps the bound slot. Still open: a call that writes into a fresh buffer without releasing it (memcpy(data, src, n)), and a fresh local the clean reading refuses (handed an address, copied, a pointer member read).",
-      "source": "docs/reports/archive/language-and-tooling/out-slot-call-write-aliasing/README.md, docs/reports/out-slot-call-write-fresh-object/README.md",
-      "recorded_by": "OUT-SLOT-CALL-WRITE-ALIASING"
-    },
-    {
       "id": "SCALAR-FORMS-VOLATILE-LOCAL",
       "title": "A `volatile` automatic scalar written and read with no value fact",
       "why": "SCALAR-STATEMENT-FORMS refuses `double volatile val = 1.0;` (cmt_metric_dec, blocked only by this leaf) by name: rule 11h keeps no value-derived fact about a volatile object and orders its accesses as trace events, and no route here lowers a volatile write. A `ForgetScalar` of an automatic volatile scalar with no address taken would keep no fact either, but whether a volatile access may be lowered as an ordinary scalar write at all is rule 11h's decision, not this card's. DISCHARGE: a decision under rule 11h (user or rule owner) and, if admitted, the lowering with a fixture that a branch on the volatile refines nothing, Lean parity and a measured re-pin.",
@@ -13256,25 +13214,11 @@
       "recorded_by": "OPENSSL-PEM-CALLBACK-ARM"
     },
     {
-      "id": "CALLBACK-SUPPLIED-OUTPUT-OBLIGATION",
-      "title": "What a slot candidate hands back through a supplied pointer is not composed",
-      "why": "Several of the new slots' pages put obligations on what the callback stores through a pointer the library supplies: the ALPN selection callback's out 'may point directly into in, or to a buffer that outlives the handshake'; the NPN advertisement callback's list: 'the SSL does keep a reference to it'; the PSK use-session and find-session callbacks' *sess: 'Ownership of the SSL_SESSION object is passed to the OpenSSL library'; a custom extension add callback's *out is later handed to its free callback. C04.19's composition reads a `_` actual as the callee's, so a candidate whose own contract states nothing about the pointee is admitted as the identity without these lifetime and ownership transfers (a candidate allocating a session into *sess, or pointing out at a stack buffer, is analysed on its own row only). DISCHARGE: a supplied-output marker for such actuals (an out-pointer whose stored value the library keeps or takes), a candidate admitted only where its contract states the matching retention or hand-off, Lean beside QCore.CallbackContracts; with CALLBACK-SUPPLIED-NULL-ACTUAL. Size: medium. OPENSSL-REMAINING-HANDSHAKE-SETTERS adds more slots whose pages put an obligation on what a candidate hands back:\n- the SRP client password callback's returned string, which 'will be freed by the library';\n- a store get_issuer's *issuer, which it 'must up-ref';\n- the lookup_certs and lookup_crls stacks it returns;\n- get_crl's *crl;\n- the DH object a tmp_dh callback returns, whose 'Ownership ... is retained by the application';\n- the session secret callback's *cipher;\n- the QUIC pending connection callback's new_ssl, on which 'no references should be held' until SSL_accept_connection.\nEach is read today through the identity composition only.",
-      "source": "docs/reports/archive/contracts-and-premises/openssl-undeclared-handshake-callbacks/README.md, docs/reports/archive/contracts-and-premises/openssl-remaining-handshake-setters/README.md",
-      "recorded_by": "OPENSSL-UNDECLARED-HANDSHAKE-CALLBACKS"
-    },
-    {
       "id": "OPENSSL-EX-DATA-CLASS-REGISTRY",
       "title": "Read the OpenSSL ex_data registry as a run-wide closed set per class",
       "why": "Recorded by OPENSSL-EX-DATA-REGISTRY, which named openssl_ex_data_callbacks on every constructor and free of an ex_data class instead. The premise could be narrowed by reading the registry: a run-wide closed set over CRYPTO_get_ex_new_index's new, dup and free actuals (the SSL_get_ex_new_index family are macros over it in 3.x), keyed by the class_index literal (a non-constant class refuses), invoked at the class's constructors and frees with the data the callback receives. Four things the vocabulary lacks: a registration keyed by a literal integer argument rather than an object's slot (C04.19.3 needs a holder pointer); an invocation with no object parameter (X509_new, SSL_CTX_new's store); an invocation beside a reference drop or release (C04.19 admits none; OPENSSL-FREE-SESSION-REMOVE-INVOCATION changes that rule for the frees); and the free callback's ptr argument, the value an undeclared CRYPTO_set_ex_data / SSL_set_ex_data kept, which only an identity candidate (or a stated retention) could take. The premise P-OPAQUE-SLOT-WRITERS' analogue is that every unit registering an index is in the run. At Fluent Bit 046accf6 the only callers are nghttp2's neverbleed (RSA and EC_KEY free callbacks), outside the production compile database, so the reading would move no measured row. DISCHARGE: the vocabulary and route above with Lean, or keep the premise. Size: large. OPENSSL-FREE-SESSION-REMOVE-INVOCATION: C04.19 now admits an opaque slot invocation beside a reference drop (applied before the drop; a candidate effect on the dropped object refuses), but still no registry invocation and no invocation beside a release, so the third gap stands for a registry read. BIO_free's and SSL_free's openssl_bio_free_callbacks now names only the BIO class's ex_data free callbacks, beside openssl_ex_data_callbacks, which every free keeps. CALLBACK-SUPPLIED-NULL-ACTUAL (2026-11-20): CRYPTO_get_ex_new_index (3.5) says 'The free_func() may be called with a NULL pointer' and, of ptr, 'for new_func() this will typically be NULL'. A registry invocation stating the ex_data new_func/free_func calls should state those arguments supplied_nullable (C04.19 item 2, rule 13u amended), citing the sentences as quirin-provider-openssl's NULLABLE_ARGUMENTS does, so a candidate requiring a live object there is refused (callback-supplied-null).",
       "source": "docs/reports/archive/contracts-and-premises/openssl-ex-data-registry/README.md, docs/reports/archive/contracts-and-premises/openssl-free-session-remove-invocation/README.md, docs/reports/archive/language-and-tooling/callback-supplied-null-actual/README.md",
       "recorded_by": "OPENSSL-EX-DATA-REGISTRY"
-    },
-    {
-      "id": "CALLBACK-REQUIREMENT-BESIDE-DROP",
-      "title": "A slot candidate requiring the dropped object live refuses the drop",
-      "why": "Found by OPENSSL-FREE-SESSION-REMOVE-INVOCATION. Beside a reference drop, a slot candidate's resource_owned(n) requirement on the dropped formal is folded into the call's own custody mode (legacy_retained_by.rs), read before the drop, as rule 13u does elsewhere. On a reference family that rewrite leaves the drop undecided: the call refuses with reference-drop-unheld (pinned by a_candidate_effect_on_the_dropped_object_refuses), never Safe. That is fail-closed but imprecise: the caller holds the reference it drops, so the requirement holds. No OpenSSL declaration hands a slot the dropped formal (every actual is _), so no measured row reads it. DISCHARGE: at a dropping call, check a candidate's requirement on the dropped formal against the reference family before the drop instead of rewriting the custody mode, with a test and Lean beside QCore.OpensslFreeInvocations. Size: small.",
-      "source": "docs/reports/archive/contracts-and-premises/openssl-free-session-remove-invocation/README.md",
-      "recorded_by": "OPENSSL-FREE-SESSION-REMOVE-INVOCATION"
     },
     {
       "id": "CALLBACK-UNSET-ARGUMENT-NULL",
