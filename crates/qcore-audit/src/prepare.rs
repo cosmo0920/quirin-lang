@@ -60,7 +60,7 @@
 //!
 //! The step records are written byte for byte as the scripts wrote them
 //! (Python `json.dumps(indent=2)`, insertion order, ASCII escapes; see
-//! [`crate::prepare_json`]). Nothing here reads the network, edits the
+//! [`quirin_audit_plugin::json_text::JsonText`]). Nothing here reads the network, edits the
 //! upstream checkout or reuses its build: the clone is the checkout's own
 //! committed objects, and a reused output is accepted only when its identity
 //! checks pass. The prepare step is tooling; it proves no compiler
@@ -74,10 +74,9 @@ use std::process::{Command, ExitCode};
 use std::time::Instant;
 
 use qcore_contract::profile_loader::sha256_hex;
+use quirin_audit_plugin::json_text::JsonText;
 use quirin_audit_plugin::tool_checkout::accept_default;
 use serde_json::{Value, json};
-
-use crate::prepare_json::PyJson;
 
 /// Usage text of `quirin-audit prepare`.
 pub const USAGE: &str = "usage: quirin-audit prepare [--fluent-bit DIR] [--revision REV] \
@@ -1020,9 +1019,9 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
         (native, generated)
     };
     let database = build.join("compile_commands.json");
-    let entries = PyJson::parse(&read_text(&database)?)
+    let entries = JsonText::parse(&read_text(&database)?)
         .map_err(|error| format!("{}: {error}", database.display()))?;
-    let PyJson::Array(entries) = entries else {
+    let JsonText::Array(entries) = entries else {
         return Err(format!("{} is not a JSON array", database.display()));
     };
     let selected_source = source.join("lib/cmetrics/src/cmt_counter.c");
@@ -1030,7 +1029,7 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
     for entry in &entries {
         let file = entry
             .get("file")
-            .and_then(PyJson::as_str)
+            .and_then(JsonText::as_str)
             .ok_or("compile database entry without a file")?;
         if resolve(Path::new(file))? == selected_source {
             selected.push(entry.clone());
@@ -1045,15 +1044,15 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
         return Err("native build changed tracked source files".into());
     }
     let audit_path = profile_dir.join("audit.json");
-    let mut config = PyJson::parse(&read_text(&audit_path)?)
+    let mut config = JsonText::parse(&read_text(&audit_path)?)
         .map_err(|error| format!("{}: {error}", audit_path.display()))?;
     let config_path = build.join("cmetrics-audit.json.config");
-    config.set("profile_directory", PyJson::string(text(&profile_dir)?))?;
-    config.set("checkout", PyJson::string(text(&source)?))?;
-    config.set("compile_database", PyJson::string(text(&database)?))?;
+    config.set("profile_directory", JsonText::string(text(&profile_dir)?))?;
+    config.set("checkout", JsonText::string(text(&source)?))?;
+    config.set("compile_database", JsonText::string(text(&database)?))?;
     config.set(
         "report",
-        PyJson::string(text(&build.join("cmetrics-audit.json"))?),
+        JsonText::string(text(&build.join("cmetrics-audit.json"))?),
     )?;
     if historical {
         let contracts = config
@@ -1061,69 +1060,69 @@ fn prepare_clang_build(request: &ClangBuildRequest) -> Result<ClangBuildPrepared
             .ok_or("audit.json has no source_contracts")?;
         contracts.set(
             "configuration",
-            PyJson::string(text(&profile_dir.join("source-contracts.json"))?),
+            JsonText::string(text(&profile_dir.join("source-contracts.json"))?),
         )?;
         contracts.set(
             "source_rules",
-            PyJson::string(text(&request.repository.join(
+            JsonText::string(text(&request.repository.join(
                 "providers/quirin-provider-shared/contracts/library/source_projection.qv",
             ))?),
         )?;
     } else {
-        config.set("source_revision_policy", PyJson::string("checkout_head"))?;
+        config.set("source_revision_policy", JsonText::string("checkout_head"))?;
         config.remove("source_contracts")?;
     }
-    write_text(&config_path, &config.dumps_indent2()?)?;
-    let provenance = PyJson::Object(vec![
-        ("schema_version".into(), PyJson::Integer(1)),
-        ("source_revision".into(), PyJson::string(&pin)),
+    write_text(&config_path, &config.to_indented_text()?)?;
+    let provenance = JsonText::Object(vec![
+        ("schema_version".into(), JsonText::Integer(1)),
+        ("source_revision".into(), JsonText::string(&pin)),
         (
             "requested_revision".into(),
-            PyJson::string(request.revision),
+            JsonText::string(request.revision),
         ),
         (
             "source_revision_policy".into(),
-            PyJson::string(if historical {
+            JsonText::string(if historical {
                 "profile_pin"
             } else {
                 "checkout_head"
             }),
         ),
-        ("upstream".into(), PyJson::string(text(&upstream)?)),
-        ("source".into(), PyJson::string(text(&source)?)),
-        ("build".into(), PyJson::string(text(&build)?)),
-        ("compiler_version".into(), PyJson::string(&compiler_version)),
+        ("upstream".into(), JsonText::string(text(&upstream)?)),
+        ("source".into(), JsonText::string(text(&source)?)),
+        ("build".into(), JsonText::string(text(&build)?)),
+        ("compiler_version".into(), JsonText::string(&compiler_version)),
         (
             "configure_command".into(),
-            PyJson::strings(configure.clone()),
+            JsonText::strings(configure.clone()),
         ),
-        ("native_build_command".into(), PyJson::strings(native)),
+        ("native_build_command".into(), JsonText::strings(native)),
         (
             "generated_inputs_build_command".into(),
-            generated.map_or(PyJson::Null, PyJson::strings),
+            generated.map_or(JsonText::Null, JsonText::strings),
         ),
         (
             "compile_database_sha256".into(),
-            PyJson::string(digest(&database)?),
+            JsonText::string(digest(&database)?),
         ),
         ("compile_entry".into(), selected.remove(0)),
         (
             "source_sha256".into(),
-            PyJson::string(digest(&selected_source)?),
+            JsonText::string(digest(&selected_source)?),
         ),
-        ("cmake_cache_sha256".into(), PyJson::string(digest(&cache)?)),
+        ("cmake_cache_sha256".into(), JsonText::string(digest(&cache)?)),
         (
             "static_library_sha256".into(),
             if request.skip_native_build {
-                PyJson::Null
+                JsonText::Null
             } else {
-                PyJson::string(digest(&build.join("library/libcmetrics.a"))?)
+                JsonText::string(digest(&build.join("library/libcmetrics.a"))?)
             },
         ),
-        ("scope".into(), PyJson::string(CLANG_BUILD_SCOPE)),
+        ("scope".into(), JsonText::string(CLANG_BUILD_SCOPE)),
     ]);
     let provenance_path = build.join("build-provenance.json");
-    write_text(&provenance_path, &provenance.dumps_indent2()?)?;
+    write_text(&provenance_path, &provenance.to_indented_text()?)?;
     Ok(ClangBuildPrepared {
         pin,
         upstream,
@@ -1233,24 +1232,24 @@ fn prepare_monkey(request: &MonkeyRequest) -> Result<MonkeyPrepared, String> {
     }
     let upstream_monkey = upstream.join("lib/monkey");
     let source_hashes = file_hashes(&upstream_monkey, names.iter().map(String::as_str))?;
-    let mut metadata = PyJson::Object(vec![
-        ("schema_version".into(), PyJson::Integer(1)),
-        ("source_revision".into(), PyJson::string(&revision)),
-        ("upstream".into(), PyJson::string(upstream_text)),
-        ("source".into(), PyJson::string(text(&source)?)),
-        ("build".into(), PyJson::string(text(&build)?)),
+    let mut metadata = JsonText::Object(vec![
+        ("schema_version".into(), JsonText::Integer(1)),
+        ("source_revision".into(), JsonText::string(&revision)),
+        ("upstream".into(), JsonText::string(upstream_text)),
+        ("source".into(), JsonText::string(text(&source)?)),
+        ("build".into(), JsonText::string(text(&build)?)),
         ("source_sha256".into(), hashes_json(&source_hashes)),
-        ("status".into(), PyJson::string("configuring")),
+        ("status".into(), JsonText::string("configuring")),
     ]);
     if marker.exists() {
-        let previous = PyJson::parse(&read_text(&marker)?)
+        let previous = JsonText::parse(&read_text(&marker)?)
             .map_err(|error| format!("{}: {error}", marker.display()))?;
-        if !matches!(previous, PyJson::Object(_)) {
+        if !matches!(previous, JsonText::Object(_)) {
             return Err(format!("{} is not a JSON object", marker.display()));
         }
         let recorded: BTreeMap<String, Option<String>> = match previous.get("source_sha256") {
             None => BTreeMap::new(),
-            Some(PyJson::Object(entries)) => entries
+            Some(JsonText::Object(entries)) => entries
                 .iter()
                 .filter(|(name, _)| !GENERATED_SOURCE_FILES.contains(&name.as_str()))
                 .map(|(name, digest)| (name.clone(), digest.as_str().map(str::to_owned)))
@@ -1263,7 +1262,7 @@ fn prepare_monkey(request: &MonkeyRequest) -> Result<MonkeyPrepared, String> {
             .iter()
             .map(|(name, digest)| (name.clone(), Some(digest.clone())))
             .collect();
-        if previous.get("source_revision").and_then(PyJson::as_str) != Some(revision.as_str())
+        if previous.get("source_revision").and_then(JsonText::as_str) != Some(revision.as_str())
             || recorded != expected
         {
             return Err("managed input identity changed; use a fresh output directory".into());
@@ -1274,7 +1273,7 @@ fn prepare_monkey(request: &MonkeyRequest) -> Result<MonkeyPrepared, String> {
             return Err("persistent source copy changed; use a fresh output directory".into());
         }
     } else {
-        write_text(&marker, &metadata.dumps_indent2()?)?;
+        write_text(&marker, &metadata.to_indented_text()?)?;
         for name in &names {
             let destination = source.join(name);
             if let Some(parent) = destination.parent() {
@@ -1290,7 +1289,7 @@ fn prepare_monkey(request: &MonkeyRequest) -> Result<MonkeyPrepared, String> {
     }) {
         return Err("persistent source copy has unexpected extra files".into());
     }
-    write_text(&marker, &metadata.dumps_indent2()?)?;
+    write_text(&marker, &metadata.to_indented_text()?)?;
     let mut command: Vec<String> = vec![
         request.tools.cmake.clone(),
         "-S".into(),
@@ -1327,24 +1326,24 @@ fn prepare_monkey(request: &MonkeyRequest) -> Result<MonkeyPrepared, String> {
     );
     logged_with_order(&command, &out.join("configure.log"), true)?;
     let database = build.join("compile_commands.json");
-    let entries = PyJson::parse(&read_text(&database)?)
+    let entries = JsonText::parse(&read_text(&database)?)
         .map_err(|error| format!("{}: {error}", database.display()))?;
-    let PyJson::Array(entries) = entries else {
+    let JsonText::Array(entries) = entries else {
         return Err(format!("{} is not a JSON array", database.display()));
     };
     let mut event = Vec::new();
     for entry in &entries {
         let file = entry
             .get("file")
-            .and_then(PyJson::as_str)
+            .and_then(JsonText::as_str)
             .ok_or("compile database entry without a file")?;
         if pure_posix(file).ends_with("/mk_core/mk_event.c") {
             event.push(entry);
         }
     }
-    let libevent = |entry: &PyJson| match entry.get("command") {
-        Some(PyJson::String(command)) => command.contains("-DMK_EVENT_LOOP_LIBEVENT"),
-        Some(PyJson::Array(words)) => words
+    let libevent = |entry: &JsonText| match entry.get("command") {
+        Some(JsonText::String(command)) => command.contains("-DMK_EVENT_LOOP_LIBEVENT"),
+        Some(JsonText::Array(words)) => words
             .iter()
             .any(|word| word.as_str() == Some("-DMK_EVENT_LOOP_LIBEVENT")),
         _ => false,
@@ -1353,8 +1352,8 @@ fn prepare_monkey(request: &MonkeyRequest) -> Result<MonkeyPrepared, String> {
         return Err("generated database lacks the unique Libevent mk_event.c entry".into());
     }
     for entry in &entries {
-        let file = entry.get("file").and_then(PyJson::as_str).unwrap_or("");
-        let directory = entry.get("directory").and_then(PyJson::as_str);
+        let file = entry.get("file").and_then(JsonText::as_str).unwrap_or("");
+        let directory = entry.get("directory").and_then(JsonText::as_str);
         let directory_ok = directory.is_some_and(|directory| Path::new(directory).is_dir());
         if !Path::new(file).is_file() || !directory_ok {
             return Err(
@@ -1367,30 +1366,30 @@ fn prepare_monkey(request: &MonkeyRequest) -> Result<MonkeyPrepared, String> {
         .copied()
         .filter(|name| source.join(name).is_file())
         .collect();
-    metadata.set("status", PyJson::string("configured"))?;
-    metadata.set("cmake_command", PyJson::strings(command.clone()))?;
+    metadata.set("status", JsonText::string("configured"))?;
+    metadata.set("cmake_command", JsonText::strings(command.clone()))?;
     metadata.set(
         "compile_entries",
-        PyJson::Integer(i128::try_from(entries.len()).map_err(|error| error.to_string())?),
+        JsonText::Integer(i128::try_from(entries.len()).map_err(|error| error.to_string())?),
     )?;
     metadata.set(
         "compiler",
-        PyJson::string(text(&resolve(Path::new(&clang))?)?),
+        JsonText::string(text(&resolve(Path::new(&clang))?)?),
     )?;
     metadata.set(
         "compiler_version",
-        PyJson::string(capture(&clang, &["--version"])?),
+        JsonText::string(capture(&clang, &["--version"])?),
     )?;
     metadata.set(
         "generated_source_sha256",
         hashes_json(&file_hashes(&source, generated)?),
     )?;
-    metadata.set("compile_database", PyJson::string(text(&database)?))?;
+    metadata.set("compile_database", JsonText::string(text(&database)?))?;
     metadata.set(
         "compile_database_sha256",
-        PyJson::string(digest(&database)?),
+        JsonText::string(digest(&database)?),
     )?;
-    write_text(&marker, &metadata.dumps_indent2()?)?;
+    write_text(&marker, &metadata.to_indented_text()?)?;
     Ok(MonkeyPrepared {
         marker,
         database,
@@ -2235,11 +2234,11 @@ fn file_hashes<'a>(
         .collect()
 }
 
-fn hashes_json(hashes: &BTreeMap<String, String>) -> PyJson {
-    PyJson::Object(
+fn hashes_json(hashes: &BTreeMap<String, String>) -> JsonText {
+    JsonText::Object(
         hashes
             .iter()
-            .map(|(name, digest)| (name.clone(), PyJson::string(digest)))
+            .map(|(name, digest)| (name.clone(), JsonText::string(digest)))
             .collect(),
     )
 }

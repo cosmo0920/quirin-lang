@@ -23,8 +23,8 @@
 //! escapes and every other character outside printable ASCII as `\uXXXX`
 //! (UTF-16 surrogate pairs above U+FFFF). A non-integer number is refused
 //! rather than printed in a notation that could differ between writers.
-//! `quirin-audit prepare` carries the same type (`crates/qcore-audit/src/prepare_json.rs`,
-//! `W45-JSON-TEXT-DUPLICATE`), public here so a plugin needs no core crate.
+//! Shared by `quirin-audit prepare` and external plugins
+//! (`W45-JSON-TEXT-DUPLICATE`), public here so a plugin needs no core crate.
 
 use std::fmt::Write as _;
 
@@ -285,5 +285,62 @@ mod tests {
     fn a_float_is_refused_not_reformatted() {
         let value = JsonText::parse(r#"{"x": 1.5}"#).unwrap();
         assert!(value.to_indented_text().is_err());
+    }
+
+    #[test]
+    fn exact_byte_serialization_of_all_json_types_and_key_order() {
+        // Card W45-JSON-TEXT-DUPLICATE: verify exact byte-for-byte output for
+        // ordered objects (non-alphabetical keys preserved), nested arrays,
+        // empty containers, all ASCII/Unicode string escapes, integers,
+        // booleans, nulls, and trailing newline.
+        let value = JsonText::Object(vec![
+            ("z_null".into(), JsonText::Null),
+            ("m_bools".into(), JsonText::Array(vec![
+                JsonText::Bool(true),
+                JsonText::Bool(false),
+            ])),
+            ("a_ints".into(), JsonText::Array(vec![
+                JsonText::Integer(0),
+                JsonText::Integer(-42),
+                JsonText::Integer(9_007_199_254_740_993),
+            ])),
+            (
+                "k_escaped".into(),
+                JsonText::string("quote:\" slash:\\ nl:\n cr:\r tab:\t bs:\u{8} ff:\u{c} ctl:\u{1} bmp:é astral:😀"),
+            ),
+            ("empty_arr".into(), JsonText::Array(vec![])),
+            ("empty_obj".into(), JsonText::Object(vec![])),
+            (
+                "nested".into(),
+                JsonText::Object(vec![
+                    ("second".into(), JsonText::Integer(2)),
+                    ("first".into(), JsonText::Integer(1)),
+                ]),
+            ),
+        ]);
+        let expected = concat!(
+            "{\n",
+            "  \"z_null\": null,\n",
+            "  \"m_bools\": [\n",
+            "    true,\n",
+            "    false\n",
+            "  ],\n",
+            "  \"a_ints\": [\n",
+            "    0,\n",
+            "    -42,\n",
+            "    9007199254740993\n",
+            "  ],\n",
+            "  \"k_escaped\": \"quote:\\\" slash:\\\\ nl:\\n cr:\\r tab:\\t bs:\\b ff:\\f ctl:\\u0001 bmp:\\u00e9 astral:\\ud83d\\ude00\",\n",
+            "  \"empty_arr\": [],\n",
+            "  \"empty_obj\": {},\n",
+            "  \"nested\": {\n",
+            "    \"second\": 2,\n",
+            "    \"first\": 1\n",
+            "  }\n",
+            "}\n",
+        );
+        let rendered = value.to_indented_text().unwrap();
+        assert_eq!(rendered.as_bytes(), expected.as_bytes());
+        assert_eq!(JsonText::parse(&rendered).unwrap(), value);
     }
 }
