@@ -537,9 +537,11 @@ impl super::Parser<'_> {
     /// (with `(`, `)`, `[`, `]` intact) through [`Parser::classify_simple`],
     /// then card **W44-CALL-ARGUMENT-NON-STATEMENT**'s
     /// [`Parser::call_argument_access`] for lexical indirect-access refusals,
-    /// followed by rule 41's [`Parser::scalar_form_clause`]. The clause's
-    /// instructions, in order: one, except an admitted call-argument read
-    /// sequence or a comma rule 41 reads (card FQ-20).
+    /// followed by rule 41's [`Parser::scalar_form_clause`], and finally card
+    /// **CG02-FOR-CLAUSE-SEQUENCES**'s top-level comma sequence fallback. The
+    /// clause's instructions, in order: one, except an admitted call-argument
+    /// read sequence, a comma rule 41 reads (card FQ-20), or an admitted
+    /// top-level comma sequence.
     pub(super) fn classify_for_clause(&mut self, original: &[Token]) -> Vec<LegacyInstruction> {
         // Card CG21-CLEANUP-SCOPE-EXITS (rule 11o): ask the named statement
         // boundary check first on `for` clauses too, so a `for`-init
@@ -576,8 +578,184 @@ impl super::Parser<'_> {
         if let Some(admitted) = self.scalar_form_clause(original, &instruction) {
             return admitted;
         }
+        // Card CG02-FOR-CLAUSE-SEQUENCES: a refused `for` init or increment
+        // clause containing top-level commas (outside `()`, `[]`, `{}`) is
+        // split into its sequenced sub-clauses and each sub-clause is
+        // classified with `classify_for_clause`. Declaration-headed init lists
+        // (`int i = 0, j = 0`, `char *p = a, *q = b`) carry their leading
+        // declaration-specifier prefix onto every subsequent declarator. Any
+        // refused or empty sub-clause restores probe state and keeps the
+        // original refusal fail-closed.
+        if matches!(instruction, LegacyInstruction::Unknown { .. })
+            && let Some(sequence) = self.classify_for_clause_comma_sequence(original)
+        {
+            return sequence;
+        }
         vec![instruction]
     }
+
+    /// Card **CG02-FOR-CLAUSE-SEQUENCES**: split a refused `for` clause at
+    /// top-level commas (outside `()`, `[]`, `{}`) and classify each sub-clause
+    /// in left-to-right evaluation order. Returns `None` (fail-closed, with
+    /// parser probe state restored) if there is no top-level comma, if a
+    /// declaration head cannot be cleanly separated from its first declarator,
+    /// or if any sub-clause produces `LegacyInstruction::Unknown`.
+    fn classify_for_clause_comma_sequence(
+        &mut self,
+        original: &[Token],
+    ) -> Option<Vec<LegacyInstruction>> {
+        let pieces = split_top_level_commas(original)?;
+        let kind = classify_comma_clause_kind(&pieces[0]);
+        if matches!(kind, CommaClauseKind::RefusedDeclaration) {
+            return None;
+        }
+        let saved = self.probe_state();
+        let mut lowered = Vec::new();
+        for (index, piece) in pieces.iter().enumerate() {
+            let sub_tokens = match kind {
+                CommaClauseKind::Declaration(prefix) if index > 0 => {
+                    let mut combined = Vec::with_capacity(prefix.len() + piece.len());
+                    combined.extend(prefix.iter().cloned());
+                    combined.extend(piece.iter().cloned());
+                    combined
+                }
+                _ => piece.clone(),
+            };
+            let sub_instructions = self.classify_for_clause(&sub_tokens);
+            if sub_instructions.is_empty()
+                || sub_instructions
+                    .iter()
+                    .any(|inst| matches!(inst, LegacyInstruction::Unknown { .. }))
+            {
+                self.restore_probe_state(&saved);
+                return None;
+            }
+            lowered.extend(sub_instructions);
+        }
+        Some(lowered)
+    }
+}
+
+/// Classification of the first piece of a top-level comma-separated `for`
+/// clause (card **CG02-FOR-CLAUSE-SEQUENCES**).
+enum CommaClauseKind<'a> {
+    /// Expression comma sequence (`i = 0, j = n`, `i++, j--`, `i++, p++`).
+    Expression,
+    /// Declaration-headed comma init list (`int i = 0, j = 0`,
+    /// `char *p = a, *q = b`) carrying the shared declaration-specifier prefix
+    /// to prepend to every subsequent declarator.
+    Declaration(&'a [Token]),
+    /// Declaration-headed clause whose specifier prefix cannot be cleanly
+    /// separated or carries a rejecting qualifier (`volatile`, `_Atomic`,
+    /// inline `struct { ... }`) — fail closed.
+    RefusedDeclaration,
+}
+
+/// Split a `for` header clause at top-level commas (outside `()`, `[]`, `{}`).
+/// Returns `None` when there is no top-level comma, any delimiter is
+/// unbalanced, or any resulting sub-clause is empty.
+fn split_top_level_commas(tokens: &[Token]) -> Option<Vec<Vec<Token>>> {
+    let mut pieces: Vec<Vec<Token>> = vec![Vec::new()];
+    let mut parens = 0usize;
+    let mut brackets = 0usize;
+    let mut braces = 0usize;
+    for token in tokens {
+        match token.text.as_str() {
+            "(" => parens += 1,
+            ")" => parens = parens.checked_sub(1)?,
+            "[" => brackets += 1,
+            "]" => brackets = brackets.checked_sub(1)?,
+            "{" => braces += 1,
+            "}" => braces = braces.checked_sub(1)?,
+            "," if parens == 0 && brackets == 0 && braces == 0 => {
+                pieces.push(Vec::new());
+                continue;
+            }
+            _ => {}
+        }
+        pieces.last_mut()?.push(token.clone());
+    }
+    if parens != 0 || brackets != 0 || braces != 0 || pieces.len() < 2 {
+        return None;
+    }
+    if pieces.iter().any(Vec::is_empty) {
+        return None;
+    }
+    Some(pieces)
+}
+
+/// Determine whether the first piece of a top-level comma-separated `for`
+/// clause is an expression or a declaration, and extract the shared
+/// declaration-specifier prefix when it is a declaration.
+fn classify_comma_clause_kind(first_piece: &[Token]) -> CommaClauseKind<'_> {
+    let texts = first_piece
+        .iter()
+        .map(|token| token.text.as_str())
+        .collect::<Vec<_>>();
+    let lhs_len =
+        super::classify::top_level_simple_assignment(&texts).unwrap_or(first_piece.len());
+    let lhs = &first_piece[..lhs_len];
+    if lhs.len() < 2 {
+        return CommaClauseKind::Expression;
+    }
+    let first = lhs[0].text.as_str();
+    let second = lhs[1].text.as_str();
+    let is_decl_head = super::DECLARATION_SPECIFIERS.contains(&first)
+        || (is_name(first) && (is_name(second) || second == "*"));
+    if !is_decl_head {
+        return CommaClauseKind::Expression;
+    }
+    let mut idx = 0usize;
+    let mut seen_type = false;
+    while idx < lhs.len() {
+        let tok = lhs[idx].text.as_str();
+        if matches!(tok, "volatile" | "_Atomic") {
+            return CommaClauseKind::RefusedDeclaration;
+        }
+        if matches!(tok, "struct" | "union" | "enum") {
+            if seen_type {
+                return CommaClauseKind::RefusedDeclaration;
+            }
+            if lhs
+                .get(idx + 1)
+                .is_some_and(|next| is_name(next.text.as_str()))
+            {
+                idx += 2;
+                seen_type = true;
+            } else {
+                return CommaClauseKind::RefusedDeclaration;
+            }
+        } else if super::DECLARATION_SPECIFIERS.contains(&tok) {
+            if !matches!(
+                tok,
+                "const"
+                    | "restrict"
+                    | "static"
+                    | "register"
+                    | "auto"
+                    | "extern"
+                    | "_Thread_local"
+                    | "inline"
+                    | "_Noreturn"
+            ) {
+                seen_type = true;
+            }
+            idx += 1;
+        } else if !seen_type
+            && is_name(tok)
+            && idx + 1 < lhs.len()
+            && (is_name(lhs[idx + 1].text.as_str()) || lhs[idx + 1].text.as_str() == "*")
+        {
+            seen_type = true;
+            idx += 1;
+        } else {
+            break;
+        }
+    }
+    if idx == 0 || idx >= lhs.len() {
+        return CommaClauseKind::RefusedDeclaration;
+    }
+    CommaClauseKind::Declaration(&lhs[..idx])
 }
 
 /// A `for` header's three clauses **with their grouping tokens intact**.
