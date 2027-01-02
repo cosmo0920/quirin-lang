@@ -291,6 +291,8 @@ import QCore.Ct24CleanupBeforeJoin
 import QCore.Ct24RefusalCompleteness
 import QCore.Ct37CompletionCapsule
 import QCore.Ct41VolatilePublication
+import QCore.Ct42CellDupSource
+import QCore.Ct42CellPendingPhase
 import QCore.Ct42SharedProtocolCell
 import QCore.Ct44Ct47Boundaries
 import QCore.Ct49PartialOrder
@@ -663,6 +665,7 @@ import QCore.NullGuardMultiBranchAlloc
 import QCore.NullJoinCorrelatedGuard
 import QCore.NullJoinDischarge
 import QCore.NullLookupEvent
+import QCore.NullLookupSourceDependency
 import QCore.NullLookupStateInvariants
 import QCore.NullLookupTieInfeasibility
 import QCore.NullMemberCopy
@@ -672,6 +675,7 @@ import QCore.NullMemberQualifier
 import QCore.NullMemberScope
 import QCore.NullMemberWholeObject
 import QCore.NullPointerConstantPremise
+import QCore.NullResultBodyUnproved
 import QCore.NullShortCircuitFormal
 import QCore.NullTriage
 import QCore.NullTriageCallResultAchievability
@@ -801,6 +805,10 @@ import QCore.PtrNullnessHandoff
 import QCore.PublicationCustody
 import QCore.PublicationNestedStoreReader
 import QCore.PublishedResult
+import QCore.QrClosureMutexBoundary
+import QCore.QrClosureValuesBoundary
+import QCore.QrOwnedRecordAcrossCall
+import QCore.QrTaskFfiStructWorker
 import QCore.QrlibHeaderDeclarations
 import QCore.QrlibLinkage
 import QCore.QrlibLongSpelling

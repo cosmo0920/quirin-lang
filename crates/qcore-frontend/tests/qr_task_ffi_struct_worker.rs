@@ -207,8 +207,8 @@ fn imported_ffi_struct_passed_to_task_worker_refused_fail_closed() {
     // 2. Direct `lower_source_tasks` also refuses `DeclarationKind::ImportedStruct` (`Q500`).
     let task_error = lower_source_tasks(&parsed, &typed, "main")
         .expect_err("source_tasks must refuse imported C struct declaration fail-closed");
-    assert_eq!(task_error.code, "Q500");
-    assert_eq!(task_error.pass, SemanticPass::CEmission);
+    assert_eq!(task_error[0].code, "Q500");
+    assert_eq!(task_error[0].pass, SemanticPass::CEmission);
 }
 
 #[test]
@@ -253,8 +253,8 @@ fn imported_ffi_struct_returned_from_task_worker_refused_fail_closed() {
     // 2. Direct `lower_source_tasks` also refuses `DeclarationKind::ImportedStruct` (`Q500`).
     let task_error = lower_source_tasks(&parsed, &typed, "main")
         .expect_err("source_tasks must refuse returning imported C struct fail-closed");
-    assert_eq!(task_error.code, "Q500");
-    assert_eq!(task_error.pass, SemanticPass::CEmission);
+    assert_eq!(task_error[0].code, "Q500");
+    assert_eq!(task_error[0].pass, SemanticPass::CEmission);
 }
 
 #[test]
@@ -301,8 +301,8 @@ fn closure_capturing_imported_ffi_struct_refused_fail_closed() {
 
     let task_error = lower_source_tasks(&parsed, &typed, "main")
         .expect_err("source_tasks must refuse closure over imported C struct fail-closed");
-    assert_eq!(task_error.code, "Q500");
-    assert_eq!(task_error.pass, SemanticPass::CEmission);
+    assert_eq!(task_error[0].code, "Q500");
+    assert_eq!(task_error[0].pass, SemanticPass::CEmission);
 }
 
 #[test]

@@ -9347,20 +9347,6 @@
       "recorded_by": "WAVE-35-CLOSE"
     },
     {
-      "id": "CT42-CELL-DUP-SOURCE",
-      "title": "No source form creates two names over one open description (the dup/fdopen shape)",
-      "why": "Card CT42-PROTOCOL-CELL (wave 31) \u00a76. A source form creating two names over one open description needs a census-clean surface AND a custody story for the second name; neither exists. DISCHARGE: that source form, with its keyword census under constraint 14 and an explicit rule for what the second name owes.",
-      "source": "docs/reports/ct42-protocol-cell/README.md",
-      "recorded_by": "WAVE-35-CLOSE"
-    },
-    {
-      "id": "CT42-CELL-PENDING-PHASE",
-      "title": "A surviving pending connect would need a pending-phase cell or a refusal, and neither is written",
-      "why": "Card CT42-PROTOCOL-CELL (wave 31) \u00a76: if a route ever admits a program with a SURVIVING PENDING CONNECT, the pending-phase {connector, listener} coupling needs a cell or a refusal. Today no route admits one, so the gap is latent rather than live - which is exactly the shape CLAUDE.md's STABILITY-REEVAL method item 4 names: a rule correct today because a construct is unreachable becomes load-bearing the moment a queued card makes it reachable. DISCHARGE: the cell or the refusal, landed together with whatever card admits the surviving pending connect.",
-      "source": "docs/reports/ct42-protocol-cell/README.md",
-      "recorded_by": "WAVE-35-CLOSE"
-    },
-    {
       "id": "CT-COMPOSED-NATIVE-SCRIPT",
       "title": "The composed-epoch runner executes the all-success script only; the route's failure edges have no native run",
       "why": "Card CT-COMPOSED-NATIVE (wave 32). The runner executes the ALL-SUCCESS script only; the composed route's failure edges are CHECKED FACTS WITH NO NATIVE RUN. That is the exact 'proved on one side, observed on the other' shape CLAUDE.md's STABILITY-REEVAL method item 2 asks to be stated in those words. DISCHARGE: a native run of a failure-edge script, byte-compared against its own checked half, or a recorded statement that the failure edges stay a checked-only boundary.",
@@ -11302,20 +11288,6 @@
       "recorded_by": "W48-QR-C-STRUCT-IMPORT"
     },
     {
-      "id": "W48-QR-OWNED-RECORD-ACROSS-CALL",
-      "title": "A record holding an owned `bytes` field does not cross a `.qr` call",
-      "why": "Found by W48-QR-USABLE-RECORDS: records of scalars cross calls by value on `source.scalar-calls.v1`, which has no buffer vocabulary, and the buffer route that owns records with `bytes` fields models its entry only; a record type holding `bytes` anywhere refuses on the scalar-calls route by name (`Q020`), and a module with a buffer and a second function stays on the buffer route's entry-only refusal (`Q051`). `source.resource-calls.v1` has `own<bytes>`/`borrow<bytes>`/`lend<bytes>` but its own byte representation (`qcore_bytes { data, len }`) and no record events. Size L. DISCHARGE: `own<R>`/`borrow<R>` record parameters and `move`/`borrow` arguments on `source.resource-calls.v1` following C04 custody \u2014 an IR move of a whole aggregate (its leaves re-keyed, as `ComposeNested` does), per-leaf extent obligations, the flattened record events checked by the buffer checker \u2014 with Lean parity for custody conservation across the call and native runs under ASan/LSan. Amended by W48-QR-TASK-RECORD-CAPTURES: W48-QR-TASK-RECORD-CAPTURES moves a record that owns across a spawn and a `join` on the scoped-task route as its leaves (the ledger's per-leaf custody, a record result carried as one completion outcome and unpacked into leaf slots); the representation would carry over to a `.qr` call, but `source.resource-calls.v1`'s own byte representation and statement set still hold no record. Size unchanged (L).",
-      "source": "docs/reports/w48-qr-usable-records/README.md",
-      "recorded_by": "W48-QR-USABLE-RECORDS"
-    },
-    {
-      "id": "W48-QR-TASK-FFI-STRUCT-WORKER",
-      "title": "An imported C struct is not a task worker value",
-      "why": "Registered by W48-QR-TASK-RECORD-CAPTURES from its stretch item: an imported struct (`struct!`, `source.ffi.v1`) as a worker parameter or result needs the FFI route to host tasks, which it does not (`W48-QR-FFI-ROUTE-SCOPE`: a task in an FFI file refuses, `Q026`), and the FFI file-wide unsafe assumption must travel with every result the worker's creator publishes (`AssumedVerdict`). Size L. DISCHARGE: a composition of `source.ffi.v1` with the scoped-task route in which an imported struct's listed fields are leaves (opaque members never crossing as values), every published result carrying the unsafe-FFI assumption, with native runs against a real C library and Lean parity with `QCore.FfiStructImport`. Amended by W48-QR-CLOSURES: W48-QR-CLOSURES refuses a closure in an FFI file by name at the driver (`Q600`, naming this entry) before `source.ffi.v1` reads it, so a closure capturing an imported struct stays refused until the FFI route hosts tasks; landing this lifts the closure form with the named one, since a closure is lifted into a named worker. Remaining size unchanged (L).",
-      "source": "docs/reports/archive/wave-48/w48-qr-task-record-captures/README.md",
-      "recorded_by": "W48-QR-TASK-RECORD-CAPTURES"
-    },
-    {
       "id": "LOOP-GENERATION-COUNTER-CORRELATION",
       "title": "An acquisition guarded by a loop counter (`if (pass == 1) p = malloc(n)`) is read as re-executable: extra leak leaves in rd_kafka_snappy_java_uncompress",
       "why": "Found by CG04-LOOP-SITE-GENERATIONS (gateway rule 11a). The flow does not relate a guard on a loop counter to the iteration, so an acquisition only the first pass runs (`for (pass = 1; pass <= 2; pass++) { ... if (pass == 1) outbuf = rd_malloc(uof); }`, snappy.c:1705) is re-acquired on the abstract second pass and its earlier generation is reported leaking at four exits (snappy.c:1680, 1694, 1712, 1721) where the source frees or returns the one buffer. The function was already provisional Unsafe on real leaks (pass-2 `return NULL` at 1648 and 1660 without freeing `outbuf`); the four new leaves are the flow's imprecision, not source leaks, and are not presented as upstream defects. `rd_kafka_sasl_safe_string` (`if (pass == 0) d = safe = rd_malloc(...)`) and, once rule 10x admits its condition, `rd_gz_decompress` (`if (pass == 1) ... decompressed = rd_malloc(...)`) take a rule-11a refusal instead. DISCHARGE: a counted-loop fact that decides a `pass == k` guard per iteration (or a recorded decision to keep the reading), re-measured. AMENDED (LOOP-REACQUISITION-LEAK-ACCUSATION, gateway rule 42): at base 82ec0e80b the four earlier-generation leaves of rd_kafka_snappy_java_uncompress (:1680, :1694, :1712, :1721) are withdrawn under the function's rule-11a refusal at :1705 (the re-acquisition is now refused); the pass guard still keeps the current generation live at :1648, :1660 and :1701, which stay provisional Unsafe. DISCHARGE unchanged. AMENDED by FQ-28 (gateway rule 11aa, base 7990ad584): a re-acquisition only the first pass of a counted loop for (V = 0; V < N; V++) (literal N <= 127) runs, under the true arm of V == 0, 0 == V or !V, is now refused by name instead of reported as a leak, so rd_kafka_sasl_safe_string takes rule 11aa's refusal (predicted on the routes, not measured). What remains is the correlation itself (deciding a pass == k guard per iteration, so the second acquisition is infeasible and the one object is followed precisely) and the shapes rule 11aa's premises decline, among them rd_kafka_snappy_java_uncompress's for (pass = 1; pass <= 2; pass++) { ... if (pass == 1) ... }.",
@@ -11323,23 +11295,9 @@
       "recorded_by": "CG04-LOOP-SITE-GENERATIONS"
     },
     {
-      "id": "W48-QR-CLOSURE-VALUES",
-      "title": "A closure is a spawn target only: no closure stored, passed or called as a value",
-      "why": "Found by W48-QR-CLOSURES (user decision of 2026-09-29: closures with an explicit capture list, lifted into a hidden named worker). The lift makes a closure a named worker at its one spawn site, so a capture list anywhere else \u2014 `let c = |copy x| -> T { \u2026 };`, a closure passed to a worker, a closure called \u2014 is refused (`Q038` for a capture-list shape outside `spawn SCOPE`, `Q000` for one in a named worker's argument list). A closure value needs a type for it (its captures' custody travels with the value: a closure that moved an owned Buffer is itself affine), a spawn of a closure-typed binding, and a rule for when its captures are taken (at the value's creation or at its spawn). Size L. DISCHARGE: a closure type in the task route's value vocabulary whose custody is its captures', with the transferability judgment deciding each capture at the value's creation, a spawn of such a binding lowering to the same hidden worker, and Lean parity with `QCore.Closures`. Amended by CONF-18: recorded as outside source.scalar-calls.v1, the direct-call profile with no function-typed value, parameter or call through a value; R04 no longer lists closure values as a scalar-calls gap. The entry stays open for the task route as stated.",
-      "source": "docs/reports/archive/wave-48/w48-qr-closures/README.md, docs/reports/conf-18-conf-scalar-call-recursion/README.md",
-      "recorded_by": "W48-QR-CLOSURES"
-    },
-    {
       "id": "W48-QR-CLOSURE-EPOCH",
       "title": "Closures are not lowered on the epoch routes",
       "why": "Found by W48-QR-CLOSURES (the brief's stretch item 4). A closure on `source.epoch.tasks.v1` or the pure epoch route is refused at `Q600` by name at the driver. The composed epoch route's plan names each worker it accounts for (`thread scope NAME { copy; peak \u2026; effort \u2026; }` inside the `epoch` scope), and a closure's hidden worker is named `ENCLOSING#closureN`, which no source can spell: lifting it needs a spelling for a plan entry that accounts for a closure (for example keyed by the closure's position, or a plan clause written beside the closure), which is a language decision, and the route's source split (`split.task_source`) must keep the closure whole. Size M. DISCHARGE: a decided plan spelling for a closure, the composed route lowering the hidden worker with the plan entry bound to it, and an epoch example twin-identical to its hand-written form.",
-      "source": "docs/reports/archive/wave-48/w48-qr-closures/README.md",
-      "recorded_by": "W48-QR-CLOSURES"
-    },
-    {
-      "id": "W48-QR-CLOSURE-MUTEX",
-      "title": "Closures are not lowered on the mutex route, and `share \u2026 under M` is no capture",
-      "why": "Found by W48-QR-CLOSURES (the brief's stretch item 4). A closure in a module declaring a mutex generation is refused at `Q600` by name at the driver. On `source.mutex.guard.v1` a child is a lexical `thread scope NAME [share PLACE under MUTEX] { \u2026 }` block, not a spawned worker, and `share PLACE under MUTEX` is a clause of that scope (card MUTEX-SHARE-CROSS), not a capture a named worker's list admits \u2014 so the brief's `share NAME under M` capture spelling has no named-worker twin to lift to. Size M. DISCHARGE: a decision whether a closure on this route is the lexical child scope with a capture list (the clause moving into it) or a spawned worker the route learns to lower, then the lift with the mutex crossing's three-half decision (constraint 15o) unchanged.",
       "source": "docs/reports/archive/wave-48/w48-qr-closures/README.md",
       "recorded_by": "W48-QR-CLOSURES"
     },
@@ -11694,13 +11652,6 @@
       "id": "NULL-TRAVELLED-CHECK-TRIAGE",
       "title": "40 strong-source candidates on travelled caller checks are not path-searched",
       "why": "Measured by NULL-CANDIDATE-TRIAGE (gateway rules 14r-14w; corpus 66910c10, run a4, binary 81c61ca8; custody byte-identical 915 / 9 / 3,910 ded14632, null 1,115 / 1,421 Safe, 2,363 Unknown, 22 provisional Unsafe with 33 findings; candidates 12,809 = 10,907 on the functions' own checks + 1,902 on travelled caller checks): rule 14r searches the candidates the walk records; the checks cross-unit travel adds after every unit (rule 14v) carry 38 null-literal and 2 allocation candidates that no search validated or refuted. DISCHARGE: the search run for a travelled check (the caller's body is not kept after its unit), or the search's evidence recorded at the call for the fold, measured.",
-      "source": "docs/reports/null-candidate-triage/README.md",
-      "recorded_by": "NULL-CANDIDATE-TRIAGE"
-    },
-    {
-      "id": "NULL-RESULT-BODY-UNPROVED",
-      "title": "rd_kafka_topic_keep's declared non-null result is a declared assumption: the walk proves none of its 64 bodies' returns",
-      "why": "Measured by NULL-CANDIDATE-TRIAGE (gateway rules 14r-14w; corpus 66910c10, run a4, binary 81c61ca8; custody byte-identical 915 / 9 / 3,910 ded14632, null 1,115 / 1,421 Safe, 2,363 Unknown, 22 provisional Unsafe with 33 findings; candidates 12,809 = 10,907 on the functions' own checks + 1,902 on travelled caller checks): rule 14u checks a declared result against every analysed body; rd_kafka_topic_keep (rdkafka_topic.h, static inline) is examined in 64 units, 0 validated, 0 refuted: its return of `rkt` follows `rd_kafka_rkt_get_lw(rkt)` and `rd_refcnt_add(&rkt->rkt_refcnt)`, whose reads of rkt the walk does not carry to the return. The declaration makes the store `rktp->rktp_rkt = rd_kafka_topic_keep(rkt)` proved. DISCHARGE: the walk reads the dereference inside the called inline helpers (or the atomic refcount) as a dominating dereference of rkt, and the standing re-measured.",
       "source": "docs/reports/null-candidate-triage/README.md",
       "recorded_by": "NULL-CANDIDATE-TRIAGE"
     },
@@ -12501,13 +12452,6 @@
       "why": "BODY-SUMMARY-REUSE: 11 sites, 6 callees, 7 functions, 6 sole-blocked, independent of any link question. Read from the source (a parity probe was stopped): rd_kafka_admin_result_ret_acl_results, _acl_bindings, _delete_acl_result_responses and rd_kafka_ElectLeadersResult_partitions store a count through an out-parameter and return an interior pointer of a formal (rl_elems), called as `return CALL(cast or nested actual)` from rd_kafka_CreateAcls_result_acls, rd_kafka_DescribeAcls_result_acls, rd_kafka_DeleteAcls_result_responses and rd_kafka_ElectLeaders_result_partitions; sched_thread_cleanup destroys every element of a formal's list (rule 10f(3): no summary) for mk_sched_threads_purge and mk_sched_threads_destroy_all; resolve_data_point_start_timestamp (4 sites, not sole-blocked) stores through its out-parameter and forwards it. DISCHARGE: confirm each reason with a summary-premises parity probe (QCORE_TYPED_PATH_PARITY on a two-unit selection), then either a W4 summary vocabulary for a borrowed derived result plus a scalar out store (with Lean parity, related to W43-DESCRIPTOR-W4-SUMMARIES and rule 12y) or a record that these stay refused; the 10f(3) case stays refused by rule.",
       "source": "docs/reports/archive/language-and-tooling/body-summary-reuse/README.md",
       "recorded_by": "BODY-SUMMARY-REUSE"
-    },
-    {
-      "id": "NULL-LOOKUP-SOURCE-DEPENDENCY",
-      "title": "A null row resting on a declared allocation or lookup result does not list the declaration",
-      "why": "Registered by NULL-WITNESS-GUARD-CORRELATION. The null walk (`null_deref/walk.rs`) and the path search (`witness.rs`) read a callee's resource contract through `contract_dependencies::unrecorded` when they classify its result as an allocation or lookup source; so the six rows LIBRDKAFKA-HEADER-INLINES made provisional Unsafe listed the same contract dependencies at both sides, and no row's `contract_dependencies` names the declaration its strong source or finding rests on. DISCHARGE: the classification records a dependency (for example `declared:NAME`) on every row whose candidate source or finding rests on it, with fixtures and the measured dependency change.",
-      "source": "docs/reports/archive/contracts-and-premises/null-witness-guard-correlation/README.md",
-      "recorded_by": "NULL-WITNESS-GUARD-CORRELATION"
     },
     {
       "id": "GATE-SLOT-DRAIN-DEFAULTS-REVIEW",
