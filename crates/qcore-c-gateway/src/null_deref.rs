@@ -551,8 +551,9 @@ fn analyze_function(
         }
     }
     // The inference pass (rule 14p): the body under its declared clauses
-    // only; what every terminating path did first with each formal.
-    let first = Walker::walk(env, name, definition, &entries, &marks);
+    // only; what every terminating path did first with each formal (and with
+    // each stable member `P->FIELD`, card NULL-MEMBER-SCOPE-ENTRY-INFERENCE).
+    let first = Walker::walk(env, name, definition, &entries, &[], &marks);
     let mut inferred = Vec::new();
     for (index, exits) in first.exits.iter().enumerate() {
         if pointers.get(index) == Some(&true)
@@ -561,6 +562,29 @@ fn analyze_function(
         {
             let text = format!("quant null-deref #{}", names[index]);
             inferred.push((index, text));
+        }
+    }
+    let declared_scope_keys: BTreeSet<(usize, String)> = member_scope
+        .filter(|s| s.parameters == names.len())
+        .map(|s| {
+            s.entries
+                .iter()
+                .map(|e| (e.position, e.field.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut inferred_scopes = Vec::new();
+    for ((index, tag, field), exits) in &first.member_exits {
+        if pointers.get(*index) == Some(&true)
+            && core::inferred(exits)
+            && !declared_scope_keys.contains(&(*index, field.clone()))
+        {
+            inferred_scopes.push(scope::ScopeEntry {
+                position: *index,
+                tag: tag.clone(),
+                field: field.clone(),
+                text: format!("nonnull_member_scope({tag}, {field}, {})", names[*index]),
+            });
         }
     }
     let clause_standing = declared
@@ -577,13 +601,13 @@ fn analyze_function(
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    let walked = if inferred.is_empty() {
+    let walked = if inferred.is_empty() && inferred_scopes.is_empty() {
         first
     } else {
         for (index, text) in &inferred {
             entries.insert(*index, Entry::Inferred(text.clone()));
         }
-        Walker::walk(env, name, definition, &entries, &marks)
+        Walker::walk(env, name, definition, &entries, &inferred_scopes, &marks)
     };
     // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): an allowed clause
     // is inferred when the walk used its formal's mark.
@@ -656,6 +680,11 @@ fn analyze_function(
         .map(|text| format!("declared {text}"))
         .collect::<Vec<_>>();
     conditions.extend(inferred.iter().map(|(_, text)| format!("inferred {text}")));
+    conditions.extend(
+        inferred_scopes
+            .iter()
+            .map(|entry| format!("inferred {}", entry.text)),
+    );
     if let Some(declared) = declared_wellformed {
         conditions.extend(
             declared
@@ -694,6 +723,7 @@ fn analyze_function(
                     .unwrap_or_default(),
             )
             .collect(),
+        member_scopes: inferred_scopes.clone(),
         returns_non_null,
         dependencies: walked.consulted.clone(),
     };
@@ -744,6 +774,7 @@ fn analyze_function(
         inferred_preconditions: inferred
             .iter()
             .map(|(index, _)| format!("#{}", names[*index]))
+            .chain(inferred_scopes.iter().map(|entry| entry.text.clone()))
             .collect(),
         clause_standing,
         returns_non_null,

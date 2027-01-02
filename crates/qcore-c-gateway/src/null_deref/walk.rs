@@ -52,6 +52,10 @@ pub(super) struct Val {
     /// The formal whose entry value this is (or an offset of), for the
     /// inference of the clause (rule 14p).
     pub(super) origin: Option<usize>,
+    /// Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: `(formal_index, tag, field)`
+    /// of a stable member `P->FIELD` whose entry value this is (directly,
+    /// through a copy, or an offset), for in-unit entry inference.
+    pub(super) member_origin: Option<(usize, String, String)>,
     /// Where the value was read from, when it is exactly that place's value.
     pub(super) place: Option<Place>,
     /// A null pointer constant (for `p == NULL`).
@@ -76,6 +80,7 @@ impl Val {
         Self {
             null,
             origin: None,
+            member_origin: None,
             place: None,
             null_constant: false,
             effective_type: false,
@@ -99,6 +104,7 @@ impl Val {
         Self {
             null: core::offset(&self.null),
             origin: self.origin,
+            member_origin: self.member_origin.clone(),
             place: None,
             null_constant: false,
             effective_type: self.effective_type,
@@ -126,6 +132,11 @@ impl Val {
             null: self.null.join(&other.null),
             origin: if self.origin == other.origin {
                 self.origin
+            } else {
+                None
+            },
+            member_origin: if self.member_origin == other.member_origin {
+                self.member_origin.clone()
             } else {
                 None
             },
@@ -161,6 +172,10 @@ pub(super) struct State {
     paths: BTreeMap<String, PathFact>,
     /// Per formal, what the reaching paths did first with its entry value.
     firsts: Vec<BTreeSet<First>>,
+    /// Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: per `(formal, tag, field)` of
+    /// a tracked formal pointing to a record with a stable member in force,
+    /// what the reaching paths did first with `P->FIELD`.
+    member_firsts: BTreeMap<(usize, String, String), BTreeSet<First>>,
     /// Card NULL-COUNT-GUARD (rule 105): count facts.
     counts: Counts,
     /// Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): the conditional
@@ -183,6 +198,7 @@ impl State {
             vars: BTreeMap::new(),
             paths: BTreeMap::new(),
             firsts: vec![BTreeSet::new(); formals],
+            member_firsts: BTreeMap::new(),
             counts: Counts::default(),
             facts: Facts::new(),
             copies: BTreeMap::new(),
@@ -223,6 +239,13 @@ impl State {
             .zip(&other.firsts)
             .map(|(a, b)| a.union(b).copied().collect())
             .collect();
+        let mut member_firsts = self.member_firsts.clone();
+        for (key, set) in &other.member_firsts {
+            member_firsts
+                .entry(key.clone())
+                .or_default()
+                .extend(set.iter().copied());
+        }
         let counts = self.counts.join(&self.vars, &other.counts, &other.vars);
         // Card FQ-79: a copy stays linked only when both sides link it to the
         // same path.
@@ -244,6 +267,7 @@ impl State {
             vars,
             paths,
             firsts,
+            member_firsts,
             counts,
             facts: self.facts.join(&other.facts),
             copies,
@@ -286,6 +310,9 @@ pub(super) struct Declared {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Summary {
     pub(super) derefs: BTreeSet<usize>,
+    /// Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: in-unit inferred stable-member
+    /// scope entries (`P->FIELD`), carried to in-unit callers.
+    pub(super) member_scopes: Vec<scope::ScopeEntry>,
     pub(super) returns_non_null: bool,
     /// Card NULL-CANDIDATE-TRIAGE: the declarations the summary rests on
     /// (a caller that reads it rests on them too).
@@ -636,6 +663,10 @@ pub(super) struct Walked {
     pub(super) assumptions: BTreeSet<String>,
     /// Per formal, what every terminating path did first.
     pub(super) exits: Vec<BTreeSet<First>>,
+    /// Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: per `(formal, tag, field)` of
+    /// a stable member in force, what every terminating path did first with
+    /// `P->FIELD`.
+    pub(super) member_exits: BTreeMap<(usize, String, String), BTreeSet<First>>,
     pub(super) returns: Option<Nullness>,
     /// Declared and inferred callees whose clause an actual met.
     pub(super) consulted: BTreeSet<String>,
@@ -662,6 +693,8 @@ pub(super) struct Walker<'a> {
     pub(super) env: &'a Env<'a>,
     pub(super) function: String,
     formals: Vec<(String, String, bool)>,
+    /// Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: tracked formal decl id -> index.
+    formal_index: BTreeMap<String, usize>,
     pub(super) tracked: BTreeSet<String>,
     locals: BTreeSet<String>,
     pub(super) recording: bool,
@@ -677,6 +710,9 @@ pub(super) struct Walker<'a> {
     gotos: BTreeMap<String, State>,
     backward: BTreeSet<String>,
     exits: Vec<BTreeSet<First>>,
+    /// Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: per `(formal, tag, field)`,
+    /// collected across all terminating paths.
+    member_exits: BTreeMap<(usize, String, String), BTreeSet<First>>,
     returns: Option<Nullness>,
     pub(super) consulted: BTreeSet<String>,
     indirect_calls: BTreeSet<usize>,
@@ -726,12 +762,14 @@ fn present(node: &Value) -> bool {
 }
 
 impl<'a> Walker<'a> {
-    /// Analyse `function`'s body with `entries` in force at its formals.
+    /// Analyse `function`'s body with `entries` and `inferred_scopes` in force
+    /// at its formals.
     pub(super) fn walk(
         env: &'a Env<'a>,
         name: &str,
         function: &Value,
         entries: &BTreeMap<usize, Entry>,
+        inferred_scopes: &[scope::ScopeEntry],
         marks: &super::wellformed::Clauses,
     ) -> Walked {
         let formals = kids(function)
@@ -845,10 +883,37 @@ impl<'a> Walker<'a> {
         // Card OTEL-NULL-SHORT-CIRCUIT-FORMAL: eligible integer locals whose
         // constant values are tracked.
         let int_locals = short_circuit::eligible_locals(function, &taken);
+        let formal_index = formals
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (id, _, pointer))| {
+                (*pointer && tracked.contains(id)).then(|| (id.clone(), index))
+            })
+            .collect::<BTreeMap<_, _>>();
+        let mut member_firsts = BTreeMap::new();
+        if !env.stable.is_empty() {
+            for (index, (id, _, pointer)) in formals.iter().enumerate() {
+                if !*pointer || !tracked.contains(id) {
+                    continue;
+                }
+                let Some(tag) = pointee.get(id) else {
+                    continue;
+                };
+                for ((stable_tag, field), decl) in env.stable {
+                    if stable_tag == tag && decl.held.is_none() {
+                        member_firsts.insert(
+                            (index, tag.clone(), field.clone()),
+                            BTreeSet::from([First::Pending]),
+                        );
+                    }
+                }
+            }
+        }
         let mut walker = Walker {
             env,
             function: name.to_owned(),
             formals,
+            formal_index,
             tracked,
             locals,
             recording: true,
@@ -862,6 +927,7 @@ impl<'a> Walker<'a> {
             gotos: BTreeMap::new(),
             backward,
             exits: vec![BTreeSet::new(); count],
+            member_exits: BTreeMap::new(),
             returns: None,
             consulted: BTreeSet::new(),
             indirect_calls: BTreeSet::new(),
@@ -880,6 +946,7 @@ impl<'a> Walker<'a> {
             vars: BTreeMap::new(),
             paths: BTreeMap::new(),
             firsts: vec![BTreeSet::from([First::Pending]); count],
+            member_firsts,
             counts: Counts::default(),
             facts: Facts::new(),
             copies: BTreeMap::new(),
@@ -917,6 +984,7 @@ impl<'a> Walker<'a> {
                     Val {
                         null,
                         origin: Some(index),
+                        member_origin: None,
                         place: Some(Place::Var(id.clone())),
                         null_constant: false,
                         effective_type: false,
@@ -962,6 +1030,30 @@ impl<'a> Walker<'a> {
                     },
                 );
             }
+        }
+        // Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: an inferred stable-member
+        // scope entry is non-null at entry, resting on the stable declaration.
+        for entry in inferred_scopes {
+            let Some((id, _, true)) = walker.formals.get(entry.position).cloned() else {
+                continue;
+            };
+            let member = format!("{}.{}", entry.tag, entry.field);
+            let stable_dep = null_member_scope::stable_name(&member);
+            walker
+                .assumptions
+                .insert(format!("inferred: `{name}` {}", entry.text));
+            walker.consulted.insert(stable_dep.clone());
+            let proofs = BTreeSet::from([
+                Proof::Precondition(format!("inferred: {}", entry.text)),
+                Proof::NonNullResult(stable_dep),
+            ]);
+            state.paths.insert(
+                format!("{}^.{}", walker.var_root(&id), entry.field),
+                PathFact {
+                    null: Nullness::NonNull(proofs),
+                    effective_type: false,
+                },
+            );
         }
         // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a formal under
         // a `quant wellformed` clause is marked at entry.
@@ -1010,6 +1102,7 @@ impl<'a> Walker<'a> {
             reasons: walker.reasons,
             assumptions: walker.assumptions,
             exits: walker.exits,
+            member_exits: walker.member_exits,
             returns: walker.returns,
             consulted: walker.consulted,
             indirect_calls: walker.indirect_calls.len(),
@@ -1051,6 +1144,12 @@ impl<'a> Walker<'a> {
     fn exit(&mut self, state: &State) {
         for (index, firsts) in state.firsts.iter().enumerate() {
             self.exits[index].extend(firsts.iter().copied());
+        }
+        for (key, firsts) in &state.member_firsts {
+            self.member_exits
+                .entry(key.clone())
+                .or_default()
+                .extend(firsts.iter().copied());
         }
     }
 
@@ -1157,8 +1256,15 @@ impl<'a> Walker<'a> {
     }
 
     /// Every path rooted at the variable `id` is forgotten (it was written).
-    fn forget_rooted(state: &mut State, id: &str) {
+    fn forget_rooted(&self, state: &mut State, id: &str) {
         Self::unlink_variable(state, id);
+        if let Some(&formal) = self.formal_index.get(id) {
+            for ((index, _, _), firsts) in &mut state.member_firsts {
+                if *index == formal {
+                    *firsts = firsts.iter().map(|f| f.test()).collect();
+                }
+            }
+        }
         let root = format!("t:{id}");
         state.paths.retain(|key, _| {
             !(key == &root
@@ -1200,6 +1306,11 @@ impl<'a> Walker<'a> {
                 fact.effective_type = true;
             }
             return;
+        }
+        // Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: a call, asm, or store that
+        // could write a pointer ends pending entry-inference for `P->FIELD`.
+        for firsts in state.member_firsts.values_mut() {
+            *firsts = firsts.iter().map(|f| f.test()).collect();
         }
         let kept = std::mem::take(&mut state.paths)
             .into_iter()
@@ -1263,9 +1374,19 @@ impl<'a> Walker<'a> {
                         (Nullness::maybe(source), false)
                     }
                 };
+                let member_origin = scope::persistable_key(key).and_then(|(id, field)| {
+                    let formal = *self.formal_index.get(id)?;
+                    let tag = self.pointee.get(id)?;
+                    let member_key = (formal, tag.clone(), field.to_owned());
+                    state
+                        .member_firsts
+                        .contains_key(&member_key)
+                        .then_some(member_key)
+                });
                 Val {
                     null,
                     origin: None,
+                    member_origin,
                     place: Some(place.clone()),
                     null_constant: false,
                     effective_type,
@@ -1331,6 +1452,12 @@ impl<'a> Walker<'a> {
                     .iter()
                     .map(|f| f.dereference())
                     .collect();
+            }
+            if check_kind != "call-precondition"
+                && let Some(member) = &value.member_origin
+                && let Some(firsts) = state.member_firsts.get_mut(member)
+            {
+                *firsts = firsts.iter().map(|f| f.dereference()).collect();
             }
             if value.place.is_some() || value.ident.is_some() {
                 let after = core::after_dereference(&value.null, id);
@@ -1414,6 +1541,15 @@ impl<'a> Walker<'a> {
             for arm in [&mut on_true, &mut on_false] {
                 if arm.live {
                     arm.firsts[formal] = arm.firsts[formal].iter().map(|f| f.test()).collect();
+                }
+            }
+        }
+        if let Some(member) = &value.member_origin {
+            for arm in [&mut on_true, &mut on_false] {
+                if arm.live
+                    && let Some(firsts) = arm.member_firsts.get_mut(member)
+                {
+                    *firsts = firsts.iter().map(|f| f.test()).collect();
                 }
             }
         }
@@ -1908,7 +2044,7 @@ impl<'a> Walker<'a> {
         }
         match place {
             Some(Place::Var(id)) => {
-                Self::forget_rooted(state, &id);
+                self.forget_rooted(state, &id);
                 if is_pointer(ty(lhs)) {
                     // Card FQ-79: `C = V->FIELD` links the copy to the path.
                     Self::link_copy(state, &id, value);
@@ -2578,25 +2714,46 @@ impl<'a> Walker<'a> {
         }
         // Card NULL-MEMBER-INVARIANT-SCOPE (rule 14z): a declared scope
         // entry is a caller obligation on the actual's member.
-        if let Some(callee_name) = &name
-            && let Some(scope) = self.env.scopes.get(callee_name)
-        {
-            self.consulted.insert(callee_name.clone());
-            if scope.parameters == values.len() {
-                for entry in scope.entries.clone() {
-                    self.scope_obligation(
-                        callee_name,
-                        &scope.held.clone(),
-                        &entry,
-                        arguments,
-                        &values,
-                        state,
-                    );
+        if let Some(callee_name) = &name {
+            if let Some(scope) = self.env.scopes.get(callee_name) {
+                self.consulted.insert(callee_name.clone());
+                if scope.parameters == values.len() {
+                    for entry in scope.entries.clone() {
+                        self.scope_obligation(
+                            callee_name,
+                            &scope.held.clone(),
+                            &entry,
+                            arguments,
+                            &values,
+                            state,
+                        );
+                    }
+                } else {
+                    self.reason(format!(
+                        "null-declaration-withdrawn: `{callee_name}`'s scope declaration does not match the call's arguments"
+                    ));
                 }
-            } else {
-                self.reason(format!(
-                    "null-declaration-withdrawn: `{callee_name}`'s scope declaration does not match the call's arguments"
-                ));
+            }
+            // Card NULL-MEMBER-SCOPE-ENTRY-INFERENCE: in-unit inferred
+            // stable-member scope entries are caller obligations too.
+            if let Some(summary) = self.env.summaries.get(callee_name)
+                && callee_name != &self.function
+                && !summary.member_scopes.is_empty()
+            {
+                self.consulted.extend(summary.dependencies.iter().cloned());
+                self.consulted.insert(format!("inferred:{callee_name}"));
+                for entry in summary.member_scopes.clone() {
+                    if entry.position < values.len() {
+                        self.scope_obligation(
+                            callee_name,
+                            &None,
+                            &entry,
+                            arguments,
+                            &values,
+                            state,
+                        );
+                    }
+                }
             }
         }
         // Card NULL-MEMBER-INVARIANT-SCOPE (rule 14x): a fill or copy of a
@@ -3274,6 +3431,9 @@ impl<'a> Walker<'a> {
         state.facts.clear();
         state.int_consts.clear();
         for firsts in &mut state.firsts {
+            firsts.insert(First::Other);
+        }
+        for firsts in state.member_firsts.values_mut() {
             firsts.insert(First::Other);
         }
         state.definite = false;
