@@ -25,13 +25,15 @@
 //! keeps its pre-rule-36 lowering), and the classifier refuses, so off only
 //! removes admissions.
 use super::*;
-use crate::typed_access_path::{StatementIndex, is_pointer_type, qual};
+use crate::rule_hosts::ArmHost;
+use crate::typed_access_path::StatementIndex;
+#[cfg(test)]
 use crate::typed_c_ast::{children, kind};
-use qcore_gateway_rule_api::Host;
 use qcore_gateway_rule_api::traits::{self as package, RulePackage};
+use qcore_gateway_rule_api::{Host, TypedHost};
 use rule_36_exact_formal_return::{
     self as rule, Binding, ExactFormalHost, ExactFormalReturnRoute, FormalReturnHost,
-    FunctionReading, SourceHost,
+    FunctionReading,
 };
 use serde_json::Value;
 use std::sync::Arc;
@@ -150,29 +152,31 @@ impl Host for FormalSource<'_> {
     }
 }
 
-impl SourceHost for FormalSource<'_> {
+/// Delegates all typed-node reads to the gateway's single canonical
+/// [`TypedHost`] implementation ([`ArmHost`]) over Clang's `serde_json::Value`.
+impl TypedHost for FormalSource<'_> {
     fn node_kind(node: &Value) -> &str {
-        kind(node)
+        ArmHost::node_kind(node)
     }
 
     fn node_attribute<'n>(node: &'n Value, key: &str) -> Option<&'n str> {
-        node[key].as_str()
+        ArmHost::node_attribute(node, key)
     }
 
     fn node_field<'n>(node: &'n Value, key: &str) -> Option<&'n Value> {
-        node.get(key)
+        ArmHost::node_field(node, key)
     }
 
     fn node_type(node: &Value) -> Option<&str> {
-        qual(node)
+        ArmHost::node_type(node)
     }
 
     fn node_children(node: &Value) -> &[Value] {
-        children(node)
+        ArmHost::node_children(node)
     }
 
     fn pointer_type(text: &str) -> bool {
-        is_pointer_type(text)
+        ArmHost::pointer_type(text)
     }
 }
 

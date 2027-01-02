@@ -55,21 +55,27 @@ pub trait LexicalHost: Host {
     fn is_literal(token: &Self::Token) -> bool;
 }
 
-/// Host capability of the typed-reader arms (§7), fixed by rule 35's
-/// decayed-member arm (card RULE35-PILOT): the reads of one node of the
-/// unit's typed (Clang) AST an arm needs to decide it. Each read is total:
-/// an absent kind is empty, an absent attribute or type is `None`, an absent
-/// child list is empty, so a malformed node is decided, never trusted.
+/// Host capability of the typed-reader arms (§7) and typed-AST source
+/// readings (rules 35 and 36): the reads of one node of the unit's typed
+/// (Clang) AST a package needs to decide it. Each read is total: an absent
+/// kind is empty, an absent attribute, field or type is `None`, an absent
+/// child list is empty, and an unrecognized type spelling is `false`, so a
+/// malformed node is declined, never trusted.
 pub trait TypedHost: Host {
-    /// The node's kind (`ImplicitCastExpr`, `MemberExpr`, ...).
+    /// The node's kind (`ImplicitCastExpr`, `MemberExpr`, `ParmVarDecl`, ...).
     fn node_kind(node: &Self::Node) -> &str;
-    /// A string attribute of the node (`castKind`, `opcode`, `name`).
+    /// A string attribute of the node (`castKind`, `opcode`, `name`, `id`).
     fn node_attribute<'n>(node: &'n Self::Node, key: &str) -> Option<&'n str>;
+    /// An object-valued field of the node (`referencedDecl`).
+    fn node_field<'n>(node: &'n Self::Node, key: &str) -> Option<&'n Self::Node>;
     /// The node's type spelling: the desugared spelling when the AST gives
     /// one, else the written one.
     fn node_type(node: &Self::Node) -> Option<&str>;
     /// The node's children, in order.
     fn node_children(node: &Self::Node) -> &[Self::Node];
+    /// The host's positive object-pointer type test on a spelling (no union,
+    /// volatile, `_Atomic` or function pointer).
+    fn pointer_type(text: &str) -> bool;
 }
 
 /// What an admitted typed-reader arm has the host read in its place.

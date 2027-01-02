@@ -17,44 +17,19 @@
 //!
 //! The host supplies its own vocabulary: the lexical reader's formals and
 //! body tokens, its declaration reader's types, and the reads of its typed
-//! (Clang) AST ([`SourceHost`], [`FormalReturnHost`]). The decisions are
+//! (Clang) AST ([`TypedHost`], [`FormalReturnHost`]). The decisions are
 //! here. A missing fact declines: every reading below answers `None` (or
 //! `false`, or the empty set), never a guess.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use qcore_gateway_rule_api::Host;
-
-/// The typed-node reads rule 36's source conjunction needs. Each read is
-/// total: an absent kind is empty, an absent attribute, field or type is
-/// `None`, an absent child list is empty, so a malformed node is declined,
-/// never trusted.
-///
-/// Rule 35's package (card RULE35-PILOT, unmerged at this card's base) adds
-/// the same reads minus [`node_field`](Self::node_field) to the rule API as
-/// `TypedHost`; the two are one capability once both land (follow-up
-/// RULE36-PILOT-TYPED-HOST-UNIFY).
-pub trait SourceHost: Host {
-    /// The node's kind (`ParmVarDecl`, `DeclRefExpr`, ...).
-    fn node_kind(node: &Self::Node) -> &str;
-    /// A string attribute of the node (`name`, `id`, `opcode`, `castKind`).
-    fn node_attribute<'n>(node: &'n Self::Node, key: &str) -> Option<&'n str>;
-    /// An object-valued field of the node (`referencedDecl`).
-    fn node_field<'n>(node: &'n Self::Node, key: &str) -> Option<&'n Self::Node>;
-    /// The node's type spelling: the desugared spelling when the AST gives
-    /// one, else the written one.
-    fn node_type(node: &Self::Node) -> Option<&str>;
-    /// The node's children, in order.
-    fn node_children(node: &Self::Node) -> &[Self::Node];
-    /// The host's positive object-pointer type test on a spelling (no union,
-    /// volatile, `_Atomic` or function pointer).
-    fn pointer_type(text: &str) -> bool;
-}
+use qcore_gateway_rule_api::{Host, TypedHost};
 
 /// The host's readings of the function being lowered that the source
-/// conjunction asks per formal and per `return` node.
-pub trait FormalReturnHost: SourceHost {
+/// conjunction asks per formal and per `return` node, extending the API's
+/// unified [`TypedHost`] capability.
+pub trait FormalReturnHost: TypedHost {
     /// The typed root reader answered for formal `name` and reads it as never
     /// bound in the body (rules 10l/10o), asked in that order.
     fn formal_unbound(&self, name: &str) -> bool;
@@ -200,7 +175,7 @@ pub fn exact_formal_returns<H: FormalReturnHost + ?Sized>(
 /// top-level `const` is removed; volatile, `_Atomic` and function-pointer
 /// types still fail the host's positive pointer test, and pointee `const` is
 /// kept.
-pub fn object_pointer<H: SourceHost + ?Sized>(node: &H::Node) -> bool {
+pub fn object_pointer<H: TypedHost + ?Sized>(node: &H::Node) -> bool {
     H::node_type(node).is_some_and(|text| {
         let text = text.trim_end();
         let text = text.strip_suffix("const").map_or(text, str::trim_end);
@@ -211,7 +186,7 @@ pub fn object_pointer<H: SourceHost + ?Sized>(node: &H::Node) -> bool {
 /// Records a value declaration's name and identity; one name bound to two
 /// identities (a shadow, an enumerator, a function) or a missing name or
 /// identity declines.
-pub fn value_name<H: SourceHost + ?Sized>(
+pub fn value_name<H: TypedHost + ?Sized>(
     node: &H::Node,
     names: &mut BTreeMap<String, String>,
 ) -> Option<()> {
@@ -228,7 +203,7 @@ pub fn value_name<H: SourceHost + ?Sized>(
 }
 
 /// Every declaration a written operand references.
-pub fn references<H: SourceHost + ?Sized>(
+pub fn references<H: TypedHost + ?Sized>(
     node: &H::Node,
     written: &mut BTreeSet<String>,
 ) -> Option<()> {
@@ -244,7 +219,7 @@ pub fn references<H: SourceHost + ?Sized>(
 /// The body's value bindings (through [`value_name`]) and the declarations
 /// it assigns, compound-assigns, increments, decrements or takes the address
 /// of.
-pub fn inspect_body<H: SourceHost + ?Sized>(
+pub fn inspect_body<H: TypedHost + ?Sized>(
     node: &H::Node,
     names: &mut BTreeMap<String, String>,
     written: &mut BTreeSet<String>,
@@ -275,7 +250,7 @@ pub fn inspect_body<H: SourceHost + ?Sized>(
 
 /// Whether `node` is the original reference to formal `name` with identity
 /// `id`, through value-preserving implicit casts of object-pointer type only.
-pub fn original_formal<H: SourceHost + ?Sized>(mut node: &H::Node, name: &str, id: &str) -> bool {
+pub fn original_formal<H: TypedHost + ?Sized>(mut node: &H::Node, name: &str, id: &str) -> bool {
     loop {
         if !object_pointer::<H>(node) {
             return false;

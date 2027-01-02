@@ -90,12 +90,20 @@ impl TypedHost for ArmHost<'_> {
         node[key].as_str()
     }
 
+    fn node_field<'n>(node: &'n Value, key: &str) -> Option<&'n Value> {
+        node.get(key)
+    }
+
     fn node_type(node: &Value) -> Option<&str> {
         crate::typed_access_path::qual(node)
     }
 
     fn node_children(node: &Value) -> &[Value] {
         crate::typed_c_ast::children(node)
+    }
+
+    fn pointer_type(text: &str) -> bool {
+        crate::typed_access_path::is_pointer_type(text)
     }
 }
 

@@ -83,11 +83,17 @@ impl TypedHost for Toy {
     fn node_attribute<'n>(node: &'n Node, key: &str) -> Option<&'n str> {
         (key == "castKind").then_some(node.cast).flatten()
     }
+    fn node_field<'n>(_: &'n Node, _: &str) -> Option<&'n Node> {
+        None
+    }
     fn node_type(node: &Node) -> Option<&str> {
         node.ty
     }
     fn node_children(node: &Node) -> &[Node] {
         &node.children
+    }
+    fn pointer_type(_: &str) -> bool {
+        false
     }
 }
 

@@ -54,7 +54,7 @@ pub mod source;
 
 pub use flow::{Binding, Flow, classify};
 pub use route::{ExactFormalHost, ExactFormalReturnRoute};
-pub use source::{FormalReturnHost, FunctionReading, SourceHost};
+pub use source::{FormalReturnHost, FunctionReading};
 
 /// The registry id this package answers under.
 pub const ID: &str = "36";

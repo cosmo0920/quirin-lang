@@ -21,10 +21,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use qcore_gateway_rule_api::Host;
+use qcore_gateway_rule_api::{Host, TypedHost};
 
 use super::{
-    FormalReturnHost, FunctionReading, SourceHost, candidate, exact_formal_returns, inspect_body,
+    FormalReturnHost, FunctionReading, candidate, exact_formal_returns, inspect_body,
     original_formal, pointer_formals,
 };
 
@@ -92,7 +92,7 @@ impl Host for Toy {
     }
 }
 
-impl SourceHost for Toy {
+impl TypedHost for Toy {
     fn node_kind(node: &Node) -> &str {
         node.kind
     }
