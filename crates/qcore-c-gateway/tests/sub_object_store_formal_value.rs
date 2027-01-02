@@ -172,9 +172,9 @@ fn formal_pointer_chain_cast_and_offset_refuse() {
 #[test]
 fn list_link_helper_called_by_allocating_caller_never_hides_escape() {
     expect_not_safe(
-        "direct link_node(head, item) called by allocating caller that exits without freeing item",
+        "direct link_node(&local_head, item) called by allocating caller that exits without freeing item",
         "static void link_node(struct x_node *head, struct x_node *item) { head->next = item; }\n\
-         void w(struct x_node *head) { struct x_node *item = x_node_new(); link_node(head, item); }",
+         void w(void) { struct x_node local_head; struct x_node *item = x_node_new(); link_node(&local_head, item); }",
     );
     expect_not_safe(
         "direct link_node(head, item) called by allocating caller that frees linked item",

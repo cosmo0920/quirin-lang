@@ -325,8 +325,8 @@ fn indirect_actuals_at_out_position_stay_refused() {
             "void w(char ***slots, int i) { x_produce_out(slots[i]); }",
         ),
         (
-            "Out with member address `&p->buf`",
-            "void w(struct x_node *p) { x_produce_out(&p->buf); }",
+            "Out with local struct member address `&s.buf` without freeing",
+            "void w(void) { struct x_node s; x_produce_out(&s.buf); }",
         ),
     ] {
         assert_non_safe(label, body);

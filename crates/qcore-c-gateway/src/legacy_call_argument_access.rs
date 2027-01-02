@@ -897,11 +897,6 @@ pub(super) const fn admits_member_address_actual(
 fn peel_parenthesised_chain_prefixes<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
     let mut current: Vec<&'a str> = tokens.to_vec();
     loop {
-        let stripped = strip_parentheses(&current);
-        if stripped.len() != current.len() {
-            current = stripped.to_vec();
-            continue;
-        }
         if current.first() != Some(&"(") {
             break;
         }
@@ -923,6 +918,10 @@ fn peel_parenthesised_chain_prefixes<'a>(tokens: &[&'a str]) -> Vec<&'a str> {
         let Some(close) = close else {
             break;
         };
+        if close + 1 == current.len() {
+            current = current[1..close].to_vec();
+            continue;
+        }
         let inner = &current[1..close];
         let after = &current[close + 1..];
         let followed_by_member = matches!(after, ["-", ">", ..] | [".", ..]);

@@ -38,7 +38,8 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 const CONTRACTS: &str = "\
 module contract;\n\
 extern fn x_alloc(n: usize) -> ptr<mut, u8>\n\
-contract { requires resource_contract_v1; ensures normal resource_return_owned(nullable); };\n\
+contract { requires resource_contract_v1; ensures normal resource_borrowed(n);\n\
+           ensures normal resource_return_owned(nullable); };\n\
 extern fn x_free(p: ptr<mut, u8>) -> unit\n\
 contract { requires resource_contract_v1; ensures normal resource_released(p, nullable);\n\
            ensures normal resource_return_none(); };\n\
@@ -184,9 +185,9 @@ fn storing_aliased_owned_pointer_into_local_struct_refuses() {
 #[test]
 fn storing_aliased_owned_pointer_into_caller_record_refuses() {
     assert_non_safe(
-        "`q = p; r->p = q` aliased owned pointer into caller record",
+        "`q = p; r->p = q; x_free(p);` aliased owned pointer stored into caller record then freed",
         "void w(struct x_rec *r) { char *p = x_alloc(8); if (!p) { return; } \
-         char *q = p; r->p = q; }",
+         char *q = p; r->p = q; x_free(p); }",
     );
 }
 

@@ -55,7 +55,10 @@ import QCore.CNumericRangeTransfer
 import QCore.CProgram
 import QCore.CachedMemoryInvalidation
 import QCore.CallArgumentAccess
+import QCore.CallArgumentAccusingArm
+import QCore.CallArgumentCustodyPosition
 import QCore.CallArgumentNonStatement
+import QCore.CallArgumentUntypedActual
 import QCore.CallExits
 import QCore.CallFreeConditionReads
 import QCore.CallInSubscriptIndex
@@ -340,6 +343,7 @@ import QCore.ForgetPublishedJoin
 import QCore.FormalArrayElementRelease
 import QCore.FormalBindingEnvironments
 import QCore.FormalCallbackRegistryDelegation
+import QCore.FormalEntryUnlink
 import QCore.FragmentCacheSoundness
 import QCore.FragmentFunctionLink
 import QCore.FragmentLinkStanding
@@ -409,6 +413,7 @@ import QCore.IntrusiveRefcountAcquire
 import QCore.JoinedProvenanceCallFrames
 import QCore.JoinedProvenanceCycles
 import QCore.JoinedProvenanceRoundBound
+import QCore.JsonTextCanonicalOrder
 import QCore.JumpedShadowFormalReadings
 import QCore.KeyedLookupComparatorEffects
 import QCore.KeyedRemovedSelection
@@ -873,6 +878,7 @@ import QCore.SourceTaskLeases
 import QCore.SourceTaskSharing
 import QCore.SourceTaskTrace
 import QCore.SourceValidation
+import QCore.Sr5DeclaredReleaseShallow
 import QCore.Sr5Soundness
 import QCore.StackCapture
 import QCore.StagedCheckpoints
@@ -892,7 +898,9 @@ import QCore.StringSliceIo
 import QCore.StructFieldArenaReturn
 import QCore.SubObjectStore
 import QCore.SubObjectStoreChain
+import QCore.SubObjectStoreFormalValue
 import QCore.SubObjectStoreMemberResolved
+import QCore.SubObjectStoreOwnedValue
 import QCore.SubObjectStorePrefix
 import QCore.SubObjectStoreRootTypedef
 import QCore.SubObjectStoreValueShapes

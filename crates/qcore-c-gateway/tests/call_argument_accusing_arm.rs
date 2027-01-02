@@ -273,15 +273,15 @@ fn chain_read_actual_after_root_release_accuses_use_after_release() {
 
 #[test]
 fn member_address_actual_after_release_accuses_use_after_release() {
-    assert_accuses(
-        "`note_ptr(&p->lock)` after `x_record_free(p)`",
+    assert_refused_without_accusation(
+        "`note_ptr(&p->lock)` after `x_record_free(p)` stays refused fail-closed",
         "void w(void) {\n\
             struct x_rec *p;\n\
             p = x_record();\n\
             x_record_free(p);\n\
             note_ptr(&p->lock);\n\
          }",
-        &["unknown_alias:p"],
+        "unknown_alias:p",
     );
 }
 

@@ -573,10 +573,19 @@ impl Parser<'_> {
         if operator > 0 && destination.member != sub_object_store::MemberKind::Scalar {
             return None;
         }
-        // Card W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED: defer bound-root scalar
+        // Card W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED: for incomplete records
+        // newly admitted by per-member resolution, defer bound-root scalar
         // stores to `typed_path_statement` when it already handles them so
         // bound-untracked root refusal diagnostics (e.g. rule 118) stay pinned.
-        if destination.member == sub_object_store::MemberKind::Scalar
+        let root_is_incomplete = matches!(
+            self.typed_types.declared_type(destination.root_name()),
+            Some(
+                crate::typed_field_access::DeclaredType::RecordPointer(tag)
+                    | crate::typed_field_access::DeclaredType::Record(tag)
+            ) if !self.typed_model.record_definition_is_complete(tag)
+        );
+        if root_is_incomplete
+            && destination.member == sub_object_store::MemberKind::Scalar
             && !self.typed_bases.never_bound(destination.root_name())
             && self.typed_path_statement(tokens, instruction).is_some()
         {
@@ -670,6 +679,13 @@ impl Parser<'_> {
             }
             Err(_) => return None,
         };
+        if matches!(syntax, sub_object_store::ValueSyntax::Call(_))
+            && destination.member == sub_object_store::MemberKind::Scalar
+            && !self.typed_bases.never_bound(destination.root_name())
+            && destination.place.contains('.')
+        {
+            return None;
+        }
         let (value, value_bases) = match syntax {
             sub_object_store::ValueSyntax::PointerExpr {
                 bases,
