@@ -122,12 +122,19 @@ structure EvidenceFile where
   spelled : String
   deriving DecidableEq, Repr
 
+/-- Lexicographic order on strings via their character lists (independent of
+`String`'s internal `LT` representation across Lean 4 toolchains). -/
+def strLt (a b : String) : Prop := List.lt a.toList b.toList
+
+instance (a b : String) : Decidable (strLt a b) :=
+  inferInstanceAs (Decidable (List.lt a.toList b.toList))
+
 /-- Insert `f` into a list ordered strictly by `located`, keeping the existing
 entry (and its spelled path) when `f.located` is already present. -/
 def insertByLocated (f : EvidenceFile) : List EvidenceFile → List EvidenceFile
   | [] => [f]
   | x :: xs =>
-    if f.located < x.located then
+    if strLt f.located x.located then
       f :: x :: xs
     else if f.located = x.located then
       x :: xs
@@ -140,11 +147,11 @@ def dedupeByLocated (locate : String → Location) (raw : List String) : List Ev
   raw.foldl (fun acc spelled =>
     insertByLocated { located := (locate spelled).path, spelled := spelled } acc) []
 
-private theorem string_lt_irrefl (a : String) : ¬ (a < a) := by
+private theorem string_lt_irrefl (a : String) : ¬ strLt a a := by
   intro h
   exact List.lt_irrefl a.toList h
 
-private theorem string_lt_trans {a b c : String} (hab : a < b) (hbc : b < c) : a < c :=
+private theorem string_lt_trans {a b c : String} (hab : strLt a b) (hbc : strLt b c) : strLt a c :=
   List.lt_trans hab hbc
 
 private theorem list_char_lt_trichotomy :
@@ -163,7 +170,7 @@ private theorem list_char_lt_trichotomy :
       · exact Or.inr (Or.inr (List.Lex.cons h'))
     · exact Or.inr (Or.inr (List.Lex.rel h))
 
-private theorem string_lt_trichotomy (a b : String) : a < b ∨ a = b ∨ b < a := by
+private theorem string_lt_trichotomy (a b : String) : strLt a b ∨ a = b ∨ strLt b a := by
   rcases list_char_lt_trichotomy a.toList b.toList with h | h | h
   · exact Or.inl h
   · exact Or.inr (Or.inl (String.ext h))
@@ -177,7 +184,7 @@ private theorem insertByLocated_mem_located (f : EvidenceFile) (acc : List Evide
   | nil => simp [insertByLocated]
   | cons x xs ih =>
     unfold insertByLocated
-    by_cases hlt : f.located < x.located
+    by_cases hlt : strLt f.located x.located
     · simp [hlt]
     · simp only [hlt, ↓reduceIte]
       by_cases heq : f.located = x.located
@@ -199,15 +206,15 @@ private theorem insertByLocated_mem_located (f : EvidenceFile) (acc : List Evide
           · exact Or.inr (Or.inr h)
 
 private theorem insertByLocated_pairwise (f : EvidenceFile) (acc : List EvidenceFile)
-    (hacc : (acc.map (·.located)).Pairwise (· < ·)) :
-    ((insertByLocated f acc).map (·.located)).Pairwise (· < ·) := by
+    (hacc : (acc.map (·.located)).Pairwise strLt) :
+    ((insertByLocated f acc).map (·.located)).Pairwise strLt := by
   induction acc with
   | nil => simp [insertByLocated]
   | cons x xs ih =>
     rw [List.map_cons, List.pairwise_cons] at hacc
     obtain ⟨hxlt, hxs⟩ := hacc
     unfold insertByLocated
-    by_cases hlt : f.located < x.located
+    by_cases hlt : strLt f.located x.located
     · simp only [hlt, ↓reduceIte, List.map_cons, List.pairwise_cons]
       refine ⟨?_, hxlt, hxs⟩
       intro y hy
@@ -218,7 +225,7 @@ private theorem insertByLocated_pairwise (f : EvidenceFile) (acc : List Evidence
       by_cases heq : f.located = x.located
       · simp only [heq, ↓reduceIte, List.map_cons, List.pairwise_cons]
         exact ⟨hxlt, hxs⟩
-      · have hgt : x.located < f.located := by
+      · have hgt : strLt x.located f.located := by
           rcases string_lt_trichotomy f.located x.located with h | h | h
           · exact absurd h hlt
           · exact absurd h heq
@@ -252,9 +259,9 @@ private theorem foldl_insertByLocated_mem (locate : String → Location)
 
 private theorem foldl_insertByLocated_pairwise (locate : String → Location)
     (raw : List String) (acc : List EvidenceFile)
-    (hacc : (acc.map (·.located)).Pairwise (· < ·)) :
+    (hacc : (acc.map (·.located)).Pairwise strLt) :
     ((raw.foldl (fun a s =>
-      insertByLocated { located := (locate s).path, spelled := s } a) acc).map (·.located)).Pairwise (· < ·) := by
+      insertByLocated { located := (locate s).path, spelled := s } a) acc).map (·.located)).Pairwise strLt := by
   induction raw generalizing acc with
   | nil => exact hacc
   | cons s ss ih =>
@@ -272,7 +279,7 @@ theorem dedupe_located_keys_mem (locate : String → Location) (raw : List Strin
 /-- **Canonical ordering**: the located keys of `dedupeByLocated` are strictly
 increasing. -/
 theorem dedupe_located_keys_sorted (locate : String → Location) (raw : List String) :
-    ((dedupeByLocated locate raw).map (·.located)).Pairwise (· < ·) :=
+    ((dedupeByLocated locate raw).map (·.located)).Pairwise strLt :=
   foldl_insertByLocated_pairwise locate raw [] List.Pairwise.nil
 
 /-- **No duplicate reads**: every physical file appears at most once in the
@@ -281,10 +288,10 @@ theorem dedupe_located_keys_nodup (locate : String → Location) (raw : List Str
     ((dedupeByLocated locate raw).map (·.located)).Nodup := by
   unfold List.Nodup
   exact (dedupe_located_keys_sorted locate raw).imp
-    (fun {a b} (hab : a < b) (heq : a = b) => string_lt_irrefl a (heq ▸ hab))
+    (fun {a b} (hab : strLt a b) (heq : a = b) => string_lt_irrefl a (heq ▸ hab))
 
 private theorem pairwise_lt_eq_of_mem_iff {l₁ l₂ : List String}
-    (h₁ : l₁.Pairwise (· < ·)) (h₂ : l₂.Pairwise (· < ·))
+    (h₁ : l₁.Pairwise strLt) (h₂ : l₂.Pairwise strLt)
     (hmem : ∀ x, x ∈ l₁ ↔ x ∈ l₂) : l₁ = l₂ := by
   induction l₁ generalizing l₂ with
   | nil =>
@@ -314,13 +321,13 @@ private theorem pairwise_lt_eq_of_mem_iff {l₁ l₂ : List String}
       intro z
       constructor
       · intro hz
-        have hzx : x < z := h₁.1 z hz
+        have hzx : strLt x z := h₁.1 z hz
         have hne : z ≠ x := fun heq => string_lt_irrefl x (heq ▸ hzx)
         rcases List.mem_cons.mp ((hmem z).mp (List.mem_cons_of_mem x hz)) with rfl | hz'
         · exact absurd rfl hne
         · exact hz'
       · intro hz
-        have hzx : x < z := h₂.1 z hz
+        have hzx : strLt x z := h₂.1 z hz
         have hne : z ≠ x := fun heq => string_lt_irrefl x (heq ▸ hzx)
         rcases List.mem_cons.mp ((hmem z).mpr (List.mem_cons_of_mem x hz)) with rfl | hz'
         · exact absurd rfl hne
