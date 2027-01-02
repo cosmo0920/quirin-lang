@@ -29,10 +29,12 @@ import QCore.AggregateValue
 import QCore.AggregateValuePositions
 import QCore.AliasCalleeBorrowedClosure
 import QCore.AliasNonnullAllocatorResults
+import QCore.AliasTypedScalarNames
 import QCore.AlignmentUndecidedBoundary
 import QCore.AmpersandRunParity
 import QCore.AppRkCallbacks
 import QCore.ArenaConditionalReturn
+import QCore.ArenaInteriorReading
 import QCore.ArenaPoolResultMode
 import QCore.ArithmeticRmwValueDomain
 import QCore.ArmObligations
@@ -140,7 +142,9 @@ import QCore.CastReturnEscape
 import QCore.CastSemantics
 import QCore.CastTypeWordNestedDeclarator
 import QCore.CellArraySlots
+import QCore.CellDescriptorZeroPolicy
 import QCore.CellProtocolCloseActual
+import QCore.CellProtocolNoncellActual
 import QCore.CellProtocolPerEnd
 import QCore.CellProtocolReleaseWindowFrames
 import QCore.CellResultSet
@@ -605,6 +609,7 @@ import QCore.NullClauseCoverage
 import QCore.NullConditional
 import QCore.NullConfigurationTravel
 import QCore.NullCountGuard
+import QCore.NullCustodyPremiseResiduals
 import QCore.NullDeref
 import QCore.NullDerefFromIndexZero
 import QCore.NullDerefGrade
@@ -775,6 +780,7 @@ import QCore.RecordObjectPlace
 import QCore.RecordValueNullMemberDeref
 import QCore.RecordWholeMove
 import QCore.RecursiveComponentBoundary
+import QCore.RefcountContainerSet
 import QCore.RefcountInferredResult
 import QCore.RefcountKeepIntoPlace
 import QCore.RefcountMemberDrop
@@ -862,7 +868,9 @@ import QCore.ReturnPositionEscape
 import QCore.ReturnPositionSubshapeB
 import QCore.ReturnRefusedCallLowering
 import QCore.ReturnStrictMemberNull
+import QCore.ReturnSyntheticPlaceBoundary
 import QCore.ReturnTernary
+import QCore.ReturnTypedMemberReach
 import QCore.ReviewHoldCrossUnitRefutation
 import QCore.ReviewHoldStanding
 import QCore.ReviewInheritOwnMarker

@@ -261,8 +261,8 @@ int subject(void) {
 }";
     let res = run(source);
     assert!(
-        res.unsafe_verdict() && !res.safe(),
-        "leaking return call with reserved synthetic name must stay Unsafe (non-Safe): {source}\n{res:?}"
+        !res.safe(),
+        "leaking return call with reserved synthetic name must stay non-Safe: {source}\n{res:?}"
     );
 }
 

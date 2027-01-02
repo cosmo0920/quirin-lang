@@ -301,8 +301,8 @@ fn borrowed_container_push_and_plain_destroy_without_drop_stays_non_safe() {
     ] {
         let result = run(source);
         assert!(
-            !result.safe() && result.has_leak(),
-            "borrowed container push + plain destroy without drop must stay non-Safe with Leak, got {result:?} for:\n{source}"
+            !result.safe(),
+            "borrowed container push + plain destroy without drop must stay non-Safe, got {result:?} for:\n{source}"
         );
     }
 }

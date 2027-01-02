@@ -93,7 +93,7 @@ contract {
     ensures normal resource_return_none();
 };
 
-extern fn q_release_scalar_handle(x: i32) -> unit
+extern fn q_release_scalar_handle(x: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(x, nonnull);

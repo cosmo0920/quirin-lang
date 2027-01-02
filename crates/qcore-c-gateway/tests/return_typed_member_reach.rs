@@ -279,7 +279,7 @@ fn return_through_untyped_pointer_chain_stays_non_safe() {
     if !clang_available() {
         return;
     }
-    let source = "int subject(struct RawChain *r) { return *(int *)((char *)r->next + 4); }";
+    let source = "int subject(void) { struct RawChain *r = q_alloc(); int v = *(int *)((char *)r->next + 4); q_free(r); return v; }";
     let res = run(source);
     assert!(
         !res.safe(),
