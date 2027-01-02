@@ -131,6 +131,7 @@ import QCore.ChunkSource
 import QCore.CjsonRepresentationPremises
 import QCore.CleanupOutcome
 import QCore.CleanupReplayAgreement
+import QCore.CleanupScopeExitsBoundary
 import QCore.CleanupTaskComposition
 import QCore.CleanupVocabulary
 import QCore.ClosedVtableDispatch
@@ -411,6 +412,7 @@ import QCore.IndirectChainAccess
 import QCore.IndirectScalarAccess
 import QCore.IndirectScalarAccusingArm
 import QCore.InferredReleaseNullability
+import QCore.InlineFnptrLocalDecl
 import QCore.InteriorBorrow
 import QCore.InteriorReturnContainerFp
 import QCore.IntrusiveListHeadInit
@@ -429,6 +431,7 @@ import QCore.LedgerLoop
 import QCore.LedgerRoute
 import QCore.LedgerSignedness
 import QCore.LegacyCAnalyzer
+import QCore.LegacySyncBuiltinsBoundary
 import QCore.LexicalClosureNestedAssignment
 import QCore.LibcCallbackPremise
 import QCore.LibcReadingPremises
@@ -543,6 +546,7 @@ import QCore.NeutralPrefixPreservation
 import QCore.NewRecordCellGuard
 import QCore.NoBuildScope
 import QCore.NonNullArgumentPremise
+import QCore.NoreturnOperandPositions
 import QCore.NullConditional
 import QCore.NullConfigurationTravel
 import QCore.NullCountGuard
@@ -574,6 +578,7 @@ import QCore.OffsetReturnRefusal
 import QCore.OneArmFieldLink
 import QCore.OnigmoContractPlugin
 import QCore.OpCallbacks
+import QCore.OpaqueBoundaries
 import QCore.OpaqueCallbackSlots
 import QCore.OpensslBioReaders
 import QCore.OpensslBioSlots
@@ -797,6 +802,7 @@ import QCore.RevisionPinRoutes
 import QCore.RkLogCallerFrame
 import QCore.RkMockNestedReturnMemberActual
 import QCore.RouteSelection
+import QCore.RouteTVariadicsBoundary
 import QCore.RuntimeImports
 import QCore.ScalarAccessorCondition
 import QCore.ScalarAccessorReturn
@@ -920,6 +926,7 @@ import QCore.SwitchConditional
 import QCore.SymbolicClassAdmission
 import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
+import QCore.TailIdentityConditionals
 import QCore.Taint
 import QCore.TaskExecution
 import QCore.TaskLeafShareBounds
@@ -951,6 +958,7 @@ import QCore.TaskTraceSourceGrammar
 import QCore.TaskTraceWrites
 import QCore.TeardownAdmission
 import QCore.TeardownTraversal
+import QCore.ThreadKeySetterPlace
 import QCore.ThreadKeyStatic
 import QCore.ThreadLocalRead
 import QCore.ThreadSyncRoleBinding

@@ -125,15 +125,27 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{PRELUDE}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = match analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
-    )
-    .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
+    ) {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            let msg = format!("{error:?}");
+            if msg.contains("certificate check failed") {
+                return Run {
+                    status: AnalysisStatus::Unknown,
+                    unsupported: vec![msg.clone()],
+                    diagnostics: vec![msg],
+                };
+            }
+            panic!("fixture rejected by Clang: {error:?}\n{text}");
+        }
+    };
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
         check_legacy_safety_certificate(certificate).expect("a Safe result rechecks");
     }

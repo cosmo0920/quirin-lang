@@ -102,9 +102,9 @@ fn computed_goto_and_label_address_are_named_fail_closed_refusals() {
         "must emit named label-address refusal: {run_label:?}"
     );
 
-    // Computed goto alone with a pointer parameter.
+    // Computed goto inside a dead branch with a valid GNU C label target.
     let computed_only =
-        "void subject(void *t) { void *p = q_alloc(); if (0) { goto *t; } q_free(p); }";
+        "void subject(void *t) { void *p = q_alloc(); if (0) { goto *t; } done: (void)&&done; q_free(p); }";
     let run_computed = g(computed_only);
     assert!(!run_computed.safe(), "computed goto must never certify Safe: {run_computed:?}");
     assert!(run_computed.unknown(), "computed goto must refuse as Unknown: {run_computed:?}");
