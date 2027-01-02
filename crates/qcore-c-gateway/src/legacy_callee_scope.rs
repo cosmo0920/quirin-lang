@@ -173,6 +173,56 @@ pub(crate) fn has_internal_linkage(tokens: &[Token], function: &str) -> bool {
         && !definition_has_specifier(tokens, function, "extern")
 }
 
+/// Card **W44-CALLEE-EXTERNAL-INLINE-DEFINITION**: whether `function` has a
+/// C99/C11 non-`static` `inline` definition (external linkage, C11 6.7.4p7).
+///
+/// Returns `true` when `function`'s definition (or a file-scope declaration of
+/// `function` in `tokens`) carries `inline`, `__inline`, or `__inline__`, and
+/// its definition does not establish internal linkage (`static` without
+/// `extern`). Under C11 6.7.4p7, a call to such a function may use an external
+/// definition from another translation unit instead, so its body must not
+/// publish a derived summary.
+pub(crate) fn is_external_inline_definition(tokens: &[Token], function: &str) -> bool {
+    let inline = ["inline", "__inline", "__inline__"]
+        .iter()
+        .any(|specifier| {
+            definition_has_specifier(tokens, function, specifier)
+                || file_scope_declaration_has_specifier(tokens, function, specifier)
+        });
+    inline && !has_internal_linkage(tokens, function)
+}
+
+/// Whether any file-scope declaration or definition of `function` in `tokens`
+/// carries `specifier` among its declaration specifiers.
+fn file_scope_declaration_has_specifier(
+    tokens: &[Token],
+    function: &str,
+    specifier: &str,
+) -> bool {
+    let mut braces = 0usize;
+    for (index, token) in tokens.iter().enumerate() {
+        match token.text.as_str() {
+            "{" => braces += 1,
+            "}" => braces = braces.saturating_sub(1),
+            _ => {}
+        }
+        if braces != 0
+            || token.text != function
+            || tokens.get(index + 1).map(|next| next.text.as_str()) != Some("(")
+        {
+            continue;
+        }
+        for earlier in tokens[..index].iter().rev() {
+            match earlier.text.as_str() {
+                ";" | "{" | "}" => break,
+                word if word == specifier => return true,
+                _ => {}
+            }
+        }
+    }
+    false
+}
+
 /// Conservative spelling check on a definition's own specifier sequence.
 /// This is not a whole-program linkage decision; cross-unit transport still
 /// requires an explicit linked-program resolution premise.

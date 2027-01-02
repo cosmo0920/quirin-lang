@@ -361,7 +361,16 @@ pub(crate) fn derive_custody_summaries(
         environment: contracts.clone(),
         ..CustodyDerivation::default()
     };
-    let candidates = names.iter().cloned().collect::<BTreeSet<_>>();
+    // Card W44-CALLEE-EXTERNAL-INLINE-DEFINITION: a C99/C11 non-`static`
+    // `inline` definition (external linkage, C11 6.7.4p7) may be bypassed for
+    // an external definition at link time, so its body must never publish a
+    // derived summary. Explicit contracts in `contracts` remain in force via
+    // `derivation.environment` (initialised from `contracts.clone()`).
+    let candidates = names
+        .iter()
+        .filter(|name| !crate::legacy_c::callee_scope::is_external_inline_definition(tokens, name))
+        .cloned()
+        .collect::<BTreeSet<_>>();
     let graph = candidates
         .iter()
         .map(|name| {
@@ -971,6 +980,9 @@ pub(crate) fn derive_custody_summaries(
     }
     // Run only after every older route. No environment or summary is installed.
     for name in names {
+        if crate::legacy_c::callee_scope::is_external_inline_definition(tokens, name) {
+            continue;
+        }
         let checked = crate::contract_dependencies::within(name, || {
             let consulted = qcore_schemas::contract_consultation::snapshot();
             let reading = crate::contract_dependencies::reading_checkpoint();
