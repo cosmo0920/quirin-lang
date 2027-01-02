@@ -877,10 +877,7 @@ fn validated_with_types(
     contracts: &ResourceContracts,
     types: &super::parenthesised_callee::TypeNames,
 ) -> bool {
-    if name.is_empty()
-        || body.contains(&"goto")
-        || has_non_callee_breaker(body, contracts, types)
-    {
+    if name.is_empty() || body.contains(&"goto") || has_non_callee_breaker(body, contracts, types) {
         return false;
     }
     let unguarded = nullable && !null_guarded(body, name);
@@ -999,7 +996,7 @@ pub(crate) fn settle(tokens: &[Token], contracts: &ResourceContracts) -> Option<
 /// Rule 13c proper: the keep and drop clauses.
 fn settle_clauses(tokens: &[Token], contracts: &ResourceContracts) -> Option<ResourceContracts> {
     let mut withdrawn = Vec::new();
-    let mut unit_types: Option<super::parenthesised_callee::TypeNames> = None;
+    let mut unit_types: Option<std::collections::BTreeSet<String>> = None;
     for (name, declaration) in contracts.retaining() {
         if declaration.references.is_empty() || declaration.references_withdrawn {
             continue;
@@ -1007,10 +1004,11 @@ fn settle_clauses(tokens: &[Token], contracts: &ResourceContracts) -> Option<Res
         let Some((parameters, body)) = super::slot_move_route::defined_body(tokens, name) else {
             continue;
         };
-        let types = unit_types.get_or_insert_with(|| {
+        let declared = unit_types.get_or_insert_with(|| {
             let texts = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
-            super::parenthesised_callee::TypeNames::read(&texts, 0..texts.len())
+            super::parenthesised_callee::typedef_declarators(&texts)
         });
+        let types = super::parenthesised_callee::TypeNames::of_body(declared, &parameters, &body);
         let alias = matches!(
             declaration.contract.result,
             ResourceReturnMode::Derived { .. }
@@ -1023,7 +1021,7 @@ fn settle_clauses(tokens: &[Token], contracts: &ResourceContracts) -> Option<Res
                 clause.nullable,
                 alias,
                 contracts,
-                types,
+                &types,
             )
         });
         if !valid {

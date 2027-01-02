@@ -2578,7 +2578,10 @@ pub(super) fn report_retained_loop_exit_edges(
 ///    `header_id` or `exit_target` has an instruction provably non-mutating
 ///    for `source` (no write/forget/clear/rebind of `source`, and no `Unknown`
 ///    or unmodeled fallback-bearing instruction that could spare a write to
-///    `source`).
+///    `source`). When the edge assumes `source` non-null, it was called
+///    infeasible because `source` is null, so a modelled `Clear` of `source`
+///    (`do { free(p); p = 0; } while (p && n)`) also keeps the deciding fact
+///    (`QCore.ScalarRouteBackEdge.a_clearing_body_never_takes_the_non_null_edge`).
 ///
 /// Purely static on `cfg`, so retaining the edge is monotone and keeps the
 /// fixed point order-independent (constraint 6).
@@ -2601,6 +2604,10 @@ pub(super) fn loop_body_edge_retained(
     let Some(&body_entry) = node.successors.get(edge) else {
         return true;
     };
+    let edge_assumes_non_null = matches!(
+        &node.instruction,
+        LegacyInstruction::BranchOnNull { true_is_null, .. } if (edge == 0) != *true_is_null
+    );
     let exit_target = node.successors.get(exit_edge).copied();
     let mut seen = BTreeSet::new();
     let mut work = vec![body_entry];
@@ -2608,7 +2615,13 @@ pub(super) fn loop_body_edge_retained(
         if curr == header_id || Some(curr) == exit_target || !seen.insert(curr) {
             continue;
         }
-        if !instruction_preserves_loop_condition_var(&cfg.nodes[curr].instruction, source) {
+        let instruction = &cfg.nodes[curr].instruction;
+        let keeps_null = edge_assumes_non_null
+            && matches!(
+                instruction,
+                LegacyInstruction::Clear { destination } if destination == source
+            );
+        if !keeps_null && !instruction_preserves_loop_condition_var(instruction, source) {
             return true;
         }
         for &succ in &cfg.nodes[curr].successors {
@@ -2620,10 +2633,7 @@ pub(super) fn loop_body_edge_retained(
     false
 }
 
-fn instruction_preserves_loop_condition_var(
-    instruction: &LegacyInstruction,
-    source: &str,
-) -> bool {
+fn instruction_preserves_loop_condition_var(instruction: &LegacyInstruction, source: &str) -> bool {
     use LegacyInstruction::*;
     match instruction {
         NoOp

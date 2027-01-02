@@ -975,10 +975,7 @@ fn strip_pointer_cast<'a, 'b>(mut right: &'b [&'a str]) -> &'b [&'a str] {
 /// type resolves to a scalar type name in `model`. Outer parentheses around
 /// the whole call are not stripped so the returned slice remains a suffix of
 /// the statement tokens.
-fn strip_scalar_cast<'a, 'b>(
-    mut right: &'b [&'a str],
-    model: &TypedAccessModel,
-) -> &'b [&'a str] {
+fn strip_scalar_cast<'a, 'b>(mut right: &'b [&'a str], model: &TypedAccessModel) -> &'b [&'a str] {
     loop {
         if right.first() == Some(&"(")
             && let Some(close) = close_of(right, 0, "(", ")")
@@ -1072,9 +1069,7 @@ pub(crate) fn read_local_pointer_array_rhs(
         return None;
     }
     // Form 1: ternary of string literals / NULL.
-    if let Some((bases, chains)) =
-        read_literal_ternary_rhs(core, model, types, typed_bases)
-    {
+    if let Some((bases, chains)) = read_literal_ternary_rhs(core, model, types, typed_bases) {
         return Some((bases, chains));
     }
     // Form 2: single-selection pointer or scalar-array member read (`ctx->owner`, `ctx->stage`).
@@ -1651,10 +1646,9 @@ fn bases_resolve(
         }
     });
     dest_ok
-        && value_bases.iter().all(|read| {
-            !super::base_is_const_dropped(state, read)
-                && super::indirect_scalar_base_resolves(state, read)
-        })
+        && value_bases
+            .iter()
+            .all(|read| super::indirect_scalar_base_resolves(state, read))
 }
 
 /// Whether [`transfer`] applies a stored call's effects at this state: its

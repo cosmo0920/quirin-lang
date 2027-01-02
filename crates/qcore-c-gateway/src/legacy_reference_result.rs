@@ -308,13 +308,11 @@ pub(super) fn validated(
     nullable: bool,
     contracts: &ResourceContracts,
 ) -> bool {
-    validated_with_types(
-        body,
-        formals,
-        nullable,
-        contracts,
-        &super::parenthesised_callee::TypeNames::default(),
-    )
+    // The fixtures' unit declares `typedef struct r t;`, read as `settle` does.
+    let declared =
+        super::parenthesised_callee::typedef_declarators(&["typedef", "struct", "r", "t", ";"]);
+    let types = super::parenthesised_callee::TypeNames::of_body(&declared, formals, body);
+    validated_with_types(body, formals, nullable, contracts, &types)
 }
 
 fn validated_with_types(
@@ -424,16 +422,17 @@ pub(super) fn settle(tokens: &[Token], contracts: &ResourceContracts) -> Option<
                 }),
         )
         .collect::<Vec<_>>();
-    let mut unit_types: Option<super::parenthesised_callee::TypeNames> = None;
+    let mut unit_types: Option<std::collections::BTreeSet<String>> = None;
     for (name, nullable, declaration) in candidates {
         let Some((parameters, body)) = super::slot_move_route::defined_body(tokens, &name) else {
             continue;
         };
-        let types = unit_types.get_or_insert_with(|| {
+        let declared = unit_types.get_or_insert_with(|| {
             let texts = tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
-            super::parenthesised_callee::TypeNames::read(&texts, 0..texts.len())
+            super::parenthesised_callee::typedef_declarators(&texts)
         });
-        if !validated_with_types(&body, &parameters, nullable, contracts, types) {
+        let types = super::parenthesised_callee::TypeNames::of_body(declared, &parameters, &body);
+        if !validated_with_types(&body, &parameters, nullable, contracts, &types) {
             withdrawn.push((name, declaration));
         } else {
             // Card VERDICT-CONTRACT-DEPENDENCIES (rule 13g).

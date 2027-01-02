@@ -286,4 +286,77 @@ theorem retention_covers_unproved_bodies (h : Header) (p : BodyPremise) (e x : N
   · exact body_mutation_forces_body_retention p hm
   · exact spared_write_forces_body_retention p hs
 
+/-! ### A body that only clears the variable -/
+
+/-- What one loop-body instruction does to the tested variable. -/
+inductive BodyStep where
+  | preserve
+  | clear
+  | write (value : Nat)
+  deriving DecidableEq, Repr
+
+/-- The variable's value after one instruction (`0` is null). -/
+def BodyStep.apply : BodyStep → Nat → Nat
+  | .preserve, v => v
+  | .clear, _ => 0
+  | .write value, _ => value
+
+/-- One walk through the loop body. -/
+def runBody (steps : List BodyStep) (v : Nat) : Nat :=
+  steps.foldl (fun v step => step.apply v) v
+
+/-- The per-instruction check of `loop_body_edge_retained`: a clear is
+admitted only when the pruned edge assumes the variable non-null. -/
+def stepAdmitted (edgeAssumesNonNull : Bool) : BodyStep → Bool
+  | .preserve => true
+  | .clear => edgeAssumesNonNull
+  | .write _ => false
+
+/-- An admitted body keeps a null variable null. -/
+theorem an_admitted_body_keeps_null (b : Bool) (steps : List BodyStep)
+    (h : steps.all (stepAdmitted b) = true) : runBody steps 0 = 0 := by
+  induction steps with
+  | nil => rfl
+  | cons s rest ih =>
+      simp only [List.all_cons, Bool.and_eq_true] at h
+      cases s with
+      | preserve => simpa [runBody, BodyStep.apply] using ih h.2
+      | clear => simpa [runBody, BodyStep.apply] using ih h.2
+      | write _ => simp [stepAdmitted] at h
+
+/-- Over any number of iterations of admitted bodies, a variable that is null
+at the header never takes the edge that assumes it non-null. -/
+theorem a_clearing_body_never_takes_the_non_null_edge (walks : List (List BodyStep))
+    (h : ∀ steps ∈ walks, steps.all (stepAdmitted true) = true) :
+    ¬ walks.foldl (fun v steps => runBody steps v) 0 ≠ 0 := by
+  intro hne
+  apply hne
+  clear hne
+  induction walks with
+  | nil => rfl
+  | cons steps rest ih =>
+      have hs := an_admitted_body_keeps_null true steps (h steps (by simp))
+      simp only [List.foldl_cons, hs]
+      exact ih (fun s hm => h s (by simp [hm]))
+
+/-- When the pruned edge assumes the variable null, the body must preserve it
+exactly: a clear is not admitted. -/
+theorem a_clear_is_refused_on_the_null_edge : stepAdmitted false .clear = false := rfl
+
+/-- A write of any other value is never admitted. -/
+theorem any_other_write_is_refused (b : Bool) (v : Nat) :
+    stepAdmitted b (.write v) = false := rfl
+
+/-- An admitted body on the null edge leaves every value unchanged. -/
+theorem the_null_edge_needs_an_exact_body (steps : List BodyStep) (v : Nat)
+    (h : steps.all (stepAdmitted false) = true) : runBody steps v = v := by
+  induction steps with
+  | nil => rfl
+  | cons s rest ih =>
+      simp only [List.all_cons, Bool.and_eq_true] at h
+      cases s with
+      | preserve => simpa [runBody, BodyStep.apply] using ih h.2
+      | clear => simp [stepAdmitted] at h
+      | write _ => simp [stepAdmitted] at h
+
 end QCore.ScalarRouteBackEdge

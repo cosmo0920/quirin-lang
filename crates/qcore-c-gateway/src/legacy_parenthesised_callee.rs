@@ -208,6 +208,23 @@ impl TypeNames {
         Self::read_with(&typedef_declarators(texts), texts, range)
     }
 
+    /// [`Self::read`] for a body already cut out of its unit. Only the body
+    /// and its parameters can shadow a typedef name: read over the whole unit,
+    /// each typedef's own declarator (`typedef struct r t ;`) would look like
+    /// an object and withdraw the name.
+    pub(super) fn of_body(
+        declared: &BTreeSet<String>,
+        parameters: &[String],
+        body: &[&str],
+    ) -> Self {
+        let mut texts = Vec::with_capacity(parameters.len() * 2 + body.len());
+        for parameter in parameters {
+            texts.extend([parameter.as_str(), ","]);
+        }
+        texts.extend_from_slice(body);
+        Self::read_with(declared, &texts, 0..texts.len())
+    }
+
     /// [`Self::read`] with the unit's typedef declarators already read.
     pub(crate) fn read_with(
         declared: &BTreeSet<String>,
@@ -692,8 +709,7 @@ fn classify_comma_clause_kind(first_piece: &[Token]) -> CommaClauseKind<'_> {
         .iter()
         .map(|token| token.text.as_str())
         .collect::<Vec<_>>();
-    let lhs_len =
-        super::classify::top_level_simple_assignment(&texts).unwrap_or(first_piece.len());
+    let lhs_len = super::classify::top_level_simple_assignment(&texts).unwrap_or(first_piece.len());
     let lhs = &first_piece[..lhs_len];
     if lhs.len() < 2 {
         return CommaClauseKind::Expression;

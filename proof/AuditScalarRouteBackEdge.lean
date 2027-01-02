@@ -38,3 +38,8 @@ and introduces no project axioms.
 #print axioms QCore.ScalarRouteBackEdge.spared_write_forces_body_retention
 #print axioms QCore.ScalarRouteBackEdge.body_invariant_iff_all_three_clear
 #print axioms QCore.ScalarRouteBackEdge.retention_covers_unproved_bodies
+#print axioms QCore.ScalarRouteBackEdge.an_admitted_body_keeps_null
+#print axioms QCore.ScalarRouteBackEdge.a_clearing_body_never_takes_the_non_null_edge
+#print axioms QCore.ScalarRouteBackEdge.a_clear_is_refused_on_the_null_edge
+#print axioms QCore.ScalarRouteBackEdge.any_other_write_is_refused
+#print axioms QCore.ScalarRouteBackEdge.the_null_edge_needs_an_exact_body
