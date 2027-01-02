@@ -725,14 +725,24 @@ fn analyze_function(
         ));
     }
     let effects = EffectRow::new(derived);
-    if let Some(declared) = &f.declared_effects
-        && !effects.is_subset_of(declared)
-    {
-        return Err(effects_bad(
-            function,
-            f.statements.len(),
-            "derived helper effects are not contained in the explicit effect row",
-        ));
+    if let Some(declared) = &f.declared_effects {
+        if declared
+            .iter()
+            .any(|effect| matches!(effect, Effect::Throws(_)))
+        {
+            return Err(effects_bad(
+                function,
+                f.statements.len(),
+                "typed error throws effects are unsupported in resource-calls.v1 without checked per-error-edge recovery",
+            ));
+        }
+        if !effects.is_subset_of(declared) {
+            return Err(effects_bad(
+                function,
+                f.statements.len(),
+                "derived helper effects are not contained in the explicit effect row",
+            ));
+        }
     }
     Ok(Summary {
         effects,
