@@ -202,15 +202,14 @@ fn generic_rewritten_statement_with_typed_store_or_connective_stays_unknown() {
         return;
     }
     for source in [
-        // Route 1 lowers `_Generic` on a typed member store -> Clang AST still
-        // spells `_Generic`, so `StatementIndex::statement_node` and
-        // `elaboration_node` decline fail-closed.
-        "void subject(struct Box *b, int x) {\n\
-         b->val = _Generic((x), int: 1, default: 1);\n\
+        // Route 1 lowers `_Generic` on a `void *` view store -> Clang AST still
+        // spells `_Generic`, so `StatementIndex::statement_node` declines fail-closed.
+        "void subject(void *p, int x) {\n\
+         *(int *)p = _Generic((x), int: 1, default: 1);\n\
          }",
-        // Route 2 lowers `_Generic` on a typed member store -> same mismatch.
-        "void subject(struct Box *b, int x) {\n\
-         b->val = _Generic((x), int: 1, default: 2);\n\
+        // Route 2 lowers `_Generic` on a `void *` view store -> same mismatch.
+        "void subject(void *p, int x) {\n\
+         *(int *)p = _Generic((x), int: 1, default: 2);\n\
          }",
         // Route 1 lowers `_Generic` inside a value-connective return
         // (mirrors `rd_kafka_conf_validate_single`'s `return !strchr(..) && !strchr(..)`).

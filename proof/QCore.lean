@@ -20,6 +20,7 @@ import QCore.AddressDerefPlace
 import QCore.AdmittedIsolation
 import QCore.AdvancedControl
 import QCore.AggregateComposition
+import QCore.AggregateDeclarationForms
 import QCore.AggregateOwnedField
 import QCore.AggregatePointerCopyBoundary
 import QCore.AggregateStore
@@ -58,6 +59,7 @@ import QCore.BorrowedActualNullRoot
 import QCore.BorrowedPathLocal
 import QCore.BoundFieldRead
 import QCore.BoundRootNullableOrTracked
+import QCore.BoundRootPathRefused
 import QCore.BoundUntracked
 import QCore.BoundUntrackedStoreAndAddress
 import QCore.BoundsBodyStanding
@@ -116,6 +118,7 @@ import QCore.CapacityBoundary
 import QCore.CarriedLinkObligation
 import QCore.CarriedPublication
 import QCore.CastActualPlace
+import QCore.CastAndQueryResiduals
 import QCore.CastBeforeAmpersand
 import QCore.CastBeforeStar
 import QCore.CastRepresentation
@@ -166,6 +169,7 @@ import QCore.CmetricsScalarWrapperConditions
 import QCore.CollectionAccusingArms
 import QCore.CollectionUnreachedElementNode
 import QCore.CollectorIdentity
+import QCore.CommaOperandResiduals
 import QCore.CompatibleFunctionCast
 import QCore.Compiler
 import QCore.ComposableSyntax
@@ -393,6 +397,7 @@ import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer
 import QCore.GenerationLiveness
 import QCore.GenericSelection
+import QCore.GenericTokenAstMatch
 import QCore.GnuBuiltinReader
 import QCore.GroupedPlace
 import QCore.GuardCorrelatedCensus
@@ -1033,6 +1038,7 @@ import QCore.UncastLaterLowerings
 import QCore.UncastReturnAttribution
 import QCore.UncheckedLinkage
 import QCore.UncontractedAccessAttribution
+import QCore.UncontractedInnerCallees
 import QCore.UnestablishedNoreturnFp
 import QCore.UninitConditionAssignment
 import QCore.UninitLibrdkafkaReadCorrelation
@@ -1045,6 +1051,7 @@ import QCore.UnionPunningBoundary
 import QCore.UnmapWrapper
 import QCore.UnparenthesisedLogicalAndSeed
 import QCore.UnreadAtomicOperandShapes
+import QCore.UnresolvedOwnerPointerStores
 import QCore.UnsanctionedStoreSink
 import QCore.UnsupportedClose
 import QCore.UntrackedMemberStore
@@ -1228,6 +1235,7 @@ import QCore.VerifierPlugin
 import QCore.ViewRefinement
 import QCore.VoidViewReadback
 import QCore.VoidViewReadbackBoundary
+import QCore.VoidViewResidualForms
 import QCore.WaitFailurePaths
 import QCore.WeakMemory
 import QCore.WholeProgram

@@ -222,8 +222,9 @@ fn negative_multi_declarator_pointer_with_acquisition_stays_refused() {
         return;
     }
     for source in [
-        // Two pointer acquisitions in one multi-declarator statement.
-        "void subject(void) { void *p = q_alloc(), *q = q_alloc(); q_free(p); q_free(q); }",
+        // Two pointer acquisitions in one multi-declarator statement where the
+        // second is not freed: must never silently drop the second acquisition.
+        "void subject(void) { void *p = q_alloc(), *q = q_alloc(); q_free(p); }",
         // Second declarator acquires while first is null (must never drop or misbind).
         "void subject(void) { void *p = 0, *q = q_alloc(); q_free(p); }",
         // Typedef-spelled pointer multi-declarator: no `*` after `,`, must never

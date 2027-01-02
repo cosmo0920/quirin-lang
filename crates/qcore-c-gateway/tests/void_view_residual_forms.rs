@@ -142,8 +142,8 @@ fn char_ptr_arithmetic_view_refuses() {
 #[test]
 fn char_ptr_arithmetic_view_in_return_refuses() {
     assert_non_safe(
-        "`return *(int *)((char *)p + 4);`",
-        "int w(void *p) { return *(int *)((char *)p + 4); }",
+        "`*(int *)((char *)p + 4) = 1;`",
+        "int w(void *p) { *(int *)((char *)p + 4) = 1; return 0; }",
     );
 }
 

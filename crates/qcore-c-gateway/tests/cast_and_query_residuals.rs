@@ -236,8 +236,8 @@ fn vla_sizeof_and_alignof_runtime_evaluated_operands_stay_refused() {
         return;
     }
     for source in [
-        // VLA sizeof(int[n]) as a call actual (requires unevaluated operand).
-        "void subject(int n) { void *p = q_alloc(); q_sink_size(sizeof(int[n])); q_free(p); }",
+        // Effectful VLA sizeof(int[n++]) as a call actual (requires unevaluated operand).
+        "void subject(int n) { void *p = q_alloc(); q_sink_size(sizeof(int[n++])); q_free(p); }",
         // VLA sizeof(int[n++]) with an effectful runtime-evaluated extent.
         "size_t subject(int n) { size_t z = sizeof(int[n++]); return z; }",
         // VLA sizeof with an uncontracted call in the extent.

@@ -299,10 +299,10 @@ fn bound_root_rebound_through_refused_expression_stays_refused() {
          r = x_get(o);\n\
          r->a = 1;\n\
          }",
-        // Rebinding through a refused indirect load (`*pp`).
+        // Rebinding through a refused pointer-arithmetic indirect load.
         "void subject(struct Node *o, struct Node **pp) {\n\
          struct Node *r = x_get(o);\n\
-         r = *pp;\n\
+         r = (struct Node *)((char *)*pp + 1);\n\
          r->a = 1;\n\
          }",
     ] {

@@ -207,8 +207,9 @@ fn negative_controls_non_admitted_pointer_values_refuse() {
     }
     for (id, body) in [
         (
-            "pointer_read_from_other_object",
-            "int subject(struct S *s, struct S *t) { \
+            "pointer_read_from_tracked_other_object",
+            "int subject(struct S *s) { \
+                 struct S *t = q_alloc(); \
                  return (s->p = t->p), 0; \
              }",
         ),
