@@ -1,0 +1,104 @@
+{
+  "cases": {
+    "copied_descriptor_double_close_and_leak_stay_non_safe#01": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 11 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "09d176037cad5ac1c95698098dce3369e0f090b569c227bc19066073c020af82",
+      "verdict": "Unsafe"
+    },
+    "copied_descriptor_double_close_and_leak_stay_non_safe#02": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [
+        "Unsupported { description: \"tracked descriptor `fd2` read by a custody-neutral scalar route is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "39da3d7fc2fb9deb0d3f19d2491d4ea202025f64b01855fa5bd523bc2034e075",
+      "verdict": "Unknown"
+    },
+    "dup_shaped_call_on_live_descriptor_stays_non_safe#01": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `k_dup`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "75c7223d5a053dc781ebd0c1c8bf9cccd45ae0693802332f534e4d443ea79ed0",
+      "verdict": "Unknown"
+    },
+    "dup_shaped_call_on_live_descriptor_stays_non_safe#02": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd2\" }",
+        "Unsupported { description: \"call to uncontracted function `k_dup`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a2a0db5ed15d854a7e14959edef47429e31b79a8aecb8790ebdc1e2a2456b7b8",
+      "verdict": "Unknown"
+    },
+    "fdopen_shaped_call_on_live_descriptor_stays_non_safe#01": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `k_fdopen`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1f2e2ace5000677016bfc720e2bb9eebd9825df7559953ba3abb673ceac63174",
+      "verdict": "Unknown"
+    },
+    "fdopen_shaped_call_on_live_descriptor_stays_non_safe#02": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fp\" }",
+        "Unsupported { description: \"call to uncontracted function `k_fdopen`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7fbc9947de7e019af840f9e6f9d9cdc77b1f135b7d9dbc4e597f82192c519906",
+      "verdict": "Unknown"
+    },
+    "single_name_contracted_open_close_with_nonnegative_guard_certifies_safe#01": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cef53562dbd24025651b8e57c42fba29e00b1b9cb75f5980d8c6408093e86b59",
+      "verdict": "Safe"
+    },
+    "two_independent_single_name_descriptors_with_guards_certify_safe#01": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fd3fc9e3419f37b21c8a5bdc8b4b9f17aad4a4d12eba5132eef5b0d629ddd3ee",
+      "verdict": "Safe"
+    },
+    "unguarded_single_descriptor_close_stays_non_safe#01": {
+      "contracts": "ct42_cell_dup_source",
+      "contracts_sha256": "b42bcf911de54af85b1a22dfbb57c93914b0676d3416608256492760f8027753",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bb9a1d5b98d4bbc1eddfc239558cd6a928dcf97128a0011b4bf3a5081741a40c",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ct42_cell_dup_source"
+}

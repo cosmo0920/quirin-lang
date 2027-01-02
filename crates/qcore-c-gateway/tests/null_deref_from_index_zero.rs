@@ -38,12 +38,17 @@
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, one `subject` function per `source` string).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::index_extent::{
     BoundsFunctionRow, BoundsUnitReport, analyze_bounds_c11, check_bounds_report, row_verdict,
 };
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
 use qcore_contract::bounds_contract::BoundsContracts;
-use qcore_core::index_extent::{BoundsVerdict, Count, Decision, IndexFact, Refusal, element_access};
+use qcore_core::index_extent::{
+    BoundsVerdict, Count, Decision, IndexFact, Refusal, element_access,
+};
 
 // LLP64-safe declarations: use __SIZE_TYPE__ instead of unsigned long.
 const DECLARATIONS: &str = "\
@@ -80,6 +85,7 @@ fn analyze(source: &str) -> (BoundsUnitReport, BoundsFunctionRow) {
         .row("subject")
         .unwrap_or_else(|| panic!("`subject` missing from bounds report: {report:#?}"))
         .clone();
+    verdict_lock::record_running_case(&text, row.verdict, row.reasons.clone());
     (report, row)
 }
 
@@ -214,4 +220,49 @@ fn single_element_array_index_zero_certifies_safe_with_report_recheck() {
             .any(|a| a.kind == "element-access" && a.actual == "in-bounds"),
         "{row:#?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_deref_from_index_zero.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_deref_from_index_zero",
+        "subject",
+        "null_deref_from_index_zero",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "pure_index_zero_bounds_boundary",
+                pure_index_zero_bounds_boundary as fn(),
+            ),
+            (
+                "formal_pointer_without_extent_index_zero_stays_unknown",
+                formal_pointer_without_extent_index_zero_stays_unknown as fn(),
+            ),
+            (
+                "null_pointer_index_zero_dereference_stays_non_safe",
+                null_pointer_index_zero_dereference_stays_non_safe as fn(),
+            ),
+            (
+                "one_past_the_end_zero_remaining_extent_never_certifies_safe",
+                one_past_the_end_zero_remaining_extent_never_certifies_safe as fn(),
+            ),
+            (
+                "fixed_array_index_zero_certifies_safe_with_report_recheck",
+                fixed_array_index_zero_certifies_safe_with_report_recheck as fn(),
+            ),
+            (
+                "single_element_array_index_zero_certifies_safe_with_report_recheck",
+                single_element_array_index_zero_certifies_safe_with_report_recheck as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_deref_from_index_zero.verdicts.lock"
+    ));
 }

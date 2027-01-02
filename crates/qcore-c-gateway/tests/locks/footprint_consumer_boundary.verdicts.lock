@@ -1,0 +1,89 @@
+{
+  "cases": {
+    "gateway_keeps_possibly_aliasing_formal_double_free_and_cross_object_writes_non_safe#01": {
+      "contracts": "footprint_consumer_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"q\" }",
+        "UnknownAlias { variable: \"q/p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7db754229eebaee56b75279fc653d163ea47cfaf9b1d67d05f5431a4ea3b1723",
+      "verdict": "Unknown"
+    },
+    "gateway_keeps_possibly_aliasing_formal_double_free_and_cross_object_writes_non_safe#02": {
+      "contracts": "footprint_consumer_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"q/p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bf115d4e9d35eb6971e9872a0320f938f123d73ac11be899626d72ef4951e43f",
+      "verdict": "Unknown"
+    },
+    "gateway_keeps_possibly_aliasing_formal_double_free_and_cross_object_writes_non_safe#03": {
+      "contracts": "footprint_consumer_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "52adc78edac7646b08a3862e4ae8838f6119deb20a0116ef66890ecf8f1e0c80",
+      "verdict": "Unknown"
+    },
+    "gateway_keeps_possibly_aliasing_formal_double_free_and_cross_object_writes_non_safe#04": {
+      "contracts": "footprint_consumer_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1259949ad047f7aa0386b590529e3c23879d71dab370c80737db4b078e34b83a",
+      "verdict": "Unknown"
+    },
+    "gateway_positive_controls_distinct_locals_members_guarded_and_fresh_allocs_certify_safe#01": {
+      "contracts": "footprint_consumer_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "10906f41d91ddb8685b6716aefb568716b3fd42c1435a918de59d2b776f2f290",
+      "verdict": "Safe"
+    },
+    "gateway_positive_controls_distinct_locals_members_guarded_and_fresh_allocs_certify_safe#02": {
+      "contracts": "footprint_consumer_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a021feee4b639df133795ed134135af38f43b20171d1c91e361847b61a815d1f",
+      "verdict": "Safe"
+    },
+    "gateway_positive_controls_distinct_locals_members_guarded_and_fresh_allocs_certify_safe#03": {
+      "contracts": "footprint_consumer_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3a3323053663be1e29bc27fbfb91e6ae7e15c2b45cee5e45c750306136369b77",
+      "verdict": "Safe"
+    },
+    "gateway_positive_controls_distinct_locals_members_guarded_and_fresh_allocs_certify_safe#04": {
+      "contracts": "footprint_consumer_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e4c1a3fa494ffb704ed0626a2740866c720173803642e5d221df9208005b9081",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "footprint_consumer_boundary"
+}

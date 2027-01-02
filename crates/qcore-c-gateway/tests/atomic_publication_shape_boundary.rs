@@ -19,6 +19,9 @@
 //! headers, no plain `long`, no `typedef enum`) to confirm the exact shape
 //! boundary enforced by `extract_atomic_publication_source`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::atomic_publication_source::{
     AtomicPublicationExecutionBounds, AtomicPublicationOrder, AtomicPublicationSourceCertificate,
     AtomicPublicationSourceProfile, AtomicPublicationSourceRefusal,
@@ -54,7 +57,7 @@ fn clang_atomic_ast_available() -> bool {
 fn check(
     source: &str,
 ) -> Result<AtomicPublicationSourceCertificate, AtomicPublicationSourceRefusal> {
-    extract_atomic_publication_source(
+    let outcome = extract_atomic_publication_source(
         &C11TranslationUnit {
             source,
             ..Default::default()
@@ -70,7 +73,9 @@ fn check(
             publisher_invocations: 1,
             successful_consumer_invocations: 1,
         },
-    )
+    );
+    verdict_lock::record_admission(source, &outcome);
+    outcome
 }
 
 #[test]
@@ -278,4 +283,57 @@ int consume(void) {
         check(source),
         Err(AtomicPublicationSourceRefusal::UnsupportedConsumer)
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/atomic_publication_shape_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_atomic_ast_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "atomic_publication_shape_boundary",
+        "per-case",
+        "atomic_publication_shape_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "positive_canonical_one_static_int_flag_one_static_int_payload",
+                positive_canonical_one_static_int_flag_one_static_int_payload as fn(),
+            ),
+            (
+                "negative_struct_payload_refused_fail_closed",
+                negative_struct_payload_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_pointer_payload_refused_fail_closed",
+                negative_pointer_payload_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_two_static_flags_refused_fail_closed",
+                negative_two_static_flags_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_preinitialized_static_payload_refused_fail_closed",
+                negative_preinitialized_static_payload_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_extra_publisher_statement_refused_fail_closed",
+                negative_extra_publisher_statement_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_non_static_flag_refused_fail_closed",
+                negative_non_static_flag_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_extra_consumer_statement_refused_fail_closed",
+                negative_extra_consumer_statement_refused_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/atomic_publication_shape_boundary.verdicts.lock"
+    ));
 }

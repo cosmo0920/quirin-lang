@@ -26,32 +26,34 @@
 //!      disjoint.
 //! - Gateway C fail-closed negative controls:
 //!   3. `dup`-shaped uncontracted call on a live descriptor (`int fd2 = k_dup(fd);`)
-//!      stays non-`Safe` (`Unknown`) whether the caller closes `fd`, closes both
-//!      `fd` and `fd2`, or leaks `fd2`.
+//!   stays non-`Safe` (`Unknown`) whether the caller closes `fd`, closes both
+//!   `fd` and `fd2`, or leaks `fd2`.
 //!   4. `fdopen`-shaped uncontracted call on a live descriptor
-//!      (`void *fp = k_fdopen(fd, "r");`) stays non-`Safe` (`Unknown`) whether
-//!      the caller closes the stream, closes `fd`, or both.
+//!   (`void *fp = k_fdopen(fd, "r");`) stays non-`Safe` (`Unknown`) whether
+//!   the caller closes the stream, closes `fd`, or both.
 //!   5. Copying a live descriptor (`int fd2 = fd;`) and closing both `fd` and
-//!      `fd2` stays non-`Safe` (`Unsafe` double-release, never `Safe`).
+//!   `fd2` stays non-`Safe` (`Unsafe` double-release, never `Safe`).
 //!   6. Copying a live descriptor (`int fd2 = fd;`) and closing neither stays
-//!      non-`Safe` (`Unsafe` leak, never `Safe`).
+//!   non-`Safe` (`Unsafe` leak, never `Safe`).
 //!   7. Closing a sentinel-returning descriptor (`k_open`) without a `>= 0`
-//!      validity guard stays non-`Safe`.
+//!   validity guard stays non-`Safe`.
 //! - Gateway C positive controls:
 //!   8. Single-name contracted `k_open` / `k_close` with a `>= 0` guard
-//!      certifies `Safe` (with certificate recheck).
+//!   certifies `Safe` (with certificate recheck).
 //!   9. Two independent single-name contracted `k_open` / `k_close` descriptors
-//!      with `>= 0` guards certify `Safe` (with certificate recheck).
+//!   with `>= 0` guards certify `Safe` (with certificate recheck).
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__` /
 //! `__PTRDIFF_TYPE__` instead of plain `long`, no `typedef enum`, and no
 //! hosted `#include`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    C11TranslationUnit, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_core::disjoint_footprint::{
@@ -103,7 +105,7 @@ fn analyze_subject(body: &str) -> UnrestrictedLegacyResult {
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, "subject", &contracts())
+    let result = verdict_lock::analyze_recorded_c11(&unit, "subject", &contracts(), "")
         .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &result {
         check_legacy_safety_certificate(certificate)
@@ -359,4 +361,59 @@ fn two_independent_single_name_descriptors_with_guards_certify_safe() {
         matches!(two_independent, UnrestrictedLegacyResult::Safe(_)),
         "two independent single-name k_open/k_close descriptors must certify Safe, got {two_independent:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ct42_cell_dup_source.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ct42_cell_dup_source",
+        "subject",
+        "ct42_cell_dup_source",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "ct42_cell_dup_source.qv",
+            DESCRIPTOR_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "dup_and_fdopen_shared_open_description_cells_are_refused_as_shared_protocol_cell",
+                dup_and_fdopen_shared_open_description_cells_are_refused_as_shared_protocol_cell
+                    as fn(),
+            ),
+            (
+                "distinct_single_open_descriptors_decide_disjoint",
+                distinct_single_open_descriptors_decide_disjoint as fn(),
+            ),
+            (
+                "dup_shaped_call_on_live_descriptor_stays_non_safe",
+                dup_shaped_call_on_live_descriptor_stays_non_safe as fn(),
+            ),
+            (
+                "fdopen_shaped_call_on_live_descriptor_stays_non_safe",
+                fdopen_shaped_call_on_live_descriptor_stays_non_safe as fn(),
+            ),
+            (
+                "copied_descriptor_double_close_and_leak_stay_non_safe",
+                copied_descriptor_double_close_and_leak_stay_non_safe as fn(),
+            ),
+            (
+                "unguarded_single_descriptor_close_stays_non_safe",
+                unguarded_single_descriptor_close_stays_non_safe as fn(),
+            ),
+            (
+                "single_name_contracted_open_close_with_nonnegative_guard_certifies_safe",
+                single_name_contracted_open_close_with_nonnegative_guard_certifies_safe as fn(),
+            ),
+            (
+                "two_independent_single_name_descriptors_with_guards_certify_safe",
+                two_independent_single_name_descriptors_with_guards_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ct42_cell_dup_source.verdicts.lock"));
 }

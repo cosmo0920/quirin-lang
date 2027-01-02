@@ -1,0 +1,48 @@
+{
+  "cases": {
+    "mutually_recursive_helper_in_condition_is_refused#01": {
+      "contracts": "recursive_component_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3f1b7f96697e1ad225c831b528d46bdc6074659a3fbe3e4c6d2a8309da866774",
+      "verdict": "Unknown"
+    },
+    "non_recursive_validated_local_helper_in_condition_is_safe#01": {
+      "contracts": "recursive_component_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "23caf13379cf010c3c7938f708c0d65c504e6e3865fe8896708084c87a172faf",
+      "verdict": "Safe"
+    },
+    "recursive_helper_leaking_allocation_is_non_safe#01": {
+      "contracts": "recursive_component_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rec_leak` in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "080647d7821805ff9717d17601db2a123ec1b77522a6dbc2fcc248a7c4181093",
+      "verdict": "Unknown"
+    },
+    "self_recursive_helper_in_condition_is_refused#01": {
+      "contracts": "recursive_component_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "aa7e39ebf270e9a0c49279863dd053dd6d8ba3f79a0eef673aca4d8f1526da46",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "recursive_component_boundary"
+}

@@ -32,21 +32,24 @@
 //!      `0` to a `nonnull` `resource_out_derived` slot stays non-`Safe`.
 //! - Positive controls:
 //!   5. Clean borrowed parse (`my_parse_borrowed(s, 0, 10)` with contracted
-//!      `Borrowed`) on a live `q_alloc()` buffer followed by `q_free(s)`
-//!      certifies `Safe` with certificate recheck.
+//!   `Borrowed`) on a live `q_alloc()` buffer followed by `q_free(s)`
+//!   certifies `Safe` with certificate recheck.
 //!   6. Contracted `resource_out_derived(endptr, nptr, nullable)` with `NULL`
-//!      or with `&end` used safely without freeing `end` before `q_free(s)`
-//!      certifies `Safe` with certificate recheck.
+//!   or with `&end` used safely without freeing `end` before `q_free(s)`
+//!   certifies `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, `__INT64_TYPE__`, no plain
 //! `long` at contract positions, no `typedef enum`). Contracts are synthetic
 //! trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -164,13 +167,14 @@ impl CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -312,4 +316,47 @@ fn borrowed_parse_and_safe_out_derived_use_certify_safe() {
             "clean borrowed parse or safe `resource_out_derived` usage without freeing `end` must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/libc_out_pointer_alias.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "libc_out_pointer_alias",
+        "subject",
+        "libc_out_pointer_alias",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "libc_out_pointer_alias.qcore",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "uncontracted_strtol_with_endptr_stays_unknown",
+                uncontracted_strtol_with_endptr_stays_unknown as fn(),
+            ),
+            (
+                "out_pointer_alias_freed_via_q_free_stays_non_safe",
+                out_pointer_alias_freed_via_q_free_stays_non_safe as fn(),
+            ),
+            (
+                "live_pointer_address_to_uncontracted_out_call_before_free_stays_non_safe",
+                live_pointer_address_to_uncontracted_out_call_before_free_stays_non_safe as fn(),
+            ),
+            (
+                "contracted_out_derived_overwriting_live_slot_or_null_nonnull_stays_non_safe",
+                contracted_out_derived_overwriting_live_slot_or_null_nonnull_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "borrowed_parse_and_safe_out_derived_use_certify_safe",
+                borrowed_parse_and_safe_out_derived_use_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/libc_out_pointer_alias.verdicts.lock"));
 }

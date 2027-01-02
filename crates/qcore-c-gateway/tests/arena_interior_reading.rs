@@ -29,22 +29,24 @@
 //!   5. Allocating from an already-destroyed arena stays non-`Safe`.
 //! - Positive controls:
 //!   6. NULL-checking `p`, dereferencing and using it while `a` is live, and
-//!      calling `arena_destroy(a)` cleanly certifies `Safe` with certificate
-//!      recheck.
+//!   calling `arena_destroy(a)` cleanly certifies `Safe` with certificate
+//!   recheck.
 //!   7. Allocating multiple interior blocks from the same live arena,
-//!      NULL-checking and dereferencing each while `a` is live, and calling
-//!      `arena_destroy(a)` certifies `Safe` (C04.3.1 arena distinction).
+//!   NULL-checking and dereferencing each while `a` is live, and calling
+//!   `arena_destroy(a)` certifies `Safe` (C04.3.1 arena distinction).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no hosted headers). Contracts are synthetic
 //! trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -127,13 +129,14 @@ fn contracts() -> ResourceContracts {
 
 fn analyze(body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionSummary) {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .expect("fixture must parse and analyze");
     let program = match &result {
@@ -462,4 +465,59 @@ void *subject(void) {
         "allocating an interior pointer from a destroyed arena must never be Safe: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/arena_interior_reading.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "arena_interior_reading",
+        "subject",
+        "arena_interior_reading",
+        &verdict_lock::canonical_contracts_sha256(&[("arena_interior_reading.qv", CONTRACTS_TEXT)]),
+        &[
+            (
+                "positive_null_checked_interior_deref_use_and_destroy_certifies_safe",
+                positive_null_checked_interior_deref_use_and_destroy_certifies_safe as fn(),
+            ),
+            (
+                "positive_multiple_interior_allocs_null_checked_and_destroy_certifies_safe",
+                positive_multiple_interior_allocs_null_checked_and_destroy_certifies_safe as fn(),
+            ),
+            (
+                "negative_free_interior_pointer_directly_is_unsafe_invalid_release",
+                negative_free_interior_pointer_directly_is_unsafe_invalid_release as fn(),
+            ),
+            (
+                "negative_free_null_checked_interior_pointer_is_unsafe_invalid_release",
+                negative_free_null_checked_interior_pointer_is_unsafe_invalid_release as fn(),
+            ),
+            (
+                "negative_use_interior_after_arena_destroy_is_unsafe_use_after_release",
+                negative_use_interior_after_arena_destroy_is_unsafe_use_after_release as fn(),
+            ),
+            (
+                "negative_deref_interior_after_arena_destroy_is_unsafe_use_after_release",
+                negative_deref_interior_after_arena_destroy_is_unsafe_use_after_release as fn(),
+            ),
+            (
+                "negative_unchecked_nullable_interior_deref_is_non_safe",
+                negative_unchecked_nullable_interior_deref_is_non_safe as fn(),
+            ),
+            (
+                "negative_leak_arena_is_unsafe_leak",
+                negative_leak_arena_is_unsafe_leak as fn(),
+            ),
+            (
+                "negative_alloc_from_destroyed_arena_is_non_safe",
+                negative_alloc_from_destroyed_arena_is_non_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/arena_interior_reading.verdicts.lock"));
 }

@@ -1,0 +1,62 @@
+{
+  "cases": {
+    "direct_ref_keep_and_ref_drop_certifies_safe#01": {
+      "contracts": "refcount_inferred_result",
+      "contracts_sha256": "f1c7a8b3d84260267b8854525e255bacbdbe7dc6772b11a8fb2ded4a7586a111",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "11a4da40852a30308328ce31b2ef2031f334e71b6a49236c6f9189b36bd1b6c7",
+      "verdict": "Safe"
+    },
+    "direct_ref_keep_without_drop_is_not_safe#01": {
+      "contracts": "refcount_inferred_result",
+      "contracts_sha256": "f1c7a8b3d84260267b8854525e255bacbdbe7dc6772b11a8fb2ded4a7586a111",
+      "diagnostics": [
+        "Leak { acquisition_line: 5 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "429d20c3eff49c132a9c43c8e86fec1c940370785043b720b86a93a4e1f2a013",
+      "verdict": "Unsafe"
+    },
+    "wrap_keep_caller_discarding_result_stays_non_safe#01": {
+      "contracts": "refcount_inferred_result",
+      "contracts_sha256": "f1c7a8b3d84260267b8854525e255bacbdbe7dc6772b11a8fb2ded4a7586a111",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `wrap_keep`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7e23d73ebc0abb07e1406606886dd06e73e5fc030cf6bde08239b287d156d244",
+      "verdict": "Unknown"
+    },
+    "wrap_keep_caller_with_drop_stays_non_safe#01": {
+      "contracts": "refcount_inferred_result",
+      "contracts_sha256": "f1c7a8b3d84260267b8854525e255bacbdbe7dc6772b11a8fb2ded4a7586a111",
+      "diagnostics": [
+        "Unsupported { description: \"call to `ref_drop` with `q`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to uncontracted function `wrap_keep`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bc8c26b8a2f7af51a734f86ddd33be06db67ebd82b58e98b8caf52518672fc8d",
+      "verdict": "Unknown"
+    },
+    "wrap_lookup_caller_stays_non_safe#01": {
+      "contracts": "refcount_inferred_result",
+      "contracts_sha256": "f1c7a8b3d84260267b8854525e255bacbdbe7dc6772b11a8fb2ded4a7586a111",
+      "diagnostics": [
+        "Unsupported { description: \"call to `ref_drop` with `q`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to uncontracted function `wrap_lookup`\" }",
+        "Unsupported { description: \"possibly-null resource `__qcore_returned_value` returned under a non-null result mode\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "365ca1a2218d066d2fec36317a947c331b04dc3f0abe6428ca1be7f0b32dcb55",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refcount_inferred_result"
+}

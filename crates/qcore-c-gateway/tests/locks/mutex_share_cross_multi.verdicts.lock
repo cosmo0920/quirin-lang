@@ -1,0 +1,27 @@
+{
+  "cases": {
+    "gateway_parallel_canonical_single_wrapper_single_payload_single_mutex_is_safe#01": {
+      "contracts": "mutex_share_cross_multi",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a9d09751dec1e1bcfeb3150ff27d4c6b72d9a9a8f2fd697f9b7fa68f78df4158",
+      "verdict": "Safe"
+    },
+    "gateway_parallel_two_distinct_mutexes_over_shared_payload_is_unsafe#01": {
+      "contracts": "mutex_share_cross_multi",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"worker_two_locks\", unit_path: \"two_mutex.c\", line: 13, verdict: Unsafe, severity: None, kind: UnguardedAccess { field: \"payload\", required_lock: \"lock_a\", kind: Read } }",
+        "ParallelDiagnostic { function: \"worker_two_locks\", unit_path: \"two_mutex.c\", line: 13, verdict: Unsafe, severity: None, kind: UnguardedAccess { field: \"payload\", required_lock: \"lock_a\", kind: Write } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1944ede53176e8744340bf024408c8e14baf51107458cafb91c0480eac2e412e",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "mutex_share_cross_multi"
+}

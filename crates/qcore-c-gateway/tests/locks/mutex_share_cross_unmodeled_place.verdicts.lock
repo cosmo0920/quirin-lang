@@ -1,0 +1,37 @@
+{
+  "cases": {
+    "gateway_parallel_modeled_place_at_declared_mutex_crossing_is_safe#01": {
+      "contracts": "mutex_share_cross_unmodeled_place",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e24831a4eb7a36b2c008c0ba580f28a01494036fee746e8ea7d28ee69579d296",
+      "verdict": "Safe"
+    },
+    "gateway_parallel_unmodeled_places_at_mutex_crossing_stay_non_safe#01": {
+      "contracts": "mutex_share_cross_unmodeled_place",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"worker_unmodeled_place\", unit_path: \"indexed_place.c\", line: 12, verdict: Unknown, severity: None, kind: Unmodeled { reason: \"access to member `payload` through an unread base at line 12\" } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ba82c28808cc62b1d4519f83b9e9023200e5844b7f1d2a6a3420266fa0a3976d",
+      "verdict": "Unknown"
+    },
+    "gateway_parallel_unmodeled_places_at_mutex_crossing_stay_non_safe#02": {
+      "contracts": "mutex_share_cross_unmodeled_place",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"worker_unmodeled_place\", unit_path: \"ptr_arith_place.c\", line: 12, verdict: Unknown, severity: None, kind: Unmodeled { reason: \"access to member `payload` through an unread base at line 12\" } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f4e63d1baf6ef579b32aceeebd51421283e199e2580731ffb9835c312ec10542",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "mutex_share_cross_unmodeled_place"
+}

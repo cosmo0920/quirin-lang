@@ -31,8 +31,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // Fixed-width / LLP64-safe record definitions (no plain `long`, no `typedef enum`).
 const RECORDS: &str = "\
@@ -184,4 +197,52 @@ fn scalar_only_and_zero_braced_initializers_certify_safe() {
             "scalar-only / zero braced initializer should certify Safe: {source}: {run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/aggregate_pointer_copy_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "aggregate_pointer_copy_boundary",
+        "subject",
+        "aggregate_pointer_copy_boundary",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "whole_copy_of_struct_with_pointer_member_refuses_fail_closed",
+                whole_copy_of_struct_with_pointer_member_refuses_fail_closed as fn(),
+            ),
+            (
+                "whole_copy_of_nested_struct_with_pointer_member_refuses_fail_closed",
+                whole_copy_of_nested_struct_with_pointer_member_refuses_fail_closed as fn(),
+            ),
+            (
+                "braced_initializer_with_identity_carrying_leaf_refuses_fail_closed",
+                braced_initializer_with_identity_carrying_leaf_refuses_fail_closed as fn(),
+            ),
+            (
+                "pure_scalar_struct_copies_certify_safe",
+                pure_scalar_struct_copies_certify_safe as fn(),
+            ),
+            (
+                "scalar_only_and_zero_braced_initializers_certify_safe",
+                scalar_only_and_zero_braced_initializers_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/aggregate_pointer_copy_boundary.verdicts.lock"
+    ));
 }

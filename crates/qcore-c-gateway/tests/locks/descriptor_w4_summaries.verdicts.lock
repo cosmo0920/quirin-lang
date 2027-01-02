@@ -1,0 +1,108 @@
+{
+  "cases": {
+    "direct_contracted_open_close_with_lt_zero_guard_certifies_safe#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4d841d9cf809d7f133122414e11a13edacb095c370c837b884cc0746782380c6",
+      "verdict": "Safe"
+    },
+    "direct_contracted_open_read_close_with_ge_zero_guard_certifies_safe#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "efd9349446431f6d2770f287d7717e3369adf5ed3a8623ceac98c8cad9d508be",
+      "verdict": "Safe"
+    },
+    "direct_leaked_descriptor_fails_as_unsafe#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a33485c9cca8c7fcd21a39560171e628a160cb0c233f4e9de21da66e0c995b52",
+      "verdict": "Unsafe"
+    },
+    "direct_unguarded_descriptor_close_stays_non_safe#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5a6a00e2a893787e01c7cbc4c1e36d4209a3e059cbdc68f33d19a7c968f9015b",
+      "verdict": "Unknown"
+    },
+    "static_wrapper_closing_descriptor_caller_stays_non_safe#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"call to uncontracted function `local_close`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5a5aca95b75d2ec5d4bc45cc1f9f34f85eb1868c039ea05211470cd7174451d2",
+      "verdict": "Unknown"
+    },
+    "static_wrapper_returning_guarded_descriptor_caller_stays_unknown#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"call to uncontracted function `local_open_guarded`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3e44fe0891aca2bde9b03af7034ff52f01f670937b615e950940b3a32c8d8c4e",
+      "verdict": "Unknown"
+    },
+    "static_wrapper_returning_raw_descriptor_caller_stays_unknown#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"call to uncontracted function `local_open_raw`\" }",
+        "Unsupported { description: \"possibly-null resource `__qcore_returned_value` returned under a non-null result mode\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f96abc5a9b9c31a1b879ae7d37138e052b18ea0b90dda2a5ecb7dcb40798db24",
+      "verdict": "Unknown"
+    },
+    "static_wrapper_writing_descriptor_to_out_slot_caller_stays_unknown#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"call to uncontracted function `local_open_out` in branch condition\" }",
+        "Unsupported { description: \"tracked descriptor `fd` read by a custody-neutral scalar route is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ca417c43534cd72dec63b02b75f8e264c66f0647701aec7cf8f0532095361cba",
+      "verdict": "Unknown"
+    },
+    "tracked_descriptor_passed_to_w4_only_local_helper_stays_unknown#01": {
+      "contracts": "descriptor_w4_summaries",
+      "contracts_sha256": "8066e034879fda363c2b99e7282ba3034ac115a86971e61a95101ca982bc42c1",
+      "diagnostics": [
+        "Unsupported { description: \"tracked descriptor `fd` passed to `local_check_fd`, whose effect on it no declaration states\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7ebea4d615f724cbf74265c2872a99b19328ca75de76ad52d14e05f3fe77c56a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "descriptor_w4_summaries"
+}

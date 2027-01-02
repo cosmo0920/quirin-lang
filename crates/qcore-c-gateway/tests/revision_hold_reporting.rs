@@ -59,12 +59,14 @@
 //! contract positions, no `typedef enum`). Synthetic trusted test contracts use
 //! the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate, pin_hold,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate, pin_hold,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract_revision::{PinMismatchReason, RevisionMode};
@@ -196,13 +198,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str, contracts: &ResourceContracts) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -223,7 +226,9 @@ fn subject_row<'a>(
                 .get(name)
                 .unwrap_or_else(|| panic!("expected function `{name}` in partial summary")),
         ),
-        other => panic!("expected UnrestrictedLegacyResult::Unknown with partial summary, got {other:?}"),
+        other => {
+            panic!("expected UnrestrictedLegacyResult::Unknown with partial summary, got {other:?}")
+        }
     }
 }
 
@@ -410,11 +415,15 @@ fn non_human_resolvable_pin_mismatch_reasons_stay_strictly_unknown() {
             "mismatch {reason_kind:?} must record an Unsupported diagnostic"
         );
         assert!(
-            descriptions.iter().all(|d| pin_hold::held_call(d).is_none()),
+            descriptions
+                .iter()
+                .all(|d| pin_hold::held_call(d).is_none()),
             "non-human mismatch {reason_kind:?} must not match held_call: {descriptions:?}"
         );
         assert!(
-            descriptions.iter().any(|d| d.contains(reason_kind.as_str())),
+            descriptions
+                .iter()
+                .any(|d| d.contains(reason_kind.as_str())),
             "non-human mismatch {reason_kind:?} must name `{}` in diagnostic: {descriptions:?}",
             reason_kind.as_str()
         );
@@ -502,7 +511,10 @@ void subject(size_t n, int flag) {
         .into_iter()
         .filter(|d| pin_hold::held_call(d) == Some("r_close"))
         .count();
-    assert_eq!(held_count, 2, "both normal and parenthesised call sites must be held");
+    assert_eq!(
+        held_count, 2,
+        "both normal and parenthesised call sites must be held"
+    );
 }
 
 #[test]
@@ -576,7 +588,87 @@ void subject(void *p) {
     assert_eq!(row.status, AnalysisStatus::Unknown);
     let descriptions = unsupported_descriptions(row);
     assert!(
-        descriptions.iter().all(|d| pin_hold::held_call(d).is_none()),
+        descriptions
+            .iter()
+            .all(|d| pin_hold::held_call(d).is_none()),
         "source-spelled reserved prefix must never match pin_hold::held_call: {descriptions:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/revision_hold_reporting.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "revision_hold_reporting",
+        "subject",
+        "revision_hold_reporting",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("revision_hold_reporting.qv", DEFAULT_PINNED_CONTRACTS),
+            (
+                "revision_hold_reporting.explicit_pinned_contracts.qv",
+                EXPLICIT_PINNED_CONTRACTS,
+            ),
+            (
+                "revision_hold_reporting.clause_pinned_contracts.qv",
+                CLAUSE_PINNED_CONTRACTS,
+            ),
+            (
+                "revision_hold_reporting.flexible_contracts.qv",
+                FLEXIBLE_CONTRACTS,
+            ),
+        ]),
+        &[
+            (
+                "matching_revision_default_pinned_admits_and_certifies_safe",
+                matching_revision_default_pinned_admits_and_certifies_safe as fn(),
+            ),
+            (
+                "matching_revision_explicit_pinned_marked_evaluated_certifies_safe",
+                matching_revision_explicit_pinned_marked_evaluated_certifies_safe as fn(),
+            ),
+            (
+                "flexible_contract_admits_and_certifies_safe",
+                flexible_contract_admits_and_certifies_safe as fn(),
+            ),
+            (
+                "source_changed_pin_mismatch_holds_fail_closed_with_unsupported_diagnostic",
+                source_changed_pin_mismatch_holds_fail_closed_with_unsupported_diagnostic as fn(),
+            ),
+            (
+                "all_human_resolvable_pin_mismatch_reasons_hold_fail_closed",
+                all_human_resolvable_pin_mismatch_reasons_hold_fail_closed as fn(),
+            ),
+            (
+                "non_human_resolvable_pin_mismatch_reasons_stay_strictly_unknown",
+                non_human_resolvable_pin_mismatch_reasons_stay_strictly_unknown as fn(),
+            ),
+            (
+                "unevaluated_explicit_pin_holds_fail_closed_as_strictly_unknown",
+                unevaluated_explicit_pin_holds_fail_closed_as_strictly_unknown as fn(),
+            ),
+            (
+                "clause_level_pinned_marker_pins_whole_contract_and_holds_on_mismatch",
+                clause_level_pinned_marker_pins_whole_contract_and_holds_on_mismatch as fn(),
+            ),
+            (
+                "multiple_and_parenthesised_held_call_sites_record_refusals_fail_closed",
+                multiple_and_parenthesised_held_call_sites_record_refusals_fail_closed as fn(),
+            ),
+            (
+                "pin_hold_joined_with_standing_refusal_or_held_alleged_violation_stays_unknown",
+                pin_hold_joined_with_standing_refusal_or_held_alleged_violation_stays_unknown
+                    as fn(),
+            ),
+            (
+                "source_spelled_reserved_pin_prefix_cannot_forge_pending_hold",
+                source_spelled_reserved_pin_prefix_cannot_forge_pending_hold as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/revision_hold_reporting.verdicts.lock"));
 }

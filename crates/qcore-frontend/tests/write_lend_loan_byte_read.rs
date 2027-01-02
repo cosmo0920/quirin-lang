@@ -155,12 +155,9 @@ fn ir_worker_function(
 fn ir_module_with_worker(worker: TaskFunction) -> TaskModule {
     TaskModule {
         entry: 1,
-        functions: [
-            (0, worker),
-            (1, ir_worker_function("main", vec![], vec![])),
-        ]
-        .into_iter()
-        .collect(),
+        functions: [(0, worker), (1, ir_worker_function("main", vec![], vec![]))]
+            .into_iter()
+            .collect(),
         source_len: 2,
         target: None,
         records: Default::default(),
@@ -390,7 +387,16 @@ fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
     .expect("reference execution must succeed");
     assert_eq!(result.root_outcome, TaskOutcome::I32(9));
     let trace = render_task_observation(&result);
-    assert!(trace.contains("QCORE_BUFFER_BYTE_WRITE 1 1 0 9\n"), "{trace}");
-    assert!(trace.contains("QCORE_BUFFER_BYTE_READ 1 1 0 9\n"), "{trace}");
-    assert!(trace.contains("QCORE_BUFFER_BYTE_READ 0 1 0 9\n"), "{trace}");
+    assert!(
+        trace.contains("QCORE_BUFFER_BYTE_WRITE 1 1 0 9\n"),
+        "{trace}"
+    );
+    assert!(
+        trace.contains("QCORE_BUFFER_BYTE_READ 1 1 0 9\n"),
+        "{trace}"
+    );
+    assert!(
+        trace.contains("QCORE_BUFFER_BYTE_READ 0 1 0 9\n"),
+        "{trace}"
+    );
 }

@@ -1,0 +1,66 @@
+{
+  "cases": {
+    "fixed_array_index_zero_certifies_safe_with_report_recheck#01": {
+      "contracts": "null_deref_from_index_zero",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d4b1929e9cf120cad04111aed9b2094b782ddeb29fca1cd652a490bc37f6267",
+      "verdict": "Safe"
+    },
+    "formal_pointer_without_extent_index_zero_stays_unknown#01": {
+      "contracts": "null_deref_from_index_zero",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d1fa5d8cfd83853f382827bbe26810c7d93b269f8dba1072bb53131439715a1",
+      "verdict": "Unknown"
+    },
+    "null_pointer_index_zero_dereference_stays_non_safe#01": {
+      "contracts": "null_deref_from_index_zero",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fac0b4946887244c885485e0a3b3effd07cd63ef5deb843fdb9984d6c6c53520",
+      "verdict": "Unknown"
+    },
+    "null_pointer_index_zero_dereference_stays_non_safe#02": {
+      "contracts": "null_deref_from_index_zero",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: unsupported pointer conversion"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c3ee11454d170395ec1299af70b89ad02c84dcf6362037efbcdf9e408b2fd40d",
+      "verdict": "Unknown"
+    },
+    "one_past_the_end_zero_remaining_extent_never_certifies_safe#01": {
+      "contracts": "null_deref_from_index_zero",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2a57cf400435b6cab0c343a6920344baa94fa6bc332629dfea67db8fd4c5bf7b",
+      "verdict": "Unsafe"
+    },
+    "single_element_array_index_zero_certifies_safe_with_report_recheck#01": {
+      "contracts": "null_deref_from_index_zero",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea05ba57e6257dc291456f705ac0a6030e6756805344b26a5d2d19764a5cba83",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "null_deref_from_index_zero"
+}

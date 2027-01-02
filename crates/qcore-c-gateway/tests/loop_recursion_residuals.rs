@@ -39,8 +39,21 @@ use qcore_c_gateway::typed_source_nodes::NodeAdmission;
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{DECLARATIONS, clang_available, g};
+use clang_gap::{DECLARATIONS, clang_available};
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 /// Acyclic control admission for Route T (`switch`, `break`, `continue`,
 /// forward `goto`); back-edge forms cannot be listed (CG09 / CG27).
@@ -121,10 +134,9 @@ fn route_t_backward_goto_is_refused_fail_closed() {
     if !clang_available() {
         return;
     }
-    let reason = import_acyclic(
-        "int subject(int n) { again: if (n == 0) { return 0; } goto again; }",
-    )
-    .expect_err("backward goto loop must stay refused on Route T");
+    let reason =
+        import_acyclic("int subject(int n) { again: if (n == 0) { return 0; } goto again; }")
+            .expect_err("backward goto loop must stay refused on Route T");
     assert!(
         reason.contains("goto backward") && reason.contains("CG27"),
         "unexpected backward-goto refusal: {reason}"
@@ -179,8 +191,9 @@ fn positive_acyclic_do_while_zero_accepted_on_t_and_safe_on_g() {
         return;
     }
     let body = "void subject(void) { do { void *p = q_alloc(); q_free(p); } while (0); }";
-    let summary = import_acyclic(body)
-        .unwrap_or_else(|reason| panic!("acyclic do-while(0) must be accepted on Route T: {reason}"));
+    let summary = import_acyclic(body).unwrap_or_else(|reason| {
+        panic!("acyclic do-while(0) must be accepted on Route T: {reason}")
+    });
     assert!(
         !summary.paths().is_empty(),
         "acyclic do-while(0) should produce at least one path on Route T"
@@ -190,4 +203,62 @@ fn positive_acyclic_do_while_zero_accepted_on_t_and_safe_on_g() {
         outcome.safe(),
         "acyclic do-while(0) with balanced custody must certify Safe on Route G: {outcome:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/loop_recursion_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "loop_recursion_residuals",
+        "subject",
+        "loop_recursion_residuals",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "route_t_while_loop_is_refused_fail_closed",
+                route_t_while_loop_is_refused_fail_closed as fn(),
+            ),
+            (
+                "route_t_general_for_loop_is_refused_fail_closed",
+                route_t_general_for_loop_is_refused_fail_closed as fn(),
+            ),
+            (
+                "route_t_nonzero_do_while_is_refused_fail_closed",
+                route_t_nonzero_do_while_is_refused_fail_closed as fn(),
+            ),
+            (
+                "route_t_backward_goto_is_refused_fail_closed",
+                route_t_backward_goto_is_refused_fail_closed as fn(),
+            ),
+            (
+                "route_t_direct_self_recursion_is_refused_fail_closed",
+                route_t_direct_self_recursion_is_refused_fail_closed as fn(),
+            ),
+            (
+                "route_g_leaking_while_loop_stays_non_safe",
+                route_g_leaking_while_loop_stays_non_safe as fn(),
+            ),
+            (
+                "route_g_unguarded_recursion_stays_non_safe",
+                route_g_unguarded_recursion_stays_non_safe as fn(),
+            ),
+            (
+                "positive_acyclic_do_while_zero_accepted_on_t_and_safe_on_g",
+                positive_acyclic_do_while_zero_accepted_on_t_and_safe_on_g as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/loop_recursion_residuals.verdicts.lock"));
 }

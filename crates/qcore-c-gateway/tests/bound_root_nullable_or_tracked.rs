@@ -26,11 +26,14 @@
 //! `typedef enum`, one `subject` function per `source` string). Contracts are
 //! synthetic trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -130,13 +133,14 @@ struct Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -328,14 +332,12 @@ fn null_checked_live_tracked_root_certifies_safe() {
         return;
     }
     // `run` calls `check_legacy_safety_certificate` on every `Safe` result.
-    let res = run(
-        "void subject(void) {\n\
+    let res = run("void subject(void) {\n\
          struct Node *r = x_alloc_nullable();\n\
          if (!r) return;\n\
          r->a = 1;\n\
          x_free(r);\n\
-         }",
-    );
+         }");
     assert_eq!(
         res.status,
         AnalysisStatus::Safe,
@@ -360,4 +362,61 @@ fn non_null_borrowed_result_root_certifies_safe() {
             "non-null borrowed-result root must certify Safe with rechecked certificate: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/bound_root_nullable_or_tracked.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "bound_root_nullable_or_tracked",
+        "subject",
+        "bound_root_nullable_or_tracked",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "bound_root_nullable_or_tracked.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "unguarded_nullable_derived_root_stays_refused",
+                unguarded_nullable_derived_root_stays_refused as fn(),
+            ),
+            (
+                "unguarded_nullable_tracked_root_stays_refused",
+                unguarded_nullable_tracked_root_stays_refused as fn(),
+            ),
+            (
+                "freed_tracked_root_stays_refused",
+                freed_tracked_root_stays_refused as fn(),
+            ),
+            (
+                "multi_target_branch_joined_tracked_root_with_partial_release_stays_refused",
+                multi_target_branch_joined_tracked_root_with_partial_release_stays_refused
+                    as fn(),
+            ),
+            (
+                "address_taken_root_stays_refused",
+                address_taken_root_stays_refused as fn(),
+            ),
+            (
+                "rooted_place_bound_root_stays_refused",
+                rooted_place_bound_root_stays_refused as fn(),
+            ),
+            (
+                "null_checked_live_tracked_root_certifies_safe",
+                null_checked_live_tracked_root_certifies_safe as fn(),
+            ),
+            (
+                "non_null_borrowed_result_root_certifies_safe",
+                non_null_borrowed_result_root_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/bound_root_nullable_or_tracked.verdicts.lock"
+    ));
 }

@@ -1,0 +1,59 @@
+{
+  "cases": {
+    "array_subscript_write_with_call_index_is_refused#01": {
+      "contracts": "call_rooted_places",
+      "contracts_sha256": "7a0751b171f3cfac48533f277a3759b8a3931c1505d7a32d2a7e05857fc6aac2",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_idx`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bc7f7565b4a9ef48607325f8fa5c2f14e28789c63dfa2f09801d54594dafc92e",
+      "verdict": "Unknown"
+    },
+    "dereference_write_through_call_result_is_refused#01": {
+      "contracts": "call_rooted_places",
+      "contracts_sha256": "7a0751b171f3cfac48533f277a3759b8a3931c1505d7a32d2a7e05857fc6aac2",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_errno`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7a3fc007049edfdea7a27f55aed0c14b610e04544cf86491bc0fbb2fa4ba2438",
+      "verdict": "Unknown"
+    },
+    "local_binding_of_call_result_then_member_write_certifies_safe#01": {
+      "contracts": "call_rooted_places",
+      "contracts_sha256": "7a0751b171f3cfac48533f277a3759b8a3931c1505d7a32d2a7e05857fc6aac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "729da32fc5a12a1f16ec0ba168f93a92a90d9ec68be7eec285008e2d6776dc22",
+      "verdict": "Safe"
+    },
+    "member_read_through_call_result_is_refused#01": {
+      "contracts": "call_rooted_places",
+      "contracts_sha256": "7a0751b171f3cfac48533f277a3759b8a3931c1505d7a32d2a7e05857fc6aac2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "23c7258f2c6ed963db2c5d8d96d108a0968d2a9c23589e8a34539f78b5c01c4f",
+      "verdict": "Unknown"
+    },
+    "member_write_through_call_result_is_refused#01": {
+      "contracts": "call_rooted_places",
+      "contracts_sha256": "7a0751b171f3cfac48533f277a3759b8a3931c1505d7a32d2a7e05857fc6aac2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "264cffd883013192f62a2f13f9f27c0c0d323d9978b81388d69149144b78e52a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "call_rooted_places"
+}

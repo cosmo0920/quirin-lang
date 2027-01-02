@@ -1,0 +1,165 @@
+{
+  "cases": {
+    "direct_single_container_alloc_and_free_certifies_safe#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "07bf1c17662d2dc5b77d586b4921f8ec17f320887c07388af3b5e93cd13f2fa9",
+      "verdict": "Safe"
+    },
+    "foreign_unlink_without_free_stays_unsafe_leak#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "Leak { acquisition_line: 20 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1456d7a414f722f66434fc64b912b13e66ae7211d011e0bad4a38571433e9dd9",
+      "verdict": "Unsafe"
+    },
+    "freeing_container_with_published_elements_without_draining_stays_non_safe#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& c -> items`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8b4e633dcf3ecc99216d77c62877320db8bffefea13bcb045d4b03f54519772f",
+      "verdict": "Unknown"
+    },
+    "freeing_container_with_published_elements_without_draining_stays_non_safe#02": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "UnknownAlias { variable: \"c\" }",
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& c -> items`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ab381e75c1c511fef7b7c5db2c0aac85340b697b9f1e636998651769d1a9ff2d",
+      "verdict": "Unknown"
+    },
+    "freeing_published_element_without_unlink_stays_unsafe#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "ReleaseAfterEscape { acquisition_line: 20 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c2f5d4d930f62349e4fe6460a75a8b18de6e34031c57d4839ff01d089be717a3",
+      "verdict": "Unsafe"
+    },
+    "plain_foreach_destroy_without_unlink_stays_unknown#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "Unsupported { description: \"the current element of an intrusive-list iteration that does not save its successor is unlinked or released\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "72fdbef454a13a6f84cf2091898068a0f1002d386b8b379a0ee465b46049288e",
+      "verdict": "Unknown"
+    },
+    "publish_unlink_and_free_element_certifies_safe#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "add36f79b619c8f9da41e213f807671b3c1b0125a32e19fd6b13ce52889ae5b0",
+      "verdict": "Safe"
+    },
+    "safe_foreach_foreign_unlink_and_free_certifies_safe#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "30f3a28de0548a21e420f55fc393478f7b44ac7ff95bd63d59da2e95c37fca96",
+      "verdict": "Safe"
+    },
+    "static_pointer_container_destroy_with_unlink_stays_unknown#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "UnknownAlias { variable: \"e\" }",
+        "UnknownAlias { variable: \"server_context\" }",
+        "Unsupported { description: \"`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"unlink by `mk_list_del` of `e`, which this function has not published\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1eb1ba485a6bfc1a59ebaac1e564cb065a5bd20442c09c539789af4664b67e37",
+      "verdict": "Unknown"
+    },
+    "whole_container_destroy_with_borrowed_unlink_only_stays_unknown#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "UnknownAlias { variable: \"e\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9341c42e2ab2594e2d280ec3176d5f36284dd33b7a5535a83c1ac7f6f27d059d",
+      "verdict": "Unknown"
+    },
+    "whole_container_destroy_without_unlinking_stays_unknown#01": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "UnknownAlias { variable: \"c\" }",
+        "UnknownAlias { variable: \"e\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "60781dd80176bb1dac0324c35987b8b263d1516a1e6e873e94453f83448da175",
+      "verdict": "Unknown"
+    },
+    "whole_container_destroy_without_unlinking_stays_unknown#02": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "UnknownAlias { variable: \"e\" }",
+        "UnknownAlias { variable: \"server_context\" }",
+        "Unsupported { description: \"`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6d477df135208e24830941ae6b1544b778541ea3f49a800c99f787ae77956a8f",
+      "verdict": "Unknown"
+    },
+    "whole_container_destroy_without_unlinking_stays_unknown#03": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "UnknownAlias { variable: \"e\" }",
+        "Unsupported { description: \"`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b9f5624749531c877d2653451b63019db6da1482c7865012920f07b2f5ae0d7c",
+      "verdict": "Unknown"
+    },
+    "whole_container_destroy_without_unlinking_stays_unknown#04": {
+      "contracts": "ctx_whole_container_destroy",
+      "contracts_sha256": "e5e96b4aca7ba132c5c0b9e6befc9e7417ca00ee812c9ca52389831af6e88c02",
+      "diagnostics": [
+        "UnknownAlias { variable: \"e\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "81693858e0abc13ae7fd55ce891aa62dc388339d00e17296c4b70d979fd95de2",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ctx_whole_container_destroy"
+}

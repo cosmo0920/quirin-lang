@@ -1,0 +1,55 @@
+{
+  "cases": {
+    "callee_with_admitted_null_pointer_store_certifies_safe#01": {
+      "contracts": "pointer_store_summary_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e76dfe45cc4d784e882a741d00681985a040ead953e362c29d65dfba3ecc97f0",
+      "verdict": "Safe"
+    },
+    "caller_of_null_pointer_store_helper_on_formal_struct_keeps_uncontracted_refusal#01": {
+      "contracts": "pointer_store_summary_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `reset_buf`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3f947d236d4f92f8fcf53876a548e91b0c8d7172039de07c5e81147510a23d0d",
+      "verdict": "Unknown"
+    },
+    "caller_of_null_pointer_store_helper_on_tracked_struct_keeps_uncontracted_refusal#01": {
+      "contracts": "pointer_store_summary_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `reset_buf`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "281507a0a65fea0cdd6ac36d04527d823ed336dc64d211a1fa68a73b7c09471b",
+      "verdict": "Unknown"
+    },
+    "caller_of_scalar_only_helper_certifies_safe#01": {
+      "contracts": "pointer_store_summary_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e911fa63c5d4a08b36a53c88f8049f7d07d0b700c7b4ba13a795715fd37e8bf5",
+      "verdict": "Safe"
+    },
+    "caller_of_scalar_only_helper_certifies_safe#02": {
+      "contracts": "pointer_store_summary_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8cde96e5cd1a0137fced540f31dd898a5449653d6794cd667edc35135c1b123f",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "pointer_store_summary_boundary"
+}

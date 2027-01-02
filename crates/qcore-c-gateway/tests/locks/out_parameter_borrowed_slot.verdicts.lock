@@ -1,0 +1,132 @@
+{
+  "cases": {
+    "borrowed_formal_written_to_out_slot_stays_non_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `borrow_formal`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f234b5d21969bbaaa59fb94cc0f79f83b99bcc6baf568b0858d9846d699d686a",
+      "verdict": "Unknown"
+    },
+    "borrowed_interior_pointer_written_to_out_slot_and_freed_by_caller_stays_non_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"base/slot\" }",
+        "UnknownAlias { variable: \"slot\" }",
+        "Unsupported { description: \"call to uncontracted function `borrow_interior`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "50504331a612d5ba90f142ce6651ff866593309fee1df1b0ebc85e1a7f433d71",
+      "verdict": "Unknown"
+    },
+    "borrowed_local_alias_written_to_out_slot_and_freed_by_caller_stays_non_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"base/slot\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"slot\" }",
+        "Unsupported { description: \"call to uncontracted function `borrow_local_alias`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "41218a2937977d3bc9dd4117f18fa95c15e2385f0a2be303d6746ec614f2f0b0",
+      "verdict": "Unknown"
+    },
+    "borrowed_struct_members_and_string_literal_out_slots_stay_non_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a\" }",
+        "UnknownAlias { variable: \"a/h\" }",
+        "UnknownAlias { variable: \"h\" }",
+        "Unsupported { description: \"call to uncontracted function `get_entry` in branch condition\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f46f44ad993b2d46cbe764baa2186ead2686861026e08e7e53e2686a2a1dd4c0",
+      "verdict": "Unknown"
+    },
+    "borrowed_struct_members_and_string_literal_out_slots_stay_non_safe#02": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"slot\" }",
+        "Unsupported { description: \"call to uncontracted function `get_literal`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "405cfbd2273184e59c0d9bae02a84e4f8c33017433f4e435effb53ef7f98c4d3",
+      "verdict": "Unknown"
+    },
+    "caller_freeing_borrowed_formal_out_slot_stays_non_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"base/slot\" }",
+        "UnknownAlias { variable: \"slot\" }",
+        "Unsupported { description: \"call to uncontracted function `borrow_formal`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "87b9978dcf2ef89200c510b28276a06e8da7ab54b274ce98ac61129e8d033001",
+      "verdict": "Unknown"
+    },
+    "derived_borrowed_alias_written_to_out_slot_and_freed_by_caller_stays_non_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"base/slot\" }",
+        "UnknownAlias { variable: \"slot\" }",
+        "Unsupported { description: \"call to uncontracted function `borrow_derived_alias`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "28ccc8841ad83d240767cc101f53e7e185eb5ddbb79a17ce985510d54b6fb07d",
+      "verdict": "Unknown"
+    },
+    "fresh_nonnull_allocation_out_slot_publishes_validated_summary_and_certifies_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2a495ee701475e3c6e7814bbea0a092be3e1ee3058460c2df2ce33fcfe70a74a",
+      "verdict": "Safe"
+    },
+    "fresh_or_null_allocation_out_slot_publishes_validated_summary_and_certifies_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2e471aa7a93a54fe1d75243de31a2656436aa169ffa3bf57deea2b4272921852",
+      "verdict": "Safe"
+    },
+    "relational_fresh_allocation_out_slot_certifies_safe#01": {
+      "contracts": "out_parameter_borrowed_slot",
+      "contracts_sha256": "a583bf258f6713d704d8e6f0079adb331432301d48f69716178edd906997474b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6ee17e44f81d738d0256314bcaea29e999d700f0f105e0fb96c800d470f779d0",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "out_parameter_borrowed_slot"
+}

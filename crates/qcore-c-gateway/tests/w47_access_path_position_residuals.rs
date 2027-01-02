@@ -16,10 +16,13 @@
 //! for condition, return, and call-actual shapes refused by the typed
 //! access-path position reader.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -79,13 +82,14 @@ fn contracts() -> ResourceContracts {
 
 fn is_safe(body: &str) -> bool {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let res = analyze_unrestricted_c11(
+    let res = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .expect("fixture must parse");
     match res {
@@ -158,4 +162,52 @@ fn positive_clean_typed_scalar_member_reads_certify_safe() {
     ));
     assert!(is_safe("int subject(struct S *s) { return s->a; }"));
     assert!(is_safe("void subject(struct S *s) { r_sink_int(s->a); }"));
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/w47_access_path_position_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "w47_access_path_position_residuals",
+        "subject",
+        "w47_access_path_position_residuals",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "w47_access_path_position_residuals.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "negative_condition_reading_freed_pointer_not_safe",
+                negative_condition_reading_freed_pointer_not_safe as fn(),
+            ),
+            (
+                "negative_return_reading_freed_pointer_not_safe",
+                negative_return_reading_freed_pointer_not_safe as fn(),
+            ),
+            (
+                "negative_pointer_arith_cast_deref_in_return_and_condition_not_safe",
+                negative_pointer_arith_cast_deref_in_return_and_condition_not_safe as fn(),
+            ),
+            (
+                "negative_side_effectful_pointer_member_assignment_in_condition_not_safe",
+                negative_side_effectful_pointer_member_assignment_in_condition_not_safe as fn(),
+            ),
+            (
+                "negative_custody_taking_place_actual_not_safe",
+                negative_custody_taking_place_actual_not_safe as fn(),
+            ),
+            (
+                "positive_clean_typed_scalar_member_reads_certify_safe",
+                positive_clean_typed_scalar_member_reads_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/w47_access_path_position_residuals.verdicts.lock"
+    ));
 }

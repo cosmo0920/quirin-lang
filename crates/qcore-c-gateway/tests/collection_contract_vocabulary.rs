@@ -42,21 +42,24 @@
 //!      `items[i]`) stays non-`Safe` (`Unsafe` with a `Leak` diagnostic).
 //! - Positive controls:
 //!   7. Flat single owned pointer acquired via contracted `q_alloc` and
-//!      released via contracted `q_free` certifies `Safe` with certificate
-//!      recheck.
+//!   released via contracted `q_free` certifies `Safe` with certificate
+//!   recheck.
 //!   8. Flat single owned pointer acquired via contracted `q_alloc` and
-//!      released via a same-TU flat release wrapper `release_flat` certifies
-//!      `Safe` with certificate recheck.
+//!   released via a same-TU flat release wrapper `release_flat` certifies
+//!   `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -132,13 +135,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -425,4 +429,64 @@ void subject(void) {
         run.diagnostics.is_empty(),
         "Safe flat wrapper lifecycle must emit no diagnostics: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/collection_contract_vocabulary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "collection_contract_vocabulary",
+        "subject",
+        "collection_contract_vocabulary",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "collection_contract_vocabulary.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "destroying_formal_array_of_owned_elements_via_loop_stays_unknown",
+                destroying_formal_array_of_owned_elements_via_loop_stays_unknown as fn(),
+            ),
+            (
+                "caller_invoking_same_tu_destroy_helper_stays_unknown",
+                caller_invoking_same_tu_destroy_helper_stays_unknown as fn(),
+            ),
+            (
+                "caller_invoking_element_only_destroy_helper_stays_unknown",
+                caller_invoking_element_only_destroy_helper_stays_unknown as fn(),
+            ),
+            (
+                "caller_invoking_external_uncontracted_destroy_helper_stays_unknown",
+                caller_invoking_external_uncontracted_destroy_helper_stays_unknown as fn(),
+            ),
+            (
+                "caller_invoking_builder_returning_filled_collection_stays_unknown",
+                caller_invoking_builder_returning_filled_collection_stays_unknown as fn(),
+            ),
+            (
+                "freeing_outer_array_without_freeing_single_stored_element_stays_non_safe",
+                freeing_outer_array_without_freeing_single_stored_element_stays_non_safe as fn(),
+            ),
+            (
+                "freeing_outer_array_without_freeing_loop_stored_elements_stays_non_safe",
+                freeing_outer_array_without_freeing_loop_stored_elements_stays_non_safe as fn(),
+            ),
+            (
+                "flat_single_owned_pointer_acquire_and_release_certifies_safe",
+                flat_single_owned_pointer_acquire_and_release_certifies_safe as fn(),
+            ),
+            (
+                "flat_single_owned_pointer_released_via_flat_wrapper_certifies_safe",
+                flat_single_owned_pointer_released_via_flat_wrapper_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/collection_contract_vocabulary.verdicts.lock"
+    ));
 }

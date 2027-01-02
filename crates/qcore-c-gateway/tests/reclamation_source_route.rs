@@ -36,14 +36,15 @@
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`, no `typedef enum`, and no hosted `#include`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::atomic_publication_source::{
     AtomicPublicationExecutionBounds, AtomicPublicationOrder, AtomicPublicationSourceCertificate,
     AtomicPublicationSourceProfile, AtomicPublicationSourceRefusal,
     extract_atomic_publication_source,
 };
-use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-};
+use qcore_c_gateway::legacy_c::{C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult};
 use qcore_core::MemoryOrder;
 use qcore_core::reclamation::{
     HandshakeBasis, HandshakeOrdering, OperationContract, ProtocolCall, ProtocolRole,
@@ -87,7 +88,7 @@ fn clang_atomic_ast_available() -> bool {
 fn check_publication(
     source: &str,
 ) -> Result<AtomicPublicationSourceCertificate, AtomicPublicationSourceRefusal> {
-    extract_atomic_publication_source(
+    let outcome = extract_atomic_publication_source(
         &C11TranslationUnit {
             source,
             ..Default::default()
@@ -103,17 +104,20 @@ fn check_publication(
             publisher_invocations: 1,
             successful_consumer_invocations: 1,
         },
-    )
+    );
+    verdict_lock::record_admission(source, &outcome);
+    outcome
 }
 
 fn analyze_route_g(source: &str, entry: &str) -> UnrestrictedLegacyResult {
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source,
             ..Default::default()
         },
         entry,
         &ResourceContracts::default(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -532,4 +536,46 @@ int consume(void) {
         cert.stages.reclaim,
         "not derived: reclamation is outside this route (CG29)"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/reclamation_source_route.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_atomic_ast_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "reclamation_source_route",
+        "per-case",
+        "reclamation_source_route",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "negative_hazard_pointer_c_source_refused_in_atomic_extractor_and_route_g",
+                negative_hazard_pointer_c_source_refused_in_atomic_extractor_and_route_g as fn(),
+            ),
+            (
+                "negative_epoch_reclamation_c_source_refused_in_atomic_extractor_and_route_g",
+                negative_epoch_reclamation_c_source_refused_in_atomic_extractor_and_route_g
+                    as fn(),
+            ),
+            (
+                "negative_core_reclamation_checker_rejects_premature_reclamation_and_racy_handshake",
+                negative_core_reclamation_checker_rejects_premature_reclamation_and_racy_handshake
+                    as fn(),
+            ),
+            (
+                "positive_core_reclamation_checker_accepts_synchronized_hp_and_epoch_traces",
+                positive_core_reclamation_checker_accepts_synchronized_hp_and_epoch_traces
+                    as fn(),
+            ),
+            (
+                "positive_canonical_atomic_publication_source_succeeds_without_reclamation",
+                positive_canonical_atomic_publication_source_succeeds_without_reclamation as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/reclamation_source_route.verdicts.lock"));
 }

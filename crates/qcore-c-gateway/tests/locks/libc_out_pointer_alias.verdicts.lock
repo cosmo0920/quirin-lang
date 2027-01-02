@@ -1,0 +1,156 @@
+{
+  "cases": {
+    "borrowed_parse_and_safe_out_derived_use_certify_safe#01": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e99ca039c6de7dd9db8f96db8b00ac0ec2015475e4c65a7b01826e2989ec1eff",
+      "verdict": "Safe"
+    },
+    "borrowed_parse_and_safe_out_derived_use_certify_safe#02": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b73ac8935f2c2888f755f6f10e7bd584c58c0c31f1b9b02d4754696cda1c5414",
+      "verdict": "Safe"
+    },
+    "borrowed_parse_and_safe_out_derived_use_certify_safe#03": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "024ec4bbc133540d4817110fe9ed9748d2505378513168f49ffec76555d4b613",
+      "verdict": "Safe"
+    },
+    "borrowed_parse_and_safe_out_derived_use_certify_safe#04": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5bae6cac1bf7840e5544ff0dd686ada445a84150a916abb424270e1f379ee110",
+      "verdict": "Safe"
+    },
+    "contracted_out_derived_overwriting_live_slot_or_null_nonnull_stays_non_safe#01": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "Unsupported { description: \"call to `my_parse_out_derived` with slot `& p`: out-derived-undecided: the slot may overwrite a tracked identity, or is NULL where the declaration says `nonnull`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0dbea7917745f9a64f5095a29b7d37cf255d40eec4587c8e65fe2a5ae8f8b5fd",
+      "verdict": "Unknown"
+    },
+    "contracted_out_derived_overwriting_live_slot_or_null_nonnull_stays_non_safe#02": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "Unsupported { description: \"call to `my_parse_out_derived_nonnull` with slot `0`: out-derived-undecided: the slot may overwrite a tracked identity, or is NULL where the declaration says `nonnull`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9906f8751bb5b75cc27fe3197039a3c337bc641f5b7ec16918bf972a0a9b60a9",
+      "verdict": "Unknown"
+    },
+    "live_pointer_address_to_uncontracted_out_call_before_free_stays_non_safe#01": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `my_uncontracted_out`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2fbf92924a910f0981610e558303e48f34272e6ed81da40012700a6dd09c3b89",
+      "verdict": "Unknown"
+    },
+    "live_pointer_address_to_uncontracted_out_call_before_free_stays_non_safe#02": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"s/p\" }",
+        "Unsupported { description: \"call to uncontracted function `my_strtol`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "088d59b53f76bb86e6af11b22c207bf2d8533fb3516fa630be1fe885e5c40051",
+      "verdict": "Unknown"
+    },
+    "out_pointer_alias_freed_via_q_free_stays_non_safe#01": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"end\" }",
+        "UnknownAlias { variable: \"s/end\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b4a09208f70aa817fdcd8837e32fee0a60afd663d223eaef1cb80af98a4b2328",
+      "verdict": "Unknown"
+    },
+    "out_pointer_alias_freed_via_q_free_stays_non_safe#02": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"end\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d63962e96ef9c4fed7e6d33085e02a1d327ef8220bc7e73004e19ca4ad2c1aaf",
+      "verdict": "Unknown"
+    },
+    "out_pointer_alias_freed_via_q_free_stays_non_safe#03": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"end\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e7b52fe651ef5e1f9662515eb36f29266dba7973e507e4c01bbd34f9d36c223d",
+      "verdict": "Unknown"
+    },
+    "uncontracted_strtol_with_endptr_stays_unknown#01": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `my_strtol`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "61ab75d191bb5d8b2f291dc52d553283eaadaa59d3efb060a677d23d5e3ea354",
+      "verdict": "Unknown"
+    },
+    "uncontracted_strtol_with_endptr_stays_unknown#02": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `my_strtol`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "571914696929187590d75f99347588c90fd6063e4a99c1a0a7486b0c583afe1c",
+      "verdict": "Unknown"
+    },
+    "uncontracted_strtol_with_endptr_stays_unknown#03": {
+      "contracts": "libc_out_pointer_alias",
+      "contracts_sha256": "98149659594ca65dc50d7a38608fbcbee369314b921985f2c1c0bf6074f30bdf",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `my_strtol`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "921478f6d6cd1494d8799041061c73f965797e51cab39f1dd05185de8b806d74",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "libc_out_pointer_alias"
+}

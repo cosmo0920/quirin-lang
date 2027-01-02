@@ -31,19 +31,22 @@
 //!      never `Safe`).
 //! - Positive controls:
 //!   4. Explicitly contracted borrowed plain-counter operations certify `Safe`
-//!      (with certificate recheck) both standalone on a plain statistics
-//!      counter and alongside balanced `ref_keep`/`ref_drop` and
-//!      `ref_new`/`ref_drop`.
+//!   (with certificate recheck) both standalone on a plain statistics
+//!   counter and alongside balanced `ref_keep`/`ref_drop` and
+//!   `ref_new`/`ref_drop`.
 //!
 //! All fixtures are strictly LLP64-safe (`__SIZE_TYPE__` for `size_t`, `int`
 //! and `long long` instead of plain `long`, no `typedef enum`). Contracts are
 //! synthetic trusted test assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -148,9 +151,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent REFCOUNT-PLAIN-COUNTER-DECLARATION test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent REFCOUNT-PLAIN-COUNTER-DECLARATION test: {reason}");
             false
         }
     }
@@ -178,13 +179,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -263,10 +265,7 @@ fn uncontracted_atomic_counter_primitives_stay_unknown() {
     ] {
         let res = run(source);
         assert!(
-            !res.safe()
-                && res.unknown()
-                && res.mentions(callee)
-                && !res.mentions("Leak"),
+            !res.safe() && res.unknown() && res.mentions(callee) && !res.mentions("Leak"),
             "uncontracted atomic counter primitive `{callee}` must stay Unknown (not Safe, not Leak): {source}\n{res:?}"
         );
     }
@@ -375,4 +374,44 @@ fn contracted_plain_counter_certifies_safe_with_balanced_refcount() {
             "contracted plain counter standalone or beside balanced refcount keep/drop must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/refcount_plain_counter_decl.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "refcount_plain_counter_decl",
+        "subject",
+        "refcount_plain_counter_decl",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "refcount_plain_counter_decl.qv",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "uncontracted_atomic_counter_primitives_stay_unknown",
+                uncontracted_atomic_counter_primitives_stay_unknown as fn(),
+            ),
+            (
+                "borrowed_plain_counter_cannot_discharge_live_refcount_drop",
+                borrowed_plain_counter_cannot_discharge_live_refcount_drop as fn(),
+            ),
+            (
+                "borrowed_plain_counter_after_final_drop_stays_unknown",
+                borrowed_plain_counter_after_final_drop_stays_unknown as fn(),
+            ),
+            (
+                "contracted_plain_counter_certifies_safe_with_balanced_refcount",
+                contracted_plain_counter_certifies_safe_with_balanced_refcount as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/refcount_plain_counter_decl.verdicts.lock"
+    ));
 }

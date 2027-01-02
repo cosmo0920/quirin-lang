@@ -183,9 +183,12 @@ const REFUSED: &[(&str, &str)] = &[
         "union_alias",
         "long w(u_t *t) { d_len(&t->n); k_free(t); return 0; }",
     ),
+    // Deliberate pin update, card W44-CALL-ARGUMENT-UNTYPED-ACTUAL: a scalar
+    // member of a record with an unreadable sibling is addressable, so
+    // `&t->n` alone is `Safe`; the same address after the release is not.
     (
         "incomplete_alias",
-        "long w(n_t *t) { d_len(&t->n); k_free(t); return 0; }",
+        "long w(n_t *t) { k_free(t); d_len(&t->n); return 0; }",
     ),
     (
         "pointer_member_address",

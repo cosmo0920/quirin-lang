@@ -1,0 +1,186 @@
+{
+  "cases": {
+    "constant_in_range_arithmetic_certifies_safe#01": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0cac7cd443d49c44c8bbf18e67c893d91287b2568fa63e3b001b80898c8bb5ed",
+      "verdict": "Safe"
+    },
+    "constant_in_range_arithmetic_certifies_safe#02": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f9975d207e08972ad1ab3ee903ef3815c6b343273709398a29c4d10732edd878",
+      "verdict": "Safe"
+    },
+    "constant_in_range_arithmetic_certifies_safe#03": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "af7de39b6b2468968c1a0adf146db435d5c1cb06409d78c73c9e3d9a34d92d26",
+      "verdict": "Safe"
+    },
+    "constant_in_range_arithmetic_certifies_safe#04": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6cac37ed703ffb7ad6c4fe2fd4a13252a8fe16f1f226445941e74317ccbae98c",
+      "verdict": "Safe"
+    },
+    "constant_in_range_arithmetic_certifies_safe#05": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0674d1d253047927f5e24aea88e88386e60c910cd6a0959aa3322b59a4dc7060",
+      "verdict": "Safe"
+    },
+    "constant_in_range_arithmetic_certifies_safe#06": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "02290357839f353174c92188620f7a50b639256231d64aa0ff6330940b846500",
+      "verdict": "Safe"
+    },
+    "constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe#01": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f3c34ad2869d9babaf85826703033c5fd8ed226831f6d1e44c9514ac040aef75",
+      "verdict": "Unknown"
+    },
+    "constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe#02": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5872a8636d768bd023fbac752c46d9043f64beddb9349ec6d9e1318e2e6e51c5",
+      "verdict": "Unknown"
+    },
+    "constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe#03": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d580b94e804296ed109e4b923701d5f48d82dec3facbbf094a0b63c9a53c09f9",
+      "verdict": "Unknown"
+    },
+    "constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe#04": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d82ae6dd926251a82a205a7a645f38c94486c34df1481fc34462b8245f0393d7",
+      "verdict": "Unknown"
+    },
+    "constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe#05": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "30af7ca7c5fa4ba643f8b322cd1f0ad623b7d91846200280af844298a9413a27",
+      "verdict": "Unknown"
+    },
+    "constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe#06": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "487e7805af007faec50535971e8e3217ea980f0f8530362d72df084a3c57bc86",
+      "verdict": "Unknown"
+    },
+    "unguarded_division_and_modulo_stay_non_safe#01": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f3b84ee24bf80c2d31099d9396b23a1f8a1a8eeb79336ccc5455054572dc4c25",
+      "verdict": "Unknown"
+    },
+    "unguarded_division_and_modulo_stay_non_safe#02": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a81d0e06c56cce55e0efd3bcd5ad9666d861c6dcc86481ab9b1bb9a30116236b",
+      "verdict": "Unknown"
+    },
+    "unguarded_division_and_modulo_stay_non_safe#03": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2cb2c64f5719b5a6a826645c47811c85ae2d4e4991ed4922c81f3c9fe5647bfc",
+      "verdict": "Unknown"
+    },
+    "unguarded_division_and_modulo_stay_non_safe#04": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "83d0cb38d967327b145b7efc05e79f87ccf105006b1c939ef6031a1e2ce32d07",
+      "verdict": "Unknown"
+    },
+    "unguarded_left_shift_stays_non_safe#01": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6d1392846fc778dd2e8cdeff61ba8974ea84d5371c9d6d88652a19521b69b0ec",
+      "verdict": "Unknown"
+    },
+    "unguarded_left_shift_stays_non_safe#02": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f63746ebe466801ae73b1a110f9a5fedc5cceedb7da4c708c93d01ea971df6b4",
+      "verdict": "Unknown"
+    },
+    "unguarded_signed_addition_stays_non_safe#01": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "58f35cd0bd2f0aafdc862c9d7b4902c763a3ac9c2f8e25380c3f65bfc9317fed",
+      "verdict": "Unknown"
+    },
+    "unguarded_signed_addition_stays_non_safe#02": {
+      "contracts": "numeric_arithmetic_boundary",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d9ebda6a8ffceaa312c8337a2d5c000688ff048b9b77e3ee64ce7589455c4925",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "numeric_arithmetic_boundary"
+}

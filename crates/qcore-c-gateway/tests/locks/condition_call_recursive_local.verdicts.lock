@@ -1,0 +1,100 @@
+{
+  "cases": {
+    "acyclic_local_static_helper_in_if_condition_certifies_safe#01": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e76c03fef596db6cca94fa9519fdf4fd2e3539ac978ecfe4dbf9e436d1945e7d",
+      "verdict": "Safe"
+    },
+    "acyclic_local_static_helper_in_if_condition_certifies_safe#02": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e76c03fef596db6cca94fa9519fdf4fd2e3539ac978ecfe4dbf9e436d1945e7d",
+      "verdict": "Safe"
+    },
+    "acyclic_local_static_helper_in_while_condition_certifies_safe#01": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d9f6844410b81e86568f9a01ffc876441fe1e4f508171371b4c194965fe7f8e8",
+      "verdict": "Safe"
+    },
+    "acyclic_local_static_helper_in_while_condition_certifies_safe#02": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d9f6844410b81e86568f9a01ffc876441fe1e4f508171371b4c194965fe7f8e8",
+      "verdict": "Safe"
+    },
+    "direct_self_recursion_in_if_condition_stays_unknown#01": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "43d9bb1c406d3e40b1a2991af1456315c319f37b37e9126e4a7ca30a08bfa437",
+      "verdict": "Unknown"
+    },
+    "direct_self_recursion_in_while_condition_stays_unknown#01": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in loop condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "40218cd71c4961236c207cd04ca0eec89dcd9933e5ec8250f6d2a5011dc55a91",
+      "verdict": "Unknown"
+    },
+    "mutual_recursion_in_if_condition_stays_unknown#01": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `mut_a`\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "48d173c9534c354a52a3459cb7f3d04d4246ca70d338f832186c73faa42c03f5",
+      "verdict": "Unknown"
+    },
+    "recursive_helper_with_tracked_pointer_actual_in_condition_stays_unknown#01": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rec_ptr`\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "79f1fb89069c90edf8d9f838172898315d4a8cc0efd555a3c3cb9894135919b9",
+      "verdict": "Unknown"
+    },
+    "recursive_helper_with_tracked_pointer_actual_in_condition_stays_unknown#02": {
+      "contracts": "condition_call_recursive_local",
+      "contracts_sha256": "7740194e066d11006660d068b84a016d10d0957cb5deaeb41bbcda51e351524b",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rec_ptr`\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "79f1fb89069c90edf8d9f838172898315d4a8cc0efd555a3c3cb9894135919b9",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "condition_call_recursive_local"
+}

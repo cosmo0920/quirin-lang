@@ -35,8 +35,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_available, g};
+use clang_gap::clang_available;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 const EXTRA_DECLS: &str = "\
 void uncontracted(void);\n\
@@ -51,8 +64,7 @@ fn positive_expr_comma_init_and_inc_is_safe() {
     if !clang_available() {
         return;
     }
-    let run = gf(
-        "int subject(int n) {\n\
+    let run = gf("int subject(int n) {\n\
              int i;\n\
              int j;\n\
              int sum = 0;\n\
@@ -60,8 +72,7 @@ fn positive_expr_comma_init_and_inc_is_safe() {
                  sum = sum + i;\n\
              }\n\
              return sum;\n\
-         }",
-    );
+         }");
     assert!(run.safe(), "expected Safe for comma init/inc: {run:?}");
 }
 
@@ -70,15 +81,13 @@ fn positive_decl_comma_init_and_compound_inc_is_safe() {
     if !clang_available() {
         return;
     }
-    let run = gf(
-        "int subject(int n) {\n\
+    let run = gf("int subject(int n) {\n\
              int acc = 0;\n\
              for (int i = 0, j = 0; i < n; i++, j += 2) {\n\
                  acc = acc + j;\n\
              }\n\
              return acc;\n\
-         }",
-    );
+         }");
     assert!(
         run.safe(),
         "expected Safe for declaration-headed comma init and compound inc: {run:?}"
@@ -90,8 +99,7 @@ fn positive_pointer_copy_step_in_comma_inc_is_safe() {
     if !clang_available() {
         return;
     }
-    let run = gf(
-        "void subject(int n) {\n\
+    let run = gf("void subject(int n) {\n\
              char *buf = q_alloc();\n\
              if (!buf) return;\n\
              char *p = buf;\n\
@@ -100,8 +108,7 @@ fn positive_pointer_copy_step_in_comma_inc_is_safe() {
                  cg_sink(i);\n\
              }\n\
              q_free(buf);\n\
-         }",
-    );
+         }");
     assert!(
         run.safe(),
         "expected Safe for live pointer copy step in comma inc: {run:?}"
@@ -113,14 +120,12 @@ fn negative_uncontracted_call_in_comma_inc_refuses() {
     if !clang_available() {
         return;
     }
-    let run = gf(
-        "void subject(int n) {\n\
+    let run = gf("void subject(int n) {\n\
              int i;\n\
              for (i = 0; i < n; i++, uncontracted()) {\n\
                  cg_sink(i);\n\
              }\n\
-         }",
-    );
+         }");
     assert!(
         !run.safe(),
         "uncontracted call in comma increment must not certify Safe: {run:?}"
@@ -132,8 +137,7 @@ fn negative_descriptor_increment_in_comma_inc_refuses() {
     if !clang_available() {
         return;
     }
-    let run = gf(
-        "void subject(int n) {\n\
+    let run = gf("void subject(int n) {\n\
              int fd = k_open(\"path\");\n\
              if (fd < 0) return;\n\
              int i;\n\
@@ -141,8 +145,7 @@ fn negative_descriptor_increment_in_comma_inc_refuses() {
                  cg_sink(i);\n\
              }\n\
              k_close(fd);\n\
-         }",
-    );
+         }");
     assert!(
         !run.safe(),
         "descriptor increment in comma increment must not certify Safe: {run:?}"
@@ -154,15 +157,13 @@ fn negative_volatile_counter_in_comma_inc_refuses() {
     if !clang_available() {
         return;
     }
-    let run = gf(
-        "void subject(int n) {\n\
+    let run = gf("void subject(int n) {\n\
              volatile int v = 0;\n\
              int i;\n\
              for (i = 0; i < n; i++, v++) {\n\
                  cg_sink(i);\n\
              }\n\
-         }",
-    );
+         }");
     assert!(
         !run.safe(),
         "volatile counter in comma increment must not certify Safe: {run:?}"
@@ -174,8 +175,7 @@ fn negative_sole_tracked_allocation_step_in_comma_inc_refuses() {
     if !clang_available() {
         return;
     }
-    let run = gf(
-        "void subject(int n) {\n\
+    let run = gf("void subject(int n) {\n\
              char *p = q_alloc();\n\
              if (!p) return;\n\
              int i;\n\
@@ -183,8 +183,7 @@ fn negative_sole_tracked_allocation_step_in_comma_inc_refuses() {
                  cg_sink(i);\n\
              }\n\
              q_free(p);\n\
-         }",
-    );
+         }");
     assert!(
         !run.safe(),
         "stepping sole tracked allocation in comma increment must not certify Safe: {run:?}"
@@ -196,15 +195,71 @@ fn negative_cleanup_attribute_in_comma_for_init_refuses() {
     if !clang_available() {
         return;
     }
-    let run = gf(
-        "void subject(void) {\n\
+    let run = gf("void subject(void) {\n\
              for (__attribute__((cleanup(cleanup_ptr))) void *p = q_alloc(), *q = 0; p != 0; p = q) {\n\
                  q_observe(p);\n\
              }\n\
-         }",
-    );
+         }");
     assert!(
         !run.safe(),
         "cleanup attribute in comma for-init must not certify Safe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/for_clause_sequences.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "for_clause_sequences",
+        "subject",
+        "for_clause_sequences",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "positive_expr_comma_init_and_inc_is_safe",
+                positive_expr_comma_init_and_inc_is_safe as fn(),
+            ),
+            (
+                "positive_decl_comma_init_and_compound_inc_is_safe",
+                positive_decl_comma_init_and_compound_inc_is_safe as fn(),
+            ),
+            (
+                "positive_pointer_copy_step_in_comma_inc_is_safe",
+                positive_pointer_copy_step_in_comma_inc_is_safe as fn(),
+            ),
+            (
+                "negative_uncontracted_call_in_comma_inc_refuses",
+                negative_uncontracted_call_in_comma_inc_refuses as fn(),
+            ),
+            (
+                "negative_descriptor_increment_in_comma_inc_refuses",
+                negative_descriptor_increment_in_comma_inc_refuses as fn(),
+            ),
+            (
+                "negative_volatile_counter_in_comma_inc_refuses",
+                negative_volatile_counter_in_comma_inc_refuses as fn(),
+            ),
+            (
+                "negative_sole_tracked_allocation_step_in_comma_inc_refuses",
+                negative_sole_tracked_allocation_step_in_comma_inc_refuses as fn(),
+            ),
+            (
+                "negative_cleanup_attribute_in_comma_for_init_refuses",
+                negative_cleanup_attribute_in_comma_for_init_refuses as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/for_clause_sequences.verdicts.lock"));
 }

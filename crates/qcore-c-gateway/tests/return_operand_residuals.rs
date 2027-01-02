@@ -40,8 +40,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // LLP64-safe record and prototype declarations (`__SIZE_TYPE__`, no plain `long`,
 // no `typedef enum`).
@@ -276,12 +289,13 @@ fn negative_controls_recursive_callee_and_reserved_place_refuse() {
     if !clang_available() {
         return;
     }
-    let rec = gs(
-        "static int back(void *p); \
+    let rec = gs("static int back(void *p); \
          int subject(void *p) { return back(p) + 1; } \
-         static int back(void *p) { return subject(p); }",
+         static int back(void *p) { return subject(p); }");
+    assert!(
+        !rec.safe(),
+        "recursive_component: expected non-Safe, got {rec:?}"
     );
-    assert!(!rec.safe(), "recursive_component: expected non-Safe, got {rec:?}");
 
     let reserved = gs(
         "int subject(void) { void *__qcore_returned_value = q_alloc(); \
@@ -291,4 +305,62 @@ fn negative_controls_recursive_callee_and_reserved_place_refuse() {
         !reserved.safe(),
         "reserved_place_collision: expected non-Safe, got {reserved:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_operand_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_operand_residuals",
+        "subject",
+        "return_operand_residuals",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "positive_controls_contracted_scalar_return_operands_certify_safe",
+                positive_controls_contracted_scalar_return_operands_certify_safe as fn(),
+            ),
+            (
+                "negative_controls_uncontracted_callee_in_return_operand_refuse",
+                negative_controls_uncontracted_callee_in_return_operand_refuse as fn(),
+            ),
+            (
+                "negative_controls_custody_taking_place_actual_in_return_refuse",
+                negative_controls_custody_taking_place_actual_in_return_refuse as fn(),
+            ),
+            (
+                "negative_controls_acquiring_call_cast_to_scalar_in_return_refuse",
+                negative_controls_acquiring_call_cast_to_scalar_in_return_refuse as fn(),
+            ),
+            (
+                "negative_controls_releasing_call_on_freed_pointer_in_return_is_unsafe",
+                negative_controls_releasing_call_on_freed_pointer_in_return_is_unsafe as fn(),
+            ),
+            (
+                "negative_controls_two_non_identity_calls_in_one_return_refuse",
+                negative_controls_two_non_identity_calls_in_one_return_refuse as fn(),
+            ),
+            (
+                "negative_controls_short_circuit_connective_release_in_return_refuse",
+                negative_controls_short_circuit_connective_release_in_return_refuse as fn(),
+            ),
+            (
+                "negative_controls_recursive_callee_and_reserved_place_refuse",
+                negative_controls_recursive_callee_and_reserved_place_refuse as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/return_operand_residuals.verdicts.lock"));
 }

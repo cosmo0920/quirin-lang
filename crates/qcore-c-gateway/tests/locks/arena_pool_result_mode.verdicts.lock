@@ -1,0 +1,155 @@
+{
+  "cases": {
+    "negative_alloc_from_destroyed_arena_is_non_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5dbbca6376caa94d17daeb1efccd67ec478086427987c21d4498cc5d881059e5",
+      "verdict": "Unknown"
+    },
+    "negative_deref_after_arena_destroy_is_non_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p/a\" }",
+        "UseAfterRelease { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aad33f87cd52267a1e23e13e2ee2950f20b9d3cf776d7b6eb0b100669f682f9e",
+      "verdict": "Unsafe"
+    },
+    "negative_free_arena_or_owned_alias_is_non_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 18 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2de34397750ac7375c6e3f89d1489c2b820a10ca2e71dbc2ac8401f9592a6723",
+      "verdict": "Unsafe"
+    },
+    "negative_free_arena_or_owned_result_is_non_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 18 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a1dd9a3b5e7c317ec01745fee3f9fe89f73797c9fe4d08df223aaad627a3098d",
+      "verdict": "Unsafe"
+    },
+    "negative_free_interior_arena_result_is_non_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8db2a258ac33b43cf0b04336bc0a1a4ad1bff0754600e232f9fd3ca6ffa6551e",
+      "verdict": "Unsafe"
+    },
+    "negative_leak_arena_itself_arena_or_owned_is_unsafe_leak#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "718c9539a8515fd299f789c9e69a0d1bbacdfeccfcd10863393027db7f853c98",
+      "verdict": "Unsafe"
+    },
+    "negative_leak_arena_itself_interior_is_unsafe_leak#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "20ffa9c5a406aab316aefbb1519aae913f710ab6598af20c26845a4671d26888",
+      "verdict": "Unsafe"
+    },
+    "negative_uncontracted_arena_reset_is_unknown#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `arena_reset`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e3c53cdf53e81e643e8bdb0472d563063689da368102a0d5c9925dda0a854ee0",
+      "verdict": "Unknown"
+    },
+    "negative_use_after_arena_destroy_arena_or_owned_is_non_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e2ec76298e8b80861795c44a007c04ec044914f7f37eacbadc82d8be2d209d70",
+      "verdict": "Unsafe"
+    },
+    "negative_use_after_arena_destroy_interior_is_non_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p/a\" }",
+        "UseAfterRelease { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bd9948f28d4669091a0448867e669e49bb0475ee5c32bec27680756f1bb42a66",
+      "verdict": "Unsafe"
+    },
+    "positive_arena_or_owned_alloc_use_destroy_certifies_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7573dbe447fdf672b2fb9709fd72a9ca2b1011e1d8cc8fe4940d3409abc622d6",
+      "verdict": "Safe"
+    },
+    "positive_arena_or_owned_multiple_allocs_use_destroy_certifies_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "237c745ac6cc344c9c55c218af5c7ec85f39c256c1cb5e9aa17f5d45186fd049",
+      "verdict": "Safe"
+    },
+    "positive_arena_or_owned_null_arena_freed_certifies_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1fb4a7e94d02325860460155402309a689899d46da3792386c3efc07c0f90799",
+      "verdict": "Safe"
+    },
+    "positive_interior_arena_alloc_use_destroy_certifies_safe#01": {
+      "contracts": "arena_pool_result_mode",
+      "contracts_sha256": "b9e9cc1109db4197a58bd624b23164ce13bf9488d9b4e67c8c33543b9b24dcc4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "40d40efc6bfe2e34346aee063ca9a37cece5a0049d0751ec6533091ea89cb8f7",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "arena_pool_result_mode"
+}

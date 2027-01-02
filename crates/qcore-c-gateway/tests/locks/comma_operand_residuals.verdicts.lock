@@ -1,0 +1,253 @@
+{
+  "cases": {
+    "negative_controls_non_admitted_pointer_values_refuse#01": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 15 }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "71dd24943939d87ed4e83f0a83dabb24bf07a8c6202148a65cef37590a764d7d",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_non_admitted_pointer_values_refuse#02": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "657b3ba292e2cb8954572ca12f92b8a3cfcae3fb30ee0994ed39c67737831581",
+      "verdict": "Unknown"
+    },
+    "negative_controls_non_admitted_pointer_values_refuse#03": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dcf036fb8bd3b201deee094f0b7ae6865bcc6d559c4fc9a40b1edb1bcf726bdb",
+      "verdict": "Unknown"
+    },
+    "negative_controls_non_admitted_pointer_values_refuse#04": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "69daef2f965f725b0081689022fe64c22956a5abeb2cec3c82f9fdc4bf1b7d2d",
+      "verdict": "Unknown"
+    },
+    "negative_controls_non_constant_or_unmodeled_right_operand_refuse#01": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2256202ddea86a17492881d27e5b21705946def9f3d61206e4449863294425b6",
+      "verdict": "Unknown"
+    },
+    "negative_controls_non_constant_or_unmodeled_right_operand_refuse#02": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "805ec1af0af34643eab4cbe361b861fd8bfa8855a71fe9e989286be41732698b",
+      "verdict": "Unknown"
+    },
+    "negative_controls_non_constant_or_unmodeled_right_operand_refuse#03": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eec032de7ac65efc4ae7c7cec65a5328cb376a54b00c97dbc3e35ff84c07f7da",
+      "verdict": "Unknown"
+    },
+    "negative_controls_non_constant_or_unmodeled_right_operand_refuse#04": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "98be5bf8af8fbd6324bcaf097aa99e237807738bcabff2d9a15c34dcbcdda235",
+      "verdict": "Unknown"
+    },
+    "negative_controls_tracked_freed_or_unresolved_owner_refuse#01": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "065dac4e655d3a5e3a0024787f043977cdfc14533fed0393e433532d923f3467",
+      "verdict": "Unknown"
+    },
+    "negative_controls_tracked_freed_or_unresolved_owner_refuse#02": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "405f2e34bd4cb7b046242c1a6b0c5fafa99aaf1c4f02b38ba7fe32f841117fe3",
+      "verdict": "Unknown"
+    },
+    "negative_controls_tracked_freed_or_unresolved_owner_refuse#03": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ae88acf1386a1a4b142c90a3d61e85f700d17cfd267edd5791e9cec35f04f6b6",
+      "verdict": "Unknown"
+    },
+    "negative_controls_tracked_freed_or_unresolved_owner_refuse#04": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b834a21ad2d9e2bb4e8ffa110c03dbac740e595298fb13b262720d1d15492e43",
+      "verdict": "Unknown"
+    },
+    "negative_controls_tracked_freed_or_unresolved_owner_refuse#05": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_stream`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "69df4a1a6e3b5d95cfdc62bd055ce5a7ff8418cc96b08ced38cef661cc613e7e",
+      "verdict": "Unknown"
+    },
+    "negative_controls_tracked_freed_or_unresolved_owner_refuse#06": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "91c79db360221dc7cee7a2c956c4704b50c95db537fa057f30afcc09f68f0c85",
+      "verdict": "Unknown"
+    },
+    "negative_controls_unmodeled_conditional_and_shape_residuals_refuse#01": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d92315426b529dcf8724696d159b69d82ad8df4683e8f6bdf66434fc50b359c1",
+      "verdict": "Unknown"
+    },
+    "negative_controls_unmodeled_conditional_and_shape_residuals_refuse#02": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3f6b17a354d612252b6c929e128e5745880d6d7b5c7678d786214c60d272e33d",
+      "verdict": "Unknown"
+    },
+    "negative_controls_unmodeled_conditional_and_shape_residuals_refuse#03": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "71557c97ccf99136efdcae78511310deccacae13a74e7e2d08ef8945f6878183",
+      "verdict": "Unknown"
+    },
+    "negative_controls_unmodeled_conditional_and_shape_residuals_refuse#04": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "572d3f756493f13fa94d6756fa8ef42e16c284793e3f60bb1ca6ff3e37917369",
+      "verdict": "Unknown"
+    },
+    "negative_controls_unmodeled_conditional_and_shape_residuals_refuse#05": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f6aebd1df6494c8c05c23d9d71a2e66d3a43746c8768274fb9da84e42c946a4c",
+      "verdict": "Unknown"
+    },
+    "positive_controls_nanopb_pb_return_error_and_literal_store_certify_safe#01": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6bad26db8be35a65a3bac3cfe6f50cf1045d25672904e9409c89244566e84ecf",
+      "verdict": "Safe"
+    },
+    "positive_controls_nanopb_pb_return_error_and_literal_store_certify_safe#02": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "19655bbca64d16ea115704802e3431bb02e1295824ab8a2735b5fe185e3e8ccc",
+      "verdict": "Safe"
+    },
+    "positive_controls_nanopb_pb_return_error_and_literal_store_certify_safe#03": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3fe03ebac7cfc7f452d878bd6c225d1ffec6d02b9f910a3548f0eb0267feddd8",
+      "verdict": "Safe"
+    },
+    "positive_controls_nanopb_pb_return_error_and_literal_store_certify_safe#04": {
+      "contracts": "comma_operand_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "39a51b2f135c01599d24e68e7501b731b278c8866c5a316918cff89957322dec",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "comma_operand_residuals"
+}

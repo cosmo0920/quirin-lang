@@ -22,9 +22,12 @@
 //! All synthetic C types use `int` and `void *` (identical width on LP64 Linux
 //! and LLP64 Windows; no hosted headers, no line-number pins).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -61,13 +64,14 @@ fn contracts() -> ResourceContracts {
 }
 
 fn analyze(source: &str, function: &str, contracts: &ResourceContracts) -> AnalysisStatus {
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source,
             ..Default::default()
         },
         function,
         contracts,
+        &format!("entry: {function}"),
     )
     .unwrap_or_else(|err| panic!("fixture `{function}` rejected by Clang: {err:?}\n{source}"));
     match result {
@@ -243,4 +247,42 @@ fn negative_controls_stay_fail_closed() {
             "expected `{function}` to NOT certify Safe"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_access_operands.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_access_operands",
+        "per-case",
+        "return_access_operands",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
+            (
+                "r_return_call.qcore",
+                include_str!("fixtures/contracts/r_return_call.qv"),
+            ),
+            ("q_alloc_nullable.qcore", NULLABLE_ALLOC_CONTRACT),
+        ]),
+        &[
+            (
+                "const_and_restrict_pointer_declarators_in_access_only_returns_certify",
+                const_and_restrict_pointer_declarators_in_access_only_returns_certify as fn(),
+            ),
+            (
+                "bound_untracked_root_access_only_returns_certify",
+                bound_untracked_root_access_only_returns_certify as fn(),
+            ),
+            (
+                "negative_controls_stay_fail_closed",
+                negative_controls_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/return_access_operands.verdicts.lock"));
 }

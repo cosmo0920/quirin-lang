@@ -30,12 +30,14 @@
 //! All C fixtures use `__SIZE_TYPE__` and plain `enum tag { ... };` (never
 //! `size_t`, `unsigned long`, `long`, or `typedef enum`) for LLP64 safety.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -78,13 +80,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -324,4 +327,56 @@ fn int_return_with_integer_literals_detects_caller_leak() {
         "expected Leak diagnostic in caller `w`, got {:?}",
         caller.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/out_parameter_enum_result_classes.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "out_parameter_enum_result_classes",
+        "w",
+        "out_parameter_enum_result_classes",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "out_parameter_enum_result_classes.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "enum_tagged_return_with_enumerators_stays_refused",
+                enum_tagged_return_with_enumerators_stays_refused as fn(),
+            ),
+            (
+                "enum_tagged_return_with_integer_literals_stays_refused",
+                enum_tagged_return_with_integer_literals_stays_refused as fn(),
+            ),
+            (
+                "int_return_with_enumerator_identifiers_stays_refused",
+                int_return_with_enumerator_identifiers_stays_refused as fn(),
+            ),
+            (
+                "unsigned_int_return_type_stays_refused",
+                unsigned_int_return_type_stays_refused as fn(),
+            ),
+            (
+                "int_return_with_non_literal_variable_status_stays_refused",
+                int_return_with_non_literal_variable_status_stays_refused as fn(),
+            ),
+            (
+                "int_return_with_integer_literals_certifies_caller_safe",
+                int_return_with_integer_literals_certifies_caller_safe as fn(),
+            ),
+            (
+                "int_return_with_integer_literals_detects_caller_leak",
+                int_return_with_integer_literals_detects_caller_leak as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/out_parameter_enum_result_classes.verdicts.lock"
+    ));
 }

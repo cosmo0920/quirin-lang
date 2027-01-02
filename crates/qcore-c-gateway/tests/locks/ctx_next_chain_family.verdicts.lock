@@ -1,0 +1,178 @@
+{
+  "cases": {
+    "direct_owned_node_alloc_and_free_certifies_safe#01": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6783e265b73354bc51b477e37a120ba0a61573e6af83d2464c4ea9cee68b1589",
+      "verdict": "Safe"
+    },
+    "direct_owned_node_alloc_and_free_certifies_safe#02": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fa5c4d8c85254fcc49d2ced060a2fac0cd936a8aa046f191407dfd58a441f52f",
+      "verdict": "Safe"
+    },
+    "next_chain_traversal_and_member_release_stay_non_safe#01": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cur/cur->ssl\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7b785fc610f6570827670e7439bebad0c1477c4eabd165863b45fd27e852dbe0",
+      "verdict": "Unknown"
+    },
+    "next_chain_traversal_and_member_release_stay_non_safe#02": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"ctx_head\" }",
+        "UnknownAlias { variable: \"ctx_head/ctx_head->ssl\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "426d71a3942589cc5884ddcf49c22e0e9d8b8fa5d3e093d3de09270b703659b3",
+      "verdict": "Unknown"
+    },
+    "singly_linked_head_insert_with_owned_node_stays_non_safe#01": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"store through `*head` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fb302ad8d0d59dcfd2dbabe444c11ca4975cb15c2f5a4f60cd894df3b3d9e688",
+      "verdict": "Unknown"
+    },
+    "singly_linked_head_insert_with_owned_node_stays_non_safe#02": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"store through `*head` without an out-parameter contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e4d36ecde46ef215ef7ff8d6fdc55b92b99247f7d3abe3e1c4ab15a002f7b026",
+      "verdict": "Unknown"
+    },
+    "singly_linked_head_insert_with_owned_node_stays_non_safe#03": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `static_head` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "116d8454b117b6fce7e05d2fb32b37a6e00ad6415a738f262cb8fc8c0afa4bb7",
+      "verdict": "Unknown"
+    },
+    "thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe#01": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ce1dcad877df12db00baaf429d7be3e55c63e0301e5def7c9af433587da11808",
+      "verdict": "Unknown"
+    },
+    "thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe#02": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"ctx_head\" }",
+        "UnknownAlias { variable: \"thctx\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0a689ea4ed21f31ecd9ac4acb5cdbc9cc874da04f25ba86301b63758a5b0e4d1",
+      "verdict": "Unknown"
+    },
+    "thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe#03": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"release of `thctx` through `q_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1a554650a14d08a6db3eb525f5500a229bdeba5753d44d984c695068edb17978",
+      "verdict": "Unknown"
+    },
+    "thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe#04": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"release of `thctx` through `q_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "19ed397cf70a29c3f957dbf5b9f7538dcb7c9115bcf20c9fa3198c612a6ba5c4",
+      "verdict": "Unknown"
+    },
+    "whole_chain_free_loops_stay_non_safe#01": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cur\" }",
+        "UnknownAlias { variable: \"head\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "be73b5d0bef217b6be0f51da948ca44eca8877339c9eafafab2ef6bc9848bf18",
+      "verdict": "Unknown"
+    },
+    "whole_chain_free_loops_stay_non_safe#02": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cur\" }",
+        "UnknownAlias { variable: \"head\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c6915e84e2966fc7f759f71f1f5137f2904656b34155326d892444d4b51b6651",
+      "verdict": "Unknown"
+    },
+    "whole_chain_free_loops_stay_non_safe#03": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cur\" }",
+        "UnknownAlias { variable: \"cur/cur->ssl\" }",
+        "UnknownAlias { variable: \"head\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5dffb625fe269c36bea1c4e92e8d6f77289f2ac93f72d35efe4aafd91c3f9d52",
+      "verdict": "Unknown"
+    },
+    "whole_chain_free_loops_stay_non_safe#04": {
+      "contracts": "ctx_next_chain_family",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cur\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a0c2701933a8182be271ab39841d7630a33a5ff41fa21c384746ec64c84536b",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ctx_next_chain_family"
+}

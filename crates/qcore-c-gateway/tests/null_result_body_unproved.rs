@@ -51,15 +51,40 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
-use qcore_c_gateway::null_deref::{
-    DefinitionSummary, NullFunctionRow, NullUnitReport, analyze_null_c11,
-};
+use qcore_c_gateway::null_deref::{DefinitionSummary, NullFunctionRow, NullUnitReport};
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
+
+/// Runs the null consumer, and reports each analysed function to the lock replay.
+fn analyze_null_c11(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+) -> Result<qcore_c_gateway::null_deref::NullUnitReport, String> {
+    let report = qcore_c_gateway::null_deref::analyze_null_c11(unit, functions, resource, bounds)?;
+    for row in &report.functions {
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {}\n// contracts: {resource:?} {bounds:?}\n{}",
+                row.function, unit.source
+            ),
+            row.verdict,
+            row.checks
+                .iter()
+                .map(|check| check.outcome.to_string())
+                .collect(),
+        );
+    }
+    Ok(report)
+}
 
 // LLP64-safe: `__SIZE_TYPE__` matches `usize` on both LP64 Linux and LLP64 Windows.
 const DECLARATIONS: &str = "\
@@ -355,4 +380,62 @@ int subject(int flag, struct S *s) {
     assert!(!maybe_helper.returns_non_null, "{maybe_helper:#?}");
     assert!(!keep_helper.returns_non_null, "{keep_helper:#?}");
     assert_eq!(caller.verdict, "Safe", "{caller:#?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_result_body_unproved.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_result_body_unproved",
+        "per-case",
+        "null_result_body_unproved",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "null_result_body_unproved_resource.qv",
+            RESOURCE_QV,
+        )]),
+        &[
+            (
+                "helper_returning_null_on_one_branch_never_infers_non_null_and_keeps_caller_non_safe",
+                helper_returning_null_on_one_branch_never_infers_non_null_and_keeps_caller_non_safe
+                    as fn(),
+            ),
+            (
+                "helper_returning_unproved_formal_never_infers_non_null_and_keeps_caller_non_safe",
+                helper_returning_unproved_formal_never_infers_non_null_and_keeps_caller_non_safe
+                    as fn(),
+            ),
+            (
+                "helper_returning_external_pointer_never_infers_non_null_and_keeps_caller_non_safe",
+                helper_returning_external_pointer_never_infers_non_null_and_keeps_caller_non_safe
+                    as fn(),
+            ),
+            (
+                "declared_nonnull_result_does_not_fabricate_body_validation_for_unproved_formal",
+                declared_nonnull_result_does_not_fabricate_body_validation_for_unproved_formal
+                    as fn(),
+            ),
+            (
+                "helper_returning_address_on_all_exits_infers_non_null_and_certifies_safe",
+                helper_returning_address_on_all_exits_infers_non_null_and_certifies_safe as fn(),
+            ),
+            (
+                "helper_returning_nonnull_allocator_on_all_exits_infers_non_null_and_certifies_safe",
+                helper_returning_nonnull_allocator_on_all_exits_infers_non_null_and_certifies_safe
+                    as fn(),
+            ),
+            (
+                "caller_with_explicit_null_guard_certifies_safe_even_when_helper_is_unproved",
+                caller_with_explicit_null_guard_certifies_safe_even_when_helper_is_unproved
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_result_body_unproved.verdicts.lock"
+    ));
 }

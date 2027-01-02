@@ -29,10 +29,13 @@
 //! function definition per `source` string, so every contract position reads
 //! identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -78,13 +81,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -246,4 +250,18 @@ fn leak_alongside_designator_actual_never_safe() {
         !matches!(result, UnrestrictedLegacyResult::Safe(_)),
         "leaked allocation alongside designator actual must stay non-Safe, got {result:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/designator_actual_elaboration.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("designator_actual_elaboration","w","designator_actual_elaboration",&verdict_lock::canonical_contracts_sha256(&[("designator_actual_elaboration.qcore", CONTRACTS)]),&[("function_designator_passed_as_actual_refuses_fail_closed_without_indirect_call_label", function_designator_passed_as_actual_refuses_fail_closed_without_indirect_call_label as fn()),("unmodeled_builtin_inside_elaborated_expr_refuses_fail_closed_without_indirect_call_label", unmodeled_builtin_inside_elaborated_expr_refuses_fail_closed_without_indirect_call_label as fn()),("genuine_indirect_call_through_formal_refuses_fail_closed", genuine_indirect_call_through_formal_refuses_fail_closed as fn()),("genuine_indirect_call_through_deref_in_elaborated_expr_refuses_fail_closed", genuine_indirect_call_through_deref_in_elaborated_expr_refuses_fail_closed as fn()),("genuine_indirect_call_through_struct_member_refuses_fail_closed", genuine_indirect_call_through_struct_member_refuses_fail_closed as fn()),("direct_contracted_call_remains_safe_with_certificate_recheck", direct_contracted_call_remains_safe_with_certificate_recheck as fn()),("direct_contracted_call_with_elaborated_scalar_expr_is_safe", direct_contracted_call_with_elaborated_scalar_expr_is_safe as fn()),("leak_alongside_designator_actual_never_safe", leak_alongside_designator_actual_never_safe as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/designator_actual_elaboration.verdicts.lock"
+    ));
 }

@@ -1,0 +1,161 @@
+{
+  "cases": {
+    "absent_run_facts_keeps_member_invocation_unknown#01": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (no store into `cio_ctx.log_cb` in this unit names a function) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "positive_control_closed_known_fn_const_write_certifies_safe#01": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "positive_control_direct_contracted_logger_call_certifies_safe#01": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (a `CStyleCastExpr`) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "29ddc3d0765b8ccf8972430d0504601f870d1d35a63715d2c235698fe5db1b56",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_explicit_cast_keeps_member_open_and_unknown#01": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (a `CStyleCastExpr`) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_explicit_cast_keeps_member_open_and_unknown#02": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (a `CStyleCastExpr`) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "973f886b8c6aac568f1084ac922a787527fd198af1b206105ce6c9da9673f008",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_implicit_unresolved_actuals_keep_member_open_and_unknown#01": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (a formal handed to a `void *` formal) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_implicit_unresolved_actuals_keep_member_open_and_unknown#02": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (a variable handed to a `void *` formal) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_implicit_unresolved_actuals_keep_member_open_and_unknown#03": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (a member that is not a function pointer handed to a `void *` formal) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_implicit_unresolved_actuals_keep_member_open_and_unknown#04": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (a `CallExpr` handed to a `void *` formal) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_implicit_unresolved_actuals_keep_member_open_and_unknown#05": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (a `CStyleCastExpr` handed to a `void *` formal) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_implicit_unresolved_actuals_keep_member_open_and_unknown#06": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (`cio_set_log_cb`'s address is taken) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_uncontracted_candidate_stays_unknown#01": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: callback `noisy_log` (from `cio_ctx.log_cb`) has no contract in force (callback-uncontracted)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    },
+    "void_ptr_setter_written_formal_keeps_member_open_and_unknown#01": {
+      "contracts": "member_closure_void_ptr_setter",
+      "contracts_sha256": "2d2dcd513d343f2eafef6a374c241c483504c3a6c7466a610df032906ac3996c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `cio_log_emit`: the callbacks stored in `cio_ctx.log_cb` are not a closed set of functions (`cio_set_log_cb`'s `void *` formal 1 is written in its body) (callback-member-open)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3425e9d283a5ff41975dcec99f64cb343ec5ab1faf41c186f197819b9a6fdf51",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_closure_void_ptr_setter"
+}

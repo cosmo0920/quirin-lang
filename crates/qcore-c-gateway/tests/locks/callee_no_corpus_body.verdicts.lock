@@ -1,0 +1,221 @@
+{
+  "cases": {
+    "bodyless_declared_qv_condition_calls_certify_safe#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ed273bc05f3275bb6fc01f4bf66b37acc4ebd1ee100d3aee87237306d5a40aec",
+      "verdict": "Safe"
+    },
+    "bodyless_declared_qv_condition_calls_certify_safe#02": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "91f70beecfb56058adfdb57b1d93bc6bea06742de46155a35daccd7cc70e7efa",
+      "verdict": "Safe"
+    },
+    "bodyless_declared_qv_return_calls_certify_safe#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f63fcd1588f4ecd938de74e0ad025bc36073fe1a910f2757d02e442185e1b68e",
+      "verdict": "Safe"
+    },
+    "bodyless_declared_qv_return_calls_certify_safe#02": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1aff5b5d4090d7efeeb7a67dde5896eb0837e674f5f2916241a8e6f43218c0c9",
+      "verdict": "Safe"
+    },
+    "bodyless_declared_qv_return_calls_certify_safe#03": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "37f46bc557827cac1e882a0473f52ac01d611350c744032e4c11bf037a3b17cf",
+      "verdict": "Safe"
+    },
+    "bodyless_declared_qv_statement_calls_certify_safe#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3d2e2a8674db978378a7ec87d6f5e0f3ff9866e621675985e136d8283e3bee87",
+      "verdict": "Safe"
+    },
+    "bodyless_declared_qv_statement_calls_certify_safe#02": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7e0f8aa0e9cc034f8b40a2aaa7cbd1ad04b85a9f6cdf628174bad2b74455357a",
+      "verdict": "Safe"
+    },
+    "bodyless_declared_qv_statement_calls_certify_safe#03": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df3a04ed05dc2eeb0bba8a48a6d89bb95145c43ce1d5e94937f88aa03c8d10e4",
+      "verdict": "Safe"
+    },
+    "bodyless_uncontracted_condition_calls_with_tracked_alloc_stay_unknown#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_scalar` in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d7da017ca0bf451908eb19ada2e045dfd52783c5589d6b7e758c1809f2ed2651",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_condition_calls_without_tracked_alloc_stay_unknown#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_scalar` in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ed273bc05f3275bb6fc01f4bf66b37acc4ebd1ee100d3aee87237306d5a40aec",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_condition_calls_without_tracked_alloc_stay_unknown#02": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_ptr` in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "de416246c115af5bd0bda7e76b18906b5ea0730868fc34f2cdcb82e4bc430615",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_return_calls_with_tracked_alloc_stay_unknown#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_alloc`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1ec59fac853b82493e77288e37f78dfce3b382685e0d1e5aa20260a1d35a1263",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_return_calls_without_tracked_alloc_stay_unknown#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_scalar`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f63fcd1588f4ecd938de74e0ad025bc36073fe1a910f2757d02e442185e1b68e",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_return_calls_without_tracked_alloc_stay_unknown#02": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_ptr`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "010ecd8f440714950ebc198ba0ec4d916b9daac6a235d5bf7039f61dfea8594a",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_return_calls_without_tracked_alloc_stay_unknown#03": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_alloc`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1aff5b5d4090d7efeeb7a67dde5896eb0837e674f5f2916241a8e6f43218c0c9",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_statement_calls_with_tracked_alloc_stay_unknown#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_void`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9937bd49cb3cf674d59f7b8864026e8433920bbd72d33a6ba56a293000c7d148",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_statement_calls_with_tracked_alloc_stay_unknown#02": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_scalar`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "278618b3575d01950f4672aef2298b981aae998421ab82fa4d8afe363c354bad",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_statement_calls_with_tracked_alloc_stay_unknown#03": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_ptr`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b00f24c7b08056b4f1e51f47decc766b5760bd468d9b5c2051c8f30b36ac0480",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_statement_calls_without_tracked_alloc_stay_unknown#01": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_void`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "95d9bd988abd9397b9d97c957b4e7a216af8d2f3ee3e93814675c7abf87e19ed",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_statement_calls_without_tracked_alloc_stay_unknown#02": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_scalar`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e543d765bcf90e2cb5e419f7ffb9413783ee5b889f452140240188e9c456cfd2",
+      "verdict": "Unknown"
+    },
+    "bodyless_uncontracted_statement_calls_without_tracked_alloc_stay_unknown#03": {
+      "contracts": "callee_no_corpus_body",
+      "contracts_sha256": "3e83489eaa579d1cdbbca2c14f92ff70fac1e503d351cbe690f9452fff1a97c5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_no_body_ptr`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6d7288e9d26ca61f3ed81ff4d9bab9b61af258684ada13b8b0966cb6894afa52",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callee_no_corpus_body"
+}

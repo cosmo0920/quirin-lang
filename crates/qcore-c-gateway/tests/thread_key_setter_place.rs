@@ -20,11 +20,14 @@
 //!
 //! Lean parity: `QCore.ThreadKeySetterPlace` (`proof/AuditThreadKeySetterPlace.lean`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -86,13 +89,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -207,9 +211,11 @@ fn setter_with_owned_allocation_is_not_safe() {
     if !clang_available() {
         return;
     }
-    let leaked = run("void subject(void) { pthread_key_t k; int rc = pthread_key_create(&k, 0); \
+    let leaked = run(
+        "void subject(void) { pthread_key_t k; int rc = pthread_key_create(&k, 0); \
          if (rc == 0) { void *owned_p = malloc(16); if (owned_p) { \
-         pthread_setspecific(k, owned_p); } pthread_key_delete(k); } }");
+         pthread_setspecific(k, owned_p); } pthread_key_delete(k); } }",
+    );
     assert_ne!(leaked.status, AnalysisStatus::Safe, "{leaked:?}");
     assert!(
         leaked.has(|kind| matches!(kind, LegacyDiagnosticKind::Leak { .. }))
@@ -289,4 +295,50 @@ fn stray_spellings_and_untracked_keys_stay_fail_closed() {
 
     let static_null = run("void subject(void) { pthread_setspecific(file_key, 0); }");
     assert_eq!(static_null.status, AnalysisStatus::Safe, "{static_null:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/thread_key_setter_place.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "thread_key_setter_place",
+        "subject",
+        "thread_key_setter_place",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("libc/stdlib.qv", STDLIB),
+            ("libc/threads.qv", THREADS),
+        ]),
+        &[
+            (
+                "setting_custody_free_value_on_certified_automatic_key_is_safe",
+                setting_custody_free_value_on_certified_automatic_key_is_safe as fn(),
+            ),
+            (
+                "setter_after_delete_is_use_after_close",
+                setter_after_delete_is_use_after_close as fn(),
+            ),
+            (
+                "setter_on_uninitialized_or_uncertified_key_is_refused",
+                setter_on_uninitialized_or_uncertified_key_is_refused as fn(),
+            ),
+            (
+                "setter_with_owned_allocation_is_not_safe",
+                setter_with_owned_allocation_is_not_safe as fn(),
+            ),
+            (
+                "missing_delete_after_setter_is_a_leak_candidate",
+                missing_delete_after_setter_is_a_leak_candidate as fn(),
+            ),
+            (
+                "stray_spellings_and_untracked_keys_stay_fail_closed",
+                stray_spellings_and_untracked_keys_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/thread_key_setter_place.verdicts.lock"));
 }

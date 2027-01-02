@@ -31,20 +31,23 @@
 //!      releasing contract) stays non-`Safe` (`Unknown`).
 //! - Positive controls:
 //!   4. Passing typed scalar locals and formals (`int`, `__SIZE_TYPE__`,
-//!      `typedef unsigned int my_flag_t`, and untagged `enum` constants) to
-//!      borrowed scalar contracts (`r_sink_int`, `r_sink_size`, `r_sink_flag`)
-//!      alongside `q_alloc()` / `q_free()` certifies `Safe` with certificate
-//!      recheck.
+//!   `typedef unsigned int my_flag_t`, and untagged `enum` constants) to
+//!   borrowed scalar contracts (`r_sink_int`, `r_sink_size`, `r_sink_flag`)
+//!   alongside `q_alloc()` / `q_free()` certifies `Safe` with certificate
+//!   recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -159,13 +162,14 @@ impl CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -288,4 +292,43 @@ fn typed_scalars_to_borrowed_scalar_contracts_alongside_alloc_free_certify_safe(
             "passing typed scalar locals/formals to borrowed scalar contracts alongside q_alloc/q_free must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/alias_typed_scalar_names.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "alias_typed_scalar_names",
+        "subject",
+        "alias_typed_scalar_names",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "alias_typed_scalar_names.qcore",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "scalar_cast_to_void_ptr_passed_to_q_free_stays_non_safe",
+                scalar_cast_to_void_ptr_passed_to_q_free_stays_non_safe as fn(),
+            ),
+            (
+                "dereferencing_scalar_cast_stays_non_safe",
+                dereferencing_scalar_cast_stays_non_safe as fn(),
+            ),
+            (
+                "scalar_variable_to_releasing_contract_stays_non_safe",
+                scalar_variable_to_releasing_contract_stays_non_safe as fn(),
+            ),
+            (
+                "typed_scalars_to_borrowed_scalar_contracts_alongside_alloc_free_certify_safe",
+                typed_scalars_to_borrowed_scalar_contracts_alongside_alloc_free_certify_safe
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/alias_typed_scalar_names.verdicts.lock"));
 }

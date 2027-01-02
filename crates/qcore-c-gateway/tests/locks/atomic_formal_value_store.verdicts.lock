@@ -1,0 +1,122 @@
+{
+  "cases": {
+    "non_atomic_pointer_out_parameter_check_is_unchanged#01": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"store through `*a` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0ec250d288a51bcf902c9de3b43b9ec5b6451a6a8ecaeb0fdc9cc99aacc1a04a",
+      "verdict": "Unknown"
+    },
+    "pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe#01": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic assignment` of a pointer or aggregate value is not routed to the weak-memory model (CG19)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3ad212c8e82c12bfc07f00593adda49e5d6a8b1858ae9f28157b7951f9763b5d",
+      "verdict": "Unknown"
+    },
+    "pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe#02": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic assignment` of a pointer or aggregate value is not routed to the weak-memory model (CG19)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2cc7c9e8bccb9e5eefa90440979013a2e670650a128d6c92a66d61f78d6f34a1",
+      "verdict": "Unknown"
+    },
+    "pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe#03": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a\" }",
+        "UseAfterRelease { acquisition_line: 13 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "61fac20f7def3bdae5fa14749cea3becd9d9202f0b5535cec33252373904d541",
+      "verdict": "Unsafe"
+    },
+    "pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe#04": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6daf74e1ff9ef724c2fdcb72cfa4c3380e2397c5b93d42fe3d547a91af5334e0",
+      "verdict": "Unknown"
+    },
+    "pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe#05": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8bd6331346efba944389d01af858192cc79951700b084582d2a3d0ea18be621c",
+      "verdict": "Unknown"
+    },
+    "pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe#06": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"atomic `_Atomic assignment` has an operand shape the atomic route does not read (CG19)\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "352e48f7bccd19c4d20ff617697738faba1330436c8c285b58efeef4cadb5859",
+      "verdict": "Unknown"
+    },
+    "scalar_atomic_formal_value_stores_are_safe#01": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6ad187249e0c8e505bc887cd8730feebe791755296d0fcccc63d27438941fafb",
+      "verdict": "Safe"
+    },
+    "scalar_atomic_formal_value_stores_are_safe#02": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "12a65f57d8257b93b05f13df9f1a2d387b9de365023217ef6f946bad97a926b4",
+      "verdict": "Safe"
+    },
+    "scalar_atomic_formal_value_stores_are_safe#03": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5dc8b50db8a5fbc12228ce703d286091f55735c93c1778db1b300fdc1264fb95",
+      "verdict": "Safe"
+    },
+    "scalar_atomic_formal_value_stores_are_safe#04": {
+      "contracts": "atomic_formal_value_store",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "320e5158b5a58f9d934ea033ac8a592d2f10d6ead02116d0c8ec2f06fc871d13",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "atomic_formal_value_store"
+}

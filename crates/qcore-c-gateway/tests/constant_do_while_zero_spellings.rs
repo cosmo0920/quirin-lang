@@ -25,9 +25,12 @@
 //!
 //! Lean parity: `QCore.ConstantDoWhileZeroSpellings`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    UnrestrictedLegacyResult,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -80,13 +83,14 @@ impl Run {
 
 fn run(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("valid fixture rejected by Clang: {error:?}\n{source}"));
     let summary = match outcome {
@@ -336,4 +340,48 @@ fn real_leaks_and_double_releases_inside_widened_zero_loops_are_still_caught() {
             "real double release inside `do ... while ({condition})` must not become Safe"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/constant_do_while_zero_spellings.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "constant_do_while_zero_spellings",
+        "subject",
+        "constant_do_while_zero_spellings",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "q_base.qcore",
+            include_str!("fixtures/contracts/q_base.qv"),
+        )]),
+        &[
+            (
+                "canonical_literal_zero_spellings_lose_the_back_edge",
+                canonical_literal_zero_spellings_lose_the_back_edge as fn(),
+            ),
+            (
+                "widened_zero_spellings_preserve_body_equivalence",
+                widened_zero_spellings_preserve_body_equivalence as fn(),
+            ),
+            (
+                "non_zero_floats_and_multi_token_expressions_keep_the_back_edge",
+                non_zero_floats_and_multi_token_expressions_keep_the_back_edge as fn(),
+            ),
+            (
+                "identifiers_keep_the_back_edge",
+                identifiers_keep_the_back_edge as fn(),
+            ),
+            (
+                "real_leaks_and_double_releases_inside_widened_zero_loops_are_still_caught",
+                real_leaks_and_double_releases_inside_widened_zero_loops_are_still_caught as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/constant_do_while_zero_spellings.verdicts.lock"
+    ));
 }

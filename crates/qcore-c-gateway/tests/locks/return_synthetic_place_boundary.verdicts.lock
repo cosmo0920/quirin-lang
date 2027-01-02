@@ -1,0 +1,90 @@
+{
+  "cases": {
+    "clean_borrow_return_call_certifies_safe#01": {
+      "contracts": "return_synthetic_place_boundary",
+      "contracts_sha256": "61df0392bb2c98a491a2ff99f454f6a5ee1ef82afd7ae6e96f6f6059f3aed9d5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "059e5d89baed89717ed23b06ab86dbafa3c210ab1a26bd12028a567ac296a4d2",
+      "verdict": "Safe"
+    },
+    "clean_owned_return_call_certifies_safe#01": {
+      "contracts": "return_synthetic_place_boundary",
+      "contracts_sha256": "61df0392bb2c98a491a2ff99f454f6a5ee1ef82afd7ae6e96f6f6059f3aed9d5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b95a700be0b1397bf02bf325a327d19945c6ed238f6fd0a723d8cd87e329aff4",
+      "verdict": "Safe"
+    },
+    "formal_with_reserved_synthetic_name_and_borrow_return_stays_non_safe#01": {
+      "contracts": "return_synthetic_place_boundary",
+      "contracts_sha256": "61df0392bb2c98a491a2ff99f454f6a5ee1ef82afd7ae6e96f6f6059f3aed9d5",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "374221fa6d2e7a1eb3302a3b1b49937d90a13cf7dc5741c1747c321e633d9d09",
+      "verdict": "Unknown"
+    },
+    "leaking_return_call_is_unsafe#01": {
+      "contracts": "return_synthetic_place_boundary",
+      "contracts_sha256": "61df0392bb2c98a491a2ff99f454f6a5ee1ef82afd7ae6e96f6f6059f3aed9d5",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "337e3476c3906535c367128f342a6ede9616c2bbd345958aa481457b139e82ff",
+      "verdict": "Unsafe"
+    },
+    "leaking_return_call_with_reserved_synthetic_name_stays_non_safe#01": {
+      "contracts": "return_synthetic_place_boundary",
+      "contracts_sha256": "61df0392bb2c98a491a2ff99f454f6a5ee1ef82afd7ae6e96f6f6059f3aed9d5",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4849f2d298ac8f5396cf9492ed0e58c1ab6ca65e18cf84ae1024042e7e0ef6ce",
+      "verdict": "Unknown"
+    },
+    "local_with_reserved_synthetic_name_and_borrow_return_stays_non_safe#01": {
+      "contracts": "return_synthetic_place_boundary",
+      "contracts_sha256": "61df0392bb2c98a491a2ff99f454f6a5ee1ef82afd7ae6e96f6f6059f3aed9d5",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7e6616a6d49e36e7b93b9642b8219f25bfe3f21782f38dda26c4300b99d43d08",
+      "verdict": "Unknown"
+    },
+    "local_with_reserved_synthetic_name_and_owned_return_stays_non_safe#01": {
+      "contracts": "return_synthetic_place_boundary",
+      "contracts_sha256": "61df0392bb2c98a491a2ff99f454f6a5ee1ef82afd7ae6e96f6f6059f3aed9d5",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bfad117aa50f9a94653a02023883849e37fe92a10e8d33950608d2f7848d6344",
+      "verdict": "Unknown"
+    },
+    "uncontracted_return_call_stays_unknown#01": {
+      "contracts": "return_synthetic_place_boundary",
+      "contracts_sha256": "61df0392bb2c98a491a2ff99f454f6a5ee1ef82afd7ae6e96f6f6059f3aed9d5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_fn`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "88810857be392c0ddb9d60cb810b9b03725d83c84628ee446fe0fc13065a0b79",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "return_synthetic_place_boundary"
+}

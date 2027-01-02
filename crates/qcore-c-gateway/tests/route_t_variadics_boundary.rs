@@ -38,15 +38,16 @@
 //! freestanding `<stdarg.h>` so every contract position reads identically on
 //! LP64 Linux and LLP64 Windows. Each `source` string defines one function.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
-use qcore_c_gateway::typed_source::{
-    SourceImportProfile, SourceResult, import_source_functions,
-};
+use qcore_c_gateway::typed_source::{SourceImportProfile, SourceResult, import_source_functions};
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 const CONTRACTS: &str = "\
@@ -114,13 +115,14 @@ fn route_t_refusal(source: &str) -> String {
 
 fn analyze_route_g(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{ROUTE_G_HEADER}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -134,8 +136,7 @@ fn route_t_refuses_variadic_function_definition() {
     }
     let reason = route_t_refusal("int subject(int a, ...) { return a; }");
     assert_eq!(
-        reason,
-        "function signature is outside the selected Unix profile",
+        reason, "function signature is outside the selected Unix profile",
         "unexpected Route T refusal: {reason}"
     );
 }
@@ -150,8 +151,7 @@ fn route_t_refuses_variadic_function_with_va_list_body() {
          void subject(const char *fmt, ...) { va_list ap; va_start(ap, fmt); va_end(ap); }",
     );
     assert_eq!(
-        reason,
-        "function signature is outside the selected Unix profile",
+        reason, "function signature is outside the selected Unix profile",
         "unexpected Route T refusal: {reason}"
     );
 }
@@ -325,4 +325,68 @@ fn route_g_refuses_early_return_skipping_va_end() {
         !matches!(result, UnrestrictedLegacyResult::Safe(_)),
         "expected non-Safe for early return skipping va_end, got {result:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/route_t_variadics_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "route_t_variadics_boundary",
+        "subject",
+        "route_t_variadics_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "route_t_variadics_boundary.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "route_t_refuses_variadic_function_definition",
+                route_t_refuses_variadic_function_definition as fn(),
+            ),
+            (
+                "route_t_refuses_variadic_function_with_va_list_body",
+                route_t_refuses_variadic_function_with_va_list_body as fn(),
+            ),
+            (
+                "route_t_refuses_va_arg_in_return_expression",
+                route_t_refuses_va_arg_in_return_expression as fn(),
+            ),
+            (
+                "route_t_refuses_va_arg_in_local_initializer",
+                route_t_refuses_va_arg_in_local_initializer as fn(),
+            ),
+            (
+                "route_t_refuses_va_arg_in_assignment",
+                route_t_refuses_va_arg_in_assignment as fn(),
+            ),
+            (
+                "route_t_refuses_unreachable_va_arg_expression",
+                route_t_refuses_unreachable_va_arg_expression as fn(),
+            ),
+            (
+                "route_g_certifies_balanced_va_start_va_arg_va_end",
+                route_g_certifies_balanced_va_start_va_arg_va_end as fn(),
+            ),
+            (
+                "route_g_certifies_parameter_va_list_read",
+                route_g_certifies_parameter_va_list_read as fn(),
+            ),
+            (
+                "route_g_refuses_unbalanced_va_start_without_va_end",
+                route_g_refuses_unbalanced_va_start_without_va_end as fn(),
+            ),
+            (
+                "route_g_refuses_early_return_skipping_va_end",
+                route_g_refuses_early_return_skipping_va_end as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/route_t_variadics_boundary.verdicts.lock"
+    ));
 }

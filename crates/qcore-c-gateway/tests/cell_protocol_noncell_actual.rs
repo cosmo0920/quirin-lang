@@ -34,22 +34,24 @@
 //!      `Unknown` (non-`Safe`, `descriptor-cell-protocol-broken`).
 //! - Positive controls:
 //!   7. Clean declared flag-guarded cell protocol teardown certifies `Safe`
-//!      (with certificate recheck).
+//!   (with certificate recheck).
 //!   8. Clean declared flag-guarded cell protocol teardown via complement
-//!      early-return guard certifies `Safe` (with certificate recheck).
+//!   early-return guard certifies `Safe` (with certificate recheck).
 //!   9. Clean declared sentinel-guarded cell protocol teardown (`!= -1`)
-//!      certifies `Safe` (with certificate recheck).
+//!   certifies `Safe` (with certificate recheck).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions (plus Monkey's event-loop contract module), not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -165,13 +167,14 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummar
 
 fn analyze(entry: &str, body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{PRELUDE}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         &contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -423,4 +426,64 @@ void clean_sentinel_teardown(struct sent_rec *s) {
         certificate.summary.functions["clean_sentinel_teardown"].status,
         AnalysisStatus::Safe
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/cell_protocol_noncell_actual.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "cell_protocol_noncell_actual",
+        "per-case",
+        "cell_protocol_noncell_actual",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("monkey/event_loop.qv", EVENT_LOOP),
+            ("cell_protocol_noncell_actual.qv", SYNTHETIC_CONTRACTS),
+        ]),
+        &[
+            (
+                "noncell_member_to_uncontracted_helper_stays_unknown",
+                noncell_member_to_uncontracted_helper_stays_unknown as fn(),
+            ),
+            (
+                "noncell_member_to_cell_bearing_call_stays_unknown",
+                noncell_member_to_cell_bearing_call_stays_unknown as fn(),
+            ),
+            (
+                "unmodeled_record_expr_to_helper_stays_unknown",
+                unmodeled_record_expr_to_helper_stays_unknown as fn(),
+            ),
+            (
+                "skipping_cell_guard_before_release_stays_unknown",
+                skipping_cell_guard_before_release_stays_unknown as fn(),
+            ),
+            (
+                "unrestored_flag_after_release_stays_unknown",
+                unrestored_flag_after_release_stays_unknown as fn(),
+            ),
+            (
+                "noncell_member_call_in_release_window_stays_unknown",
+                noncell_member_call_in_release_window_stays_unknown as fn(),
+            ),
+            (
+                "clean_declared_flag_protocol_teardown_certifies_safe",
+                clean_declared_flag_protocol_teardown_certifies_safe as fn(),
+            ),
+            (
+                "clean_declared_complement_guard_teardown_certifies_safe",
+                clean_declared_complement_guard_teardown_certifies_safe as fn(),
+            ),
+            (
+                "clean_declared_sentinel_protocol_teardown_certifies_safe",
+                clean_declared_sentinel_protocol_teardown_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/cell_protocol_noncell_actual.verdicts.lock"
+    ));
 }

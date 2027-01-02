@@ -1,0 +1,111 @@
+{
+  "cases": {
+    "atomic_counter_step_stays_refused#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic increment or decrement` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cab7be78d1210842d60bc0c5079eb680925540466a23de30be327faf387dd1dc",
+      "verdict": "Unknown"
+    },
+    "descriptor_counter_step_stays_refused#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"unmodeled expression may mutate a formal resource identity\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "26190ca307e83aa75e398d4442197e0285a170a39af97153a112a88063c1d477",
+      "verdict": "Unknown"
+    },
+    "double_pointer_step_stays_refused#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [
+        "UnknownAlias { variable: \"argv\" }",
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ee9fbc039ebddee3b36db61690abfee726b02b93bff687daf379f279ece6456b",
+      "verdict": "Unknown"
+    },
+    "single_level_const_and_restrict_pointer_steps_alongside_opaque_local_certify#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1602ca47047af800b2ca63c77bc40e5e37477cd5fc1d2fba401b538e47488de3",
+      "verdict": "Safe"
+    },
+    "size_type_counter_steps_alongside_function_pointer_local_certify#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ae74c6e017bc866a26aa0f48d86950fd2ea538649b9c40cf35287f4cad57d11e",
+      "verdict": "Safe"
+    },
+    "stepping_sole_name_of_tracked_allocation_stays_refused#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 5 }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "855143f7df94f099697ddb4aba284a453d47c5a42f76f1a6b5c253bea1ba2265",
+      "verdict": "Unsafe"
+    },
+    "tracked_allocation_alias_pointer_step_alongside_opaque_local_certifies#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8392e81c323928b64ff2e8851e14a92439ca5100cb18120b6a6099f2692b3fc6",
+      "verdict": "Safe"
+    },
+    "typedef_scalar_counter_steps_alongside_struct_with_callback_certify#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "83e214766ac157b59a73de8cc104f206bd4a10b11b0688b5ebf5030aa68c123c",
+      "verdict": "Safe"
+    },
+    "void_pointer_step_stays_refused#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "385cdb33b89f777ea830572b3dbe97eef50039452c77cf59464bd379ec6045d5",
+      "verdict": "Unknown"
+    },
+    "volatile_counter_step_stays_refused#01": {
+      "contracts": "index_traversal_step_untyped",
+      "contracts_sha256": "4fee5b5f924207d68dbcdd8263ae09532e25188cb99ce8e73faaf66d28e8c623",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3dc96968654941c88b1cb50466ae152f9aa61d659ad4017339e0e8e51f9ecbbf",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "index_traversal_step_untyped"
+}

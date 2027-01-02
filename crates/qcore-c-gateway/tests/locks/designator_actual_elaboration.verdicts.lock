@@ -1,0 +1,91 @@
+{
+  "cases": {
+    "direct_contracted_call_remains_safe_with_certificate_recheck#01": {
+      "contracts": "designator_actual_elaboration",
+      "contracts_sha256": "ccc3c29c3f513609ff4abb545d6018e5e48a654102ea8b7ffb289aa95f777412",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3f28791ca9b83d9f31636d86efee90bc1962382a94ddb5ad779c32b5523146f2",
+      "verdict": "Safe"
+    },
+    "direct_contracted_call_with_elaborated_scalar_expr_is_safe#01": {
+      "contracts": "designator_actual_elaboration",
+      "contracts_sha256": "ccc3c29c3f513609ff4abb545d6018e5e48a654102ea8b7ffb289aa95f777412",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "82d99eb3af42b00999b0f6f06ac766462a05f54a36554147c8757a4f3cbbb871",
+      "verdict": "Safe"
+    },
+    "function_designator_passed_as_actual_refuses_fail_closed_without_indirect_call_label#01": {
+      "contracts": "designator_actual_elaboration",
+      "contracts_sha256": "ccc3c29c3f513609ff4abb545d6018e5e48a654102ea8b7ffb289aa95f777412",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `register_cb`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "879a50f0f5baa040f3d759f85e94d68a304d0363905c745983d59abf1ba9cf9c",
+      "verdict": "Unknown"
+    },
+    "genuine_indirect_call_through_deref_in_elaborated_expr_refuses_fail_closed#01": {
+      "contracts": "designator_actual_elaboration",
+      "contracts_sha256": "ccc3c29c3f513609ff4abb545d6018e5e48a654102ea8b7ffb289aa95f777412",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "563eab48077c6a489769a6940af456859118862de003574ee60366b66e506acb",
+      "verdict": "Unknown"
+    },
+    "genuine_indirect_call_through_formal_refuses_fail_closed#01": {
+      "contracts": "designator_actual_elaboration",
+      "contracts_sha256": "ccc3c29c3f513609ff4abb545d6018e5e48a654102ea8b7ffb289aa95f777412",
+      "diagnostics": [
+        "Unsupported { description: \"call through unguarded nullable function-pointer formal `fp`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e93138e140a269dcdf10dbd4b0313be982db6ee2681b3c99a1fa346576ab2e4f",
+      "verdict": "Unknown"
+    },
+    "genuine_indirect_call_through_struct_member_refuses_fail_closed#01": {
+      "contracts": "designator_actual_elaboration",
+      "contracts_sha256": "ccc3c29c3f513609ff4abb545d6018e5e48a654102ea8b7ffb289aa95f777412",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b8cf28d5c9b7ddaec7ce941faed4342b8a3c897a7289742c9a0bad13892c2912",
+      "verdict": "Unknown"
+    },
+    "leak_alongside_designator_actual_never_safe#01": {
+      "contracts": "designator_actual_elaboration",
+      "contracts_sha256": "ccc3c29c3f513609ff4abb545d6018e5e48a654102ea8b7ffb289aa95f777412",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }",
+        "Unsupported { description: \"call to uncontracted function `register_cb`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3780149be8355838e198faefa8eca20c89a003c1cf4dd13bfc11414aaad8f5c8",
+      "verdict": "Unsafe"
+    },
+    "unmodeled_builtin_inside_elaborated_expr_refuses_fail_closed_without_indirect_call_label#01": {
+      "contracts": "designator_actual_elaboration",
+      "contracts_sha256": "ccc3c29c3f513609ff4abb545d6018e5e48a654102ea8b7ffb289aa95f777412",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__builtin_clz`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fca983eb464ad751d65d9242ea3510aeaabde0ef14d48909bdfa8544c0eda50a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "designator_actual_elaboration"
+}

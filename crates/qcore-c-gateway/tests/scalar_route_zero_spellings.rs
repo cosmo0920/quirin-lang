@@ -35,9 +35,12 @@
 //! All C fixtures declare only `void *` and `int` contract signatures (LLP64
 //! and LP64 identical).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    UnrestrictedLegacyResult,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -92,13 +95,14 @@ impl Run {
 
 fn run(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap();
     match outcome {
@@ -124,7 +128,9 @@ fn run(body: &str) -> Run {
             reason, partial, ..
         } => {
             let Some(report) = partial else {
-                panic!("gateway rejected subject without partial report:\n{source}\nreason: {reason}")
+                panic!(
+                    "gateway rejected subject without partial report:\n{source}\nreason: {reason}"
+                )
             };
             let func = report.functions.get("subject").expect("missing `subject`");
             Run {
@@ -143,56 +149,11 @@ fn clang_available() -> bool {
 }
 
 const CANONICAL_ZERO_SPELLINGS: &[&str] = &[
-    "0",
-    "0u",
-    "0U",
-    "0l",
-    "0L",
-    "0ul",
-    "0UL",
-    "0uL",
-    "0Ul",
-    "0lu",
-    "0LU",
-    "0lU",
-    "0Lu",
-    "0ll",
-    "0LL",
-    "0ull",
-    "0ULL",
-    "0uLL",
-    "0Ull",
-    "0llu",
-    "0LLU",
-    "0llU",
-    "0LLu",
-    "00",
-    "000",
-    "00u",
-    "00L",
-    "00ULL",
-    "0x0",
-    "0X0",
-    "0x00",
-    "0X0000",
-    "0x0u",
-    "0x0U",
-    "0x0l",
-    "0x0L",
-    "0x0ul",
-    "0x0UL",
-    "0x0ll",
-    "0x0LL",
-    "0x0ull",
-    "0x0ULL",
-    "'\\0'",
-    "'\\00'",
-    "'\\000'",
-    "'\\x0'",
-    "'\\x00'",
-    "(0u)",
-    "((0x0))",
-    "('\\0')",
+    "0", "0u", "0U", "0l", "0L", "0ul", "0UL", "0uL", "0Ul", "0lu", "0LU", "0lU", "0Lu", "0ll",
+    "0LL", "0ull", "0ULL", "0uLL", "0Ull", "0llu", "0LLU", "0llU", "0LLu", "00", "000", "00u",
+    "00L", "00ULL", "0x0", "0X0", "0x00", "0X0000", "0x0u", "0x0U", "0x0l", "0x0L", "0x0ul",
+    "0x0UL", "0x0ll", "0x0LL", "0x0ull", "0x0ULL", "'\\0'", "'\\00'", "'\\000'", "'\\x0'",
+    "'\\x00'", "(0u)", "((0x0))", "('\\0')",
 ];
 
 /// Every canonical C11 integer/character literal zero spelling in an
@@ -374,10 +335,8 @@ fn non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed() 
 
     // String literal `"\0"` is a non-null pointer to a static 1-byte array,
     // never a null pointer constant.
-    let string_lit = run(
-        "void subject(void) { const char *s = \"\\0\"; (void)s; \
-         void *p = q_alloc(); if (s) { q_free(p); q_free(p); } q_free(p); }",
-    );
+    let string_lit = run("void subject(void) { const char *s = \"\\0\"; (void)s; \
+         void *p = q_alloc(); if (s) { q_free(p); q_free(p); } q_free(p); }");
     assert_ne!(
         string_lit.status,
         AnalysisStatus::Safe,
@@ -386,10 +345,8 @@ fn non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed() 
     );
 
     // Parameter / identifier is not a literal zero.
-    let param_init = run(
-        "void subject(int param) { int flag = param; (void)flag; \
-         void *p = q_alloc(); if (flag) { q_free(p); q_free(p); } q_free(p); }",
-    );
+    let param_init = run("void subject(int param) { int flag = param; (void)flag; \
+         void *p = q_alloc(); if (flag) { q_free(p); q_free(p); } q_free(p); }");
     assert_ne!(
         param_init.status,
         AnalysisStatus::Safe,
@@ -399,7 +356,9 @@ fn non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed() 
 
     // Non-zero / float / char / expression operands in `==` comparisons must
     // not be treated as null comparisons.
-    for rhs in ["1", "01", "0x1", "'0'", "'a'", "0.0", "0e0", "1 - 1", "param"] {
+    for rhs in [
+        "1", "01", "0x1", "'0'", "'a'", "0.0", "0e0", "1 - 1", "param",
+    ] {
         let cmp = run(&format!(
             "void subject(int param) {{ (void)param; int flag = 0; (void)flag; \
              void *p = q_alloc(); if (flag != {rhs}) {{ q_free(p); q_free(p); }} q_free(p); }}"
@@ -435,4 +394,53 @@ fn constant_do_while_zero_spellings_remains_decoupled() {
             result.diagnostics
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/scalar_route_zero_spellings.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "scalar_route_zero_spellings",
+        "subject",
+        "scalar_route_zero_spellings",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "q_base.qcore",
+            include_str!("fixtures/contracts/q_base.qv"),
+        )]),
+        &[
+            (
+                "canonical_zero_spellings_in_initializer_prune_dead_if_arm",
+                canonical_zero_spellings_in_initializer_prune_dead_if_arm as fn(),
+            ),
+            (
+                "canonical_zero_spellings_in_equality_comparisons_are_admitted",
+                canonical_zero_spellings_in_equality_comparisons_are_admitted as fn(),
+            ),
+            (
+                "void_pointer_cast_zero_spellings_are_admitted",
+                void_pointer_cast_zero_spellings_are_admitted as fn(),
+            ),
+            (
+                "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge",
+                canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge as fn(),
+            ),
+            (
+                "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed",
+                non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed
+                    as fn(),
+            ),
+            (
+                "constant_do_while_zero_spellings_remains_decoupled",
+                constant_do_while_zero_spellings_remains_decoupled as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/scalar_route_zero_spellings.verdicts.lock"
+    ));
 }

@@ -22,11 +22,11 @@
 //!    borrowing branch, or before branching; or
 //! 2. an unmodeled indirect write (`*(int *)((char *)p + 4) = 1;`) on either
 //!    branch
-//! produces `Unknown` for the helper itself AND publishes NO exit-specific
-//! relational summary, so callers testing the helper's return code
-//! (`if (blocked_helper(p, c) == 0) { } else { q_free(p); }`, `!= 0`, or
-//! stored-return `int rc = blocked_helper(p, c); if (rc == 0) ...`) stay
-//! `Unknown` (never `Safe`).
+//!    produces `Unknown` for the helper itself AND publishes NO exit-specific
+//!    relational summary, so callers testing the helper's return code
+//!    (`if (blocked_helper(p, c) == 0) { } else { q_free(p); }`, `!= 0`, or
+//!    stored-return `int rc = blocked_helper(p, c); if (rc == 0) ...`) stay
+//!    `Unknown` (never `Safe`).
 //!
 //! Positive controls confirm that a clean local helper returning `0` on
 //! release (or transfer) and `-1` on borrow establishes an exit-specific
@@ -38,8 +38,35 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g_function(source: &str, function: &str) -> clang_gap::G {
+    let run = clang_gap::g_function(source, function);
+    verdict_lock::record_running_case(
+        &format!(
+            "// entry: {function}\n{}\n{source}\n",
+            clang_gap::DECLARATIONS
+        ),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // LLP64-safe uncontracted helper declaration (`__SIZE_TYPE__` via
 // `clang_gap::DECLARATIONS`, no plain `long`, no `typedef enum`).
@@ -225,4 +252,47 @@ fn positive_control_clean_helper_establishes_exit_specific_summary_and_certifies
         let run = gs(&source);
         assert!(run.safe(), "{id}: expected Safe, got {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/exit_specific_blocked_helpers.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "exit_specific_blocked_helpers",
+        "per-case",
+        "exit_specific_blocked_helpers",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "blocked_helper_with_uncontracted_call_stays_unknown_and_publishes_no_summary",
+                blocked_helper_with_uncontracted_call_stays_unknown_and_publishes_no_summary
+                    as fn(),
+            ),
+            (
+                "blocked_helper_with_unmodeled_indirect_write_stays_unknown_and_publishes_no_summary",
+                blocked_helper_with_unmodeled_indirect_write_stays_unknown_and_publishes_no_summary
+                    as fn(),
+            ),
+            (
+                "positive_control_clean_helper_establishes_exit_specific_summary_and_certifies_safe",
+                positive_control_clean_helper_establishes_exit_specific_summary_and_certifies_safe
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/exit_specific_blocked_helpers.verdicts.lock"
+    ));
 }

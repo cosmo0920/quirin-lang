@@ -43,11 +43,14 @@
 //! contract positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions loaded with `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -175,13 +178,14 @@ struct CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -419,4 +423,44 @@ fn contracted_neutral_inner_callees_in_printf_family_certify_safe() {
             res.diagnostics
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/printf_nested_inner_callees.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "printf_nested_inner_callees",
+        "subject",
+        "printf_nested_inner_callees",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "printf_nested_inner_callees.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "uncontracted_whole_variadic_arg_inner_callee_stays_unknown",
+                uncontracted_whole_variadic_arg_inner_callee_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_expr_wrapped_variadic_arg_inner_callee_stays_unknown",
+                uncontracted_expr_wrapped_variadic_arg_inner_callee_stays_unknown as fn(),
+            ),
+            (
+                "indirect_inner_missing_tail_and_conflicting_siblings_stay_unknown",
+                indirect_inner_missing_tail_and_conflicting_siblings_stay_unknown as fn(),
+            ),
+            (
+                "contracted_neutral_inner_callees_in_printf_family_certify_safe",
+                contracted_neutral_inner_callees_in_printf_family_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/printf_nested_inner_callees.verdicts.lock"
+    ));
 }

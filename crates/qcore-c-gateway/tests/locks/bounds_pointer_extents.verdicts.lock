@@ -1,0 +1,100 @@
+{
+  "cases": {
+    "fixed_array_out_of_bounds_write_never_certifies_safe#01": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "19ebeddad48f9597389d96708e0c446dca0b090755ae906260e2f5e00efb0cc4",
+      "verdict": "Unsafe"
+    },
+    "fixed_array_proved_constant_write_certifies_safe#01": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7287c2151a2655cf1baa8200c557983eee2c83ee12b6c349abc6cbe9217671ff",
+      "verdict": "Safe"
+    },
+    "fixed_array_proved_loop_bounded_write_certifies_safe#01": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fb11948cd50a66ebc65643766632c7d53e2f3dee527f2db783e633b42857fbe5",
+      "verdict": "Safe"
+    },
+    "formal_pointer_parameter_write_stays_unknown_missing_extent#01": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cfd9ad81eb54af37f5e46d9c3b7c635d05f3288e078746ddade2d0d0ad703555",
+      "verdict": "Unknown"
+    },
+    "pointer_passed_across_unmodeled_call_stays_unknown_missing_extent#01": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: `uncontracted_step` argument 1 is a pointer and `uncontracted_step` states no bounds contract"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2bfabd26300985f13511f76fb41d0d19fba82201546d86efabb4ea4ea173d591",
+      "verdict": "Unknown"
+    },
+    "struct_pointer_member_write_stays_unknown_missing_extent#01": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: no extent established for `s`",
+        "bounds-missing-extent: no extent established for this pointer"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df0afa97de03f5e6ed27e047435737de6494479b80b788824722a78d5bdcbe3b",
+      "verdict": "Unknown"
+    },
+    "struct_pointer_member_write_stays_unknown_missing_extent#02": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: no extent established for this pointer"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0fcd24b3c32bd7904de91457b5c7d096fec317d6a601c46be6d9c320c5ca7002",
+      "verdict": "Unknown"
+    },
+    "uncontracted_call_returned_pointer_write_stays_unknown_missing_extent#01": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "868110ced8a2752262217c9047d1a7bf9e2bb990ca61db8b25c7b11ea0f1ac57",
+      "verdict": "Unknown"
+    },
+    "uncontracted_call_returned_pointer_write_stays_unknown_missing_extent#02": {
+      "contracts": "bounds_pointer_extents",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: unsupported pointer form"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "31e45b635fefdc81406a4dc56a498ea3a04893e6d359f4e3aac19425d55ae762",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "bounds_pointer_extents"
+}

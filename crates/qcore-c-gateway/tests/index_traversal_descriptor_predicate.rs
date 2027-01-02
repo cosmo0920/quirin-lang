@@ -21,11 +21,14 @@
 //! Uses `__SIZE_TYPE__` and `__INTPTR_TYPE__` so declarations are identical
 //! under LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -69,13 +72,18 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str, extra_contracts: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(extra_contracts),
+        if extra_contracts.is_empty() {
+            ""
+        } else {
+            "added contract: w borrows its descriptor formal"
+        },
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -308,4 +316,52 @@ void w(int flag) {\n\
         status, "Safe",
         "descriptor joined with 0 and closed unguarded must never certify Safe: {keys:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/index_traversal_descriptor_predicate.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "index_traversal_descriptor_predicate",
+        "w",
+        "index_traversal_descriptor_predicate",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("index_traversal_descriptor_predicate.qcore", CONTRACTS),
+            (
+                "own_descriptor_formal.qcore",
+                OWN_DESCRIPTOR_FORMAL_CONTRACT,
+            ),
+        ]),
+        &[
+            (
+                "ordinary_non_descriptor_scalar_counters_and_copies_certify",
+                ordinary_non_descriptor_scalar_counters_and_copies_certify as fn(),
+            ),
+            (
+                "descriptor_copied_and_joined_across_loop_keeps_obligation",
+                descriptor_copied_and_joined_across_loop_keeps_obligation as fn(),
+            ),
+            (
+                "descriptor_one_sided_target_free_join_and_return_refuses",
+                descriptor_one_sided_target_free_join_and_return_refuses as fn(),
+            ),
+            (
+                "descriptor_unbound_copy_refuses_scalar_copy_exemption",
+                descriptor_unbound_copy_refuses_scalar_copy_exemption as fn(),
+            ),
+            (
+                "opened_descriptor_joined_with_sentinel_across_branch_never_certifies_unguarded",
+                opened_descriptor_joined_with_sentinel_across_branch_never_certifies_unguarded
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/index_traversal_descriptor_predicate.verdicts.lock"
+    ));
 }

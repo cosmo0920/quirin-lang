@@ -30,11 +30,14 @@
 //! Lean parity: `QCore.InPlaceResidualPairs`
 //! (`proof/AuditInPlaceResidualPairs.lean`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -152,13 +155,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -307,4 +311,49 @@ fn declared_balanced_in_place_pair_is_safe() {
         assert_eq!(run.status, AnalysisStatus::Safe, "{source}: {run:?}");
         assert!(run.diagnostics.is_empty(), "{source}: {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/in_place_residual_pairs.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "in_place_residual_pairs",
+        "subject",
+        "in_place_residual_pairs",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "synthetic/in_place_residual_pairs.qv",
+                SYNTHETIC_IN_PLACE_CONTRACTS,
+            ),
+            ("libc/threads.qv", THREADS),
+        ]),
+        &[
+            (
+                "undeclared_in_place_pairs_stay_unknown",
+                undeclared_in_place_pairs_stay_unknown as fn(),
+            ),
+            (
+                "declared_in_place_missing_destroy_is_leak",
+                declared_in_place_missing_destroy_is_leak as fn(),
+            ),
+            (
+                "declared_in_place_double_destroy_is_double_release",
+                declared_in_place_double_destroy_is_double_release as fn(),
+            ),
+            (
+                "mismatched_destroy_is_never_safe",
+                mismatched_destroy_is_never_safe as fn(),
+            ),
+            (
+                "declared_balanced_in_place_pair_is_safe",
+                declared_balanced_in_place_pair_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/in_place_residual_pairs.verdicts.lock"));
 }

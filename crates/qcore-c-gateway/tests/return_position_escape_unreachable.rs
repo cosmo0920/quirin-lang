@@ -51,11 +51,14 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, CCompilerDialect, LegacyDiagnosticKind,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -101,9 +104,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent RETURN-POSITION-ESCAPE-UNREACHABLE test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent RETURN-POSITION-ESCAPE-UNREACHABLE test: {reason}");
             false
         }
     }
@@ -141,7 +142,7 @@ impl Run {
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
     let text = format!("{HEADERS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             dialect: CCompilerDialect::Gnu17,
@@ -149,6 +150,7 @@ fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -435,4 +437,64 @@ struct link_node *subject(struct chain_view *view) {
         AnalysisStatus::Safe,
         "returning an untracked F4 pointer chain with no live obligations must certify Safe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_position_escape_unreachable.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_position_escape_unreachable",
+        "subject",
+        "return_position_escape_unreachable",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "test/return_position_escape_unreachable.qv",
+            ALLOC_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "returning_released_pointer_stays_non_safe",
+                returning_released_pointer_stays_non_safe as fn(),
+            ),
+            (
+                "returning_second_live_while_leaking_first_stays_non_safe",
+                returning_second_live_while_leaking_first_stays_non_safe as fn(),
+            ),
+            (
+                "returning_uncontracted_call_while_holding_live_stays_non_safe",
+                returning_uncontracted_call_while_holding_live_stays_non_safe as fn(),
+            ),
+            (
+                "returning_offset_pointer_over_live_alloc_stays_non_safe",
+                returning_offset_pointer_over_live_alloc_stays_non_safe as fn(),
+            ),
+            (
+                "returning_interior_field_address_over_live_alloc_stays_non_safe",
+                returning_interior_field_address_over_live_alloc_stays_non_safe as fn(),
+            ),
+            (
+                "returning_untracked_chain_while_holding_live_stays_non_safe",
+                returning_untracked_chain_while_holding_live_stays_non_safe as fn(),
+            ),
+            (
+                "direct_live_owned_return_certifies_safe",
+                direct_live_owned_return_certifies_safe as fn(),
+            ),
+            (
+                "release_first_and_return_second_certifies_safe",
+                release_first_and_return_second_certifies_safe as fn(),
+            ),
+            (
+                "untracked_chain_return_with_no_live_alloc_certifies_safe",
+                untracked_chain_return_with_no_live_alloc_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/return_position_escape_unreachable.verdicts.lock"
+    ));
 }

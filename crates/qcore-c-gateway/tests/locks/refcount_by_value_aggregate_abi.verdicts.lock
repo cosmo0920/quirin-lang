@@ -1,0 +1,123 @@
+{
+  "cases": {
+    "by_pointer_borrowed_callee_certifies_safe#01": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "155b9d50a1b63720868e55c93529ff7b6d00de8c69abbae0dc059e778cea4815",
+      "verdict": "Safe"
+    },
+    "by_pointer_borrowed_callee_certifies_safe#02": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1ceb8788447daba96a7ddecd95f9b4a2396f8e47bd255f60e79fcb03f1c428c7",
+      "verdict": "Safe"
+    },
+    "by_pointer_borrowed_callee_certifies_safe#03": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "09d65c1afbe681dc16c1f6c06f86e4d9ac21c92b9f81fce70c743d6a5206b96e",
+      "verdict": "Safe"
+    },
+    "by_value_pointer_bearing_struct_return_stays_non_safe#01": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `make_by_val`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aa6c2ed137cb168abd8895bd85a0384cc80d5f1aaae0ca6e01344e04a2bab251",
+      "verdict": "Unknown"
+    },
+    "by_value_pointer_bearing_struct_return_stays_non_safe#02": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to `make_by_val_contracted` whose declared contract was withdrawn against its C declaration in this translation unit (abi-unreadable-declaration)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aa014d2bc9ce3377ad1b5a5e9aee88ef76e050ba1d474ffacd1830bd2fb4cb9b",
+      "verdict": "Unknown"
+    },
+    "by_value_struct_carrying_ref_or_owned_pointer_stays_non_safe#01": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"call to uncontracted function `consume_by_val`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bb93b3e59670b32913c38d59d00f0b599644395e73ca94a4093957ac6581b1e7",
+      "verdict": "Unknown"
+    },
+    "by_value_struct_carrying_ref_or_owned_pointer_stays_non_safe#02": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0106599c7cb1c19bf8f42b48bcbc0e23069951d6988d8267073e7fb98ff08d3d",
+      "verdict": "Unknown"
+    },
+    "by_value_struct_carrying_ref_or_owned_pointer_stays_non_safe#03": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"call to uncontracted function `consume_by_val`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f05f291bb55e8643ebbbd2f91a38de371aba397048750de91a4b541331ff8dd2",
+      "verdict": "Unknown"
+    },
+    "by_value_struct_carrying_ref_or_owned_pointer_stays_non_safe#04": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cae979ce0ed93e38f63d7429b69d43539d267c8040c2a3ede670cad33a14c5a6",
+      "verdict": "Unknown"
+    },
+    "uncontracted_by_value_struct_param_stays_non_safe#01": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `consume_by_val`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "18db43c7c868d4aa6d5fb656431ba18ab853ae27d42c3223e931f3393b6dde3b",
+      "verdict": "Unknown"
+    },
+    "uncontracted_by_value_struct_param_stays_non_safe#02": {
+      "contracts": "refcount_by_value_aggregate_abi",
+      "contracts_sha256": "c41f92f655b1fe33ca23418361ac1355d5000834e3e8ee927e7950c2b32e44b6",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9f5a9fcd035082aee5c89de73ac9ec1025289a321e85cd589c715e2df13b9cb5",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refcount_by_value_aggregate_abi"
+}

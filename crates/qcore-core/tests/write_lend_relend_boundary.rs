@@ -36,9 +36,7 @@
 //!   - two disjoint non-transitive lends from the owner are both admitted and
 //!     cleanly returned.
 
-use qcore_core::ownership::{
-    Footprint, OwnershipError, OwnershipOp, check_ownership,
-};
+use qcore_core::ownership::{Footprint, OwnershipError, OwnershipOp, check_ownership};
 use qcore_core::scalar_types::FloatEffects;
 use qcore_core::std_buffer::{
     BUFFER_RESOURCE_TYPE, BYTE_AXIS, BufferError, BufferEvent, BufferOperand, BufferProgram,
@@ -264,7 +262,13 @@ fn owner_access_and_drop_while_lent_refuse_fail_closed() {
     // Rangeless owner read or write while lent refuses.
     let rangeless_owner_read = vec![
         acquire_bytes(1, "buf", 8),
-        lend_bytes("buf", "loan", 2, 6, vec![OwnershipOp::Read("buf".to_owned())]),
+        lend_bytes(
+            "buf",
+            "loan",
+            2,
+            6,
+            vec![OwnershipOp::Read("buf".to_owned())],
+        ),
         OwnershipOp::Drop("buf".to_owned()),
     ];
     assert_eq!(
@@ -277,7 +281,13 @@ fn owner_access_and_drop_while_lent_refuse_fail_closed() {
     // Dropping the owner while lent refuses.
     let owner_drop = vec![
         acquire_bytes(1, "buf", 8),
-        lend_bytes("buf", "loan", 2, 6, vec![OwnershipOp::Drop("buf".to_owned())]),
+        lend_bytes(
+            "buf",
+            "loan",
+            2,
+            6,
+            vec![OwnershipOp::Drop("buf".to_owned())],
+        ),
         OwnershipOp::Drop("buf".to_owned()),
     ];
     assert_eq!(
@@ -288,7 +298,13 @@ fn owner_access_and_drop_while_lent_refuse_fail_closed() {
     // Dropping the borrower or writing outside the borrower's range refuses.
     let borrower_drop = vec![
         acquire_bytes(1, "buf", 8),
-        lend_bytes("buf", "loan", 2, 6, vec![OwnershipOp::Drop("loan".to_owned())]),
+        lend_bytes(
+            "buf",
+            "loan",
+            2,
+            6,
+            vec![OwnershipOp::Drop("loan".to_owned())],
+        ),
         OwnershipOp::Drop("buf".to_owned()),
     ];
     assert_eq!(

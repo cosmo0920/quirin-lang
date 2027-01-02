@@ -1,0 +1,146 @@
+{
+  "cases": {
+    "caller_receiving_filled_t_ptr_ptr_from_helper_and_freeing_outer_stays_unknown#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items\" }",
+        "Unsupported { description: \"call to uncontracted function `make_items`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5d36bd48bd70260300d0d2921e86ea923832aba5247b8793b65e5afaaedc4fe0",
+      "verdict": "Unknown"
+    },
+    "counted_loop_stored_elements_with_outer_only_free_is_unsafe_leak#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d7d2a531f36a7c501829fbb64ab7e4dae5b902c02ba57aadef56d566761fa1b9",
+      "verdict": "Unsafe"
+    },
+    "dynamic_index_expression_release_stays_unknown#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "Leak { acquisition_line: 11 }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3ba8fd5267f834e87e6889e2dc6993f3ea396abdb45fb6cb4ce8d94eefb9a8fb",
+      "verdict": "Unsafe"
+    },
+    "dynamic_index_release_of_stored_element_stays_unknown#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items[idx]\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1b8150ba039b45675efe6648b9b2f48ea6d5399047a931f8b5c166ae22641632",
+      "verdict": "Unknown"
+    },
+    "empty_nonnull_t_ptr_ptr_allocated_with_q_calloc_and_freed_certifies_safe#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "997185944615942a03bd8dfa9b9915e2f590171748c88f3fa5e34f8536437be3",
+      "verdict": "Safe"
+    },
+    "empty_nullable_t_ptr_ptr_allocated_with_q_calloc_and_freed_certifies_safe#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b7a808cb70da95e91592d9ac1a3c9b197112ec9c202c68ed328a34bb4086d7bb",
+      "verdict": "Safe"
+    },
+    "empty_nullable_t_ptr_ptr_freed_on_both_branches_certifies_safe#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ad3d36c876bedd2fc85ac7ad9196174e0a7c2d24ccddca72d375ee57355dc176",
+      "verdict": "Safe"
+    },
+    "stored_owned_element_with_outer_only_free_is_unsafe_leak#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "Leak { acquisition_line: 11 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2332015ab5868c25f921c231700b4af88b51136ba77eec1e6db8922a90cf57ca",
+      "verdict": "Unsafe"
+    },
+    "uncounted_dynamic_index_store_and_free_outer_stays_non_safe#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "Leak { acquisition_line: 11 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "26a8cbb97908287cd5ce53690a20f88a73634f088a5ddb82de2a2beb5c0b3611",
+      "verdict": "Unsafe"
+    },
+    "unguarded_nullable_t_ptr_ptr_append_store_stays_unknown#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled expression may mutate a formal resource identity\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0782442231e798cc01d4bfc6f4ce2dab69f233017ca6bd35a9091041c08f8aed",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_t_ptr_ptr_store_and_return_stays_unknown#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "Unsupported { description: \"possibly-null resource `items` returned under a non-null result mode\" }",
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7eb8e501da750a14ff74bc904cb2248e3fb972688df7a49757832a9cb60e1a6c",
+      "verdict": "Unknown"
+    },
+    "unmodeled_dynamic_index_store_and_free_outer_stays_unknown#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "Unsupported { description: \"resource call with a formal embedded in an unmodeled expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "29e0ef94e171b7872f006eb79a94666be1b7f962edbc3e6d044cd0ebf9315fac",
+      "verdict": "Unknown"
+    },
+    "unmodeled_dynamic_index_store_and_return_stays_unknown#01": {
+      "contracts": "collection_arrays_unresolved",
+      "contracts_sha256": "2711b1d00ebe3fcbd661b115bc18cb34f80f242dc9c80f4a495f27ee8255e8bf",
+      "diagnostics": [
+        "Unsupported { description: \"discarded owned result of resource API `q_alloc`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6889f00e20a7e404a5f90fed1772585ae6edeb377960648f51956f8ebce5dbd2",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "collection_arrays_unresolved"
+}

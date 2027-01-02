@@ -312,7 +312,9 @@ fn a_write_of_the_name_itself_keeps_its_refusal() {
         "`(p) = q` beside `p->count++`",
         "int w(struct x_rec *p, struct x_rec *q, int k) { for (; k < 3; p->count++, (p) = q) { k = 4; } x_record_free(p); return k; }",
         "Unknown",
-        &["unknown_alias:p", MUTATE],
+        // Read in order by card CG02-FOR-CLAUSE-SEQUENCES: the rebinding itself
+        // is now the refusal.
+        &["unknown_alias:p", "unknown_alias:q"],
     );
 }
 
@@ -355,16 +357,19 @@ fn every_other_shape_keeps_its_refusal() {
         &["unknown_alias:p", MUTATE],
     );
     expect(
+        // Deliberate pin update, card CG02-FOR-CLAUSE-SEQUENCES: each operand
+        // is decided as it is alone.
         "a compound assignment in a comma",
         "int w(int *n, int k) { for (; k < 3; *n += 1, k++) { k = 4; } return k; }",
-        "Unknown",
-        &[MUTATE],
+        "Safe",
+        &[],
     );
     expect(
+        // Deliberate pin update, card CG02-FOR-CLAUSE-SEQUENCES.
         "a protected name as a value",
         "int w(int *n, int k) { int c = 0; for (; k < 3; c = *n, (*n)++) { k = 4; } return c; }",
-        "Unknown",
-        &[MUTATE],
+        "Safe",
+        &[],
     );
     expect(
         "a discarded cast",

@@ -19,10 +19,13 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`, no
 //! plain `long` at contract positions, no `typedef enum`, no hosted headers).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -87,13 +90,14 @@ fn clang_available() -> bool {
 
 fn status_of(body: &str) -> (&'static str, String) {
     let source = format!("{DECLARATIONS}\n{body}");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     match &result {
@@ -283,4 +287,49 @@ fn owned_and_formal_value_stores_and_freed_bases_refuse() {
         "freed base through pointer typedef `r->x = 1;`",
         "void w(void) { rec_ptr_t r = x_rec_new(1); x_rec_free(r); r->x = 1; }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/sub_object_store_root_typedef.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "sub_object_store_root_typedef",
+        "w",
+        "sub_object_store_root_typedef",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "sub_object_store_root_typedef.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "untagged_struct_typedef_roots_are_admitted",
+                untagged_struct_typedef_roots_are_admitted as fn(),
+            ),
+            (
+                "pointer_typedef_roots_are_admitted",
+                pointer_typedef_roots_are_admitted as fn(),
+            ),
+            (
+                "defining_pointer_typedef_roots_are_admitted",
+                defining_pointer_typedef_roots_are_admitted as fn(),
+            ),
+            (
+                "union_and_incomplete_typedef_roots_refuse",
+                union_and_incomplete_typedef_roots_refuse as fn(),
+            ),
+            ("file_scope_roots_refuse", file_scope_roots_refuse as fn()),
+            (
+                "owned_and_formal_value_stores_and_freed_bases_refuse",
+                owned_and_formal_value_stores_and_freed_bases_refuse as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/sub_object_store_root_typedef.verdicts.lock"
+    ));
 }

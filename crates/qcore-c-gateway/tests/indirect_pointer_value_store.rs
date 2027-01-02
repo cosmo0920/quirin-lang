@@ -31,17 +31,20 @@
 //!      owner stay non-`Safe`.
 //! - Positive control:
 //!   5. `s->p = 0;` and `s->name = "ok";` on an untracked formal `struct S *s`
-//!      certify `Safe` with certificate recheck.
+//!   certify `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -113,13 +116,14 @@ impl CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -311,4 +315,48 @@ void subject(struct S *s) {
         "neutral pointer stores s->p = 0 and s->name = \"ok\" into untracked formal must certify \
          Safe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/indirect_pointer_value_store.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "indirect_pointer_value_store",
+        "subject",
+        "indirect_pointer_value_store",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "indirect_pointer_value_store.qcore",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "address_of_local_stack_variable_store_stays_non_safe",
+                address_of_local_stack_variable_store_stays_non_safe as fn(),
+            ),
+            (
+                "formal_pointer_store_without_retention_premises_stays_non_safe",
+                formal_pointer_store_without_retention_premises_stays_non_safe as fn(),
+            ),
+            (
+                "uncontracted_call_pointer_store_stays_non_safe",
+                uncontracted_call_pointer_store_stays_non_safe as fn(),
+            ),
+            (
+                "tracked_owner_pointer_stores_stay_non_safe",
+                tracked_owner_pointer_stores_stay_non_safe as fn(),
+            ),
+            (
+                "neutral_pointer_stores_into_untracked_formal_certify_safe",
+                neutral_pointer_stores_into_untracked_formal_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/indirect_pointer_value_store.verdicts.lock"
+    ));
 }

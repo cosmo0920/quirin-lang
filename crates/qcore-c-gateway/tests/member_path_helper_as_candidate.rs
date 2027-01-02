@@ -50,19 +50,22 @@
 //!      `AnalysisStatus::Unknown` (never `Safe`).
 //! - Positive controls:
 //!   7. Registering a contracted borrowed candidate (`cb_borrowed`) into
-//!      `ctx->on_done` and invoking `dispatch_done(ctx, item)` alongside
-//!      `thr_new`/`thr_free` certifies `AnalysisStatus::Safe` and passes
-//!      `check_legacy_safety_certificate`.
+//!   `ctx->on_done` and invoking `dispatch_done(ctx, item)` alongside
+//!   `thr_new`/`thr_free` certifies `AnalysisStatus::Safe` and passes
+//!   `check_legacy_safety_certificate`.
 //!   8. Calling the contracted helper destroyer (`thr_destroy`) directly over
-//!      closed empty `RunMemberFacts` certifies `AnalysisStatus::Safe` and
-//!      passes `check_legacy_safety_certificate`.
+//!   closed empty `RunMemberFacts` certifies `AnalysisStatus::Safe` and
+//!   passes `check_legacy_safety_certificate`.
 //!   9. Calling the contracted borrowed helper (`cb_borrowed`) directly
-//!      alongside `thr_new`/`thr_free` certifies `AnalysisStatus::Safe` and
-//!      passes `check_legacy_safety_certificate`.
+//!   alongside `thr_new`/`thr_free` certifies `AnalysisStatus::Safe` and
+//!   passes `check_legacy_safety_certificate`.
 //!
 //! All C fixtures are strictly LLP64-safe (`__SIZE_TYPE__`, no plain `long` at
 //! contract positions, no `typedef enum`, no `#include`). Contracts are
 //! synthetic trusted test assumptions loaded with `.qv` extension.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -73,7 +76,7 @@ use qcore_c_gateway::callback_contracts::{
 use qcore_c_gateway::callback_member_closure::read_unit;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::member_run_facts::{RunMemberFacts, scoped};
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -202,13 +205,14 @@ fn run_subject(source: &str, with_run: bool) -> SubjectRun {
         Arc::new(RunMemberFacts::new(vec![facts], BTreeMap::new()))
     });
     let outcome = scoped(run, || {
-        let outcome = analyze_unrestricted_c11(
+        let outcome = verdict_lock::analyze_recorded_c11(
             &C11TranslationUnit {
                 source: &text,
                 ..Default::default()
             },
             "subject",
             &contracts(),
+            "",
         )?;
         if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
             check_legacy_safety_certificate(certificate).expect("a Safe result must recheck");
@@ -482,4 +486,68 @@ fn direct_call_of_contracted_borrowed_helper_certifies_safe() {
         AnalysisStatus::Safe,
         "direct call of contracted borrowed helper must certify Safe: {res:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_path_helper_as_candidate.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_path_helper_as_candidate",
+        "subject",
+        "member_path_helper_as_candidate",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "member_path_helper_as_candidate.qv",
+            CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "classify_and_decide_refuse_uncontracted_and_helper_destroyer_candidates",
+                classify_and_decide_refuse_uncontracted_and_helper_destroyer_candidates as fn(),
+            ),
+            (
+                "uncontracted_helper_destroyer_registered_into_callback_member_stays_unknown",
+                uncontracted_helper_destroyer_registered_into_callback_member_stays_unknown
+                    as fn(),
+            ),
+            (
+                "mixed_borrowed_and_uncontracted_helper_destroyer_member_candidates_stay_unknown",
+                mixed_borrowed_and_uncontracted_helper_destroyer_member_candidates_stay_unknown
+                    as fn(),
+            ),
+            (
+                "contracted_helper_destroyer_registered_into_callback_member_stays_unknown",
+                contracted_helper_destroyer_registered_into_callback_member_stays_unknown as fn(),
+            ),
+            (
+                "mixed_borrowed_and_contracted_helper_destroyer_member_candidates_stay_unknown",
+                mixed_borrowed_and_contracted_helper_destroyer_member_candidates_stay_unknown
+                    as fn(),
+            ),
+            (
+                "direct_call_of_uncontracted_helper_destroyer_stays_unknown",
+                direct_call_of_uncontracted_helper_destroyer_stays_unknown as fn(),
+            ),
+            (
+                "contracted_borrowed_candidate_registered_into_callback_member_certifies_safe",
+                contracted_borrowed_candidate_registered_into_callback_member_certifies_safe
+                    as fn(),
+            ),
+            (
+                "direct_call_of_contracted_helper_destroyer_certifies_safe",
+                direct_call_of_contracted_helper_destroyer_certifies_safe as fn(),
+            ),
+            (
+                "direct_call_of_contracted_borrowed_helper_certifies_safe",
+                direct_call_of_contracted_borrowed_helper_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_path_helper_as_candidate.verdicts.lock"
+    ));
 }

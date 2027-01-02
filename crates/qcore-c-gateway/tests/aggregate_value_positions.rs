@@ -25,8 +25,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_available, g};
+use clang_gap::clang_available;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 const PAIR_TYPES: &str = "\
 struct Pair { int x; int y; };
@@ -218,4 +231,68 @@ fn borrowed_compound_literal_actual_remains_safe() {
         run.safe(),
         "borrowed compound literal actual must certify Safe with rechecked certificate: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/aggregate_value_positions.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "aggregate_value_positions",
+        "subject",
+        "aggregate_value_positions",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "returning_struct_by_value_stays_refused",
+                returning_struct_by_value_stays_refused as fn(),
+            ),
+            (
+                "passing_struct_by_value_to_callee_stays_refused",
+                passing_struct_by_value_to_callee_stays_refused as fn(),
+            ),
+            (
+                "copying_struct_from_call_stays_refused",
+                copying_struct_from_call_stays_refused as fn(),
+            ),
+            (
+                "copying_struct_from_conditional_stays_refused",
+                copying_struct_from_conditional_stays_refused as fn(),
+            ),
+            (
+                "returning_address_of_compound_literal_stays_refused",
+                returning_address_of_compound_literal_stays_refused as fn(),
+            ),
+            (
+                "compound_literal_passed_to_uncontracted_callee_stays_refused",
+                compound_literal_passed_to_uncontracted_callee_stays_refused as fn(),
+            ),
+            (
+                "compound_literal_assigned_to_pointer_stays_refused",
+                compound_literal_assigned_to_pointer_stays_refused as fn(),
+            ),
+            (
+                "custody_free_statement_copies_remain_safe",
+                custody_free_statement_copies_remain_safe as fn(),
+            ),
+            (
+                "borrowed_compound_literal_actual_remains_safe",
+                borrowed_compound_literal_actual_remains_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/aggregate_value_positions.verdicts.lock"
+    ));
 }

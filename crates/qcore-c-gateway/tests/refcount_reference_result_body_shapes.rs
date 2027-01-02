@@ -48,12 +48,14 @@
 //! * Validated delegated lookup wrapper (`obj_lookup` + null check + `return p;`)
 //!   with balanced caller `obj_put`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -236,7 +238,9 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!("skipping Clang-dependent refcount_reference_result_body_shapes test: {reason}");
+            eprintln!(
+                "skipping Clang-dependent refcount_reference_result_body_shapes test: {reason}"
+            );
             false
         }
     }
@@ -276,13 +280,14 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 
 fn analyze(source: &str, entry: &str) -> (UnrestrictedLegacyResult, BTreeMap<String, Row>) {
     let text = format!("{PRELUDE}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         entry,
         &contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -651,4 +656,110 @@ void caller(int k) {
     );
     assert!(rows["obj_get_wrapper"].safe(), "{rows:?}");
     assert!(rows["caller"].safe(), "{rows:?}");
+}
+
+/// Rule 13d reads chained casts through typedef names as casts, not as a call
+/// of the cast value; a call of a returned function pointer in the same
+/// position is still withdrawn.
+#[test]
+fn chained_typedef_casts_keep_the_returned_reference_clause() {
+    if !clang_available() {
+        return;
+    }
+    let source = "\
+typedef struct rec rec_t;
+void *obj_get_wrapper(int k) {
+    return (void *) (rec_t *) (void *) obj_lookup(k);
+}
+void caller(int k) {
+    void *p = obj_get_wrapper(k);
+    if (!p) return;
+    obj_put(p);
+}";
+    let (_, rows) = analyze(source, "caller");
+    assert!(!rows["caller"].mentions("reference-withdrawn"), "{rows:?}");
+    let called = "\
+typedef void *(*get_t)(int);
+get_t pick(int k);
+void *obj_get_wrapper(int k) {
+    return pick(k)(k);
+}
+void caller(int k) {
+    void *p = obj_get_wrapper(k);
+    if (!p) return;
+    obj_put(p);
+}";
+    assert_withdrawn_and_non_safe("call of a returned pointer", called, "caller");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/refcount_reference_result_body_shapes.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "refcount_reference_result_body_shapes",
+        "per-case",
+        "refcount_reference_result_body_shapes",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "refcount_reference_result_body_shapes.qv",
+            CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "member_read_without_keep_is_withdrawn",
+                member_read_without_keep_is_withdrawn as fn(),
+            ),
+            (
+                "conditional_keep_of_member_read_is_withdrawn",
+                conditional_keep_of_member_read_is_withdrawn as fn(),
+            ),
+            (
+                "list_walk_kept_at_break_is_withdrawn",
+                list_walk_kept_at_break_is_withdrawn as fn(),
+            ),
+            (
+                "uncontracted_helper_before_keep_stays_non_safe",
+                uncontracted_helper_before_keep_stays_non_safe as fn(),
+            ),
+            (
+                "conditional_keep_missing_on_one_non_null_exit_is_withdrawn",
+                conditional_keep_missing_on_one_non_null_exit_is_withdrawn as fn(),
+            ),
+            (
+                "formal_or_fresh_mixed_return_is_withdrawn",
+                formal_or_fresh_mixed_return_is_withdrawn as fn(),
+            ),
+            (
+                "goto_and_dropped_local_shapes_are_withdrawn",
+                goto_and_dropped_local_shapes_are_withdrawn as fn(),
+            ),
+            (
+                "undeclared_lookup_does_not_publish_reference_summary",
+                undeclared_lookup_does_not_publish_reference_summary as fn(),
+            ),
+            (
+                "validated_direct_creator_with_balanced_caller_certifies_safe",
+                validated_direct_creator_with_balanced_caller_certifies_safe as fn(),
+            ),
+            (
+                "validated_keep_and_return_wrapper_with_balanced_caller_certifies_safe",
+                validated_keep_and_return_wrapper_with_balanced_caller_certifies_safe as fn(),
+            ),
+            (
+                "validated_delegated_lookup_wrapper_with_balanced_caller_certifies_safe",
+                validated_delegated_lookup_wrapper_with_balanced_caller_certifies_safe as fn(),
+            ),
+            (
+                "chained_typedef_casts_keep_the_returned_reference_clause",
+                chained_typedef_casts_keep_the_returned_reference_clause as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/refcount_reference_result_body_shapes.verdicts.lock"
+    ));
 }

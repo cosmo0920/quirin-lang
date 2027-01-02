@@ -1,0 +1,160 @@
+{
+  "cases": {
+    "leaked_nullable_allocator_result_stays_non_safe#01": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f3922e387d8b7b0f35374dd47c4f8dd8165328b03cb17f10abb0115be361e0d9",
+      "verdict": "Unsafe"
+    },
+    "leaked_nullable_allocator_result_stays_non_safe#02": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eba2a34f139cab17208d15f87965b9d03dedb132e62b36340f655101d240e17f",
+      "verdict": "Unsafe"
+    },
+    "nonnull_allocator_certifies_safe#01": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3fb8f44f45c084b5362b50902d0f3460ba78cb58b3e59d17f27387b8fd3a0607",
+      "verdict": "Safe"
+    },
+    "nonnull_allocator_certifies_safe#02": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "822692d3fd0b4018e7a9f8f6f63aaa26c5ef45206e27242d9b4eaa5602fc3831",
+      "verdict": "Safe"
+    },
+    "nonnull_allocator_certifies_safe#03": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e5f09eb57376182540582aef22f2f3a1cf0bb72004e687f56a143ec18456a655",
+      "verdict": "Safe"
+    },
+    "null_checked_nullable_allocator_certifies_safe#01": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "50152c08455699a10ba0ea7114912e9b1b66f2095c74b8f497b90c2473d91bab",
+      "verdict": "Safe"
+    },
+    "null_checked_nullable_allocator_certifies_safe#02": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5533864b3070eb49b6a01af8cc9b743b0b4d944f977d841f8af3d7153b77e997",
+      "verdict": "Safe"
+    },
+    "null_checked_nullable_allocator_certifies_safe#03": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d27a3005bd5d72950d5da53d13950f5d15301abb4f8105f2ecbd9286cc0e03a2",
+      "verdict": "Safe"
+    },
+    "null_checked_nullable_allocator_certifies_safe#04": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e0eab617b624e1e4800cb9d02309f9a066188b10263ae7bf48e2ef265d07adca",
+      "verdict": "Safe"
+    },
+    "unchecked_deref_of_nullable_allocator_stays_non_safe#01": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "467c2937d298754d68680bc24fbad1db4e4d437499e2039692186b7ee4c839a2",
+      "verdict": "Unknown"
+    },
+    "unchecked_deref_of_nullable_allocator_stays_non_safe#02": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }",
+        "Unsupported { description: \"nullable resource `s` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "20c6ac114a04b5f37e421cc0414ee68842ea6cf947387984d2efcc6cfb6ddb21",
+      "verdict": "Unknown"
+    },
+    "unchecked_deref_of_nullable_allocator_stays_non_safe#03": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a176400961e61cd8be2cc9d8e642d53f6d0cf267652c223271d41f202b222d48",
+      "verdict": "Unknown"
+    },
+    "unchecked_deref_of_nullable_allocator_stays_non_safe#04": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e667513f4f91f019cfbbf2d1f8fa952a0f7f75b2c4413401f8c05afbf0cfabd6",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_allocator_to_nonnull_release_stays_non_safe#01": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }",
+        "Unsupported { description: \"nullable resource `s` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "629c2a697ac2a69c2e81705cd474f7204f1d89d08af0514483ab4ce4b0909f38",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_allocator_to_nonnull_release_stays_non_safe#02": {
+      "contracts": "alias_nonnull_allocator_results",
+      "contracts_sha256": "fb680d890858be3b2d41566fa6de1b5998afa3b4ef79d603d151748dbd0f11c3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"t\" }",
+        "Unsupported { description: \"nullable resource `t` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e262fc1c8792dcaa0a7e8117db80dc351ce298ad6315d1936b3399c127dc3c48",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "alias_nonnull_allocator_results"
+}

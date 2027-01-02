@@ -1,0 +1,247 @@
+{
+  "cases": {
+    "enum_and_defining_enum_typedef_field_stores_are_admitted#01": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a6fbf8448145126448124437911ef9d07eae0cf5cd4306610141f6e0885f966a",
+      "verdict": "Safe"
+    },
+    "enum_and_defining_enum_typedef_field_stores_are_admitted#02": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1d627fec463d987e616b858a642e1c56cc5c721a62fff4301cedb240de9b671f",
+      "verdict": "Safe"
+    },
+    "enum_and_defining_enum_typedef_field_stores_are_admitted#03": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bc33a226cabac344d70d39352bef8dabb7a9e176a308cae83d1cee522012d704",
+      "verdict": "Safe"
+    },
+    "enum_and_defining_enum_typedef_field_stores_are_admitted#04": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bb92783124ce3ff965b2d36a920bbc5f23d4722bf28febabd6fedfa00d3b6ec2",
+      "verdict": "Safe"
+    },
+    "owned_formal_and_freed_base_controls_refuse#01": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6d2eb67a48bd23472d4083843b51bb77c3634da5e11d0fb1e8352cc0baab400e",
+      "verdict": "Unknown"
+    },
+    "owned_formal_and_freed_base_controls_refuse#02": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `r->name`, a member of the formal `r` (member-store-through-formal)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "71b72bf8c7eb0be57cdfc4a28492b7aee5f2265c81eb10064184b21ef37f38df",
+      "verdict": "Unknown"
+    },
+    "owned_formal_and_freed_base_controls_refuse#03": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2f018f65dbbac55a0e3086ee5ce68439edf8bc7f289a82acdd697582c9974577",
+      "verdict": "Unknown"
+    },
+    "owned_formal_and_freed_base_controls_refuse#04": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cd2d4739ad36db63b3d2734c3693c0fb814512ddd1b2094ba2dce2fa4b433bdd",
+      "verdict": "Unsafe"
+    },
+    "struct_with_bitfield_and_inline_union_siblings_admits_clean_members#01": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dfb493a9bee441817cf542e78c783510ce723797e65921aa23107361e3529240",
+      "verdict": "Safe"
+    },
+    "struct_with_bitfield_and_inline_union_siblings_admits_clean_members#02": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8db30c46ab81b576f4940805cf2f58e6190bce78c614179919fe2ea610165e88",
+      "verdict": "Safe"
+    },
+    "struct_with_bitfield_and_inline_union_siblings_admits_clean_members#03": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4c6cf10e59be7b93f37481164b4b45383be8d07c15f1d72a81d246971b50e836",
+      "verdict": "Safe"
+    },
+    "struct_with_function_pointer_siblings_admits_scalar_and_pointer_stores#01": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9a12b4737dee171168405ca7e7ea955ceec9a863c0bb89ef1136029213247001",
+      "verdict": "Safe"
+    },
+    "struct_with_function_pointer_siblings_admits_scalar_and_pointer_stores#02": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6fff1c0e5417e9982f392bf5c312f3d7e4bf21e1671daa7174add392d3d3da6b",
+      "verdict": "Safe"
+    },
+    "struct_with_function_pointer_siblings_admits_scalar_and_pointer_stores#03": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "994d78a518dfe3ba6dfc3d3356657db4fa74f9c65c2c9bcff929c29c59059899",
+      "verdict": "Safe"
+    },
+    "struct_with_function_pointer_siblings_admits_scalar_and_pointer_stores#04": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0f61c5384c52051e506864c8da53cbc4b692d5fc213acabde71ac40d4f49f9e2",
+      "verdict": "Safe"
+    },
+    "struct_with_function_pointer_siblings_admits_scalar_and_pointer_stores#05": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4f287d6690f61a8ad7da183556dd0e67de0c15589be162103cfa8b8dab374a27",
+      "verdict": "Safe"
+    },
+    "unreadable_members_and_unions_refuse#01": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "132de228797bbf95cb392248f40ee2b1b07eb402e5a3b7ad76fff33c4c91eeb9",
+      "verdict": "Unknown"
+    },
+    "unreadable_members_and_unions_refuse#02": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "58cc00bacc6b53c265ec8d8598988eebfcdb951235179037f5f644bb5b249a7b",
+      "verdict": "Unknown"
+    },
+    "unreadable_members_and_unions_refuse#03": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6b1ba92e56110ec175aa3665b037b028a5a54ab6ba0d4f3cba3bff7bd953f884",
+      "verdict": "Unknown"
+    },
+    "unreadable_members_and_unions_refuse#04": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5b680c949b692d85c2d4c556a599ef38aecc9036ac5bec2609061642cd968f38",
+      "verdict": "Unknown"
+    },
+    "unreadable_members_and_unions_refuse#05": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "51b6272b182fb4e813cf0ebdd3d9d2690b35739ba336c2824d64f02241563e7a",
+      "verdict": "Unknown"
+    },
+    "unreadable_members_and_unions_refuse#06": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "604b20c4d4ca3f1fc789d9f1e579ff625e93832bf78c7c6d6e2d4cfae4699ca9",
+      "verdict": "Unknown"
+    },
+    "unreadable_members_and_unions_refuse#07": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "221cb1b73ac3a489c5816bdc826e78009855833c4280e3ddcc53a00b77e0a59e",
+      "verdict": "Unknown"
+    },
+    "unreadable_members_and_unions_refuse#08": {
+      "contracts": "sub_object_store_member_resolved",
+      "contracts_sha256": "b4a14b5954f381209f0987a7e83e1bef3f1c8a1056122a6763e56d5599bbe452",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic assignment` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "965a140411d5e7ad5fdbb8911e4f177b04690b289325042a682b9c45512c20db",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "sub_object_store_member_resolved"
+}

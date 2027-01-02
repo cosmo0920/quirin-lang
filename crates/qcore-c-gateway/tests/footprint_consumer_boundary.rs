@@ -44,6 +44,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
 use qcore_core::concurrency::{AccessFootprint, AccessKind, ConcurrencyAssumption, FULL_ACCESS};
@@ -58,6 +60,17 @@ use qcore_core::footprint_mutex::{
 use qcore_core::mutex_invariant::{
     InvariantWitness, MutexInvariantEvent, MutexInvariantProgram, ShareGrant,
 };
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // LLP64-safe struct declaration (no plain `long`, no `typedef enum`).
 const PAIR_DECL: &str = "struct cg18_pair { int x; int y; };\n";
@@ -163,7 +176,11 @@ fn core_disjointness_refuses_two_formal_allocations_without_distinctness_premise
     assert!(
         diagnostics.iter().any(|d| matches!(
             d,
-            FootprintDiagnostic::CrossAllocationDisjointnessUnsupported { left: 1, right: 2, .. }
+            FootprintDiagnostic::CrossAllocationDisjointnessUnsupported {
+                left: 1,
+                right: 2,
+                ..
+            }
         )),
         "expected CrossAllocationDisjointnessUnsupported, got {diagnostics:?}"
     );
@@ -290,8 +307,8 @@ fn core_unmodeled_consumer_evidence_refuses_m22_m26_and_w08() {
             },
         ],
     };
-    let punned_diags = check_disjoint_footprint_program(&punned)
-        .expect_err("punned view must refuse fail-closed");
+    let punned_diags =
+        check_disjoint_footprint_program(&punned).expect_err("punned view must refuse fail-closed");
     assert!(
         punned_diags.iter().any(|d| matches!(
             d,
@@ -348,7 +365,11 @@ fn core_unmodeled_consumer_evidence_refuses_m22_m26_and_w08() {
     assert!(
         cross_copy_diags.iter().any(|d| matches!(
             d,
-            FootprintDiagnostic::CrossAllocationDisjointnessUnsupported { left: 1, right: 2, .. }
+            FootprintDiagnostic::CrossAllocationDisjointnessUnsupported {
+                left: 1,
+                right: 2,
+                ..
+            }
         )),
         "expected CrossAllocationDisjointnessUnsupported, got {cross_copy_diags:?}"
     );
@@ -540,9 +561,11 @@ fn core_disjoint_fields_and_fresh_allocations_certify_and_recheck() {
         .expect("distinct fields of one struct object must certify");
     recheck_disjoint_footprint_certificate(&same_struct, &cert)
         .expect("same-struct disjointness certificate must recheck");
-    assert!(!cert
-        .assumptions
-        .contains(&FootprintAssumption::DistinctAllocationsDisjoint));
+    assert!(
+        !cert
+            .assumptions
+            .contains(&FootprintAssumption::DistinctAllocationsDisjoint)
+    );
 
     // Derived mutex footprint on one allocation discharges DeclaredFootprintShape.
     let mutex_one = single_mutex_program(&[7]);
@@ -575,9 +598,9 @@ fn core_disjoint_fields_and_fresh_allocations_certify_and_recheck() {
     };
     let composed = compose_footprints_with_mutex_invariant(&derived_one, &mutex_one)
         .expect("derived single-allocation mutex footprint must compose");
-    assert!(!composed
-        .assumptions
-        .contains(&ComposedAssumption::Mutex(ConcurrencyAssumption::DeclaredFootprintShape)));
+    assert!(!composed.assumptions.contains(&ComposedAssumption::Mutex(
+        ConcurrencyAssumption::DeclaredFootprintShape
+    )));
 }
 
 #[test]
@@ -606,4 +629,25 @@ fn gateway_positive_controls_distinct_locals_members_guarded_and_fresh_allocs_ce
         let run = gs(source);
         assert!(run.safe(), "{label}: expected Safe, got {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/footprint_consumer_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("footprint_consumer_boundary","subject","footprint_consumer_boundary",&{
+        let sources = clang_gap::contract_sources();
+        let sources = sources
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str()))
+            .collect::<Vec<_>>();
+        verdict_lock::canonical_contracts_sha256(&sources)
+    },&[("core_disjointness_refuses_two_formal_allocations_without_distinctness_premise", core_disjointness_refuses_two_formal_allocations_without_distinctness_premise as fn()),("core_disjointness_refuses_overlapping_byte_ranges_and_overlapping_memcpy", core_disjointness_refuses_overlapping_byte_ranges_and_overlapping_memcpy as fn()),("core_unmodeled_consumer_evidence_refuses_m22_m26_and_w08", core_unmodeled_consumer_evidence_refuses_m22_m26_and_w08 as fn()),("gateway_keeps_possibly_aliasing_formal_double_free_and_cross_object_writes_non_safe", gateway_keeps_possibly_aliasing_formal_double_free_and_cross_object_writes_non_safe as fn()),("core_disjoint_fields_and_fresh_allocations_certify_and_recheck", core_disjoint_fields_and_fresh_allocations_certify_and_recheck as fn()),("gateway_positive_controls_distinct_locals_members_guarded_and_fresh_allocs_certify_safe", gateway_positive_controls_distinct_locals_members_guarded_and_fresh_allocs_certify_safe as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/footprint_consumer_boundary.verdicts.lock"
+    ));
 }

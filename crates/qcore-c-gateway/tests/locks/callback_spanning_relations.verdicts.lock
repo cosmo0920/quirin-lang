@@ -1,0 +1,50 @@
+{
+  "cases": {
+    "custody_open_callback_on_live_allocation_stays_unknown#01": {
+      "contracts": "callback_spanning_relations",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call through unguarded nullable function-pointer formal `cb`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "84bfa231c86e6663fb770596c7601fbe8ba92546363b7b35eb87ea2405187fc6",
+      "verdict": "Unknown"
+    },
+    "custody_open_callback_on_live_allocation_stays_unknown#02": {
+      "contracts": "callback_spanning_relations",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"tracked pointer `p` passed to unknown callback formal `cb`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7fdf6ea646ad77bb3c7bdec282a8a6c1e091809efb17c160077d6d928a87e787",
+      "verdict": "Unknown"
+    },
+    "custody_open_callback_on_live_allocation_stays_unknown#03": {
+      "contracts": "callback_spanning_relations",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"callback invocation through `cb` has unmodeled argument expression\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d0cc875eee5c487afbeff8950424745f3960feca126fca1a15b263176a48d2ec",
+      "verdict": "Unknown"
+    },
+    "positive_control_custody_contracted_read_only_borrow_certifies_safe#01": {
+      "contracts": "callback_spanning_relations",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bb26976bb8872b2bde2a0700269d4329e1fde039f778d26d158c3e37bd1c97f4",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callback_spanning_relations"
+}

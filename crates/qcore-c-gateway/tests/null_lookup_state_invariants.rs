@@ -21,13 +21,40 @@
 //! Each control runs on a real Clang AST; fixture contracts are trusted test
 //! assumptions.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
-use qcore_c_gateway::null_deref::{NullFunctionRow, analyze_null_c11};
+use qcore_c_gateway::null_deref::NullFunctionRow;
 use qcore_contract::bounds_contract::BoundsContracts;
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
+
+/// Runs the null consumer, and reports each analysed function to the lock replay.
+fn analyze_null_c11(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+) -> Result<qcore_c_gateway::null_deref::NullUnitReport, String> {
+    let report = qcore_c_gateway::null_deref::analyze_null_c11(unit, functions, resource, bounds)?;
+    for row in &report.functions {
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {}\n// contracts: {resource:?} {bounds:?}\n{}",
+                row.function, unit.source
+            ),
+            row.verdict,
+            row.checks
+                .iter()
+                .map(|check| check.outcome.to_string())
+                .collect(),
+        );
+    }
+    Ok(report)
+}
 
 // Use `__SIZE_TYPE__` at `usize` contract positions so the fixture reads the
 // same on Windows LLP64 as on Linux LP64.
@@ -273,10 +300,7 @@ fn explicit_null_check_before_deref_certifies_safe() {
     );
     assert_eq!(row.verdict, "Safe", "{row:#?}");
     assert!(row.triage.is_empty(), "{row:#?}");
-    assert!(
-        row.checks.iter().all(|c| c.outcome == "proved"),
-        "{row:#?}"
-    );
+    assert!(row.checks.iter().all(|c| c.outcome == "proved"), "{row:#?}");
 }
 
 /// Positive control: an explicit null check on the lookup result inside a
@@ -299,8 +323,54 @@ fn explicit_null_check_under_state_guard_certifies_safe() {
     );
     assert_eq!(row.verdict, "Safe", "{row:#?}");
     assert!(row.triage.is_empty(), "{row:#?}");
-    assert!(
-        row.checks.iter().all(|c| c.outcome == "proved"),
-        "{row:#?}"
+    assert!(row.checks.iter().all(|c| c.outcome == "proved"), "{row:#?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_lookup_state_invariants.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_lookup_state_invariants",
+        "per-case",
+        "null_lookup_state_invariants",
+        &verdict_lock::canonical_contracts_sha256(&[("null_lookup_state_invariants.qv", RESOURCE)]),
+        &[
+            (
+                "count_guard_unstated_invariant_stays_non_safe",
+                count_guard_unstated_invariant_stays_non_safe as fn(),
+            ),
+            (
+                "state_flag_guard_unstated_invariant_stays_non_safe",
+                state_flag_guard_unstated_invariant_stays_non_safe as fn(),
+            ),
+            (
+                "copied_local_count_guard_stays_non_safe",
+                copied_local_count_guard_stays_non_safe as fn(),
+            ),
+            (
+                "tied_accessor_under_count_guard_stays_non_safe",
+                tied_accessor_under_count_guard_stays_non_safe as fn(),
+            ),
+            (
+                "local_arena_unstated_sizing_stays_non_safe",
+                local_arena_unstated_sizing_stays_non_safe as fn(),
+            ),
+            (
+                "explicit_null_check_before_deref_certifies_safe",
+                explicit_null_check_before_deref_certifies_safe as fn(),
+            ),
+            (
+                "explicit_null_check_under_state_guard_certifies_safe",
+                explicit_null_check_under_state_guard_certifies_safe as fn(),
+            ),
+        ],
     );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_lookup_state_invariants.verdicts.lock"
+    ));
 }

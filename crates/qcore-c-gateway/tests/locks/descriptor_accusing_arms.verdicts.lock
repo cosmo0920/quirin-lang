@@ -1,0 +1,187 @@
+{
+  "cases": {
+    "aliased_descriptor_use_after_close_accuses_use_after_close#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "UseAfterClose { acquisition_line: 10, kind: Descriptor }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fae7d3af9ddc85ac64e4f6a395048a1791f4e919997151eaf5985c9ac3243bd7",
+      "verdict": "Unsafe"
+    },
+    "ambiguous_cross_branch_distinct_kinds_refuses_fail_closed#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c7c347d9b1c8bcac69ce36a7e0c3b41f9b961f37b6fbe2d03a0098a278b229d5",
+      "verdict": "Unknown"
+    },
+    "branch_joined_descriptor_close_then_use_accuses_use_after_close#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 10 }",
+        "Leak { acquisition_line: 10 }",
+        "UseAfterClose { acquisition_line: 10, kind: Descriptor }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6cd4e7aa835858f6a7131eb450de9d7ee54c43c0ef5d6529b880f4312f8efa56",
+      "verdict": "Unsafe"
+    },
+    "branch_joined_stream_close_then_flush_accuses_use_after_close#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 10 }",
+        "Leak { acquisition_line: 10 }",
+        "UseAfterClose { acquisition_line: 10, kind: Stream }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "866de8acf6d2082675ca52f75133f8aec1e4d1d73d9c5e798d378e19e7ead0d7",
+      "verdict": "Unsafe"
+    },
+    "copied_alias_mismatched_release_accuses_kind_mismatch#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "KindMismatchedRelease { acquisition_line: 10, acquired: Stream, released: Heap }",
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c5dc64f43c8719529fc7552b8d784b80fcf5ece2aed950e548dc8a169b902133",
+      "verdict": "Unsafe"
+    },
+    "cross_branch_conditional_stream_freed_by_heap_free_accuses_kind_mismatch#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "KindMismatchedRelease { acquisition_line: 12, acquired: Stream, released: Heap }",
+        "Leak { acquisition_line: 12 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "589d915be2a935aac10e5aab0c24d34e32b27d728544b46e20c6244757694d5a",
+      "verdict": "Unsafe"
+    },
+    "cross_branch_kind_mismatch_on_else_release_accuses_kind_mismatch#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "KindMismatchedRelease { acquisition_line: 10, acquired: Heap, released: Stream }",
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3965014fe065f30aa8a52bf43d98697c07a52ae77df81bc016ca69d298acc4ef",
+      "verdict": "Unsafe"
+    },
+    "descriptor_read_after_close_accuses_use_after_close#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "UseAfterClose { acquisition_line: 10, kind: Descriptor }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f83c97dd3b051351d374f1b9223d2e9c378edeec5d0233a2a199da93f9e4e6ce",
+      "verdict": "Unsafe"
+    },
+    "heap_pointer_freed_by_stream_close_accuses_kind_mismatch#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "KindMismatchedRelease { acquisition_line: 10, acquired: Heap, released: Stream }",
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "13465c7d6ab851ca4513c3ffa9af5f19e4653e6238d43c3a206308e658128f31",
+      "verdict": "Unsafe"
+    },
+    "matching_descriptor_open_use_close_certifies_safe#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b4b4b2c8179f798068b08f92f20882b9becce5771a3abdd70b852e48de478237",
+      "verdict": "Safe"
+    },
+    "matching_descriptor_stream_and_heap_together_certifies_safe#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "344e34857826b965a75c4eba06bb369549de1f95b7e5e35898faebe84db39c50",
+      "verdict": "Safe"
+    },
+    "matching_heap_alloc_and_free_certifies_safe#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "aa0127f75118bd7f51b1fb7d2270f1006bd693bb961cad577f481492819dd6d4",
+      "verdict": "Safe"
+    },
+    "matching_stream_open_flush_close_certifies_safe#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4958e1656707a009d4ae290f1a370e1f9485460fc4c9b219c89d930c75ef3b88",
+      "verdict": "Safe"
+    },
+    "stream_flush_after_close_accuses_use_after_close#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fp\" }",
+        "UseAfterClose { acquisition_line: 10, kind: Stream }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d4bced082f789e64315c8f370100afe3a0ace2fcdd48773e879f14770ee815f5",
+      "verdict": "Unsafe"
+    },
+    "stream_handle_freed_by_heap_free_accuses_kind_mismatch#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "KindMismatchedRelease { acquisition_line: 10, acquired: Stream, released: Heap }",
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1cad9b2cd7c8ac9fa6c8fd9624ee98a53da72eabe50fb9542a6dd7d0026033df",
+      "verdict": "Unsafe"
+    },
+    "unchecked_sentinel_descriptor_stays_non_safe#01": {
+      "contracts": "descriptor_accusing_arms",
+      "contracts_sha256": "002755a8294cf4364de4e876f7bae33c7c683681876f9c0e51d40200cfcaecd1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7edebbdc314a00559af7abd534108ae362a950482d4d1ccb59139f37741ab969",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "descriptor_accusing_arms"
+}

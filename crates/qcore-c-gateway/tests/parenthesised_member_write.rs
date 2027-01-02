@@ -395,9 +395,11 @@ fn an_assignment_used_as_a_value_keeps_its_answer() {
     );
     expect(
         "an operand of a comma",
+        // Deliberate pin update, card W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED:
+        // both operands are typed scalar-member stores.
         "int w(struct x_rec *p) { ((p->count = 1), (p->len = 2)); x_record_free(p); return 0; }",
-        "Unknown",
-        &["unknown_alias:p", MUTATE],
+        "Safe",
+        &[],
     );
     expect(
         "a cast to `void`",

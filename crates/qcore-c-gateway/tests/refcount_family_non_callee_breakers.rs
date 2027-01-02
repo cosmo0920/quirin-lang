@@ -37,22 +37,25 @@
 //!      callers stay `Unknown`.
 //! - Positive controls:
 //!   7. Clean declared extern `obj_new`/`obj_keep`/`obj_put` certifies balanced
-//!      callers (`obj_new` + `obj_put`, `obj_new` + `obj_keep` + 2x `obj_put`,
-//!      and borrowed `obj_keep` + `obj_put`) as `Safe` with certificate recheck.
+//!   callers (`obj_new` + `obj_put`, `obj_new` + `obj_keep` + 2x `obj_put`,
+//!   and borrowed `obj_keep` + `obj_put`) as `Safe` with certificate recheck.
 //!   8. Clean locally defined validated `obj_keep`/`obj_put` (no non-callee
-//!      breaker) certifies balanced callers as `Safe` with certificate recheck.
+//!   breaker) certifies balanced callers as `Safe` with certificate recheck.
 //!   9. Under the clean standing family, unbalanced callers (omitted drop or
-//!      double drop) stay non-`Safe`.
+//!   double drop) stay non-`Safe`.
 //!
 //! All fixtures are strictly LLP64-safe (`__SIZE_TYPE__` instead of `size_t`,
 //! no plain `long`, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -178,13 +181,14 @@ impl Run {
 
 fn run(body_and_subject: &str) -> Run {
     let text = format!("{TYPES_PRELUDE}\n{body_and_subject}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -221,8 +225,7 @@ fn inline_asm_in_keep_body_withdraws_family_and_keeps_caller_unknown() {
     if !clang_available() {
         return;
     }
-    let res = run(
-        "struct Obj *obj_new(void);\n\
+    let res = run("struct Obj *obj_new(void);\n\
          void obj_put(struct Obj *p);\n\
          struct Obj *obj_keep(struct Obj *p) {\n\
              p->refcnt++;\n\
@@ -233,8 +236,7 @@ fn inline_asm_in_keep_body_withdraws_family_and_keeps_caller_unknown() {
              obj_keep(p);\n\
              obj_use(p);\n\
              obj_put(p);\n\
-         }",
-    );
+         }");
     assert!(
         res.unknown() && res.mentions("reference-withdrawn"),
         "expected Unknown with reference-withdrawn when obj_keep has inline asm, got {res:?}"
@@ -246,8 +248,7 @@ fn inline_asm_in_drop_body_withdraws_family_and_keeps_caller_unknown() {
     if !clang_available() {
         return;
     }
-    let res = run(
-        "struct Obj *obj_new(void);\n\
+    let res = run("struct Obj *obj_new(void);\n\
          struct Obj *obj_keep(struct Obj *p);\n\
          void obj_put(struct Obj *p) {\n\
              __asm__ volatile (\"\" ::: \"memory\");\n\
@@ -259,8 +260,7 @@ fn inline_asm_in_drop_body_withdraws_family_and_keeps_caller_unknown() {
              struct Obj *p = obj_new();\n\
              obj_use(p);\n\
              obj_put(p);\n\
-         }",
-    );
+         }");
     assert!(
         res.unknown() && res.mentions("reference-withdrawn"),
         "expected Unknown with reference-withdrawn when obj_put has inline asm, got {res:?}"
@@ -272,8 +272,7 @@ fn inline_asm_in_new_body_withdraws_family_and_keeps_caller_unknown() {
     if !clang_available() {
         return;
     }
-    let res = run(
-        "void obj_put(struct Obj *p);\n\
+    let res = run("void obj_put(struct Obj *p);\n\
          struct Obj *obj_new(void) {\n\
              struct Obj *p = (struct Obj *)q_malloc(sizeof(struct Obj));\n\
              p->refcnt = 1;\n\
@@ -283,8 +282,7 @@ fn inline_asm_in_new_body_withdraws_family_and_keeps_caller_unknown() {
          void subject(void) {\n\
              struct Obj *p = obj_new();\n\
              obj_put(p);\n\
-         }",
-    );
+         }");
     assert!(
         res.unknown() && res.mentions("reference-withdrawn"),
         "expected Unknown with reference-withdrawn when obj_new has inline asm, got {res:?}"
@@ -384,8 +382,7 @@ fn indirect_call_in_new_body_withdraws_family_and_keeps_caller_unknown() {
     if !clang_available() {
         return;
     }
-    let res = run(
-        "void obj_put(struct Obj *p);\n\
+    let res = run("void obj_put(struct Obj *p);\n\
          struct Obj *obj_new(void) {\n\
              struct Obj *p = (struct Obj *)q_malloc(sizeof(struct Obj));\n\
              p->refcnt = 1;\n\
@@ -395,8 +392,7 @@ fn indirect_call_in_new_body_withdraws_family_and_keeps_caller_unknown() {
          void subject(void) {\n\
              struct Obj *p = obj_new();\n\
              obj_put(p);\n\
-         }",
-    );
+         }");
     assert!(
         res.unknown() && res.mentions("reference-withdrawn"),
         "expected Unknown with reference-withdrawn when obj_new has indirect call, got {res:?}"
@@ -412,8 +408,7 @@ fn non_local_exit_in_drop_body_withdraws_family_and_keeps_caller_unknown() {
     if !clang_available() {
         return;
     }
-    let res = run(
-        "struct Obj *obj_new(void);\n\
+    let res = run("struct Obj *obj_new(void);\n\
          void obj_put(struct Obj *p) {\n\
              if (--p->refcnt == 0) {\n\
                  abort_nonlocal();\n\
@@ -423,8 +418,7 @@ fn non_local_exit_in_drop_body_withdraws_family_and_keeps_caller_unknown() {
              struct Obj *p = obj_new();\n\
              obj_use(p);\n\
              obj_put(p);\n\
-         }",
-    );
+         }");
     assert!(
         res.unknown() && res.mentions("reference-withdrawn"),
         "expected Unknown with reference-withdrawn when obj_put calls non-local exit, got {res:?}"
@@ -481,8 +475,7 @@ fn clean_validated_local_keep_and_drop_bodies_certify_balanced_caller_safe() {
     if !clang_available() {
         return;
     }
-    let res = run(
-        "struct Obj *obj_new(void);\n\
+    let res = run("struct Obj *obj_new(void);\n\
          struct Obj *obj_keep(struct Obj *p) {\n\
              p->refcnt++;\n\
              return p;\n\
@@ -498,8 +491,7 @@ fn clean_validated_local_keep_and_drop_bodies_certify_balanced_caller_safe() {
              obj_use(p);\n\
              obj_put(p);\n\
              obj_put(p);\n\
-         }",
-    );
+         }");
     assert!(
         res.safe(),
         "expected Safe for balanced caller over clean validated local bodies, got {res:?}"
@@ -535,4 +527,68 @@ fn clean_extern_family_keeps_unbalanced_callers_non_safe() {
         !double_drop.safe() && double_drop.mentions("DoubleRelease"),
         "expected non-Safe DoubleRelease for double drop, got {double_drop:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/refcount_family_non_callee_breakers.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "refcount_family_non_callee_breakers",
+        "subject",
+        "refcount_family_non_callee_breakers",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "refcount_family_non_callee_breakers.qv",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "inline_asm_in_keep_body_withdraws_family_and_keeps_caller_unknown",
+                inline_asm_in_keep_body_withdraws_family_and_keeps_caller_unknown as fn(),
+            ),
+            (
+                "inline_asm_in_drop_body_withdraws_family_and_keeps_caller_unknown",
+                inline_asm_in_drop_body_withdraws_family_and_keeps_caller_unknown as fn(),
+            ),
+            (
+                "inline_asm_in_new_body_withdraws_family_and_keeps_caller_unknown",
+                inline_asm_in_new_body_withdraws_family_and_keeps_caller_unknown as fn(),
+            ),
+            (
+                "indirect_call_in_keep_body_withdraws_family_and_keeps_caller_unknown",
+                indirect_call_in_keep_body_withdraws_family_and_keeps_caller_unknown as fn(),
+            ),
+            (
+                "indirect_call_in_drop_body_withdraws_family_and_keeps_caller_unknown",
+                indirect_call_in_drop_body_withdraws_family_and_keeps_caller_unknown as fn(),
+            ),
+            (
+                "indirect_call_in_new_body_withdraws_family_and_keeps_caller_unknown",
+                indirect_call_in_new_body_withdraws_family_and_keeps_caller_unknown as fn(),
+            ),
+            (
+                "non_local_exit_in_drop_body_withdraws_family_and_keeps_caller_unknown",
+                non_local_exit_in_drop_body_withdraws_family_and_keeps_caller_unknown as fn(),
+            ),
+            (
+                "clean_extern_family_certifies_balanced_callers_safe",
+                clean_extern_family_certifies_balanced_callers_safe as fn(),
+            ),
+            (
+                "clean_validated_local_keep_and_drop_bodies_certify_balanced_caller_safe",
+                clean_validated_local_keep_and_drop_bodies_certify_balanced_caller_safe as fn(),
+            ),
+            (
+                "clean_extern_family_keeps_unbalanced_callers_non_safe",
+                clean_extern_family_keeps_unbalanced_callers_non_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/refcount_family_non_callee_breakers.verdicts.lock"
+    ));
 }

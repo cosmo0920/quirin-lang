@@ -37,9 +37,12 @@
 //! declared `q_*` custody projection over synthetic test assumptions, not a
 //! claim about any real library.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    LegacySafetyCertificate, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    LegacySafetyCertificate, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -96,13 +99,14 @@ fn source(body: &str) -> String {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let text = source(body);
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("valid fixture rejected by Clang: {error:?}\n{text}"))
 }
@@ -427,6 +431,9 @@ fn a_typed_member_chain_store_is_admitted_by_the_chain_route() {
 
 #[test]
 fn an_unreadable_declaration_refuses_every_access_in_the_same_function() {
+    // Deliberate pin update, card CG22-INLINE-FNPTR-LOCAL-DECLARATION: a single
+    // function-pointer local is now readable (certified below); a
+    // `volatile` one is not.
     // The reader's completeness premise: it refuses the whole function rather
     // than let a declaration it could not read shadow one it could.
     if !clang_available() {
@@ -434,7 +441,7 @@ fn an_unreadable_declaration_refuses_every_access_in_the_same_function() {
     }
     let reasons = unknown_reasons(
         "void subject(struct doc *d) { \
-             void (*cb)(int) = 0; \
+             void (*volatile cb)(int) = 0; \
              void *p = q_alloc(); \
              d->cursor = 1; \
              q_free(p); \
@@ -443,6 +450,10 @@ fn an_unreadable_declaration_refuses_every_access_in_the_same_function() {
     assert!(
         reasons.iter().any(|reason| reason == INDIRECT),
         "expected the whole function to keep the lexical gate, got {reasons:?}"
+    );
+    certified(
+        "void subject(struct doc *d) { void (*cb)(int) = 0; void *p = q_alloc(); \
+         d->cursor = 1; q_free(p); }",
     );
 }
 
@@ -609,4 +620,82 @@ fn a_classified_wrapper_that_stops_releasing_loses_its_caller_certificate() {
             .any(|kind| matches!(kind, LegacyDiagnosticKind::Leak { .. })),
         "expected the caller's leak to be reported, got: {kinds:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/typed_field_access.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "typed_field_access",
+        "subject",
+        "typed_field_access",
+        &verdict_lock::canonical_contracts_sha256(&[Q_BASE]),
+        &[
+            (
+                "scalar_field_stores_and_reads_no_longer_poison_an_owned_lifetime",
+                scalar_field_stores_and_reads_no_longer_poison_an_owned_lifetime as fn(),
+            ),
+            (
+                "a_record_valued_local_and_a_compound_assignment_are_also_admitted",
+                a_record_valued_local_and_a_compound_assignment_are_also_admitted as fn(),
+            ),
+            (
+                "a_leak_that_hid_behind_a_scalar_field_store_is_now_reported",
+                a_leak_that_hid_behind_a_scalar_field_store_is_now_reported as fn(),
+            ),
+            (
+                "a_double_release_that_hid_behind_a_scalar_field_store_is_now_reported",
+                a_double_release_that_hid_behind_a_scalar_field_store_is_now_reported as fn(),
+            ),
+            (
+                "a_release_after_transfer_that_hid_behind_a_scalar_field_read_is_now_reported",
+                a_release_after_transfer_that_hid_behind_a_scalar_field_read_is_now_reported
+                    as fn(),
+            ),
+            (
+                "a_scalar_struct_field_stays_independent_of_a_distinct_union_member",
+                a_scalar_struct_field_stays_independent_of_a_distinct_union_member as fn(),
+            ),
+            (
+                "ambiguous_accesses_keep_their_existing_unknown_and_diagnostic",
+                ambiguous_accesses_keep_their_existing_unknown_and_diagnostic as fn(),
+            ),
+            (
+                "a_subscripted_scalar_read_into_a_scalar_member_is_admitted_by_the_general_route",
+                a_subscripted_scalar_read_into_a_scalar_member_is_admitted_by_the_general_route
+                    as fn(),
+            ),
+            (
+                "a_typed_member_chain_store_is_admitted_by_the_chain_route",
+                a_typed_member_chain_store_is_admitted_by_the_chain_route as fn(),
+            ),
+            (
+                "an_unreadable_declaration_refuses_every_access_in_the_same_function",
+                an_unreadable_declaration_refuses_every_access_in_the_same_function as fn(),
+            ),
+            (
+                "a_shadowing_redeclaration_of_a_different_record_refuses_the_name",
+                a_shadowing_redeclaration_of_a_different_record_refuses_the_name as fn(),
+            ),
+            (
+                "a_certificate_resting_on_the_classification_is_rederived_from_source",
+                a_certificate_resting_on_the_classification_is_rederived_from_source as fn(),
+            ),
+            (
+                "a_custody_summary_derived_through_a_classified_body_is_validated_and_rederived",
+                a_custody_summary_derived_through_a_classified_body_is_validated_and_rederived
+                    as fn(),
+            ),
+            (
+                "a_classified_wrapper_that_stops_releasing_loses_its_caller_certificate",
+                a_classified_wrapper_that_stops_releasing_loses_its_caller_certificate as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/typed_field_access.verdicts.lock"));
 }

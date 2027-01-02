@@ -253,10 +253,7 @@ fn values_are_read_by_the_members_kind() {
     // `contract_is_static_none` holds.
     assert_eq!(scalar("f ( n )"), Ok(ValueSyntax::Call(4)));
     assert_eq!(scalar("( int ) f ( n )"), Ok(ValueSyntax::Call(4)));
-    assert_eq!(
-        scalar("( unsigned int ) f ( n )"),
-        Ok(ValueSyntax::Call(4))
-    );
+    assert_eq!(scalar("( unsigned int ) f ( n )"), Ok(ValueSyntax::Call(4)));
     assert_eq!(scalar("f ( n ) + 1"), Err("value-not-scalar"));
     assert_eq!(scalar("( char * ) f ( n )"), Err("value-not-scalar"));
     assert_eq!(scalar("( volatile int ) f ( n )"), Err("value-not-scalar"));
@@ -368,25 +365,139 @@ fn untagged_and_pointer_typedef_roots_resolve_and_refuse_fail_closed() {
     let roots = RecordRoots::read(&model, &texts(parameters), &texts(body), &formals);
 
     let admitted = [
-        ("ap -> x", Some("ap"), "ap->x", MemberKind::Scalar, RootPrefix::Direct),
-        ("ap -> p", Some("ap"), "ap->p", MemberKind::Pointer, RootPrefix::Direct),
-        ("ao . x", None, "ao.x", MemberKind::Scalar, RootPrefix::Direct),
-        ("aap -> x", Some("aap"), "aap->x", MemberKind::Scalar, RootPrefix::Direct),
-        ("arp -> x", Some("arp"), "arp->x", MemberKind::Scalar, RootPrefix::Direct),
-        ("rp -> x", Some("rp"), "rp->x", MemberKind::Scalar, RootPrefix::Direct),
-        ("rp -> p", Some("rp"), "rp->p", MemberKind::Pointer, RootPrefix::Direct),
-        ("rp [ i ] . x", Some("rp"), "rp[].x", MemberKind::Scalar, RootPrefix::Direct),
-        ("rpa -> x", Some("rpa"), "rpa->x", MemberKind::Scalar, RootPrefix::Direct),
-        ("( * rpp ) -> x", Some("rpp"), "*rpp->x", MemberKind::Scalar, RootPrefix::Dereference),
-        ("( * arr ) -> x", Some("arr"), "*arr->x", MemberKind::Scalar, RootPrefix::Dereference),
-        ("adp -> x", Some("adp"), "adp->x", MemberKind::Scalar, RootPrefix::Direct),
-        ("adp -> p", Some("adp"), "adp->p", MemberKind::Pointer, RootPrefix::Direct),
-        ("adpa -> x", Some("adpa"), "adpa->x", MemberKind::Scalar, RootPrefix::Direct),
-        ("( * adpp ) -> x", Some("adpp"), "*adpp->x", MemberKind::Scalar, RootPrefix::Dereference),
-        ("tdp -> x", Some("tdp"), "tdp->x", MemberKind::Scalar, RootPrefix::Direct),
-        ("( ( r_ptr_t ) v ) -> x", Some("v"), "v->x", MemberKind::Scalar, RootPrefix::VoidCast),
-        ("( ( anon_def_ptr_t ) v ) -> x", Some("v"), "v->x", MemberKind::Scalar, RootPrefix::VoidCast),
-        ("( ( anon_rec_t * ) v ) -> x", Some("v"), "v->x", MemberKind::Scalar, RootPrefix::VoidCast),
+        (
+            "ap -> x",
+            Some("ap"),
+            "ap->x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "ap -> p",
+            Some("ap"),
+            "ap->p",
+            MemberKind::Pointer,
+            RootPrefix::Direct,
+        ),
+        (
+            "ao . x",
+            None,
+            "ao.x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "aap -> x",
+            Some("aap"),
+            "aap->x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "arp -> x",
+            Some("arp"),
+            "arp->x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "rp -> x",
+            Some("rp"),
+            "rp->x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "rp -> p",
+            Some("rp"),
+            "rp->p",
+            MemberKind::Pointer,
+            RootPrefix::Direct,
+        ),
+        (
+            "rp [ i ] . x",
+            Some("rp"),
+            "rp[].x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "rpa -> x",
+            Some("rpa"),
+            "rpa->x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "( * rpp ) -> x",
+            Some("rpp"),
+            "*rpp->x",
+            MemberKind::Scalar,
+            RootPrefix::Dereference,
+        ),
+        (
+            "( * arr ) -> x",
+            Some("arr"),
+            "*arr->x",
+            MemberKind::Scalar,
+            RootPrefix::Dereference,
+        ),
+        (
+            "adp -> x",
+            Some("adp"),
+            "adp->x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "adp -> p",
+            Some("adp"),
+            "adp->p",
+            MemberKind::Pointer,
+            RootPrefix::Direct,
+        ),
+        (
+            "adpa -> x",
+            Some("adpa"),
+            "adpa->x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "( * adpp ) -> x",
+            Some("adpp"),
+            "*adpp->x",
+            MemberKind::Scalar,
+            RootPrefix::Dereference,
+        ),
+        (
+            "tdp -> x",
+            Some("tdp"),
+            "tdp->x",
+            MemberKind::Scalar,
+            RootPrefix::Direct,
+        ),
+        (
+            "( ( r_ptr_t ) v ) -> x",
+            Some("v"),
+            "v->x",
+            MemberKind::Scalar,
+            RootPrefix::VoidCast,
+        ),
+        (
+            "( ( anon_def_ptr_t ) v ) -> x",
+            Some("v"),
+            "v->x",
+            MemberKind::Scalar,
+            RootPrefix::VoidCast,
+        ),
+        (
+            "( ( anon_rec_t * ) v ) -> x",
+            Some("v"),
+            "v->x",
+            MemberKind::Scalar,
+            RootPrefix::VoidCast,
+        ),
     ];
     for (left, base, place, member, prefix) in admitted {
         let dest = read_destination(&texts(left), &model, &types, &roots)

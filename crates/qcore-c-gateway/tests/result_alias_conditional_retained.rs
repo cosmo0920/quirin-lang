@@ -35,21 +35,24 @@
 //!      `strchr`-shaped) is accused as `Unsafe` (`InvalidRelease`), never `Safe`.
 //! - Positive controls:
 //!   7. Unconditional borrowed interior result-alias (`strchr`-shaped
-//!      `resource_return_interior`) used read-only while freeing the owned base
-//!      certifies `Safe` with certificate recheck.
+//!   `resource_return_interior`) used read-only while freeing the owned base
+//!   certifies `Safe` with certificate recheck.
 //!   8. Unconditional borrowed exact result-alias (`resource_return_alias`)
-//!      used read-only while freeing the owned base certifies `Safe` with
-//!      certificate recheck.
+//!   used read-only while freeing the owned base certifies `Safe` with
+//!   certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__` for `size_t`, no plain `long`
 //! at contract positions, no `typedef enum`). Contracts are synthetic trusted
 //! test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -164,13 +167,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -406,4 +410,60 @@ void subject(void) {
         run.diagnostics.is_empty(),
         "Safe exact result-alias must carry no diagnostics: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/result_alias_conditional_retained.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "result_alias_conditional_retained",
+        "subject",
+        "result_alias_conditional_retained",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "result_alias_conditional_retained.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "uncontracted_realpath_with_null_stays_unknown",
+                uncontracted_realpath_with_null_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_realpath_with_buffer_stays_unknown",
+                uncontracted_realpath_with_buffer_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_retained_tls_getter_stays_unknown",
+                uncontracted_retained_tls_getter_stays_unknown as fn(),
+            ),
+            (
+                "freeing_return_none_retained_tls_getter_result_stays_unknown",
+                freeing_return_none_retained_tls_getter_result_stays_unknown as fn(),
+            ),
+            (
+                "freeing_borrowed_exact_result_alias_stays_unknown",
+                freeing_borrowed_exact_result_alias_stays_unknown as fn(),
+            ),
+            (
+                "freeing_borrowed_interior_result_alias_is_unsafe",
+                freeing_borrowed_interior_result_alias_is_unsafe as fn(),
+            ),
+            (
+                "unconditional_strchr_interior_alias_certifies_safe",
+                unconditional_strchr_interior_alias_certifies_safe as fn(),
+            ),
+            (
+                "unconditional_exact_result_alias_certifies_safe",
+                unconditional_exact_result_alias_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/result_alias_conditional_retained.verdicts.lock"
+    ));
 }

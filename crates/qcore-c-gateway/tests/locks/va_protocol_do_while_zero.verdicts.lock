@@ -1,0 +1,177 @@
+{
+  "cases": {
+    "do_while_non_literal_condition_retains_back_edge_for_forwarding#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [
+        "Unsupported { description: \"va_list protocol refused: `ap` may be read after `va_end`, after being passed to a callee, or before `va_start`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cfe65f340640116970abe2abd79bf2b47a546f8e2bc5d6d53997cff1e41e838f",
+      "verdict": "Unknown"
+    },
+    "do_while_non_literal_condition_retains_back_edge_for_start#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [
+        "Unsupported { description: \"va_list protocol refused: `va_start`/`va_copy` into `ap`, which may already be started\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0905f18f743b00c0e38aed0cb523ddf1349c163b28dd5b44673f7c4b52b37ba9",
+      "verdict": "Unknown"
+    },
+    "do_while_nonzero_literal_retains_back_edge#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [
+        "Unsupported { description: \"va_list protocol refused: `ap` may be read after `va_end`, after being passed to a callee, or before `va_start`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d3c484ea00bd0091f69cc8b71b8bb796b771f3162801041ae0dfd051a009aea8",
+      "verdict": "Unknown"
+    },
+    "do_while_parenthesised_and_suffixed_zero_is_safe#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c897353e6993ade94caa90a514b7a26da126c1fa25179f182bc90efd7c5e64a5",
+      "verdict": "Safe"
+    },
+    "do_while_parenthesised_and_suffixed_zero_is_safe#02": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1414d26769e3b60fe0b15178be8e096e4f8b7ad2d3cca5e686b2be398cbb11e7",
+      "verdict": "Safe"
+    },
+    "do_while_parenthesised_and_suffixed_zero_is_safe#03": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "de0e12a4b44a713de9532adab76b311bcb4515e0ea2f5601ec1c6cd81fc20b54",
+      "verdict": "Safe"
+    },
+    "do_while_parenthesised_and_suffixed_zero_is_safe#04": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "97e609c618f9065f2e5fb4b51d81529fe128ac820cdec906c738b53f45ad3d00",
+      "verdict": "Safe"
+    },
+    "do_while_parenthesised_and_suffixed_zero_is_safe#05": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f6f48f85a0439c3034a2a26bd95ef3832cabe3d756b855efb38956d96a6f6189",
+      "verdict": "Safe"
+    },
+    "do_while_parenthesised_and_suffixed_zero_is_safe#06": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e757b2d5db72a4184a88e46fd682f5208d89d798973174f09323f9d3873287af",
+      "verdict": "Safe"
+    },
+    "do_while_zero_helper_forwarding_is_safe#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fbfc2afcc242c279537abb9af270999d03cf8e58825ad7c3ccda806e7bba5f08",
+      "verdict": "Safe"
+    },
+    "do_while_zero_start_and_end_is_safe#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "035aeef99cd0a1e2b8ede1d428bf6bcc1409f69d967b76af51799be343e3f678",
+      "verdict": "Safe"
+    },
+    "do_while_zero_va_arg_is_safe#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5729021a15a0b0cb9f3ebd1ef75bc29cabfca203399f4839c1332314b6c69619",
+      "verdict": "Safe"
+    },
+    "double_va_start_inside_do_while_zero_is_refused#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__builtin_va_start`\" }",
+        "Unsupported { description: \"va_list protocol refused: `va_start`/`va_copy` into `ap`, which may already be started\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fd68a60471e98f7c8a3652267dd88c88876f1e67b5047ea0144bdab0a7d51d85",
+      "verdict": "Unknown"
+    },
+    "inner_block_va_list_and_conditional_event_stay_refused#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [
+        "Unsupported { description: \"va_list protocol refused: `ap` is not a plain local of the function's outermost block\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9cb76e9e453ac56489b8f647ac9d0bca7395e17c1d25aebfc10dfede0cbb7a8b",
+      "verdict": "Unknown"
+    },
+    "inner_block_va_list_and_conditional_event_stay_refused#02": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__builtin_va_arg`\" }",
+        "Unsupported { description: \"va_list protocol refused: a `va_list` operation under a conditional operator or an unevaluated operand\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d8643701dbad3d7de6e7d3719a731107bea99358805d6af8b799a0ecfa470e16",
+      "verdict": "Unknown"
+    },
+    "missing_va_end_inside_do_while_zero_is_refused#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [
+        "Unsupported { description: \"va_list protocol refused: `ap` may reach a function exit without `va_end`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "baa55ef902d06907e3947a7f605ce72182579258ddfaeb8fb245308e5ebcc7c2",
+      "verdict": "Unknown"
+    },
+    "va_arg_after_va_end_inside_do_while_zero_is_refused#01": {
+      "contracts": "va_protocol_do_while_zero",
+      "contracts_sha256": "516f658da53d60616168203c4260c875a0de861de016e17459978697077a00e7",
+      "diagnostics": [
+        "Unsupported { description: \"va_list protocol refused: `ap` may be read after `va_end`, after being passed to a callee, or before `va_start`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c1d33a21b4e51d348ab62733a1a9c49ff67f974ca700b8f276af9e411fd6e6ab",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "va_protocol_do_while_zero"
+}

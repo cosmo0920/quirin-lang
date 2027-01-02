@@ -1,0 +1,99 @@
+{
+  "cases": {
+    "direct_local_nullable_realloc_self_assignment_stays_non_safe#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7d72abc3a2f029d11951e55b339f1e8c254a4494cc6589f8addcdc1fdb6329f3",
+      "verdict": "Unsafe"
+    },
+    "direct_nonnull_realloc_self_assignment_into_member_stays_unknown#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8b0eb1fdd96e67f1c238e2952be6ec211db10a53dff0ca18767961afea542d5a",
+      "verdict": "Unknown"
+    },
+    "direct_nullable_realloc_self_assignment_into_member_stays_unknown#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1dfbf4d9ea4982a0f25aca341496593d27e9e986f303ab29fcfeb426920d8340",
+      "verdict": "Unknown"
+    },
+    "direct_nullable_realloc_self_assignment_into_nested_member_stays_unknown#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cc10a29708497125aa4fba07ee75789c783c5d30fb3a1dd4f557261e49215f5f",
+      "verdict": "Unknown"
+    },
+    "guarded_temp_realloc_stored_into_member_stays_unknown#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea2b613916d4a3252f2c4a2f6703fd73303607f9ccab675b8fc156bbf81755be",
+      "verdict": "Unknown"
+    },
+    "local_temp_guarded_realloc_after_nonnull_alloc_certifies_safe#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "21f994bd7da21cfcb1c71ff9d6d0414f5310d97c71c4003b127d93faf9afd385",
+      "verdict": "Safe"
+    },
+    "local_temp_guarded_realloc_after_nullable_alloc_certifies_safe#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ee9ac393a149b7d60f7e5dfed02b38d975902e5979d164b2ff542979f943fca2",
+      "verdict": "Safe"
+    },
+    "owned_non_realloc_member_handoff_certifies_safe_under_premise#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3b0403d599956cf8924d01c071e5afee769aa831cab26ece7408b63511bb5afe",
+      "verdict": "Safe"
+    },
+    "unguarded_temp_realloc_stored_into_member_stays_unknown#01": {
+      "contracts": "member_effect_stores_realloc_self",
+      "contracts_sha256": "16fdb628468067caf73170d0256e91c58efd6813f39982948bcf202ffea3d39c",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1ee278a1574e4125ec7cd0f249ea23ee51db6fea8266241e674c8d7ff708268e",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_effect_stores_realloc_self"
+}

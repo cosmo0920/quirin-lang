@@ -641,7 +641,10 @@ fn a_derivation_through_a_mutated_local_copy_is_refused() {
             wrapper,
             "wmut",
             "wmut(s)",
-            &["unknown_alias:d", RETURN_REFUSAL],
+            // Card W43-INDEX-TRAVERSAL-FORMAL-COPY: the copy of the formal is
+            // read, so `d` itself is no longer an unknown alias; the return
+            // keeps its refusal and the caller sees an uncontracted call.
+            &[RETURN_REFUSAL],
         );
     }
 }

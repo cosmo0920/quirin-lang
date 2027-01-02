@@ -1,0 +1,181 @@
+{
+  "cases": {
+    "double_close_is_unsafe#01": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 7 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4bd55e76cf06f7d81439c8eb0eeb3606c41f49aea773fabc3ece3a358ecaa7bb",
+      "verdict": "Unsafe"
+    },
+    "double_close_is_unsafe#02": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 7 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4ce0b8e1753e610c8b86eba7f6e85b9cf7895b51723c8e160ec9c5a30a4126bf",
+      "verdict": "Unsafe"
+    },
+    "exact_descriptor_guards_certify_safe#01": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "12eaf06f4fd840a70ec8c52a8266b6244e70254a206813c401b2bf77411a3f55",
+      "verdict": "Safe"
+    },
+    "exact_descriptor_guards_certify_safe#02": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7078351aa23afdf6c1a6f0b4863147ad4ce993515e835ef2176e35afcdfa6477",
+      "verdict": "Safe"
+    },
+    "exact_descriptor_guards_certify_safe#03": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "83a13588f6a69d016acfacf1111a356616e753f36563bf1b07c34d08c8d3122e",
+      "verdict": "Safe"
+    },
+    "exact_descriptor_guards_certify_safe#04": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "812332474e8ff72b4846f1a027c232c9da3b477519bc622fdd63a507b3c9494a",
+      "verdict": "Safe"
+    },
+    "exact_descriptor_guards_certify_safe#05": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8323a056d5ae2bf07d4f4d59eca30a8866033ae25b4d51a6c72ac5f66e2568ae",
+      "verdict": "Safe"
+    },
+    "exact_descriptor_guards_certify_safe#06": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "38a25310a0cce3c4d82df0c98fa59b73d6ff75bb8bc76abdd4b60b04b9bf8826",
+      "verdict": "Safe"
+    },
+    "exact_descriptor_guards_certify_safe#07": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3433ddca95759637d2c86ca8897072c8528258190895039b70ae6e65a6463309",
+      "verdict": "Safe"
+    },
+    "gt_zero_guard_leaks_descriptor_zero_and_never_certifies_safe#01": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f23646144cba228189becc21e693352c3550f580e996e62215621bce19bd8a8d",
+      "verdict": "Unsafe"
+    },
+    "le_zero_early_return_leaks_descriptor_zero_and_never_certifies_safe#01": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bde92e108690e74e3bf2023431e2146392d29351b55b39ea894a2dacd74342aa",
+      "verdict": "Unsafe"
+    },
+    "null_shaped_descriptor_tests_never_certify_safe#01": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }",
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8c4d5c1c9b428a5424e45f7560e6654e581a383cee1b90f37043c8c4455df240",
+      "verdict": "Unsafe"
+    },
+    "null_shaped_descriptor_tests_never_certify_safe#02": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }",
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6814f2fd40d532c786b1046f09e71b7900ef2adf5bbfe4cccb0d540d02a16472",
+      "verdict": "Unsafe"
+    },
+    "posix_cell_live_set_refuses_gt_zero_dead_edge_on_descriptor_zero#01": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "UnknownAlias { variable: \"ins\" }",
+        "UnknownAlias { variable: \"ins\" }",
+        "Unsupported { description: \"`ins` is released while a cell of it may hold descriptor 0, which a `> 0` test read as absent (descriptor-cell-zero-undecided)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4b15ba3b373a9f05cc07d032e5f58f5f5ab8a297f7cb3010c7cd58dc377c0379",
+      "verdict": "Unknown"
+    },
+    "posix_cell_live_set_refuses_gt_zero_dead_edge_on_descriptor_zero#02": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "UnknownAlias { variable: \"ins\" }",
+        "UnknownAlias { variable: \"ins\" }",
+        "Unsupported { description: \"`ins` is released while a cell of it may name a live descriptor (descriptor-cell-owner-released)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "348d36693e596ead9e7ab62f9516ae5b550b1464d682fd39e4ae62652f70f694",
+      "verdict": "Unknown"
+    },
+    "untested_close_stays_non_safe#01": {
+      "contracts": "cell_descriptor_zero_policy",
+      "contracts_sha256": "d0ed8c250e649c9fd7e0c5bbc0c991a341a4f0cab70ee5dfa0f6cd678b1ea716",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f0e98ac990b6973655072e888218f490a28e755c0f76b587443d8ef337bf0e99",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "cell_descriptor_zero_policy"
+}

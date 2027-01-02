@@ -30,6 +30,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::clang_available;
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
@@ -42,10 +44,8 @@ use qcore_c_gateway::typed_source_nodes::NodeAdmission;
 const CONSUMER: &str = "CG09 control-shape consumer";
 
 /// Consumer admitting every acyclic CG09 control form.
-const ACYCLIC: ControlAdmission = ControlAdmission::new(
-    CONSUMER,
-    &["switch", "break", "continue", "goto"],
-);
+const ACYCLIC: ControlAdmission =
+    ControlAdmission::new(CONSUMER, &["switch", "break", "continue", "goto"]);
 
 /// Minimal LLP64-safe callee prototypes (`__SIZE_TYPE__`, no plain `long`, no
 /// `typedef enum`).
@@ -74,11 +74,13 @@ fn import_route_t(source: &str, control: &ControlAdmission) -> Result<SourceSumm
         control,
     )
     .unwrap_or_else(|error| panic!("Route T refused unit before import: {error}\n{text}"));
-    match results.into_iter().next() {
+    let outcome = match results.into_iter().next() {
         Some(SourceResult::Summary(summary)) => Ok(summary),
         Some(SourceResult::Unknown { reason, .. }) => Err(reason),
         None => panic!("Route T returned no result for `subject`"),
-    }
+    };
+    verdict_lock::record_admission(&format!("// control: {control:?}\n{text}"), &outcome);
+    outcome
 }
 
 #[test]
@@ -174,7 +176,8 @@ fn switch_top_level_declaration_and_label_are_refused_fail_closed_on_route_t() {
     if !clang_available() {
         return;
     }
-    let decl_source = "int subject(int a) { switch (a) { int x; case 1: cg_1(); break; } return 0; }";
+    let decl_source =
+        "int subject(int a) { switch (a) { int x; case 1: cg_1(); break; } return 0; }";
     let decl_reason = import_route_t(decl_source, &ACYCLIC)
         .expect_err("declaration at switch top level must be refused fail-closed");
     assert_eq!(
@@ -182,7 +185,8 @@ fn switch_top_level_declaration_and_label_are_refused_fail_closed_on_route_t() {
         "{decl_source}"
     );
 
-    let label_source = "int subject(int a) { switch (a) { case 1: target: cg_1(); break; } return 0; }";
+    let label_source =
+        "int subject(int a) { switch (a) { case 1: target: cg_1(); break; } return 0; }";
     let label_reason = import_route_t(label_source, &ACYCLIC)
         .expect_err("ordinary label at switch top level must be refused fail-closed");
     assert_eq!(
@@ -217,8 +221,8 @@ fn gnu_case_range_is_refused_fail_closed_on_route_t() {
         return;
     }
     let source = "int subject(int a) { switch (a) { case 1 ... 3: cg_1(); break; } return 0; }";
-    let reason = import_route_t(source, &ACYCLIC)
-        .expect_err("GNU case range must be refused fail-closed");
+    let reason =
+        import_route_t(source, &ACYCLIC).expect_err("GNU case range must be refused fail-closed");
     assert_eq!(reason, "GNU case range is outside route T", "{source}");
 }
 
@@ -265,4 +269,57 @@ fn legacy_admission_refuses_even_structured_switch_and_forward_goto() {
         goto_reason,
         "typed-source control `goto` is not admitted by the legacy typed-source consumer"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/route_t_control_shape_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "route_t_control_shape_residuals",
+        "subject",
+        "route_t_control_shape_residuals",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "positive_controls_clean_switch_and_forward_goto_are_accepted_on_route_t",
+                positive_controls_clean_switch_and_forward_goto_are_accepted_on_route_t as fn(),
+            ),
+            (
+                "goto_into_inner_scope_is_refused_fail_closed_on_route_t",
+                goto_into_inner_scope_is_refused_fail_closed_on_route_t as fn(),
+            ),
+            (
+                "goto_skipping_local_declaration_is_refused_fail_closed_on_route_t",
+                goto_skipping_local_declaration_is_refused_fail_closed_on_route_t as fn(),
+            ),
+            (
+                "switch_top_level_declaration_and_label_are_refused_fail_closed_on_route_t",
+                switch_top_level_declaration_and_label_are_refused_fail_closed_on_route_t as fn(),
+            ),
+            (
+                "duffs_device_nested_case_is_refused_fail_closed_on_route_t",
+                duffs_device_nested_case_is_refused_fail_closed_on_route_t as fn(),
+            ),
+            (
+                "gnu_case_range_is_refused_fail_closed_on_route_t",
+                gnu_case_range_is_refused_fail_closed_on_route_t as fn(),
+            ),
+            (
+                "backward_goto_is_refused_fail_closed_on_route_t",
+                backward_goto_is_refused_fail_closed_on_route_t as fn(),
+            ),
+            (
+                "legacy_admission_refuses_even_structured_switch_and_forward_goto",
+                legacy_admission_refuses_even_structured_switch_and_forward_goto as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/route_t_control_shape_residuals.verdicts.lock"
+    ));
 }

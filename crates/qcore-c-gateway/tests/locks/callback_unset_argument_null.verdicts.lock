@@ -1,0 +1,132 @@
+{
+  "cases": {
+    "null_argument_passed_to_nonnull_callback_candidate_stays_non_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `invoke_param_arg_slot`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7afa0c34a2aa53068528eb8f32b5dc4b4deb2ed2e7beb3f48a7ec30a23065d50",
+      "verdict": "Unknown"
+    },
+    "null_callback_pointer_passed_to_slot_stays_non_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [
+        "Unsupported { description: \"call to `invoke_unset_arg_slot`: the callback `( void * ) 0` is not a closed set of functions (null pointer constant) (callback-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a22e22d4cf850f944b43fa0d21eaa31b54c5305546f23a082c14c0fb45c09d5",
+      "verdict": "Unknown"
+    },
+    "null_guarded_callback_formal_invocation_certifies_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aee429ab8ae8e2a5f2edf847add449880e33b4705d0b02c8035f03bbb3906c19",
+      "verdict": "Safe"
+    },
+    "null_guarded_optional_argument_to_nonnull_callback_certifies_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0eb709acfd7da38a65ae482886e0be1ffda82223743b2f8ce03a5d986fc3b237",
+      "verdict": "Safe"
+    },
+    "unguarded_direct_callback_formal_call_stays_non_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [
+        "Unsupported { description: \"call through unguarded nullable function-pointer formal `cb`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "94c0bcace9d645504512fe3443676b9ff42b2541612864af9c07f85264b65cb9",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_argument_passed_to_nonnull_callback_candidate_stays_non_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [
+        "UnknownAlias { variable: \"arg\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "89fd44df320cd53754e235a09cbb16e60fbd41245f4298e5e3f7f11b290950a7",
+      "verdict": "Unknown"
+    },
+    "unset_supplied_nullable_argument_mixed_candidates_stay_non_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cb_borrowed\" }",
+        "UnknownAlias { variable: \"cb_owned_nonnull\" }",
+        "Unsupported { description: \"call to `invoke_unset_arg_slot`: callback `cb_owned_nonnull` (from `cb`) requires a live object where the callee may pass NULL (callback-supplied-null)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4cca47bae396b7bc0a72cefcca3dfde24b53707639cd7cd01064fe876aeaaa61",
+      "verdict": "Unknown"
+    },
+    "unset_supplied_nullable_argument_refuses_nonnull_candidate#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [
+        "Unsupported { description: \"call to `invoke_unset_arg_slot`: callback `cb_owned_nonnull` (from `cb_owned_nonnull`) requires a live object where the callee may pass NULL (callback-supplied-null)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eb9cbb229cf0e2a9bbe7291938fc8290bc49bc5e3cc7343a693e5b66e433d746",
+      "verdict": "Unknown"
+    },
+    "unset_supplied_nullable_argument_uncontracted_candidate_stays_non_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [
+        "Unsupported { description: \"call to `invoke_unset_arg_slot`: callback `cb_uncontracted` (from `cb_uncontracted`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2b70867e28fcb93b241f6a6e14a5407b4b1b1d75431c2e0ba325d15cdca4d116",
+      "verdict": "Unknown"
+    },
+    "unset_supplied_nullable_argument_with_nullable_or_borrowed_candidate_certifies_safe#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1b015c007ffc20964f5687ee90cc37f5e4c7d3169f98520f7129b0953303e19d",
+      "verdict": "Safe"
+    },
+    "unset_supplied_nullable_argument_with_nullable_or_borrowed_candidate_certifies_safe#02": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "899444c1b506e33f2e620cf7a65bd2f2998acf86dd86f538a8c6cd1a16836820",
+      "verdict": "Safe"
+    },
+    "unset_supplied_nullable_borrowed_callback_still_catches_leaked_allocation#01": {
+      "contracts": "callback_unset_argument_null",
+      "contracts_sha256": "57a93b11c10174c2d8184e819a3c77fd81663e9be19bd77eb8d001e2e4d75e63",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9dc952ce9421eecb650b5ddc17d0791cf1587bd07c052b17a338e9840da14c53",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callback_unset_argument_null"
+}

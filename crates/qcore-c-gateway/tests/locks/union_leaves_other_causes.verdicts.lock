@@ -1,0 +1,166 @@
+{
+  "cases": {
+    "clean_struct_bitfield_write_and_read_on_untracked_formal_is_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "62ba92a2d7b1d596331d6b95d9c313be69af833afcad5c8fcaa9e1efba77b392",
+      "verdict": "Safe"
+    },
+    "clean_union_scalar_write_and_read_on_untracked_formal_is_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8ea82d79c3e27db94ccd9945754a226e0f2f6effb5846101bad42fcb9a366846",
+      "verdict": "Safe"
+    },
+    "clean_union_with_pointer_sibling_scalar_write_and_read_is_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6c92c96d3717c6f38dd4604425cad3899c15b8578060cb313ba30ba2cff3705c",
+      "verdict": "Safe"
+    },
+    "cross_member_union_type_punning_pointer_read_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "41cdf04a2bbe9890dd5be8180f04200d00782a49ff858d15b197d951f6d2b0d3",
+      "verdict": "Unknown"
+    },
+    "cross_member_union_type_punning_pointer_return_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "622bf4c8b2e5ab0e8fb2b5e7dcae1a6cdf27f16f80bbc8b06c0db08e1dfdb89c",
+      "verdict": "Unknown"
+    },
+    "releasing_pointer_read_through_union_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "UnknownAlias { variable: \"x\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "646ef52485f4841380cef5448a97228bdd114d5d5f465e501c3cdf88e9a1de8c",
+      "verdict": "Unknown"
+    },
+    "storing_formal_pointer_into_union_pointer_member_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fa467fb9cf194df926610bddba3464e62ab4e8636a2a3ba438afcb8c71dc5957",
+      "verdict": "Unknown"
+    },
+    "storing_owned_allocation_into_union_pointer_member_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e922d5d1589b5c29648ad3012fc843ba30a0709a309ec2f94e5a73f15f2fb4cf",
+      "verdict": "Unknown"
+    },
+    "taking_address_of_union_pointer_member_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "39f24b67d30c4c3a423c181fbf32054a25d060a51baf261018d499510aef3ca5",
+      "verdict": "Unknown"
+    },
+    "union_bitfield_write_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e6aac909bf9321a3a825dcb98741ef1a3612673dcec529b5847984c6232ef813",
+      "verdict": "Unknown"
+    },
+    "union_punned_address_of_sibling_with_pointer_read_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4e63cec282c6b5433df977f337b7f5633b339d12778a284e32dd6a33dc46f0ba",
+      "verdict": "Unknown"
+    },
+    "writing_atomic_union_member_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic assignment` accesses a union arm (or a member of a record not resolved to a struct), a bit-field, or a cast pointer view; mixed-size and overlapping accesses are outside the weak-memory model (G1-WM-MIXED-SIZE-ROUTE-CONTROL)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d671888f75e9e7a3d4feb6bd97e2a97078a0d64da8b17bda11d7d664fecbc090",
+      "verdict": "Unknown"
+    },
+    "writing_through_volatile_union_base_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "80585fd1d123c2ab22406498d0e9c0ddf2cb4dfafd3f979f40a26962ae6edf14",
+      "verdict": "Unknown"
+    },
+    "writing_union_member_through_freed_owner_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "UnknownAlias { variable: \"u\" }",
+        "UseAfterRelease { acquisition_line: 10 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "eb7f511f703f9420d9234bba31f43abdccdc92c26958246567c4d2e55f21f099",
+      "verdict": "Unsafe"
+    },
+    "writing_volatile_union_member_is_not_safe#01": {
+      "contracts": "union_leaves_other_causes",
+      "contracts_sha256": "acbf1176546f1c9219200ebfa56214cdb1e0ef467f2d441155cecd3c622d9548",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "45261c5ab4761c290e701a0b986fba81c97d03a3d23baf6849efa1239345846a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "union_leaves_other_causes"
+}

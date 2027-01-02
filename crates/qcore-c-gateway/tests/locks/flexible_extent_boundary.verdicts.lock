@@ -1,0 +1,24 @@
+{
+  "cases": {
+    "custody_remains_separate_from_unestablished_flexible_extent#01": {
+      "contracts": "flexible_extent_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "95b17bbe14bf218d96776460fa408ed3e01f16290013273abb5248582a7c6d9a",
+      "verdict": "Safe"
+    },
+    "custody_remains_separate_from_unestablished_flexible_extent#02": {
+      "contracts": "flexible_extent_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "728f58670767215f337dd4084623089e1dcadee6d74827b7813485a50dad3410",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "flexible_extent_boundary"
+}

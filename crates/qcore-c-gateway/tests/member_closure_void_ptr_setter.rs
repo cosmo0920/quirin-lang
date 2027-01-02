@@ -49,13 +49,15 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use qcore_c_gateway::callback_member_closure::{MemberFacts, read_unit};
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::member_run_facts::{RunMemberFacts, scoped};
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -177,13 +179,14 @@ fn analyze_row(
     let contracts = contracts();
     let text = format!("{HEADERS}{CALLERS}");
     let outcome = scoped(run_facts, || {
-        analyze_unrestricted_c11(
+        verdict_lock::analyze_recorded_c11(
             &C11TranslationUnit {
                 source: &text,
                 ..Default::default()
             },
             entry,
             &contracts,
+            &format!("entry: {entry}"),
         )
     })
     .expect("analysis should complete");
@@ -438,4 +441,56 @@ void install_known(struct cio_ctx *ctx) {
     let (_outcome, status, leaves) = analyze_row("emit_via_member", Some(closed_run));
     assert_eq!(status, AnalysisStatus::Safe, "{leaves:?}");
     assert!(leaves.is_empty(), "expected no refusal leaves: {leaves:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_closure_void_ptr_setter.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_closure_void_ptr_setter",
+        "per-case",
+        "member_closure_void_ptr_setter",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "member_closure_void_ptr_setter.qv",
+            CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "void_ptr_setter_explicit_cast_keeps_member_open_and_unknown",
+                void_ptr_setter_explicit_cast_keeps_member_open_and_unknown as fn(),
+            ),
+            (
+                "void_ptr_setter_implicit_unresolved_actuals_keep_member_open_and_unknown",
+                void_ptr_setter_implicit_unresolved_actuals_keep_member_open_and_unknown as fn(),
+            ),
+            (
+                "void_ptr_setter_written_formal_keeps_member_open_and_unknown",
+                void_ptr_setter_written_formal_keeps_member_open_and_unknown as fn(),
+            ),
+            (
+                "absent_run_facts_keeps_member_invocation_unknown",
+                absent_run_facts_keeps_member_invocation_unknown as fn(),
+            ),
+            (
+                "void_ptr_setter_uncontracted_candidate_stays_unknown",
+                void_ptr_setter_uncontracted_candidate_stays_unknown as fn(),
+            ),
+            (
+                "positive_control_direct_contracted_logger_call_certifies_safe",
+                positive_control_direct_contracted_logger_call_certifies_safe as fn(),
+            ),
+            (
+                "positive_control_closed_known_fn_const_write_certifies_safe",
+                positive_control_closed_known_fn_const_write_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_closure_void_ptr_setter.verdicts.lock"
+    ));
 }

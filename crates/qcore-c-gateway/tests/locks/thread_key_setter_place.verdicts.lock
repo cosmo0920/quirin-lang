@@ -1,0 +1,242 @@
+{
+  "cases": {
+    "missing_delete_after_setter_is_a_leak_candidate#01": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4569613238c0b79848c7a363d9b0733f948272cef1214582fd8f1d4c99f3b25d",
+      "verdict": "Unsafe"
+    },
+    "missing_delete_after_setter_is_a_leak_candidate#02": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }",
+        "Unsupported { description: \"a holder retaining `val` may outlive this function's frame (retention-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c6d91e15f4b48dcde672324eee4fd04686880c08f8392493a79f948a490d2c8b",
+      "verdict": "Unsafe"
+    },
+    "setter_after_delete_is_use_after_close#01": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"k\" }",
+        "UseAfterClose { acquisition_line: 9, kind: ThreadKey }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ff5f0f522935537e1eece6c77f14655cc6b4b7a3b33b527e7cf4223592ef12aa",
+      "verdict": "Unsafe"
+    },
+    "setter_after_delete_is_use_after_close#02": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"k\" }",
+        "Unsupported { description: \"call to `pthread_setspecific` retains `val` in `k`, whose lifetime this body does not decide against it (retention-undecided)\" }",
+        "UseAfterClose { acquisition_line: 9, kind: ThreadKey }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6f1d2d709281f589bf7c45b2b50c05cd4c51bde21464c61b38c21e206efd672c",
+      "verdict": "Unsafe"
+    },
+    "setter_on_uninitialized_or_uncertified_key_is_refused#01": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "Unsupported { description: \"use of thread key `k` not certified by its creation status (rule 11v (7))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7d2ea0494b2a2241382e0d3646e842209ea7aa39497cecb4b93f6aebfb699cca",
+      "verdict": "Unknown"
+    },
+    "setter_on_uninitialized_or_uncertified_key_is_refused#02": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "Unsupported { description: \"use of thread key `k` not certified by its creation status (rule 11v (7))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bffe8f000257ad1bbafb09045c3bb0c4d6a7b9caad10daddcd600357e43d4522",
+      "verdict": "Unknown"
+    },
+    "setter_on_uninitialized_or_uncertified_key_is_refused#03": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "Unsupported { description: \"use of thread key `k` not certified by its creation status (rule 11v (7))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5f7cbb18374ef7dfeaa2ccf247ce87e0d49e62017bab89550a7589edd7e8ed59",
+      "verdict": "Unknown"
+    },
+    "setter_on_uninitialized_or_uncertified_key_is_refused#04": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "Unsupported { description: \"use of thread key `k` not certified by its creation status (rule 11v (7))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "76c347df2fd08842487124896c05653f5796592778a7195f2f5e95de8d96298e",
+      "verdict": "Unknown"
+    },
+    "setter_with_owned_allocation_is_not_safe#01": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"k\" }",
+        "Unsupported { description: \"call to `pthread_setspecific` retains `owned_p` in `k`, whose lifetime this body does not decide against it (retention-undecided)\" }",
+        "Unsupported { description: \"call to uncontracted function `malloc`\" }",
+        "Unsupported { description: \"nullable resource `k` used by a non-null contract\" }",
+        "Unsupported { description: \"use of thread key `k` not certified by its creation status (rule 11v (7))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "edf0ef02e10310970cacf364b876c7bc56196c05e1058d5d7906ec475c332947",
+      "verdict": "Unknown"
+    },
+    "setter_with_owned_allocation_is_not_safe#02": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"k\" }",
+        "Unsupported { description: \"call to `pthread_setspecific` retains `owned_p` in `k`, whose lifetime this body does not decide against it (retention-undecided)\" }",
+        "Unsupported { description: \"call to uncontracted function `free`\" }",
+        "Unsupported { description: \"call to uncontracted function `malloc`\" }",
+        "Unsupported { description: \"nullable resource `k` used by a non-null contract\" }",
+        "Unsupported { description: \"use of thread key `k` not certified by its creation status (rule 11v (7))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "776aece8dbdcd7af69d16f2ba5411b65657097d42936ea435a62989c7bb6c8b7",
+      "verdict": "Unknown"
+    },
+    "setting_custody_free_value_on_certified_automatic_key_is_safe#01": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "557b103e766ed30ec74453ce66c3ddee2ca25d145d4c10037545b39c50cf2914",
+      "verdict": "Safe"
+    },
+    "setting_custody_free_value_on_certified_automatic_key_is_safe#02": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e318c4354e4526973f719063b949230da837b9dfeb329f6f3eb122e45cf3924d",
+      "verdict": "Safe"
+    },
+    "setting_custody_free_value_on_certified_automatic_key_is_safe#03": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eb2a8530f3822cecdee70aaa4fa99f8d3734d1940b38631b85ebc04301bedc43",
+      "verdict": "Safe"
+    },
+    "setting_custody_free_value_on_certified_automatic_key_is_safe#04": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0eb563c17fae16ae18124a6b2bfea5d49ab9cbcaec907032d6fea8cebe9f51de",
+      "verdict": "Safe"
+    },
+    "setting_custody_free_value_on_certified_automatic_key_is_safe#05": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f7bcc0188db955ca4063a4b37a2ff69d9004713a1e6a160146a3be1a80209e9b",
+      "verdict": "Safe"
+    },
+    "setting_custody_free_value_on_certified_automatic_key_is_safe#06": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea8f5d5a85369c628ebccd5d14757e39a5672079ac9eca33048a05f9dac6a927",
+      "verdict": "Safe"
+    },
+    "stray_spellings_and_untracked_keys_stay_fail_closed#01": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"k\" }",
+        "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }",
+        "Unsupported { description: \"tracked in-place object `k` named outside its declarator, a `sizeof` operand or a declared in-place position (rule 11v (6))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0872d7b3d6019e64ba7d145e70a50ef2578dd1c5c8ca52f0df5ce310ee22e1e9",
+      "verdict": "Unknown"
+    },
+    "stray_spellings_and_untracked_keys_stay_fail_closed#02": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"k\" }",
+        "Unsupported { description: \"call to `pthread_setspecific` retains `& k` in `k`, whose lifetime this body does not decide against it (retention-undecided)\" }",
+        "Unsupported { description: \"tracked in-place object `k` named outside its declarator, a `sizeof` operand or a declared in-place position (rule 11v (6))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "10e6380da78331dd4a63e4d32a24816dca893bf4780311ea059c279811890a60",
+      "verdict": "Unknown"
+    },
+    "stray_spellings_and_untracked_keys_stay_fail_closed#03": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"k\" }",
+        "Unsupported { description: \"in-place actual `k` of `pthread_setspecific` is carried by no call node (rule 11v (6))\" }",
+        "Unsupported { description: \"resource call with a formal embedded in an unmodeled expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b4e87ac718cb450f4c3aa97a998dc9ec14d5bda73f7d5a4c2343bf79dad8dc8c",
+      "verdict": "Unknown"
+    },
+    "stray_spellings_and_untracked_keys_stay_fail_closed#04": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_setspecific` retains `val` in `global`, whose lifetime this body does not decide against it (retention-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d032788ac1c58e805216ff78577654c07a213632fc3a7f6e7eefaa608bd279d8",
+      "verdict": "Unknown"
+    },
+    "stray_spellings_and_untracked_keys_stay_fail_closed#05": {
+      "contracts": "thread_key_setter_place",
+      "contracts_sha256": "fb5f97c27ad8e92bdff08360a648ffa43bac3e7db7b0963c780724845d69be3a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d5e13293e8cc771f1b745d724e4db5a2f0a2b93f396e73afc27a2995bd6a0d06",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "thread_key_setter_place"
+}

@@ -54,12 +54,14 @@
 //! positions, no `typedef enum`, `__SIZE_TYPE__` for `size_t`). Synthetic
 //! trusted test contracts use the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::reference_count::{Binding, DropDecision, Held, UNHELD, decide_drop};
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -196,13 +198,14 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummar
 fn analyze_unit(source: &str, entry: &str) -> BTreeMap<String, Row> {
     let text = format!("{PRELUDE}\n{source}\n");
     let contracts = load_contracts();
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         entry,
         &contracts,
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -274,7 +277,10 @@ fn declared_drop_own_body_calling_q_free_directly_stays_non_safe_and_withdraws()
     }
     // Own body calls `q_free(obj)` directly on its parameter without incoming
     // reference transfer: must fail closed (Unknown, never Safe).
-    let own = analyze_one("void obj_put_direct_free(void *obj) { q_free(obj); }", "obj_put_direct_free");
+    let own = analyze_one(
+        "void obj_put_direct_free(void *obj) { q_free(obj); }",
+        "obj_put_direct_free",
+    );
     assert!(
         !own.is_safe() && own.is_unknown(),
         "direct-free drop own body must stay non-Safe Unknown: {own:?}"
@@ -316,9 +322,7 @@ fn declared_drop_own_body_forwarding_or_double_dropping_stays_non_safe() {
         "obj_put",
     );
     assert!(
-        !forward.is_safe()
-            && forward.is_unknown()
-            && forward.mentions("reference-drop-unheld"),
+        !forward.is_safe() && forward.is_unknown() && forward.mentions("reference-drop-unheld"),
         "forwarding drop own body must refuse with reference-drop-unheld: {forward:?}"
     );
 
@@ -489,4 +493,54 @@ fn caller_acquiring_via_obj_new_and_releasing_via_declared_obj_put_certifies_saf
         kept_balanced.is_safe(),
         "balanced obj_new + obj_keep + 2x obj_put must certify Safe: {kept_balanced:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/refcount_drop_own_body_transfer.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "refcount_drop_own_body_transfer",
+        "per-case",
+        "refcount_drop_own_body_transfer",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "refcount_drop_own_body_transfer.qv",
+            CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "pure_drop_table_refuses_unbound_formal_and_flags_overdrop",
+                pure_drop_table_refuses_unbound_formal_and_flags_overdrop as fn(),
+            ),
+            (
+                "declared_drop_own_body_calling_q_free_directly_stays_non_safe_and_withdraws",
+                declared_drop_own_body_calling_q_free_directly_stays_non_safe_and_withdraws
+                    as fn(),
+            ),
+            (
+                "declared_drop_own_body_forwarding_or_double_dropping_stays_non_safe",
+                declared_drop_own_body_forwarding_or_double_dropping_stays_non_safe as fn(),
+            ),
+            (
+                "declared_drop_own_body_refcnt_decrement_and_q_free_stays_non_safe",
+                declared_drop_own_body_refcnt_decrement_and_q_free_stays_non_safe as fn(),
+            ),
+            (
+                "caller_calling_obj_put_twice_or_omitting_obj_put_stays_non_safe",
+                caller_calling_obj_put_twice_or_omitting_obj_put_stays_non_safe as fn(),
+            ),
+            (
+                "caller_acquiring_via_obj_new_and_releasing_via_declared_obj_put_certifies_safe",
+                caller_acquiring_via_obj_new_and_releasing_via_declared_obj_put_certifies_safe
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/refcount_drop_own_body_transfer.verdicts.lock"
+    ));
 }

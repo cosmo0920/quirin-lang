@@ -1,0 +1,91 @@
+{
+  "cases": {
+    "enum_tagged_return_with_enumerators_stays_refused#01": {
+      "contracts": "out_parameter_enum_result_classes",
+      "contracts_sha256": "bfc7e73527c347026fa5135f4f70609ef2b334085a4e152007701141833038a3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*buf` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6b52ecc8ee43c9df1be401ff0f0dea606c1cd9063690b15b94df28c6a1590173",
+      "verdict": "Unknown"
+    },
+    "enum_tagged_return_with_integer_literals_stays_refused#01": {
+      "contracts": "out_parameter_enum_result_classes",
+      "contracts_sha256": "bfc7e73527c347026fa5135f4f70609ef2b334085a4e152007701141833038a3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*buf` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "04f5f64caf8041e811d25b77c6888a1ae494b1fcbdb5c638de146c47c7503b05",
+      "verdict": "Unknown"
+    },
+    "int_return_with_enumerator_identifiers_stays_refused#01": {
+      "contracts": "out_parameter_enum_result_classes",
+      "contracts_sha256": "bfc7e73527c347026fa5135f4f70609ef2b334085a4e152007701141833038a3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*buf` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "84b8fda061d609cbcb11b8cbefb3fd43f1eaf6f909054659381c1a70598355bb",
+      "verdict": "Unknown"
+    },
+    "int_return_with_integer_literals_certifies_caller_safe#01": {
+      "contracts": "out_parameter_enum_result_classes",
+      "contracts_sha256": "bfc7e73527c347026fa5135f4f70609ef2b334085a4e152007701141833038a3",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8f4746a2d76dc50a97f8b174b4671d4d804a15783bfe57d0f01af6cdaf141119",
+      "verdict": "Safe"
+    },
+    "int_return_with_integer_literals_detects_caller_leak#01": {
+      "contracts": "out_parameter_enum_result_classes",
+      "contracts_sha256": "bfc7e73527c347026fa5135f4f70609ef2b334085a4e152007701141833038a3",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b87da45f2a9be0a3f8b2f6ce6e3951c736955eae621a819f7a8aff56bebcc520",
+      "verdict": "Unsafe"
+    },
+    "int_return_with_non_literal_variable_status_stays_refused#01": {
+      "contracts": "out_parameter_enum_result_classes",
+      "contracts_sha256": "bfc7e73527c347026fa5135f4f70609ef2b334085a4e152007701141833038a3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*buf` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c1612dee86d187cd5b5c70b6dcd3e8011ec9b8d1eb1528801e18564acde6faf3",
+      "verdict": "Unknown"
+    },
+    "unsigned_int_return_type_stays_refused#01": {
+      "contracts": "out_parameter_enum_result_classes",
+      "contracts_sha256": "bfc7e73527c347026fa5135f4f70609ef2b334085a4e152007701141833038a3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*buf` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9dd3cea13aa1d4da18c1989d293235748668b48319bb90100b6c5dce613014a7",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "out_parameter_enum_result_classes"
+}

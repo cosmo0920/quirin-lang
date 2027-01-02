@@ -1,0 +1,167 @@
+{
+  "cases": {
+    "extern_global_store_of_tracked_allocation_is_refused#01": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_pub` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6d4591d0b585720f19b8c0388f5053c580d97687a1aa84b5983f68643af52af2",
+      "verdict": "Unknown"
+    },
+    "extern_global_store_of_tracked_allocation_is_refused#02": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_pub` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ddd0cbb00497a1d8f11bc31fcd0b9de439c253a0241d81c0dc125aef6ef22514",
+      "verdict": "Unknown"
+    },
+    "extern_global_store_of_tracked_allocation_is_refused#03": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_pub` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "52ecaae9e4e64ab32ac850c97735b9261dd942f27c1c49bee13ff0727d46d0f4",
+      "verdict": "Unknown"
+    },
+    "file_scope_static_store_of_tracked_allocation_is_refused#01": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fa678272b02f6aefef97b832e8595f1074d2eb758960711d8fcd2099bcc50e0a",
+      "verdict": "Unknown"
+    },
+    "file_scope_static_store_of_tracked_allocation_is_refused#02": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "35f957850dfa26daf7cfdd7b975eedb8e341bade607d6db017151154afc2fcfd",
+      "verdict": "Unknown"
+    },
+    "file_scope_static_store_of_tracked_allocation_is_refused#03": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c47ceb147c40ae1df37f27e06aa1992866b62fa7ae9f2c0755742c9fe0a96c2c",
+      "verdict": "Unknown"
+    },
+    "function_local_static_store_of_tracked_allocation_is_refused#01": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `cached` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5d67e6716ac547b996ff039af4b6674c615127de53feac748ad905e6b9441a23",
+      "verdict": "Unknown"
+    },
+    "function_local_static_store_of_tracked_allocation_is_refused#02": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `cached` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "232b0e244f6bb33470fa7e6b62c51ffa690abc2c81713b89c6c1722827d17b42",
+      "verdict": "Unknown"
+    },
+    "function_local_static_store_of_tracked_allocation_is_refused#03": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `cached` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b561085545f6a75da2ffb6aec1af2a7c8dcb52aed337ce51156a2dcce6e9905a",
+      "verdict": "Unknown"
+    },
+    "positive_controls_without_static_tracked_publication_remain_safe#01": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e08784ccf7773e98f1a30fffbee080fa248b5160b31b49ecbb8f45ed1f740871",
+      "verdict": "Safe"
+    },
+    "positive_controls_without_static_tracked_publication_remain_safe#02": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fe88cbba78b801aa7643fc2c8864837173e1be46ff8e151eca5e399ffda25cca",
+      "verdict": "Safe"
+    },
+    "positive_controls_without_static_tracked_publication_remain_safe#03": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8ef21f438502318b2811209623171c0a8e015d341641a401dd469363a27da137",
+      "verdict": "Safe"
+    },
+    "positive_controls_without_static_tracked_publication_remain_safe#04": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e951f9c1eed340965f81f061177bc5a81b7f363d9d1a554c51c39dcd403126e6",
+      "verdict": "Safe"
+    },
+    "static_struct_member_store_of_tracked_allocation_is_refused#01": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_reg` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d830746458e2ffe1430151feec81fe0e1a713eafbf66fa0bc38f45296688fbac",
+      "verdict": "Unknown"
+    },
+    "static_struct_member_store_of_tracked_allocation_is_refused#02": {
+      "contracts": "static_registry_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_reg` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "025d7f03175ec8199cc77f3e95eee2059dd65239a60a5c77182e11c635182571",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "static_registry_boundary"
+}

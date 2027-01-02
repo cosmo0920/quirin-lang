@@ -36,12 +36,14 @@
 //! - Direct contracted `void subject(void *p) { (void)ref_keep(p); }` without
 //!   a matching `ref_drop` is non-`Safe` (reports leak).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -130,13 +132,14 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummar
 
 fn analyze_row(source: &str, entry: &str) -> (Row, BTreeMap<String, Row>) {
     let text = format!("{PRELUDE}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         entry,
         &contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -255,12 +258,51 @@ fn direct_ref_keep_without_drop_is_not_safe() {
     if !clang_available() {
         return;
     }
-    let (subject, _others) = analyze_row(
-        "void subject(void *p) { (void)ref_keep(p); }",
-        "subject",
-    );
+    let (subject, _others) = analyze_row("void subject(void *p) { (void)ref_keep(p); }", "subject");
     assert!(
         !subject.safe() && subject.mentions("Leak"),
         "direct ref_keep without ref_drop must report Leak and never certify Safe: {subject:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/refcount_inferred_result.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "refcount_inferred_result",
+        "per-case",
+        "refcount_inferred_result",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "refcount_inferred_result.qcore",
+            CONTRACTS_SOURCE,
+        )]),
+        &[
+            (
+                "wrap_keep_caller_with_drop_stays_non_safe",
+                wrap_keep_caller_with_drop_stays_non_safe as fn(),
+            ),
+            (
+                "wrap_keep_caller_discarding_result_stays_non_safe",
+                wrap_keep_caller_discarding_result_stays_non_safe as fn(),
+            ),
+            (
+                "wrap_lookup_caller_stays_non_safe",
+                wrap_lookup_caller_stays_non_safe as fn(),
+            ),
+            (
+                "direct_ref_keep_and_ref_drop_certifies_safe",
+                direct_ref_keep_and_ref_drop_certifies_safe as fn(),
+            ),
+            (
+                "direct_ref_keep_without_drop_is_not_safe",
+                direct_ref_keep_without_drop_is_not_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/refcount_inferred_result.verdicts.lock"));
 }

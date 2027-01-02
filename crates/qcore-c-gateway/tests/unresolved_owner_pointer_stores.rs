@@ -31,11 +31,14 @@
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -96,13 +99,14 @@ struct Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -259,4 +263,48 @@ fn resolved_untracked_formal_admits_identity_free_pointer_stores() {
             "resolved untracked formal must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/unresolved_owner_pointer_stores.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "unresolved_owner_pointer_stores",
+        "subject",
+        "unresolved_owner_pointer_stores",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "unresolved_owner_pointer_stores.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "tracked_alloc_owner_refuses_identity_free_pointer_stores",
+                tracked_alloc_owner_refuses_identity_free_pointer_stores as fn(),
+            ),
+            (
+                "freed_owner_refuses_identity_free_pointer_stores",
+                freed_owner_refuses_identity_free_pointer_stores as fn(),
+            ),
+            (
+                "double_pointer_load_owner_refuses_identity_free_pointer_stores",
+                double_pointer_load_owner_refuses_identity_free_pointer_stores as fn(),
+            ),
+            (
+                "branch_joined_formal_and_alloc_owner_refuses_identity_free_pointer_stores",
+                branch_joined_formal_and_alloc_owner_refuses_identity_free_pointer_stores as fn(),
+            ),
+            (
+                "resolved_untracked_formal_admits_identity_free_pointer_stores",
+                resolved_untracked_formal_admits_identity_free_pointer_stores as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/unresolved_owner_pointer_stores.verdicts.lock"
+    ));
 }

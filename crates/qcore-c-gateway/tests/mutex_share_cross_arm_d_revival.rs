@@ -34,17 +34,20 @@
 //!      parallel-race analyzer (`ParallelVerdict::Unsafe`).
 //! - Positive controls:
 //!   5. A canonical single `ProtectedResource` payload with matching transfer
-//!      class and registered mutex protection is admitted by `admits`,
-//!      `admits_capture`, core mutex-invariant checking, certificate recheck,
-//!      and gateway C parallel-race analysis (`ParallelVerdict::Safe`).
+//!   class and registered mutex protection is admitted by `admits`,
+//!   `admits_capture`, core mutex-invariant checking, certificate recheck,
+//!   and gateway C parallel-race analysis (`ParallelVerdict::Safe`).
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of `size_t`/plain `long`, no `typedef enum`, and no hosted
 //! `#include`. Synthetic test contracts use the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
-use qcore_c_gateway::parallel_race::{ParallelVerdict, analyze_c_units_parallel};
+use qcore_c_gateway::parallel_race::ParallelVerdict;
 use qcore_contract::parallel_contract::{
     ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
 };
@@ -58,6 +61,28 @@ use qcore_core::transfer::{
     TransferKind, TransferMode, TransferRefusal, admits, admits_aggregate,
     admits_aggregate_capture, admits_capture, received_kind, transferable,
 };
+
+/// Analyzes the units, and reports the case to the lock replay.
+fn analyze_c_units_parallel(
+    units: &[(String, String)],
+    contracts: &ParallelContractTable,
+) -> qcore_c_gateway::parallel_race::ParallelAuditReport {
+    let report = qcore_c_gateway::parallel_race::analyze_c_units_parallel(units, contracts);
+    let source = units
+        .iter()
+        .map(|(name, text)| format!("// unit: {name}\n{text}"))
+        .collect::<String>();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", report.verdict),
+        report
+            .diagnostics
+            .iter()
+            .map(|one| format!("{one:?}"))
+            .collect(),
+    );
+    report
+}
 
 fn expected_payload_class() -> TransferClass {
     TransferClass::MovedOnly {
@@ -134,7 +159,11 @@ fn mismatched_and_non_protected_kinds_refuse_fail_closed_under_share_under_mutex
     // Every kind in `TransferKind::ALL` other than ProtectedResource and
     // OwnedBuffer is refused fail-closed under ShareUnderMutex.
     for kind in TransferKind::ALL {
-        let outcome = admits_capture(kind, TransferMode::ShareUnderMutex, TransferKind::MutexShare);
+        let outcome = admits_capture(
+            kind,
+            TransferMode::ShareUnderMutex,
+            TransferKind::MutexShare,
+        );
         if matches!(
             kind,
             TransferKind::ProtectedResource | TransferKind::OwnedBuffer
@@ -319,10 +348,7 @@ int run_parent(struct arm_d_mismatch_box *ctx) {
 }
 "#;
 
-    let report = analyze_c_units_parallel(
-        &[("arm_d_mismatch.c".into(), c_src.into())],
-        &contracts,
-    );
+    let report = analyze_c_units_parallel(&[("arm_d_mismatch.c".into(), c_src.into())], &contracts);
     assert_eq!(
         report.verdict,
         ParallelVerdict::Unsafe,
@@ -461,10 +487,7 @@ int run_parent(struct arm_d_match_box *ctx) {
 }
 "#;
 
-    let report = analyze_c_units_parallel(
-        &[("arm_d_match.c".into(), c_src.into())],
-        &contracts,
-    );
+    let report = analyze_c_units_parallel(&[("arm_d_match.c".into(), c_src.into())], &contracts);
     assert_eq!(
         report.verdict,
         ParallelVerdict::Safe,
@@ -472,4 +495,55 @@ int run_parent(struct arm_d_match_box *ctx) {
         report.diagnostics
     );
     assert!(report.worker_entries.contains("worker_matching_payload"));
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/mutex_share_cross_arm_d_revival.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "mutex_share_cross_arm_d_revival",
+        "per-case",
+        "mutex_share_cross_arm_d_revival",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "arm_d_payload_transfer_class_is_unique_across_closed_vocabulary",
+                arm_d_payload_transfer_class_is_unique_across_closed_vocabulary as fn(),
+            ),
+            (
+                "mismatched_and_non_protected_kinds_refuse_fail_closed_under_share_under_mutex",
+                mismatched_and_non_protected_kinds_refuse_fail_closed_under_share_under_mutex
+                    as fn(),
+            ),
+            (
+                "ambiguous_or_mixed_class_aggregates_refuse_fail_closed_under_share_under_mutex",
+                ambiguous_or_mixed_class_aggregates_refuse_fail_closed_under_share_under_mutex
+                    as fn(),
+            ),
+            (
+                "unregistered_payload_access_under_declared_mutex_refuses_fail_closed",
+                unregistered_payload_access_under_declared_mutex_refuses_fail_closed as fn(),
+            ),
+            (
+                "gateway_parallel_unregistered_payload_crossing_is_refused_fail_closed",
+                gateway_parallel_unregistered_payload_crossing_is_refused_fail_closed as fn(),
+            ),
+            (
+                "matching_single_protected_payload_transfer_class_is_admitted",
+                matching_single_protected_payload_transfer_class_is_admitted as fn(),
+            ),
+            (
+                "gateway_parallel_matching_single_payload_crossing_is_safe",
+                gateway_parallel_matching_single_payload_crossing_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/mutex_share_cross_arm_d_revival.verdicts.lock"
+    ));
 }

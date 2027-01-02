@@ -1,0 +1,396 @@
+{
+  "cases": {
+    "a_caller_of_an_admitted_body_stays_non_safe#01": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill`\" }",
+        "Unsupported { description: \"call to uncontracted function `fill`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8c74ac8b4331334e9719bb56c9e01184788f259f9711ff905154f7c67f17c092",
+      "verdict": "Unknown"
+    },
+    "a_caller_of_an_admitted_body_stays_non_safe#02": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill`\" }",
+        "Unsupported { description: \"call to uncontracted function `fill`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "65fe287ae8f63e4390abff83a7dd5d2d88fb8194fd39e0c1a0c51bb576e285e9",
+      "verdict": "Unknown"
+    },
+    "a_caller_of_an_admitted_body_stays_non_safe#03": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill`\" }",
+        "Unsupported { description: \"call to uncontracted function `fill`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "25651c00b0f5f65dd03530e6f4afbf1f6b8e5907c16961be10ac773b2d2967f1",
+      "verdict": "Unknown"
+    },
+    "a_hand_off_into_a_formals_member_is_admitted_under_the_premise#01": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1197ac8f1190c3be949ed5fc26c45560657b410981493c9247ae510bea30676c",
+      "verdict": "Safe"
+    },
+    "a_hand_off_into_a_formals_member_is_admitted_under_the_premise#02": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a3817bf3d5d94d9bc629971e0cc06451da32558690e08769469e77322e512610",
+      "verdict": "Safe"
+    },
+    "a_hand_off_into_a_formals_member_is_admitted_under_the_premise#03": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0f0b2e48ab4c7830df87f71d9e21dec10bdb90e5d8abdbead2cc98cf53fc0ec2",
+      "verdict": "Safe"
+    },
+    "a_hand_off_into_a_formals_member_is_admitted_under_the_premise#04": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "31306ef7a0cc6e1c5d11020be98c59b8869b11564f4ec22ba7e0fc7fef0f4cfb",
+      "verdict": "Safe"
+    },
+    "a_hand_off_into_a_formals_member_is_admitted_under_the_premise#05": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1a23ca0b09117002a84d999734e022275c57a18e7785e1609106382da74128e1",
+      "verdict": "Safe"
+    },
+    "a_hand_off_into_a_formals_member_is_admitted_under_the_premise#06": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6dda00ab7a1ebb7f6078f37b741549ebb6264773715bab962b44a7db0fc66ff2",
+      "verdict": "Safe"
+    },
+    "a_hand_off_into_a_formals_member_is_admitted_under_the_premise#07": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f47dea8820bc7ba2974f817a48d9e121e6a38195b6b6f188031a750007339095",
+      "verdict": "Safe"
+    },
+    "a_hand_off_into_a_formals_member_is_admitted_under_the_premise#08": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c63e59a4e476b3492aa52f06ed329e13fcef74576fba74a225555780d61c6fae",
+      "verdict": "Safe"
+    },
+    "a_member_release_beside_a_hand_off_publishes_no_effect#01": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p/p->any\" }",
+        "Unsupported { description: \"call to uncontracted function `fill`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "61d38294c4eff958c166bd1d456d9b76207caa4be759fc657c1949f132415d11",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#01": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `use`\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8d7e7afa2e329c1e811f42278cf0e51bec7879e4036556bdad7b1f9cbdea7905",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#02": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a15a29096dab8a8fb6f6f9e3e4a6f4bc5323c047fc4c015109da5947e8d1bcaa",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#03": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "971451f59789c99cc0e1898f8e548a41dfbcfca6b1510769631ffe958d38c27e",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#04": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "375c8ce5b35fe188b89cee7c4e0de41a1fc7df93c62a4c193ec2f42d4967ca2e",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#05": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6d0e46416729a1ecd19f7ba3979b89560a851c69a3c4e7ecaf078e8857e1a5a0",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#06": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1d2d635ef9dd1d6900cf2e91d60b763d56f793360f67803ea5a79c0358141410",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#07": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c85597c08678f906bb166dc895fc6e0b4efad0997cfc4c61ca1fb3bd1812d563",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#08": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2681db0fccae2868ea1d80d498e7b2c87eb454362115c2819685743852e7d16a",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#09": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `p->buf`, a member of the formal `p` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "15be2d1c67e899084a7e0292cf3eb4539085ad8bbad334ccefd4744919447f2e",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#10": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "995f6bb3a5e0fb6a277cf90c875612d6794f63298db34e3c08a057a46722d80b",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#11": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `p->buf`, a member of the formal `p` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "467caec7e571f9ce9efbab1606dfb64ce15f3d10ca90d9fe1b1c3a8c165a7c10",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#12": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `use`\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `p->buf`, a member of the formal `p` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b1e27459b1e935b4d5a2e1c59a4a9e19e9e9af8ba433524581669ead2c65b80a",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#13": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"l\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9948717349b5f86fdfe3fef8a21c5ad2d72afcf8ff7f267c9839f2fec18d429e",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#14": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `p->buf`, a member of the formal `p` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "49fe1c12d82fce76f4a4407e7e3f1c2612e097bf9d03c7fb2e5743714082806b",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#15": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `q_take`\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `p->buf`, a member of the formal `p` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "47871911082457e98cac8d02a07148a966f550b639e45a0096e15d781079c225",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#16": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"release of `r->buf`, a member of the formal `r` (member-release-through-formal)\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `p->buf`, a member of the formal `p` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c503c0316cb7b04ccc067ca77c25dca528d178d0c19681961ed034b223f0da3e",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#17": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `p->buf`, a member of the formal `p` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d173bd9362f2a6c58a6b29860894ecfd2f1e132d7c617842158eb5d10e3fe087",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#18": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"release of `r->buf`, a member of the formal `r` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f05df423a576a4e7da024bd913984870358b0380ef450b354409d613b74a10fd",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#19": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"release of `p->buf`, a member of the formal `p` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8738f5ef7dc0e47b356828e3adf1551332697fb2e0f2bcad0f5e8f8a46b304fe",
+      "verdict": "Unknown"
+    },
+    "a_near_miss_keeps_the_refusal#20": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c225656c1c534f05ffdae5ce36478507260655b3ea9841a087ec2d3eab0d9d18",
+      "verdict": "Unknown"
+    },
+    "a_verdict_lacking_the_premise_is_refused#01": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1197ac8f1190c3be949ed5fc26c45560657b410981493c9247ae510bea30676c",
+      "verdict": "Safe"
+    },
+    "the_trace_state_setter_follows_its_tree#01": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4c0adb5428f90b9abf7e3d0c17eb5f0fd65e9a2da5775f4670ca5c62149d6773",
+      "verdict": "Safe"
+    },
+    "the_trace_state_setter_follows_its_tree#02": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"link->trace_state/link->trace_state\" }",
+        "UnknownAlias { variable: \"link/link->trace_state\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"release of `link->trace_state`, a member of the formal `link` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ce263e6336e4483f91d0a3cd6e44cff24263f46cf9e657742ad4dc73cd8d28f4",
+      "verdict": "Unknown"
+    },
+    "the_trace_state_setter_follows_its_tree#03": {
+      "contracts": "member_effect_stores",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"release of `link->trace_state`, a member of the formal `link` (member-release-through-formal)\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `link->trace_state`, a member of the formal `link` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c8064305bdb165cffd75f850f744674877edf30f9935d693c50eacda8f2f7e71",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_effect_stores"
+}

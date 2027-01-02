@@ -1,0 +1,193 @@
+{
+  "cases": {
+    "automatic_key_delete_before_free_certifies_safe#01": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "88ed7dadcf83e8b120c0c1b01b3853fd3318be345b5299042d1106b716344cfa",
+      "verdict": "Safe"
+    },
+    "borrowed_setspecific_without_free_stays_unsafe_leak#01": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "55a998a46bb9c31ecb48e1970c8d6f53ce04ac6657c35f8eb5651a830e4d359d",
+      "verdict": "Unsafe"
+    },
+    "borrowed_setspecific_without_free_stays_unsafe_leak#02": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }",
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e732e41f86c8a3fbdba3d8962389e4fe8ec97fd67739bce22828d7b561a2c497",
+      "verdict": "Unsafe"
+    },
+    "borrowed_setspecific_without_free_stays_unsafe_leak#03": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ef88bd4e5750c715a9789a931fd6eeb48f4ad0f47c99156e5076897a36605428",
+      "verdict": "Unsafe"
+    },
+    "direct_q_alloc_and_q_free_certifies_safe#01": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2ffde948531187aa9a25c5451117a418394fa74509bbc09b149c5a4fc256621e",
+      "verdict": "Safe"
+    },
+    "freeing_getspecific_result_stays_unknown#01": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e335c7bd3f613862ee97051ba4701dfde358c2bc1409e91a1eedd1e67662cbc3",
+      "verdict": "Unknown"
+    },
+    "freeing_owned_alloc_while_held_by_automatic_key_stays_non_safe#01": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"`p` is released or transferred while a live holder retains it (retention-released-while-held)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7cb1788fe1fa3077809916dc09ab98eb108a44a938a8aba13ef28321d3fd8dc1",
+      "verdict": "Unknown"
+    },
+    "global_retention_untracked_keys_stay_non_safe#01": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_setspecific` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)\" }",
+        "Unsupported { description: \"reason standing beside a call held for a human act: with every held retention review accepted, this function still carries: a leak candidate, not validated: it rests on a retention review awaiting a human act\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c9f91794f27d4cda1e540962ab8071c608c2296b8181990eabada214c2a154bd",
+      "verdict": "Unknown"
+    },
+    "global_retention_untracked_keys_stay_non_safe#02": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_setspecific` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "541879ac1f9ab03aaf5bd0e3db1d28a5ab306e6e87ed6297f98ce96cfcbb2af8",
+      "verdict": "Unknown"
+    },
+    "global_retention_untracked_keys_stay_non_safe#03": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_setspecific` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)\" }",
+        "Unsupported { description: \"reason standing beside a call held for a human act: with every held retention review accepted, this function still carries: a leak candidate, not validated: it rests on a retention review awaiting a human act\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "55a998a46bb9c31ecb48e1970c8d6f53ce04ac6657c35f8eb5651a830e4d359d",
+      "verdict": "Unknown"
+    },
+    "global_retention_untracked_keys_stay_non_safe#04": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_setspecific` retains `p` in `global`, whose lifetime this body does not decide against it (retention-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "84e0fbf6489a90545d681ccbd0f86459676241da55b13f9e6e69f9cce2de7df0",
+      "verdict": "Unknown"
+    },
+    "global_retention_untracked_keys_stay_non_safe#05": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b178dedc28f8c48fd1fd58267404319d7cac22ad408170500b8ab90b32b75c62",
+      "verdict": "Unknown"
+    },
+    "non_null_destructor_key_create_stays_unknown#01": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_key_create` outside its declared literal-argument premise\" }",
+        "Unsupported { description: \"in-place resource object is not the address of one automatic object of this function (rule 11v)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c549053e237012cb12ccd79bfc5e068dae21fbeadba5bb809c7301c2fb16f813",
+      "verdict": "Unknown"
+    },
+    "uncontracted_setspecific_with_owned_alloc_stays_non_safe#01": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_setspecific`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c9f91794f27d4cda1e540962ab8071c608c2296b8181990eabada214c2a154bd",
+      "verdict": "Unknown"
+    },
+    "uncontracted_setspecific_with_owned_alloc_stays_non_safe#02": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_setspecific`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "541879ac1f9ab03aaf5bd0e3db1d28a5ab306e6e87ed6297f98ce96cfcbb2af8",
+      "verdict": "Unknown"
+    },
+    "uncontracted_setspecific_with_owned_alloc_stays_non_safe#03": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_setspecific`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "55a998a46bb9c31ecb48e1970c8d6f53ce04ac6657c35f8eb5651a830e4d359d",
+      "verdict": "Unknown"
+    },
+    "uncontracted_setspecific_with_owned_alloc_stays_non_safe#04": {
+      "contracts": "ctx_keyed_slot_retention",
+      "contracts_sha256": "1edc4bed5a9b831bc0f7b99404da367612243846c9935193212b23926239bb34",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_setspecific`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b178dedc28f8c48fd1fd58267404319d7cac22ad408170500b8ab90b32b75c62",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ctx_keyed_slot_retention"
+}

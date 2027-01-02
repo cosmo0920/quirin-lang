@@ -1,0 +1,253 @@
+{
+  "cases": {
+    "a_body_that_can_leave_the_tested_pointer_non_null_is_never_safe#01": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b52a3d8eef080e4517641ed688215d29fd37e43c9e6ba206234ac5e55b68b240",
+      "verdict": "Unsafe"
+    },
+    "a_body_that_can_leave_the_tested_pointer_non_null_is_never_safe#02": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cd1e3aee705718fd684b192cdec2b182b032de0e04992d29721a0033a68530cb",
+      "verdict": "Unsafe"
+    },
+    "a_body_that_can_leave_the_tested_pointer_non_null_is_never_safe#03": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6ef5102b1ecae37f9d886ed667fad90cb3dc7338d93ba6257c3ac5c0fff00691",
+      "verdict": "Unsafe"
+    },
+    "a_body_that_can_leave_the_tested_pointer_non_null_is_never_safe#04": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a1ad4d10e6dfe68213dc90caba45624108b346c49cf401506dd787047e573004",
+      "verdict": "Unsafe"
+    },
+    "a_body_that_can_leave_the_tested_pointer_non_null_is_never_safe#05": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "08266c01c6334d97b9190715ff5f4154fa21d96cdd43a32505936a2025960647",
+      "verdict": "Unsafe"
+    },
+    "a_body_that_only_clears_the_tested_pointer_keeps_the_edge_pruned#01": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6fd5951507deff7ad18a8790f820db80be410f93a4d765ed8ed529ad77bb3a68",
+      "verdict": "Safe"
+    },
+    "a_body_that_only_clears_the_tested_pointer_keeps_the_edge_pruned#02": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b1a13ab688e66b7a7bc22916cfc0f95945afcff419430b35424618a639a0e428",
+      "verdict": "Safe"
+    },
+    "a_body_that_only_clears_the_tested_pointer_keeps_the_edge_pruned#03": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1c2a4cce05e5b6326fc67a04b2195b73f494d26441575073a4d6e2f211d52fb4",
+      "verdict": "Safe"
+    },
+    "address_taken_scalar_loop_header_retains_body_edge#01": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }",
+        "UnknownAlias { variable: \"flag\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d755e5d2772007dacf7347137c310d9fcf2aed3bcda6a2e96a73d2c3faf32a2",
+      "verdict": "Unsafe"
+    },
+    "body_mutated_scalar_loop_header_retains_body_edge#01": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "82c36e178792b835f8bd548eab11d28dba7051f3f3446f64498137710c2f9053",
+      "verdict": "Unsafe"
+    },
+    "body_mutated_scalar_loop_header_retains_body_edge#02": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop body edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2800cc4161589163066f7e13b27f0856f9dc2b890dbe06935b07c193069faa8b",
+      "verdict": "Unsafe"
+    },
+    "body_mutated_scalar_loop_header_retains_body_edge#03": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "67830ebb755f530e9613a7ca99dcf7280c10b9c04c84fba61dd866f97d1492b3",
+      "verdict": "Unsafe"
+    },
+    "body_mutated_scalar_loop_header_retains_body_edge#04": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop body edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ee5334921d5cbd8a30d39d2e2cc4bf117a06b683a9ba0f52c153c72a070c6a6c",
+      "verdict": "Unsafe"
+    },
+    "ordinary_if_branches_keep_path_sensitivity#01": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1e26063a94c92f9fa293f0df2f94bfb56666857be385cdfcd93a5107d11fa30e",
+      "verdict": "Safe"
+    },
+    "ordinary_if_branches_keep_path_sensitivity#02": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4a683deb3a4dc0fd01e77b26abf6ed4c3ffba45315c5f8e8f99be9e1c620c637",
+      "verdict": "Safe"
+    },
+    "ordinary_if_branches_keep_path_sensitivity#03": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "17e6a70b79a99558b325d4bc18389f5b853d15fe8a867d223557ad2123c607a6",
+      "verdict": "Safe"
+    },
+    "unmodeled_loop_body_retains_body_edge_and_reports_violations#01": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }",
+        "Unsupported { description: \"call to uncontracted function `z_void`\" }",
+        "Unsupported { description: \"loop body edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4ed681ab3d40befe4e90b547efaa2190db64a5f1fb7509c12df2584a1a2a4be3",
+      "verdict": "Unsafe"
+    },
+    "unmodeled_loop_body_retains_body_edge_and_reports_violations#02": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"call to uncontracted function `z_void`\" }",
+        "Unsupported { description: \"loop body edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0370a998815f68e5c6187245a3757731a497470c8702b45b3b7b2fcf7966c1c6",
+      "verdict": "Unsafe"
+    },
+    "volatile_loop_header_retains_body_edge_for_double_release_and_leak#01": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fae168c57b86200b88f04788c7bf216aa48f4b60f0359549a10a723715c5f1b9",
+      "verdict": "Unknown"
+    },
+    "volatile_loop_header_retains_body_edge_for_double_release_and_leak#02": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "81d595f5032a9307bfd3d249b28dbaef640d71a513d4eb8ab929205d3bdf8682",
+      "verdict": "Unsafe"
+    },
+    "volatile_loop_header_retains_body_edge_for_double_release_and_leak#03": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c36ecc951432a8bc26c9429ad3f3a91cdd259601a254ac571e7a9f8ecab3beba",
+      "verdict": "Unknown"
+    },
+    "volatile_loop_header_retains_body_edge_for_double_release_and_leak#04": {
+      "contracts": "scalar_route_back_edge",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3c330ebdd4325e2bdf1c402613fe3577be543d000227facfda72b65d67a38a7f",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "scalar_route_back_edge"
+}

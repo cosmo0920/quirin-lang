@@ -1,0 +1,614 @@
+{
+  "cases": {
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#01": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source value form `comma` is decided by no typed-source consumer (CG02)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dc6f7e89b5f78477335a9cb80b50cef1116cd70f36e1cb4449648e65b38b0bb3",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#02": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source value form `comma` is decided by no typed-source consumer (CG02)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8ca7710c1bddcf579ade12faf47bd5a524409056ef0e42b8cf170bafdf1865ae",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#03": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"unmodeled callback expression ConditionalOperator\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "251b49015c144a4901f0ea530ede1455374d67277d4c1f1d9b8e2af273890b35",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#04": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"unmodeled callback expression ConditionalOperator\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "257268f7c20a87c4353876b3e74f7088b5464703b2df8a2a1b0874d721bc5339",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#05": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary ^` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bba482c0616a9483dd103f466766430414b1d1b8f96a51388930d443341a9138",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#06": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary ^` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5928a2032da8cddda3f2bf6268a13393c843a8623d036b8c4f79b0464607c403",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#07": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary <<` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4e39a17f8be5c8e01615df0ede66e4dfb2b48a7dc4bc4a6b32536c4cbe32b729",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#08": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary <<` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e289dc9ac77945fc6934698b4071816091c41c84b346098fc776d8c17974b648",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#09": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary >>` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a926e8dc71387ff683abf377fd2ff4d30b0d0dc91771e3e9a90afe7180a2dd59",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#10": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary >>` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ac22d057595e5edcfe29d6431318c8d6b0a6b9abede33d5a1c672d8c7effa6fe",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#11": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary -` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ec19cddd88668b8ff9daf41e2483425029984d9b58afbeae7fd989cbd63c3b6c",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#12": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary -` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a4351f7319c29ac4261885f2d84869791a598b9611c92e671c003e278d88a4bf",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#13": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary <=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "36e77f1479ab939a1ea803f28d9c5d592125dd444b81e85123dcebdf6d60c6ca",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#14": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary <=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2aeeb13461553a20aecf82b13f651112518a73fe1105637561cc139096da3c84",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#15": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary >=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2f2ebc7b27849aedb62500338ecbb8d134698a0983a27f29d1081b26aa081803",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#16": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `binary >=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a042912d69ddef5613dfb13a7b048a0c1fb3e483309ccb794a0747df3cac8be4",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#17": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `unary ~` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d255355859f8ebeb60e1017161b4c4de1b6c4c4d1544763307052b9613c963bc",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#18": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `unary ~` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3063976632113f5caeb27dc9cf91c74efde1a1e33d88f64bc31a2f492849e413",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#19": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `unary +` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "89c8a63b37e41767c1f6734c99bdb1af26c7cb96feeab32df809bd9cee77344e",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#20": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `unary +` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b28e503b9b11a5712c0f5ebbe4da1a9554603734d9bb2da893fab94a0144ad6d",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#21": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source value form `pre increment` is decided by no typed-source consumer (CG02)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bfcc463ace6eab3cc414e1738313d127abe6d12f4ef21a3ef9e85fe1d932215d",
+      "verdict": "Unknown"
+    },
+    "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused#22": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source value form `pre increment` is decided by no typed-source consumer (CG02)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "798e424c54318d426c48613059db8dfac4acc6c9a0f1c1ee8b8e33e0a0ba0614",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#01": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound +=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8b63bda4a0afc366a8507affd9f187a1a7c8b320837d80eabce3c8cd333a70e7",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#02": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound +=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9de7139242671be570720a57565fca98aa81e590392cb0b2df9033e4eefaa36b",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#03": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound -=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7666bc6c46faae393a1cdb139e6a1726abcc2f675ec610218c2ac622076d229f",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#04": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound -=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0c728b8979549cff7ceebb7630c3238c43ddbcd744f0e4bd9bec9a16524f6c83",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#05": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound *=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c34a1427bda7ab419775c9eb51ae3b81ccd53722d6419cd324056033abd6cd5b",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#06": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound *=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5bbc52f7ace93efb99a18d9ca288dc041cb40448c03c064395cbf92bb6644e9d",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#07": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound /=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3aeca27b0ad9359f54edc9adb63d3ed035dd415146f8a0423d6966f0b1e9f126",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#08": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound /=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4bdd19bfbbff45a04e1700fc2e9848a3cc42bc8e992475239f820e69159e8795",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#09": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound %=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8ed6830cc13ea990e0c00108bef6b5d24dfb188277b45271c2458fcc8fa8cd7d",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#10": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound %=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6cf9a46fda23af1ea0e696673c1ecf9479b597e0867ea06667e3cdaae74acc70",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#11": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound <<=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f3b398a3648057122031878ac231d243591dfa233e8ec9f7c2909c62e21cc91b",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#12": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound <<=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "edd5a200031008d65f8a2a8717f110a359b6668a3c387acc16a6ceaf68f93686",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#13": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound >>=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "935adb680883eac1f3f3c3198aeb518884f89f4f6211877db147d8e2fc2f90b6",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#14": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound >>=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2e4283575521dad1fe346ce32bfd299c727d5097605410a97877ec10601e5693",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#15": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound &=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "05fbad301e48dcf0c6cbd982c0d94ba32d1377e7043fb27674511774d55793c6",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#16": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound &=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4b732a9092a8a55938e5f19cea21d73703260fdc409afae76ceb29f3c94cf607",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#17": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound ^=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "42b24f420de6f7a53692e9969231933af28229530f7cd62561fe104790708951",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#18": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `compound ^=` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "170a3ef72304b7f4330141b27be70499d83c9eb73824312edc0242140b381f75",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#19": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source value form `compound assignment value` is decided by no typed-source consumer (CG02)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5ddaa028d14a6f9d1cf8579923fe4eaf9c5ae1ea43aa5eb1a6d40054f2ee7dfb",
+      "verdict": "Unknown"
+    },
+    "compound_assignments_are_refused_by_name_under_legacy_admission#20": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source value form `compound assignment value` is decided by no typed-source consumer (CG02)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9e176cf1fe47627b7c1f30454e99d3ea96e6ced25cb03be296559d97e7573d3c",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#01": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"local outside scalar/pointer callback profile\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "781730a4621bfb58576287a719ca9eeb44cd0710639081be7a2c986ff5843825",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#02": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"local outside scalar/pointer callback profile\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e662d123e4e2ae049f75f042449dda275907ea7af2011e8716c6b1810ec9f28a",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#03": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `literal floating` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6952ae1ff0547f1d9bc6146f82ad3775a723d4c7b7ebda479a0078205cd58ffe",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#04": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `literal floating` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "679d03891b6a0412edd9261ae2a93cda3f8877b04d386604a6130de5e338d52a",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#05": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"C extension type `ImaginaryLiteral` (complex) is not adopted (CG30)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "221e109a92aa88a5394b92ad8b7fc94f31d85b1cb72e3e7a172637a283a3094e",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#06": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"C extension type `ImaginaryLiteral` (complex) is not adopted (CG30)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2b4048c198ce6e50a8f80e051d165e50088f76781cb0fe0bb36822acf811bbe0",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#07": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `literal character` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9e48ba558909241cebadd1e985a61339b63b4b46c1537e185bbe66d9a8cf1ad1",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#08": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source node `literal character` is not classified by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d144953dc255f2cc2f810218b4c68e5d883786f31c07e2d3c7bcc5c92e48ae84",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#09": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"local outside scalar/pointer callback profile\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a8396403a20463f0e029fc4fa744a077a04e082efa3f5b6b284655e3a21bc49a",
+      "verdict": "Unknown"
+    },
+    "floating_imaginary_character_and_non_admitted_string_literals_are_refused#10": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"local outside scalar/pointer callback profile\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b525b1f4dc8649e924af62946ab84f6d1cf9810c7025a566ff1f9584aea2fde7",
+      "verdict": "Unknown"
+    },
+    "positive_controls_admitted_scalar_pointer_call_constructs_succeed_on_route_t#01": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c7801b5ef70399fc9ec03e0c18c488734c3c390c019338ee8f42f13be7762293",
+      "verdict": "Safe"
+    },
+    "positive_controls_admitted_scalar_pointer_call_constructs_succeed_on_route_t#02": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "32076319796dcd2c60a9ec43a167a217b731f92967bf78750c44725c3ed4872c",
+      "verdict": "Safe"
+    },
+    "positive_controls_admitted_scalar_pointer_call_constructs_succeed_on_route_t#03": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "306870dc73e0fac7acfefe3781090ab675e630e5109cb95c2f452f6439979f0a",
+      "verdict": "Safe"
+    },
+    "positive_controls_admitted_scalar_pointer_call_constructs_succeed_on_route_t#04": {
+      "contracts": "route_t_consumer_admissions",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ca4fe720899c2d70b2cbfaf0b6bd29bb6983035eacb6a7f2e244e5b902d0300c",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "route_t_consumer_admissions"
+}

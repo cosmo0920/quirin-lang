@@ -1,0 +1,292 @@
+{
+  "cases": {
+    "borrowed_helper_before_release_and_identity_slot_certify_safe#01": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "118b1cf4db6ca59181be02ec38311abf3e2d073d9256350548f65f94fd650a5d",
+      "verdict": "Unknown"
+    },
+    "borrowed_helper_before_release_and_identity_slot_certify_safe#02": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "da1fa2e4bc0e77996f16522486824284f28bf8ad6fcf0b60da29e1a07b791df1",
+      "verdict": "Unknown"
+    },
+    "borrowed_helper_before_release_and_identity_slot_certify_safe#03": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "42fb98b2a159d0a403a5ef3b135178d1f5ec465c11812b2c42e5fe1e9a17b196",
+      "verdict": "Unknown"
+    },
+    "borrowed_helper_before_release_and_identity_slot_certify_safe#04": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "36953255c90377f3614e1cb29193c7d75f0b2c4e3cd88fc5f639bf17d729cbc0",
+      "verdict": "Unknown"
+    },
+    "borrowed_helper_before_release_and_identity_slot_certify_safe#05": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "dc944efd07b82f319560f97cd0eb67e4aebd972eaa9bcca59c736677ad2b0092",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_or_after_release_stays_non_safe#01": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"nullable resource `b` used by a non-null contract\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ac5d4bb2f4e6dacccec816d7bb3fe226214cfa9b6f989d3f5d3f6b42dc2b0d85",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_or_after_release_stays_non_safe#02": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5534d6797ea675092caaa78c0c27a0bdbc20260cbff35af6bea750337e4f585e",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_or_after_release_stays_non_safe#03": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "75e170e5d55ff4a809ac2e326d8a1e3b72be8ec226509cc8f906fab71c361048",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_reference_drop_refuses_fail_closed#01": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "118b1cf4db6ca59181be02ec38311abf3e2d073d9256350548f65f94fd650a5d",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_reference_drop_refuses_fail_closed#02": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "118b1cf4db6ca59181be02ec38311abf3e2d073d9256350548f65f94fd650a5d",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_reference_drop_refuses_fail_closed#03": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "118b1cf4db6ca59181be02ec38311abf3e2d073d9256350548f65f94fd650a5d",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_reference_drop_refuses_fail_closed#04": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "118b1cf4db6ca59181be02ec38311abf3e2d073d9256350548f65f94fd650a5d",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_reference_drop_refuses_fail_closed#05": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "da1fa2e4bc0e77996f16522486824284f28bf8ad6fcf0b60da29e1a07b791df1",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_reference_drop_refuses_fail_closed#06": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_put` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "da1fa2e4bc0e77996f16522486824284f28bf8ad6fcf0b60da29e1a07b791df1",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_reference_drop_refuses_fail_closed#07": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }",
+        "Unsupported { description: \"call to `obj_put`: a callback slot it invokes beside its reference drop runs only at the last drop, which this call does not decide, and a candidate would change or read the dropped object (callback-beside-drop)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "da1fa2e4bc0e77996f16522486824284f28bf8ad6fcf0b60da29e1a07b791df1",
+      "verdict": "Unknown"
+    },
+    "callback_requirement_beside_reference_drop_refuses_fail_closed#08": {
+      "contracts": "callback_requirement_beside_drop",
+      "contracts_sha256": "53190f19d0b6c994f0c6113882cd6d6d589dc1f6e1277a276b2bb6077708b435",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }",
+        "Unsupported { description: \"call to `obj_put`: callback `on_free_releasing` (from `obj_st.on_free`) is not custody-neutral per call (callback-effectful)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "da1fa2e4bc0e77996f16522486824284f28bf8ad6fcf0b60da29e1a07b791df1",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callback_requirement_beside_drop"
+}

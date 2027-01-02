@@ -1,0 +1,61 @@
+{
+  "cases": {
+    "dlsym_after_dlclose_accuses_use_after_close#01": {
+      "contracts": "dlsym_symbol_lifetime",
+      "contracts_sha256": "2f71622777c90c145b86d2772ebfb8291b054bbe5331c73275cd608e0323c42e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "UseAfterClose { acquisition_line: 1, kind: DynamicLibrary }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "af51d5d831d5150f98ee1113e36ba1089d877e68a0542fe621b2bbac1dba4826",
+      "verdict": "Unsafe"
+    },
+    "free_on_dlopen_handle_accuses_kind_mismatched_release#01": {
+      "contracts": "dlsym_symbol_lifetime",
+      "contracts_sha256": "2f71622777c90c145b86d2772ebfb8291b054bbe5331c73275cd608e0323c42e",
+      "diagnostics": [
+        "KindMismatchedRelease { acquisition_line: 1, acquired: DynamicLibrary, released: Heap }",
+        "Leak { acquisition_line: 1 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "998066e68dcea28b1ffa534fa8d3ef1862f3a217f00040a0cfca06078de41f08",
+      "verdict": "Unsafe"
+    },
+    "free_on_dlsym_return_refuses_fail_closed#01": {
+      "contracts": "dlsym_symbol_lifetime",
+      "contracts_sha256": "2f71622777c90c145b86d2772ebfb8291b054bbe5331c73275cd608e0323c42e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"sym\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dcf2913e8892e951472aa1a535cb1b49284c28ed138d4bb4274219bc94d6448a",
+      "verdict": "Unknown"
+    },
+    "guarded_dlopen_dlsym_dlclose_is_safe_with_certificate_recheck#01": {
+      "contracts": "dlsym_symbol_lifetime",
+      "contracts_sha256": "2f71622777c90c145b86d2772ebfb8291b054bbe5331c73275cd608e0323c42e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bd4d7c17b132462d9a8e1e6e26994cc267e5ec781f1ddc94633f8f0f4e8144fb",
+      "verdict": "Safe"
+    },
+    "missing_dlclose_accuses_leak#01": {
+      "contracts": "dlsym_symbol_lifetime",
+      "contracts_sha256": "2f71622777c90c145b86d2772ebfb8291b054bbe5331c73275cd608e0323c42e",
+      "diagnostics": [
+        "Leak { acquisition_line: 1 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8623999d551f9c15ffc2165fa7848ce2ed99c6e91928db49504b26731e8ca6b2",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "dlsym_symbol_lifetime"
+}

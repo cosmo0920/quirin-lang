@@ -1,0 +1,79 @@
+{
+  "cases": {
+    "negative_consumer_c11_atomic_fetch_sub_refused_fail_closed#01": {
+      "contracts": "arithmetic_rmw_value_domain",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "NamedAtomicRefusal(\"atomic `__c11_atomic_fetch_sub` is routed to the weak-memory model but is not a publication shape this route decides (CG19-PUBLICATION-ONE-FLAG-ONE-PAYLOAD)\")"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e4efc2dcee7b4dfe007d966b1c8887c1d02888a698969b1895f320a1c0da05fa",
+      "verdict": "Unknown"
+    },
+    "negative_publisher_c11_atomic_exchange_refused_fail_closed#01": {
+      "contracts": "arithmetic_rmw_value_domain",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "NamedAtomicRefusal(\"atomic `__c11_atomic_exchange` is routed to the weak-memory model but is not a publication shape this route decides (CG19-PUBLICATION-ONE-FLAG-ONE-PAYLOAD)\")"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6721135c2544ddef9a8ca9f8ebbefbce5d69e806a62c19e799d5cf9b7e978d34",
+      "verdict": "Unknown"
+    },
+    "negative_publisher_c11_atomic_fetch_add_refused_fail_closed#01": {
+      "contracts": "arithmetic_rmw_value_domain",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "NamedAtomicRefusal(\"atomic `__c11_atomic_fetch_add` is routed to the weak-memory model but is not a publication shape this route decides (CG19-PUBLICATION-ONE-FLAG-ONE-PAYLOAD)\")"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ec485439ff46c260e8d52c51bea4d3debfd7d7d4a60f37161fdda60db6200148",
+      "verdict": "Unknown"
+    },
+    "negative_publisher_gnu_atomic_compare_exchange_n_refused_fail_closed#01": {
+      "contracts": "arithmetic_rmw_value_domain",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "NamedAtomicRefusal(\"atomic `__atomic_compare_exchange_n` is routed to the weak-memory model but is not a publication shape this route decides (CG19-PUBLICATION-ONE-FLAG-ONE-PAYLOAD)\")"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6d3e1c43565b81c12dab8e1a2a6f1405db0d2608920e5475f27130579d029f96",
+      "verdict": "Unknown"
+    },
+    "negative_publisher_gnu_atomic_fetch_add_refused_fail_closed#01": {
+      "contracts": "arithmetic_rmw_value_domain",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "NamedAtomicRefusal(\"atomic `__atomic_fetch_add` is routed to the weak-memory model but is not a publication shape this route decides (CG19-PUBLICATION-ONE-FLAG-ONE-PAYLOAD)\")"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "60ed873c4dae287292bffe143c4fefdcf81f4dd82acb859f7c40054433876bf5",
+      "verdict": "Unknown"
+    },
+    "positive_canonical_c11_release_store_acquire_load_succeeds#01": {
+      "contracts": "arithmetic_rmw_value_domain",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "eb3a24f9db255efa2844d49f7d2a302d4e1690417202390a21a18832d56298c7",
+      "verdict": "Safe"
+    },
+    "positive_canonical_gnu_release_store_acquire_load_succeeds#01": {
+      "contracts": "arithmetic_rmw_value_domain",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "39db892e2a73384a02d9194be2412876a55db5db432e88cfe94127b5e6bd083d",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "arithmetic_rmw_value_domain"
+}

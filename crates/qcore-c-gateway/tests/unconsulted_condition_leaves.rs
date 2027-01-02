@@ -39,8 +39,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // LLP64-safe record, callback typedef, and prototype declarations
 // (`__SIZE_TYPE__` via `clang_gap::DECLARATIONS`, no plain `long`, no `typedef enum`).
@@ -221,4 +234,57 @@ fn positive_controls_contracted_borrowed_call_and_null_test_certify_safe() {
         let run = gs(body);
         assert!(run.safe(), "{id}: expected Safe, got {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/unconsulted_condition_leaves.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "unconsulted_condition_leaves",
+        "subject",
+        "unconsulted_condition_leaves",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "indirect_function_pointer_call_in_condition_is_refused",
+                indirect_function_pointer_call_in_condition_is_refused as fn(),
+            ),
+            (
+                "uncontracted_call_in_loop_or_switch_condition_is_refused",
+                uncontracted_call_in_loop_or_switch_condition_is_refused as fn(),
+            ),
+            (
+                "statement_expression_and_braced_literal_in_condition_are_refused",
+                statement_expression_and_braced_literal_in_condition_are_refused as fn(),
+            ),
+            (
+                "unmodeled_pointer_arithmetic_deref_in_condition_is_refused",
+                unmodeled_pointer_arithmetic_deref_in_condition_is_refused as fn(),
+            ),
+            (
+                "side_effectful_pointer_assignment_in_condition_leak_or_unsplit_is_not_safe",
+                side_effectful_pointer_assignment_in_condition_leak_or_unsplit_is_not_safe
+                    as fn(),
+            ),
+            (
+                "positive_controls_contracted_borrowed_call_and_null_test_certify_safe",
+                positive_controls_contracted_borrowed_call_and_null_test_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/unconsulted_condition_leaves.verdicts.lock"
+    ));
 }

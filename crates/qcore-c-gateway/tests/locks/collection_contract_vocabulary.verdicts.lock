@@ -1,0 +1,105 @@
+{
+  "cases": {
+    "caller_invoking_builder_returning_filled_collection_stays_unknown#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items\" }",
+        "Unsupported { description: \"call to uncontracted function `make_items`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d1da6cd8d8d5ed72021d2ea031da4d2c94424190ff4cbb028e5f5827b2d1ee34",
+      "verdict": "Unknown"
+    },
+    "caller_invoking_element_only_destroy_helper_stays_unknown#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `destroy_elements`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "652787f18b2f44fdcf24a3558f60dc3413b46df9079e608d9bef5552fb0e329f",
+      "verdict": "Unknown"
+    },
+    "caller_invoking_external_uncontracted_destroy_helper_stays_unknown#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ext_destroy_items`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2c1db569f793ce86235968cd49fe8355b8942caa8f4b7ff1fdf19e7fa552f2b8",
+      "verdict": "Unknown"
+    },
+    "caller_invoking_same_tu_destroy_helper_stays_unknown#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items\" }",
+        "Unsupported { description: \"call to uncontracted function `destroy_items`\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e7a102b88fa6c9fe362d4d6f31904ce0fb3ca14f86f5163922473e789320d538",
+      "verdict": "Unknown"
+    },
+    "destroying_formal_array_of_owned_elements_via_loop_stays_unknown#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"items\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d7dbaa019b23296607b79286270a597573a8f1238f9cc7b92e0bf77b8fac3b86",
+      "verdict": "Unknown"
+    },
+    "flat_single_owned_pointer_acquire_and_release_certifies_safe#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b5c0c285b581f9b45b7e00169f0c15bab407d55dbfd4f9279e051e8d64a3155b",
+      "verdict": "Safe"
+    },
+    "flat_single_owned_pointer_released_via_flat_wrapper_certifies_safe#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "868dcbb8876ca89dd0cd5b177d9a4eee71a0df85f877a0d51fcc67409e9aa5e8",
+      "verdict": "Safe"
+    },
+    "freeing_outer_array_without_freeing_loop_stored_elements_stays_non_safe#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2e3a04838846aa001e4a3e5c14bb977bc5595e424cdf01f00c0ddaf167c907f8",
+      "verdict": "Unsafe"
+    },
+    "freeing_outer_array_without_freeing_single_stored_element_stays_non_safe#01": {
+      "contracts": "collection_contract_vocabulary",
+      "contracts_sha256": "8a8d8b0f4c8975a9229f347ec5a35fa115e8fab282fa1501008adc680fd37df2",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "78ad37cc85e7e3f91919533b9e6b2170fdf4ffe960571e7fa38e3057da181d2d",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "collection_contract_vocabulary"
+}

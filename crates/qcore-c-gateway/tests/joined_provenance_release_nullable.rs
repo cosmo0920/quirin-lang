@@ -34,24 +34,27 @@
 //!      `NULL` fails closed (non-`Safe`).
 //! - Positive controls:
 //!   6. Guarded conditional release of a non-null allocation with a proper
-//!      null check (`if (p) q_free_nonnull(p)`) certifies `Safe` with
-//!      certificate recheck.
+//!   null check (`if (p) q_free_nonnull(p)`) certifies `Safe` with
+//!   certificate recheck.
 //!   7. Guarded release of a nullable allocation with a proper null check
-//!      certifies `Safe` with certificate recheck.
+//!   certifies `Safe` with certificate recheck.
 //!   8. Guarded conditional release of a nullable allocation joined with
-//!      `NULL` and guarded by `if (p)` certifies `Safe` with certificate
-//!      recheck.
+//!   `NULL` and guarded by `if (p)` certifies `Safe` with certificate
+//!   recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no system `#include`, no pinned line
 //! numbers). Contracts are synthetic trusted test assumptions, not library
 //! facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts, SiteDisposition,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -110,8 +113,9 @@ fn analyze(name: &str, body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionS
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, name, &contracts)
-        .expect("C11 translation unit should parse and analyze");
+    let result =
+        verdict_lock::analyze_recorded_c11(&unit, name, &contracts, &format!("entry: {name}"))
+            .expect("C11 translation unit should parse and analyze");
     let program = match &result {
         UnrestrictedLegacyResult::Safe(cert) => &cert.summary,
         UnrestrictedLegacyResult::Unsafe(program)
@@ -378,4 +382,62 @@ void guarded_conditional_nullable_alloc(int c) {
         "Safe guarded conditional nullable alloc/free should carry zero diagnostics: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/joined_provenance_release_nullable.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "joined_provenance_release_nullable",
+        "per-case",
+        "joined_provenance_release_nullable",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "synthetic/joined_provenance_release_nullable.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "nullable_alloc_joined_with_external_passed_to_nonnull_release_stays_non_safe",
+                nullable_alloc_joined_with_external_passed_to_nonnull_release_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "nullable_alloc_joined_with_external_passed_to_nullable_release_stays_non_safe",
+                nullable_alloc_joined_with_external_passed_to_nullable_release_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "nullable_alloc_joined_with_null_unguarded_nonnull_release_stays_non_safe",
+                nullable_alloc_joined_with_null_unguarded_nonnull_release_stays_non_safe as fn(),
+            ),
+            (
+                "missing_null_check_before_nonnull_release_of_nullable_alloc_fails_closed",
+                missing_null_check_before_nonnull_release_of_nullable_alloc_fails_closed as fn(),
+            ),
+            (
+                "unguarded_conditional_nonnull_alloc_joined_with_null_fails_closed",
+                unguarded_conditional_nonnull_alloc_joined_with_null_fails_closed as fn(),
+            ),
+            (
+                "guarded_conditional_nonnull_alloc_with_null_check_certifies_safe",
+                guarded_conditional_nonnull_alloc_with_null_check_certifies_safe as fn(),
+            ),
+            (
+                "guarded_nullable_alloc_with_null_check_certifies_safe",
+                guarded_nullable_alloc_with_null_check_certifies_safe as fn(),
+            ),
+            (
+                "guarded_conditional_nullable_alloc_with_null_check_certifies_safe",
+                guarded_conditional_nullable_alloc_with_null_check_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/joined_provenance_release_nullable.verdicts.lock"
+    ));
 }

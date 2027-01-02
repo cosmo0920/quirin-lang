@@ -48,11 +48,14 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -91,9 +94,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent CTX-C7-TLS-TEARDOWN-PREMISE test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent CTX-C7-TLS-TEARDOWN-PREMISE test: {reason}");
             false
         }
     }
@@ -115,13 +116,14 @@ struct Run {
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
     let text = format!("{HEADERS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -291,4 +293,51 @@ fn custody_free_tls_read_certifies_safe() {
                   void *subject(void) { void *c = tls_slot; return c; }";
     let run = run_subject(source, &contracts);
     assert_eq!(run.status, AnalysisStatus::Safe, "{source}: {run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ctx_tls_teardown_premise.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ctx_tls_teardown_premise",
+        "subject",
+        "ctx_tls_teardown_premise",
+        &verdict_lock::canonical_contracts_sha256(&[("test/alloc.qv", ALLOC_CONTRACTS_QV)]),
+        &[
+            (
+                "storing_owned_alloc_into_tls_slot_without_free_stays_non_safe",
+                storing_owned_alloc_into_tls_slot_without_free_stays_non_safe as fn(),
+            ),
+            (
+                "overwriting_tls_slot_without_freeing_previous_stays_non_safe",
+                overwriting_tls_slot_without_freeing_previous_stays_non_safe as fn(),
+            ),
+            (
+                "storing_owned_alloc_into_tls_slot_then_freeing_stays_non_safe",
+                storing_owned_alloc_into_tls_slot_then_freeing_stays_non_safe as fn(),
+            ),
+            (
+                "storing_owned_alloc_into_tls_record_field_stays_non_safe",
+                storing_owned_alloc_into_tls_record_field_stays_non_safe as fn(),
+            ),
+            (
+                "freeing_tls_slot_read_without_teardown_premise_stays_unknown",
+                freeing_tls_slot_read_without_teardown_premise_stays_unknown as fn(),
+            ),
+            (
+                "local_scoped_alloc_and_free_certifies_safe",
+                local_scoped_alloc_and_free_certifies_safe as fn(),
+            ),
+            (
+                "custody_free_tls_read_certifies_safe",
+                custody_free_tls_read_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ctx_tls_teardown_premise.verdicts.lock"));
 }

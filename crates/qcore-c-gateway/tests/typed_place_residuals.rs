@@ -39,11 +39,14 @@
 //! Every fixture is LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic test assumptions.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -111,13 +114,14 @@ impl Run {
 
 fn run_subject(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -302,4 +306,54 @@ fn direct_and_nested_member_writes_certify_safe() {
             "admitted direct/nested member write must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/typed_place_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "typed_place_residuals",
+        "subject",
+        "typed_place_residuals",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "typed_place_residuals.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "pointer_array_element_dereference_write_stays_refused",
+                pointer_array_element_dereference_write_stays_refused as fn(),
+            ),
+            (
+                "deeper_multi_hop_pointer_place_write_stays_refused",
+                deeper_multi_hop_pointer_place_write_stays_refused as fn(),
+            ),
+            (
+                "refused_pointer_arithmetic_place_write_stays_refused",
+                refused_pointer_arithmetic_place_write_stays_refused as fn(),
+            ),
+            (
+                "double_pointer_element_store_stays_refused",
+                double_pointer_element_store_stays_refused as fn(),
+            ),
+            (
+                "freed_tracked_pointer_place_write_stays_non_safe",
+                freed_tracked_pointer_place_write_stays_non_safe as fn(),
+            ),
+            (
+                "array_root_and_unresolved_identity_places_stay_refused",
+                array_root_and_unresolved_identity_places_stay_refused as fn(),
+            ),
+            (
+                "direct_and_nested_member_writes_certify_safe",
+                direct_and_nested_member_writes_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/typed_place_residuals.verdicts.lock"));
 }

@@ -1,0 +1,121 @@
+{
+  "cases": {
+    "bodiless_shallow_declared_release_is_safe_under_p_b08_shallow#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4da0a60c4aaa09595114ec5f170b3baf393fc22b1ba2a4c4f00c65df9341e878",
+      "verdict": "Safe"
+    },
+    "declared_contract_does_not_hide_local_cascading_destructor#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 10 }",
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"release of `n->buf` before `local_destroy(n)`, whose body releases the same member again (member-released-again-by-callee)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1e48c11b45a73a97f904bb415ca1985b1565e7e101655a38d485450730e3860b",
+      "verdict": "Unsafe"
+    },
+    "local_cascading_destructor_is_caught_as_double_release#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 10 }",
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"release of `n->buf` before `local_destroy(n)`, whose body releases the same member again (member-released-again-by-callee)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "da4b1209c7bf813822be3fe5c411846c071fcd7deac96f39c5a4221c36e4bbad",
+      "verdict": "Unsafe"
+    },
+    "local_cascading_destructor_through_base_alias_is_refused#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `local_alias_base`\" }",
+        "Unsupported { description: \"release of `n->buf`, a member of the formal `n` (member-release-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1031a4734b34649f1e7f2fbc3c45c0e411f44a95bc6191d8cf984dc1ebb3e74c",
+      "verdict": "Unknown"
+    },
+    "local_cascading_destructor_through_helper_call_is_caught#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"release of `n->buf` before `local_via_helper(n)`, whose body releases the same member again (member-released-again-by-callee)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7a8c0b16d20e3cf85e36a2758719a7cee6075969cda02f2524110cca31538eab",
+      "verdict": "Unsafe"
+    },
+    "local_cascading_destructor_through_member_alias_is_refused#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `local_alias_member`\" }",
+        "Unsupported { description: \"release of `n->buf`, a member of the formal `n` (member-release-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c1da32a43c87957b1dabc9064b9345f0377ecbe670b866849156e6c736ef3fed",
+      "verdict": "Unknown"
+    },
+    "local_conditional_cascading_destructor_is_caught#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 11 }",
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"release of `n->buf` before `local_cond_destroy(n)`, whose body releases the same member again (member-released-again-by-callee)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4169c571961b9e977478e33f994b48fed88af396d4a6ff76ccbd467668c830b6",
+      "verdict": "Unsafe"
+    },
+    "local_destructor_of_disjoint_member_is_safe#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8958cbd1960c363ced9b93141d39317f385ab2119765b1cb79a854751c9a6faa",
+      "verdict": "Safe"
+    },
+    "local_non_cascading_shallow_destructor_is_safe#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7bfa29240a03c4012e79fc542aa6267db270ca2f1a6f2812e204f78886f754be",
+      "verdict": "Safe"
+    },
+    "recursive_local_destructor_is_refused_fail_closed#01": {
+      "contracts": "sr5_declared_release_shallow",
+      "contracts_sha256": "91febe4d67aa62a34fbce6d2c77dd7056308f18ad559fc05696308bce800d9ac",
+      "diagnostics": [
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"release of `n->buf`, a member of the formal `n` (member-release-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "90cbd31e71645f1d8d5a7ec30061d4a2b0a4b8bb5bd8b5482c9b1f92b8bacbd6",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "sr5_declared_release_shallow"
+}

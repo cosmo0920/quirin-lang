@@ -36,11 +36,14 @@
 //! (`__SIZE_TYPE__`, no plain `long`, no `typedef enum`). The synthetic contracts
 //! promote nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -110,13 +113,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -512,4 +516,85 @@ fn ambiguous_and_unstored_chain_controls_refuse_without_accusing() {
          }",
         "unknown_alias:p->next",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/call_argument_accusing_arm.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "call_argument_accusing_arm",
+        "w",
+        "call_argument_accusing_arm",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "call_argument_accusing_arm.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "member_read_actual_after_release_accuses_use_after_release",
+                member_read_actual_after_release_accuses_use_after_release as fn(),
+            ),
+            (
+                "direct_deref_actual_after_release_accuses_use_after_release",
+                direct_deref_actual_after_release_accuses_use_after_release as fn(),
+            ),
+            (
+                "chain_read_actual_after_root_release_accuses_use_after_release",
+                chain_read_actual_after_root_release_accuses_use_after_release as fn(),
+            ),
+            (
+                "member_address_actual_after_release_accuses_use_after_release",
+                member_address_actual_after_release_accuses_use_after_release as fn(),
+            ),
+            (
+                "variadic_tail_actual_after_release_accuses_use_after_release",
+                variadic_tail_actual_after_release_accuses_use_after_release as fn(),
+            ),
+            (
+                "branch_joined_partial_release_before_call_argument_accuses_use_after_release",
+                branch_joined_partial_release_before_call_argument_accuses_use_after_release
+                    as fn(),
+            ),
+            (
+                "live_member_read_actual_before_release_is_safe",
+                live_member_read_actual_before_release_is_safe as fn(),
+            ),
+            (
+                "live_direct_deref_actual_before_release_is_safe",
+                live_direct_deref_actual_before_release_is_safe as fn(),
+            ),
+            (
+                "live_chain_read_actual_before_release_is_safe",
+                live_chain_read_actual_before_release_is_safe as fn(),
+            ),
+            (
+                "live_member_address_actual_before_release_is_safe",
+                live_member_address_actual_before_release_is_safe as fn(),
+            ),
+            (
+                "live_variadic_tail_actual_before_release_is_safe",
+                live_variadic_tail_actual_before_release_is_safe as fn(),
+            ),
+            (
+                "reallocated_base_before_call_argument_is_safe",
+                reallocated_base_before_call_argument_is_safe as fn(),
+            ),
+            (
+                "unchecked_nullable_base_at_call_argument_refuses_without_accusing",
+                unchecked_nullable_base_at_call_argument_refuses_without_accusing as fn(),
+            ),
+            (
+                "ambiguous_and_unstored_chain_controls_refuse_without_accusing",
+                ambiguous_and_unstored_chain_controls_refuse_without_accusing as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/call_argument_accusing_arm.verdicts.lock"
+    ));
 }

@@ -1,0 +1,86 @@
+{
+  "cases": {
+    "direct_fixed_size_automatic_array_loop_write_certifies_safe#01": {
+      "contracts": "bounds_frame_and_slot_precision",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2c59bfcac600cce7ececa55e1988f1a84138f285c387ec49420690fab1404765",
+      "verdict": "Safe"
+    },
+    "local_helper_without_declared_frame_never_infers_summary#01": {
+      "contracts": "bounds_frame_and_slot_precision",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: `helper` argument 1 is a pointer and `helper` states no bounds contract",
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6b885acdb2929d553449486767aab4cf3c45b6aa40f05eba02081c32c2c5022e",
+      "verdict": "Unknown"
+    },
+    "local_helper_without_declared_frame_never_infers_summary#02": {
+      "contracts": "bounds_frame_and_slot_precision",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: `helper` argument 1 is a pointer and `helper` states no bounds contract",
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "efdc6e6dab9eb9ab5b51a0c4a524e2460e74b9401596f39dbfc9e4d715817e57",
+      "verdict": "Unknown"
+    },
+    "loop_with_unmodeled_call_does_not_preserve_non_source_extent#01": {
+      "contracts": "bounds_frame_and_slot_precision",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: `touch` argument 1 is a pointer and `touch` states no bounds contract",
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "db474818e67bd83442e9ee5ae6e1da2465404b6f51e83cafea5398de639cb964",
+      "verdict": "Unknown"
+    },
+    "loop_with_unmodeled_call_does_not_preserve_non_source_extent#02": {
+      "contracts": "bounds_frame_and_slot_precision",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: `touch` argument 1 is a pointer and `touch` states no bounds contract",
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6bf5067fdd73713e87ff3ce84092e6f698158d78ae4722027e08fbbd337ac5cb",
+      "verdict": "Unknown"
+    },
+    "reallocated_pointer_and_moving_slot_get_no_inferred_extent#01": {
+      "contracts": "bounds_frame_and_slot_precision",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: `my_realloc` argument 1 is a pointer and `my_realloc` states no bounds contract",
+        "bounds-missing-extent: no extent established for `q`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "082cb8b0f0677f14ff29b1de03b3fef6371bb802e0c1fb2f953e1180f5fb53f8",
+      "verdict": "Unknown"
+    },
+    "reallocated_pointer_and_moving_slot_get_no_inferred_extent#02": {
+      "contracts": "bounds_frame_and_slot_precision",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-missing-extent: no extent established for `p`"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3bd302f2cff8cea4548a5d79a64357d70b475e6b9771e96acfb8805168336027",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "bounds_frame_and_slot_precision"
+}

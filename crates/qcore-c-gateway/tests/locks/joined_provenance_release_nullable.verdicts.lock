@@ -1,0 +1,96 @@
+{
+  "cases": {
+    "guarded_conditional_nonnull_alloc_with_null_check_certifies_safe#01": {
+      "contracts": "joined_provenance_release_nullable",
+      "contracts_sha256": "7551db9b920d9d5dbb22e8470ee76a51b0d38e32d33c391abc42f0df01780fb1",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4caf2eb84cebf57ecbe6a25b9758d5e769895edf903d3696f8cde048eff88f87",
+      "verdict": "Safe"
+    },
+    "guarded_conditional_nullable_alloc_with_null_check_certifies_safe#01": {
+      "contracts": "joined_provenance_release_nullable",
+      "contracts_sha256": "7551db9b920d9d5dbb22e8470ee76a51b0d38e32d33c391abc42f0df01780fb1",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "31152dd47bcb17667da0e67773137cfa139bb07be4116b3f1293c860899480e0",
+      "verdict": "Safe"
+    },
+    "guarded_nullable_alloc_with_null_check_certifies_safe#01": {
+      "contracts": "joined_provenance_release_nullable",
+      "contracts_sha256": "7551db9b920d9d5dbb22e8470ee76a51b0d38e32d33c391abc42f0df01780fb1",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0688b3d34261750fd4a59b821dbc6fc3af94bd33ad992935b1f40b76cec2d562",
+      "verdict": "Safe"
+    },
+    "missing_null_check_before_nonnull_release_of_nullable_alloc_fails_closed#01": {
+      "contracts": "joined_provenance_release_nullable",
+      "contracts_sha256": "7551db9b920d9d5dbb22e8470ee76a51b0d38e32d33c391abc42f0df01780fb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "660240bc2309db4eceaae19b13a5762e37a910fddeacb13f2eafd34bfc8ea3d7",
+      "verdict": "Unknown"
+    },
+    "nullable_alloc_joined_with_external_passed_to_nonnull_release_stays_non_safe#01": {
+      "contracts": "joined_provenance_release_nullable",
+      "contracts_sha256": "7551db9b920d9d5dbb22e8470ee76a51b0d38e32d33c391abc42f0df01780fb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "746da44a204d2634b7c973c097088831737c3711d78918af26a4b9dac6aeb827",
+      "verdict": "Unknown"
+    },
+    "nullable_alloc_joined_with_external_passed_to_nullable_release_stays_non_safe#01": {
+      "contracts": "joined_provenance_release_nullable",
+      "contracts_sha256": "7551db9b920d9d5dbb22e8470ee76a51b0d38e32d33c391abc42f0df01780fb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e89138a1248b1e66b4d5b8faf417a94e08bab79e15ecd9474b8069a0ab169f5d",
+      "verdict": "Unknown"
+    },
+    "nullable_alloc_joined_with_null_unguarded_nonnull_release_stays_non_safe#01": {
+      "contracts": "joined_provenance_release_nullable",
+      "contracts_sha256": "7551db9b920d9d5dbb22e8470ee76a51b0d38e32d33c391abc42f0df01780fb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "92ddb69fbd15046338c1f0bc4f435338a4bddc1b4462bbe8813b817838e3c2b6",
+      "verdict": "Unknown"
+    },
+    "unguarded_conditional_nonnull_alloc_joined_with_null_fails_closed#01": {
+      "contracts": "joined_provenance_release_nullable",
+      "contracts_sha256": "7551db9b920d9d5dbb22e8470ee76a51b0d38e32d33c391abc42f0df01780fb1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4231f847adb15b4c5162e6fc1aad6b4b533107c1100c59f1bf964ee74429d504",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "joined_provenance_release_nullable"
+}

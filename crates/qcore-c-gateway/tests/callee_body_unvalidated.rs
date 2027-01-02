@@ -33,18 +33,21 @@
 //!      `Unknown` (never `Safe`).
 //! - Positive control:
 //!   5. Clean local helper (`static void clean_helper(void *p) { r_borrow_code(p); }`)
-//!      publishes a `Borrowed` summary and its caller `subject(void *p)`
-//!      certifies `Safe` with certificate recheck.
+//!   publishes a `Borrowed` summary and its caller `subject(void *p)`
+//!   certifies `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyInstruction, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
@@ -124,13 +127,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str, helper_name: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -357,4 +361,46 @@ void subject(void *p) {
         )],
         "clean local helper must publish a Borrowed/None summary: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callee_body_unvalidated.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "callee_body_unvalidated",
+        "subject",
+        "callee_body_unvalidated",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "callee_body_unvalidated.qcore",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "uncontracted_call_helper_publishes_no_summary_caller_stays_unknown",
+                uncontracted_call_helper_publishes_no_summary_caller_stays_unknown as fn(),
+            ),
+            (
+                "inline_asm_helper_publishes_no_summary_caller_stays_unknown",
+                inline_asm_helper_publishes_no_summary_caller_stays_unknown as fn(),
+            ),
+            (
+                "leaking_helper_publishes_no_summary_caller_stays_unknown",
+                leaking_helper_publishes_no_summary_caller_stays_unknown as fn(),
+            ),
+            (
+                "double_release_helper_publishes_no_summary_caller_stays_unknown",
+                double_release_helper_publishes_no_summary_caller_stays_unknown as fn(),
+            ),
+            (
+                "clean_helper_publishes_borrowed_summary_caller_certifies_safe",
+                clean_helper_publishes_borrowed_summary_caller_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/callee_body_unvalidated.verdicts.lock"));
 }

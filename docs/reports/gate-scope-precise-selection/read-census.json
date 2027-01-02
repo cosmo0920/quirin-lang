@@ -7265,6 +7265,36 @@
 "read": [],
 "seconds": 0.7
 },
+"qcore-c-gateway::test::aggregate_declaration_forms": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.0
+},
+"qcore-c-gateway::test::aggregate_pointer_copy_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 9.1
+},
+"qcore-c-gateway::test::aggregate_value_positions": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.6
+},
 "qcore-c-gateway::test::alias_aggregate": {
 "dirs": [],
 "exit": 0,
@@ -7274,6 +7304,46 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.4
+},
+"qcore-c-gateway::test::alias_callee_borrowed_closure": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.2
+},
+"qcore-c-gateway::test::alias_nonnull_allocator_results": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.2
+},
+"qcore-c-gateway::test::alias_typed_scalar_names": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.6
+},
+"qcore-c-gateway::test::alignment_undecided_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.5
 },
 "qcore-c-gateway::test::ampersand_run_parity": {
 "dirs": [],
@@ -7304,6 +7374,36 @@
 "probed_count": 1,
 "read": [],
 "seconds": 1.2
+},
+"qcore-c-gateway::test::arena_interior_reading": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.3
+},
+"qcore-c-gateway::test::arena_pool_result_mode": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.0
+},
+"qcore-c-gateway::test::arithmetic_rmw_value_domain": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.1
 },
 "qcore-c-gateway::test::array_index_facts": {
 "dirs": [
@@ -7412,6 +7512,36 @@
 "read": [],
 "seconds": 0.3
 },
+"qcore-c-gateway::test::atomic_enumerator_order": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.0
+},
+"qcore-c-gateway::test::atomic_formal_value_store": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.1
+},
+"qcore-c-gateway::test::atomic_publication_shape_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.3
+},
 "qcore-c-gateway::test::atomic_publication_source": {
 "dirs": [],
 "exit": 0,
@@ -7512,6 +7642,26 @@
 "read": [],
 "seconds": 1.3
 },
+"qcore-c-gateway::test::bound_root_nullable_or_tracked": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.3
+},
+"qcore-c-gateway::test::bound_root_path_refused": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.4
+},
 "qcore-c-gateway::test::bound_untracked_roots": {
 "dirs": [],
 "exit": 0,
@@ -7534,6 +7684,46 @@
 "providers/qcore-provider-chunkio/contracts/chunkio/meta_len_bounds.qv"
 ],
 "seconds": 0.1
+},
+"qcore-c-gateway::test::bounds_frame_and_slot_precision": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.6
+},
+"qcore-c-gateway::test::bounds_pointer_extents": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.5
+},
+"qcore-c-gateway::test::bounds_symbolic_ranges": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.4
+},
+"qcore-c-gateway::test::bounds_unsupported_forms": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 7.4
 },
 "qcore-c-gateway::test::bounds_view_platform_scope": {
 "dirs": [],
@@ -7605,6 +7795,66 @@
 "read": [],
 "seconds": 0.5
 },
+"qcore-c-gateway::test::call_argument_accusing_arm": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.3
+},
+"qcore-c-gateway::test::call_argument_custody_position": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 7.3
+},
+"qcore-c-gateway::test::call_argument_non_statement": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 8.0
+},
+"qcore-c-gateway::test::call_argument_probe_refused": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.5
+},
+"qcore-c-gateway::test::call_argument_uncontracted": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.7
+},
+"qcore-c-gateway::test::call_argument_untyped_actual": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.3
+},
 "qcore-c-gateway::test::call_frames_c_source": {
 "dirs": [],
 "exit": 0,
@@ -7635,6 +7885,16 @@
 "read": [],
 "seconds": 2.4
 },
+"qcore-c-gateway::test::call_rooted_places": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.9
+},
 "qcore-c-gateway::test::call_with_deref_actual": {
 "dirs": [],
 "exit": 0,
@@ -7654,6 +7914,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 3.8
+},
+"qcore-c-gateway::test::callback_candidate_contracts": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.4
 },
 "qcore-c-gateway::test::callback_candidate_scope": {
 "dirs": [],
@@ -7695,6 +7965,26 @@
 "read": [],
 "seconds": 1.8
 },
+"qcore-c-gateway::test::callback_registry_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.7
+},
+"qcore-c-gateway::test::callback_requirement_beside_drop": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 9.2
+},
 "qcore-c-gateway::test::callback_requirement_fold": {
 "dirs": [],
 "exit": 0,
@@ -7715,6 +8005,36 @@
 "read": [],
 "seconds": 0.8
 },
+"qcore-c-gateway::test::callback_spanning_relations": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.2
+},
+"qcore-c-gateway::test::callback_stored_in_frame_map": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.7
+},
+"qcore-c-gateway::test::callback_supplied_output_obligation": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.6
+},
 "qcore-c-gateway::test::callback_table_member_path_states": {
 "dirs": [],
 "exit": 0,
@@ -7725,6 +8045,16 @@
 "read": [],
 "seconds": 8.9
 },
+"qcore-c-gateway::test::callback_unset_argument_null": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.5
+},
 "qcore-c-gateway::test::called_function_pointer_formal": {
 "dirs": [],
 "exit": 0,
@@ -7734,6 +8064,56 @@
 "probed_count": 1,
 "read": [],
 "seconds": 2.2
+},
+"qcore-c-gateway::test::callee_body_unvalidated": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.4
+},
+"qcore-c-gateway::test::callee_destructor_summary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.0
+},
+"qcore-c-gateway::test::callee_expression_forms": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.8
+},
+"qcore-c-gateway::test::callee_external_inline": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.8
+},
+"qcore-c-gateway::test::callee_no_corpus_body": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.4
 },
 "qcore-c-gateway::test::callee_retention_class1": {
 "dirs": [],
@@ -7755,6 +8135,16 @@
 "read": [],
 "seconds": 0.1
 },
+"qcore-c-gateway::test::cast_and_query_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 7.6
+},
 "qcore-c-gateway::test::cast_formalization": {
 "dirs": [],
 "exit": 0,
@@ -7775,6 +8165,16 @@
 "read": [],
 "seconds": 0.8
 },
+"qcore-c-gateway::test::cell_descriptor_zero_policy": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.1
+},
 "qcore-c-gateway::test::cell_guard_result_range": {
 "dirs": [],
 "exit": 0,
@@ -7784,6 +8184,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 1.3
+},
+"qcore-c-gateway::test::cell_holding_reach_narrowing": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.9
 },
 "qcore-c-gateway::test::cell_protocol_close_actual": {
 "dirs": [],
@@ -7804,6 +8214,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::cell_protocol_noncell_actual": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.9
 },
 "qcore-c-gateway::test::cell_protocol_per_end_guards": {
 "dirs": [],
@@ -8075,6 +8495,16 @@
 "read": [],
 "seconds": 0.5
 },
+"qcore-c-gateway::test::chain_bound_root": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.9
+},
 "qcore-c-gateway::test::chain_call_actuals": {
 "dirs": [],
 "exit": 0,
@@ -8084,6 +8514,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 3.8
+},
+"qcore-c-gateway::test::chain_incomplete_record": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.9
 },
 "qcore-c-gateway::test::chain_nested_aggregate": {
 "dirs": [],
@@ -8404,6 +8844,56 @@
 "read": [],
 "seconds": 0.8
 },
+"qcore-c-gateway::test::cleanup_scope_exits_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.4
+},
+"qcore-c-gateway::test::collection_accusing_arms": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 9.6
+},
+"qcore-c-gateway::test::collection_arrays_unresolved": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.4
+},
+"qcore-c-gateway::test::collection_contract_vocabulary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.7
+},
+"qcore-c-gateway::test::collection_unreached_element_node": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.7
+},
 "qcore-c-gateway::test::collector_identity": {
 "dirs": [],
 "exit": 0,
@@ -8413,6 +8903,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.6
+},
+"qcore-c-gateway::test::comma_operand_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.3
 },
 "qcore-c-gateway::test::computed_pointer_access": {
 "dirs": [],
@@ -8454,6 +8954,16 @@
 "read": [],
 "seconds": 0.6
 },
+"qcore-c-gateway::test::condition_call_free_operand": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.9
+},
 "qcore-c-gateway::test::condition_call_indirect_arg": {
 "dirs": [],
 "exit": 0,
@@ -8463,6 +8973,46 @@
 "probed_count": 1,
 "read": [],
 "seconds": 2.1
+},
+"qcore-c-gateway::test::condition_call_recursive_local": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.0
+},
+"qcore-c-gateway::test::condition_call_refused_shapes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.7
+},
+"qcore-c-gateway::test::condition_call_uncontracted": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.5
+},
+"qcore-c-gateway::test::condition_discarded_derived_result": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.6
 },
 "qcore-c-gateway::test::condition_leaf_reads": {
 "dirs": [],
@@ -8503,6 +9053,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::constant_do_while_zero_spellings": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 18.5
 },
 "qcore-c-gateway::test::constructor_residuals": {
 "dirs": [
@@ -8701,6 +9261,16 @@
 "read": [],
 "seconds": 0.4
 },
+"qcore-c-gateway::test::container_of_list_lookups": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.9
+},
 "qcore-c-gateway::test::container_root_reach": {
 "dirs": [],
 "exit": 0,
@@ -8710,6 +9280,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::container_root_reach_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.6
 },
 "qcore-c-gateway::test::contextual_recursion": {
 "dirs": [],
@@ -8760,6 +9340,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.1
+},
+"qcore-c-gateway::test::contract_manifest_order_digest": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.2
 },
 "qcore-c-gateway::test::contract_noreturn_borrowed_tails": {
 "dirs": [],
@@ -8841,6 +9431,16 @@
 "read": [],
 "seconds": 0.1
 },
+"qcore-c-gateway::test::cross_object_path_pairs": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.5
+},
 "qcore-c-gateway::test::cross_unit_elements_released": {
 "dirs": [],
 "exit": 0,
@@ -8860,6 +9460,116 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.9
+},
+"qcore-c-gateway::test::ct10_task_failure_lifetime": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.7
+},
+"qcore-c-gateway::test::ct42_cell_dup_source": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.6
+},
+"qcore-c-gateway::test::ct42_cell_pending_phase": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.6
+},
+"qcore-c-gateway::test::ct50_proof_address_reuse": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.0
+},
+"qcore-c-gateway::test::ctx_free_slot_invariant": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.1
+},
+"qcore-c-gateway::test::ctx_interior_result_mode": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.2
+},
+"qcore-c-gateway::test::ctx_keyed_slot_retention": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 7.8
+},
+"qcore-c-gateway::test::ctx_next_chain_family": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.6
+},
+"qcore-c-gateway::test::ctx_static_heap_root": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.1
+},
+"qcore-c-gateway::test::ctx_tls_teardown_premise": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.7
+},
+"qcore-c-gateway::test::ctx_whole_container_destroy": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.9
 },
 "qcore-c-gateway::test::custody_summary_regression": {
 "dirs": [],
@@ -8981,6 +9691,16 @@
 "read": [],
 "seconds": 1.1
 },
+"qcore-c-gateway::test::descriptor_accusing_arms": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.6
+},
 "qcore-c-gateway::test::descriptor_cell_protocols": {
 "dirs": [],
 "exit": 0,
@@ -9010,6 +9730,36 @@
 "probed_count": 1,
 "read": [],
 "seconds": 1.1
+},
+"qcore-c-gateway::test::descriptor_refused_shapes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.3
+},
+"qcore-c-gateway::test::descriptor_w4_summaries": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.5
+},
+"qcore-c-gateway::test::designator_actual_elaboration": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.5
 },
 "qcore-c-gateway::test::detach_lookup_membership": {
 "dirs": [],
@@ -9048,6 +9798,26 @@
 "crates/qcore-c-gateway/tests/fixtures/detach-wrapper-composition/selection_replay.h"
 ],
 "seconds": 2.4
+},
+"qcore-c-gateway::test::dialect_target_type_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.2
+},
+"qcore-c-gateway::test::disposition_test_positions": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.8
 },
 "qcore-c-gateway::test::distinct_type_disjointness_rule11rb": {
 "dirs": [
@@ -9116,6 +9886,16 @@
 ],
 "seconds": 0.7
 },
+"qcore-c-gateway::test::dlsym_symbol_lifetime": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.3
+},
 "qcore-c-gateway::test::e01_denominator_coverage": {
 "dirs": [],
 "exit": 0,
@@ -9175,6 +9955,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 1.0
+},
+"qcore-c-gateway::test::elaborator_footprintless_calls": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.3
 },
 "qcore-c-gateway::test::element_destroyer": {
 "dirs": [],
@@ -9255,6 +10045,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.6
+},
+"qcore-c-gateway::test::exit_specific_blocked_helpers": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 7.3
 },
 "qcore-c-gateway::test::exposed_leak_mechanisms": {
 "dirs": [],
@@ -9393,6 +10193,16 @@
 "read": [],
 "seconds": 3.4
 },
+"qcore-c-gateway::test::flexible_extent_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.4
+},
 "qcore-c-gateway::test::fluent_otel_proto_contracts": {
 "dirs": [],
 "exit": 0,
@@ -9413,6 +10223,16 @@
 "read": [],
 "seconds": 0.9
 },
+"qcore-c-gateway::test::footprint_consumer_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.4
+},
 "qcore-c-gateway::test::for_clause_original_spelling": {
 "dirs": [],
 "exit": 0,
@@ -9422,6 +10242,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 1.1
+},
+"qcore-c-gateway::test::for_clause_sequences": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.2
+},
+"qcore-c-gateway::test::formal_entry_unlink": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.3
 },
 "qcore-c-gateway::test::formal_mutation_redeclared_name": {
 "dirs": [],
@@ -9680,6 +10520,16 @@
 "read": [],
 "seconds": 3.4
 },
+"qcore-c-gateway::test::function_pointer_parameter_closure": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.9
+},
 "qcore-c-gateway::test::gapo_return_correctness": {
 "dirs": [],
 "exit": 0,
@@ -9719,6 +10569,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.6
+},
+"qcore-c-gateway::test::generic_token_ast_match": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.7
 },
 "qcore-c-gateway::test::guard_correlated_census": {
 "dirs": [],
@@ -9800,6 +10660,16 @@
 "read": [],
 "seconds": 2.3
 },
+"qcore-c-gateway::test::in_place_residual_pairs": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.4
+},
 "qcore-c-gateway::test::index_traversal": {
 "dirs": [],
 "exit": 0,
@@ -9810,6 +10680,66 @@
 "read": [],
 "seconds": 0.6
 },
+"qcore-c-gateway::test::index_traversal_accusing_arm": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.6
+},
+"qcore-c-gateway::test::index_traversal_condition_address": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.4
+},
+"qcore-c-gateway::test::index_traversal_condition_untyped": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.6
+},
+"qcore-c-gateway::test::index_traversal_condition_write": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.7
+},
+"qcore-c-gateway::test::index_traversal_descriptor_predicate": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.3
+},
+"qcore-c-gateway::test::index_traversal_formal_copy": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 7.5
+},
 "qcore-c-gateway::test::index_traversal_formal_step": {
 "dirs": [],
 "exit": 0,
@@ -9819,6 +10749,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 5.2
+},
+"qcore-c-gateway::test::index_traversal_step_untyped": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.2
 },
 "qcore-c-gateway::test::indexed_collection": {
 "dirs": [],
@@ -9880,6 +10820,16 @@
 "read": [],
 "seconds": 0.5
 },
+"qcore-c-gateway::test::indirect_pointer_value_store": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.7
+},
 "qcore-c-gateway::test::indirect_scalar_access": {
 "dirs": [],
 "exit": 0,
@@ -9889,6 +10839,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::indirect_scalar_accusing_arm": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.3
+},
+"qcore-c-gateway::test::indirect_untyped_single_access": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.1
 },
 "qcore-c-gateway::test::inferred_release_nullability": {
 "dirs": [],
@@ -9900,6 +10870,16 @@
 "read": [],
 "seconds": 1.4
 },
+"qcore-c-gateway::test::inline_fnptr_local_decl": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.1
+},
 "qcore-c-gateway::test::intrusive_list_iteration": {
 "dirs": [],
 "exit": 0,
@@ -9909,6 +10889,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.4
+},
+"qcore-c-gateway::test::joined_provenance_cycle_sites": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.0
+},
+"qcore-c-gateway::test::joined_provenance_release_nullable": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.6
 },
 "qcore-c-gateway::test::jumped_shadow_formal_readings": {
 "dirs": [],
@@ -10040,6 +11040,16 @@
 "read": [],
 "seconds": 2.8
 },
+"qcore-c-gateway::test::kinded_wrapper_results": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.2
+},
 "qcore-c-gateway::test::later_declarator_initialiser": {
 "dirs": [],
 "exit": 0,
@@ -10080,6 +11090,16 @@
 "read": [],
 "seconds": 0.6
 },
+"qcore-c-gateway::test::legacy_sync_builtins_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 5.7
+},
 "qcore-c-gateway::test::lexical_closure_nested_assignment": {
 "dirs": [],
 "exit": 0,
@@ -10090,6 +11110,26 @@
 "read": [],
 "seconds": 0.6
 },
+"qcore-c-gateway::test::lexical_gate_non_access": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.5
+},
+"qcore-c-gateway::test::libc_dlsym_handle_lifetime": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.1
+},
 "qcore-c-gateway::test::libc_gap_declarations": {
 "dirs": [],
 "exit": 0,
@@ -10099,6 +11139,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 8.4
+},
+"qcore-c-gateway::test::libc_out_pointer_alias": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 6.0
 },
 "qcore-c-gateway::test::libc_pthread_trylock_custody": {
 "dirs": [],
@@ -10208,6 +11258,16 @@
 "read": [],
 "seconds": 0.2
 },
+"qcore-c-gateway::test::local_pointer_array_store": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.0
+},
 "qcore-c-gateway::test::log_print_member_contracts": {
 "dirs": [],
 "exit": 0,
@@ -10278,6 +11338,16 @@
 "read": [],
 "seconds": 0.5
 },
+"qcore-c-gateway::test::loop_recursion_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.2
+},
 "qcore-c-gateway::test::loop_site_generations": {
 "dirs": [],
 "exit": 0,
@@ -10338,6 +11408,16 @@
 "read": [],
 "seconds": 1.1
 },
+"qcore-c-gateway::test::may_alias_refinement_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.4
+},
 "qcore-c-gateway::test::may_alias_released_here": {
 "dirs": [],
 "exit": 0,
@@ -10358,6 +11438,26 @@
 "read": [],
 "seconds": 0.5
 },
+"qcore-c-gateway::test::member_closure_void_ptr_setter": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.6
+},
+"qcore-c-gateway::test::member_custody_through_formal_parent": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.2
+},
 "qcore-c-gateway::test::member_effect_component_scope": {
 "dirs": [],
 "exit": 0,
@@ -10377,6 +11477,46 @@
 "probed_count": 1,
 "read": [],
 "seconds": 2.4
+},
+"qcore-c-gateway::test::member_effect_stores_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.0
+},
+"qcore-c-gateway::test::member_effect_stores_caller_half": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.2
+},
+"qcore-c-gateway::test::member_effect_stores_hop_alias_roots": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.9
+},
+"qcore-c-gateway::test::member_effect_stores_realloc_self": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.1
 },
 "qcore-c-gateway::test::member_effect_summary": {
 "dirs": [],
@@ -10407,6 +11547,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.6
+},
+"qcore-c-gateway::test::member_path_helper_as_candidate": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 4.4
 },
 "qcore-c-gateway::test::member_path_invocation_premise": {
 "dirs": [],
@@ -10537,6 +11687,46 @@
 "probed_count": 1,
 "read": [],
 "seconds": 1.0
+},
+"qcore-c-gateway::test::mutex_share_cross_arm_c_revival": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
+},
+"qcore-c-gateway::test::mutex_share_cross_arm_d_revival": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.2
+},
+"qcore-c-gateway::test::mutex_share_cross_multi": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.2
+},
+"qcore-c-gateway::test::mutex_share_cross_unmodeled_place": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.2
 },
 "qcore-c-gateway::test::name_keyed_holder_shadowing": {
 "dirs": [],
@@ -10796,6 +11986,16 @@
 "read": [],
 "seconds": 2.7
 },
+"qcore-c-gateway::test::noreturn_operand_positions": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.4
+},
 "qcore-c-gateway::test::null_candidate_triage": {
 "dirs": [],
 "exit": 0,
@@ -10805,6 +12005,36 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.3
+},
+"qcore-c-gateway::test::null_clause_coverage": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.5
+},
+"qcore-c-gateway::test::null_custody_premise_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.2
+},
+"qcore-c-gateway::test::null_deref_from_index_zero": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
 },
 "qcore-c-gateway::test::null_deref_no_return": {
 "dirs": [],
@@ -10816,6 +12046,46 @@
 "read": [],
 "seconds": 0.6
 },
+"qcore-c-gateway::test::null_grade_walk_correspondence": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.8
+},
+"qcore-c-gateway::test::null_lookup_source_dependency": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.1
+},
+"qcore-c-gateway::test::null_lookup_state_invariants": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.8
+},
+"qcore-c-gateway::test::null_lookup_tie_infeasibility": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.7
+},
 "qcore-c-gateway::test::null_member_copy_test_path": {
 "dirs": [],
 "exit": 0,
@@ -10825,6 +12095,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::null_member_exit_store_obj_id": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.4
 },
 "qcore-c-gateway::test::null_member_invariant_scope": {
 "dirs": [],
@@ -10866,6 +12146,16 @@
 "read": [],
 "seconds": 0.4
 },
+"qcore-c-gateway::test::null_result_body_unproved": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.9
+},
 "qcore-c-gateway::test::null_safety_property": {
 "dirs": [],
 "exit": 0,
@@ -10875,6 +12165,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.6
+},
+"qcore-c-gateway::test::null_triage_call_result_achievability": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.9
 },
 "qcore-c-gateway::test::null_triage_unresolved_paths": {
 "dirs": [],
@@ -10915,6 +12215,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::numeric_arithmetic_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.1
 },
 "qcore-c-gateway::test::o00_gateway_probe_replay": {
 "dirs": [],
@@ -11052,6 +12362,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.4
+},
+"qcore-c-gateway::test::opaque_boundaries": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.0
+},
+"qcore-c-gateway::test::open_indirect_calls": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.4
 },
 "qcore-c-gateway::test::openssl_callback_slots": {
 "dirs": [],
@@ -11394,6 +12724,36 @@
 "read": [],
 "seconds": 0.4
 },
+"qcore-c-gateway::test::out_parameter_borrowed_slot": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.8
+},
+"qcore-c-gateway::test::out_parameter_enum_result_classes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.2
+},
+"qcore-c-gateway::test::out_parameter_nullable_site": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.7
+},
 "qcore-c-gateway::test::out_parameter_scalar_frame_premise": {
 "dirs": [],
 "exit": 0,
@@ -11424,6 +12784,16 @@
 "read": [],
 "seconds": 0.5
 },
+"qcore-c-gateway::test::out_slot_call_write_fresh_actual": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.3
+},
 "qcore-c-gateway::test::out_slot_direct_global_store": {
 "dirs": [],
 "exit": 0,
@@ -11443,6 +12813,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 4.9
+},
+"qcore-c-gateway::test::out_slot_scalar_call_value": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.4
 },
 "qcore-c-gateway::test::outer_record_graph": {
 "dirs": [],
@@ -11594,6 +12974,16 @@
 "read": [],
 "seconds": 2.9
 },
+"qcore-c-gateway::test::pointer_store_summary_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.9
+},
 "qcore-c-gateway::test::pointer_to_pointer_cursor_step": {
 "dirs": [],
 "exit": 0,
@@ -11613,6 +13003,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.8
+},
+"qcore-c-gateway::test::pointer_va_arg_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
 },
 "qcore-c-gateway::test::premise_flow_dependencies": {
 "dirs": [],
@@ -11643,6 +13043,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::printf_nested_inner_callees": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.4
 },
 "qcore-c-gateway::test::prod_contracts": {
 "dirs": [
@@ -11960,6 +13370,16 @@
 ],
 "seconds": 0.4
 },
+"qcore-c-gateway::test::reclamation_source_route": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.6
+},
 "qcore-c-gateway::test::record_value_null_member_deref": {
 "dirs": [],
 "exit": 0,
@@ -11970,6 +13390,16 @@
 "read": [],
 "seconds": 2.6
 },
+"qcore-c-gateway::test::recursive_component_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.8
+},
 "qcore-c-gateway::test::refcount_acquire": {
 "dirs": [],
 "exit": 0,
@@ -11979,6 +13409,96 @@
 "probed_count": 1,
 "read": [],
 "seconds": 1.5
+},
+"qcore-c-gateway::test::refcount_by_value_aggregate_abi": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.1
+},
+"qcore-c-gateway::test::refcount_container_set": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.4
+},
+"qcore-c-gateway::test::refcount_drop_own_body_transfer": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.3
+},
+"qcore-c-gateway::test::refcount_family_non_callee_breakers": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.6
+},
+"qcore-c-gateway::test::refcount_inferred_result": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.6
+},
+"qcore-c-gateway::test::refcount_keep_into_place": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
+},
+"qcore-c-gateway::test::refcount_member_drop": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.8
+},
+"qcore-c-gateway::test::refcount_plain_counter_decl": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.8
+},
+"qcore-c-gateway::test::refcount_reference_result_body_shapes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.7
 },
 "qcore-c-gateway::test::refcount_reference_returning": {
 "dirs": [],
@@ -12070,6 +13590,16 @@
 "read": [],
 "seconds": 0.4
 },
+"qcore-c-gateway::test::registry_outside_frame": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.8
+},
 "qcore-c-gateway::test::relational_postconditions": {
 "dirs": [],
 "exit": 0,
@@ -12140,6 +13670,26 @@
 "read": [],
 "seconds": 0.0
 },
+"qcore-c-gateway::test::result_alias_accusing_arm": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.5
+},
+"qcore-c-gateway::test::result_alias_conditional_retained": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
+},
 "qcore-c-gateway::test::result_constructors": {
 "dirs": [],
 "exit": 0,
@@ -12149,6 +13699,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.2
+},
+"qcore-c-gateway::test::result_holder_destructor_effect": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.7
 },
 "qcore-c-gateway::test::result_set_derivation": {
 "dirs": [],
@@ -12250,6 +13810,16 @@
 "read": [],
 "seconds": 0.3
 },
+"qcore-c-gateway::test::return_access_operands": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.7
+},
 "qcore-c-gateway::test::return_bound_base_positions": {
 "dirs": [],
 "exit": 0,
@@ -12259,6 +13829,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 6.8
+},
+"qcore-c-gateway::test::return_call_nullable_wrapper": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.0
 },
 "qcore-c-gateway::test::return_code_handoff": {
 "dirs": [],
@@ -12467,6 +14047,16 @@
 "read": [],
 "seconds": 6.6
 },
+"qcore-c-gateway::test::return_operand_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.8
+},
 "qcore-c-gateway::test::return_pointer_result_reads": {
 "dirs": [],
 "exit": 0,
@@ -12477,6 +14067,16 @@
 "read": [],
 "seconds": 2.4
 },
+"qcore-c-gateway::test::return_position_accusing_arm": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.5
+},
 "qcore-c-gateway::test::return_position_contract_route": {
 "dirs": [],
 "exit": 0,
@@ -12486,6 +14086,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 1.2
+},
+"qcore-c-gateway::test::return_position_escape_unreachable": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
 },
 "qcore-c-gateway::test::return_position_modeled_call": {
 "dirs": [],
@@ -12506,6 +14116,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.9
+},
+"qcore-c-gateway::test::return_position_subshape_b": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.1
 },
 "qcore-c-gateway::test::return_refused_call_lowering": {
 "dirs": [],
@@ -12537,6 +14157,36 @@
 "read": [],
 "seconds": 8.0
 },
+"qcore-c-gateway::test::return_synthetic_place_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.8
+},
+"qcore-c-gateway::test::return_typed_member_reach": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
+},
+"qcore-c-gateway::test::review_held_diagnostic_category": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.9
+},
 "qcore-c-gateway::test::review_hold_standing": {
 "dirs": [],
 "exit": 0,
@@ -12546,6 +14196,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::review_position_precise_hold": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.8
+},
+"qcore-c-gateway::test::revision_hold_reporting": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.9
 },
 "qcore-c-gateway::test::revision_pin_routes": {
 "dirs": [],
@@ -12576,6 +14246,86 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.4
+},
+"qcore-c-gateway::test::route_t_consumer_admissions": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.3
+},
+"qcore-c-gateway::test::route_t_control_shape_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.3
+},
+"qcore-c-gateway::test::route_t_variadics_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
+},
+"qcore-c-gateway::test::rscm_byte_writer_clause": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.7
+},
+"qcore-c-gateway::test::rscm_compiler_builtins_provider": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
+},
+"qcore-c-gateway::test::rscm_mutex_thread_identity_sync": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.1
+},
+"qcore-c-gateway::test::rscm_nonzero_argument_premise": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.1
+},
+"qcore-c-gateway::test::rscm_thread_spawn_libc_callbacks": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
 },
 "qcore-c-gateway::test::rule32a_hold": {
 "dirs": [],
@@ -12904,6 +14654,16 @@
 "read": [],
 "seconds": 0.4
 },
+"qcore-c-gateway::test::scalar_route_back_edge": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.5
+},
 "qcore-c-gateway::test::scalar_route_branch_pruning": {
 "dirs": [],
 "exit": 0,
@@ -12923,6 +14683,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::scalar_route_zero_spellings": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 16.6
 },
 "qcore-c-gateway::test::scalar_statement_forms": {
 "dirs": [],
@@ -12995,6 +14765,16 @@
 "seconds": 0.4
 },
 "qcore-c-gateway::test::small_bundle": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.0
+},
+"qcore-c-gateway::test::source_fragment_extraction": {
 "dirs": [],
 "exit": 0,
 "ls_files": [],
@@ -13101,6 +14881,16 @@
 ],
 "seconds": 2.2
 },
+"qcore-c-gateway::test::sr5_declared_release_shallow": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.5
+},
 "qcore-c-gateway::test::sr5_soundness": {
 "dirs": [],
 "exit": 0,
@@ -13110,6 +14900,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.4
+},
+"qcore-c-gateway::test::statement_expression_positions": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.5
 },
 "qcore-c-gateway::test::static_pointer_object_read": {
 "dirs": [],
@@ -13121,6 +14921,16 @@
 "read": [],
 "seconds": 3.7
 },
+"qcore-c-gateway::test::static_registry_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.6
+},
 "qcore-c-gateway::test::static_result_pointer_stores": {
 "dirs": [],
 "exit": 0,
@@ -13130,6 +14940,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 3.3
+},
+"qcore-c-gateway::test::static_table_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.7
 },
 "qcore-c-gateway::test::storage_duration_volatile": {
 "dirs": [],
@@ -13161,6 +14981,36 @@
 "read": [],
 "seconds": 3.8
 },
+"qcore-c-gateway::test::sub_object_store_formal_value": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.2
+},
+"qcore-c-gateway::test::sub_object_store_member_resolved": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.4
+},
+"qcore-c-gateway::test::sub_object_store_owned_value": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.6
+},
 "qcore-c-gateway::test::sub_object_store_prefix": {
 "dirs": [],
 "exit": 0,
@@ -13170,6 +15020,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 3.3
+},
+"qcore-c-gateway::test::sub_object_store_root_typedef": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.2
+},
+"qcore-c-gateway::test::sub_object_store_value_shapes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.8
 },
 "qcore-c-gateway::test::sub_object_stores": {
 "dirs": [],
@@ -13221,6 +15091,26 @@
 "read": [],
 "seconds": 1.9
 },
+"qcore-c-gateway::test::switch_correlation_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.3
+},
+"qcore-c-gateway::test::tail_identity_conditionals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.3
+},
 "qcore-c-gateway::test::thread_key_in_place": {
 "dirs": [],
 "exit": 0,
@@ -13230,6 +15120,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.4
+},
+"qcore-c-gateway::test::thread_key_setter_place": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 3.9
 },
 "qcore-c-gateway::test::thread_local_custody_free_read": {
 "dirs": [],
@@ -13301,6 +15201,16 @@
 "read": [],
 "seconds": 0.7
 },
+"qcore-c-gateway::test::typed_place_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.0
+},
 "qcore-c-gateway::test::typed_root_declarations": {
 "dirs": [],
 "exit": 0,
@@ -13310,6 +15220,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.5
+},
+"qcore-c-gateway::test::typed_substitution_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 2.3
 },
 "qcore-c-gateway::test::typedef_alias_actual": {
 "dirs": [],
@@ -13340,6 +15260,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 19.2
+},
+"qcore-c-gateway::test::unconsulted_condition_leaves": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.7
+},
+"qcore-c-gateway::test::uncontracted_inner_callees": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.4
 },
 "qcore-c-gateway::test::uninit_arg_relational_contract": {
 "dirs": [
@@ -14222,6 +16162,16 @@
 "read": [],
 "seconds": 0.9
 },
+"qcore-c-gateway::test::union_leaves_other_causes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.5
+},
 "qcore-c-gateway::test::union_opaque_writes": {
 "dirs": [],
 "exit": 0,
@@ -14231,6 +16181,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.2
+},
+"qcore-c-gateway::test::union_punning_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.7
 },
 "qcore-c-gateway::test::unnamed_record_store": {
 "dirs": [],
@@ -14252,6 +16212,16 @@
 "read": [],
 "seconds": 1.4
 },
+"qcore-c-gateway::test::unread_atomic_operand_shapes": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.5
+},
 "qcore-c-gateway::test::unread_member_spellings": {
 "dirs": [],
 "exit": 0,
@@ -14261,6 +16231,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 16.3
+},
+"qcore-c-gateway::test::unread_pointer_places": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.3
+},
+"qcore-c-gateway::test::unresolved_owner_pointer_stores": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.8
 },
 "qcore-c-gateway::test::unsanctioned_store_sink": {
 "dirs": [],
@@ -14322,6 +16312,36 @@
 "read": [],
 "seconds": 0.4
 },
+"qcore-c-gateway::test::va_protocol_do_while_zero": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.9
+},
+"qcore-c-gateway::test::value_connective_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.9
+},
+"qcore-c-gateway::test::variadic_tail_unmatched": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.1
+},
 "qcore-c-gateway::test::verdict_fold": {
 "dirs": [],
 "exit": 0,
@@ -14341,6 +16361,26 @@
 "probed_count": 1,
 "read": [],
 "seconds": 7.5
+},
+"qcore-c-gateway::test::void_view_readback_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.1
+},
+"qcore-c-gateway::test::void_view_residual_forms": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 1.4
 },
 "qcore-c-gateway::test::w44_tail_name_actuals": {
 "dirs": [],
@@ -14381,6 +16421,16 @@
 "probed_count": 1,
 "read": [],
 "seconds": 0.6
+},
+"qcore-c-gateway::test::w47_access_path_position_residuals": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 1,
+"ok": true,
+"probed_count": 1,
+"read": [],
+"seconds": 0.8
 },
 "qcore-c-gateway::test::w47_callee_closure_r2": {
 "dirs": [],
@@ -26972,6 +29022,16 @@
 "read": [],
 "seconds": 0.1
 },
+"qcore-core::test::write_lend_relend_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
 "qcore-core::test::written_set": {
 "dirs": [],
 "exit": 0,
@@ -27140,6 +29200,66 @@
 "read": [],
 "seconds": 0.1
 },
+"qcore-frontend::test::qr_closure_epoch_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-frontend::test::qr_closure_mutex_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-frontend::test::qr_closure_values_boundary": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-frontend::test::qr_ffi_route_scope": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-frontend::test::qr_owned_record_across_call": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-frontend::test::qr_task_ffi_struct_worker": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
 "qcore-frontend::test::read_loans": {
 "dirs": [],
 "exit": 0,
@@ -27301,6 +29421,36 @@
 "seconds": 0.2
 },
 "qcore-frontend::test::transferability": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-frontend::test::write_lend_loan_byte_read": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-frontend::test::write_lend_owner_byte_write": {
+"dirs": [],
+"exit": 0,
+"ls_files": [],
+"missing_count": 0,
+"ok": true,
+"probed_count": 0,
+"read": [],
+"seconds": 0.0
+},
+"qcore-frontend::test::write_lend_tasks_extent": {
 "dirs": [],
 "exit": 0,
 "ls_files": [],

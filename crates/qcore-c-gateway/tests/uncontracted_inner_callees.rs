@@ -23,8 +23,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 /// Negative fail-closed: nested call with an uncontracted inner callee in
 /// statement position — both pointer-valued (`q_free(uncontracted_get(p))`)
@@ -238,4 +251,52 @@ int subject(void *q) {
         run.safe(),
         "return r_release_code(r_wrap(q)) with both callees contracted should certify Safe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/uncontracted_inner_callees.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "uncontracted_inner_callees",
+        "subject",
+        "uncontracted_inner_callees",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "uncontracted_inner_callee_in_statement_position_is_unknown",
+                uncontracted_inner_callee_in_statement_position_is_unknown as fn(),
+            ),
+            (
+                "uncontracted_inner_callee_in_return_position_is_unknown",
+                uncontracted_inner_callee_in_return_position_is_unknown as fn(),
+            ),
+            (
+                "deeply_nested_innermost_uncontracted_callee_is_unknown",
+                deeply_nested_innermost_uncontracted_callee_is_unknown as fn(),
+            ),
+            (
+                "uncontracted_inner_callee_receiving_tracked_pointer_is_unknown",
+                uncontracted_inner_callee_receiving_tracked_pointer_is_unknown as fn(),
+            ),
+            (
+                "contracted_nested_calls_certify_safe",
+                contracted_nested_calls_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/uncontracted_inner_callees.verdicts.lock"
+    ));
 }

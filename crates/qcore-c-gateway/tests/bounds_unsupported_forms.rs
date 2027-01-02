@@ -43,6 +43,9 @@
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long`, no
 //! `typedef enum`, one `subject` function per `source` string).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::index_extent::{
     BoundsFunctionRow, BoundsUnitReport, analyze_bounds_c11, check_bounds_report, row_verdict,
 };
@@ -88,6 +91,7 @@ fn analyze(source: &str) -> (BoundsUnitReport, BoundsFunctionRow) {
         .row("subject")
         .unwrap_or_else(|| panic!("`subject` missing from bounds report: {report:#?}"))
         .clone();
+    verdict_lock::record_running_case(&text, row.verdict, row.reasons.clone());
     (report, row)
 }
 
@@ -305,9 +309,75 @@ fn fixed_array_clean_loop_bounded_write_certifies_safe() {
     if !clang_available() {
         return;
     }
-    let (_, row) = analyze(
-        "void subject(void) { int a[4]; for (int i = 0; i < 4; i++) { a[i] = 42; } }",
-    );
+    let (_, row) =
+        analyze("void subject(void) { int a[4]; for (int i = 0; i < 4; i++) { a[i] = 42; } }");
     assert_eq!(row_verdict(&row), BoundsVerdict::Safe, "{row:#?}");
     assert_eq!(row.verdict, "Safe");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/bounds_unsupported_forms.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "bounds_unsupported_forms",
+        "subject",
+        "bounds_unsupported_forms",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "pure_unsupported_index_never_certifies_in_bounds",
+                pure_unsupported_index_never_certifies_in_bounds as fn(),
+            ),
+            (
+                "call_indexed_fixed_array_write_stays_unknown",
+                call_indexed_fixed_array_write_stays_unknown as fn(),
+            ),
+            (
+                "comma_expression_index_write_stays_unknown",
+                comma_expression_index_write_stays_unknown as fn(),
+            ),
+            (
+                "conditional_and_assignment_index_writes_stay_unknown",
+                conditional_and_assignment_index_writes_stay_unknown as fn(),
+            ),
+            (
+                "bitwise_opaque_index_write_stays_unknown",
+                bitwise_opaque_index_write_stays_unknown as fn(),
+            ),
+            (
+                "goto_label_control_flow_fixed_array_write_stays_unknown",
+                goto_label_control_flow_fixed_array_write_stays_unknown as fn(),
+            ),
+            (
+                "do_while_post_condition_never_guards_first_iteration_write",
+                do_while_post_condition_never_guards_first_iteration_write as fn(),
+            ),
+            (
+                "switch_control_flow_fixed_array_write_stays_unknown",
+                switch_control_flow_fixed_array_write_stays_unknown as fn(),
+            ),
+            (
+                "multidimensional_and_compound_literal_opaque_writes_stay_unknown",
+                multidimensional_and_compound_literal_opaque_writes_stay_unknown as fn(),
+            ),
+            (
+                "unread_generic_selection_index_stays_unknown_unsupported_form",
+                unread_generic_selection_index_stays_unknown_unsupported_form as fn(),
+            ),
+            (
+                "fixed_array_clean_constant_write_certifies_safe",
+                fixed_array_clean_constant_write_certifies_safe as fn(),
+            ),
+            (
+                "fixed_array_clean_loop_bounded_write_certifies_safe",
+                fixed_array_clean_loop_bounded_write_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/bounds_unsupported_forms.verdicts.lock"));
 }

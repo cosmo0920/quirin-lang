@@ -24,8 +24,24 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g_function(source: &str, function: &str) -> clang_gap::G {
+    let run = clang_gap::g_function(source, function);
+    verdict_lock::record_running_case(
+        &format!(
+            "// entry: {function}\n{}\n{source}\n",
+            clang_gap::DECLARATIONS
+        ),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 /// Struct with one pointer slot (`buf`) and one scalar field (`count`).
 const BUF_DECL: &str = "struct Buf { void *buf; int count; };\n";
@@ -85,4 +101,50 @@ fn caller_of_scalar_only_helper_certifies_safe() {
     assert!(callee.safe(), "{callee:?}");
     let caller = run_fn(source, "subject");
     assert!(caller.safe(), "{caller:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/pointer_store_summary_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "pointer_store_summary_boundary",
+        "per-case",
+        "pointer_store_summary_boundary",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "callee_with_admitted_null_pointer_store_certifies_safe",
+                callee_with_admitted_null_pointer_store_certifies_safe as fn(),
+            ),
+            (
+                "caller_of_null_pointer_store_helper_on_tracked_struct_keeps_uncontracted_refusal",
+                caller_of_null_pointer_store_helper_on_tracked_struct_keeps_uncontracted_refusal
+                    as fn(),
+            ),
+            (
+                "caller_of_null_pointer_store_helper_on_formal_struct_keeps_uncontracted_refusal",
+                caller_of_null_pointer_store_helper_on_formal_struct_keeps_uncontracted_refusal
+                    as fn(),
+            ),
+            (
+                "caller_of_scalar_only_helper_certifies_safe",
+                caller_of_scalar_only_helper_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/pointer_store_summary_boundary.verdicts.lock"
+    ));
 }

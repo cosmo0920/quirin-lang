@@ -30,11 +30,14 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`,
 //! `unsigned int`; no plain `long`/`unsigned long`, no `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -79,13 +82,14 @@ fn clang_available() -> bool {
 }
 
 fn analyze(source: &str) -> UnrestrictedLegacyResult {
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -391,4 +395,77 @@ int w(struct ctx *ctx) {\n\
     return 0;\n\
 }\n";
     expect_unknown("function-pointer member address must stay Unknown", SOURCE);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/call_argument_untyped_actual.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "call_argument_untyped_actual",
+        "w",
+        "call_argument_untyped_actual",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "call_argument_untyped_actual.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "mtx_lock_member_address_with_unreadable_siblings_is_safe",
+                mtx_lock_member_address_with_unreadable_siblings_is_safe as fn(),
+            ),
+            (
+                "observe_scalar_member_address_with_unreadable_siblings_is_safe",
+                observe_scalar_member_address_with_unreadable_siblings_is_safe as fn(),
+            ),
+            (
+                "parenthesised_chain_member_address_with_unreadable_siblings_is_safe",
+                parenthesised_chain_member_address_with_unreadable_siblings_is_safe as fn(),
+            ),
+            (
+                "array_member_and_variadic_tail_member_address_with_unreadable_siblings_is_safe",
+                array_member_and_variadic_tail_member_address_with_unreadable_siblings_is_safe
+                    as fn(),
+            ),
+            (
+                "freed_base_member_address_accuses_use_after_release",
+                freed_base_member_address_accuses_use_after_release as fn(),
+            ),
+            (
+                "unchecked_nullable_base_member_address_is_unknown",
+                unchecked_nullable_base_member_address_is_unknown as fn(),
+            ),
+            (
+                "custody_taking_callee_member_address_is_unknown",
+                custody_taking_callee_member_address_is_unknown as fn(),
+            ),
+            (
+                "union_record_member_address_is_unknown",
+                union_record_member_address_is_unknown as fn(),
+            ),
+            (
+                "volatile_member_address_is_unknown",
+                volatile_member_address_is_unknown as fn(),
+            ),
+            (
+                "atomic_member_address_is_unknown",
+                atomic_member_address_is_unknown as fn(),
+            ),
+            (
+                "anonymous_union_arm_member_address_is_unknown",
+                anonymous_union_arm_member_address_is_unknown as fn(),
+            ),
+            (
+                "function_pointer_member_address_is_unknown",
+                function_pointer_member_address_is_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/call_argument_untyped_actual.verdicts.lock"
+    ));
 }

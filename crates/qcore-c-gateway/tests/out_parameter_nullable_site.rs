@@ -49,11 +49,14 @@
 //! plain `long` at contract positions, no `typedef enum`). Contracts are
 //! synthetic trusted test assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -123,13 +126,14 @@ fn program_summary(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 
 fn analyze_fixture(body: &str, entry: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         &contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &result {
@@ -501,4 +505,60 @@ void w(void) {
         has_leak(caller),
         "expected Leak diagnostic on caller dropping delivered site: {caller:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/out_parameter_nullable_site.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "out_parameter_nullable_site",
+        "per-case",
+        "out_parameter_nullable_site",
+        &verdict_lock::canonical_contracts_sha256(&[("out_parameter_nullable_site.qv", CONTRACTS)]),
+        &[
+            (
+                "unchecked_nullable_local_store_publishes_no_summary_and_caller_stays_non_safe",
+                unchecked_nullable_local_store_publishes_no_summary_and_caller_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "unchecked_nullable_direct_store_publishes_no_summary_and_caller_stays_non_safe",
+                unchecked_nullable_direct_store_publishes_no_summary_and_caller_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "single_exit_unchecked_nullable_store_refused_even_when_caller_null_checks",
+                single_exit_unchecked_nullable_store_refused_even_when_caller_null_checks as fn(),
+            ),
+            (
+                "mixed_nonnull_and_unchecked_nullable_exits_stay_refused",
+                mixed_nonnull_and_unchecked_nullable_exits_stay_refused as fn(),
+            ),
+            (
+                "relational_success_class_with_unchecked_nullable_site_stays_refused",
+                relational_success_class_with_unchecked_nullable_site_stays_refused as fn(),
+            ),
+            (
+                "null_checked_nullable_allocation_with_status_return_certifies_safe",
+                null_checked_nullable_allocation_with_status_return_certifies_safe as fn(),
+            ),
+            (
+                "null_checked_nullable_allocation_with_null_const_on_failure_certifies_safe",
+                null_checked_nullable_allocation_with_null_const_on_failure_certifies_safe
+                    as fn(),
+            ),
+            (
+                "nonnull_allocation_out_slot_certifies_safe_and_detects_caller_leak",
+                nonnull_allocation_out_slot_certifies_safe_and_detects_caller_leak as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/out_parameter_nullable_site.verdicts.lock"
+    ));
 }

@@ -51,21 +51,24 @@
 //!      `resource_owned(nonnull)` stays `Unknown` (never `Safe`).
 //! - Positive controls:
 //!   9. Null-guarded callback formal invocation (`if (cb != NULL) { cb(x); }`)
-//!      alongside tracked allocation (`q_alloc`/`q_free`) certifies `Safe`
-//!      with certificate recheck.
+//!   alongside tracked allocation (`q_alloc`/`q_free`) certifies `Safe`
+//!   with certificate recheck.
 //!   10. Null-guarded optional argument (`if (arg != NULL)`) passed to a
-//!       contracted `resource_owned(nonnull)` callback candidate followed by
-//!       `q_free(arg)` certifies `Safe` with certificate recheck.
+//!   contracted `resource_owned(nonnull)` callback candidate followed by
+//!   `q_free(arg)` certifies `Safe` with certificate recheck.
 //!   11. Invoking a callback slot with a `supplied_nullable` user argument
-//!       using a contracted `resource_owned(nullable)` or `resource_borrowed`
-//!       candidate alongside `q_alloc`/`q_free` certifies `Safe` with
-//!       certificate recheck.
+//!   using a contracted `resource_owned(nullable)` or `resource_borrowed`
+//!   candidate alongside `q_alloc`/`q_free` certifies `Safe` with
+//!   certificate recheck.
 //!   12. Forgetting `q_free` alongside a valid `supplied_nullable` borrowed
-//!       callback invocation is still caught as `Unsafe` (`Leak`).
+//!   callback invocation is still caught as `Unsafe` (`Leak`).
 //!
 //! All C fixtures are strictly LLP64-safe (`__SIZE_TYPE__`, no plain `long` at
 //! contract positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions loaded with `.qv` extension.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -75,7 +78,7 @@ use qcore_c_gateway::callback_contracts::{
 };
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::callback::CallbackActual;
@@ -213,13 +216,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -262,20 +266,14 @@ fn classify_and_decide_refuse_nonnull_requirement_at_unset_nullable_argument() {
     let cls_nonnull = classify(c.contract("cb_owned_nonnull"), &unset_actuals);
     assert_eq!(cls_nonnull, CandidateClass::RequiresNonNullSupplied);
     assert_eq!(
-        decide(
-            Ok(&[("cb_owned_nonnull".to_owned(), cls_nonnull)]),
-            false
-        ),
+        decide(Ok(&[("cb_owned_nonnull".to_owned(), cls_nonnull)]), false),
         Decision::Refused(SUPPLIED_NULL, Some("cb_owned_nonnull".to_owned()))
     );
 
     let cls_nullable = classify(c.contract("cb_owned_nullable"), &unset_actuals);
     assert_eq!(cls_nullable, CandidateClass::Identity);
     assert_eq!(
-        decide(
-            Ok(&[("cb_owned_nullable".to_owned(), cls_nullable)]),
-            false
-        ),
+        decide(Ok(&[("cb_owned_nullable".to_owned(), cls_nullable)]), false),
         Decision::Identity
     );
 
@@ -556,4 +554,78 @@ fn unset_supplied_nullable_borrowed_callback_still_catches_leaked_allocation() {
         res.has_leak(),
         "forgetting q_free must report a Leak diagnostic: {res:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callback_unset_argument_null.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "callback_unset_argument_null",
+        "subject",
+        "callback_unset_argument_null",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "callback_unset_argument_null.qv",
+            CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "classify_and_decide_refuse_nonnull_requirement_at_unset_nullable_argument",
+                classify_and_decide_refuse_nonnull_requirement_at_unset_nullable_argument as fn(),
+            ),
+            (
+                "unset_supplied_nullable_argument_refuses_nonnull_candidate",
+                unset_supplied_nullable_argument_refuses_nonnull_candidate as fn(),
+            ),
+            (
+                "unset_supplied_nullable_argument_mixed_candidates_stay_non_safe",
+                unset_supplied_nullable_argument_mixed_candidates_stay_non_safe as fn(),
+            ),
+            (
+                "unset_supplied_nullable_argument_uncontracted_candidate_stays_non_safe",
+                unset_supplied_nullable_argument_uncontracted_candidate_stays_non_safe as fn(),
+            ),
+            (
+                "null_callback_pointer_passed_to_slot_stays_non_safe",
+                null_callback_pointer_passed_to_slot_stays_non_safe as fn(),
+            ),
+            (
+                "unguarded_direct_callback_formal_call_stays_non_safe",
+                unguarded_direct_callback_formal_call_stays_non_safe as fn(),
+            ),
+            (
+                "null_argument_passed_to_nonnull_callback_candidate_stays_non_safe",
+                null_argument_passed_to_nonnull_callback_candidate_stays_non_safe as fn(),
+            ),
+            (
+                "unguarded_nullable_argument_passed_to_nonnull_callback_candidate_stays_non_safe",
+                unguarded_nullable_argument_passed_to_nonnull_callback_candidate_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "null_guarded_callback_formal_invocation_certifies_safe",
+                null_guarded_callback_formal_invocation_certifies_safe as fn(),
+            ),
+            (
+                "null_guarded_optional_argument_to_nonnull_callback_certifies_safe",
+                null_guarded_optional_argument_to_nonnull_callback_certifies_safe as fn(),
+            ),
+            (
+                "unset_supplied_nullable_argument_with_nullable_or_borrowed_candidate_certifies_safe",
+                unset_supplied_nullable_argument_with_nullable_or_borrowed_candidate_certifies_safe
+                    as fn(),
+            ),
+            (
+                "unset_supplied_nullable_borrowed_callback_still_catches_leaked_allocation",
+                unset_supplied_nullable_borrowed_callback_still_catches_leaked_allocation as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/callback_unset_argument_null.verdicts.lock"
+    ));
 }

@@ -1,0 +1,102 @@
+{
+  "cases": {
+    "clean_declared_complement_guard_teardown_certifies_safe#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bc984df340d5c78f7a987c48df5685269714c940560ff52b064f34b0d40df6af",
+      "verdict": "Safe"
+    },
+    "clean_declared_flag_protocol_teardown_certifies_safe#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1f5cc27892575346c8e130ce6ec0718c59fe3a7c39a2664827a3250b7a2436c7",
+      "verdict": "Safe"
+    },
+    "clean_declared_sentinel_protocol_teardown_certifies_safe#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d615ca5a095036a003a16a89e1e79fef33ab423a481432ee7bae1cfe69629a78",
+      "verdict": "Safe"
+    },
+    "noncell_member_call_in_release_window_stays_unknown#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [
+        "Unsupported { description: \"`r` (a `struct proto_rec`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)\" }",
+        "Unsupported { description: \"descriptor cell `argument 1 of contracted_helper` is not decided (descriptor-cell-undecided)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8ee5908c8a88cf52e305c2137c63fa69009b296b809d889ac8861c0c185858d4",
+      "verdict": "Unknown"
+    },
+    "noncell_member_to_cell_bearing_call_stays_unknown#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [
+        "Unsupported { description: \"`r` (a `struct proto_rec`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)\" }",
+        "Unsupported { description: \"call to `mk_event_channel_destroy`: descriptor cell `(Interior(\\\"r\\\", [\\\"event\\\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "aa62f62f14834c97c43fab4c2e6629276b446e8b4f736c4a13756c236e5ebc4b",
+      "verdict": "Unknown"
+    },
+    "noncell_member_to_uncontracted_helper_stays_unknown#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_helper`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3c0d91b73dc037bf8524c40028b2f00beb7db866d84070f3c4b75fd281828594",
+      "verdict": "Unknown"
+    },
+    "skipping_cell_guard_before_release_stays_unknown#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [
+        "Unsupported { description: \"call to `mk_event_channel_destroy`: descriptor cell `(Interior(\\\"r\\\", [\\\"event\\\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "375de82384e2962382717bfc350023a4e2b06003a8f829bfac44df1f5ab55878",
+      "verdict": "Unknown"
+    },
+    "unmodeled_record_expr_to_helper_stays_unknown#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [
+        "Unsupported { description: \"descriptor cell `argument 1 of contracted_helper` is not decided (descriptor-cell-undecided)\" }",
+        "Unsupported { description: \"descriptor cell `struct proto_rec * seen as char *` is not decided (descriptor-cell-undecided)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c4c33724ee76fc224eece465620c5b9211c728214dc3306f58fd7163689fb1e0",
+      "verdict": "Unknown"
+    },
+    "unrestored_flag_after_release_stays_unknown#01": {
+      "contracts": "cell_protocol_noncell_actual",
+      "contracts_sha256": "8b5cdb389b914099f666924a08a4a9ab2fef28188431b6fe5c443dd73222dfdd",
+      "diagnostics": [
+        "Unsupported { description: \"`r` (a `struct proto_rec`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "db325db943429cc717ddf5673591d88750f69a4cb76a0a4fcdd8d1623629a2af",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "cell_protocol_noncell_actual"
+}

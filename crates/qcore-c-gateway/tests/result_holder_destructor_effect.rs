@@ -32,20 +32,23 @@
 //!   3. Passing `h` to an uncontracted holder destructor stays `Unknown`.
 //! - Positive controls:
 //!   4. Freeing `b` and `h` independently without storing `b` into `h`
-//!      certifies `Safe` (with certificate recheck).
+//!   certifies `Safe` (with certificate recheck).
 //!   5. Balanced holder create/destroy with no unmodeled member retention
-//!      (e.g., null/scalar member only) certifies `Safe` (with certificate
-//!      recheck).
+//!   (e.g., null/scalar member only) certifies `Safe` (with certificate
+//!   recheck).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -135,13 +138,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -349,4 +353,48 @@ fn balanced_holder_create_destroy_without_member_retention_certifies_safe() {
             "balanced holder create/destroy without unmodeled member retention must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/result_holder_destructor_effect.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "result_holder_destructor_effect",
+        "subject",
+        "result_holder_destructor_effect",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "result_holder_destructor_effect.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "plain_holder_free_with_retained_member_stays_non_safe",
+                plain_holder_free_with_retained_member_stays_non_safe as fn(),
+            ),
+            (
+                "separate_member_free_with_member_releasing_destructor_stays_non_safe",
+                separate_member_free_with_member_releasing_destructor_stays_non_safe as fn(),
+            ),
+            (
+                "uncontracted_holder_destructor_stays_unknown",
+                uncontracted_holder_destructor_stays_unknown as fn(),
+            ),
+            (
+                "independent_local_release_without_store_certifies_safe",
+                independent_local_release_without_store_certifies_safe as fn(),
+            ),
+            (
+                "balanced_holder_create_destroy_without_member_retention_certifies_safe",
+                balanced_holder_create_destroy_without_member_retention_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/result_holder_destructor_effect.verdicts.lock"
+    ));
 }

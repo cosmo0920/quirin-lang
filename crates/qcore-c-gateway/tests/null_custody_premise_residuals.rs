@@ -36,20 +36,23 @@
 //!      even after a dereference.
 //! - Positive controls:
 //!   4. NULL-checking `if (!d) return; d->a = 1;` certifies `Safe` in both
-//!      custody (with certificate recheck and zero residual premises) and
-//!      `analyze_null_c11` (and likewise before `ext_nonnull_use(d)`).
+//!   custody (with certificate recheck and zero residual premises) and
+//!   `analyze_null_c11` (and likewise before `ext_nonnull_use(d)`).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no system `#include`, no pinned line
 //! numbers). Contracts are synthetic trusted test assumptions, not library
 //! facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::derived_null_premise_literal::{PremisedDerivation, premised_shape};
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::null_deref::{NullUnitReport, analyze_null_c11};
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
@@ -201,13 +204,14 @@ impl CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -515,4 +519,52 @@ fn null_checked_derived_deref_and_nonnull_call_certify_safe() {
             .any(|c| c.kind == "call-precondition" && c.outcome == "proved"),
         "expected proved call-precondition check: {call_row:#?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_custody_premise_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_custody_premise_residuals",
+        "subject",
+        "null_custody_premise_residuals",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "null_custody_premise_residuals.qcore",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "premised_shape_refuses_tracked_known_unadmitted_widened_and_null_joined",
+                premised_shape_refuses_tracked_known_unadmitted_widened_and_null_joined as fn(),
+            ),
+            (
+                "unguarded_nullable_derived_deref_stays_non_safe_in_custody",
+                unguarded_nullable_derived_deref_stays_non_safe_in_custody as fn(),
+            ),
+            (
+                "unguarded_nullable_derived_deref_stays_non_safe_in_null_property",
+                unguarded_nullable_derived_deref_stays_non_safe_in_null_property as fn(),
+            ),
+            (
+                "null_literal_local_deref_stays_non_safe",
+                null_literal_local_deref_stays_non_safe as fn(),
+            ),
+            (
+                "unguarded_nullable_derived_to_nonnull_contract_stays_non_safe",
+                unguarded_nullable_derived_to_nonnull_contract_stays_non_safe as fn(),
+            ),
+            (
+                "null_checked_derived_deref_and_nonnull_call_certify_safe",
+                null_checked_derived_deref_and_nonnull_call_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_custody_premise_residuals.verdicts.lock"
+    ));
 }

@@ -1,0 +1,135 @@
+{
+  "cases": {
+    "closing_fd_without_freeing_ssl_stays_non_safe#01": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Unsupported { description: \"release of `s->fd`, a member of the formal `s` (member-release-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0808b98a2882210aeeeac6ec0f2264a6d9e51677150b2e477aceff9db3e13ee3",
+      "verdict": "Unknown"
+    },
+    "closing_fd_without_freeing_ssl_stays_non_safe#02": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Unsupported { description: \"release of `s` through `q_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1f676270ad52ac12f8a3323139c1dc55bbb3d86467c16b150c18d7581befd417",
+      "verdict": "Unknown"
+    },
+    "closing_fd_without_freeing_ssl_stays_non_safe#03": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "49829581e31f451daade1f192e6b035eae65d53697fad3bd472f4404601bc143",
+      "verdict": "Unsafe"
+    },
+    "explicit_free_before_overwrite_and_guards_certify_safe#01": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d340e03f7f743b4d5a6bdd175b9a2b94d0d4cbc4679d1c255dc2215cc962857d",
+      "verdict": "Safe"
+    },
+    "independent_explicit_fd_and_ssl_guards_certify_safe#01": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7d07b41a8589607e7de77c735ccde91eefffacc1c709507e8d8fdd6d112f5af5",
+      "verdict": "Safe"
+    },
+    "overwrite_local_ssl_under_fd_guard_without_free_stays_unsafe_leak#01": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9545048dde8a52fa1c8a92932cab7a087c403f1eb88fcc6e35d0438307c66154",
+      "verdict": "Unsafe"
+    },
+    "overwrite_local_ssl_under_fd_guard_without_free_stays_unsafe_leak#02": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7bee15c54cf8f80d5cc54dfa3039f00807b2d5564e26768a6a5bbb84b521d360",
+      "verdict": "Unsafe"
+    },
+    "overwrite_struct_ssl_under_fd_guard_without_ssl_check_stays_non_safe#01": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `s->ssl`, a member of the formal `s` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "64efca17fd5d58715d28de0dcfbe3a695286b46396925163987a6052d870a9e4",
+      "verdict": "Unknown"
+    },
+    "overwrite_struct_ssl_under_fd_guard_without_ssl_check_stays_non_safe#02": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `s->ssl`, a member of the formal `s` (member-store-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5bd8ed9047e59c45dc9d33886144de3fe5e830c0acb901aeba378460dc3c24b2",
+      "verdict": "Unknown"
+    },
+    "overwrite_struct_ssl_under_fd_guard_without_ssl_check_stays_non_safe#03": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Unsupported { description: \"release of `s` through `q_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f44397a470204fd3e887460da7bc073a8dde31e0f1cc27210797a8f403a4505b",
+      "verdict": "Unknown"
+    },
+    "single_field_early_return_without_releasing_other_field_stays_unsafe_leak#01": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "29ced4349acc4d7a3a8ea81f93b64112ce965463f183fac8260d59f2dddedf77",
+      "verdict": "Unsafe"
+    },
+    "single_field_early_return_without_releasing_other_field_stays_unsafe_leak#02": {
+      "contracts": "ctx_free_slot_invariant",
+      "contracts_sha256": "4fd1813afb3e51ef55c933e42dd3630a46bebadb1e79ebc0abe9169eb9e29007",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dd1b614be7690025c88c54ef05def935e1159c318a64857795a44af025d0521c",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ctx_free_slot_invariant"
+}

@@ -1,0 +1,129 @@
+{
+  "cases": {
+    "comma_sequenced_writes_across_two_formals_is_safe#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cee272d7149d018aa15038ded9afcdc621afb5f1895b90fd326622f0665c68d1",
+      "verdict": "Safe"
+    },
+    "sequenced_read_then_increment_across_two_formals_is_safe#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "76ec18c1d6fcb9fe3d1446b4853b5c5d89b495b9c44a71bf78bca67c9ce8532f",
+      "verdict": "Safe"
+    },
+    "sequenced_writes_across_two_allocations_is_safe#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "07c9f34d1aa00630d51c3c7a3b88ff2546ec64a731faf9d04ac6c91a0216ac01",
+      "verdict": "Safe"
+    },
+    "sequenced_writes_across_two_formals_is_safe#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6dde6d5c985009d7675a35f4853c26cf2d8a61fae13dc59f9a87e1a7b6c0baf6",
+      "verdict": "Safe"
+    },
+    "unsequenced_call_arguments_modifying_two_formals_refuses#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1228572a1fc4eb44e2c9b14d125e4641823cec598a9f09d5f3c979e4f4300808",
+      "verdict": "Unknown"
+    },
+    "unsequenced_distinct_fields_of_same_base_is_safe#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e832f3ab44fe081e260c18837fdce42b9ffe5ea630fd8726ba15d09e30f4869e",
+      "verdict": "Safe"
+    },
+    "unsequenced_two_assignments_distinct_fields_in_addition_refuses#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "81ad69f5afdcdb2f9d224359c690b6803717871318704ef8150813cd1c8d9480",
+      "verdict": "Unknown"
+    },
+    "unsequenced_two_assignments_in_addition_two_formals_refuses#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "19083d2a92d2a476f5cf9c04bc1efdbfdd523f85404dcf48d40f689cb28ce227",
+      "verdict": "Unknown"
+    },
+    "unsequenced_write_and_postinc_distinct_fields_two_formals_refuses#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "77c3b2dd424e77bf6bf52930f9228658a691606251be73b443b6ffed10f83cbe",
+      "verdict": "Unknown"
+    },
+    "unsequenced_write_and_postinc_same_field_two_formals_refuses#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "027b13d8b073705767c8fbcca23b9f5c8e4fd71d70d353d91a86107ec03dd5c5",
+      "verdict": "Unknown"
+    },
+    "unsequenced_write_and_postinc_two_distinct_allocations_refuses#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b/a\" }",
+        "Unsupported { description: \"unmodeled expression may mutate a formal resource identity\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9c9c27597796c0521d5eb6a30dea8ae75104bfdc7b622e64fde24a5f1bf45260",
+      "verdict": "Unknown"
+    },
+    "unsequenced_write_and_read_in_addition_two_formals_refuses#01": {
+      "contracts": "cross_object_path_pairs",
+      "contracts_sha256": "eaa290e534f1cc61a777bc3205342b17a4228d6a1587322d2e492d4d037bb39a",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "eb3e52a63860ada1ce4390625b81b6ff7ea92129190badbf31f4ed8f088e76c7",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "cross_object_path_pairs"
+}

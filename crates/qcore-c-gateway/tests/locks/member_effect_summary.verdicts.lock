@@ -1,0 +1,533 @@
+{
+  "cases": {
+    "a_body_releasing_members_of_a_kept_formal_is_safe#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "356e0518aca72c7c77147812ae64a6888266b992899c8a2039815ee787a7a3c1",
+      "verdict": "Safe"
+    },
+    "a_body_releasing_members_of_a_kept_formal_is_safe#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3dfb30618b91cfca016b9c53a3b2a31d252a8077a2ca99ec355d880ee52e9a74",
+      "verdict": "Safe"
+    },
+    "a_body_releasing_members_of_a_kept_formal_is_safe#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8ca3fa7a4296d583118bb52b35dd50d8bc278fffcd94f5926b6721c5e89a800a",
+      "verdict": "Safe"
+    },
+    "a_caller_that_keeps_the_parent_states_the_effect_in_turn#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8ae38800be432b06cec379ba7fed89fc6b51743795ae7ad6c19d1dfcd2ddc308",
+      "verdict": "Safe"
+    },
+    "a_caller_that_keeps_the_parent_states_the_effect_in_turn#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fe21637d53a7491f3e4a14d7fdf9777b2e11569d9ebdb1eaa4e0fcf3eaa91b5c",
+      "verdict": "Safe"
+    },
+    "a_caller_that_releases_the_parent_afterwards_reads_the_effect#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "88b0b39973a4ed4737c981929a03568c96d6b78dcecd2c2fea1b7e6a902679c7",
+      "verdict": "Safe"
+    },
+    "a_caller_that_releases_the_parent_afterwards_reads_the_effect#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "dab3f3ec2c6f9b6a17d653efd53cf355f74257e4e99260b41d442dc4af9e67fe",
+      "verdict": "Safe"
+    },
+    "a_caller_that_releases_the_parent_afterwards_reads_the_effect#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a19b67ccfbe6642c60cc3c25cae6493b5e334efd50903f5b497143725c11e74b",
+      "verdict": "Safe"
+    },
+    "a_custody_store_into_a_formal_member_is_named_and_stays_unknown#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8306c6647d8f52980879f3a6b09cffc19f285dd650ff60d75b3e0afe367ff887",
+      "verdict": "Safe"
+    },
+    "a_custody_store_into_a_formal_member_is_named_and_stays_unknown#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `c->a`, a member of the formal `c` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7b435d4795a938caeebfd56db971bbb0a93519311fa732186c587f5bec67d410",
+      "verdict": "Unknown"
+    },
+    "a_custody_store_into_a_formal_member_is_named_and_stays_unknown#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b34bd284325a843dd51df68a8bd335bb6e00aeadb1c4e3aeede46b0a07be4e58",
+      "verdict": "Safe"
+    },
+    "a_custody_store_into_a_formal_member_is_named_and_stays_unknown#04": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "592a4438c5336009f79606e933d87d1f7333bbb2f5ef2e710fbf49f493e0d7c0",
+      "verdict": "Safe"
+    },
+    "a_custody_store_into_a_formal_member_is_named_and_stays_unknown#05": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `c->a`, a member of the formal `c` (member-store-through-formal)\" }",
+        "Unsupported { description: \"store of a custody-carrying value into `c->a`, a member of the formal `c` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "032ce86b2cd28e529946864f7746fe29ea61f4deffbe0d62e0473eab9ce7168d",
+      "verdict": "Unknown"
+    },
+    "a_custody_store_into_a_formal_member_is_named_and_stays_unknown#06": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "002610e1d663b137569f3d4c743009d6c58b4b06b98ac1173cd1525025d34116",
+      "verdict": "Safe"
+    },
+    "a_member_release_through_a_kept_formal_is_named_and_stays_unknown#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"opts->a/opts->a\" }",
+        "Unsupported { description: \"release of `opts->a`, a member of the formal `opts` (member-release-through-formal)\" }",
+        "Unsupported { description: \"release of `opts->a`, a member of the formal `opts` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "debf704ee0c2497027cd6607011e43966925ce513357f5ae3df3a26e843b4fe4",
+      "verdict": "Unknown"
+    },
+    "a_member_release_through_a_kept_formal_is_named_and_stays_unknown#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"release of `opts->a`, a member of the formal `opts` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5e3d6e26dc50f3fc8fcaf93ef2f3634fb396108a9065d5edae64949389543318",
+      "verdict": "Unknown"
+    },
+    "a_member_release_through_a_kept_formal_is_named_and_stays_unknown#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"release of `opts->a`, a member of the formal `opts` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2488088008527ef94b90e5ce7de0b89ecd774fd835cc585b18ea923811840758",
+      "verdict": "Unknown"
+    },
+    "a_released_member_is_never_used_or_released_again_by_a_caller#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"x\" }",
+        "UnknownAlias { variable: \"x->a/clear1()\" }",
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }",
+        "Unsupported { description: \"release of `x->a`, a member of the formal `x` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a565470549ffec5fba5a5f378d43ff25e8b7394c0cd53bb236960e2ea8768f62",
+      "verdict": "Unknown"
+    },
+    "a_released_member_is_never_used_or_released_again_by_a_caller#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5b4acd90a073fe57e18f0ef1f0b03bc8db3fe2c425fac839890212033c613f14",
+      "verdict": "Unknown"
+    },
+    "a_released_member_is_never_used_or_released_again_by_a_caller#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"y\" }",
+        "UnknownAlias { variable: \"y->a/outer()\" }",
+        "Unsupported { description: \"call to `outer`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }",
+        "Unsupported { description: \"release of `y->a`, a member of the formal `y` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9fe899350f5cc82d8fcdbd6edd3c982ab00837bb3052f5e14561d0137e7f96e9",
+      "verdict": "Unknown"
+    },
+    "a_released_member_is_never_used_or_released_again_by_a_caller#04": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"w\" }",
+        "UnknownAlias { variable: \"w->in.a/clear1()\" }",
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d6cba20c8a38b259921a2b40ce24de0427f5064327a52c27ecebf72dc093c19a",
+      "verdict": "Unknown"
+    },
+    "a_released_member_is_never_used_or_released_again_by_a_caller#05": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"q->a/p->a\" }",
+        "UnknownAlias { variable: \"q/p->a\" }",
+        "UnknownAlias { variable: \"x\" }",
+        "Unsupported { description: \"call to uncontracted function `pair`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "78ddb8ac2212b45a7e52dae1d875221073520facfc8c11ca7625e16a2073790a",
+      "verdict": "Unknown"
+    },
+    "a_released_member_is_never_used_or_released_again_by_a_caller#06": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"q->a/p->a\" }",
+        "UnknownAlias { variable: \"q/p->a\" }",
+        "UnknownAlias { variable: \"x\" }",
+        "Unsupported { description: \"call to uncontracted function `pair`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bd8f5a5154fb36d7b25d2b8ae8c7a908fd4e3a80ab909f57f98875c5f0141b54",
+      "verdict": "Unknown"
+    },
+    "a_released_member_is_never_used_or_released_again_by_a_caller#07": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `clear_a`\" }",
+        "Unsupported { description: \"release of `x->b`, a member of the formal `x` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2e4af89599543f16a5415e837ab6f108066bb43c45470f54946185451cb42eda",
+      "verdict": "Unknown"
+    },
+    "an_embedded_member_address_at_a_release_is_named#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"release of `&c->in`, an address inside the formal `c` (member-address-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e8421b9cd77b068d49e4194f897188916f147682442b88ac5c26429889fd32d1",
+      "verdict": "Unknown"
+    },
+    "every_other_reader_of_an_effect_function_sees_no_contract#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b0a531c45ed27017d2e02ddce83deb6256a1990c1f6f05abb601a3f796a13740",
+      "verdict": "Unknown"
+    },
+    "every_other_reader_of_an_effect_function_sees_no_contract#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a8bc07f056b0888e0582d51bbf397d28279dea56775ddfcc63341239631e5fb1",
+      "verdict": "Safe"
+    },
+    "every_other_reader_of_an_effect_function_sees_no_contract#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }",
+        "Unsupported { description: \"release of `x->a`, a member of the formal `x` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cc89306e3007010ae5b9efd4a7898f1f6eeebe394feaf244e955473b0d7c8ddc",
+      "verdict": "Unknown"
+    },
+    "every_other_reader_of_an_effect_function_sees_no_contract#04": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }",
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "46687f67b449a28b4ec94f3d775ccbf3c406e6c39610213f0c17853b1b88db23",
+      "verdict": "Unknown"
+    },
+    "every_other_reader_of_an_effect_function_sees_no_contract#05": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }",
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e0ac8bba04f3a2d9dc3b7acb66c3201e47e46d9303bdacc99c3b94d35c20048f",
+      "verdict": "Unknown"
+    },
+    "every_other_reader_of_an_effect_function_sees_no_contract#06": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `clear1`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b81e1bbb51ac0bf49384d597449a1f86d61c05a0a1a678da5def1db88cb4f585",
+      "verdict": "Unknown"
+    },
+    "every_other_reader_of_an_effect_function_sees_no_contract#07": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `clear2`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "641cd6459bf6a534e2476b50cbb7ea46ffc6e3ee22cc7a1d03392676ca7025cc",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"c\" }",
+        "Unsupported { description: \"call to uncontracted function `other`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "711a81ab747de6da7af0eb5ac35961495f5f935957d78b1477a4e6422ce91a0d",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1c3431b003f7fbbdd83207f6f2113f571e72e6b11e7d42b383aee67be3682387",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b373cf147a4f44e9f60ab7ac0e6ac245594f2b90e69d53591452c0db02131374",
+      "verdict": "Safe"
+    },
+    "every_other_shape_keeps_its_refusal#04": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d->b/c->a\" }",
+        "UnknownAlias { variable: \"d/c->a\" }",
+        "Unsupported { description: \"release of `c->a`, a member of the formal `c` (member-release-through-formal)\" }",
+        "Unsupported { description: \"release of `d->b`, a member of the formal `d` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d25b5c3cc44af195b5bdb6dbc0b4e6783aa0dfcfe31383f832a8fc2a1657594b",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#05": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "64a08e1185e830944a8318a13b62d204277c3bffa06cd8aec88b45e8563aa7e1",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#06": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fc1aa792515461b9cb31cb8ceacfe51eaf0d99d62eb157a05cfd3df8c14a2e56",
+      "verdict": "Unknown"
+    },
+    "rule_5k_still_admits_a_member_release_before_the_parents#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "47aed3cd3f4d3484d6506a69e884bf0b860a9bbd22d73528916d107121dc1213",
+      "verdict": "Safe"
+    },
+    "the_body_check_keeps_every_other_member_use_refused#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"release of `opts->a`, a member of the formal `opts` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ab44cbb1ac43c8be860b74f7db49affdc69d420dcb299dbb4c26354b5c95a79f",
+      "verdict": "Unknown"
+    },
+    "the_body_check_keeps_every_other_member_use_refused#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"opts->a/opts->a\" }",
+        "Unsupported { description: \"release of `opts->a`, a member of the formal `opts` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ff9818d268cfdec455e6bd4a01de5438948b8e40a2741cd8000856f265ad271c",
+      "verdict": "Unknown"
+    },
+    "the_body_check_keeps_every_other_member_use_refused#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "UnknownAlias { variable: \"c\" }",
+        "UnknownAlias { variable: \"c/opts->a\" }",
+        "UnknownAlias { variable: \"opts\" }",
+        "Unsupported { description: \"release of `opts->a`, a member of the formal `opts` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d2c1bcc5f9c5f0b9180a995377083dc700f1393b9c3a47495eb61b35ec05aa2f",
+      "verdict": "Unknown"
+    },
+    "the_body_check_keeps_every_other_member_use_refused#04": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"release of `opts->a`, a member of the formal `opts` (member-release-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0c62eee95d7f65dc4eb4abd6db2a512b884011ea288c3426a636378446ffd056",
+      "verdict": "Unknown"
+    },
+    "the_ucrt_malloc_declaration_binds_only_at_its_llp64_width#01": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "176d1d12981d5845ce1568ce6340cd4d7caf6c7df1c2bc2cedd0a2d4c013c49e",
+      "verdict": "Safe"
+    },
+    "the_ucrt_malloc_declaration_binds_only_at_its_llp64_width#02": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `malloc` whose declared contract was withdrawn against its C declaration in this translation unit (abi-parameter-type-disagreement)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "466643415fd17b74798fd8d8ffc8586cffa77f244336a56fd6048d9794195777",
+      "verdict": "Unknown"
+    },
+    "the_ucrt_malloc_declaration_binds_only_at_its_llp64_width#03": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `malloc` whose declared contract was withdrawn against its C declaration in this translation unit (abi-unreadable-declaration)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2a8ace0baf016607c1b1651166d411e7970a5b03641b80104ea93cbc94cc88ef",
+      "verdict": "Unknown"
+    },
+    "the_ucrt_malloc_declaration_binds_only_at_its_llp64_width#04": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `malloc` whose declared contract was withdrawn against its C declaration in this translation unit (abi-unreadable-declaration)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b3586b916f60df0321a7d2e222624e60f68a3bdb26143bbf056370147b18a0ea",
+      "verdict": "Unknown"
+    },
+    "the_ucrt_malloc_declaration_binds_only_at_its_llp64_width#05": {
+      "contracts": "member_effect_summary",
+      "contracts_sha256": "ae26d4e33e6a8aa7e5ea9393d01f7bfe049b7e21363a070b36a5cca0e22b5222",
+      "diagnostics": [
+        "Unsupported { description: \"call to `malloc` whose declared contract was withdrawn against its C declaration in this translation unit (abi-unreadable-declaration)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a038b15a90092a6c52e6f7a2ebe42856a1912a8857d78cfaa7b3175b79095dec",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_effect_summary"
+}

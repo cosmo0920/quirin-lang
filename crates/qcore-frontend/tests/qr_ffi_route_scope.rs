@@ -488,7 +488,10 @@ fn branch_loop_and_value_statements_in_ffi_module_rejected_fail_closed() {
 
     for (label, source) in cases {
         let parsed = parse_source_program(&source).expect("parses");
-        assert!(has_source_ffi(&parsed), "{label}: must select source.ffi.v1");
+        assert!(
+            has_source_ffi(&parsed),
+            "{label}: must select source.ffi.v1"
+        );
         check_source_imports(&parsed).expect("imports resolve");
         let typed = elaborate_source(&parsed).expect("elaborates");
         let errors = lower_source_ffi(

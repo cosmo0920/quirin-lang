@@ -30,19 +30,22 @@
 //!      `__qcore_returned_value` declaration.
 //! - Positive controls:
 //!   5. Clean `return r_borrow_code(p);` without synthetic-name collision
-//!      certifies `Safe` (with certificate recheck).
+//!   certifies `Safe` (with certificate recheck).
 //!   6. Clean `return q_alloc();` without synthetic-name collision certifies
-//!      `Safe` (with certificate recheck).
+//!   `Safe` (with certificate recheck).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -124,13 +127,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -295,4 +299,60 @@ fn clean_owned_return_call_certifies_safe() {
         res.safe(),
         "clean return q_alloc() without synthetic-name collision must certify Safe: {source}\n{res:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_synthetic_place_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_synthetic_place_boundary",
+        "subject",
+        "return_synthetic_place_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "return_synthetic_place_boundary.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "local_with_reserved_synthetic_name_and_borrow_return_stays_non_safe",
+                local_with_reserved_synthetic_name_and_borrow_return_stays_non_safe as fn(),
+            ),
+            (
+                "local_with_reserved_synthetic_name_and_owned_return_stays_non_safe",
+                local_with_reserved_synthetic_name_and_owned_return_stays_non_safe as fn(),
+            ),
+            (
+                "formal_with_reserved_synthetic_name_and_borrow_return_stays_non_safe",
+                formal_with_reserved_synthetic_name_and_borrow_return_stays_non_safe as fn(),
+            ),
+            (
+                "uncontracted_return_call_stays_unknown",
+                uncontracted_return_call_stays_unknown as fn(),
+            ),
+            (
+                "leaking_return_call_is_unsafe",
+                leaking_return_call_is_unsafe as fn(),
+            ),
+            (
+                "leaking_return_call_with_reserved_synthetic_name_stays_non_safe",
+                leaking_return_call_with_reserved_synthetic_name_stays_non_safe as fn(),
+            ),
+            (
+                "clean_borrow_return_call_certifies_safe",
+                clean_borrow_return_call_certifies_safe as fn(),
+            ),
+            (
+                "clean_owned_return_call_certifies_safe",
+                clean_owned_return_call_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/return_synthetic_place_boundary.verdicts.lock"
+    ));
 }

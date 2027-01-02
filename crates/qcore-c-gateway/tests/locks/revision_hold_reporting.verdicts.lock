@@ -1,0 +1,235 @@
+{
+  "cases": {
+    "all_human_resolvable_pin_mismatch_reasons_hold_fail_closed#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "all_human_resolvable_pin_mismatch_reasons_hold_fail_closed#02": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "all_human_resolvable_pin_mismatch_reasons_hold_fail_closed#03": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "all_human_resolvable_pin_mismatch_reasons_hold_fail_closed#04": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "all_human_resolvable_pin_mismatch_reasons_hold_fail_closed#05": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "all_human_resolvable_pin_mismatch_reasons_hold_fail_closed#06": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "all_human_resolvable_pin_mismatch_reasons_hold_fail_closed#07": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "clause_level_pinned_marker_pins_whole_contract_and_holds_on_mismatch#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "flexible_contract_admits_and_certifies_safe#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Safe"
+    },
+    "matching_revision_default_pinned_admits_and_certifies_safe#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Safe"
+    },
+    "matching_revision_explicit_pinned_marked_evaluated_certifies_safe#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Safe"
+    },
+    "multiple_and_parenthesised_held_call_sites_record_refusals_fail_closed#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }",
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a7452b9299f5cb69229b3868f902ce8f0aa64a94aca1db49c10edf33cc5e80d7",
+      "verdict": "Unknown"
+    },
+    "non_human_resolvable_pin_mismatch_reasons_stay_strictly_unknown#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose contract is not in force at the audited library version (library-version-out-of-range)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "non_human_resolvable_pin_mismatch_reasons_stay_strictly_unknown#02": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose contract is not in force at the audited library version (library-version-unreadable)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "non_human_resolvable_pin_mismatch_reasons_stay_strictly_unknown#03": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose contract is not in force at the audited library version (library-version-ambiguous)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "non_human_resolvable_pin_mismatch_reasons_stay_strictly_unknown#04": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose declared contract dependency does not resolve (dependency-unresolved)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "pin_hold_joined_with_standing_refusal_or_held_alleged_violation_stays_unknown#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "54bf752be6632dd65a3428d52cb1d11e514a01dde1a904f7b235265da9697f56",
+      "verdict": "Unknown"
+    },
+    "pin_hold_joined_with_standing_refusal_or_held_alleged_violation_stays_unknown#02": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }",
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }",
+        "Unsupported { description: \"reason standing beside a call held for a human act: with every held declaration in force as written, this function still carries: a double release candidate, not validated: it rests on a declaration awaiting a human act\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "10952bac4c3a8853beafb9687015b7f1029a9bb56dcdbcd8df2456680512964a",
+      "verdict": "Unknown"
+    },
+    "source_changed_pin_mismatch_holds_fail_closed_with_unsupported_diagnostic#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract is not in force: the audited source does not match its lock (contract-pin-mismatch)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    },
+    "source_spelled_reserved_pin_prefix_cannot_forge_pending_hold#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `qcore_pin_mismatch__r_close`, whose name spells a prefix the analyzer reserves for its own rewrites (reserved-prefix-in-source)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a503f17a23b1c522c0227107776f60a4fe3f184f1d569be44f8785fd8069d7ea",
+      "verdict": "Unknown"
+    },
+    "unevaluated_explicit_pin_holds_fail_closed_as_strictly_unknown#01": {
+      "contracts": "revision_hold_reporting",
+      "contracts_sha256": "c3edcb9557f154f24dbe386f755b2424960ae5fc242e89ff05998fa889c5b0e5",
+      "diagnostics": [
+        "Unsupported { description: \"call to `r_close` whose pinned contract has not been evaluated against an audited source on this route (unevaluated-pin)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54ba6c237ba7e8bbb87c687b075ef0d410fa0081440caa968759e826ae55326",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "revision_hold_reporting"
+}

@@ -20,11 +20,14 @@
 //! Fixtures use `__SIZE_TYPE__` at `usize` contract positions and avoid plain
 //! `long` or `typedef enum` for LP64/LLP64 parity.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -71,13 +74,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -252,4 +256,56 @@ fn negative_call_in_condition_refuses_fail_closed() {
         let (status, diags) = outcome(body);
         assert_eq!(status, "Unknown", "{body}: diags={diags:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/index_traversal_condition_write.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "index_traversal_condition_write",
+        "w",
+        "index_traversal_condition_write",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "index_traversal_condition_write.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "positive_scalar_step_conditions_are_admitted",
+                positive_scalar_step_conditions_are_admitted as fn(),
+            ),
+            (
+                "positive_unbound_pointer_deref_step_conditions_are_admitted",
+                positive_unbound_pointer_deref_step_conditions_are_admitted as fn(),
+            ),
+            (
+                "positive_local_scalar_assignment_conditions_are_admitted",
+                positive_local_scalar_assignment_conditions_are_admitted as fn(),
+            ),
+            (
+                "negative_tracked_owned_pointer_step_refuses_fail_closed",
+                negative_tracked_owned_pointer_step_refuses_fail_closed as fn(),
+            ),
+            (
+                "negative_freed_pointer_deref_is_caught",
+                negative_freed_pointer_deref_is_caught as fn(),
+            ),
+            (
+                "negative_untyped_non_scalar_and_unsequenced_refuse_fail_closed",
+                negative_untyped_non_scalar_and_unsequenced_refuse_fail_closed as fn(),
+            ),
+            (
+                "negative_call_in_condition_refuses_fail_closed",
+                negative_call_in_condition_refuses_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/index_traversal_condition_write.verdicts.lock"
+    ));
 }

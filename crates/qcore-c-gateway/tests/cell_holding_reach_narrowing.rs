@@ -31,23 +31,25 @@
 //!      applies inside the release window.
 //! - Positive controls:
 //!   5. Calling a contracted `Borrowed` helper on a disjoint unrelated
-//!      parameter `other` before the guard-test/release sequence preserves the
-//!      protocol and certifies `Safe` (with certificate recheck).
+//!   parameter `other` before the guard-test/release sequence preserves the
+//!   protocol and certifies `Safe` (with certificate recheck).
 //!   6. Calling a contracted `Borrowed` helper on a disjoint unrelated
-//!      parameter `other` between the guard test and cell release (outside the
-//!      release window, while `r` is holding) preserves `r`'s holding cell
-//!      state and certifies `Safe` (with certificate recheck).
+//!   parameter `other` between the guard test and cell release (outside the
+//!   release window, while `r` is holding) preserves `r`'s holding cell
+//!   state and certifies `Safe` (with certificate recheck).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions (plus Monkey's event-loop contract module), not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -147,13 +149,14 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummar
 
 fn analyze(entry: &str, body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{PRELUDE}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         &contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -223,8 +226,7 @@ void unread_actual_between_guard_and_release(struct proto_rec *r) {
         matches!(result, UnrestrictedLegacyResult::Unknown { .. }),
         "passing unread actual &r->other between guard and release must stay Unknown, got {result:?}"
     );
-    let descriptions =
-        unsupported_descriptions(&result, "unread_actual_between_guard_and_release");
+    let descriptions = unsupported_descriptions(&result, "unread_actual_between_guard_and_release");
     assert!(
         descriptions
             .iter()
@@ -303,7 +305,9 @@ void disjoint_before_guard(struct proto_rec *r, struct other_rec *other) {
 "#;
     let result = analyze("disjoint_before_guard", body);
     let UnrestrictedLegacyResult::Safe(certificate) = result else {
-        panic!("disjoint Borrowed helper before guard-test/release must certify Safe, got {result:?}");
+        panic!(
+            "disjoint Borrowed helper before guard-test/release must certify Safe, got {result:?}"
+        );
     };
     check_legacy_safety_certificate(&certificate).expect("Safe certificate must recheck");
     assert_eq!(
@@ -328,11 +332,62 @@ void disjoint_while_holding(struct proto_rec *r, struct other_rec *other) {
 "#;
     let result = analyze("disjoint_while_holding", body);
     let UnrestrictedLegacyResult::Safe(certificate) = result else {
-        panic!("disjoint Borrowed helper while holding outside release window must certify Safe, got {result:?}");
+        panic!(
+            "disjoint Borrowed helper while holding outside release window must certify Safe, got {result:?}"
+        );
     };
     check_legacy_safety_certificate(&certificate).expect("Safe certificate must recheck");
     assert_eq!(
         certificate.summary.functions["disjoint_while_holding"].status,
         AnalysisStatus::Safe
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/cell_holding_reach_narrowing.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "cell_holding_reach_narrowing",
+        "per-case",
+        "cell_holding_reach_narrowing",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("monkey/event_loop.qv", EVENT_LOOP),
+            ("cell_holding_reach_narrowing.qv", SYNTHETIC_CONTRACTS),
+        ]),
+        &[
+            (
+                "passing_protocol_record_to_nonframed_call_between_guard_and_release_stays_unknown",
+                passing_protocol_record_to_nonframed_call_between_guard_and_release_stays_unknown
+                    as fn(),
+            ),
+            (
+                "passing_unread_actual_between_guard_and_release_stays_unknown",
+                passing_unread_actual_between_guard_and_release_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_helper_inside_release_window_stays_unknown",
+                uncontracted_helper_inside_release_window_stays_unknown as fn(),
+            ),
+            (
+                "disjoint_nonframed_call_inside_release_window_stays_unknown",
+                disjoint_nonframed_call_inside_release_window_stays_unknown as fn(),
+            ),
+            (
+                "disjoint_borrowed_helper_before_guard_sequence_certifies_safe",
+                disjoint_borrowed_helper_before_guard_sequence_certifies_safe as fn(),
+            ),
+            (
+                "disjoint_borrowed_helper_while_holding_certifies_safe",
+                disjoint_borrowed_helper_while_holding_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/cell_holding_reach_narrowing.verdicts.lock"
+    ));
 }

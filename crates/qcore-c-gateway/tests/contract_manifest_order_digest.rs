@@ -45,6 +45,9 @@
 //! plain `long` at contract positions, no `typedef enum`). Contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -52,12 +55,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyCertificateExpectedContext, LegacySafetyCertificate,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate, check_legacy_safety_certificate_for,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
+    check_legacy_safety_certificate_for,
 };
 use qcore_contract::contract_loader::{
-    check_source_assumptions, load_resource_contract_manifest_text,
-    load_resource_contract_sources,
+    check_source_assumptions, load_resource_contract_manifest_text, load_resource_contract_sources,
 };
 use qcore_schemas::sha256_hex;
 
@@ -162,8 +164,13 @@ fn analyze_fixture(contracts: &ResourceContracts) -> UnrestrictedLegacyResult {
         source: C_FIXTURE,
         ..Default::default()
     };
-    analyze_unrestricted_c11(&unit, "run_roundtrip", contracts)
-        .expect("analyze_unrestricted_c11 should succeed")
+    verdict_lock::analyze_recorded_c11(
+        &unit,
+        "run_roundtrip",
+        contracts,
+        "contracts: the case's own set",
+    )
+    .expect("analyze_unrestricted_c11 should succeed")
 }
 
 fn require_safe_certificate(result: UnrestrictedLegacyResult) -> LegacySafetyCertificate {
@@ -401,4 +408,54 @@ fn negative_tampered_certificate_digest_and_expected_context_fail_closed() {
         check_legacy_safety_certificate_for(&cert, &mismatched_expected).is_err(),
         "mismatched expected inventory_sha256 must fail closed"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/contract_manifest_order_digest.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "contract_manifest_order_digest",
+        "run_roundtrip",
+        "contract_manifest_order_digest",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("alloc.qv", ALLOC_CONTRACT_QV),
+            ("release.qv", RELEASE_CONTRACT_QV),
+            ("wrong_release.qv", WRONG_EFFECT_RELEASE_QV),
+        ]),
+        &[
+            (
+                "positive_consistent_manifest_order_reproduces_digest_and_rechecks_safe",
+                positive_consistent_manifest_order_reproduces_digest_and_rechecks_safe as fn(),
+            ),
+            (
+                "manifest_digest_is_order_sensitive_while_loaded_environment_is_canonical",
+                manifest_digest_is_order_sensitive_while_loaded_environment_is_canonical as fn(),
+            ),
+            (
+                "negative_duplicate_empty_and_traversal_manifests_are_rejected_fail_closed",
+                negative_duplicate_empty_and_traversal_manifests_are_rejected_fail_closed as fn(),
+            ),
+            (
+                "negative_tampered_source_assumptions_fail_certificate_recheck",
+                negative_tampered_source_assumptions_fail_certificate_recheck as fn(),
+            ),
+            (
+                "negative_mismatched_contract_bundle_fails_recheck_and_never_certifies_safe",
+                negative_mismatched_contract_bundle_fails_recheck_and_never_certifies_safe
+                    as fn(),
+            ),
+            (
+                "negative_tampered_certificate_digest_and_expected_context_fail_closed",
+                negative_tampered_certificate_digest_and_expected_context_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/contract_manifest_order_digest.verdicts.lock"
+    ));
 }

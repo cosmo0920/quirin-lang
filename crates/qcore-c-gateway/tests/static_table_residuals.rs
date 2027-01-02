@@ -27,8 +27,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_available, g};
+use clang_gap::clang_available;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 #[test]
 fn positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe() {
@@ -171,4 +184,47 @@ fn volatile_static_flag_deciding_release_is_refused_fail_closed() {
             "volatile static custody decision must report rule 11h refusal: {source}\n{run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/static_table_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "static_table_residuals",
+        "subject",
+        "static_table_residuals",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe",
+                positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe
+                    as fn(),
+            ),
+            (
+                "storing_owned_allocation_into_static_pointer_array_is_refused_fail_closed",
+                storing_owned_allocation_into_static_pointer_array_is_refused_fail_closed as fn(),
+            ),
+            (
+                "mutating_or_stepping_static_pointer_buffer_is_refused_fail_closed",
+                mutating_or_stepping_static_pointer_buffer_is_refused_fail_closed as fn(),
+            ),
+            (
+                "volatile_static_flag_deciding_release_is_refused_fail_closed",
+                volatile_static_flag_deciding_release_is_refused_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/static_table_residuals.verdicts.lock"));
 }

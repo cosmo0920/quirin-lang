@@ -42,6 +42,9 @@
 //! `typedef enum`, one `subject` function per `source` string). Contracts are
 //! synthetic trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::layout_extents::{
@@ -50,7 +53,7 @@ use qcore_c_gateway::layout_extents::{
 };
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -123,13 +126,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -332,10 +336,58 @@ fn positive_controls_alignment_preserving_casts_certify_safe() {
     assert_eq!(aligned_const.verdict, PropertyVerdict::Safe);
     assert_eq!(aligned_const.assumptions, [POINTER_ALIGNED_PREMISE]);
 
-    let aligned_scaled =
-        report("int subject(int *p, int i) { return *(int *)(void *)(p + i); }");
+    let aligned_scaled = report("int subject(int *p, int i) { return *(int *)(void *)(p + i); }");
     assert_eq!(aligned_scaled.alignment.len(), 1);
     assert_eq!(aligned_scaled.alignment[0].decision, Alignment::Aligned);
     assert_eq!(aligned_scaled.verdict, PropertyVerdict::Safe);
     assert_eq!(aligned_scaled.assumptions, [POINTER_ALIGNED_PREMISE]);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/alignment_undecided_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "alignment_undecided_boundary",
+        "subject",
+        "alignment_undecided_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "alignment_undecided_boundary.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "pure_alignment_boundary_stays_fail_closed_when_undecided_or_misaligned",
+                pure_alignment_boundary_stays_fail_closed_when_undecided_or_misaligned as fn(),
+            ),
+            (
+                "char_buffer_offset_cast_to_stricter_pointer_stays_refused_and_undecided",
+                char_buffer_offset_cast_to_stricter_pointer_stays_refused_and_undecided as fn(),
+            ),
+            (
+                "direct_char_pointer_and_integer_address_casts_to_stricter_pointer_stay_refused",
+                direct_char_pointer_and_integer_address_casts_to_stricter_pointer_stay_refused
+                    as fn(),
+            ),
+            (
+                "misaligned_constant_and_unaligned_scaled_offsets_stay_non_proved",
+                misaligned_constant_and_unaligned_scaled_offsets_stay_non_proved as fn(),
+            ),
+            (
+                "positive_controls_same_type_and_byte_access_certify_safe",
+                positive_controls_same_type_and_byte_access_certify_safe as fn(),
+            ),
+            (
+                "positive_controls_alignment_preserving_casts_certify_safe",
+                positive_controls_alignment_preserving_casts_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/alignment_undecided_boundary.verdicts.lock"
+    ));
 }

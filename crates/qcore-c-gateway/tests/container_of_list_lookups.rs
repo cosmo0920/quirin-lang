@@ -37,6 +37,9 @@
 //! positions, no `typedef enum`, one `subject` function per `source` string).
 //! Contracts are synthetic trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::layout_extents::{
@@ -44,7 +47,7 @@ use qcore_c_gateway::layout_extents::{
 };
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -122,13 +125,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -320,4 +324,54 @@ fn positive_control_container_of_with_established_member_provenance_certifies_sa
     }";
     let outcome = run(source);
     assert!(outcome.safe(), "{source}: {outcome:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/container_of_list_lookups.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "container_of_list_lookups",
+        "subject",
+        "container_of_list_lookups",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "container_of_list_lookups.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "pure_container_of_boundary_refuses_unestablished_and_mismatched_provenance",
+                pure_container_of_boundary_refuses_unestablished_and_mismatched_provenance
+                    as fn(),
+            ),
+            (
+                "container_of_over_formal_list_link_stays_fail_closed",
+                container_of_over_formal_list_link_stays_fail_closed as fn(),
+            ),
+            (
+                "container_of_over_loaded_list_head_link_stays_fail_closed",
+                container_of_over_loaded_list_head_link_stays_fail_closed as fn(),
+            ),
+            (
+                "container_of_over_list_lookup_followed_by_free_stays_fail_closed",
+                container_of_over_list_lookup_followed_by_free_stays_fail_closed as fn(),
+            ),
+            (
+                "positive_controls_direct_node_access_and_direct_alloc_free_certify_safe",
+                positive_controls_direct_node_access_and_direct_alloc_free_certify_safe as fn(),
+            ),
+            (
+                "positive_control_container_of_with_established_member_provenance_certifies_safe",
+                positive_control_container_of_with_established_member_provenance_certifies_safe
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/container_of_list_lookups.verdicts.lock"
+    ));
 }

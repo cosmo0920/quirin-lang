@@ -1,0 +1,156 @@
+{
+  "cases": {
+    "formal_by_value_registry_member_stays_unknown#01": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c754b62e92fc98ea633e56be1fdbe3a88c68c5b194a1d61d509a486f487f991e",
+      "verdict": "Unknown"
+    },
+    "formal_registry_member_stays_unknown_despite_same_tu_registration#01": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3ea00c4ea5019483fd4da81498c655bb147100213fdda3c6c73dffef4e3891d2",
+      "verdict": "Unknown"
+    },
+    "formal_registry_member_stays_unknown_despite_same_tu_registration#02": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e26baa965c9f5bdcb75453716fb5ea1074c2c6ccb8d7fb3737178738f5d16467",
+      "verdict": "Unknown"
+    },
+    "formal_registry_member_stays_unknown_despite_same_tu_registration#03": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "13676343015b760c395962634d20bc580812dc6528ab71e31d57b025f2ffeabe",
+      "verdict": "Unknown"
+    },
+    "formal_registry_member_stays_unknown_despite_same_tu_registration#04": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a94f2e74f327ae43a4ec3baf65ceeca64b5f61adea10a27f28045d86c2a7a97",
+      "verdict": "Unknown"
+    },
+    "formal_registry_table_element_stays_unknown_despite_same_tu_registration#01": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8fe9cbdbf1882d0ba28de6b9008e43e99f579ee6742f7bd588e121c1793fbb1c",
+      "verdict": "Unknown"
+    },
+    "formal_registry_table_element_stays_unknown_despite_same_tu_registration#02": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5bd7b9f89975a92c03a98c870be05ca0463736bb49a9613fe167e356125ab471",
+      "verdict": "Unknown"
+    },
+    "formal_registry_table_element_stays_unknown_despite_same_tu_registration#03": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "96d102edea17329610e39576efe635e1f1a3726d735e6fcafb85c5716d1ae8e2",
+      "verdict": "Unknown"
+    },
+    "in_frame_local_contracted_fnptr_certifies_safe#01": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c9b8aa70c6a645918f60889ef81a2b64e4c6e9430de796e68c7daad9aabf5242",
+      "verdict": "Safe"
+    },
+    "in_frame_local_contracted_fnptr_certifies_safe#02": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bc537242a465f4619ca1fac010b33f216deca73b95eabbd544b038ede22805b0",
+      "verdict": "Safe"
+    },
+    "in_frame_local_contracted_fnptr_certifies_safe#03": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4c6c3da2f1d8a5f43fc4af3877999663c6e7843358dd9e8a447f9f7872435dd8",
+      "verdict": "Safe"
+    },
+    "mutable_file_scope_static_fnptr_stays_unknown#01": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe_cb\" }",
+        "Unsupported { description: \"call to uncontracted function `g_fn`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "686caafc823a6de6a3dbed734a04d2541d52bd9331cc61e72b9d1c98db647a98",
+      "verdict": "Unknown"
+    },
+    "mutable_file_scope_static_fnptr_stays_unknown#02": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "UnknownAlias { variable: \"safe_cb\" }",
+        "Unsupported { description: \"call to uncontracted function `g_fn`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "439fc3b80ae1f8b5801fee7e718d9d5ccbf4620a13b4412025239d248e387840",
+      "verdict": "Unknown"
+    },
+    "mutable_file_scope_static_fnptr_stays_unknown#03": {
+      "contracts": "registry_outside_frame",
+      "contracts_sha256": "4f190c482f1fbabc3b42d145f715f292c7bddcc6379ac679dbac09b80d48ec79",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `g_const_ret`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "38f7a74fff8efd70b1e5aaf4b98f151da08ae1aa3f68a12fd52d03276b341a03",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "registry_outside_frame"
+}

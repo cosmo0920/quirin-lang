@@ -34,21 +34,24 @@
 //!      `Unknown`, never `Safe`).
 //! - Positive controls:
 //!   5. Acyclic local static helper (`clean_helper(p)`) in an `if` condition
-//!      publishes its validated `Borrowed`/`None` summary and allows `subject`
-//!      to certify `Safe` with certificate recheck.
+//!   publishes its validated `Borrowed`/`None` summary and allows `subject`
+//!   to certify `Safe` with certificate recheck.
 //!   6. Acyclic local static helper (`clean_helper(p)`) in a `while` condition
-//!      publishes its validated `Borrowed`/`None` summary and allows `subject`
-//!      to certify `Safe` with certificate recheck.
+//!   publishes its validated `Borrowed`/`None` summary and allows `subject`
+//!   to certify `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__` for `size_t`, no plain `long`
 //! at contract positions, no `typedef enum`). Contracts are synthetic trusted
 //! test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyInstruction, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -127,13 +130,14 @@ impl FunctionReport {
 
 fn analyze_function(source: &str, entry: &str, inspected_fn: &str, callee: &str) -> FunctionReport {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         entry,
         &resource_contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -410,4 +414,52 @@ void subject(void) {
         caller.contract_calls, 1,
         "acyclic local static helper in `while` condition must desugar to one ContractCall: {caller:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/condition_call_recursive_local.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "condition_call_recursive_local",
+        "per-case",
+        "condition_call_recursive_local",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "condition_call_recursive_local.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "direct_self_recursion_in_if_condition_stays_unknown",
+                direct_self_recursion_in_if_condition_stays_unknown as fn(),
+            ),
+            (
+                "direct_self_recursion_in_while_condition_stays_unknown",
+                direct_self_recursion_in_while_condition_stays_unknown as fn(),
+            ),
+            (
+                "mutual_recursion_in_if_condition_stays_unknown",
+                mutual_recursion_in_if_condition_stays_unknown as fn(),
+            ),
+            (
+                "recursive_helper_with_tracked_pointer_actual_in_condition_stays_unknown",
+                recursive_helper_with_tracked_pointer_actual_in_condition_stays_unknown as fn(),
+            ),
+            (
+                "acyclic_local_static_helper_in_if_condition_certifies_safe",
+                acyclic_local_static_helper_in_if_condition_certifies_safe as fn(),
+            ),
+            (
+                "acyclic_local_static_helper_in_while_condition_certifies_safe",
+                acyclic_local_static_helper_in_while_condition_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/condition_call_recursive_local.verdicts.lock"
+    ));
 }

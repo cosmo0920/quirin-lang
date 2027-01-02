@@ -22,8 +22,35 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g_function(source: &str, function: &str) -> clang_gap::G {
+    let run = clang_gap::g_function(source, function);
+    verdict_lock::record_running_case(
+        &format!(
+            "// entry: {function}\n{}\n{source}\n",
+            clang_gap::DECLARATIONS
+        ),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 /// Negative fail-closed: a self-recursive helper called in a branch condition
 /// (`if (rec_helper(p, n - 1) != 0)`) lies in its own recursive component and
@@ -45,7 +72,10 @@ int rec_helper(void *p, int n) {
 }
 ";
     let run = g_function(source, "rec_helper");
-    assert!(!run.safe(), "self-recursive condition call must not be Safe: {run:?}");
+    assert!(
+        !run.safe(),
+        "self-recursive condition call must not be Safe: {run:?}"
+    );
 }
 
 /// Negative fail-closed: a mutually-recursive helper called in a branch
@@ -75,7 +105,10 @@ static int ping(void *p, int n) {
 }
 ";
     let run = g(source);
-    assert!(!run.safe(), "mutually-recursive condition call must not be Safe: {run:?}");
+    assert!(
+        !run.safe(),
+        "mutually-recursive condition call must not be Safe: {run:?}"
+    );
 }
 
 /// Negative fail-closed: a recursive helper that leaks a heap allocation
@@ -135,4 +168,48 @@ int subject(int n) {
         run.safe(),
         "non-recursive validated local helper in condition should be Safe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/recursive_component_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "recursive_component_boundary",
+        "per-case",
+        "recursive_component_boundary",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "self_recursive_helper_in_condition_is_refused",
+                self_recursive_helper_in_condition_is_refused as fn(),
+            ),
+            (
+                "mutually_recursive_helper_in_condition_is_refused",
+                mutually_recursive_helper_in_condition_is_refused as fn(),
+            ),
+            (
+                "recursive_helper_leaking_allocation_is_non_safe",
+                recursive_helper_leaking_allocation_is_non_safe as fn(),
+            ),
+            (
+                "non_recursive_validated_local_helper_in_condition_is_safe",
+                non_recursive_validated_local_helper_in_condition_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/recursive_component_boundary.verdicts.lock"
+    ));
 }

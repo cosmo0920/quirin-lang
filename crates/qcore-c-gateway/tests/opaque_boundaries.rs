@@ -26,8 +26,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_available, g};
+use clang_gap::clang_available;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 const INLINE_ASM_REFUSAL: &str =
     "inline assembly is an opaque boundary: its clobbers and memory effects are not modelled";
@@ -50,8 +63,14 @@ fn inline_assembly_is_named_fail_closed_refusal() {
         "void subject(void) { void *p = q_alloc(); if (0) { __asm__ volatile(\"\" ::: \"memory\"); } q_free(p); }",
     ] {
         let run = g(source);
-        assert!(!run.safe(), "inline assembly must never certify Safe: {source}\n{run:?}");
-        assert!(run.unknown(), "inline assembly must refuse as Unknown: {source}\n{run:?}");
+        assert!(
+            !run.safe(),
+            "inline assembly must never certify Safe: {source}\n{run:?}"
+        );
+        assert!(
+            run.unknown(),
+            "inline assembly must refuse as Unknown: {source}\n{run:?}"
+        );
         assert!(
             run.refused(INLINE_ASM_REFUSAL),
             "must emit named inline-assembly refusal: {source}\n{run:?}"
@@ -84,30 +103,46 @@ fn computed_goto_and_label_address_are_named_fail_closed_refusals() {
     let combined =
         "void subject(void) { void *p = q_alloc(); void *t = &&done; goto *t; done: q_free(p); }";
     let run = g(combined);
-    assert!(!run.safe(), "computed goto + label address must never certify Safe: {run:?}");
-    assert!(run.unknown(), "computed goto + label address must refuse as Unknown: {run:?}");
+    assert!(
+        !run.safe(),
+        "computed goto + label address must never certify Safe: {run:?}"
+    );
+    assert!(
+        run.unknown(),
+        "computed goto + label address must refuse as Unknown: {run:?}"
+    );
     assert!(
         run.refused(LABEL_ADDRESS_REFUSAL) && run.refused(COMPUTED_GOTO_REFUSAL),
         "must emit both named label-address and computed-goto refusals: {run:?}"
     );
 
     // Label address alone inside a dead branch.
-    let label_only =
-        "void subject(void) { void *p = q_alloc(); if (0) { void *t = &&done; (void)t; } done: q_free(p); }";
+    let label_only = "void subject(void) { void *p = q_alloc(); if (0) { void *t = &&done; (void)t; } done: q_free(p); }";
     let run_label = g(label_only);
-    assert!(!run_label.safe(), "label address must never certify Safe: {run_label:?}");
-    assert!(run_label.unknown(), "label address must refuse as Unknown: {run_label:?}");
+    assert!(
+        !run_label.safe(),
+        "label address must never certify Safe: {run_label:?}"
+    );
+    assert!(
+        run_label.unknown(),
+        "label address must refuse as Unknown: {run_label:?}"
+    );
     assert!(
         run_label.refused(LABEL_ADDRESS_REFUSAL),
         "must emit named label-address refusal: {run_label:?}"
     );
 
     // Computed goto inside a dead branch with a valid GNU C label target.
-    let computed_only =
-        "void subject(void *t) { void *p = q_alloc(); if (0) { goto *t; } done: (void)&&done; q_free(p); }";
+    let computed_only = "void subject(void *t) { void *p = q_alloc(); if (0) { goto *t; } done: (void)&&done; q_free(p); }";
     let run_computed = g(computed_only);
-    assert!(!run_computed.safe(), "computed goto must never certify Safe: {run_computed:?}");
-    assert!(run_computed.unknown(), "computed goto must refuse as Unknown: {run_computed:?}");
+    assert!(
+        !run_computed.safe(),
+        "computed goto must never certify Safe: {run_computed:?}"
+    );
+    assert!(
+        run_computed.unknown(),
+        "computed goto must refuse as Unknown: {run_computed:?}"
+    );
     assert!(
         run_computed.refused(COMPUTED_GOTO_REFUSAL),
         "must emit named computed-goto refusal: {run_computed:?}"
@@ -123,8 +158,14 @@ fn setjmp_and_longjmp_are_named_fail_closed_refusals() {
     let setjmp_src = "int setjmp(int *env);\n\
          void subject(int *env) { void *p = q_alloc(); int r = setjmp(env); (void)r; q_free(p); }";
     let run_setjmp = g(setjmp_src);
-    assert!(!run_setjmp.safe(), "setjmp must never certify Safe: {run_setjmp:?}");
-    assert!(run_setjmp.unknown(), "setjmp must refuse as Unknown: {run_setjmp:?}");
+    assert!(
+        !run_setjmp.safe(),
+        "setjmp must never certify Safe: {run_setjmp:?}"
+    );
+    assert!(
+        run_setjmp.unknown(),
+        "setjmp must refuse as Unknown: {run_setjmp:?}"
+    );
     assert!(
         run_setjmp.refused(
             "`setjmp` is a returns-twice call, which no resource contract or route models"
@@ -135,12 +176,17 @@ fn setjmp_and_longjmp_are_named_fail_closed_refusals() {
     let longjmp_src = "void longjmp(int *env, int val);\n\
          void subject(int *env, int c) { void *p = q_alloc(); if (c) { longjmp(env, 1); } q_free(p); }";
     let run_longjmp = g(longjmp_src);
-    assert!(!run_longjmp.safe(), "longjmp must never certify Safe: {run_longjmp:?}");
-    assert!(run_longjmp.unknown(), "longjmp must refuse as Unknown: {run_longjmp:?}");
     assert!(
-        run_longjmp.refused(
-            "`longjmp` is a non-local exit, which no resource contract or route models"
-        ),
+        !run_longjmp.safe(),
+        "longjmp must never certify Safe: {run_longjmp:?}"
+    );
+    assert!(
+        run_longjmp.unknown(),
+        "longjmp must refuse as Unknown: {run_longjmp:?}"
+    );
+    assert!(
+        run_longjmp
+            .refused("`longjmp` is a non-local exit, which no resource contract or route models"),
         "must emit named longjmp non-local-exit refusal: {run_longjmp:?}"
     );
 }
@@ -163,4 +209,50 @@ fn ordinary_named_goto_cleanup_remains_safe() {
             "ordinary named goto cleanup must certify Safe with rechecked certificate: {source}\n{run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/opaque_boundaries.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "opaque_boundaries",
+        "subject",
+        "opaque_boundaries",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "inline_assembly_is_named_fail_closed_refusal",
+                inline_assembly_is_named_fail_closed_refusal as fn(),
+            ),
+            (
+                "asm_goto_is_named_fail_closed_refusal",
+                asm_goto_is_named_fail_closed_refusal as fn(),
+            ),
+            (
+                "computed_goto_and_label_address_are_named_fail_closed_refusals",
+                computed_goto_and_label_address_are_named_fail_closed_refusals as fn(),
+            ),
+            (
+                "setjmp_and_longjmp_are_named_fail_closed_refusals",
+                setjmp_and_longjmp_are_named_fail_closed_refusals as fn(),
+            ),
+            (
+                "ordinary_named_goto_cleanup_remains_safe",
+                ordinary_named_goto_cleanup_remains_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/opaque_boundaries.verdicts.lock"));
 }

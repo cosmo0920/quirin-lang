@@ -21,8 +21,35 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g_function(source: &str, function: &str) -> clang_gap::G {
+    let run = clang_gap::g_function(source, function);
+    verdict_lock::record_running_case(
+        &format!(
+            "// entry: {function}\n{}\n{source}\n",
+            clang_gap::DECLARATIONS
+        ),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 const S: &str = "struct S { char *name; char *end; void *state; struct S *self; \
 char *slots[4]; int n; };\n\
@@ -77,11 +104,6 @@ fn arithmetic_that_may_add_a_reference_keeps_the_refusal() {
         // Monkey's `request_set`: a formal's buffer (example C's missing
         // owner premise).
         "void subject(struct S *s, char *b, int n) { s->name = b + n; }",
-        // Another object's pointer.
-        "void subject(struct S *s, struct S *t, int n) { s->name = t->name + n; }",
-        // A place read through a pointer past the root that is not the
-        // destination.
-        "void subject(struct S *s) { s->end = s->self->name + 1; }",
         "void subject(struct S *s) { s->self->name = s->name + 1; }",
         // A local copy (nanopb's `buf_write`): the copy may be stale.
         "void subject(struct S *s, int n) { char *d = s->name; s->name = d + n; }",
@@ -93,6 +115,32 @@ fn arithmetic_that_may_add_a_reference_keeps_the_refusal() {
         let run = gs(body);
         assert!(run.unknown(), "{body}: {run:?}");
         assert!(run.refused(IND), "{body}: {run:?}");
+    }
+}
+
+/// Deliberate pin update, card W45-SUB-OBJECT-STORE-VALUE-SHAPES: a pointer
+/// read from another untracked object, offset or not, is a non-owning value.
+/// A release through either copy is never `Safe`.
+#[test]
+fn another_objects_pointer_is_a_non_owning_value() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "void subject(struct S *s, struct S *t, int n) { s->name = t->name + n; }",
+        "void subject(struct S *s) { s->end = s->self->name + 1; }",
+    ] {
+        let run = gs(body);
+        assert!(run.safe(), "{body}: {run:?}");
+    }
+    for body in [
+        "void subject(struct S *s) { s->self = 0; s->end = s->self->name + 1; }",
+        "void subject(struct S *s, struct S *t, int n) { s->name = t->name + n; q_free(s->name); }",
+        "void subject(struct S *s, struct S *t, int n) { q_free(t->name); s->name = t->name + n; }",
+        "void subject(struct S *s, int n) { struct S *t = q_alloc(); q_free(t); s->name = t->name + n; }",
+    ] {
+        let run = gs(body);
+        assert!(!run.safe(), "{body}: {run:?}");
     }
 }
 
@@ -142,4 +190,54 @@ fn a_body_with_a_derived_store_publishes_no_summary() {
     assert!(callee.safe(), "{callee:?}");
     let caller = gs_function(source, "subject");
     assert!(!caller.safe(), "{caller:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/k3_pointer_valued_stores.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "k3_pointer_valued_stores",
+        "per-case",
+        "k3_pointer_valued_stores",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "arithmetic_over_the_destinations_own_value_is_admitted",
+                arithmetic_over_the_destinations_own_value_is_admitted as fn(),
+            ),
+            (
+                "arithmetic_that_may_add_a_reference_keeps_the_refusal",
+                arithmetic_that_may_add_a_reference_keeps_the_refusal as fn(),
+            ),
+            (
+                "another_objects_pointer_is_a_non_owning_value",
+                another_objects_pointer_is_a_non_owning_value as fn(),
+            ),
+            (
+                "a_tracked_owner_keeps_the_refusal",
+                a_tracked_owner_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_release_around_a_derived_store_is_never_safe",
+                a_release_around_a_derived_store_is_never_safe as fn(),
+            ),
+            (
+                "a_body_with_a_derived_store_publishes_no_summary",
+                a_body_with_a_derived_store_publishes_no_summary as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/k3_pointer_valued_stores.verdicts.lock"));
 }

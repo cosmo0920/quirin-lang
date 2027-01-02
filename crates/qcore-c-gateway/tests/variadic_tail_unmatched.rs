@@ -35,12 +35,14 @@ use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::{DECLARATIONS, clang_available};
 
@@ -68,13 +70,14 @@ fn contracts() -> ResourceContracts {
 
 fn run(body: &str) -> LegacyFunctionSummary {
     let source = format!("{DECLARATIONS}\n{PROTOTYPES}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -112,9 +115,7 @@ fn tail_with_freed_pointer_stays_non_safe() {
     if !clang_available() {
         return;
     }
-    let summary = run(
-        "void subject(void) { void *p = q_alloc(); q_free(p); cg_fmt(\"%p\", p); }",
-    );
+    let summary = run("void subject(void) { void *p = q_alloc(); q_free(p); cg_fmt(\"%p\", p); }");
     assert_ne!(
         summary.status,
         AnalysisStatus::Safe,
@@ -128,11 +129,9 @@ fn tail_with_generic_macro_stays_non_safe() {
     if !clang_available() {
         return;
     }
-    let summary = run(
-        "void subject(const char *fmt, void *p, int x) { \
+    let summary = run("void subject(const char *fmt, void *p, int x) { \
              cg_fmt(fmt, _Generic((x), int: *(int *)p, default: *(int *)p)); \
-         }",
-    );
+         }");
     assert_ne!(
         summary.status,
         AnalysisStatus::Safe,
@@ -146,10 +145,8 @@ fn tail_with_pointer_arithmetic_stays_non_safe() {
     if !clang_available() {
         return;
     }
-    let summary = run(
-        "void subject(const char *fmt) { void *p = q_alloc(); \
-         cg_fmt(fmt, *(int *)((char *)p + 4)); q_free(p); }",
-    );
+    let summary = run("void subject(const char *fmt) { void *p = q_alloc(); \
+         cg_fmt(fmt, *(int *)((char *)p + 4)); q_free(p); }");
     assert_ne!(
         summary.status,
         AnalysisStatus::Safe,
@@ -163,19 +160,16 @@ fn tail_in_comma_expression_and_ambiguous_same_line_calls_stay_non_safe() {
     if !clang_available() {
         return;
     }
-    let comma = run(
-        "void subject(void) { void *p = q_alloc(); (void)0, cg_fmt(\"%p\", p); q_free(p); }",
-    );
+    let comma =
+        run("void subject(void) { void *p = q_alloc(); (void)0, cg_fmt(\"%p\", p); q_free(p); }");
     assert_ne!(
         comma.status,
         AnalysisStatus::Safe,
         "variadic call inside comma expression must not certify Safe: {:?}",
         comma.diagnostics
     );
-    let ambiguous = run(
-        "void subject(void) { void *p = q_alloc(); \
-         cg_fmt(\"%p\", p); cg_fmt(\"%p\", p); q_free(p); }",
-    );
+    let ambiguous = run("void subject(void) { void *p = q_alloc(); \
+         cg_fmt(\"%p\", p); cg_fmt(\"%p\", p); q_free(p); }");
     assert_ne!(
         ambiguous.status,
         AnalysisStatus::Safe,
@@ -202,4 +196,47 @@ fn cleanly_matched_declared_tail_statements_certify_safe() {
             summary.diagnostics
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/variadic_tail_unmatched.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "variadic_tail_unmatched",
+        "subject",
+        "variadic_tail_unmatched",
+        &verdict_lock::canonical_contracts_sha256(&[("cg_fmt.qcore", CG_FMT_CONTRACT)]),
+        &[
+            (
+                "tail_with_uncontracted_call_stays_non_safe",
+                tail_with_uncontracted_call_stays_non_safe as fn(),
+            ),
+            (
+                "tail_with_freed_pointer_stays_non_safe",
+                tail_with_freed_pointer_stays_non_safe as fn(),
+            ),
+            (
+                "tail_with_generic_macro_stays_non_safe",
+                tail_with_generic_macro_stays_non_safe as fn(),
+            ),
+            (
+                "tail_with_pointer_arithmetic_stays_non_safe",
+                tail_with_pointer_arithmetic_stays_non_safe as fn(),
+            ),
+            (
+                "tail_in_comma_expression_and_ambiguous_same_line_calls_stay_non_safe",
+                tail_in_comma_expression_and_ambiguous_same_line_calls_stay_non_safe as fn(),
+            ),
+            (
+                "cleanly_matched_declared_tail_statements_certify_safe",
+                cleanly_matched_declared_tail_statements_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/variadic_tail_unmatched.verdicts.lock"));
 }

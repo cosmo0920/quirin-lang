@@ -52,12 +52,14 @@
 //! plain `long` at contract positions, no `typedef enum`). Contracts are
 //! synthetic trusted test assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::member_handoff::{
     self, Reason, SetterDecision, ValueKind, admitting, admitting_setter, decide, decide_setter,
@@ -127,13 +129,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str, entry: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         &contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -412,4 +415,76 @@ fn direct_single_hop_formal_handoff_certifies_safe_under_premise() {
             "{label}: admitted single-hop hand-off must list mes_caller_slot"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_effect_stores_hop_alias_roots.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_effect_stores_hop_alias_roots",
+        "per-case",
+        "member_effect_stores_hop_alias_roots",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "member_effect_stores_hop_alias_roots.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "decision_table_refuses_hop_and_alias_roots_fail_closed",
+                decision_table_refuses_hop_and_alias_roots_fail_closed as fn(),
+            ),
+            (
+                "pointer_hop_direct_call_store_stays_non_safe",
+                pointer_hop_direct_call_store_stays_non_safe as fn(),
+            ),
+            (
+                "pointer_hop_local_acquisition_store_stays_non_safe",
+                pointer_hop_local_acquisition_store_stays_non_safe as fn(),
+            ),
+            (
+                "multi_pointer_hop_store_stays_non_safe",
+                multi_pointer_hop_store_stays_non_safe as fn(),
+            ),
+            (
+                "indexed_element_hop_store_stays_non_safe",
+                indexed_element_hop_store_stays_non_safe as fn(),
+            ),
+            (
+                "union_member_store_stays_non_safe",
+                union_member_store_stays_non_safe as fn(),
+            ),
+            (
+                "local_alias_of_formal_direct_call_store_stays_non_safe",
+                local_alias_of_formal_direct_call_store_stays_non_safe as fn(),
+            ),
+            (
+                "local_alias_of_formal_local_acquisition_store_stays_non_safe",
+                local_alias_of_formal_local_acquisition_store_stays_non_safe as fn(),
+            ),
+            (
+                "cast_local_alias_of_void_formal_store_stays_non_safe",
+                cast_local_alias_of_void_formal_store_stays_non_safe as fn(),
+            ),
+            (
+                "setter_called_with_local_alias_or_pointer_hop_stays_non_safe",
+                setter_called_with_local_alias_or_pointer_hop_stays_non_safe as fn(),
+            ),
+            (
+                "direct_owned_allocation_released_cleanly_certifies_safe",
+                direct_owned_allocation_released_cleanly_certifies_safe as fn(),
+            ),
+            (
+                "direct_single_hop_formal_handoff_certifies_safe_under_premise",
+                direct_single_hop_formal_handoff_certifies_safe_under_premise as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_effect_stores_hop_alias_roots.verdicts.lock"
+    ));
 }

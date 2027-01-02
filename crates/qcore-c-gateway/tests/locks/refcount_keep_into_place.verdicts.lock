@@ -1,0 +1,112 @@
+{
+  "cases": {
+    "discarded_keep_without_drop_stays_non_safe#01": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "779b5e777c164c49537e9e9ea503604405e01989f6265e8186c3fecff8ccc498",
+      "verdict": "Unsafe"
+    },
+    "keep_into_local_balanced_with_drop_is_safe#01": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4b6d24bf460f878122981af56823483049dfe1557e69a0897f0c9b55c75bd63e",
+      "verdict": "Safe"
+    },
+    "keep_into_local_balanced_with_drop_is_safe#02": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cd747bcccd2c41a9470611b22ee3927e9e515976eb3c09dfcf92c09b69bc26b1",
+      "verdict": "Safe"
+    },
+    "keep_into_local_balanced_with_drop_is_safe#03": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "72594ad14552cd3fd860bf400abac0772891723c0f4f989ee11a9de28aed3f9f",
+      "verdict": "Safe"
+    },
+    "keep_of_non_plain_name_operand_stays_non_safe#01": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [
+        "Unsupported { description: \"call to `ref_drop` with `q`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `ref_keep` with `owner - > item`: the kept object is not a name this route reads, or its count is undecided (reference-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5fba2e9e23c2e8fb97efb5334c9516272a55c33db38245cb9977425eee16be5d",
+      "verdict": "Unknown"
+    },
+    "keep_of_non_plain_name_operand_stays_non_safe#02": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [
+        "Unsupported { description: \"call to `ref_keep` with `owner - > item`: the kept object is not a name this route reads, or its count is undecided (reference-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "03d6be864db9ff2719f4316f9524e67ededb3825846379796bc86a592cd1402e",
+      "verdict": "Unknown"
+    },
+    "keep_of_non_plain_name_operand_stays_non_safe#03": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [
+        "Unsupported { description: \"call to `ref_keep` with `owner - > item`: the kept object is not a name this route reads, or its count is undecided (reference-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3adaeb09df1d74ca94ea119f6e157da995e90bb3114cf05959bda0f867626b26",
+      "verdict": "Unknown"
+    },
+    "keep_straight_into_member_place_stays_non_safe#01": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0cf7055ef605b3cd6fadd258f58874fbea5bc58b410317a605d6c2832e45e59e",
+      "verdict": "Unknown"
+    },
+    "keep_straight_into_member_place_stays_non_safe#02": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [
+        "Unsupported { description: \"call to `ref_drop` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "786117dd4156b3f17cc1c841939a60e5300fda91c2c588d67b41dbabb07fb4b1",
+      "verdict": "Unknown"
+    },
+    "keep_straight_into_member_place_stays_non_safe#03": {
+      "contracts": "refcount_keep_into_place",
+      "contracts_sha256": "e446bd226b1074c72bdf71fd956b4b7227e400549751472a76637c1fa2a98c96",
+      "diagnostics": [
+        "Unsupported { description: \"call to `ref_keep` with `p`: the reference is kept into `*out`, a place this route does not track (reference-undecided)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "236acd5799116d53ec77d2ac3b48d7a3302df5b8f3fcf8aa1da28bcd0ffbe55d",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refcount_keep_into_place"
+}

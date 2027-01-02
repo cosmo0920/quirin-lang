@@ -60,11 +60,14 @@
 //! plain `long` at contract positions, no `typedef enum`, no `#include`).
 //! Synthetic trusted test contracts use the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, CCompilerDialect, LegacyDiagnosticKind,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -153,9 +156,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent CTX-C3-WHOLE-CONTAINER-DESTROY test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent CTX-C3-WHOLE-CONTAINER-DESTROY test: {reason}");
             false
         }
     }
@@ -196,7 +197,7 @@ impl Run {
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
     let text = format!("{HEADERS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             dialect: CCompilerDialect::Gnu17,
@@ -204,6 +205,7 @@ fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -462,4 +464,68 @@ fn publish_unlink_and_free_element_certifies_safe() {
                   q_free(e); }";
     let run = run_subject(source, &contracts);
     assert_eq!(run.status, AnalysisStatus::Safe, "{source}: {run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ctx_whole_container_destroy.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ctx_whole_container_destroy",
+        "subject",
+        "ctx_whole_container_destroy",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "test/whole_container_destroy.qv",
+            ALLOC_AND_LIST_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "whole_container_destroy_without_unlinking_stays_unknown",
+                whole_container_destroy_without_unlinking_stays_unknown as fn(),
+            ),
+            (
+                "whole_container_destroy_with_borrowed_unlink_only_stays_unknown",
+                whole_container_destroy_with_borrowed_unlink_only_stays_unknown as fn(),
+            ),
+            (
+                "plain_foreach_destroy_without_unlink_stays_unknown",
+                plain_foreach_destroy_without_unlink_stays_unknown as fn(),
+            ),
+            (
+                "static_pointer_container_destroy_with_unlink_stays_unknown",
+                static_pointer_container_destroy_with_unlink_stays_unknown as fn(),
+            ),
+            (
+                "freeing_container_with_published_elements_without_draining_stays_non_safe",
+                freeing_container_with_published_elements_without_draining_stays_non_safe as fn(),
+            ),
+            (
+                "freeing_published_element_without_unlink_stays_unsafe",
+                freeing_published_element_without_unlink_stays_unsafe as fn(),
+            ),
+            (
+                "foreign_unlink_without_free_stays_unsafe_leak",
+                foreign_unlink_without_free_stays_unsafe_leak as fn(),
+            ),
+            (
+                "direct_single_container_alloc_and_free_certifies_safe",
+                direct_single_container_alloc_and_free_certifies_safe as fn(),
+            ),
+            (
+                "safe_foreach_foreign_unlink_and_free_certifies_safe",
+                safe_foreach_foreign_unlink_and_free_certifies_safe as fn(),
+            ),
+            (
+                "publish_unlink_and_free_element_certifies_safe",
+                publish_unlink_and_free_element_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/ctx_whole_container_destroy.verdicts.lock"
+    ));
 }

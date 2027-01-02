@@ -53,11 +53,14 @@
 //! plain `long` at contract positions, no `typedef enum`). Contracts are
 //! synthetic trusted test assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::member_handoff::{self, Reason, ValueKind};
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -132,13 +135,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -383,4 +387,68 @@ fn rule_38k_decide_refuses_reallocated_value_kind_fail_closed() {
 
     let owned = member_handoff::admitting(ValueKind::OwnedResult);
     assert_eq!(member_handoff::decide(&owned), Ok(()));
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_effect_stores_realloc_self.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_effect_stores_realloc_self",
+        "subject",
+        "member_effect_stores_realloc_self",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "member_effect_stores_realloc_self.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "direct_nullable_realloc_self_assignment_into_member_stays_unknown",
+                direct_nullable_realloc_self_assignment_into_member_stays_unknown as fn(),
+            ),
+            (
+                "direct_nullable_realloc_self_assignment_into_nested_member_stays_unknown",
+                direct_nullable_realloc_self_assignment_into_nested_member_stays_unknown as fn(),
+            ),
+            (
+                "direct_nonnull_realloc_self_assignment_into_member_stays_unknown",
+                direct_nonnull_realloc_self_assignment_into_member_stays_unknown as fn(),
+            ),
+            (
+                "unguarded_temp_realloc_stored_into_member_stays_unknown",
+                unguarded_temp_realloc_stored_into_member_stays_unknown as fn(),
+            ),
+            (
+                "guarded_temp_realloc_stored_into_member_stays_unknown",
+                guarded_temp_realloc_stored_into_member_stays_unknown as fn(),
+            ),
+            (
+                "direct_local_nullable_realloc_self_assignment_stays_non_safe",
+                direct_local_nullable_realloc_self_assignment_stays_non_safe as fn(),
+            ),
+            (
+                "local_temp_guarded_realloc_after_nonnull_alloc_certifies_safe",
+                local_temp_guarded_realloc_after_nonnull_alloc_certifies_safe as fn(),
+            ),
+            (
+                "local_temp_guarded_realloc_after_nullable_alloc_certifies_safe",
+                local_temp_guarded_realloc_after_nullable_alloc_certifies_safe as fn(),
+            ),
+            (
+                "owned_non_realloc_member_handoff_certifies_safe_under_premise",
+                owned_non_realloc_member_handoff_certifies_safe_under_premise as fn(),
+            ),
+            (
+                "rule_38k_decide_refuses_reallocated_value_kind_fail_closed",
+                rule_38k_decide_refuses_reallocated_value_kind_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_effect_stores_realloc_self.verdicts.lock"
+    ));
 }

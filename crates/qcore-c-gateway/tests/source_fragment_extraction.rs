@@ -22,6 +22,9 @@
 //! (`while`, `for`, `do`), mutex lock/unlock calls, thread create/join calls,
 //! and multi-thread / extra-entry patterns fail-closed.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::atomic_publication_source::{
     AtomicPublicationExecutionBounds, AtomicPublicationOrder, AtomicPublicationSourceCertificate,
     AtomicPublicationSourceProfile, AtomicPublicationSourceRefusal,
@@ -58,7 +61,8 @@ fn check_with_bounds(
     source: &str,
     bounds: AtomicPublicationExecutionBounds,
 ) -> Result<AtomicPublicationSourceCertificate, AtomicPublicationSourceRefusal> {
-    extract_atomic_publication_source(
+    let recorded = format!("// bounds: {bounds:?}\n{source}");
+    let outcome = extract_atomic_publication_source(
         &C11TranslationUnit {
             source,
             ..Default::default()
@@ -71,7 +75,9 @@ fn check_with_bounds(
             payload: "payload",
         },
         bounds,
-    )
+    );
+    verdict_lock::record_admission(&recorded, &outcome);
+    outcome
 }
 
 fn check(
@@ -325,4 +331,53 @@ int consume(void) {
         ),
         Err(AtomicPublicationSourceRefusal::UnsupportedExecutionBounds)
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/source_fragment_extraction.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_atomic_ast_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "source_fragment_extraction",
+        "per-case",
+        "source_fragment_extraction",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "positive_canonical_one_shot_release_acquire_publication_succeeds",
+                positive_canonical_one_shot_release_acquire_publication_succeeds as fn(),
+            ),
+            (
+                "negative_consumer_spin_wait_while_loop_refused_fail_closed",
+                negative_consumer_spin_wait_while_loop_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_consumer_do_while_loop_refused_fail_closed",
+                negative_consumer_do_while_loop_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_publisher_for_loop_refused_fail_closed",
+                negative_publisher_for_loop_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_publisher_mutex_lock_unlock_refused_fail_closed",
+                negative_publisher_mutex_lock_unlock_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_tu_pthread_create_join_runner_refused_fail_closed",
+                negative_tu_pthread_create_join_runner_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_multi_thread_extra_flag_and_bounds_refused_fail_closed",
+                negative_multi_thread_extra_flag_and_bounds_refused_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/source_fragment_extraction.verdicts.lock"
+    ));
 }

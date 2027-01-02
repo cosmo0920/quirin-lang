@@ -1,0 +1,139 @@
+{
+  "cases": {
+    "caller_acquiring_via_obj_new_and_releasing_via_declared_obj_put_certifies_safe#01": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8d7619f37844671adcabce84647ee4c662d965b3025bb2eaedd50de26532b338",
+      "verdict": "Safe"
+    },
+    "caller_acquiring_via_obj_new_and_releasing_via_declared_obj_put_certifies_safe#02": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_drop_inner` with `obj`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "288abb2b018cfd35e26cb01c5b103f59874d835be12a97f5d0f3821f665e0cc2",
+      "verdict": "Unknown"
+    },
+    "caller_acquiring_via_obj_new_and_releasing_via_declared_obj_put_certifies_safe#03": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "32a58e2ef4ab03fabd35b99fb00969814fddc5a2c2d445e01d2b96e8b83f8bcd",
+      "verdict": "Safe"
+    },
+    "caller_calling_obj_put_twice_or_omitting_obj_put_stays_non_safe#01": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 12 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1025810253dfbbf8e344921f5f2ef39f128902d7a3ca0c3a88c827e4be9c5793",
+      "verdict": "Unsafe"
+    },
+    "caller_calling_obj_put_twice_or_omitting_obj_put_stays_non_safe#02": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 13 }",
+        "Unsupported { description: \"call to `obj_drop_inner` with `obj`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cefadff1100c0a72e47daa6d61618a32bbfdc79a4e7d207b57accdfba0a5cd65",
+      "verdict": "Unsafe"
+    },
+    "caller_calling_obj_put_twice_or_omitting_obj_put_stays_non_safe#03": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2785fcf62e46e43b8d9252055bf1490db2f3ad2b012da932a5047283599e39aa",
+      "verdict": "Unsafe"
+    },
+    "caller_calling_obj_put_twice_or_omitting_obj_put_stays_non_safe#04": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6d8f52b40f4e98ec44659a1fe9798180660a34d5a77d4f03f5a4c259c5706249",
+      "verdict": "Unsafe"
+    },
+    "declared_drop_own_body_calling_q_free_directly_stays_non_safe_and_withdraws#01": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"obj\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c0ad65a29aac62de655bd45de45bf4e384fc56f26d2c3e47ceb7304e52a4eb45",
+      "verdict": "Unknown"
+    },
+    "declared_drop_own_body_calling_q_free_directly_stays_non_safe_and_withdraws#02": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"obj\" }",
+        "Unsupported { description: \"call to `obj_put_direct_free` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "767a81bb51fdd6d002ae02b7a038ccc2ceb936ffea7f03a58c0da93e0947a803",
+      "verdict": "Unknown"
+    },
+    "declared_drop_own_body_forwarding_or_double_dropping_stays_non_safe#01": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_drop_inner` with `obj`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bbed4d16d69aead12a359c1251e69465ee06e0a22c3ccbb59b51405bdd56a0fd",
+      "verdict": "Unknown"
+    },
+    "declared_drop_own_body_forwarding_or_double_dropping_stays_non_safe#02": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_drop_inner` with `obj`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to `obj_drop_inner` with `obj`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8b75bf9cc016119ce1a83805686a91ac2d336ed55389b4ce7a5b2e8c8bc5ae88",
+      "verdict": "Unknown"
+    },
+    "declared_drop_own_body_refcnt_decrement_and_q_free_stays_non_safe#01": {
+      "contracts": "refcount_drop_own_body_transfer",
+      "contracts_sha256": "1ce106f017e8ae95aa85f447481ed00ccd973cc8fab9d30172475b4541bdb26c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"obj\" }",
+        "UnknownAlias { variable: \"obj\" }",
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "47196b13fb54e3dffd10a419454e11de35b0404bec289af2d6163058f6f508bb",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refcount_drop_own_body_transfer"
+}

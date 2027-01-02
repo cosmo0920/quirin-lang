@@ -223,8 +223,7 @@ fn main() -> unit effects { alloc } {
     let parsed = parse_source_program(helper_record).expect("parse");
     let typed = elaborate_source(&parsed).expect("elaborate");
     let diags = source_std_buffer::lower_source_buffer(&parsed, &typed, "main")
-        .err()
-        .expect("buffer route must refuse non-entry helper holding an owned-field record");
+        .expect_err("buffer route must refuse non-entry helper holding an owned-field record");
     assert!(
         diags
             .iter()
@@ -252,8 +251,7 @@ fn main() -> unit effects { alloc } {
     let parsed = parse_source_program(entry_call).expect("parse");
     let typed = elaborate_source(&parsed).expect("elaborate");
     let diags = source_std_buffer::lower_source_buffer(&parsed, &typed, "main")
-        .err()
-        .expect("buffer route must refuse passing an owned-field record to a call");
+        .expect_err("buffer route must refuse passing an owned-field record to a call");
     assert!(
         diags
             .iter()
@@ -274,8 +272,7 @@ fn main(p: Packet) -> unit {
     let parsed = parse_source_program(entry_param).expect("parse");
     let typed = elaborate_source(&parsed).expect("elaborate");
     let diags = source_std_buffer::lower_source_buffer(&parsed, &typed, "main")
-        .err()
-        .expect("buffer route must refuse an entry taking an owned-field record parameter");
+        .expect_err("buffer route must refuse an entry taking an owned-field record parameter");
     assert!(
         diags
             .iter()

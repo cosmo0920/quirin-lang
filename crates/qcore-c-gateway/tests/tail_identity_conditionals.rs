@@ -32,13 +32,14 @@
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::{DECLARATIONS, clang_available};
 
@@ -99,13 +100,14 @@ fn summary_of(result: &UnrestrictedLegacyResult) -> Option<&LegacyProgramSummary
 
 fn run_subject(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{PROTOTYPES}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -255,4 +257,41 @@ fn pure_data_conditionals_certify_safe() {
             "pure data conditional should certify Safe: {source}: {run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/tail_identity_conditionals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "tail_identity_conditionals",
+        "subject",
+        "tail_identity_conditionals",
+        &verdict_lock::canonical_contracts_sha256(&[("log_fmt.qcore", LOG_FMT_CONTRACT)]),
+        &[
+            (
+                "self_fallback_identity_conditional_refuses_fail_closed",
+                self_fallback_identity_conditional_refuses_fail_closed as fn(),
+            ),
+            (
+                "owned_arm_identity_conditional_refuses_fail_closed",
+                owned_arm_identity_conditional_refuses_fail_closed as fn(),
+            ),
+            (
+                "address_taken_or_tracked_condition_conditional_refuses_fail_closed",
+                address_taken_or_tracked_condition_conditional_refuses_fail_closed as fn(),
+            ),
+            (
+                "pure_data_conditionals_certify_safe",
+                pure_data_conditionals_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/tail_identity_conditionals.verdicts.lock"
+    ));
 }

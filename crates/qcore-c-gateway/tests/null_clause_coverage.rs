@@ -34,22 +34,25 @@
 //!      stays non-`Safe` in `analyze_null_c11`.
 //! - Positive controls:
 //!   3. NULL-checking `if (!p) return;` before passing to a declared `nonnull`
-//!      releasing or owned-use contract certifies `Safe` in custody with
-//!      certificate recheck.
+//!   releasing or owned-use contract certifies `Safe` in custody with
+//!   certificate recheck.
 //!   4. NULL-checking `if (!p) return;` before passing to a declared
-//!      `quant null-deref #p;` contract or an in-unit dereferencing helper
-//!      proves the `call-precondition` check and certifies `Safe` in
-//!      `analyze_null_c11`.
+//!   `quant null-deref #p;` contract or an in-unit dereferencing helper
+//!   proves the `call-precondition` check and certifies `Safe` in
+//!   `analyze_null_c11`.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::null_deref::{NullUnitReport, analyze_null_c11};
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
@@ -163,13 +166,14 @@ impl CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -203,8 +207,13 @@ fn run_null(source: &str, functions: &[&str], bounds: Option<&str>) -> NullUnitR
         .iter()
         .map(|f| (*f).to_owned())
         .collect::<Vec<_>>();
-    analyze_null_c11(&unit, &names, &resource_contracts(), &bounds_contracts(bounds))
-        .unwrap_or_else(|error| panic!("null fixture rejected by Clang: {error}\n{text}"))
+    analyze_null_c11(
+        &unit,
+        &names,
+        &resource_contracts(),
+        &bounds_contracts(bounds),
+    )
+    .unwrap_or_else(|error| panic!("null fixture rejected by Clang: {error}\n{text}"))
 }
 
 // ---------------------------------------------------------------------------
@@ -395,4 +404,51 @@ fn null_checked_pointer_to_declared_clause_and_in_unit_helper_certifies_safe() {
             .any(|c| c.kind == "call-precondition" && c.outcome == "proved"),
         "expected proved inferred call-precondition check: {caller_row:#?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_clause_coverage.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_clause_coverage",
+        "subject",
+        "null_clause_coverage",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "null_clause_coverage.qcore",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "uncontracted_external_call_on_nullable_pointer_stays_unknown",
+                uncontracted_external_call_on_nullable_pointer_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_external_call_records_candidate_without_promoting_nullable",
+                uncontracted_external_call_records_candidate_without_promoting_nullable as fn(),
+            ),
+            (
+                "unchecked_nullable_pointer_to_declared_nonnull_contract_stays_non_safe",
+                unchecked_nullable_pointer_to_declared_nonnull_contract_stays_non_safe as fn(),
+            ),
+            (
+                "unchecked_nullable_pointer_to_declared_clause_or_in_unit_helper_stays_non_safe",
+                unchecked_nullable_pointer_to_declared_clause_or_in_unit_helper_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "null_checked_pointer_to_declared_nonnull_contract_certifies_safe",
+                null_checked_pointer_to_declared_nonnull_contract_certifies_safe as fn(),
+            ),
+            (
+                "null_checked_pointer_to_declared_clause_and_in_unit_helper_certifies_safe",
+                null_checked_pointer_to_declared_clause_and_in_unit_helper_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/null_clause_coverage.verdicts.lock"));
 }

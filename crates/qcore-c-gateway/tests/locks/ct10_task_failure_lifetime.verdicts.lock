@@ -1,0 +1,122 @@
+{
+  "cases": {
+    "c_spawn_failure_branch_double_releasing_payload_stays_non_safe#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 8 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "aec67e0a8edda6fa375857f0405936fc911ce87ea182a2fde326f87f046aa3e6",
+      "verdict": "Unsafe"
+    },
+    "c_spawn_failure_branch_leaking_payload_stays_non_safe#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "70281a6638f4f00f8728db11aa38a59a187d395b4606738e729169880c6e1788",
+      "verdict": "Unsafe"
+    },
+    "c_spawn_failure_clean_release_and_success_join_certifies_safe#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9f86e2278d6e480240ed685ab2a2aa2f4be4b95d304fefc69e46161c2c1f36f5",
+      "verdict": "Safe"
+    },
+    "c_uncontracted_pthread_create_fails_closed_unknown#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_create`\" }",
+        "Unsupported { description: \"call to uncontracted function `pthread_join`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7c9c51262211209af60d01577b7d6df831ce192e3c5ca7d37193bb4a0d4f4cde",
+      "verdict": "Unknown"
+    },
+    "distinct_storage_unit_bitfield_writes_are_safe#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3e9f1f6dda57c5bfe203fef1edf5886fa8fc0025cba831d2dbb26eda22743985",
+      "verdict": "Safe"
+    },
+    "distinct_storage_unit_bitfield_writes_are_safe#02": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7a0c7fbd645f9dde95eb729797a22785178f9ddddc1aa42d155816a4ae9d2227",
+      "verdict": "Safe"
+    },
+    "pthread_create_zero_success_branch_keeps_worker_live#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"run_success_branch_uaf\", unit_path: \"ct10_zero_ok.c\", line: 17, verdict: Unsafe, severity: None, kind: FreeBeforeJoin { target: \"ctx\" } }",
+        "ParallelDiagnostic { function: \"run_success_branch_uaf\", unit_path: \"ct10_zero_ok.c\", line: 20, verdict: Unsafe, severity: None, kind: FreeBeforeJoin { target: \"ctx\" } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cdff0959f57a33137fa676ebe1101d7ca300bbbab2e13c9b38b94fbd7a597f62",
+      "verdict": "Unsafe"
+    },
+    "pthread_create_zero_success_branch_keeps_worker_live#02": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"run_success_branch_uaf\", unit_path: \"ct10_zero_ok.c\", line: 17, verdict: Unsafe, severity: None, kind: FreeBeforeJoin { target: \"ctx\" } }",
+        "ParallelDiagnostic { function: \"run_success_branch_uaf\", unit_path: \"ct10_zero_ok.c\", line: 20, verdict: Unsafe, severity: None, kind: FreeBeforeJoin { target: \"ctx\" } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ee47c007fc6847d5f20ee949adbd0f083a76fc836242e885aeca72398df0f7cc",
+      "verdict": "Unsafe"
+    },
+    "second_spawn_failure_without_joining_first_sibling_is_unsafe#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"run_second_spawn_unjoined\", unit_path: \"ct10_unjoined.c\", line: 28, verdict: Unsafe, severity: None, kind: FreeBeforeJoin { target: \"ctx\" } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d9c8b0b408d9ae8d722a426cfb066792e1fce46aca06d19a0ec0fadc6bc5b1a1",
+      "verdict": "Unsafe"
+    },
+    "synchronized_same_unit_bitfield_writes_with_clean_failure_recovery_are_safe#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ee47ccba86c24a3699e3aadf901838fdff8e55dc433024b0563ea88bceaf0e6f",
+      "verdict": "Safe"
+    },
+    "unsynchronized_same_unit_bitfield_writes_are_unsafe#01": {
+      "contracts": "ct10_task_failure_lifetime",
+      "contracts_sha256": "a83e242d02aac79dbdd2a7aa9e89cd3143197431ab4ed6728fb7b6fbb658f8eb",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"worker_a\", unit_path: \"ct10_bf_race.c\", line: 8, verdict: Unsafe, severity: None, kind: UnsynchronizedRace { field: \"__bitfield_unit_0\", other_function: \"worker_b\", other_line: 13 } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f649f485d1dbbdf0610bf8118a9f88fc51174781f0d783cfdf5c671848d1efcd",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ct10_task_failure_lifetime"
+}

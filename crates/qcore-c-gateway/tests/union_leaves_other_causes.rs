@@ -22,10 +22,13 @@
 //! function per `source` string so every contract position reads identically
 //! on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -81,13 +84,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -239,4 +243,88 @@ fn clean_struct_bitfield_write_and_read_on_untracked_formal_is_safe() {
         "clean scalar write and read of struct bit-field on untracked formal",
         "unsigned int w(struct s_bf *s) { s->bf = 2; return s->bf; }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/union_leaves_other_causes.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "union_leaves_other_causes",
+        "w",
+        "union_leaves_other_causes",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "union_leaves_other_causes.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "storing_owned_allocation_into_union_pointer_member_is_not_safe",
+                storing_owned_allocation_into_union_pointer_member_is_not_safe as fn(),
+            ),
+            (
+                "storing_formal_pointer_into_union_pointer_member_is_not_safe",
+                storing_formal_pointer_into_union_pointer_member_is_not_safe as fn(),
+            ),
+            (
+                "writing_union_member_through_freed_owner_is_not_safe",
+                writing_union_member_through_freed_owner_is_not_safe as fn(),
+            ),
+            (
+                "writing_volatile_union_member_is_not_safe",
+                writing_volatile_union_member_is_not_safe as fn(),
+            ),
+            (
+                "writing_through_volatile_union_base_is_not_safe",
+                writing_through_volatile_union_base_is_not_safe as fn(),
+            ),
+            (
+                "writing_atomic_union_member_is_not_safe",
+                writing_atomic_union_member_is_not_safe as fn(),
+            ),
+            (
+                "cross_member_union_type_punning_pointer_return_is_not_safe",
+                cross_member_union_type_punning_pointer_return_is_not_safe as fn(),
+            ),
+            (
+                "cross_member_union_type_punning_pointer_read_is_not_safe",
+                cross_member_union_type_punning_pointer_read_is_not_safe as fn(),
+            ),
+            (
+                "releasing_pointer_read_through_union_is_not_safe",
+                releasing_pointer_read_through_union_is_not_safe as fn(),
+            ),
+            (
+                "taking_address_of_union_pointer_member_is_not_safe",
+                taking_address_of_union_pointer_member_is_not_safe as fn(),
+            ),
+            (
+                "union_punned_address_of_sibling_with_pointer_read_is_not_safe",
+                union_punned_address_of_sibling_with_pointer_read_is_not_safe as fn(),
+            ),
+            (
+                "union_bitfield_write_is_not_safe",
+                union_bitfield_write_is_not_safe as fn(),
+            ),
+            (
+                "clean_union_scalar_write_and_read_on_untracked_formal_is_safe",
+                clean_union_scalar_write_and_read_on_untracked_formal_is_safe as fn(),
+            ),
+            (
+                "clean_union_with_pointer_sibling_scalar_write_and_read_is_safe",
+                clean_union_with_pointer_sibling_scalar_write_and_read_is_safe as fn(),
+            ),
+            (
+                "clean_struct_bitfield_write_and_read_on_untracked_formal_is_safe",
+                clean_struct_bitfield_write_and_read_on_untracked_formal_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/union_leaves_other_causes.verdicts.lock"
+    ));
 }

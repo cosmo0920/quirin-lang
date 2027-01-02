@@ -1,0 +1,228 @@
+{
+  "cases": {
+    "custody_uses_in_conditions_are_refused_or_accused#01": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e020ca2ee314d9dddbdf490d008257a09ed036894cef69d6dbc8b3329be42f6e",
+      "verdict": "Unknown"
+    },
+    "custody_uses_in_conditions_are_refused_or_accused#02": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9633c2ac530ef6c7a804444b35af6e1ec7a21a6b1db2a0b787947ac798df5b2e",
+      "verdict": "Unsafe"
+    },
+    "custody_uses_in_conditions_are_refused_or_accused#03": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d2c1800d944b2674dff3ed974d3bfd0fa1faff43ec2585cfa444c2f28f3e55eb",
+      "verdict": "Unknown"
+    },
+    "custody_uses_in_conditions_are_refused_or_accused#04": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c08b8d833a52bab790344083c5f13475f86c8a4c81d56541ddcb9e9819580a80",
+      "verdict": "Unknown"
+    },
+    "custody_uses_in_conditions_are_refused_or_accused#05": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b737b4764e4a592bf00a60c0bb3374ad4f4a7146f6b8f1199f478282f8544942",
+      "verdict": "Unsafe"
+    },
+    "discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries#01": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "53f00c4179332453802c7950fccee78b8884580a895f497b93b3a740674fea52",
+      "verdict": "Safe"
+    },
+    "discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries#02": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "94254905908c7dc45669022ce549ffdc0ba478b55afeba10c3b53bd028077cca",
+      "verdict": "Safe"
+    },
+    "discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries#03": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ee20d91d6b48db2046f9f12cd4e605f7363bf2bf8d62e632f952ef74f8ed9e76",
+      "verdict": "Safe"
+    },
+    "discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries#04": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1d207cb92d497685a79c3ad28778ff78b5055b078b5145107fd31b43d3d1d229",
+      "verdict": "Safe"
+    },
+    "discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries#05": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d58c3c7e3b8c81cc5caf30ebb9ab3f62d8931dd6b1359be08cf3546de76d4e5e",
+      "verdict": "Safe"
+    },
+    "discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries#06": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "04f484a16b95369ca9dbb9bdc9597db5e069ddc81e1ec2b33f774b324aaa6cf4",
+      "verdict": "Safe"
+    },
+    "discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries#07": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "037ba2864681a44fc615b3ab19a72c1dd1210704202d1a9fd87f8e75c3749be5",
+      "verdict": "Safe"
+    },
+    "freed_derived_base_in_condition_accuses_use_after_release#01": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p/b\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d44eb3908e9a5d70ebba2726a161e243b809d8e6a5a03d3840bd93167e70b2a8",
+      "verdict": "Unsafe"
+    },
+    "freed_derived_base_in_condition_accuses_use_after_release#02": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p/b\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c2a5f6f3311a5394f7642c655c53b9a4d7fe1c940035b19c88f8083a119db08f",
+      "verdict": "Unsafe"
+    },
+    "freed_derived_base_in_condition_accuses_use_after_release#03": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p/b\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "01274fca9b7258fc0fde91f102843cea35cfeac791aa53c55473169ff8a29205",
+      "verdict": "Unsafe"
+    },
+    "freed_derived_base_in_condition_accuses_use_after_release#04": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p/b\" }",
+        "UseAfterRelease { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "128ba1f3254c5a13475f4c4b5434bed09a9e58b2dc9398f7beb10f18414e58fd",
+      "verdict": "Unsafe"
+    },
+    "freed_identity_base_in_condition_is_refused_fail_closed#01": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f7dcea0af135c25f95a1e494a5e49fd44c01ddec10924880dfa5d8030b409ced",
+      "verdict": "Unknown"
+    },
+    "freed_identity_base_in_condition_is_refused_fail_closed#02": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8eeca3412cceccb4b7ff768ee90a766c91f723bf6a64963ae3380553f3125a8a",
+      "verdict": "Unknown"
+    },
+    "freed_identity_base_in_condition_is_refused_fail_closed#03": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "40966a75f4d01cfd661e38bb2e9715aeaa0a4438929c808d29558507067b7c4e",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_base_stays_non_safe_across_discarded_derived_condition#01": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"nullable resource `b` used by a non-null contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "51a025e7e8134ba6d2dfdecc17cd720e5d41c36d65586535de081772c4904f79",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_base_stays_non_safe_across_discarded_derived_condition#02": {
+      "contracts": "condition_discarded_derived_result",
+      "contracts_sha256": "6c3882150827a8d55bb94f59a9093f3e4b39a9168a1936ed1abf3eabc9ab7b9f",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6520356b1ce067eefe75669a2bb8da1caf73191fd044b5bb08703c398aeb9b0f",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "condition_discarded_derived_result"
+}

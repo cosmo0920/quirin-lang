@@ -1,0 +1,100 @@
+{
+  "cases": {
+    "builtin_alloca_passed_to_q_free_stays_non_safe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `__builtin_alloca`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b06efbcde9215ebac878fe0627c060d916d5a74a6849b1f7c54e3cc29e932b70",
+      "verdict": "Unknown"
+    },
+    "builtin_expect_without_q_free_catches_leak_as_unsafe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [
+        "Leak { acquisition_line: 4 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c502635104b3aab30655c0aa9921854757e9cfd437b65a835f5938fe0036f744",
+      "verdict": "Unsafe"
+    },
+    "builtin_trap_after_live_alloc_without_free_stays_non_safe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__builtin_trap`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "86032c63eef12b409091f6cf4708148a3cc4d96200db8af33669ed59c97dd143",
+      "verdict": "Unknown"
+    },
+    "builtin_unreachable_after_live_alloc_without_free_stays_non_safe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__builtin_unreachable`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "646f7b9b0e45618c7d777a71a0a7f09a016617e38dc09ed456a231ef1e373da6",
+      "verdict": "Unknown"
+    },
+    "positive_control_builtin_expect_early_return_certifies_safe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eda15767024a9a82c453df5da27d9b43eb39d5220ee5b71cfb6646ceea46246d",
+      "verdict": "Safe"
+    },
+    "positive_control_builtin_expect_guarding_q_free_certifies_safe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f420ee9ebd4f47bf21a7c9dfd05f09f247cbb5d10bb99c5c9b8f92a4714ad3ec",
+      "verdict": "Safe"
+    },
+    "positive_control_contracted_builtin_bswap32_certifies_safe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d028ae73d9aa1159a505fc3f2b733a4f44dc5cade87492fc90835a25fd006e64",
+      "verdict": "Safe"
+    },
+    "uncontracted_builtin_bswap32_stays_non_safe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__builtin_bswap32`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "179a2c8ea0dd1832b21bf879e5855e2106347c9e443df5ef53111f9af4a04663",
+      "verdict": "Unknown"
+    },
+    "unmodeled_builtin_return_address_stays_non_safe#01": {
+      "contracts": "rscm_compiler_builtins_provider",
+      "contracts_sha256": "7405150f0c29591892d0cce28b1cc2b1753942eb4895277af2025c2302c5ddb5",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__builtin_return_address`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1458d7bfabf98f39a6442019ff9b98577348d7fb45d2726b6d2e471d6b7d23d8",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "rscm_compiler_builtins_provider"
+}

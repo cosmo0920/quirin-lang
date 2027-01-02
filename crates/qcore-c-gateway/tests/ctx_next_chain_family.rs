@@ -48,11 +48,14 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -104,9 +107,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent CTX-C4-NEXT-CHAIN-FAMILY test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent CTX-C4-NEXT-CHAIN-FAMILY test: {reason}");
             false
         }
     }
@@ -126,23 +127,18 @@ struct Run {
     diagnostics: Vec<LegacyDiagnosticKind>,
 }
 
-impl Run {
-    fn has_leak(&self) -> bool {
-        self.diagnostics
-            .iter()
-            .any(|kind| matches!(kind, LegacyDiagnosticKind::Leak { .. }))
-    }
-}
+impl Run {}
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
     let text = format!("{HEADERS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -260,11 +256,7 @@ fn thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe() {
          q_free(thctx); \
          }";
     let run = run_subject(shallow_free, &contracts);
-    assert_ne!(
-        run.status,
-        AnalysisStatus::Safe,
-        "{shallow_free}: {run:?}"
-    );
+    assert_ne!(run.status, AnalysisStatus::Safe, "{shallow_free}: {run:?}");
     assert!(!run.diagnostics.is_empty(), "{shallow_free}: {run:?}");
 }
 
@@ -375,4 +367,43 @@ fn direct_owned_node_alloc_and_free_certifies_safe() {
         assert_eq!(run.status, AnalysisStatus::Safe, "{source}: {run:?}");
         assert!(run.diagnostics.is_empty(), "{source}: {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ctx_next_chain_family.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ctx_next_chain_family",
+        "subject",
+        "ctx_next_chain_family",
+        &verdict_lock::canonical_contracts_sha256(&[("test/alloc.qv", ALLOC_CONTRACTS_QV)]),
+        &[
+            (
+                "singly_linked_head_insert_with_owned_node_stays_non_safe",
+                singly_linked_head_insert_with_owned_node_stays_non_safe as fn(),
+            ),
+            (
+                "thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe",
+                thread_ctx_next_chain_head_insert_and_overwrite_stay_non_safe as fn(),
+            ),
+            (
+                "whole_chain_free_loops_stay_non_safe",
+                whole_chain_free_loops_stay_non_safe as fn(),
+            ),
+            (
+                "next_chain_traversal_and_member_release_stay_non_safe",
+                next_chain_traversal_and_member_release_stay_non_safe as fn(),
+            ),
+            (
+                "direct_owned_node_alloc_and_free_certifies_safe",
+                direct_owned_node_alloc_and_free_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ctx_next_chain_family.verdicts.lock"));
 }

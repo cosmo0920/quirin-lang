@@ -40,10 +40,10 @@
 //!      (`Unknown`, never `Safe`).
 //! - Positive controls:
 //!   8. Adjacent bit-fields in the same storage unit synchronized under a
-//!      common mutex, with clean second-spawn failure recovery joining the
-//!      live first sibling before `free`, certify `ParallelVerdict::Safe`.
+//!   common mutex, with clean second-spawn failure recovery joining the
+//!   live first sibling before `free`, certify `ParallelVerdict::Safe`.
 //!   9. Concurrent writes to bit-fields in distinct storage units (separated by
-//!      zero-width `: 0` or a non-bitfield member) certify `ParallelVerdict::Safe`.
+//!   zero-width `: 0` or a non-bitfield member) certify `ParallelVerdict::Safe`.
 //!  10. `DisjointFootprintsV1` admits bit-fields in distinct storage units with
 //!      disjoint byte ranges and passes independent certificate recheck.
 //!  11. C11 gateway: contracted `pthread_create` + `pthread_join` releasing the
@@ -54,19 +54,44 @@
 //! instead of `size_t` / plain `long`, `unsigned long long` for thread handles,
 //! no `typedef enum`, and no hosted `#include`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
-use qcore_c_gateway::parallel_race::{ParallelVerdict, analyze_c_units_parallel};
+use qcore_c_gateway::parallel_race::ParallelVerdict;
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_contract::parallel_contract::builtin_parallel_contracts;
 use qcore_core::disjoint_footprint::{
     ElementShape, FieldLayout, FieldStorage, FootprintDiagnostic, FootprintEvent, FootprintProgram,
     LayoutContract, check_disjoint_footprint_program, recheck_disjoint_footprint_certificate,
 };
+
+/// Analyzes the units, and reports the case to the lock replay.
+fn analyze_c_units_parallel(
+    units: &[(String, String)],
+    contracts: &qcore_contract::parallel_contract::ParallelContractTable,
+) -> qcore_c_gateway::parallel_race::ParallelAuditReport {
+    let report = qcore_c_gateway::parallel_race::analyze_c_units_parallel(units, contracts);
+    let source = units
+        .iter()
+        .map(|(name, text)| format!("// unit: {name}\n{text}"))
+        .collect::<String>();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", report.verdict),
+        report
+            .diagnostics
+            .iter()
+            .map(|one| format!("{one:?}"))
+            .collect(),
+    );
+    report
+}
 
 // ---------------------------------------------------------------------------
 // 1. `c.parallel.race.v1`: bit-field concurrency & spawn-failure controls
@@ -470,13 +495,14 @@ fn analyze_c11_fixture(
     body: &str,
 ) -> UnrestrictedLegacyResult {
     let source = format!("{C_PRELUDE}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         contracts,
+        &format!("entry: {entry}; contracts: the case's own set"),
     )
     .expect("gateway analysis returns a verdict")
 }
@@ -638,11 +664,77 @@ int spawn_clean_lifecycle(const unsigned char *entry) {
 
     match result {
         UnrestrictedLegacyResult::Safe(certificate) => {
-            check_legacy_safety_certificate(&certificate)
-                .expect("Safe certificate for clean spawn/join/failure lifecycle must pass recheck");
+            check_legacy_safety_certificate(&certificate).expect(
+                "Safe certificate for clean spawn/join/failure lifecycle must pass recheck",
+            );
         }
         other => panic!(
             "clean spawn-failure release + success join/release must certify Safe, got {other:?}"
         ),
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ct10_task_failure_lifetime.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ct10_task_failure_lifetime",
+        "per-case",
+        "ct10_task_failure_lifetime",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("ct10_alloc_free.qv", ALLOC_AND_FREE_QV),
+            ("ct10_pthread.qv", PTHREAD_CONTRACTS_QV),
+        ]),
+        &[
+            (
+                "unsynchronized_same_unit_bitfield_writes_are_unsafe",
+                unsynchronized_same_unit_bitfield_writes_are_unsafe as fn(),
+            ),
+            (
+                "second_spawn_failure_without_joining_first_sibling_is_unsafe",
+                second_spawn_failure_without_joining_first_sibling_is_unsafe as fn(),
+            ),
+            (
+                "pthread_create_zero_success_branch_keeps_worker_live",
+                pthread_create_zero_success_branch_keeps_worker_live as fn(),
+            ),
+            (
+                "synchronized_same_unit_bitfield_writes_with_clean_failure_recovery_are_safe",
+                synchronized_same_unit_bitfield_writes_with_clean_failure_recovery_are_safe
+                    as fn(),
+            ),
+            (
+                "distinct_storage_unit_bitfield_writes_are_safe",
+                distinct_storage_unit_bitfield_writes_are_safe as fn(),
+            ),
+            (
+                "core_disjoint_footprint_refuses_same_unit_and_admits_distinct_units",
+                core_disjoint_footprint_refuses_same_unit_and_admits_distinct_units as fn(),
+            ),
+            (
+                "c_spawn_failure_branch_leaking_payload_stays_non_safe",
+                c_spawn_failure_branch_leaking_payload_stays_non_safe as fn(),
+            ),
+            (
+                "c_spawn_failure_branch_double_releasing_payload_stays_non_safe",
+                c_spawn_failure_branch_double_releasing_payload_stays_non_safe as fn(),
+            ),
+            (
+                "c_uncontracted_pthread_create_fails_closed_unknown",
+                c_uncontracted_pthread_create_fails_closed_unknown as fn(),
+            ),
+            (
+                "c_spawn_failure_clean_release_and_success_join_certifies_safe",
+                c_spawn_failure_clean_release_and_success_join_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/ct10_task_failure_lifetime.verdicts.lock"
+    ));
 }

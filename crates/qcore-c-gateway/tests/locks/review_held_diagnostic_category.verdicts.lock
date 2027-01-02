@@ -1,0 +1,101 @@
+{
+  "cases": {
+    "review_held_call_alongside_live_tracked_allocation_emits_unsupported_and_stays_non_safe#01": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_close` whose declared contract awaits human review (awaiting-human-review)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "09fdaeecd530f745a0f1a4b3e77114e144c24370c825ec3f01b8590682debfc8",
+      "verdict": "Unknown"
+    },
+    "review_held_call_alongside_live_tracked_allocation_emits_unsupported_and_stays_non_safe#02": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_close` whose declared contract awaits human review (awaiting-human-review)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "09fdaeecd530f745a0f1a4b3e77114e144c24370c825ec3f01b8590682debfc8",
+      "verdict": "Unknown"
+    },
+    "review_held_call_alongside_live_tracked_allocation_emits_unsupported_and_stays_non_safe#03": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_inspect` whose declared contract awaits human review (awaiting-human-review)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e98d284519b23990d4c3ba0bf52a7a005f647ad81d871982bf6e16ec9b9feddd",
+      "verdict": "Unknown"
+    },
+    "review_held_call_alongside_uncontracted_call_yields_unknown_and_keeps_held_attribution#01": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_inspect` whose declared contract awaits human review (awaiting-human-review)\" }",
+        "Unsupported { description: \"call to uncontracted function `unmodeled_ext`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "09e1af18187cf600d2d441a5a03abb96a4b51e57df3ab2f012a0a0ab086fbfec",
+      "verdict": "Unknown"
+    },
+    "review_held_call_alongside_unreleased_live_allocation_yields_unknown_with_unsupported_diagnostic#01": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_inspect` whose declared contract awaits human review (awaiting-human-review)\" }",
+        "Unsupported { description: \"reason standing beside a call held for a human act: with every held declaration in force as written, this function still carries: a leak candidate, not validated: it rests on a declaration awaiting a human act\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e41a7c8145d7b5a973b05599bce475678423d806a6a17d91fa061f6b196f15a5",
+      "verdict": "Unknown"
+    },
+    "standalone_contract_level_review_held_call_emits_unsupported_and_stays_non_safe#01": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_noop` whose declared contract awaits human review (awaiting-human-review)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "555996a75ebac36b06b4b91bb9cd29d415c0ddc3feb994c2e0720aa97abce38a",
+      "verdict": "Unknown"
+    },
+    "unheld_contracted_calls_alongside_live_allocation_emit_no_diagnostics_and_certify_safe#01": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "09fdaeecd530f745a0f1a4b3e77114e144c24370c825ec3f01b8590682debfc8",
+      "verdict": "Safe"
+    },
+    "unheld_contracted_calls_alongside_live_allocation_emit_no_diagnostics_and_certify_safe#02": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e98d284519b23990d4c3ba0bf52a7a005f647ad81d871982bf6e16ec9b9feddd",
+      "verdict": "Safe"
+    },
+    "unheld_contracted_standalone_call_emits_no_diagnostics_and_certifies_safe#01": {
+      "contracts": "review_held_diagnostic_category",
+      "contracts_sha256": "d1e8cc8326783a58c71c6c1ea367b4f7db527df37b9631ad861251d950adccbc",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "555996a75ebac36b06b4b91bb9cd29d415c0ddc3feb994c2e0720aa97abce38a",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "review_held_diagnostic_category"
+}

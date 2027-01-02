@@ -28,19 +28,22 @@
 //!      statement stays `Unknown`.
 //! - Positive controls:
 //!   5. Clean typed scalar member write (`s->a = 1;`) certifies `Safe` with
-//!      certificate recheck.
+//!   certificate recheck.
 //!   6. Clean local scalar arithmetic (`int x = a + b;`) certifies `Safe`
-//!      with certificate recheck.
+//!   with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -103,13 +106,14 @@ struct Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -249,4 +253,50 @@ fn positive_clean_local_scalar_arithmetic_certifies_safe() {
             "clean local scalar arithmetic must certify Safe: {source} -> {outcome:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/lexical_gate_non_access.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "lexical_gate_non_access",
+        "subject",
+        "lexical_gate_non_access",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "lexical_gate_non_access.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "negative_inline_asm_stays_unknown",
+                negative_inline_asm_stays_unknown as fn(),
+            ),
+            (
+                "negative_gnu_label_value_stays_unknown",
+                negative_gnu_label_value_stays_unknown as fn(),
+            ),
+            (
+                "negative_opaque_pointer_to_integer_arithmetic_stays_unknown",
+                negative_opaque_pointer_to_integer_arithmetic_stays_unknown as fn(),
+            ),
+            (
+                "negative_braced_statement_expression_stays_unknown",
+                negative_braced_statement_expression_stays_unknown as fn(),
+            ),
+            (
+                "positive_clean_typed_scalar_member_write_certifies_safe",
+                positive_clean_typed_scalar_member_write_certifies_safe as fn(),
+            ),
+            (
+                "positive_clean_local_scalar_arithmetic_certifies_safe",
+                positive_clean_local_scalar_arithmetic_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/lexical_gate_non_access.verdicts.lock"));
 }

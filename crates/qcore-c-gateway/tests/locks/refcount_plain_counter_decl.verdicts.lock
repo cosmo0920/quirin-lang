@@ -1,0 +1,167 @@
+{
+  "cases": {
+    "borrowed_plain_counter_after_final_drop_stays_unknown#01": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6098dd0fa83cf466161460815b54552ff3aeb779607331813a93e6155401aa7a",
+      "verdict": "Unknown"
+    },
+    "borrowed_plain_counter_after_final_drop_stays_unknown#02": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"use of `o` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a76f64ff10024188b67b70651f301537d987191a96a17c52427401043f113959",
+      "verdict": "Unknown"
+    },
+    "borrowed_plain_counter_cannot_discharge_live_refcount_drop#01": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Leak { acquisition_line: 22 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "17db2bdbcbea6c7718942e67ce4c2a4f142a1fd9623f61b5c12cc5350befefce",
+      "verdict": "Unsafe"
+    },
+    "borrowed_plain_counter_cannot_discharge_live_refcount_drop#02": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Leak { acquisition_line: 22 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "423083fc7b1aff0e3a0c0164a641a5c830c71e784e2afdb65b6e5becdd5e33e9",
+      "verdict": "Unsafe"
+    },
+    "borrowed_plain_counter_cannot_discharge_live_refcount_drop#03": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Leak { acquisition_line: 22 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8cb30cb70fec9def7c7499042a7b3fa732cd48ae2e973c8a30a4b9de7b803507",
+      "verdict": "Unsafe"
+    },
+    "borrowed_plain_counter_cannot_discharge_live_refcount_drop#04": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Leak { acquisition_line: 22 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "98e475024e84eb359dd2eb6f88a95f4b4b8706e0b49b9117df0fc2f48b64fe90",
+      "verdict": "Unsafe"
+    },
+    "contracted_plain_counter_certifies_safe_with_balanced_refcount#01": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9807b0ede936b63be13096ce6bf05fd57bf2cdf160f08f627ba3d83162f92840",
+      "verdict": "Safe"
+    },
+    "contracted_plain_counter_certifies_safe_with_balanced_refcount#02": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0a9881b0086316610411e1f4a333ba1e6e1f7d442b4e4d075bc02460e1d3b9b7",
+      "verdict": "Safe"
+    },
+    "contracted_plain_counter_certifies_safe_with_balanced_refcount#03": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "50931d8ff8aca92474d597851f036e404b933b0663f4c47207d46ac0a7654bb2",
+      "verdict": "Safe"
+    },
+    "uncontracted_atomic_counter_primitives_stay_unknown#01": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rd_atomic32_add`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6badec05ed266b0cda24b7881318e708f57a365b34c2b0422c6eedcb19ad1702",
+      "verdict": "Unknown"
+    },
+    "uncontracted_atomic_counter_primitives_stay_unknown#02": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rd_atomic32_sub`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dddb0e0fa62da05f99aaeeab58273c8a3649776d637725bce5e18e8dd16f8109",
+      "verdict": "Unknown"
+    },
+    "uncontracted_atomic_counter_primitives_stay_unknown#03": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rd_atomic32_set`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4ccfa503d2ad1ebafe29cda725d24ed5015057a4bf8645a85fdb8ee5e104e4e9",
+      "verdict": "Unknown"
+    },
+    "uncontracted_atomic_counter_primitives_stay_unknown#04": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rd_atomic32_add`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "11fe4e144ab2888d737d1239f85d639ca2fcd9964e14c78a97c28e70eee2793a",
+      "verdict": "Unknown"
+    },
+    "uncontracted_atomic_counter_primitives_stay_unknown#05": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `rd_atomic32_sub`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1d77c417d58640571c6fa327b91dd394f849688a9bb3421ac4a47a8fa923b708",
+      "verdict": "Unknown"
+    },
+    "uncontracted_atomic_counter_primitives_stay_unknown#06": {
+      "contracts": "refcount_plain_counter_decl",
+      "contracts_sha256": "fdc985d5b929ad86a7ae535a8da6e3578c7ee26c4a8358ce3770dcea47f396e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to `ref_drop` with `o`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to uncontracted function `rd_atomic32_add`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fe8db49fcbaeee997ba2bf6e07bbeb7d8e75ee5d63944c68ff9494915152d65f",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refcount_plain_counter_decl"
+}

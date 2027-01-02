@@ -1,0 +1,135 @@
+{
+  "cases": {
+    "asm_goto_is_named_fail_closed_refusal#01": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"`asm goto` is an opaque boundary: its clobbers, memory effects and label edges are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "32f2bdc3b338e1473a8c20421a1e1899faed40eefe81e484b3fac249a805fc67",
+      "verdict": "Unknown"
+    },
+    "computed_goto_and_label_address_are_named_fail_closed_refusals#01": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"a computed `goto *` has no modelled target set\" }",
+        "Unsupported { description: \"a label's address (`&&label`) is the operand of a computed goto, which is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a98911fd2c9068c58dbf6faa9df0d0858ba54e7b42d7d7bed596e8bfce4caf8",
+      "verdict": "Unknown"
+    },
+    "computed_goto_and_label_address_are_named_fail_closed_refusals#02": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"a label's address (`&&label`) is the operand of a computed goto, which is not modelled\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8890795dd5384debda07c45b794b917a78702070dfd5ef6d33f8c36f8b01b54b",
+      "verdict": "Unknown"
+    },
+    "computed_goto_and_label_address_are_named_fail_closed_refusals#03": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"a computed `goto *` has no modelled target set\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aecfb27949e476ed3be2353516de90d80f32d7bdc00dbc8be303a044845156df",
+      "verdict": "Unknown"
+    },
+    "inline_assembly_is_named_fail_closed_refusal#01": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a0cd2fadc22c348896def1283f891f8004c1abc5c7185713f2fead1e21a8ff00",
+      "verdict": "Unknown"
+    },
+    "inline_assembly_is_named_fail_closed_refusal#02": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "28139c81e59ed0d3eae9d39e608ff42837f0f21ea953ab44e3f81a750cc34439",
+      "verdict": "Unknown"
+    },
+    "inline_assembly_is_named_fail_closed_refusal#03": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cfc0cacdd4b453c34c1f893dbabcd74557be81bbbe645a8b69a9f853758afbd6",
+      "verdict": "Unknown"
+    },
+    "ordinary_named_goto_cleanup_remains_safe#01": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "55bfe33ca411ab10367f921d634f2eb79aed94c8dc04db49a7e9ddb2ed0187fa",
+      "verdict": "Safe"
+    },
+    "ordinary_named_goto_cleanup_remains_safe#02": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5307d8372eac9915b448fb999863877e3fdb8dfa594a94393ba68b7675c22aee",
+      "verdict": "Safe"
+    },
+    "setjmp_and_longjmp_are_named_fail_closed_refusals#01": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"`setjmp` is a returns-twice call, which no resource contract or route models\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "63664c1627b61326ecba33ebd85a6ac5ead0890aacbbcf6e1022efd0f0ee9c06",
+      "verdict": "Unknown"
+    },
+    "setjmp_and_longjmp_are_named_fail_closed_refusals#02": {
+      "contracts": "opaque_boundaries",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"`longjmp` is a non-local exit, which no resource contract or route models\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0740410ef6dfb0180d41d7fd60675f23257bf3069d8bf6b711375bf338024648",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "opaque_boundaries"
+}

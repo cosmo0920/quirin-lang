@@ -27,12 +27,14 @@
 //! All fixtures are LLP64-safe (using `__SIZE_TYPE__`, no plain `long` at
 //! contract positions, no `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -78,13 +80,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS} {body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -130,7 +133,10 @@ fn assert_refused(label: &str, body: &str, expected_obligations: &[&str]) {
     );
     let w = entry(program(&result));
     let actual = obligations(w);
-    let expected: Vec<String> = expected_obligations.iter().map(|s| (*s).to_owned()).collect();
+    let expected: Vec<String> = expected_obligations
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
     assert_eq!(
         actual, expected,
         "{label}: unexpected may-alias obligations (diagnostics: {:?})",
@@ -247,4 +253,53 @@ fn positive_guarded_eq_else_release_pair_certifies_safe() {
         "void w(struct item *p, struct item *q) \
          { if (p == q) { q_free(p); } else { q_free(p); q_observe(q); } }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/may_alias_refinement_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "may_alias_refinement_residuals",
+        "w",
+        "may_alias_refinement_residuals",
+        &verdict_lock::canonical_contracts_sha256(&[("q_base.qv", CONTRACTS)]),
+        &[
+            (
+                "negative_unguarded_release_pair_stays_non_safe",
+                negative_unguarded_release_pair_stays_non_safe as fn(),
+            ),
+            (
+                "negative_equal_edge_release_pair_stays_non_safe",
+                negative_equal_edge_release_pair_stays_non_safe as fn(),
+            ),
+            (
+                "negative_unrelated_third_formal_is_not_refined",
+                negative_unrelated_third_formal_is_not_refined as fn(),
+            ),
+            (
+                "negative_reassignment_to_peer_invalidates_distinctness",
+                negative_reassignment_to_peer_invalidates_distinctness as fn(),
+            ),
+            (
+                "negative_reassignment_to_third_formal_invalidates_distinctness",
+                negative_reassignment_to_third_formal_invalidates_distinctness as fn(),
+            ),
+            (
+                "positive_guarded_ne_release_pair_certifies_safe",
+                positive_guarded_ne_release_pair_certifies_safe as fn(),
+            ),
+            (
+                "positive_guarded_eq_else_release_pair_certifies_safe",
+                positive_guarded_eq_else_release_pair_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/may_alias_refinement_residuals.verdicts.lock"
+    ));
 }

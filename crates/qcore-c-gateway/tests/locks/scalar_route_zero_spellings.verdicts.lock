@@ -1,0 +1,1763 @@
+{
+  "cases": {
+    "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge#01": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "48bd4a77573a3707bb665e95d18693d7a509d771986d78b85f029473f16c9377",
+      "verdict": "Unsafe"
+    },
+    "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge#02": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "69d28911a868443880158345517d978d125a1cc9de1bfcdf34b9673403ecfae6",
+      "verdict": "Unsafe"
+    },
+    "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge#03": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df6dadc3a00bc945ad67569df63e31c3ea4c2b38195ec06734de76de41b05e45",
+      "verdict": "Unsafe"
+    },
+    "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge#04": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e111bb4dddf6d120ba12cf015dfc9391fbc9a8bba5b539230fb8d325c58152c5",
+      "verdict": "Unsafe"
+    },
+    "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge#05": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ff02ebfa1eb7d933fa8f3447cff09d44e9beeae5edbc71ab803f7b2d3a37779f",
+      "verdict": "Unsafe"
+    },
+    "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge#06": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6bda89a5c647ed2ab77d1cc3e71e9f645ca9f7212d020bab393a1ba422de1340",
+      "verdict": "Unsafe"
+    },
+    "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge#07": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "98734791d21966e0e28d1d52014d863830dc1cb94d0f41df3ef9d3ec51f1c3f9",
+      "verdict": "Unsafe"
+    },
+    "canonical_zero_spellings_at_inverted_loop_header_retain_exit_edge#08": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "Leak { acquisition_line: 2 }",
+        "Unsupported { description: \"loop exit edge retained: a modeled value cannot remove it\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c0c0ff5a4eb43731317f56f0f9f4f588740b72eb6c6074209aa07776be28f428",
+      "verdict": "Unsafe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#01": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f0e1851a73c872759c3ba1a751fcfc900d2aefe96bbdcb5045ffbd6856eb5e3c",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#02": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "46e548ef68184d4d9ad712138168580adaee0e949a73ac17e2e70f4bb6e9fbe7",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#03": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "95346ae7194b8432b15cb8901ac91f396839dd9381d87f7fe88bfddbbb7f02e2",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#04": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6cd381be09a4f1abab35ae6e0cc1ae825d8f4ebc20101bc7e2d19140431a67ad",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#05": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a736cf609b3766bce56c9720d72c8b2cb21ae56833ec2fb4415af3c5a1e70f43",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#06": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7d12411a98531a4b63fe51c1103ca478f294fba2b21dc742c56c59738f9d5b04",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#07": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c065e73af315932ee5b5e94ca215216469e3a944bb08c9410dee3c0fb41794b7",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#08": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "302e0c2ebf78c3a2fb9d1bd3d7be679b0f72c883f23db4356e4594939b82092b",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#09": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3c75a61b7a252495f9009dd6ba183aba12d7b46b630fc84a1d2857560924c607",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#10": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c5559371a9e6f3e28af87c29103087426e3c829f2c62562aedac5a6d18ca1667",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#11": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "86e7808b33ab1858a41447274d53db606eec3e45b7caa0738339469d0ed39372",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#12": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "73c5715b34b1c2992224490d1d7fcb563b9905a085b8385067760aeb69434a12",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#13": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "20d73bc6e0a5c209dbd4f9bfed6859b6cc4919c3b94a2fe148bcd7ea0415aae6",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#14": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "75597927cd46e05750804bcb88f603fd19434ab1869644d4a5eb5665371e0cbe",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#15": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8f4066eb5ec22c61d72b14b690f3654ef4aa0f9ffd30cc9e5439afa344c4f0a1",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#16": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "06705815a8750729cd5ef2836c07de3130d9e278b00a9253485c7ed220b080a5",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#17": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4cda038bcd2357867c6c39fee74cd2c2440fca2800905d38f6733614da736d85",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#18": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "edebc3fe71f918fa9e418a4ef35a61b6318ba61c432296b19a83cef6337cf19a",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#19": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b400709b938e1371cf6301b34b8eadb376614a6ab59f4390eb583a37d196cff6",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#20": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1766c37e59efed28beb0ac0090fdfc75a5d801ca0afcf6de51b0118e0aba20c7",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#21": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c51d1eaad1d7b93dfe0890d234b27ee9c1c85d0943314a1c016890170b22c34c",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#22": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "96dc87bccee34cff3e98051fa2f2100e0c030a072b00df61e45a10b821f18112",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#23": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "26a9f1289edcfbe468e4ba33c74ead98d00647fdf5ce03dc350902bd8b77618c",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#24": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6649772652ec3b405bee2a23a742961335d8cbb7e829c0cf9718e6e88530f101",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#25": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "534bf4806fa18b4bf64eb6dca3a8719c7e62a27334addcda6a3f004cab6194f5",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#26": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "93a6a8e7e9395c0ef88284389987dce97932ecde48982a4d4c8bb3b611d41cf0",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#27": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f661ebdd009ef9d3b4987b729099baccfaf8ac2a3008568f6c6d10fe079e2e83",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#28": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f286e30ece7772bebad72b007408a978ae436996b97bcd848d45dc27cde82415",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#29": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "915e5a5b78161b703ed82f0f0c28c953563f7543098da3cff4e71420ebb5324d",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#30": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9702465c820c66c8a87cda6917ada198596adf9780e7ad14a78397ee543f6065",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#31": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "64c6cf3bff175a01375aaaa72fecb69e539fe2e22d452ba4f9ea72c945cd33b5",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#32": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "685aeb4234607ca03b3b04c52d8e881d7a8dc8a0af845195ab492df9991f2152",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#33": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e92cddb00373bcf70ce1709a681e4a87c86bf8b6c8919626d3cac8b48e677db3",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#34": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4c7178642991091aed239d94fe572cd3f6a7a1304d6d7060458ce2ec2e9f4f6f",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#35": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b538e4a96b0fdff008bcf1a7b45aec1bd47fdd6790e8624ee3a2997af6c8d805",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#36": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3e25d90abf6c00bcc737f783d145db9eb850fcc82d9cdbc86a61e2f2fc21dc6b",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#37": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8bad0e8f23be9bc819ee1a303a45792b9a595e2125170d9c59acf6b28e1c5552",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#38": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a93f8cb781cac0325d49aca7a40bc5fc8ac0ea1048800ac220895d6468fca031",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#39": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0d3c7a1cddceca250386f920c6f4d812101fa435fc30a25b03937483c88b0a42",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#40": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7d0484560f3cde0d2110fededb3711df27d0847c1451a1abc686a9c7eea1ee06",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#41": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "281088dd1e9ef2b15c0f3256e67b3098e9e0b2120cb0cade9381450d10b70e2a",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#42": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "42c6f702243963d384319e4729c6d2396381e74e6c5d4c9d664c12e09f97a954",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#43": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c5bcc6880fba121e7aa9a264ce19d942894b6f46a96d90c7b2a296065f506535",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#44": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8754c5f1f36fc39b6017478e74111e04ab399a30d4b9f072dddddbf1e450845c",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#45": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d6a324934c6a7352bcf8c067a3283f36cd720c6828a69e74afa0842a5296a332",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#46": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a817ac8c3b31aa7ee8697ab087ca585cba82130baba39ba4f78b09190c2743bf",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#47": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4c12dc92144fe0a159989d6d1711129a34bdc5d746badba10742c6b5c5df9473",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#48": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "068efb274d7376ad0cdbc222591e06e6a8ab359c7d57ac4d5ca2588f82d5453d",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#49": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1faae5083bc2b848dd79e3424ef6d4d8e46fc1fe1826ad9dfd17a4b00d919d25",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#50": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a973049509139fed445293dd774ba9edf879f7b7f416e95cae45a7346b88d2e3",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#51": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bdf119348063423ea57ef0650a18a5202fadbb46e2a73d9fe87afedc0c0e7baa",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#52": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "11c5959ac7963a6f6df5d550ec7b49e49f9b21620a9c6a328d99a99e73b14b1a",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#53": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c0d18fc01b82d6bf26da78c6ebb5d12536eabbd5d42bd123d7abe5f8919ea0ba",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#54": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "129d6b54b38ab83bf5aee84d8a69efcf31e64797382744e5b9fcf1e1211a026e",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#55": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3ac2f304e7002700e2d02c1da6700590e865305e3f542b608a3e4ff0b8975a3d",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#56": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7a709b8df79be24f0b30639c5cef90b68c4ae09029d3bc4904102f26a19c1d2e",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#57": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "14ed5a2805f7c99e9ae571043ba9a6f5ae6d3269bdb5cb648b55126df7903223",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#58": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "109460d2e7a883513ab1702395250b4c6514023a3f45216b335ce3de75f57ef9",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#59": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3aa3594c3e8c171fed2da73d4f4980e6f118ac38241bdca63f6f0205574eb168",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#60": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f4929c225355cd1cdf7e625ff2b6eb09ea4d67e3c95bedf90c1b6ad05a6b7730",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#61": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6a6339d9e8944d7bd0b2964eb3a12e8edd169cca51dd5f7c6335503bed7809ca",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#62": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2f39302927f73a919e0a7e04bf5d527c6e624d3657102137817c9efd40e72a09",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#63": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fa56bcd0e8c3682f59d907f78730cd5a22889c4d412a6879010dd1a8d3043576",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#64": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fd430a8540a0fb39718dd23dec1bcedd55120c82a7be30d4d616f96a3a889b99",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#65": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "536a971a52a88bbb5eed5fd82757041e68f30ec7a1ddd8973bd2bab8942e183e",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#66": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a81e681164bceb4257a9b670d04a997cdd284386ea5226a42d38f46d63cff23a",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#67": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1e02aae4a5b51e7d83c71d0a1181cf23c83d3fe8a5bc6932a5184476dbf30014",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#68": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a202942f73a1f30db0574d7b41fffa7324d044113685186280046bb601ab39fc",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#69": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3f824d4ac349006645c14521f41e88b252744e2d2399dfdc0e03556b2508c848",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#70": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "24b8eb665dd38a5a133fee28e465526999109b994f879e535a23a41e9d1f97b9",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#71": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6cf94367a067967336df35995a6a6bfce3b02cdeef59014e7c40729ca4ce1898",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_equality_comparisons_are_admitted#72": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2223620988cb9f23adcd46e2c1aae41eac8fada7ea415b98784b5c78550b859c",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#01": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ce116ce2b057ad3a817bc59262e69c9aceb8bbf49b34547015b67f6864f03061",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#02": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "275b9ff339d906d07db522e304ff7a04e1589d3d62a987342955a9084ad59c84",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#03": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "46795970e15c2c79e52d95799f90a1fe32d971455a8c9b3bf1291d9a54b6c845",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#04": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eef2cd3daa47189f48f85aff557b523edefa9b04b1d34174045f96ccb58174f8",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#05": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "54a5b3f59cb0cf5aa2810892dc109a818d9c8cae459ed62235cf86db48509000",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#06": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "606d1d196806b7ea642c210290c31fcac361d1b7d194f4625f896536724a96f8",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#07": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6be7561fa81bac5081814cfc2d87e739f9c16819ff6ab56d0e8e8f7b0fd57aa2",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#08": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c9926c3c2364a903efad72fd2c80ca3d9a2d25d4930f52eb003fc7d27fcebcb3",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#09": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "49d01a47734aedb2f662873db49ab1a76eec7fdb8d67470cd9004ce3d18d3ea4",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#10": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "726ed875f8d8862f4f98ccbf13c74674e6f2d37298ce2635d3a6b819639f184b",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#11": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "827871b3ca5d9c5826fb245193184f14c38082b3dbd1d4eb7d725e0c499ab6bc",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#12": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "98c01bbd173009fbf3d32eb054edb3f98e42e67fbeba3606efa959e83aede176",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#13": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "58d85f14c91d010c8ebd304820dd0ddce0ad4542338367686e19c862855e448e",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#14": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "91935d06608789855fd82e89506fe921ae11d90841ceccbb3e5d4ee1af8e43ae",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#15": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4eb94108343aa190c73f35d741569180f620500117dcfff9679c005caa3775ea",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#16": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "202b269757acdf7a7d13d002acfc7d409f1f59e936389258254fd717b989cc97",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#17": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "952caf2786712d94a5aeee7cb4f3a0f5e468e33a101972ce5076ed66342d9e47",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#18": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d966188835cbbf30f28f31cae934c6e127c09529e842f2bcbb22a27ea77ae6f5",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#19": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "431bd8bf0862388488805b05d461c225c29de592422667408356b356e0ff6d69",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#20": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "083854d5c67c3bad0a5210d883ec589becaf916c595bc1bbaabe949d4d1c3e76",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#21": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "78b50a80861216dfd92c4971d9b62e358561bb40c02a3f7c09f9428bab5e2d2e",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#22": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a39fc932214cebd079971a0739ac317e10a6f0cdb6395fccfdb59686cc2c97a7",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#23": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c7a427a5862cf4ddd7d7b43f18d9762d42a0e3f2b0b98d404af9224f6f43b1d2",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#24": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9be967f9301ef118e9bd4312a13d70561073704579cc8911d334de6f6c7902c7",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#25": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "582c46ec8b0ecc08161dac5a748a75d6459e363d15d206e7336962b44e785f23",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#26": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5b5e256c603c96aa130f996e54821346711afcecc931233eb4e1f33778ee4670",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#27": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "57943264ebf7edb38c1ea260d819026585798cec2bc44e24c237757dfd414546",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#28": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1e5c317e8233ed2d5f4985ff70e09b0181e5694a2f29db84e0f1278a42151702",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#29": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7e8df2fa1cfd47a2bf0b19be937579ceec45390a07cb27131be20dc5c6369bdf",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#30": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "56b3c5c7b0eb1d784ffa1dc6eb1784c4ac8e4fb9cbc4522256db8b5543b5a05e",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#31": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d67f6ba9da4f188a6228e040a115eec815e2ef8d9a0ffbf50c3656afcf2c20b9",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#32": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5131091035b373c987cac135c8e1dd3445461cfb5b36f66e88fefd9e73a1bd4b",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#33": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0ef0a5eaf97b631db4e1111a944db4213eeff7232d9494d9e7d962a96b95aead",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#34": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6bd0d9d293120c58a1683405b2b59c7804d35627ba16f16ddca89c4c17151ff7",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#35": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cd13ce4ef4ef3498fe44823e3c451c895d435b437e8446607ac679fde9dcb036",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#36": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8cf360c403d2522029fd929a6b028279e2150a96affb8e3ff009474aed21ed89",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#37": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8eddd32468bf3332285a3fa0d0f3203893ebac286deae6c3a6946ce080377ba7",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#38": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d0c5511ee9b1da893e024107f4b06d8d1be156e84aa2dd247afb45939c674fc7",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#39": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8fabba6d1eb16b6cc45d1ca7d8a0e3364339b70ae20052130bfe53fac0bfc064",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#40": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "225c88324d55f5d0351ef93fefa51792f8db803933d92b2ac8781490693f95cb",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#41": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e837718aeadc960980c6ee8ceeb1bf18f361a637329109e63baca626c166e54b",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#42": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aeb576748a90a2301ff8038eea0e0f87f769525f2f714c2e138915b1e25ab1de",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#43": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "37ba526e2cb7f539736ee37f84be1ec8c045a6ce0cf3c90d82757c438afb7778",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#44": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "22fd2d72ab0ad7ac50ecc1994aefced41f0275dd98cb2b1c68322c0bf3d3f16f",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#45": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fe356a6ccb40762c63e02419a310bb9b447f9d8be151fc67db5bee8c3d1dace4",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#46": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c77cb3704f80328f57f589c182a4dc5508dd12856306ecca64a75b722ed066b5",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#47": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a04152a5f60857e0676bd69beff35ef2beaebc3116026ea6df566b74eb3abd17",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#48": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9dea1789b23e57defda22dd8e3b963014bc7c940cdab7201118bf9520e836852",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#49": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a94f9cdf23add56ae459e36092d96b8553f3f4e0d24cedad83af08b409a47204",
+      "verdict": "Safe"
+    },
+    "canonical_zero_spellings_in_initializer_prune_dead_if_arm#50": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e83e33c6a9b2f3c9f3a5d5937438bc4e4a670e938a10af00f4302b9f9ceea913",
+      "verdict": "Safe"
+    },
+    "constant_do_while_zero_spellings_remains_decoupled#01": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e0f2169043fe24f6f8fb4ea1c87f6d590d12e5c9b9136243cdc391c9d2adfe18",
+      "verdict": "Unsafe"
+    },
+    "constant_do_while_zero_spellings_remains_decoupled#02": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c8ac4d65023c3308b34451e7512030d73bd33a09695f461c53bde3a7829148a4",
+      "verdict": "Unsafe"
+    },
+    "constant_do_while_zero_spellings_remains_decoupled#03": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "afeb53c42354c023a4e446af7bbf12ffb2280ae31cce13a3debf0884b6eca3ff",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#01": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1894eb2ecba0ce4125bf2db4ca8ec9bc41a3925b1675f5dfa805b76bacb87b23",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#02": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8a369dd92563f7fce0d2119c77e37fa6c882ddcd60a395a67201d7bc310523af",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#03": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0e201cee4458ce14806d4bd7fe193e46ad14a93309a44fe7770a3cadfd6d17d5",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#04": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "55e067e8997dc347a0555d0148982bd722693c256bbfca964240680514526370",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#05": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b56da2dc060e552511345ac6d438e29c6f34e0b51361862dcd9d168e88e639e9",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#06": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b32d344a2edd7be873ed5ed6d01c5c78ba9c9d1abaa4472e8e0785041eb510f2",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#07": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "965759cff3d67b010a957123f6fabe92af432669e04e37d315635a2fbb507761",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#08": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ed4c9a451c35e23b98ef8ded5bf27d9cc3319242fc825cb0c9f23894e8e4e263",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#09": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8c82c72b6379921afa4f3e2f1c5f0b714ee2b0f5ed2003821018cf62cc5a9df5",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#10": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4e96dfcd864ae143ec61dbf5657a3d0d649090e22b2b87549a837bdaadcc8fa8",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#11": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a86412cc8d81f29b28165992009fac7b6f6167f7900c46947f0092c7077a764d",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#12": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "29812c4567e426a5df3d9c6f322afe8467226afa32a1765b1e70f4b0d0065f83",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#13": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "46288066c05e6977bfef5d5f1ccefb1f6198bf2f416a84428d21fc30f6744202",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#14": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df6c7396ec38af73323f1e82077cc448e33999931d5bb9be6f5781a9a1507c41",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#15": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2af269859e697bf1e7f87831edc9822ac837f6514840ef25dea2fe8e7965ba04",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#16": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d23bc1dc319579b4b7f2e670f62c13b67f0637d950a1e26dd71c0a408c295629",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#17": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eff419374731ee144c91a49b8a9993a7740970ed15eae7ef56bd3f16b7ca94de",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#18": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f9b488b629f0a4ea857b8af0f444b4079b8b4dbaa32976d5001ec341b3eb33ee",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#19": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "22313aebcb14350126d259a6835bceeca5f9293ea145a71c5da1649684e99123",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#20": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c54d40ebda727a5541ebb2bc16f0ba3d95b06948443883236530cba2898867c5",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#21": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aebf7ce755b70b752e8161b89a1df85ab863ce3c74aeb06278cdf02624fc8d56",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#22": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4cb457ced4c5f6c4dac72e3c334647bb5c07999c7b7c9988d509e07863fa719b",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#23": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f593cd96510542e56532200b825636902ffe13f2b42816269a821dd0a31263be",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#24": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }",
+        "Unsupported { description: \"call to uncontracted function `z_unknown`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "352e8c919b39440a5c6422e0ead2905a728971a06684cd2776c3f53a9d1bdf87",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#25": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fd4afd3420ba2829ea3ab08a88c03ad99c8285c6ad5121a93d72134e0c7690ce",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#26": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "034ce23ca30d5fb6558ae836f677f4eb09e3d1baebadf6eadd1ea1bee4444555",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#27": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8bb6a098e6f1946b001c451df36f95a8ee36830da1171f429de6727c1d2d1fa9",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#28": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "82f0445f5f606968fe6898c73da46afd8448208add471a6031dd99328a4191db",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#29": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f7af09a6903970474a3c11a9ac5be0bac5123e51f720ae62bb2f9fc6e82372ac",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#30": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8cafcf1187c299d8c32b69f953dc92a6dfd0c5acda0de8e9aaf9d0986e9aa5c1",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#31": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9021bd2c5cc6a7bf35d354e63598b8ad60b4a663f537c02680e250a2c8c2cb75",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#32": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4bddfb6b3b9987e90a01e10b347da7cdcdf6281baa266ebcab8406938f53e55f",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#33": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d9fd8d320be966e203792d2c0fd359a2b4cc0ecd52444ba86c426da6db19b6bf",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#34": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e98408a9c1f737b222c7750d3b0b98faaa4cfaff954136403eec05c2aec85ff0",
+      "verdict": "Unsafe"
+    },
+    "non_zero_floats_chars_strings_identifiers_and_expressions_stay_fail_closed#35": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 2 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b6daa397e1e02d6e09b17aa0ec2c525e2feb798966db08d09a49547b6ee0f351",
+      "verdict": "Unsafe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#01": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5484e1af246a85b197145fc2760f214a7bbee84f307d37edd9e669cb705fbaa3",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#02": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e2c316467a6a1958e1295002d3eed6071b0337a0b37ad6ad591732e82ce07157",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#03": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f2565f4a421858a7b12ab626308548c55de3bd4d7c80045f4f7e1b19ab83c758",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#04": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c450e3a3a585c54acbc182709507932f65f68bcaa998ce6eee12beef44fed729",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#05": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fdfa4971ad21eb19ea0521e8c0a5c4819eccb7fe563b51b3a0ee1e47e21bc4e8",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#06": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5177fd5dde3eebe41e01b28d0701d07cc8142e1c66a23b744688bf938e457c79",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#07": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "927ac682b23405ba65f2f05b4f737e5d630da213634824e28be567d3b07cbae0",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#08": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "81f0e43c9e44c6c850ba5c6eebadcea4a34ce4d4f1e1c7d657df5c3173e26f52",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#09": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6ef5b1d34c994edc2cc02cb7d9bbb5209d3c071f840c42a221eb4f87894838d5",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#10": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "505c2ac8d0ee49afb4803555f78d36b67e99185ca7320e0e5a8dd8153be387bd",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#11": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "80c553e072755d7c49d39f2833422b8c2d922f4be9061def23cfc3928e31ed96",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#12": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5522b6f518221d01a1b50a6c45ef773bd8190b3519718f1167ee9411ca3fe66d",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#13": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "950f596c6887b8744b1f9c7fcaefd8814e16e7168fe99af08943c527f76a2a4c",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#14": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3cc721fe6398de71ab939c774b4dcc8589a4122b593f6dcb4c29e47020eb6eb5",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#15": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c5b6bb371d154c9fc3487cdbc7042feb9d4b2e4c8f131532cfac939b24af0259",
+      "verdict": "Safe"
+    },
+    "void_pointer_cast_zero_spellings_are_admitted#16": {
+      "contracts": "scalar_route_zero_spellings",
+      "contracts_sha256": "9251538d74d7c3948d68485b1c5905af88350aff7aa59305250e534b8f9bbac2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d39698ff4c2b165311c9bc0461bdab97034fd74d41fdad723ea3ec708959ff97",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "scalar_route_zero_spellings"
+}

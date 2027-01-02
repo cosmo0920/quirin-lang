@@ -1,0 +1,186 @@
+{
+  "cases": {
+    "cleanup_in_nested_block_refuses_fail_closed#01": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e7fbb8c3ef714974246f2be1040cbb0f9c3f529bbed137bf11fcae48ce475b38",
+      "verdict": "Unknown"
+    },
+    "cleanup_in_nested_block_refuses_fail_closed#02": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "86209a330a59d8807f0183d209c9192d39f381f63d875a846d5ff92df75e516e",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_early_return_refuses_fail_closed#01": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "359e980d045f97070c29c777fb14504dfd08329589e488c031359fed5649463a",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_early_return_refuses_fail_closed#02": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "13217af7a3853e5e0352725a1bbbbca90e28c2ec7157300925c00853184ab758",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_goto_refuses_fail_closed#01": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b52e7aaa869a70569f27cd1e0f18f203f79eb5fa167248ea3ebb4c24e9ff2f59",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_loop_break_refuses_fail_closed#01": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"i\" }",
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4f777ac8f0a4f4e1e0a65cce6cd546a554eaa3e6155f4fed2d067a56166e7860",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_loop_break_refuses_fail_closed#02": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fd950e808a85edd4efefae78128e5119d518cb91f4519caca9383383a740bba0",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_normal_fallthrough_refuses_fail_closed#01": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "984a29227864696d30a3c8c1840567cc7f7c687a832f3f799b5f7ea33a8d43ab",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_normal_fallthrough_refuses_fail_closed#02": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6341b251de7538c85652b7d33941cde3dfc749d686523bec3d3a3989bdaa2afa",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_normal_fallthrough_refuses_fail_closed#03": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "44793770bb42a5f0f426239b20f8c7c915f91f1a18133289fd792f15242c75a0",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_normal_fallthrough_refuses_fail_closed#04": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eb327acc3f7dbbd7e74d77181539fba7b055bad2c27b0d0a1335ffc7663fff4c",
+      "verdict": "Unknown"
+    },
+    "cleanup_on_normal_fallthrough_refuses_fail_closed#05": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d075c54102f708a6610d2a6e994ee14c219e1b4d5a24d5ad36ffe1e28452aeb2",
+      "verdict": "Unknown"
+    },
+    "positive_controls_explicit_manual_release_without_cleanup_remain_safe#01": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a4037c34b0c363f66a7c93093b6e8ba4c35a55941850e3237e6f766fe637a7a5",
+      "verdict": "Safe"
+    },
+    "positive_controls_explicit_manual_release_without_cleanup_remain_safe#02": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3d66ee1140d3b7684e5b876ea7525ab5e11206e3c6d5bdf9013d3f55ab1760ff",
+      "verdict": "Safe"
+    },
+    "positive_controls_explicit_manual_release_without_cleanup_remain_safe#03": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "03af960ebf5f8704cafec3b6c3553e0c9bb8b1c3e7673427c8d3359478552c83",
+      "verdict": "Safe"
+    },
+    "positive_controls_explicit_manual_release_without_cleanup_remain_safe#04": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fad20f49e8943d4b858641102026ad87f8b021f35ed3d852969d60fedb94c527",
+      "verdict": "Safe"
+    },
+    "positive_controls_explicit_manual_release_without_cleanup_remain_safe#05": {
+      "contracts": "cleanup_scope_exits_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "22a3f1a8b4a84f77776ea5024e320dc86701ba86ae51605aa1b03ef0628094c3",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "cleanup_scope_exits_boundary"
+}

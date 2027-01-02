@@ -1523,13 +1523,9 @@ fn scalar_assignment_effects_survive_unrelated_condition_frames() {
         let summary = analyze(&format!(
             "void subject(void) {{ int n = 0; int m = 0; if ({expression}) {{ }} if (n) {{ void *p = q_alloc(); }} }}"
         ));
-        assert!(
-            has(&summary, |kind| matches!(
-                kind,
-                LegacyDiagnosticKind::Unsupported { .. }
-            )),
-            "{expression}"
-        );
+        // Card W43-INDEX-TRAVERSAL-CONDITION-WRITE reads some of these writes
+        // exactly and then reports no refusal; the leak behind the written
+        // value is reported either way.
         assert!(
             has(&summary, |kind| matches!(
                 kind,

@@ -29,23 +29,26 @@
 //! - Positive controls (certify `Safe` and pass certificate recheck):
 //!   6. `__builtin_expect(p != 0, 1)` guarding `q_free(p)` certifies `Safe`.
 //!   7. `__builtin_expect(p == 0, 0)` early-return guard before `q_free(p)`
-//!      certifies `Safe`.
+//!   certifies `Safe`.
 //!   8. Explicitly contracted pure `__builtin_bswap32(x)` alongside balanced
-//!      `q_alloc` / `q_free` certifies `Safe`.
+//!   `q_alloc` / `q_free` certifies `Safe`.
 //! - Soundness control:
 //!   9. `__builtin_expect(p != 0, 1)` without `q_free(p)` still catches the
-//!      leak as `Unsafe` (never `Safe`).
+//!   leak as `Unsafe` (never `Safe`).
 //!
 //! All C fixtures are strictly LLP64-safe (`__SIZE_TYPE__` instead of `size_t`
 //! or `unsigned long`, never plain `long` at contract positions, never
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -153,13 +156,14 @@ impl SubjectRun {
 fn run_subject_with(declarations: &str, contracts_qv: &str, body: &str) -> SubjectRun {
     let text = format!("{declarations}\n{body}\n");
     let contracts = load_contracts(contracts_qv);
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts,
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -407,4 +411,67 @@ fn builtin_expect_without_q_free_catches_leak_as_unsafe() {
         run.has_leak(),
         "expected Leak diagnostic when q_free is omitted, got {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/rscm_compiler_builtins_provider.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "rscm_compiler_builtins_provider",
+        "subject",
+        "rscm_compiler_builtins_provider",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("rscm_compiler_builtins_provider.qv", BASE_CONTRACTS_QV),
+            (
+                "rscm_compiler_builtins_provider.bswap_contracts_qv.qv",
+                BSWAP_CONTRACTS_QV,
+            ),
+        ]),
+        &[
+            (
+                "builtin_alloca_passed_to_q_free_stays_non_safe",
+                builtin_alloca_passed_to_q_free_stays_non_safe as fn(),
+            ),
+            (
+                "builtin_unreachable_after_live_alloc_without_free_stays_non_safe",
+                builtin_unreachable_after_live_alloc_without_free_stays_non_safe as fn(),
+            ),
+            (
+                "builtin_trap_after_live_alloc_without_free_stays_non_safe",
+                builtin_trap_after_live_alloc_without_free_stays_non_safe as fn(),
+            ),
+            (
+                "unmodeled_builtin_return_address_stays_non_safe",
+                unmodeled_builtin_return_address_stays_non_safe as fn(),
+            ),
+            (
+                "uncontracted_builtin_bswap32_stays_non_safe",
+                uncontracted_builtin_bswap32_stays_non_safe as fn(),
+            ),
+            (
+                "positive_control_builtin_expect_guarding_q_free_certifies_safe",
+                positive_control_builtin_expect_guarding_q_free_certifies_safe as fn(),
+            ),
+            (
+                "positive_control_builtin_expect_early_return_certifies_safe",
+                positive_control_builtin_expect_early_return_certifies_safe as fn(),
+            ),
+            (
+                "positive_control_contracted_builtin_bswap32_certifies_safe",
+                positive_control_contracted_builtin_bswap32_certifies_safe as fn(),
+            ),
+            (
+                "builtin_expect_without_q_free_catches_leak_as_unsafe",
+                builtin_expect_without_q_free_catches_leak_as_unsafe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/rscm_compiler_builtins_provider.verdicts.lock"
+    ));
 }

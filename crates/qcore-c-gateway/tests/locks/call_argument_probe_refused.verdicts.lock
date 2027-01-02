@@ -1,0 +1,175 @@
+{
+  "cases": {
+    "discarded_owned_result_with_admitted_actual_stays_unknown#01": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2a9dc9d1bee44f41edaca95ca37fec9cd462e370727081ad1fd2742d30b5df0d",
+      "verdict": "Unknown"
+    },
+    "excess_actuals_without_variadic_tail_stays_unknown#01": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6c30aade0546f764bb3342623025d65a4147fbc93f08d161a8c6ef975c6a254f",
+      "verdict": "Unknown"
+    },
+    "indirect_callee_and_unmodeled_formal_expr_stay_unknown#01": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "42293c1dd0c4a2d42ac289f39bb705fa12bb5ffef3d7bc6c1c478c1a5fc626eb",
+      "verdict": "Unknown"
+    },
+    "indirect_callee_and_unmodeled_formal_expr_stay_unknown#02": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b8b758f74166ab5784d83f3ae766b32903198b5cd054c2f075334c23dabc67f2",
+      "verdict": "Unknown"
+    },
+    "indirect_callee_and_unmodeled_formal_expr_stay_unknown#03": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "71030e6f03faf386c059dd68f83ac31ddd070173e2b792255ef49bc8b5440655",
+      "verdict": "Unknown"
+    },
+    "nested_call_or_other_unmodeled_actual_stays_unknown#01": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ecb8455fa94db00563823820de797623409d920bfbc197a840e5f38155086407",
+      "verdict": "Unknown"
+    },
+    "nested_call_or_other_unmodeled_actual_stays_unknown#02": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6ab978573434ecd9b6e76a97a4383be67a5db3e6c8d833e9fcb83ddf05d7fb77",
+      "verdict": "Unknown"
+    },
+    "nested_call_or_other_unmodeled_actual_stays_unknown#03": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled expression may mutate a formal resource identity\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "77e6e11c027d0a9acefd3c4b3d6f64ab87f87cacc2d92875b0a7f8330b6513d3",
+      "verdict": "Unknown"
+    },
+    "plain_contracted_calls_with_admitted_actuals_certify_safe#01": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3eb934c6cf3aa02007e02f7b220a0076a4edb10c7aaa11021e3576d0bf8d2342",
+      "verdict": "Safe"
+    },
+    "plain_contracted_calls_with_admitted_actuals_certify_safe#02": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6106b3b472ede346cdb487e77f5ae910aa0d6b8c759ad409283b83b7bdb98421",
+      "verdict": "Safe"
+    },
+    "plain_contracted_calls_with_admitted_actuals_certify_safe#03": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1357b35bd23abf9781e33e5dd4daeb69d9b2b2bf31e2340416bbf4c5e2079d48",
+      "verdict": "Safe"
+    },
+    "plain_contracted_calls_with_admitted_actuals_certify_safe#04": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "41c7193487577306db7580dd4b07808538f0429e55c5afd0659dd28a6e1d5bb5",
+      "verdict": "Safe"
+    },
+    "unmodeled_destination_or_expression_with_admitted_actual_stays_unknown#01": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "08dd24261da35149fecfd321d993d348182faa0c5746189c2cef530dc788efcc",
+      "verdict": "Unknown"
+    },
+    "unmodeled_destination_or_expression_with_admitted_actual_stays_unknown#02": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d412a7de4d10b718d245d53f81687be6a6f1a93d851ebdd958d01fb8d142d923",
+      "verdict": "Unknown"
+    },
+    "unmodeled_destination_or_expression_with_admitted_actual_stays_unknown#03": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "701fe55e64a2c17944137dcb7dba8e09eec38a441c47c65ac8086463c776bb23",
+      "verdict": "Unknown"
+    },
+    "unmodeled_destination_or_expression_with_admitted_actual_stays_unknown#04": {
+      "contracts": "call_argument_probe_refused",
+      "contracts_sha256": "77f2887519f47494b630d2054fde203602e47dc59ff6f4ee03e04b44dc8916d2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "77cc456eb39722a855f85dc5f5f44def74fc3617d40454166ed34602c220e565",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "call_argument_probe_refused"
+}

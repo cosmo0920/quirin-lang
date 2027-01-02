@@ -593,7 +593,10 @@ void x_record_free(struct x_rec *r);";
         }
         let (status, actual) =
             outcome("void w(struct x_rec *p, const char *path) { p->fd = k_open(path); }");
-        assert_eq!(status, "Unknown", "descriptor-returning call must stay Unknown: {actual:?}");
+        assert_eq!(
+            status, "Unknown",
+            "descriptor-returning call must stay Unknown: {actual:?}"
+        );
     }
 
     #[test]
@@ -634,7 +637,10 @@ void x_record_free(struct x_rec *r);";
         let (status, actual) = outcome(
             "void w(const char *x) { struct x_rec *p = x_record_nullable(); p->count = f_int(x); if (p) { x_record_free(p); } }",
         );
-        assert_eq!(status, "Unknown", "unchecked nullable base must stay Unknown: {actual:?}");
+        assert_eq!(
+            status, "Unknown",
+            "unchecked nullable base must stay Unknown: {actual:?}"
+        );
         assert!(
             actual.iter().any(|d| d == "unknown_alias:p"),
             "expected unknown_alias:p, got {actual:?}"

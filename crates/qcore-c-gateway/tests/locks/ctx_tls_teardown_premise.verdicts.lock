@@ -1,0 +1,172 @@
+{
+  "cases": {
+    "custody_free_tls_read_certifies_safe#01": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c53ba4df4b93d820ec70b54bc839c55465c38489d19425e5605970ffa07f01eb",
+      "verdict": "Safe"
+    },
+    "freeing_tls_slot_read_without_teardown_premise_stays_unknown#01": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"tls_slot\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "19961abe62fad1584d85a560504af7c1b6adfea86554cd69e2cb0db3a0e38bb5",
+      "verdict": "Unknown"
+    },
+    "freeing_tls_slot_read_without_teardown_premise_stays_unknown#02": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"tls_slot\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bfeec58a6a0adbd11f34a0df012fcb6c1459e138db99f10c8c22c3a6e02b6a28",
+      "verdict": "Unknown"
+    },
+    "local_scoped_alloc_and_free_certifies_safe#01": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b2316d7a0ad219d13a79bde57aad02f3d0090b74466509e18ed691e4c359f10a",
+      "verdict": "Safe"
+    },
+    "overwriting_tls_slot_without_freeing_previous_stays_non_safe#01": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2f9cb4b3dc47a4144323fbf1c6c2483d3b3c476dd3c959ec3bed8d690858978b",
+      "verdict": "Unknown"
+    },
+    "overwriting_tls_slot_without_freeing_previous_stays_non_safe#02": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4c78e84a4812dd6223b200e627a43d4bb674892e9148b3bf09cfa34b7ffc3d5a",
+      "verdict": "Unknown"
+    },
+    "overwriting_tls_slot_without_freeing_previous_stays_non_safe#03": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "83375fe7b5d236de3e9c29b5d97ace8c06ac0d841d3a24d2502a65d733aaa048",
+      "verdict": "Unknown"
+    },
+    "storing_owned_alloc_into_tls_record_field_stays_non_safe#01": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_tls` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c7bdf1d8f4adf287bba85213035515b493b95d4e6180ce2411c368e86b8b6110",
+      "verdict": "Unknown"
+    },
+    "storing_owned_alloc_into_tls_slot_then_freeing_stays_non_safe#01": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "09b6cb16c37e83e35a02f451177de6fac6b3a5870a7b09b56238eaadcefba9e5",
+      "verdict": "Unknown"
+    },
+    "storing_owned_alloc_into_tls_slot_then_freeing_stays_non_safe#02": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "370aef6d16daf1cbc797930360a9a1bf2ca1495f916191ab184069d1e19c91e6",
+      "verdict": "Unknown"
+    },
+    "storing_owned_alloc_into_tls_slot_without_free_stays_non_safe#01": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c39e6b138bb910d77ba1c565b5cf97788aa71af2460f381041aa66a928014524",
+      "verdict": "Unknown"
+    },
+    "storing_owned_alloc_into_tls_slot_without_free_stays_non_safe#02": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "64b94d8813d69424b435388001d3a62493c40f6b2f9d001c3fe97cad5201462c",
+      "verdict": "Unknown"
+    },
+    "storing_owned_alloc_into_tls_slot_without_free_stays_non_safe#03": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "131f6a3706ee2c64a21fd89e29d3f1cc226288345660325340244ba09797ff00",
+      "verdict": "Unknown"
+    },
+    "storing_owned_alloc_into_tls_slot_without_free_stays_non_safe#04": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "99e3bd9cd98ede9fe7ec89c8642454cb7ddc6c7a316b4d5f912c4eca98521fb3",
+      "verdict": "Unknown"
+    },
+    "storing_owned_alloc_into_tls_slot_without_free_stays_non_safe#05": {
+      "contracts": "ctx_tls_teardown_premise",
+      "contracts_sha256": "864a27a7781c0c8665c95583175f7d708e45e6d458f780a0c69a276ba16f2242",
+      "diagnostics": [
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `tls_slot` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5e0118b790b12baaf4ddc6181360fa104cc7c891d65a60a229bf4a2f23637a60",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ctx_tls_teardown_premise"
+}

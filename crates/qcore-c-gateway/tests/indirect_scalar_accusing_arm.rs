@@ -30,11 +30,14 @@
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, `unsigned long long`, no plain
 //! `long`, no `typedef enum`). The synthetic `x_*` contracts promote nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -99,13 +102,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -599,4 +603,76 @@ fn ambiguous_and_unguarded_bases_refuse_without_accusing() {
          }",
         "unknown_alias:p",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/indirect_scalar_accusing_arm.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "indirect_scalar_accusing_arm",
+        "w",
+        "indirect_scalar_accusing_arm",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "indirect_scalar_accusing_arm.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "direct_read_after_free_accuses_use_after_release",
+                direct_read_after_free_accuses_use_after_release as fn(),
+            ),
+            (
+                "direct_store_after_free_accuses_use_after_release",
+                direct_store_after_free_accuses_use_after_release as fn(),
+            ),
+            (
+                "member_read_after_free_accuses_use_after_release",
+                member_read_after_free_accuses_use_after_release as fn(),
+            ),
+            (
+                "member_store_after_free_accuses_use_after_release",
+                member_store_after_free_accuses_use_after_release as fn(),
+            ),
+            (
+                "member_chain_read_and_store_after_root_free_accuses_use_after_release",
+                member_chain_read_and_store_after_root_free_accuses_use_after_release as fn(),
+            ),
+            (
+                "derived_pointer_read_and_store_after_base_free_accuses_use_after_release",
+                derived_pointer_read_and_store_after_base_free_accuses_use_after_release as fn(),
+            ),
+            (
+                "branch_joined_partial_release_accuses_use_after_release",
+                branch_joined_partial_release_accuses_use_after_release as fn(),
+            ),
+            (
+                "loop_carried_release_accuses_use_after_release",
+                loop_carried_release_accuses_use_after_release as fn(),
+            ),
+            (
+                "pointer_step_after_free_accuses_use_after_release",
+                pointer_step_after_free_accuses_use_after_release as fn(),
+            ),
+            (
+                "live_access_before_free_is_safe_without_accusation",
+                live_access_before_free_is_safe_without_accusation as fn(),
+            ),
+            (
+                "reallocated_pointer_after_free_is_safe_without_accusation",
+                reallocated_pointer_after_free_is_safe_without_accusation as fn(),
+            ),
+            (
+                "ambiguous_and_unguarded_bases_refuse_without_accusing",
+                ambiguous_and_unguarded_bases_refuse_without_accusing as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/indirect_scalar_accusing_arm.verdicts.lock"
+    ));
 }

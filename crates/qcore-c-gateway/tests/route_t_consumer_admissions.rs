@@ -28,6 +28,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::clang_available;
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
@@ -69,11 +71,13 @@ fn import_route_t_legacy(source: &str) -> Result<SourceSummary, String> {
         },
     )
     .unwrap_or_else(|error| panic!("Route T refused unit before import: {error}\n{text}"));
-    match results.into_iter().next() {
+    let outcome = match results.into_iter().next() {
         Some(SourceResult::Summary(summary)) => Ok(summary),
         Some(SourceResult::Unknown { reason, .. }) => Err(reason),
         None => panic!("Route T returned no result for `subject`"),
-    }
+    };
+    verdict_lock::record_admission(&format!("// control: legacy\n{text}"), &outcome);
+    outcome
 }
 
 fn import_route_t_acyclic_control(source: &str) -> Result<SourceSummary, String> {
@@ -95,11 +99,13 @@ fn import_route_t_acyclic_control(source: &str) -> Result<SourceSummary, String>
         &ACYCLIC_CONTROL,
     )
     .unwrap_or_else(|error| panic!("Route T refused unit before import: {error}\n{text}"));
-    match results.into_iter().next() {
+    let outcome = match results.into_iter().next() {
         Some(SourceResult::Summary(summary)) => Ok(summary),
         Some(SourceResult::Unknown { reason, .. }) => Err(reason),
         None => panic!("Route T returned no result for `subject`"),
-    }
+    };
+    verdict_lock::record_admission(&format!("// control: acyclic\n{text}"), &outcome);
+    outcome
 }
 
 #[test]
@@ -148,8 +154,7 @@ fn floating_imaginary_character_and_non_admitted_string_literals_are_refused() {
     // FloatingLiteral directly in expression position.
     let floating_expr = "void subject(void) { q_sink_double(1.5); }";
     for reason in [
-        import_route_t_legacy(floating_expr)
-            .expect_err("FloatingLiteral must be refused (LEGACY)"),
+        import_route_t_legacy(floating_expr).expect_err("FloatingLiteral must be refused (LEGACY)"),
         import_route_t_acyclic_control(floating_expr)
             .expect_err("FloatingLiteral must be refused (acyclic)"),
     ] {
@@ -331,4 +336,47 @@ fn invalid_node_admission_rejects_fault_or_store_bearing_custody_neutral() {
     );
 
     assert!(NodeAdmission::LEGACY.validate().is_ok());
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/route_t_consumer_admissions.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "route_t_consumer_admissions",
+        "subject",
+        "route_t_consumer_admissions",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "positive_controls_admitted_scalar_pointer_call_constructs_succeed_on_route_t",
+                positive_controls_admitted_scalar_pointer_call_constructs_succeed_on_route_t
+                    as fn(),
+            ),
+            (
+                "floating_imaginary_character_and_non_admitted_string_literals_are_refused",
+                floating_imaginary_character_and_non_admitted_string_literals_are_refused as fn(),
+            ),
+            (
+                "compound_assignments_are_refused_by_name_under_legacy_admission",
+                compound_assignments_are_refused_by_name_under_legacy_admission as fn(),
+            ),
+            (
+                "comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused",
+                comma_conditional_and_unadmitted_bitwise_shift_unary_operators_are_refused
+                    as fn(),
+            ),
+            (
+                "invalid_node_admission_rejects_fault_or_store_bearing_custody_neutral",
+                invalid_node_admission_rejects_fault_or_store_bearing_custody_neutral as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/route_t_consumer_admissions.verdicts.lock"
+    ));
 }

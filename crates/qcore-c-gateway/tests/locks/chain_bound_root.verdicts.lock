@@ -1,0 +1,147 @@
+{
+  "cases": {
+    "bound_untracked_root_after_uncontracted_call_or_address_taken_refuses#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"call to uncontracted function `bu_opaque`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "338933e080d3612beb4151f258ac0905a0f5149c95e7448b93d5745d9781e1aa",
+      "verdict": "Unknown"
+    },
+    "bound_untracked_root_after_uncontracted_call_or_address_taken_refuses#02": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2e916c4f9984dfbf57a6adf48f725742e64bb087b6c137db5d2aa2c741a5fda8",
+      "verdict": "Unknown"
+    },
+    "bound_untracked_root_chain_in_fp_test_and_sub_object_store_is_safe#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c1220529da55b3f1574b9d0c4a23f93d992a7813c0a2eb61dcb6e194aedea58c",
+      "verdict": "Safe"
+    },
+    "bound_untracked_root_chain_in_statement_condition_and_borrowed_call_is_safe#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "16b97396673834ca1147866cd000b9e3bc266aaf7844ea08db52bb8e9b463be1",
+      "verdict": "Safe"
+    },
+    "freed_allocated_root_chain_refuses#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "UseAfterRelease { acquisition_line: 14 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e5d8f207185992a684e7d714ba57f0fda622ce22044877b5eeda3a6e60914764",
+      "verdict": "Unsafe"
+    },
+    "freed_intermediate_link_under_live_tracked_root_refuses#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r->b\" }",
+        "UnknownAlias { variable: \"r->b/m\" }",
+        "Unsupported { description: \"release of `r` through `x_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5cf1dd6b65b326869860804db07fa8efb89d98dee8c1084c2d45510981dfcc45",
+      "verdict": "Unknown"
+    },
+    "null_checked_derived_bound_untracked_root_chain_is_safe#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e476d6abc4b97c944643bca9f8e363983b73406b61494ab040bd3488278e943d",
+      "verdict": "Safe"
+    },
+    "null_checked_live_allocated_root_embedded_chain_is_safe#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b1119bdd5acecf57fc0ac41643bf32793fd722fea030df0aeb11369d841c8e9c",
+      "verdict": "Safe"
+    },
+    "null_checked_live_allocated_root_with_live_linked_child_chain_is_safe#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5cf292a0af88c3e307fdfeb6bb61326bf8856cb438dca16d162d2dc4eff44373",
+      "verdict": "Safe"
+    },
+    "null_stored_intermediate_link_under_bound_untracked_root_refuses#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "74f6707639b9ee915cbc14082de01387bacb8c3febb3ffb291e8725136576f75",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_allocated_root_refuses#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `r` used by a non-null contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "411c4a8f87b693decd993ace73fea7c5e162a89a6b2b9031a7d8dab1cb0b64c3",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_bound_untracked_root_refuses#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "379a774c7ba07a6bf4ce9d2071835f41c26bf9c88e6182b5a2f91702828acae4",
+      "verdict": "Unknown"
+    },
+    "unchecked_unbound_intermediate_link_under_live_tracked_root_refuses#01": {
+      "contracts": "chain_bound_root",
+      "contracts_sha256": "edd503195ba9a42470351ec94eaf9593de0f7dddc88af39e50ea15117bb96be0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r->b\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "98562ad08ba2e82758e32631ab83f1c8bf828cd8f9f8765c4bf60ed2b6631205",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "chain_bound_root"
+}

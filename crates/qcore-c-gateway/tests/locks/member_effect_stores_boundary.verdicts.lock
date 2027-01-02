@@ -1,0 +1,133 @@
+{
+  "cases": {
+    "caller_of_handoff_callee_stays_non_safe_because_summary_is_withheld#01": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill_slot`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "82f9444788f21f62bab498e847fd0863cd4a1acb25b979a63961c5652f29d0d4",
+      "verdict": "Unknown"
+    },
+    "caller_of_handoff_callee_stays_non_safe_because_summary_is_withheld#02": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill_slot`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1a2ac191ce69a918f35a442eafb2049225576a355f42229f9cb6cadbea52c528",
+      "verdict": "Unknown"
+    },
+    "clean_single_hop_owned_handoff_certifies_safe_under_mes_caller_slot#01": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d0f89b245a4ba5df7cf982de7c1c3e487301ceb9850ab351d546660cede49360",
+      "verdict": "Safe"
+    },
+    "clean_single_hop_owned_handoff_certifies_safe_under_mes_caller_slot#02": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e68e05e649a13ed54948e5d7d34159158f4202150ddd1eae9ba8e68838955028",
+      "verdict": "Safe"
+    },
+    "double_storing_overwriting_member_slot_stays_non_safe#01": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "Unsupported { description: \"store of a custody-carrying value into `s->slot`, a member of the formal `s` (member-store-through-formal)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2534d8d8f213011345a7c86520365b9e363d772cf3a16052da1b90acc932e4d8",
+      "verdict": "Unknown"
+    },
+    "standalone_alloc_and_free_certifies_safe_without_mes_caller_slot#01": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "be628eb660b2e893f4cf5d5012a8bc877b034c5f4ca740c242c322ab9e2a5c0c",
+      "verdict": "Safe"
+    },
+    "storing_borrowed_pointer_into_formal_member_stays_non_safe#01": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0d1e1abdde780ef1c9c74599d36b4573cf3203c73b192e58d4a36e9283308e06",
+      "verdict": "Unknown"
+    },
+    "storing_borrowed_pointer_into_formal_member_stays_non_safe#02": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "adae7be0bb62a59c19a7b67670ca55ee04f878c104979b6e5cc1d33a55e3f751",
+      "verdict": "Unknown"
+    },
+    "storing_released_pointer_into_formal_member_stays_non_safe#01": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "df0edad9f538b9fd275c562f1c4ea989fd116b67b000038e62ca8aad372ff0ef",
+      "verdict": "Unknown"
+    },
+    "storing_through_non_formal_or_rebound_or_multihop_root_stays_non_safe#01": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b5f6ab8df72ca02b910c53b6408f5775c4795cdae50723139142d02495786ab4",
+      "verdict": "Unknown"
+    },
+    "storing_through_non_formal_or_rebound_or_multihop_root_stays_non_safe#02": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2a15ca648eb2ceea8121f9962a70228be6281b585dee5c3251c1c3662524f008",
+      "verdict": "Unknown"
+    },
+    "storing_through_non_formal_or_rebound_or_multihop_root_stays_non_safe#03": {
+      "contracts": "member_effect_stores_boundary",
+      "contracts_sha256": "2fe14125661b23fe3ac49a0acb9b10d406fdea6aac96f36b4fc3fab973507df2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"alt\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "788a635baf1e3b9772804f2b5c4f5cecccca01cf02ecc3ec0f0aa5043fa7f6dc",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_effect_stores_boundary"
+}

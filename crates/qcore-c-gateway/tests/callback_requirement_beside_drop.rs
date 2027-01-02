@@ -55,6 +55,9 @@
 //! positions, no `typedef enum`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -62,7 +65,6 @@ use qcore_c_gateway::callback_contracts::fold_requirement;
 use qcore_c_gateway::callback_member_closure::{MemberFacts, read_unit};
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::member_run_facts::{DeclaredStore, RunMemberFacts, declarations_unit, scoped};
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -368,19 +370,23 @@ fn analyze_fn(
 ) -> UnrestrictedLegacyResult {
     let text = format!("{HEADERS}{BODY}");
     scoped(Some(run), || {
-        analyze_unrestricted_c11(
+        verdict_lock::analyze_recorded_c11(
             &C11TranslationUnit {
                 source: &text,
                 ..Default::default()
             },
             name,
             contracts,
+            &format!("entry: {name}; contracts: the case's own set"),
         )
     })
     .unwrap_or_else(|error| panic!("analysis failed for `{name}`: {error:?}"))
 }
 
-fn status_and_refusals(outcome: &UnrestrictedLegacyResult, name: &str) -> (AnalysisStatus, Vec<String>) {
+fn status_and_refusals(
+    outcome: &UnrestrictedLegacyResult,
+    name: &str,
+) -> (AnalysisStatus, Vec<String>) {
     let summary = match outcome {
         UnrestrictedLegacyResult::Safe(certificate) => &certificate.summary,
         UnrestrictedLegacyResult::Unsafe(summary) => summary,
@@ -579,6 +585,46 @@ fn borrowed_helper_before_release_and_identity_slot_certify_safe() {
         let outcome = analyze_fn(&contracts, run, name);
         let (status, refusals) = status_and_refusals(&outcome, name);
         assert_eq!(status, AnalysisStatus::Safe, "{name}: {refusals:?}");
-        assert!(refusals.is_empty(), "{name} must have no refusals: {refusals:?}");
+        assert!(
+            refusals.is_empty(),
+            "{name} must have no refusals: {refusals:?}"
+        );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callback_requirement_beside_drop.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "callback_requirement_beside_drop",
+        "per-case",
+        "callback_requirement_beside_drop",
+        &verdict_lock::canonical_contracts_sha256(&[("callback_beside_drop.qv", CONTRACTS_QV)]),
+        &[
+            (
+                "requirement_fold_never_drops_and_refuses_unfoldable_positions",
+                requirement_fold_never_drops_and_refuses_unfoldable_positions as fn(),
+            ),
+            (
+                "callback_requirement_beside_reference_drop_refuses_fail_closed",
+                callback_requirement_beside_reference_drop_refuses_fail_closed as fn(),
+            ),
+            (
+                "callback_requirement_beside_or_after_release_stays_non_safe",
+                callback_requirement_beside_or_after_release_stays_non_safe as fn(),
+            ),
+            (
+                "borrowed_helper_before_release_and_identity_slot_certify_safe",
+                borrowed_helper_before_release_and_identity_slot_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/callback_requirement_beside_drop.verdicts.lock"
+    ));
 }

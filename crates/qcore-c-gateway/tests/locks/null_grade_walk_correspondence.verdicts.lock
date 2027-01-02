@@ -1,0 +1,95 @@
+{
+  "cases": {
+    "negative_branch_join_nonnull_and_maybe_deref_stays_non_safe#01": {
+      "contracts": "null_grade_walk_correspondence",
+      "contracts_sha256": "338bd7777536d6cd477af34bf25a2073fcd4dfe8da1ee9a8e341f2c01f6f5ff4",
+      "diagnostics": [
+        "finding"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "935256d064971080b9f7fb9a49f7563443455bdf8dea8bc7b5f0be07d7828c25",
+      "verdict": "Unsafe"
+    },
+    "negative_branch_join_nonnull_and_null_deref_stays_non_safe#01": {
+      "contracts": "null_grade_walk_correspondence",
+      "contracts_sha256": "338bd7777536d6cd477af34bf25a2073fcd4dfe8da1ee9a8e341f2c01f6f5ff4",
+      "diagnostics": [
+        "finding"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ee447dd4677a8b0d1364215a9e91f693e5d0de3c6a25cac70c2639d3bf9acff8",
+      "verdict": "Unsafe"
+    },
+    "negative_deref_before_later_null_check_stays_non_safe#01": {
+      "contracts": "null_grade_walk_correspondence",
+      "contracts_sha256": "338bd7777536d6cd477af34bf25a2073fcd4dfe8da1ee9a8e341f2c01f6f5ff4",
+      "diagnostics": [
+        "finding",
+        "moved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a74eca8ad2b691bbd1f35287c4df876e0274a93d9088a0df19ab31aac1ab70b1",
+      "verdict": "Unsafe"
+    },
+    "negative_partial_branch_formal_deref_does_not_infer_precondition_and_stays_non_safe#01": {
+      "contracts": "null_grade_walk_correspondence",
+      "contracts_sha256": "338bd7777536d6cd477af34bf25a2073fcd4dfe8da1ee9a8e341f2c01f6f5ff4",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cd7628b9024604392a34ce9ef37eadaadfcafe850c0339695f7bdf35aa77cd72",
+      "verdict": "Unknown"
+    },
+    "positive_declared_clause_standing_and_unconditional_inference_match_first_grade#01": {
+      "contracts": "null_grade_walk_correspondence",
+      "contracts_sha256": "338bd7777536d6cd477af34bf25a2073fcd4dfe8da1ee9a8e341f2c01f6f5ff4",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "dd009dcf2c4d1b818a5a0eb689fb4537d9fc8bb7a187d73dd1b7075e7805e62a",
+      "verdict": "Safe"
+    },
+    "positive_declared_clause_standing_and_unconditional_inference_match_first_grade#02": {
+      "contracts": "null_grade_walk_correspondence",
+      "contracts_sha256": "338bd7777536d6cd477af34bf25a2073fcd4dfe8da1ee9a8e341f2c01f6f5ff4",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c462639d382b49023d5ec5a7f6645902ee45b69e4c529cdad561d891e474d5bf",
+      "verdict": "Safe"
+    },
+    "positive_dominating_null_check_before_deref_certifies_safe#01": {
+      "contracts": "null_grade_walk_correspondence",
+      "contracts_sha256": "338bd7777536d6cd477af34bf25a2073fcd4dfe8da1ee9a8e341f2c01f6f5ff4",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e542e817b3d0f8eda475fded19654025177d389735e056bd8f4748c53bfdc997",
+      "verdict": "Safe"
+    },
+    "positive_dominating_null_check_before_deref_certifies_safe#02": {
+      "contracts": "null_grade_walk_correspondence",
+      "contracts_sha256": "338bd7777536d6cd477af34bf25a2073fcd4dfe8da1ee9a8e341f2c01f6f5ff4",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8e74dd1b2650050bd6e110ee7469b2f1d691ff4d1f90c347c51461e155c29773",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "null_grade_walk_correspondence"
+}

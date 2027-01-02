@@ -36,17 +36,20 @@
 //!      positions.
 //! - Positive control:
 //!   5. Passing a pointer `struct ReplyQ *q` to a contracted `Borrowed` callee
-//!      (`use_by_ptr(q);`) certifies `Safe` (with certificate recheck).
+//!   (`use_by_ptr(q);`) certifies `Safe` (with certificate recheck).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -147,9 +150,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent REFCOUNT-BY-VALUE-AGGREGATE-ABI test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent REFCOUNT-BY-VALUE-AGGREGATE-ABI test: {reason}");
             false
         }
     }
@@ -174,13 +175,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -397,4 +399,48 @@ fn by_pointer_borrowed_callee_certifies_safe() {
             "passing struct ReplyQ *q to contracted Borrowed callee must certify Safe, got {result:?} for:\n{source}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/refcount_by_value_aggregate_abi.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "refcount_by_value_aggregate_abi",
+        "subject",
+        "refcount_by_value_aggregate_abi",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "refcount_by_value_aggregate_abi.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "uncontracted_by_value_struct_param_stays_non_safe",
+                uncontracted_by_value_struct_param_stays_non_safe as fn(),
+            ),
+            (
+                "by_value_pointer_bearing_struct_return_stays_non_safe",
+                by_value_pointer_bearing_struct_return_stays_non_safe as fn(),
+            ),
+            (
+                "by_value_struct_carrying_ref_or_owned_pointer_stays_non_safe",
+                by_value_struct_carrying_ref_or_owned_pointer_stays_non_safe as fn(),
+            ),
+            (
+                "loader_rejects_custody_and_refcount_clauses_on_record_abi",
+                loader_rejects_custody_and_refcount_clauses_on_record_abi as fn(),
+            ),
+            (
+                "by_pointer_borrowed_callee_certifies_safe",
+                by_pointer_borrowed_callee_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/refcount_by_value_aggregate_abi.verdicts.lock"
+    ));
 }

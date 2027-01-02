@@ -1,0 +1,183 @@
+{
+  "cases": {
+    "a_by_value_record_parameter_is_automatic_storage#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "afed184d13bbf5df1969e4a5c50e62042106d046e158d969169b8a5ca197c30c",
+      "verdict": "Safe"
+    },
+    "a_custody_position_keeps_the_refusal_at_the_return#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "addcca065c3534bbe85abbf3f1bd69f5a477c8407156a2fd8251e589cba27109",
+      "verdict": "Unknown"
+    },
+    "a_file_scope_record_object_admits_scalar_store_and_refuses_pointer_store#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b0b52e50e3b91db5be3142c9d3f22cfdf02db16faa61a41684fc6d948b9b3227",
+      "verdict": "Safe"
+    },
+    "a_file_scope_record_object_admits_scalar_store_and_refuses_pointer_store#02": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "519a76e4f3bb4d7ad72fe6b37208e09ee5f1027a0971bbdd39fa12d011a2f108",
+      "verdict": "Unknown"
+    },
+    "a_hop_through_a_member_keeps_the_refusal#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dfa3eccdecb6c831f3faa6db2f945d9d08ccce7d453d4256ccebb985ad4f2949",
+      "verdict": "Unknown"
+    },
+    "a_pointer_value_read_from_a_record_object_keeps_the_refusal#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "414fa05ba78ecb5feff2b306c6ebcc38f4db49819fb4445c88186c678b585f48",
+      "verdict": "Unknown"
+    },
+    "a_released_root_read_at_the_return_is_refused#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }",
+        "UnknownAlias { variable: \"s->name/s\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "85d3360597e8d08039947992c8a71ed879f8b716cc4b36855d048553272dc908",
+      "verdict": "Unknown"
+    },
+    "a_scalar_return_reads_its_one_call_as_b01_with_its_actuals#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "106b25e14d7b179ac1e863294c162d599d0ece0926d85b13c82d3c75915d651d",
+      "verdict": "Safe"
+    },
+    "a_scalar_store_into_an_addressed_record_object_is_read#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e0ffd59fb8b800450e9010eea5fe596dc7a646a2a924c691216eb10f845fec3b",
+      "verdict": "Safe"
+    },
+    "a_scalar_store_into_an_addressed_record_object_is_read#02": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "26fa4b4f2f7fc9060b9a5809acd00e36a45fe185fd9035b35998a4d74fed1cc0",
+      "verdict": "Safe"
+    },
+    "a_scalar_store_through_a_custody_free_union_member_is_read#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b9d54224256d4a1ee01b29b96b3cf605156d233374e4476e4a5437cc242a318f",
+      "verdict": "Safe"
+    },
+    "a_static_record_object_admits_scalar_store_and_refuses_pointer_store#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "689d1aecb3ac578a3faf8eb633208b648a5003362f998c82f177982d0e9551ca",
+      "verdict": "Safe"
+    },
+    "a_static_record_object_admits_scalar_store_and_refuses_pointer_store#02": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "623c54d9c1c9b7303e28f4930894cfbbccfa74dcc4ece4f203d10bacfc5ca7eb",
+      "verdict": "Safe"
+    },
+    "a_static_record_object_admits_scalar_store_and_refuses_pointer_store#03": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eead446bcf17e401c112a828200a6c374a6b9c252b3899d7b7bddd437dd99f52",
+      "verdict": "Unknown"
+    },
+    "a_whole_call_return_reads_its_member_actuals_as_the_statement_would#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0d6df615f81231097c975a04082953bb0e1b54ac31f0bae10571d489d2b46a09",
+      "verdict": "Safe"
+    },
+    "a_whole_call_return_reads_its_member_actuals_as_the_statement_would#02": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e9e3e718ccddff0675e5b88ac30b9ef8683c2294d9c038ac128a2f498b2074a3",
+      "verdict": "Safe"
+    },
+    "an_owned_result_of_a_whole_call_return_escapes_to_the_caller#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3ed783a45aa0044c5247312dfc8cf14ff50b3926847983f98de78519d0eae56b",
+      "verdict": "Safe"
+    },
+    "an_uncontracted_callee_keeps_the_refusal_at_the_return#01": {
+      "contracts": "indirect_access_sole_blockers",
+      "contracts_sha256": "e82e1f5636be6935da698e4a5a631c81d2ad9c51c61257be1d8701e26f0a66d4",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `is_unknown`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1948798ddbcbf57e76c14cdd2450e5d10dd000dac52631ad21b03fa0470e27ea",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "indirect_access_sole_blockers"
+}

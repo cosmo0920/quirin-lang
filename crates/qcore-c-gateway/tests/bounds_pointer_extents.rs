@@ -39,6 +39,9 @@
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long`, no
 //! `typedef enum`, one `subject` function per `source` string).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::index_extent::{
     BoundsFunctionRow, BoundsUnitReport, analyze_bounds_c11, check_bounds_report, row_verdict,
 };
@@ -86,6 +89,7 @@ fn analyze(source: &str) -> (BoundsUnitReport, BoundsFunctionRow) {
         .row("subject")
         .unwrap_or_else(|| panic!("`subject` missing from bounds report: {report:#?}"))
         .clone();
+    verdict_lock::record_running_case(&text, row.verdict, row.reasons.clone());
     (report, row)
 }
 
@@ -201,9 +205,8 @@ fn pointer_passed_across_unmodeled_call_stays_unknown_missing_extent() {
     if !clang_available() {
         return;
     }
-    let (_, row) = analyze(
-        "void subject(void) { int a[4]; a[0] = 0; uncontracted_step(a); a[1] = 1; }",
-    );
+    let (_, row) =
+        analyze("void subject(void) { int a[4]; a[0] = 0; uncontracted_step(a); a[1] = 1; }");
     assert_eq!(row_verdict(&row), BoundsVerdict::Unknown, "{row:#?}");
     assert_ne!(row.verdict, "Safe");
     assert!(has_missing_extent(&row), "{row:#?}");
@@ -244,9 +247,59 @@ fn fixed_array_proved_loop_bounded_write_certifies_safe() {
     if !clang_available() {
         return;
     }
-    let (_, row) = analyze(
-        "void subject(void) { int a[4]; for (int i = 0; i < 4; i++) { a[i] = 0; } }",
-    );
+    let (_, row) =
+        analyze("void subject(void) { int a[4]; for (int i = 0; i < 4; i++) { a[i] = 0; } }");
     assert_eq!(row_verdict(&row), BoundsVerdict::Safe, "{row:#?}");
     assert_eq!(row.verdict, "Safe");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/bounds_pointer_extents.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "bounds_pointer_extents",
+        "subject",
+        "bounds_pointer_extents",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "pure_missing_extent_never_certifies_in_bounds",
+                pure_missing_extent_never_certifies_in_bounds as fn(),
+            ),
+            (
+                "formal_pointer_parameter_write_stays_unknown_missing_extent",
+                formal_pointer_parameter_write_stays_unknown_missing_extent as fn(),
+            ),
+            (
+                "struct_pointer_member_write_stays_unknown_missing_extent",
+                struct_pointer_member_write_stays_unknown_missing_extent as fn(),
+            ),
+            (
+                "uncontracted_call_returned_pointer_write_stays_unknown_missing_extent",
+                uncontracted_call_returned_pointer_write_stays_unknown_missing_extent as fn(),
+            ),
+            (
+                "pointer_passed_across_unmodeled_call_stays_unknown_missing_extent",
+                pointer_passed_across_unmodeled_call_stays_unknown_missing_extent as fn(),
+            ),
+            (
+                "fixed_array_out_of_bounds_write_never_certifies_safe",
+                fixed_array_out_of_bounds_write_never_certifies_safe as fn(),
+            ),
+            (
+                "fixed_array_proved_constant_write_certifies_safe",
+                fixed_array_proved_constant_write_certifies_safe as fn(),
+            ),
+            (
+                "fixed_array_proved_loop_bounded_write_certifies_safe",
+                fixed_array_proved_loop_bounded_write_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/bounds_pointer_extents.verdicts.lock"));
 }

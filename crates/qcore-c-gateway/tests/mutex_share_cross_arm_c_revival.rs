@@ -52,14 +52,16 @@
 //! for pointer-sized widths, opaque struct typedefs for sync objects, and no
 //! hosted headers. Synthetic contracts use `.qv`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
-use qcore_c_gateway::parallel_race::{ParallelVerdict, analyze_c_units_parallel};
+use qcore_c_gateway::parallel_race::ParallelVerdict;
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_contract::parallel_contract::{
     ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
@@ -68,6 +70,28 @@ use qcore_core::transfer::{
     AdmittedTransfer, ShareProtocol, TransferKind, TransferMode, TransferRefusal, admits,
     admits_capture, received_kind,
 };
+
+/// Analyzes the units, and reports the case to the lock replay.
+fn analyze_c_units_parallel(
+    units: &[(String, String)],
+    contracts: &ParallelContractTable,
+) -> qcore_c_gateway::parallel_race::ParallelAuditReport {
+    let report = qcore_c_gateway::parallel_race::analyze_c_units_parallel(units, contracts);
+    let source = units
+        .iter()
+        .map(|(name, text)| format!("// unit: {name}\n{text}"))
+        .collect::<String>();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", report.verdict),
+        report
+            .diagnostics
+            .iter()
+            .map(|one| format!("{one:?}"))
+            .collect(),
+    );
+    report
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ArmCGateOutcome {
@@ -96,9 +120,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent MUTEX-SHARE-CROSS-ARM-C-REVIVAL test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent MUTEX-SHARE-CROSS-ARM-C-REVIVAL test: {reason}");
             false
         }
     }
@@ -183,13 +205,14 @@ fn analyze_legacy_entry(
     contracts: &ResourceContracts,
 ) -> LegacyFunctionSummary {
     let source = format!("{LEGACY_DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         contracts,
+        &format!("entry: {entry}; contracts: the case's own set"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -323,7 +346,11 @@ fn mismatched_sharing_protocols_refuse_fail_closed_in_transfer_judgment() {
     // `[OwnedBuffer, ProtectedResource]` admit.
     let mut admitted_kinds = Vec::new();
     for kind in TransferKind::ALL {
-        let res = admits_capture(kind, TransferMode::ShareUnderMutex, TransferKind::MutexShare);
+        let res = admits_capture(
+            kind,
+            TransferMode::ShareUnderMutex,
+            TransferKind::MutexShare,
+        );
         let outcome = arm_c_protocol_gate(res);
         assert_ne!(
             outcome,
@@ -463,7 +490,11 @@ fn matching_checked_mutex_protocol_admits_via_arm_c_gate_and_transfer_judgment()
     );
 
     for kind in [TransferKind::ProtectedResource, TransferKind::OwnedBuffer] {
-        let res = admits_capture(kind, TransferMode::ShareUnderMutex, TransferKind::MutexShare);
+        let res = admits_capture(
+            kind,
+            TransferMode::ShareUnderMutex,
+            TransferKind::MutexShare,
+        );
         assert_eq!(
             res,
             Ok(AdmittedTransfer::ShareUnderMutex(
@@ -557,4 +588,64 @@ int run_parent(struct mutex_box *ctx) {
         report.diagnostics
     );
     assert!(report.worker_entries.contains("worker_matching_mutex"));
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/mutex_share_cross_arm_c_revival.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "mutex_share_cross_arm_c_revival",
+        "per-case",
+        "mutex_share_cross_arm_c_revival",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "mutex_share_cross_arm_c_revival.qv",
+                ALLOC_ONLY_CONTRACTS_QV,
+            ),
+            (
+                "mutex_share_cross_arm_c_revival.mutex_contracts_qv.qv",
+                MUTEX_CONTRACTS_QV,
+            ),
+        ]),
+        &[
+            (
+                "arm_c_gate_refuses_every_non_checked_mutex_protocol_and_transfer_form",
+                arm_c_gate_refuses_every_non_checked_mutex_protocol_and_transfer_form as fn(),
+            ),
+            (
+                "mismatched_sharing_protocols_refuse_fail_closed_in_transfer_judgment",
+                mismatched_sharing_protocols_refuse_fail_closed_in_transfer_judgment as fn(),
+            ),
+            (
+                "gateway_c_uncontracted_non_mutex_and_mutex_sync_crossings_stay_unknown",
+                gateway_c_uncontracted_non_mutex_and_mutex_sync_crossings_stay_unknown as fn(),
+            ),
+            (
+                "gateway_parallel_mismatched_non_mutex_lock_protocol_is_refused_fail_closed",
+                gateway_parallel_mismatched_non_mutex_lock_protocol_is_refused_fail_closed
+                    as fn(),
+            ),
+            (
+                "matching_checked_mutex_protocol_admits_via_arm_c_gate_and_transfer_judgment",
+                matching_checked_mutex_protocol_admits_via_arm_c_gate_and_transfer_judgment
+                    as fn(),
+            ),
+            (
+                "gateway_c_balanced_contracted_mutex_crossing_certifies_safe",
+                gateway_c_balanced_contracted_mutex_crossing_certifies_safe as fn(),
+            ),
+            (
+                "gateway_parallel_matching_mutex_crossing_is_safe",
+                gateway_parallel_matching_mutex_crossing_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/mutex_share_cross_arm_c_revival.verdicts.lock"
+    ));
 }

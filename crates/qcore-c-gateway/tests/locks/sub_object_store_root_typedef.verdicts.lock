@@ -1,0 +1,329 @@
+{
+  "cases": {
+    "defining_pointer_typedef_roots_are_admitted#01": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "89045c1def22fdadda257830e56709a1f6a0a93bbed9e12d330fbfd96632fc10",
+      "verdict": "Safe"
+    },
+    "defining_pointer_typedef_roots_are_admitted#02": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ce3935f32c699212cff437bc9ac55e6722924c69f7996fa68b262d0a3a01fc1f",
+      "verdict": "Safe"
+    },
+    "defining_pointer_typedef_roots_are_admitted#03": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cb7304db4d88269ba18b0c1ce0884a8b6b306fe2befa73e85eb03a909a2a3307",
+      "verdict": "Safe"
+    },
+    "defining_pointer_typedef_roots_are_admitted#04": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "18b698a7bb2c0cb5b65c2fce965403080b908f102344d714d05070ae7ac5efab",
+      "verdict": "Safe"
+    },
+    "defining_pointer_typedef_roots_are_admitted#05": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "272b1215fce572d56e3092a1ed12eaeb432b0b9e46722da42c85068d24f32379",
+      "verdict": "Safe"
+    },
+    "defining_pointer_typedef_roots_are_admitted#06": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3b6e55afcc07f86caf0ef16b5c85f5a041f52b0fb33c43bfb93fa081592c8efc",
+      "verdict": "Safe"
+    },
+    "file_scope_roots_refuse#01": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b5b7ce422b0699be241152607d8af6f69c857672dbc9a45bee0fa94ef6c412a3",
+      "verdict": "Unknown"
+    },
+    "file_scope_roots_refuse#02": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_rec_ptr` is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f6c8591decf93df746fcca4746a95254c14a697b4eff0039a242edf39f52c340",
+      "verdict": "Unknown"
+    },
+    "owned_and_formal_value_stores_and_freed_bases_refuse#01": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3f128e60057cfee10f289cd1847a9f83d8fb2f55d5e475ee8dc921280eca68c5",
+      "verdict": "Unknown"
+    },
+    "owned_and_formal_value_stores_and_freed_bases_refuse#02": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cf4bf27c8fdb2567adf629c5996d11025c950a3baee2077427535c8fd003c3bd",
+      "verdict": "Unknown"
+    },
+    "owned_and_formal_value_stores_and_freed_bases_refuse#03": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2b151fba23beb76faea8d9e491034f7f3d887b0ef61392d9aa077a315e99980c",
+      "verdict": "Unknown"
+    },
+    "owned_and_formal_value_stores_and_freed_bases_refuse#04": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r/s\" }",
+        "UnknownAlias { variable: \"s\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e9e116816ce808e4717bed6c39a860f3cc98f4ef58ff38c990af12e13eaa1f37",
+      "verdict": "Unknown"
+    },
+    "owned_and_formal_value_stores_and_freed_bases_refuse#05": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3ccb774f0c1385278397b44b4f41a221ac57ecba2a76a901a568481bc491b7a5",
+      "verdict": "Unknown"
+    },
+    "pointer_typedef_roots_are_admitted#01": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4224ec094d6f8623f32846faaf8ba3d7621ac9351dce9e3f9c2d24ce8620d8f6",
+      "verdict": "Safe"
+    },
+    "pointer_typedef_roots_are_admitted#02": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "188968d5963b222264d8257fb3455ab7ec4c34bb182e5259a251d98f881f03db",
+      "verdict": "Safe"
+    },
+    "pointer_typedef_roots_are_admitted#03": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "aa5b49142927765c8f81e5894cf2da682ab5a2394a8de2ecc87d6069a070ed26",
+      "verdict": "Safe"
+    },
+    "pointer_typedef_roots_are_admitted#04": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8baac672eb4ab8db7514a72191e38e093e79d833ea7c80e3cede29b8565a7360",
+      "verdict": "Safe"
+    },
+    "pointer_typedef_roots_are_admitted#05": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0f15d668003c923b796cf1b5f3d5601d51afcab0cddb1bfbc275c0e63d052cb6",
+      "verdict": "Safe"
+    },
+    "pointer_typedef_roots_are_admitted#06": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "98072a89dbfbe8b22e9beec29f7d069e26c2334f223c81e5c6f05ae06794073e",
+      "verdict": "Safe"
+    },
+    "pointer_typedef_roots_are_admitted#07": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "db333142cdbf6b2a0a0597c187eae07640cce4b2c75cd391bb5b641f464f0390",
+      "verdict": "Safe"
+    },
+    "pointer_typedef_roots_are_admitted#08": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b8ac30eb32967c32683514782730d823e5a36a87fc300d145f52b450648e3957",
+      "verdict": "Safe"
+    },
+    "union_and_incomplete_typedef_roots_refuse#01": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ef04d982b3d4d373069a744e47408b637fe9c32d941788bf2cf9ec8946225423",
+      "verdict": "Unknown"
+    },
+    "union_and_incomplete_typedef_roots_refuse#02": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f7fd9c041c7e18b1a3070ccbad1f949df6f3071f8af9487e495c045faef7f058",
+      "verdict": "Unknown"
+    },
+    "union_and_incomplete_typedef_roots_refuse#03": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5cede02cb87aec51394b57da427512d3f91e66f4227759dcc8b6a78bf539551c",
+      "verdict": "Unknown"
+    },
+    "union_and_incomplete_typedef_roots_refuse#04": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b2510531f0ec93c7e70918bfb5e66f8cf78ea3383ef20a2c419c2eae7d0351db",
+      "verdict": "Unknown"
+    },
+    "union_and_incomplete_typedef_roots_refuse#05": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f2cbd5d4a9e32eda538481d4de0cd172c089ac4c702d41cb2b004b7b90ea813b",
+      "verdict": "Unknown"
+    },
+    "untagged_struct_typedef_roots_are_admitted#01": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e0ced100c3d1bf074b5c4b3a0b0b0a1526541f8c30ea3da62cf371327558987e",
+      "verdict": "Safe"
+    },
+    "untagged_struct_typedef_roots_are_admitted#02": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ffccb65eeae57e2b7bd7b279095a3cea78552d4e76b57b610fe6231a088bb06d",
+      "verdict": "Safe"
+    },
+    "untagged_struct_typedef_roots_are_admitted#03": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d3c7097965649efd3dea049793a7cfc6b8945cd85d1a83601bf165e9403b8a24",
+      "verdict": "Safe"
+    },
+    "untagged_struct_typedef_roots_are_admitted#04": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e66ce6a7b5b84c916c4565be7464e5898f0b001ada9f8e4c256256560d07ae83",
+      "verdict": "Safe"
+    },
+    "untagged_struct_typedef_roots_are_admitted#05": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7d0c70c45e0498efa595f4cab7b6329811dd0310dfd444c4d3f14d2ce2655b6e",
+      "verdict": "Safe"
+    },
+    "untagged_struct_typedef_roots_are_admitted#06": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7c8a198b37a865789c74f7e24e94a39ac706b3f346f0a6cd8fff597a31d04140",
+      "verdict": "Safe"
+    },
+    "untagged_struct_typedef_roots_are_admitted#07": {
+      "contracts": "sub_object_store_root_typedef",
+      "contracts_sha256": "b7c5da8e0769881bb1204d936b4c68076960d79dbb0a8998010f65046f0febcf",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e64492bb401a76ef7202242127e69723c3d9a6100e9dd3a93e35a782d44a51e5",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "sub_object_store_root_typedef"
+}

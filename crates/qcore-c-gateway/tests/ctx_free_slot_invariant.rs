@@ -46,11 +46,14 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -110,16 +113,17 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent CTX-C6-FREE-SLOT-INVARIANT test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent CTX-C6-FREE-SLOT-INVARIANT test: {reason}");
             false
         }
     }
 }
 
 fn slot_contracts() -> ResourceContracts {
-    let sources = BTreeMap::from([("test/slot_resources.qv".to_owned(), SLOT_CONTRACTS_QV.to_owned())]);
+    let sources = BTreeMap::from([(
+        "test/slot_resources.qv".to_owned(),
+        SLOT_CONTRACTS_QV.to_owned(),
+    )]);
     load_resource_contract_sources(&sources).expect("test .qv contract module loads")
 }
 
@@ -139,13 +143,14 @@ impl Run {
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
     let text = format!("{HEADERS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -199,7 +204,11 @@ fn closing_fd_without_freeing_ssl_stays_non_safe() {
                         void *ssl = q_alloc(8); \
                         if (fd >= 0) { k_close(fd); } }";
     let local_run = run_subject(local_source, &contracts);
-    assert_eq!(local_run.status, AnalysisStatus::Unsafe, "{local_source}: {local_run:?}");
+    assert_eq!(
+        local_run.status,
+        AnalysisStatus::Unsafe,
+        "{local_source}: {local_run:?}"
+    );
     assert!(local_run.has_leak(), "{local_source}: {local_run:?}");
 }
 
@@ -343,4 +352,47 @@ fn explicit_free_before_overwrite_and_guards_certify_safe() {
                   if (ssl) { q_free(ssl); } }";
     let run = run_subject(source, &contracts);
     assert_eq!(run.status, AnalysisStatus::Safe, "{source}: {run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ctx_free_slot_invariant.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ctx_free_slot_invariant",
+        "subject",
+        "ctx_free_slot_invariant",
+        &verdict_lock::canonical_contracts_sha256(&[("test/slot_resources.qv", SLOT_CONTRACTS_QV)]),
+        &[
+            (
+                "closing_fd_without_freeing_ssl_stays_non_safe",
+                closing_fd_without_freeing_ssl_stays_non_safe as fn(),
+            ),
+            (
+                "overwrite_struct_ssl_under_fd_guard_without_ssl_check_stays_non_safe",
+                overwrite_struct_ssl_under_fd_guard_without_ssl_check_stays_non_safe as fn(),
+            ),
+            (
+                "overwrite_local_ssl_under_fd_guard_without_free_stays_unsafe_leak",
+                overwrite_local_ssl_under_fd_guard_without_free_stays_unsafe_leak as fn(),
+            ),
+            (
+                "single_field_early_return_without_releasing_other_field_stays_unsafe_leak",
+                single_field_early_return_without_releasing_other_field_stays_unsafe_leak as fn(),
+            ),
+            (
+                "independent_explicit_fd_and_ssl_guards_certify_safe",
+                independent_explicit_fd_and_ssl_guards_certify_safe as fn(),
+            ),
+            (
+                "explicit_free_before_overwrite_and_guards_certify_safe",
+                explicit_free_before_overwrite_and_guards_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ctx_free_slot_invariant.verdicts.lock"));
 }

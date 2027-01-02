@@ -1,0 +1,90 @@
+{
+  "cases": {
+    "borrowed_pthread_create_without_free_stays_non_safe#01": {
+      "contracts": "rscm_thread_spawn_libc_callbacks",
+      "contracts_sha256": "e83dbfa481ecd38e542d3dea2761af3aeb5d516a429f34e61e47fb2a60fd0bb1",
+      "diagnostics": [
+        "Leak { acquisition_line: 15 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0df9f3ebadc6645c8be2e7d8a5c118b223c7ebcf273621178016622ac38f1d47",
+      "verdict": "Unsafe"
+    },
+    "positive_control_direct_alloc_borrowed_helper_then_free_certifies_safe#01": {
+      "contracts": "rscm_thread_spawn_libc_callbacks",
+      "contracts_sha256": "e83dbfa481ecd38e542d3dea2761af3aeb5d516a429f34e61e47fb2a60fd0bb1",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "215b43177677eb605ce8c4b60f6be8b8d37c42c043032cf6b36a946257d52f2c",
+      "verdict": "Safe"
+    },
+    "positive_control_direct_alloc_then_free_certifies_safe#01": {
+      "contracts": "rscm_thread_spawn_libc_callbacks",
+      "contracts_sha256": "e83dbfa481ecd38e542d3dea2761af3aeb5d516a429f34e61e47fb2a60fd0bb1",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "65dffc7a6bf87a0d340a219a43b6bf9c2e282583b03587e89fd0680e95bfaa15",
+      "verdict": "Safe"
+    },
+    "sync_callback_pthread_create_with_unmodeled_or_effectful_worker_stays_non_safe#01": {
+      "contracts": "rscm_thread_spawn_libc_callbacks",
+      "contracts_sha256": "e83dbfa481ecd38e542d3dea2761af3aeb5d516a429f34e61e47fb2a60fd0bb1",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_create`: callback `unmodeled_worker` (from `unmodeled_worker`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "73994bae2aef437c994554a06c89603a5dc0ab4bb696d0d0843f2fff52142d0a",
+      "verdict": "Unknown"
+    },
+    "sync_callback_pthread_create_with_unmodeled_or_effectful_worker_stays_non_safe#02": {
+      "contracts": "rscm_thread_spawn_libc_callbacks",
+      "contracts_sha256": "e83dbfa481ecd38e542d3dea2761af3aeb5d516a429f34e61e47fb2a60fd0bb1",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_create`: callback `releasing_worker` (from `releasing_worker`) is not custody-neutral per call (callback-effectful)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "87c54b343b0d54078c82f2a7b3e8e33453d3f3f2f5a88a87e110b79dcee1667d",
+      "verdict": "Unknown"
+    },
+    "sync_callback_pthread_create_with_unmodeled_or_effectful_worker_stays_non_safe#03": {
+      "contracts": "rscm_thread_spawn_libc_callbacks",
+      "contracts_sha256": "e83dbfa481ecd38e542d3dea2761af3aeb5d516a429f34e61e47fb2a60fd0bb1",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_create`: the callback `cb` is not a closed set of functions (formal) (callback-undecided)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "463f3f4832a268cfc1f25ffda56d8a2ee9b5421dd1439a9783908ce4f9638ab9",
+      "verdict": "Unknown"
+    },
+    "uncontracted_pthread_create_with_owned_arg_stays_fail_closed#01": {
+      "contracts": "rscm_thread_spawn_libc_callbacks",
+      "contracts_sha256": "e83dbfa481ecd38e542d3dea2761af3aeb5d516a429f34e61e47fb2a60fd0bb1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_create`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4228a4d1d107921a93d7cf0bd84d4c4e895ea55435bd0bad365647bc1f77de20",
+      "verdict": "Unknown"
+    },
+    "uncontracted_pthread_create_with_owned_arg_stays_fail_closed#02": {
+      "contracts": "rscm_thread_spawn_libc_callbacks",
+      "contracts_sha256": "e83dbfa481ecd38e542d3dea2761af3aeb5d516a429f34e61e47fb2a60fd0bb1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_create`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5e935808ee5aaef85d49c84a5574feb40b0a75f10e75e8c85a498ebbfe3d6ce7",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "rscm_thread_spawn_libc_callbacks"
+}

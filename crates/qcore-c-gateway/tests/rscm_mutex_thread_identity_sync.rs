@@ -46,12 +46,14 @@
 //! at contract positions, no `typedef enum`, no `#include`). Synthetic trusted
 //! test contracts use the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -63,9 +65,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent RSCM-MUTEX-THREAD-IDENTITY-SYNC test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent RSCM-MUTEX-THREAD-IDENTITY-SYNC test: {reason}");
             false
         }
     }
@@ -174,19 +174,16 @@ fn load_contracts(source: &str) -> ResourceContracts {
         .expect("synthetic rscm_mutex_thread_identity_sync.qv contracts load")
 }
 
-fn analyze_entry(
-    entry: &str,
-    body: &str,
-    contracts: &ResourceContracts,
-) -> LegacyFunctionSummary {
+fn analyze_entry(entry: &str, body: &str, contracts: &ResourceContracts) -> LegacyFunctionSummary {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         contracts,
+        &format!("entry: {entry}; contracts: the case's own set"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -378,10 +375,12 @@ fn undischarged_thread_sync_stays_unknown_and_unsupported_ops_are_rejected() {
         ),
     ] {
         let sources = BTreeMap::from([(format!("reject_{op_name}.qv"), decl.to_owned())]);
-        let err = load_resource_contract_sources(&sources)
-            .expect_err(&format!("`resource_thread_sync(..., {op_name})` must be rejected"));
+        let err = load_resource_contract_sources(&sources).expect_err(&format!(
+            "`resource_thread_sync(..., {op_name})` must be rejected"
+        ));
         assert!(
-            err.to_string().contains("unsupported thread-synchronization requirement"),
+            err.to_string()
+                .contains("unsupported thread-synchronization requirement"),
             "unexpected error for `{op_name}`: {err}"
         );
     }
@@ -463,4 +462,58 @@ int subject(q_pthread_mutex_t *m, q_pthread_t owner) {
         "contracted thread-identity + mutex lock/unlock around balanced alloc/free should certify Safe: {:?}",
         row.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/rscm_mutex_thread_identity_sync.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "rscm_mutex_thread_identity_sync",
+        "per-case",
+        "rscm_mutex_thread_identity_sync",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "rscm_mutex_thread_identity_sync.qv",
+                ALLOC_ONLY_CONTRACTS_QV,
+            ),
+            (
+                "rscm_mutex_thread_identity_sync.full_sync_contracts_qv.qv",
+                FULL_SYNC_CONTRACTS_QV,
+            ),
+        ]),
+        &[
+            (
+                "uncontracted_mutex_and_thread_identity_calls_stay_unknown",
+                uncontracted_mutex_and_thread_identity_calls_stay_unknown as fn(),
+            ),
+            (
+                "contracted_mutex_lock_unlock_does_not_discharge_leak",
+                contracted_mutex_lock_unlock_does_not_discharge_leak as fn(),
+            ),
+            (
+                "contracted_mutex_lock_on_released_heap_mutex_is_unsafe",
+                contracted_mutex_lock_on_released_heap_mutex_is_unsafe as fn(),
+            ),
+            (
+                "undischarged_thread_sync_stays_unknown_and_unsupported_ops_are_rejected",
+                undischarged_thread_sync_stays_unknown_and_unsupported_ops_are_rejected as fn(),
+            ),
+            (
+                "contracted_mutex_lock_unlock_around_balanced_alloc_free_certifies_safe",
+                contracted_mutex_lock_unlock_around_balanced_alloc_free_certifies_safe as fn(),
+            ),
+            (
+                "contracted_thread_identity_and_mutex_sync_balanced_certifies_safe",
+                contracted_thread_identity_and_mutex_sync_balanced_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/rscm_mutex_thread_identity_sync.verdicts.lock"
+    ));
 }

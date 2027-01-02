@@ -29,11 +29,14 @@
 //! headers) for LLP64 (Windows MSVC) parity. Each fixture defines one function
 //! per `source` string.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, CCompilerDialect, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    UnrestrictedLegacyResult,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -100,7 +103,7 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> (AnalysisStatus, Vec<LegacyDiagnosticKind>) {
     let source = format!("{PRELUDE}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             dialect: CCompilerDialect::Gnu17,
@@ -108,6 +111,7 @@ fn analyze(body: &str) -> (AnalysisStatus, Vec<LegacyDiagnosticKind>) {
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("valid fixture rejected: {error:?}\n{source}"));
     let summary = match outcome {
@@ -327,4 +331,70 @@ fn self_published_element_unlinked_and_freed_in_same_body_is_safe() {
          mk_list_add(&e->_head, &q->items); mk_list_del(&e->_head); x_free(e); }",
     );
     assert_eq!(status, AnalysisStatus::Safe, "{diagnostics:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/formal_entry_unlink.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "formal_entry_unlink",
+        "subject",
+        "formal_entry_unlink",
+        &verdict_lock::canonical_contracts_sha256(&[("formal_entry_unlink.qcore", CONTRACTS)]),
+        &[
+            (
+                "destructor_unlinking_formal_embedded_head_and_freeing_is_refused_fail_closed",
+                destructor_unlinking_formal_embedded_head_and_freeing_is_refused_fail_closed
+                    as fn(),
+            ),
+            (
+                "formal_entry_unlink_alone_without_free_is_refused_fail_closed",
+                formal_entry_unlink_alone_without_free_is_refused_fail_closed as fn(),
+            ),
+            (
+                "formal_entry_unlink_through_local_alias_is_refused_fail_closed",
+                formal_entry_unlink_through_local_alias_is_refused_fail_closed as fn(),
+            ),
+            (
+                "formal_entry_unlink_via_container_of_formal_is_refused_fail_closed",
+                formal_entry_unlink_via_container_of_formal_is_refused_fail_closed as fn(),
+            ),
+            (
+                "unlink_from_local_container_without_outliving_root_is_refused_fail_closed",
+                unlink_from_local_container_without_outliving_root_is_refused_fail_closed as fn(),
+            ),
+            (
+                "caller_publishing_obj_then_calling_uncontracted_formal_unlink_destructor_is_non_safe",
+                caller_publishing_obj_then_calling_uncontracted_formal_unlink_destructor_is_non_safe
+                    as fn(),
+            ),
+            (
+                "plain_released_summary_would_accuse_publishing_caller_as_release_after_escape",
+                plain_released_summary_would_accuse_publishing_caller_as_release_after_escape
+                    as fn(),
+            ),
+            (
+                "foreign_unlink_through_named_queue_formal_then_free_is_safe",
+                foreign_unlink_through_named_queue_formal_then_free_is_safe as fn(),
+            ),
+            (
+                "foreign_unlink_through_named_list_formal_then_free_is_safe",
+                foreign_unlink_through_named_list_formal_then_free_is_safe as fn(),
+            ),
+            (
+                "foreign_unlink_first_element_through_named_queue_formal_then_free_is_safe",
+                foreign_unlink_first_element_through_named_queue_formal_then_free_is_safe as fn(),
+            ),
+            (
+                "self_published_element_unlinked_and_freed_in_same_body_is_safe",
+                self_published_element_unlinked_and_freed_in_same_body_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/formal_entry_unlink.verdicts.lock"));
 }

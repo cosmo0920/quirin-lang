@@ -31,19 +31,22 @@
 //!      with a branch-condition refusal.
 //! - Positive controls:
 //!   4. Admitted null check (`p != (void *)0`) left-of-call in `&&` certifies
-//!      `Safe` with certificate recheck.
+//!   `Safe` with certificate recheck.
 //!   5. Admitted scalar comparison (`flag > 0`) left-of-call and right-of-call
-//!      in `&&` and `||` certifies `Safe` with certificate recheck.
+//!   in `&&` and `||` certifies `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -123,13 +126,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -393,4 +397,60 @@ void subject(int flag) {{
             "admitted scalar comparison `{cond}` must have no diagnostics: {run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/condition_call_free_operand.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "condition_call_free_operand",
+        "subject",
+        "condition_call_free_operand",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "condition_call_free_operand.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "volatile_member_left_of_call_in_and_stays_unknown",
+                volatile_member_left_of_call_in_and_stays_unknown as fn(),
+            ),
+            (
+                "volatile_member_right_of_call_in_and_stays_unknown",
+                volatile_member_right_of_call_in_and_stays_unknown as fn(),
+            ),
+            (
+                "volatile_member_left_of_call_in_or_stays_unknown",
+                volatile_member_left_of_call_in_or_stays_unknown as fn(),
+            ),
+            (
+                "volatile_member_right_of_call_in_or_stays_unknown",
+                volatile_member_right_of_call_in_or_stays_unknown as fn(),
+            ),
+            (
+                "vla_sizeof_increment_beside_call_in_and_and_or_stays_unknown",
+                vla_sizeof_increment_beside_call_in_and_and_or_stays_unknown as fn(),
+            ),
+            (
+                "volatile_cast_deref_beside_call_in_and_and_or_stays_unknown",
+                volatile_cast_deref_beside_call_in_and_and_or_stays_unknown as fn(),
+            ),
+            (
+                "null_check_left_of_call_in_and_certifies_safe",
+                null_check_left_of_call_in_and_certifies_safe as fn(),
+            ),
+            (
+                "scalar_comparison_beside_call_in_and_and_or_certifies_safe",
+                scalar_comparison_beside_call_in_and_and_or_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/condition_call_free_operand.verdicts.lock"
+    ));
 }

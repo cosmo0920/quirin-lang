@@ -171,7 +171,6 @@ fn unknown(keys: &[&str]) -> (&'static str, Vec<String>) {
 const BRANCH: &str = "unsupported:unmodeled call, aggregate or indirect access in branch condition";
 const RETURN: &str =
     "unsupported:unmodeled call, aggregate or indirect access in return expression";
-const GATE: &str = "unsupported:indirect memory access is outside the resource projection";
 
 // ---------------------------------------------------------------- step 1
 
@@ -196,9 +195,9 @@ fn an_address_keeps_every_custody_and_root_refusal() {
     assert_eq!(uncontracted.0, "Unknown");
     let tracked = "void w(int n) { struct c_q *q = c_make(n); if (!q) return; \
         c_lock(&q->lock); c_drop(q); }";
-    let (status, keys) = outcome(tracked);
-    assert_eq!(status, "Unknown");
-    assert!(keys.contains(&GATE.to_owned()), "{keys:?}");
+    // Deliberate pin update, card W44-CALL-ARGUMENT-UNTYPED-ACTUAL: the object
+    // is live and non-null at the call. Released or unchecked, it is refused.
+    assert_eq!(outcome(tracked), ("Safe", vec![]));
     assert_eq!(
         outcome("c_mtx *w(struct c_q *q) { return &q->lock; }"),
         unknown(&[RETURN])
@@ -214,6 +213,13 @@ fn an_address_keeps_every_custody_and_root_refusal() {
     assert_eq!(outcome(body), ("Safe", vec![]), "{body}");
     let body = "void w(int n, int i) { struct c_q *q = c_make(n); if (!q) return; c_drop(q); c_peek(&q->arr[i]); }";
     assert_ne!(outcome(body).0, "Safe", "{body}");
+    // The re-pinned `tracked` form above, released or unchecked.
+    for body in [
+        "void w(int n) { struct c_q *q = c_make(n); if (!q) return; c_drop(q); c_lock(&q->lock); }",
+        "void w(int n) { struct c_q *q = c_make(n); c_lock(&q->lock); if (q) c_drop(q); }",
+    ] {
+        assert_ne!(outcome(body).0, "Safe", "{body}");
+    }
 }
 
 /// The soundness interlock (rule 10l's disputed set): a root bound only by a
@@ -284,9 +290,13 @@ fn an_operand_repeated_on_its_line_is_matched_inside_its_condition() {
     let guard =
         "int w(struct c_q *q) { if (q->head.first && q->head.first->v) return 1; return 0; }";
     assert_eq!(outcome(guard), safe());
-    // Two leaves with the same tokens in one controlling expression refuse.
+    // Two leaves with the same tokens in one controlling expression: the chain
+    // route reads the expression whole (deliberate pin update, card
+    // W44-CHAIN-INCOMPLETE-RECORD); a null link is still refused.
     let twice = "int w(struct c_q *q, int c) { if (c ? q->head.first : q->head.first) return 1; return 0; }";
-    assert_eq!(outcome(twice), unknown(&[BRANCH]));
+    assert_eq!(outcome(twice), safe());
+    let null_link = "int w(struct c_q *q, int c) { q->head.first = 0; if (c ? q->head.first->v : q->head.first->v) return 1; return 0; }";
+    assert_ne!(outcome(null_link).0, "Safe");
 }
 
 // ---------------------------------------------------------------- step 3

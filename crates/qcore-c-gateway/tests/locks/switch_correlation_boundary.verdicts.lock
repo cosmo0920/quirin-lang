@@ -1,0 +1,139 @@
+{
+  "cases": {
+    "arithmetic_and_flag_correlation_across_branches_stays_non_safe#01": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6b5c178deaaaa0f6b95ce5d75bbf6ba665131b6db6f5fe1ca49bc49c034bfc7a",
+      "verdict": "Unsafe"
+    },
+    "arithmetic_and_flag_correlation_across_branches_stays_non_safe#02": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d26fead23ae1f7c9aae14cdaa52b17d5a269cde0826a4448658cb00f1a51057b",
+      "verdict": "Unsafe"
+    },
+    "arithmetic_and_flag_correlation_across_branches_stays_non_safe#03": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "de23f12dd01014176bd8be1682dd553fd9df026366b556a6171840cc945e1984",
+      "verdict": "Unsafe"
+    },
+    "arithmetic_and_flag_correlation_across_branches_stays_non_safe#04": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a6f96f7eafbfc381e7f16724e5105a898304857dabee5b4dee22647ae12492e6",
+      "verdict": "Unsafe"
+    },
+    "complementary_flag_release_and_disjunction_stay_non_safe#01": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 6 }",
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2eccf49bafe571d70d48bc037acf15e1dab4be2fbdb5ab1658204596b2fd8f8b",
+      "verdict": "Unsafe"
+    },
+    "complementary_flag_release_and_disjunction_stay_non_safe#02": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "625756420c162b31f5acc120035537e23bf442d2121d6a2b11354ec00d3d9823",
+      "verdict": "Unsafe"
+    },
+    "constant_switch_value_does_not_prune_cases#01": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "132f90027af2ab41b61e48b6e570d5875771dd0e7e409ff5df23acd411109e1e",
+      "verdict": "Unsafe"
+    },
+    "proved_rule_11qc_correlated_guard_certifies_safe#01": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1677364418506109f85902805b76e822b8c31796f106e873d4c27335b0d1c254",
+      "verdict": "Safe"
+    },
+    "single_switch_with_balanced_cases_certifies_safe#01": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7a428187e883d068125c9d16be236d1422e6841cbbc5d05a6659d78dac589aad",
+      "verdict": "Safe"
+    },
+    "single_switch_with_balanced_cases_certifies_safe#02": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "92b31fe44f025f674f016ddea6adc09979490448a751efbae3ae310a15126380",
+      "verdict": "Safe"
+    },
+    "two_separate_switches_correlated_by_tag_stay_non_safe#01": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aadaa07194687a30effdd613ba1897d36b40ad8ddb1828ddd49a272efec0698b",
+      "verdict": "Unsafe"
+    },
+    "two_separate_switches_correlated_by_tag_stay_non_safe#02": {
+      "contracts": "switch_correlation_boundary",
+      "contracts_sha256": "81dee52787becce70b171c718ba453ef85fb1326f736411268e8eeb1595e1e13",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "421fac4694815b041ad634dcce91624071540b4982a8e0d3e155cb6e77f88837",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "switch_correlation_boundary"
+}

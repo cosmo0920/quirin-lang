@@ -31,11 +31,14 @@
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -103,13 +106,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -240,4 +244,46 @@ fn single_hop_formal_struct_pointer_store_certifies_safe() {
             "CG10-admitted formal struct pointer store must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/unread_pointer_places.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "unread_pointer_places",
+        "subject",
+        "unread_pointer_places",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "unread_pointer_places.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "out_parameter_dereference_without_contract_stays_refused",
+                out_parameter_dereference_without_contract_stays_refused as fn(),
+            ),
+            (
+                "formal_pointer_array_element_write_stays_refused",
+                formal_pointer_array_element_write_stays_refused as fn(),
+            ),
+            (
+                "double_dereference_pointer_store_stays_refused",
+                double_dereference_pointer_store_stays_refused as fn(),
+            ),
+            (
+                "pointer_arithmetic_destination_stays_refused",
+                pointer_arithmetic_destination_stays_refused as fn(),
+            ),
+            (
+                "single_hop_formal_struct_pointer_store_certifies_safe",
+                single_hop_formal_struct_pointer_store_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/unread_pointer_places.verdicts.lock"));
 }

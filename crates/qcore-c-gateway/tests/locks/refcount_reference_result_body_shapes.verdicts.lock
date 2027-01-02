@@ -1,0 +1,200 @@
+{
+  "cases": {
+    "chained_typedef_casts_keep_the_returned_reference_clause#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d3e556f042fa9b07a6a0a00b86a308e5e3dd1147fb7044191260eeb89592bb83",
+      "verdict": "Safe"
+    },
+    "chained_typedef_casts_keep_the_returned_reference_clause#02": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_get_wrapper` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b7d6d23ec6c69ef3921603c2be73c34a9fe985a9788a4b1d90b24c339712df43",
+      "verdict": "Unknown"
+    },
+    "conditional_keep_missing_on_one_non_null_exit_is_withdrawn#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_partial_keep_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c236942151bb5eae83b69e5f5f76cf655c2b2b0c56c4de86edaa6652afc70de4",
+      "verdict": "Unknown"
+    },
+    "conditional_keep_of_member_read_is_withdrawn#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_cond_keep_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"possibly-null resource `p` returned under a non-null result mode\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cae7eea104c401250941e49ccd9f3f0ecfa0a3b228f8d1b55351d198f6918a9c",
+      "verdict": "Unknown"
+    },
+    "formal_or_fresh_mixed_return_is_withdrawn#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_formal_or_fresh_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e4067dfca5121308d908ac76f3eafe5e0bd3c7da7d58e24436c14e4342524df6",
+      "verdict": "Unknown"
+    },
+    "goto_and_dropped_local_shapes_are_withdrawn#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_goto_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"possibly-null resource `p` returned under a non-null result mode\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "26a78f8f42f4b3061c10da0eab63a80b8e991ebf63b7cf7642bafe5648a0c265",
+      "verdict": "Unknown"
+    },
+    "goto_and_dropped_local_shapes_are_withdrawn#02": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_dropped_local_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"use of `p` after a possibly-final drop of its reference (reference-dropped)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "664a0d922c0aaaafdaf071edb1d50fb15a593d827c4887a6606dd7ab74da46c3",
+      "verdict": "Unknown"
+    },
+    "list_walk_kept_at_break_is_withdrawn#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cur\" }",
+        "UnknownAlias { variable: \"cur\" }",
+        "UnknownAlias { variable: \"cur\" }",
+        "UnknownAlias { variable: \"head\" }",
+        "Unsupported { description: \"call to `bad_list_walk_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"possibly-null resource `cur` returned under a non-null result mode\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4e8567a8994e67acd29e7886e93a14fafa8027050ec468db8c70c360f58c12a0",
+      "verdict": "Unknown"
+    },
+    "member_read_without_keep_is_withdrawn#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_member_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "14842579f8adbb0828ec88ab8b00049d7b12dda09a47a746079114e41e202adf",
+      "verdict": "Unknown"
+    },
+    "member_read_without_keep_is_withdrawn#02": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `bad_member_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "086214da860ccc8e16ac240f28dfafb6c8a3354320b25534151f5f98963eb6d7",
+      "verdict": "Unknown"
+    },
+    "uncontracted_helper_before_keep_stays_non_safe#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to `bad_uncontracted_local_lookup` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to uncontracted function `raw_find`\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b5999ed21797ac00e00600bc517f69d5beef2f04c86b12342f7c216678937321",
+      "verdict": "Unknown"
+    },
+    "uncontracted_helper_before_keep_stays_non_safe#02": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `raw_find`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "489cf24f1532f6074e73e26f20a55a5f8e3c0e8544b65b7a29cb6257115c312b",
+      "verdict": "Unknown"
+    },
+    "undeclared_lookup_does_not_publish_reference_summary#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"call to uncontracted function `undeclared_lookup`\" }",
+        "Unsupported { description: \"possibly-null resource `p` returned under a non-null result mode\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d909318b3e17795b7c5f578a35ffa7ed8bc7131787c39387a75b075e3ad6ef41",
+      "verdict": "Unknown"
+    },
+    "validated_delegated_lookup_wrapper_with_balanced_caller_certifies_safe#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a90e41de76f970e245bf263957ec0e55ff2241c9e574922c3016da11308dc1ba",
+      "verdict": "Safe"
+    },
+    "validated_direct_creator_with_balanced_caller_certifies_safe#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [], result: Owned { nullable: false } }, declared: ResourceFunctionContract { parameters: [], result: Owned { nullable: false }, result_kind: Reference } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b8a1a5b7d0755b0e4f97b5b8592ceca6e21cc8a9859d3656fd7459817d1cee77",
+      "verdict": "Unknown"
+    },
+    "validated_keep_and_return_wrapper_with_balanced_caller_certifies_safe#01": {
+      "contracts": "refcount_reference_result_body_shapes",
+      "contracts_sha256": "2798a6ff6a5ded826095c80272ee9d2461f9def9bc9ce77407820f69cdd28404",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e3c464b7c444286a8c1836c5bf407e7e856efa21360debb73f3d979c1dd05115",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refcount_reference_result_body_shapes"
+}

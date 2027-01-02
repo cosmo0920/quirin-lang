@@ -37,11 +37,14 @@
 //! declares all synthetic callees inline without system headers, and pins no
 //! line numbers.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyCfg, LegacyDiagnosticKind, LegacyInstruction,
-    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -80,7 +83,9 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!("skipping Clang-dependent W44-CONDITION-DISCARDED-DERIVED-RESULT test: {reason}");
+            eprintln!(
+                "skipping Clang-dependent W44-CONDITION-DISCARDED-DERIVED-RESULT test: {reason}"
+            );
             false
         }
     }
@@ -149,13 +154,14 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 
 fn analyze(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("valid fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -375,4 +381,55 @@ fn custody_uses_in_conditions_are_refused_or_accused() {
         "{owned_leaked:?}"
     );
     assert!(owned_leaked.has_leak(), "{owned_leaked:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/condition_discarded_derived_result.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "condition_discarded_derived_result",
+        "w",
+        "condition_discarded_derived_result",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "derived_result_generic.qcore",
+                include_str!("fixtures/contracts/derived_result_generic.qv"),
+            ),
+            (
+                "q_nullable.qcore",
+                include_str!("fixtures/contracts/q_nullable.qv"),
+            ),
+        ]),
+        &[
+            (
+                "discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries",
+                discarded_derived_calls_in_if_while_for_certify_without_phantom_temporaries
+                    as fn(),
+            ),
+            (
+                "freed_derived_base_in_condition_accuses_use_after_release",
+                freed_derived_base_in_condition_accuses_use_after_release as fn(),
+            ),
+            (
+                "freed_identity_base_in_condition_is_refused_fail_closed",
+                freed_identity_base_in_condition_is_refused_fail_closed as fn(),
+            ),
+            (
+                "unchecked_nullable_base_stays_non_safe_across_discarded_derived_condition",
+                unchecked_nullable_base_stays_non_safe_across_discarded_derived_condition as fn(),
+            ),
+            (
+                "custody_uses_in_conditions_are_refused_or_accused",
+                custody_uses_in_conditions_are_refused_or_accused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/condition_discarded_derived_result.verdicts.lock"
+    ));
 }

@@ -30,22 +30,25 @@
 //!   6. Returning through an untyped (`void *`) pointer chain stays non-`Safe`.
 //! - Positive controls:
 //!   7. Returning a typed scalar member (`return s->a;`) from an untracked
-//!      formal `struct S *s` certifies `Safe` (with certificate recheck).
+//!   formal `struct S *s` certifies `Safe` (with certificate recheck).
 //!   8. Returning a nested value member (`return s->in.x;`) from an untracked
-//!      formal `struct S *s` certifies `Safe` (with certificate recheck).
+//!   formal `struct S *s` certifies `Safe` (with certificate recheck).
 //!   9. Returning a typed scalar member chain (`return s->next->a;`) from an
-//!      untracked formal `struct S *s` certifies `Safe` (with certificate
-//!      recheck).
+//!   untracked formal `struct S *s` certifies `Safe` (with certificate
+//!   recheck).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -133,13 +136,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -339,4 +343,64 @@ fn return_typed_scalar_member_chain_from_untracked_formal_certifies_safe() {
         res.safe(),
         "returning typed scalar member chain s->next->a from untracked formal must certify Safe: {source}\n{res:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_typed_member_reach.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_typed_member_reach",
+        "subject",
+        "return_typed_member_reach",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "return_typed_member_reach.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "return_scalar_field_from_freed_struct_stays_non_safe",
+                return_scalar_field_from_freed_struct_stays_non_safe as fn(),
+            ),
+            (
+                "return_scalar_field_from_unchecked_nullable_alloc_stays_non_safe",
+                return_scalar_field_from_unchecked_nullable_alloc_stays_non_safe as fn(),
+            ),
+            (
+                "return_pointer_field_on_tracked_base_without_release_stays_non_safe",
+                return_pointer_field_on_tracked_base_without_release_stays_non_safe as fn(),
+            ),
+            (
+                "return_through_void_cast_offset_on_tracked_pointer_stays_non_safe",
+                return_through_void_cast_offset_on_tracked_pointer_stays_non_safe as fn(),
+            ),
+            (
+                "return_union_punned_pointer_member_stays_non_safe",
+                return_union_punned_pointer_member_stays_non_safe as fn(),
+            ),
+            (
+                "return_through_untyped_pointer_chain_stays_non_safe",
+                return_through_untyped_pointer_chain_stays_non_safe as fn(),
+            ),
+            (
+                "return_typed_scalar_member_from_untracked_formal_certifies_safe",
+                return_typed_scalar_member_from_untracked_formal_certifies_safe as fn(),
+            ),
+            (
+                "return_nested_value_member_from_untracked_formal_certifies_safe",
+                return_nested_value_member_from_untracked_formal_certifies_safe as fn(),
+            ),
+            (
+                "return_typed_scalar_member_chain_from_untracked_formal_certifies_safe",
+                return_typed_scalar_member_chain_from_untracked_formal_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/return_typed_member_reach.verdicts.lock"
+    ));
 }

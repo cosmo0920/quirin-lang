@@ -36,11 +36,14 @@
 //! contract positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions loaded with `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -170,13 +173,14 @@ struct CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -450,4 +454,52 @@ fn plain_contracted_calls_with_admitted_actuals_certify_safe() {
             res.diagnostics
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/call_argument_probe_refused.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "call_argument_probe_refused",
+        "subject",
+        "call_argument_probe_refused",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "call_argument_probe_refused.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "unmodeled_destination_or_expression_with_admitted_actual_stays_unknown",
+                unmodeled_destination_or_expression_with_admitted_actual_stays_unknown as fn(),
+            ),
+            (
+                "excess_actuals_without_variadic_tail_stays_unknown",
+                excess_actuals_without_variadic_tail_stays_unknown as fn(),
+            ),
+            (
+                "discarded_owned_result_with_admitted_actual_stays_unknown",
+                discarded_owned_result_with_admitted_actual_stays_unknown as fn(),
+            ),
+            (
+                "nested_call_or_other_unmodeled_actual_stays_unknown",
+                nested_call_or_other_unmodeled_actual_stays_unknown as fn(),
+            ),
+            (
+                "indirect_callee_and_unmodeled_formal_expr_stay_unknown",
+                indirect_callee_and_unmodeled_formal_expr_stay_unknown as fn(),
+            ),
+            (
+                "plain_contracted_calls_with_admitted_actuals_certify_safe",
+                plain_contracted_calls_with_admitted_actuals_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/call_argument_probe_refused.verdicts.lock"
+    ));
 }

@@ -28,12 +28,14 @@
 //! Note: every `Unsafe` leaf below is a provisional violation candidate over
 //! synthetic trusted test contracts, never an upstream defect claim.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnostic, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -120,13 +122,14 @@ fn clang_available() -> bool {
 }
 
 fn analyze(source: &str) -> UnrestrictedLegacyResult {
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -368,7 +371,10 @@ void w(void) {{
 }}
 "
     );
-    assert_attributed_use_after_release("passing derived pointer to x_len after base free", &source);
+    assert_attributed_use_after_release(
+        "passing derived pointer to x_len after base free",
+        &source,
+    );
 }
 
 #[test]
@@ -689,4 +695,97 @@ void w(int flag) {{
         status, "Unknown",
         "releasing a mixed identity/interior binding must refuse as Unknown: {diagnostics:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/result_alias_accusing_arm.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "result_alias_accusing_arm",
+        "w",
+        "result_alias_accusing_arm",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "result_alias_accusing_arm.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "invalid_release_direct_interior_pointer_handed_to_free",
+                invalid_release_direct_interior_pointer_handed_to_free as fn(),
+            ),
+            (
+                "invalid_release_across_branch_join_of_two_interior_scans",
+                invalid_release_across_branch_join_of_two_interior_scans as fn(),
+            ),
+            (
+                "invalid_release_across_branch_join_with_null_arm",
+                invalid_release_across_branch_join_with_null_arm as fn(),
+            ),
+            (
+                "invalid_release_through_local_alias_of_interior_pointer",
+                invalid_release_through_local_alias_of_interior_pointer as fn(),
+            ),
+            (
+                "invalid_release_through_rederived_exact_over_interior",
+                invalid_release_through_rederived_exact_over_interior as fn(),
+            ),
+            (
+                "use_after_release_passing_derived_pointer_after_base_free",
+                use_after_release_passing_derived_pointer_after_base_free as fn(),
+            ),
+            (
+                "use_after_release_reading_derived_pointer_after_base_free",
+                use_after_release_reading_derived_pointer_after_base_free as fn(),
+            ),
+            (
+                "use_after_release_returning_derived_pointer_after_base_free",
+                use_after_release_returning_derived_pointer_after_base_free as fn(),
+            ),
+            (
+                "use_after_release_branch_joined_base_free_then_use",
+                use_after_release_branch_joined_base_free_then_use as fn(),
+            ),
+            (
+                "use_after_release_branch_joined_base_free_then_read",
+                use_after_release_branch_joined_base_free_then_read as fn(),
+            ),
+            (
+                "use_after_release_takes_precedence_when_releasing_interior_after_base_free",
+                use_after_release_takes_precedence_when_releasing_interior_after_base_free
+                    as fn(),
+            ),
+            (
+                "safe_control_use_derived_pointer_while_base_live_then_free_base",
+                safe_control_use_derived_pointer_while_base_live_then_free_base as fn(),
+            ),
+            (
+                "safe_control_nullable_alloc_checked_before_derived_use_and_base_free",
+                safe_control_nullable_alloc_checked_before_derived_use_and_base_free as fn(),
+            ),
+            (
+                "fail_closed_unchecked_nullable_derived_dereference_is_not_safe",
+                fail_closed_unchecked_nullable_derived_dereference_is_not_safe as fn(),
+            ),
+            (
+                "fail_closed_unchecked_nullable_base_dereference_is_not_safe",
+                fail_closed_unchecked_nullable_base_dereference_is_not_safe as fn(),
+            ),
+            (
+                "fail_closed_releasing_exact_alias_refuses_rather_than_certifying",
+                fail_closed_releasing_exact_alias_refuses_rather_than_certifying as fn(),
+            ),
+            (
+                "fail_closed_mixed_identity_and_interior_release_refuses",
+                fail_closed_mixed_identity_and_interior_release_refuses as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/result_alias_accusing_arm.verdicts.lock"
+    ));
 }

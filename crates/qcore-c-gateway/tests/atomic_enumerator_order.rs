@@ -23,8 +23,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 const STDATOMIC: &str = "#include <stdatomic.h>\n";
 
@@ -148,4 +161,42 @@ fn t_evaluates_standard_memory_order_enumerators() {
         ta("int subject(int *p, int ord) { return __atomic_load_n(p, ord); }"),
         "memory order of atomic `__atomic_load_n` is not an integer constant the atomic route evaluates (CG19)"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/atomic_enumerator_order.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_atomic_ast_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "atomic_enumerator_order",
+        "subject",
+        "atomic_enumerator_order",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "g_routes_standard_memory_order_enumerators",
+                g_routes_standard_memory_order_enumerators as fn(),
+            ),
+            (
+                "g_refuses_consume_invalid_and_unevaluated_enumerator_orders",
+                g_refuses_consume_invalid_and_unevaluated_enumerator_orders as fn(),
+            ),
+            (
+                "t_evaluates_standard_memory_order_enumerators",
+                t_evaluates_standard_memory_order_enumerators as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/atomic_enumerator_order.verdicts.lock"));
 }

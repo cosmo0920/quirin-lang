@@ -1,0 +1,93 @@
+{
+  "cases": {
+    "dlsym_after_dlclose_accuses_use_after_close_and_is_not_safe#01": {
+      "contracts": "libc_dlsym_handle_lifetime",
+      "contracts_sha256": "198a5e8bd75ef3b789db993622a444e567bc06a9667379e4477bbc4f6e556a06",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "UseAfterClose { acquisition_line: 5, kind: DynamicLibrary }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "707c5bc2dde7617a35fc4f0fe30abbc2f37d706e5ff9c99a2f1b29b281ac76c0",
+      "verdict": "Unsafe"
+    },
+    "freeing_dlopen_handle_with_q_free_accuses_kind_mismatch#01": {
+      "contracts": "libc_dlsym_handle_lifetime",
+      "contracts_sha256": "198a5e8bd75ef3b789db993622a444e567bc06a9667379e4477bbc4f6e556a06",
+      "diagnostics": [
+        "KindMismatchedRelease { acquisition_line: 5, acquired: DynamicLibrary, released: Heap }",
+        "Leak { acquisition_line: 5 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f6fe6c297a33fc059da4c78ec3fa87d3f268f0f798b18ab5cfda9b8a435204ae",
+      "verdict": "Unsafe"
+    },
+    "freeing_dlsym_result_with_q_free_fails_closed#01": {
+      "contracts": "libc_dlsym_handle_lifetime",
+      "contracts_sha256": "198a5e8bd75ef3b789db993622a444e567bc06a9667379e4477bbc4f6e556a06",
+      "diagnostics": [
+        "UnknownAlias { variable: \"sym\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4c6f8c021b4bb7e97af81d586aa30cf2277b9047d7803b07e02a9cefd7a32111",
+      "verdict": "Unknown"
+    },
+    "guarded_dlopen_dlsym_dlclose_certifies_safe#01": {
+      "contracts": "libc_dlsym_handle_lifetime",
+      "contracts_sha256": "198a5e8bd75ef3b789db993622a444e567bc06a9667379e4477bbc4f6e556a06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "69e3632ca2032d52f65d4de6817e7bf048e5176eb2a18a71965ebbd2f5fe3895",
+      "verdict": "Safe"
+    },
+    "guarded_dlopen_multiple_dlsym_and_dlclose_certifies_safe#01": {
+      "contracts": "libc_dlsym_handle_lifetime",
+      "contracts_sha256": "198a5e8bd75ef3b789db993622a444e567bc06a9667379e4477bbc4f6e556a06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "09cc8bd49537936baa56e59927e35f981847d47ca91a9bddc18600af76e9c435",
+      "verdict": "Safe"
+    },
+    "invoking_dlsym_fn_ptr_cast_after_dlclose_stays_non_safe#01": {
+      "contracts": "libc_dlsym_handle_lifetime",
+      "contracts_sha256": "198a5e8bd75ef3b789db993622a444e567bc06a9667379e4477bbc4f6e556a06",
+      "diagnostics": [
+        "Unsupported { description: \"call through a callee expression that is not a name is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bc0ccf13faf8361ed98953a1c68b0a1428f13bd9ac9f38d477187925f168c80c",
+      "verdict": "Unknown"
+    },
+    "invoking_dlsym_fn_ptr_local_after_dlclose_stays_non_safe#01": {
+      "contracts": "libc_dlsym_handle_lifetime",
+      "contracts_sha256": "198a5e8bd75ef3b789db993622a444e567bc06a9667379e4477bbc4f6e556a06",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fn`\" }",
+        "Unsupported { description: \"resource call with a formal embedded in an unmodeled expression\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5eb6b03733b77ee3907f31b9af7809ccc3483d55b55cbfee6f998063320e9e6d",
+      "verdict": "Unknown"
+    },
+    "leaking_dlopen_handle_accuses_leak_and_is_not_safe#01": {
+      "contracts": "libc_dlsym_handle_lifetime",
+      "contracts_sha256": "198a5e8bd75ef3b789db993622a444e567bc06a9667379e4477bbc4f6e556a06",
+      "diagnostics": [
+        "Leak { acquisition_line: 5 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "582f337fba8eea9935cef965c4b80ce915b91659f162e729881e1cc7f7e58ce1",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "libc_dlsym_handle_lifetime"
+}

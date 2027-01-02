@@ -23,10 +23,13 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`, no
 //! plain `long`/`unsigned long` at contract positions, no `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -66,13 +69,14 @@ fn clang_available() -> bool {
 }
 
 fn status_of(source: &str) -> &'static str {
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     match &result {
@@ -200,7 +204,10 @@ struct outer_u { union u_leaf *b; int k; };\n\
 void *w(struct outer_u *a) {\n\
     return a->b->p;\n\
 }\n";
-    expect_not_safe("pointer return through union pointee must fail closed", SOURCE);
+    expect_not_safe(
+        "pointer return through union pointee must fail closed",
+        SOURCE,
+    );
 }
 
 #[test]
@@ -236,7 +243,10 @@ struct outer_bf { struct leaf_bf *b; };\n\
 void (*w(struct outer_bf *a))(int) {\n\
     return a->b->cb;\n\
 }\n";
-    expect_not_safe("returning function-pointer member itself must fail closed", SOURCE);
+    expect_not_safe(
+        "returning function-pointer member itself must fail closed",
+        SOURCE,
+    );
 }
 
 #[test]
@@ -322,4 +332,71 @@ int w(void) {\n\
         "chain through unchecked nullable root on bitfield-sibling struct must fail closed",
         SOURCE,
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/chain_incomplete_record.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "chain_incomplete_record",
+        "w",
+        "chain_incomplete_record",
+        &verdict_lock::canonical_contracts_sha256(&[("chain_incomplete_record.qv", CONTRACTS)]),
+        &[
+            (
+                "chain_through_struct_with_bitfield_siblings_is_safe",
+                chain_through_struct_with_bitfield_siblings_is_safe as fn(),
+            ),
+            (
+                "chain_through_struct_with_function_pointer_siblings_is_safe",
+                chain_through_struct_with_function_pointer_siblings_is_safe as fn(),
+            ),
+            (
+                "chain_through_struct_with_non_colliding_inline_aggregate_siblings_is_safe",
+                chain_through_struct_with_non_colliding_inline_aggregate_siblings_is_safe as fn(),
+            ),
+            (
+                "chain_through_union_record_refuses",
+                chain_through_union_record_refuses as fn(),
+            ),
+            (
+                "chain_through_union_pointee_refuses",
+                chain_through_union_pointee_refuses as fn(),
+            ),
+            (
+                "chain_through_two_definition_ambiguous_struct_refuses",
+                chain_through_two_definition_ambiguous_struct_refuses as fn(),
+            ),
+            (
+                "chain_accessing_bitfield_member_itself_refuses",
+                chain_accessing_bitfield_member_itself_refuses as fn(),
+            ),
+            (
+                "chain_accessing_anonymous_union_member_itself_refuses",
+                chain_accessing_anonymous_union_member_itself_refuses as fn(),
+            ),
+            (
+                "chain_accessing_volatile_member_refuses",
+                chain_accessing_volatile_member_refuses as fn(),
+            ),
+            (
+                "chain_accessing_atomic_member_refuses",
+                chain_accessing_atomic_member_refuses as fn(),
+            ),
+            (
+                "chain_through_freed_root_refuses",
+                chain_through_freed_root_refuses as fn(),
+            ),
+            (
+                "chain_through_unchecked_nullable_root_refuses",
+                chain_through_unchecked_nullable_root_refuses as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/chain_incomplete_record.verdicts.lock"));
 }

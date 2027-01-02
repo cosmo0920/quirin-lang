@@ -22,8 +22,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 /// Negative fail-closed: a conditional `?:` with an uncontracted call in
 /// either arm (in statement or `return` position) must stay non-`Safe`.
@@ -166,4 +179,56 @@ fn pure_scalar_value_connectives_certify_safe() {
             "pure scalar value connective should certify Safe: {source}: {run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/value_connective_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "value_connective_residuals",
+        "subject",
+        "value_connective_residuals",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "uncontracted_call_in_conditional_arm_stays_non_safe",
+                uncontracted_call_in_conditional_arm_stays_non_safe as fn(),
+            ),
+            (
+                "assignment_inside_boolean_connective_operand_stays_non_safe",
+                assignment_inside_boolean_connective_operand_stays_non_safe as fn(),
+            ),
+            (
+                "tracked_allocation_or_partial_release_in_conditional_stays_non_safe",
+                tracked_allocation_or_partial_release_in_conditional_stays_non_safe as fn(),
+            ),
+            (
+                "refused_conditional_inside_call_actual_stays_non_safe",
+                refused_conditional_inside_call_actual_stays_non_safe as fn(),
+            ),
+            (
+                "gnu_omitted_middle_with_unmodeled_or_impure_operand_stays_non_safe",
+                gnu_omitted_middle_with_unmodeled_or_impure_operand_stays_non_safe as fn(),
+            ),
+            (
+                "pure_scalar_value_connectives_certify_safe",
+                pure_scalar_value_connectives_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/value_connective_residuals.verdicts.lock"
+    ));
 }

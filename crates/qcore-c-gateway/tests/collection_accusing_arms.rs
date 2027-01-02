@@ -42,12 +42,14 @@
 //! at contract positions, no `typedef enum`). The synthetic `x_*` contracts
 //! promote nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnostic, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -128,13 +130,14 @@ fn clang_available() -> bool {
 }
 
 fn analyze(source: &str) -> UnrestrictedLegacyResult {
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -724,10 +727,7 @@ void w(const char *s) {\n\
         }\n\
     }\n\
 }";
-    assert_safe(
-        "automatic descriptor array with guarded close loop",
-        body,
-    );
+    assert_safe("automatic descriptor array with guarded close loop", body);
 }
 
 #[test]
@@ -748,7 +748,10 @@ char **w(void) {\n\
     v[0] = x_fresh(1);\n\
     return v;\n\
 }";
-    assert_safe("collection returned to caller with live elements", returned_body);
+    assert_safe(
+        "collection returned to caller with live elements",
+        returned_body,
+    );
 }
 
 // -- Refused controls (fail-closed, never Safe) -------------------------------
@@ -817,4 +820,143 @@ void w(const char *s) {\n\
         "passing a released collection element to a borrowed callee fails closed",
         body,
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/collection_accusing_arms.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "collection_accusing_arms",
+        "w",
+        "collection_accusing_arms",
+        &verdict_lock::canonical_contracts_sha256(&[("collection_accusing_arms.qcore", CONTRACTS)]),
+        &[
+            (
+                "element_leak_freeing_heap_array_without_releasing_loop_elements",
+                element_leak_freeing_heap_array_without_releasing_loop_elements as fn(),
+            ),
+            (
+                "element_leak_returning_without_freeing_array_or_elements",
+                element_leak_returning_without_freeing_array_or_elements as fn(),
+            ),
+            (
+                "element_leak_partial_cleanup_frees_only_container_array",
+                element_leak_partial_cleanup_frees_only_container_array as fn(),
+            ),
+            (
+                "element_leak_overwriting_nonnull_live_element_with_new_allocation",
+                element_leak_overwriting_nonnull_live_element_with_new_allocation as fn(),
+            ),
+            (
+                "element_leak_overwriting_nonnull_live_element_with_null",
+                element_leak_overwriting_nonnull_live_element_with_null as fn(),
+            ),
+            (
+                "element_leak_automatic_pointer_array_missing_element_release",
+                element_leak_automatic_pointer_array_missing_element_release as fn(),
+            ),
+            (
+                "element_leak_automatic_descriptor_array_missing_close",
+                element_leak_automatic_descriptor_array_missing_close as fn(),
+            ),
+            (
+                "element_leak_named_pointer_stored_without_element_release",
+                element_leak_named_pointer_stored_without_element_release as fn(),
+            ),
+            (
+                "element_double_release_direct_same_slot",
+                element_double_release_direct_same_slot as fn(),
+            ),
+            (
+                "element_double_release_across_two_counted_loops",
+                element_double_release_across_two_counted_loops as fn(),
+            ),
+            (
+                "element_double_release_automatic_pointer_array",
+                element_double_release_automatic_pointer_array as fn(),
+            ),
+            (
+                "element_double_release_automatic_descriptor_array",
+                element_double_release_automatic_descriptor_array as fn(),
+            ),
+            (
+                "element_double_release_named_pointer_slot",
+                element_double_release_named_pointer_slot as fn(),
+            ),
+            (
+                "element_kind_mismatch_release_accuses_invalid_release_and_leak",
+                element_kind_mismatch_release_accuses_invalid_release_and_leak as fn(),
+            ),
+            (
+                "element_use_after_release_null_test_after_free",
+                element_use_after_release_null_test_after_free as fn(),
+            ),
+            (
+                "element_use_after_release_automatic_array_null_test",
+                element_use_after_release_automatic_array_null_test as fn(),
+            ),
+            (
+                "element_use_after_release_descriptor_validity_test",
+                element_use_after_release_descriptor_validity_test as fn(),
+            ),
+            (
+                "element_use_after_release_loop_test_after_release_loop",
+                element_use_after_release_loop_test_after_release_loop as fn(),
+            ),
+            (
+                "element_use_after_release_release_through_released_array",
+                element_use_after_release_release_through_released_array as fn(),
+            ),
+            (
+                "element_use_after_release_store_through_released_array",
+                element_use_after_release_store_through_released_array as fn(),
+            ),
+            (
+                "element_use_after_release_branch_joined_released_array",
+                element_use_after_release_branch_joined_released_array as fn(),
+            ),
+            (
+                "safe_control_heap_array_loop_fill_partial_cleanup_and_release",
+                safe_control_heap_array_loop_fill_partial_cleanup_and_release as fn(),
+            ),
+            (
+                "safe_control_overwrite_after_release_then_release",
+                safe_control_overwrite_after_release_then_release as fn(),
+            ),
+            (
+                "safe_control_automatic_pointer_array_filled_and_released",
+                safe_control_automatic_pointer_array_filled_and_released as fn(),
+            ),
+            (
+                "safe_control_automatic_descriptor_array_guarded_close",
+                safe_control_automatic_descriptor_array_guarded_close as fn(),
+            ),
+            (
+                "safe_control_consumed_and_returned_collections",
+                safe_control_consumed_and_returned_collections as fn(),
+            ),
+            (
+                "refused_control_overwriting_nullable_live_element_does_not_accuse_leak",
+                refused_control_overwriting_nullable_live_element_does_not_accuse_leak as fn(),
+            ),
+            (
+                "refused_control_releasing_unfilled_element_does_not_accuse_double_release",
+                refused_control_releasing_unfilled_element_does_not_accuse_double_release as fn(),
+            ),
+            (
+                "refused_control_divergent_branch_fill_refuses_at_exit",
+                refused_control_divergent_branch_fill_refuses_at_exit as fn(),
+            ),
+            (
+                "refused_control_passing_released_element_to_borrowed_callee_fails_closed",
+                refused_control_passing_released_element_to_borrowed_callee_fails_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/collection_accusing_arms.verdicts.lock"));
 }

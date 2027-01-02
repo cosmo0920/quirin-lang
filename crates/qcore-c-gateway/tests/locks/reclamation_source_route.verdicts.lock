@@ -1,0 +1,63 @@
+{
+  "cases": {
+    "negative_epoch_reclamation_c_source_refused_in_atomic_extractor_and_route_g#01": {
+      "contracts": "reclamation_source_route",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "UnsupportedPublisher"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b64afef2b3a6c3149c317ea9340fe07efcf4a6821704e22f70f2bf3a49ff3c25",
+      "verdict": "Unknown"
+    },
+    "negative_epoch_reclamation_c_source_refused_in_atomic_extractor_and_route_g#02": {
+      "contracts": "reclamation_source_route",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `ebr_enter`\" }",
+        "Unsupported { description: \"call to uncontracted function `ebr_exit`\" }",
+        "Unsupported { description: \"call to uncontracted function `ebr_reclaim`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5a1600711c35e850b7de27fb1c25f6798c89ed40704d8e507461045db545a1e4",
+      "verdict": "Unknown"
+    },
+    "negative_hazard_pointer_c_source_refused_in_atomic_extractor_and_route_g#01": {
+      "contracts": "reclamation_source_route",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "UnsupportedPublisher"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ea02290c60f1775d63c7f09218ea4f597c2fa45d7f190bf9e478c68b6eb1e948",
+      "verdict": "Unknown"
+    },
+    "negative_hazard_pointer_c_source_refused_in_atomic_extractor_and_route_g#02": {
+      "contracts": "reclamation_source_route",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `hp_protect`\" }",
+        "Unsupported { description: \"call to uncontracted function `hp_reclaim`\" }",
+        "Unsupported { description: \"call to uncontracted function `hp_retire`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a5ef0683a005c633b0402f16ba741f82e02f8adf90e1cefecd49102b4488032c",
+      "verdict": "Unknown"
+    },
+    "positive_canonical_atomic_publication_source_succeeds_without_reclamation#01": {
+      "contracts": "reclamation_source_route",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "eb3a24f9db255efa2844d49f7d2a302d4e1690417202390a21a18832d56298c7",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "reclamation_source_route"
+}

@@ -40,11 +40,14 @@
 //! positions, no `typedef enum`, one `subject` function per `source` string).
 //! Contracts are synthetic trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -125,13 +128,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -282,4 +286,53 @@ fn negative_aggregate_initialized_with_uncontracted_or_acquiring_call_stays_refu
             "aggregate initialized with uncontracted/acquiring call must stay refused: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/aggregate_declaration_forms.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "aggregate_declaration_forms",
+        "subject",
+        "aggregate_declaration_forms",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "aggregate_declaration_forms.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "positive_single_automatic_aggregate_zero_init_certifies_safe",
+                positive_single_automatic_aggregate_zero_init_certifies_safe as fn(),
+            ),
+            (
+                "positive_uninitialized_multi_declarator_scalar_certifies_safe",
+                positive_uninitialized_multi_declarator_scalar_certifies_safe as fn(),
+            ),
+            (
+                "negative_initialized_multi_declarator_aggregate_stays_refused",
+                negative_initialized_multi_declarator_aggregate_stays_refused as fn(),
+            ),
+            (
+                "negative_multi_declarator_pointer_with_acquisition_stays_refused",
+                negative_multi_declarator_pointer_with_acquisition_stays_refused as fn(),
+            ),
+            (
+                "negative_non_automatic_and_static_aggregate_declarations_stay_refused",
+                negative_non_automatic_and_static_aggregate_declarations_stay_refused as fn(),
+            ),
+            (
+                "negative_aggregate_initialized_with_uncontracted_or_acquiring_call_stays_refused",
+                negative_aggregate_initialized_with_uncontracted_or_acquiring_call_stays_refused
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/aggregate_declaration_forms.verdicts.lock"
+    ));
 }

@@ -1,0 +1,218 @@
+{
+  "cases": {
+    "bound_untracked_root_access_only_returns_certify#01": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5efd00ecd7afd40ac60461b44e5cde3217f84a42e770e71320bc08e9aefbe5ee",
+      "verdict": "Safe"
+    },
+    "bound_untracked_root_access_only_returns_certify#02": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "876dd91549585f117715f8b3f9873cdf6582d7d252c40bbdd66c14792d9aa82b",
+      "verdict": "Safe"
+    },
+    "bound_untracked_root_access_only_returns_certify#03": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8ec7d9ca2be3bd0108656beaada11bae76a6011fc18a4b623b207608c99498a1",
+      "verdict": "Safe"
+    },
+    "const_and_restrict_pointer_declarators_in_access_only_returns_certify#01": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1c3cd3e112ab4243c501a85ba9ce46082b8055534ed15cf4ebdefa58464167da",
+      "verdict": "Safe"
+    },
+    "const_and_restrict_pointer_declarators_in_access_only_returns_certify#02": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "76f5d680fc575f40fafde2c5cf1d6f7d27b416caeb845c8bc8925bf621327ee5",
+      "verdict": "Safe"
+    },
+    "const_and_restrict_pointer_declarators_in_access_only_returns_certify#03": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7e212971dc77c547bb73d32f69823cf796603c7e14a8607b263543ed0e468354",
+      "verdict": "Safe"
+    },
+    "const_and_restrict_pointer_declarators_in_access_only_returns_certify#04": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "84212a04bd3818a16d726a0cda347203d2e035ddc7be1e28b7039d1bf1a56572",
+      "verdict": "Safe"
+    },
+    "const_and_restrict_pointer_declarators_in_access_only_returns_certify#05": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ca6058500134d81bda88d116ea750fd0a65c0b50f047bb2ca51bf28cc9b769c2",
+      "verdict": "Safe"
+    },
+    "negative_controls_stay_fail_closed#01": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [
+        "Leak { acquisition_line: 34 }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "UseAfterRelease { acquisition_line: 19 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0f8139c6e0f3dbd500a8835bbd020781dd497dae6ff3197c8e4a5c418dbab879",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#02": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [
+        "Leak { acquisition_line: 34 }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "UseAfterRelease { acquisition_line: 19 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7db2e5cfb6254bf033511a412cac5677a702fb53bf56a1eeb6c77b10812ec964",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#03": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [
+        "Leak { acquisition_line: 34 }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "UseAfterRelease { acquisition_line: 19 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "81b0b2b0f7840d1da041274fbdc45d9a2b5cb98a908e2c6038ed5b39a7c4e768",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#04": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [
+        "Leak { acquisition_line: 34 }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "UseAfterRelease { acquisition_line: 19 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "917e75315d3748de98cbdbf793cc735cfc8f844271485eea577013fd8def47f0",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#05": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [
+        "Leak { acquisition_line: 34 }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "UseAfterRelease { acquisition_line: 19 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fad7d5a7c3099d8561f8249d743880a1eff286a3fe8b08a3a8ebad58c9a7c216",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#06": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [
+        "Leak { acquisition_line: 34 }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "UseAfterRelease { acquisition_line: 19 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "296f39b510de176bf3d78ec9fe7dfd2546ef601562f5000cd592ef91281c908e",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#07": {
+      "contracts": "return_access_operands",
+      "contracts_sha256": "787ccd26683340d973e5199e1e903a6ae7482eb9d4e37d97d6fca0de97288d45",
+      "diagnostics": [
+        "Leak { acquisition_line: 34 }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }",
+        "UseAfterRelease { acquisition_line: 19 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c152e12c0a2a29956619856fc77690dd06f1f6383c8f96415415751c10b8626a",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "return_access_operands"
+}

@@ -1,0 +1,63 @@
+{
+  "cases": {
+    "clean_helper_publishes_borrowed_summary_caller_certifies_safe#01": {
+      "contracts": "callee_body_unvalidated",
+      "contracts_sha256": "397d5b078fe60ca30d52a86e13e821b99bd334b8708e345c73eb0494b981d558",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "021a581b64f93c2a04ba73efe3020ed99e108b516b5003a93e36d78188b55b73",
+      "verdict": "Safe"
+    },
+    "double_release_helper_publishes_no_summary_caller_stays_unknown#01": {
+      "contracts": "callee_body_unvalidated",
+      "contracts_sha256": "397d5b078fe60ca30d52a86e13e821b99bd334b8708e345c73eb0494b981d558",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 7 }",
+        "Unsupported { description: \"call to uncontracted function `helper`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "95f21b864a5919a1df7fdb8f6a93ad0035ff8af55dbc3b3ef61d76b325a8cd7b",
+      "verdict": "Unsafe"
+    },
+    "inline_asm_helper_publishes_no_summary_caller_stays_unknown#01": {
+      "contracts": "callee_body_unvalidated",
+      "contracts_sha256": "397d5b078fe60ca30d52a86e13e821b99bd334b8708e345c73eb0494b981d558",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `helper`\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d6369f1966372774bc8d73a7a2b0b8db418a073527d1913b5c49cece54372f78",
+      "verdict": "Unknown"
+    },
+    "leaking_helper_publishes_no_summary_caller_stays_unknown#01": {
+      "contracts": "callee_body_unvalidated",
+      "contracts_sha256": "397d5b078fe60ca30d52a86e13e821b99bd334b8708e345c73eb0494b981d558",
+      "diagnostics": [
+        "Leak { acquisition_line: 7 }",
+        "Unsupported { description: \"call to uncontracted function `helper`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "799688e7c3e491be8e1e11bae32d74130c264e371b2d477d3723989bb8b857b5",
+      "verdict": "Unsafe"
+    },
+    "uncontracted_call_helper_publishes_no_summary_caller_stays_unknown#01": {
+      "contracts": "callee_body_unvalidated",
+      "contracts_sha256": "397d5b078fe60ca30d52a86e13e821b99bd334b8708e345c73eb0494b981d558",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `helper`\" }",
+        "Unsupported { description: \"call to uncontracted function `opaque_ext`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f9de418a2165267491fd81be1f4489834f01eced34d7256a7258f572518f3ec3",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callee_body_unvalidated"
+}

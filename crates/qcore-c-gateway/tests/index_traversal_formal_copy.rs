@@ -42,12 +42,14 @@
 //! LLP64-safe: uses `__SIZE_TYPE__` (never plain `long`/`unsigned long` at
 //! contract positions), no `typedef enum`, and no hosted headers.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -97,15 +99,18 @@ fn analyze_entry(
     body: &str,
     entry: &str,
     env: &ResourceContracts,
+    w_mode: &str,
 ) -> (AnalysisStatus, Vec<String>) {
     let source = format!("{DECLARATIONS}\n{body}");
-    let result = analyze_unrestricted_c11(
+    let note = format!("entry: {entry}; contract of w: {w_mode}");
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         env,
+        &note,
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     let summary: &LegacyProgramSummary = match &result {
@@ -144,7 +149,7 @@ fn expect_safe(label: &str, body: &str) {
     if !clang_available() {
         return;
     }
-    let (status, diagnostics) = analyze_entry(body, "w", &contracts());
+    let (status, diagnostics) = analyze_entry(body, "w", &contracts(), "none");
     assert_eq!(
         status,
         AnalysisStatus::Safe,
@@ -160,7 +165,7 @@ fn expect_unknown(label: &str, body: &str) {
     if !clang_available() {
         return;
     }
-    let (status, diagnostics) = analyze_entry(body, "w", &contracts());
+    let (status, diagnostics) = analyze_entry(body, "w", &contracts(), "none");
     assert_eq!(
         status,
         AnalysisStatus::Unknown,
@@ -172,7 +177,7 @@ fn expect_unsafe(label: &str, body: &str) {
     if !clang_available() {
         return;
     }
-    let (status, diagnostics) = analyze_entry(body, "w", &contracts());
+    let (status, diagnostics) = analyze_entry(body, "w", &contracts(), "none");
     assert_eq!(
         status,
         AnalysisStatus::Unsafe,
@@ -246,7 +251,7 @@ fn caller_passing_untracked_buffer_to_walker_certifies_via_borrowed_w4_summary()
 static int walk_mut(char *s) { char *p = s; int n = 0; while (*p) { n++; p++; } return n; } \
 static int walk_const(const char *s) { const char *p = s; int n = 0; while (*p) { n++; p++; } return n; } \
 int w(void) { char buf[8]; buf[0] = 0; return walk_mut(buf) + walk_const(\"hello\"); }";
-    let (status, diagnostics) = analyze_entry(body, "w", &contracts());
+    let (status, diagnostics) = analyze_entry(body, "w", &contracts(), "none");
     assert_eq!(
         status,
         AnalysisStatus::Safe,
@@ -268,7 +273,7 @@ fn w4_summary_derivation_still_binds_formal_when_copy_releases() {
     let body = "\
 static void destroy(char *s) { char *p = s; x_free(p); } \
 void w(void) { char *buf = x_alloc(16); if (!buf) return; destroy(buf); }";
-    let (status, diagnostics) = analyze_entry(body, "w", &contracts());
+    let (status, diagnostics) = analyze_entry(body, "w", &contracts(), "none");
     assert_eq!(
         status,
         AnalysisStatus::Safe,
@@ -294,6 +299,7 @@ fn explicit_borrowed_contract_formal_admits_local_cursor_walk() {
         "void w(char *s) { char *p = s; while (*p) p++; }",
         "w",
         &env,
+        "resource_borrowed(s)",
     );
     assert_eq!(
         status,
@@ -378,6 +384,7 @@ fn tracked_or_owned_pointers_never_bypass_custody_checks() {
          p = x_alloc(16); if (!p) return; while (*p) p++; }",
         "w",
         &contracts(),
+        "none",
     );
     assert_ne!(
         rebind_status,
@@ -399,6 +406,7 @@ fn tracked_or_owned_pointers_never_bypass_custody_checks() {
         "void w(char *s) { char *p = s; p++; x_free(p); }",
         "w",
         &owned_env,
+        "resource_owned(s, nonnull)",
     );
     assert_ne!(
         status,
@@ -422,10 +430,72 @@ fn tracked_or_owned_pointers_never_bypass_custody_checks() {
         "void w(char *s) { char *p = s; while (*p) p++; }",
         "w",
         &released_env,
+        "resource_released(s, nonnull)",
     );
     assert_ne!(
         status,
         AnalysisStatus::Safe,
         "released formal walked without release must not certify Safe, got {status:?} {diagnostics:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/index_traversal_formal_copy.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "index_traversal_formal_copy",
+        "per-case",
+        "index_traversal_formal_copy",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "index_traversal_formal_copy.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "walking_local_copy_of_unbound_const_and_mutable_string_formal_certifies",
+                walking_local_copy_of_unbound_const_and_mutable_string_formal_certifies as fn(),
+            ),
+            (
+                "walking_local_copy_of_scalar_record_and_range_pointers_certifies",
+                walking_local_copy_of_scalar_record_and_range_pointers_certifies as fn(),
+            ),
+            (
+                "caller_passing_untracked_buffer_to_walker_certifies_via_borrowed_w4_summary",
+                caller_passing_untracked_buffer_to_walker_certifies_via_borrowed_w4_summary
+                    as fn(),
+            ),
+            (
+                "w4_summary_derivation_still_binds_formal_when_copy_releases",
+                w4_summary_derivation_still_binds_formal_when_copy_releases as fn(),
+            ),
+            (
+                "explicit_borrowed_contract_formal_admits_local_cursor_walk",
+                explicit_borrowed_contract_formal_admits_local_cursor_walk as fn(),
+            ),
+            (
+                "freeing_cursor_copy_stays_fail_closed",
+                freeing_cursor_copy_stays_fail_closed as fn(),
+            ),
+            (
+                "storing_or_escaping_cursor_copy_stays_fail_closed",
+                storing_or_escaping_cursor_copy_stays_fail_closed as fn(),
+            ),
+            (
+                "writing_through_cursor_copy_stays_fail_closed",
+                writing_through_cursor_copy_stays_fail_closed as fn(),
+            ),
+            (
+                "tracked_or_owned_pointers_never_bypass_custody_checks",
+                tracked_or_owned_pointers_never_bypass_custody_checks as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/index_traversal_formal_copy.verdicts.lock"
+    ));
 }

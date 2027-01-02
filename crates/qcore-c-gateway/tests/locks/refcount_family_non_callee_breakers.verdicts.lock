@@ -1,0 +1,184 @@
+{
+  "cases": {
+    "clean_extern_family_certifies_balanced_callers_safe#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1f9e5911205155dda44fd331614e083402c783e2d7fbc495fe894d93a6ba1788",
+      "verdict": "Safe"
+    },
+    "clean_extern_family_certifies_balanced_callers_safe#02": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "37518d963925d195c2232301be4fb01f10e555f885be71ee754e973762e70539",
+      "verdict": "Safe"
+    },
+    "clean_extern_family_certifies_balanced_callers_safe#03": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0f2a89532b064002ee606f3d4409024d4f89511547005a44a6b78bd0449bc8cc",
+      "verdict": "Safe"
+    },
+    "clean_extern_family_keeps_unbalanced_callers_non_safe#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "Leak { acquisition_line: 17 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "21e51e12f6513273cfc89c9486da5c87eacedb3bd7ce296c2967cf33a006593a",
+      "verdict": "Unsafe"
+    },
+    "clean_extern_family_keeps_unbalanced_callers_non_safe#02": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 17 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d30962e0038207b676e762a3eeba8fab154396597c588cab7192a1c7f2cc039e",
+      "verdict": "Unsafe"
+    },
+    "clean_validated_local_keep_and_drop_bodies_certify_balanced_caller_safe#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "63c23a57c2b700abe4f35cc422299ed563e8a49d6eeb42b55656c39fed11ce04",
+      "verdict": "Unknown"
+    },
+    "indirect_call_in_drop_body_withdraws_family_and_keeps_caller_unknown#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to `obj_put` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f29b2f96a3b5c53e1011696cd6d3f2ed9ea7a464f8f245d99b727e4b21ae71e4",
+      "verdict": "Unknown"
+    },
+    "indirect_call_in_drop_body_withdraws_family_and_keeps_caller_unknown#02": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_put` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b25c7c828377af66d35d9670b167a06442d8dc5a243c249435d406a8fe60583b",
+      "verdict": "Unknown"
+    },
+    "indirect_call_in_keep_body_withdraws_family_and_keeps_caller_unknown#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_keep` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c2e4237fb36895261884e2d9291a5b6bdfe0b2e50b1eb3351e126e1713e75841",
+      "verdict": "Unknown"
+    },
+    "indirect_call_in_keep_body_withdraws_family_and_keeps_caller_unknown#02": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_keep` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bf5a8bc10f11428ae108072edf77803fe11fff11c275d24e76c853d92beb28c6",
+      "verdict": "Unknown"
+    },
+    "indirect_call_in_new_body_withdraws_family_and_keeps_caller_unknown#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_new` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7e7e014b9f66c0a81433e6d727101d4377d513ac3d740688fcff3cf6ca911ec1",
+      "verdict": "Unknown"
+    },
+    "inline_asm_in_drop_body_withdraws_family_and_keeps_caller_unknown#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to `obj_put` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "66d2f57b18dcd87bbe762fa9790dff7fcc32f1fac6ae388be8aa03345feffad4",
+      "verdict": "Unknown"
+    },
+    "inline_asm_in_keep_body_withdraws_family_and_keeps_caller_unknown#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_keep` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ec445bb26067cce57d42d86e0892bf6721af5acfd228efa7d25ff2e58f0d2e6d",
+      "verdict": "Unknown"
+    },
+    "inline_asm_in_new_body_withdraws_family_and_keeps_caller_unknown#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to `obj_new` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"call to `obj_put` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d2c3711aab6369ab57c5fd98036e9c08378fd6dfe901333f1f6702715635f3da",
+      "verdict": "Unknown"
+    },
+    "non_local_exit_in_drop_body_withdraws_family_and_keeps_caller_unknown#01": {
+      "contracts": "refcount_family_non_callee_breakers",
+      "contracts_sha256": "4cd9b057cd2ba96b1fea2fa13cf7c4d357edf6d9469b0061a544bbeddf3ba536",
+      "diagnostics": [
+        "Unsupported { description: \"call to `obj_put` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)\" }",
+        "Unsupported { description: \"non-local exit call `abort_nonlocal` (`resource_non_local_exit()`) may abandon live caller resources; non-local exits are not modelled as path ends\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bb41d0b48c0b675c46ae3d8b0e8cff5435d78bc2515848704e0a4d82e612d814",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refcount_family_non_callee_breakers"
+}

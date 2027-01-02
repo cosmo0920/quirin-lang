@@ -1,0 +1,168 @@
+{
+  "cases": {
+    "releasing_after_storing_into_caller_visible_record_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "204f5fa088bf256d24cb3f8bf021e8dcd2895256cb4157a205e94671f54288c5",
+      "verdict": "Unknown"
+    },
+    "storing_aliased_owned_pointer_into_caller_record_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0ca2eb299e72e2cbd84460f13d8b6d47befbe540c4e55eaf9a96425092c45224",
+      "verdict": "Unknown"
+    },
+    "storing_aliased_owned_pointer_into_local_struct_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e60aea7cfa023feccc9341d92355e11da8e613e30004a836e2be9a48d82354a3",
+      "verdict": "Unknown"
+    },
+    "storing_derived_pointer_into_caller_record_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5cff7ad029cebaa68c96e13aa390380d84bf122435c4045046da8da3a0e0e480",
+      "verdict": "Unknown"
+    },
+    "storing_derived_pointer_into_local_struct_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f98012018100f5534dcb1afe4b492cbdb38edf6d2d474a54a1914f21c80d0fce",
+      "verdict": "Unknown"
+    },
+    "storing_derived_pointer_into_tracked_struct_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2f01bc0d0e2fb5420b57e4d2d81e5596ab7890e02e6cedafa8263dbc8c426ebd",
+      "verdict": "Unknown"
+    },
+    "storing_null_into_pointer_member_is_safe#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "959d1a6c6c4a59ac08c805f70991d66797579f030c0c743f10a41647a090c1dc",
+      "verdict": "Safe"
+    },
+    "storing_owned_call_result_into_local_struct_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5df62fa9aed1a30e7af9f50d8ce71ec8911672a4988584388cee1dc871c84160",
+      "verdict": "Unknown"
+    },
+    "storing_owned_call_result_into_tracked_struct_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "Unsupported { description: \"release of `r` through `x_record_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f95b97baab6852ee2ba1975530e0d7b0022c7ff0216ec8e2b89b0fd74a36b25b",
+      "verdict": "Unknown"
+    },
+    "storing_owned_local_pointer_into_local_struct_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "78de81b5cc95ae239c05a5db8099dcee0acf2e4756fdc647e5d741bf0c240a1b",
+      "verdict": "Unknown"
+    },
+    "storing_owned_local_pointer_into_tracked_struct_parenthesised_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9d14576455fea09653f3a95b7e922274a88980989c571a2d05e1db1baa689315",
+      "verdict": "Unknown"
+    },
+    "storing_owned_local_pointer_into_tracked_struct_refuses#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cb967ba981b794a0a6a15e65ac921c0a3e87e1228d9c79cf802519ecf7f60729",
+      "verdict": "Unknown"
+    },
+    "storing_static_none_call_result_into_pointer_member_is_safe#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5de5393470a053b73ddbb6c63bec26d1e565f85cea2c87757b16062440dc9bb7",
+      "verdict": "Safe"
+    },
+    "storing_static_none_call_result_into_scalar_member_is_safe#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "82d1971d7d14f565965e8aab3dbadd0621258347ef5a1b410525f1003cf68aab",
+      "verdict": "Safe"
+    },
+    "storing_string_literal_into_pointer_member_is_safe#01": {
+      "contracts": "sub_object_store_owned_value",
+      "contracts_sha256": "520df264d01ba7250ce46f6e74d07d959ea7cf3a4048071cd5a83d4edea4f46e",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8a42f38b89dcabc2c918d647dee5d5132b1b5058e7a39e7f09f8a8aad7b82a99",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "sub_object_store_owned_value"
+}

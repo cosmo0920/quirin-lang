@@ -26,13 +26,40 @@
 //! LP64-only types (`long`, `unsigned long`, `typedef enum`) so they read
 //! identically on Linux (LP64) and Windows (LLP64).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
-use qcore_c_gateway::null_deref::{NullFunctionRow, analyze_null_c11};
+use qcore_c_gateway::null_deref::NullFunctionRow;
 use qcore_contract::bounds_contract::BoundsContracts;
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
+
+/// Runs the null consumer, and reports each analysed function to the lock replay.
+fn analyze_null_c11(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+) -> Result<qcore_c_gateway::null_deref::NullUnitReport, String> {
+    let report = qcore_c_gateway::null_deref::analyze_null_c11(unit, functions, resource, bounds)?;
+    for row in &report.functions {
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {}\n// contracts: {resource:?} {bounds:?}\n{}",
+                row.function, unit.source
+            ),
+            row.verdict,
+            row.checks
+                .iter()
+                .map(|check| check.outcome.to_string())
+                .collect(),
+        );
+    }
+    Ok(report)
+}
 
 // Use `__SIZE_TYPE__` at `usize` contract positions so the fixture reads the
 // same on Windows LLP64 as on Linux LP64.
@@ -187,9 +214,9 @@ fn absent_allocator_contract_fails_closed_non_safe() {
     assert_ne!(row.verdict, "Safe", "{row:#?}");
     assert_eq!(row.verdict, "Unknown", "{row:#?}");
     assert!(
-        row.checks
-            .iter()
-            .any(|c| c.sources.contains(&"uncontracted-result:alloc_item".to_owned())),
+        row.checks.iter().any(|c| c
+            .sources
+            .contains(&"uncontracted-result:alloc_item".to_owned())),
         "{row:#?}"
     );
 }
@@ -210,10 +237,7 @@ fn weakened_nullable_allocator_contract_fails_closed_non_safe() {
     );
     assert_ne!(row.verdict, "Safe", "{row:#?}");
     assert_eq!(row.verdict, "Unsafe", "{row:#?}");
-    assert!(
-        row.triage.iter().any(|t| t.status == "finding"),
-        "{row:#?}"
-    );
+    assert!(row.triage.iter().any(|t| t.status == "finding"), "{row:#?}");
     assert!(
         row.checks
             .iter()
@@ -259,9 +283,9 @@ fn absent_lookup_contract_fails_closed_non_safe() {
     assert_ne!(row.verdict, "Safe", "{row:#?}");
     assert_eq!(row.verdict, "Unknown", "{row:#?}");
     assert!(
-        row.checks
-            .iter()
-            .any(|c| c.sources.contains(&"uncontracted-result:lookup_item".to_owned())),
+        row.checks.iter().any(|c| c
+            .sources
+            .contains(&"uncontracted-result:lookup_item".to_owned())),
         "{row:#?}"
     );
 }
@@ -284,10 +308,7 @@ fn weakened_nullable_lookup_contract_fails_closed_non_safe() {
     );
     assert_ne!(row.verdict, "Safe", "{row:#?}");
     assert_eq!(row.verdict, "Unsafe", "{row:#?}");
-    assert!(
-        row.triage.iter().any(|t| t.status == "finding"),
-        "{row:#?}"
-    );
+    assert!(row.triage.iter().any(|t| t.status == "finding"), "{row:#?}");
     assert!(
         row.checks
             .iter()
@@ -379,4 +400,83 @@ fn explicit_null_guard_on_lookup_certifies_safe_without_nonnull_contract() {
 
     let nullable = subject(guarded, Some(LOOKUP_NULLABLE_CONTRACT));
     assert_eq!(nullable.verdict, "Safe", "{nullable:#?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_lookup_source_dependency.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_lookup_source_dependency",
+        "per-case",
+        "null_lookup_source_dependency",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("null_lookup_source_dependency.qv", ALLOC_NONNULL_CONTRACT),
+            (
+                "null_lookup_source_dependency.alloc_nullable_contract.qv",
+                ALLOC_NULLABLE_CONTRACT,
+            ),
+            (
+                "null_lookup_source_dependency.lookup_nonnull_contract.qv",
+                LOOKUP_NONNULL_CONTRACT,
+            ),
+            (
+                "null_lookup_source_dependency.lookup_nullable_contract.qv",
+                LOOKUP_NULLABLE_CONTRACT,
+            ),
+            (
+                "null_lookup_source_dependency.nullable_base_and_nonnull_lookup_contract.qv",
+                NULLABLE_BASE_AND_NONNULL_LOOKUP_CONTRACT,
+            ),
+        ]),
+        &[
+            (
+                "declared_nonnull_allocator_certifies_unguarded_deref_safe",
+                declared_nonnull_allocator_certifies_unguarded_deref_safe as fn(),
+            ),
+            (
+                "absent_allocator_contract_fails_closed_non_safe",
+                absent_allocator_contract_fails_closed_non_safe as fn(),
+            ),
+            (
+                "weakened_nullable_allocator_contract_fails_closed_non_safe",
+                weakened_nullable_allocator_contract_fails_closed_non_safe as fn(),
+            ),
+            (
+                "declared_nonnull_lookup_with_nonnull_base_certifies_safe",
+                declared_nonnull_lookup_with_nonnull_base_certifies_safe as fn(),
+            ),
+            (
+                "absent_lookup_contract_fails_closed_non_safe",
+                absent_lookup_contract_fails_closed_non_safe as fn(),
+            ),
+            (
+                "weakened_nullable_lookup_contract_fails_closed_non_safe",
+                weakened_nullable_lookup_contract_fails_closed_non_safe as fn(),
+            ),
+            (
+                "weakened_nullable_lookup_under_correlated_guard_stays_unknown",
+                weakened_nullable_lookup_under_correlated_guard_stays_unknown as fn(),
+            ),
+            (
+                "nonnull_lookup_on_nullable_base_fails_closed_non_safe",
+                nonnull_lookup_on_nullable_base_fails_closed_non_safe as fn(),
+            ),
+            (
+                "explicit_null_guard_on_allocator_certifies_safe_without_nonnull_contract",
+                explicit_null_guard_on_allocator_certifies_safe_without_nonnull_contract as fn(),
+            ),
+            (
+                "explicit_null_guard_on_lookup_certifies_safe_without_nonnull_contract",
+                explicit_null_guard_on_lookup_certifies_safe_without_nonnull_contract as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_lookup_source_dependency.verdicts.lock"
+    ));
 }

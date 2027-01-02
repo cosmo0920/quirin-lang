@@ -31,23 +31,26 @@
 //!      W4 summary is withheld so the caller stays non-`Safe`.
 //! - Positive controls:
 //!   6. Clean single-hop owned hand-off (`s->slot = q_alloc(8);`) certifies
-//!      `Safe` (with certificate recheck) and carries `mes_caller_slot`.
+//!   `Safe` (with certificate recheck) and carries `mes_caller_slot`.
 //!   7. Clean single-write local acquisition hand-off
-//!      (`void *p = q_maybe_alloc(8); if (!p) return -1; s->slot = p;`)
-//!      certifies `Safe` (with certificate recheck) and carries
-//!      `mes_caller_slot`.
+//!   (`void *p = q_maybe_alloc(8); if (!p) return -1; s->slot = p;`)
+//!   certifies `Safe` (with certificate recheck) and carries
+//!   `mes_caller_slot`.
 //!   8. Standalone `q_alloc(8)` / `q_free(p)` certifies `Safe` (with
-//!      certificate recheck) without carrying `mes_caller_slot`.
+//!   certificate recheck) without carrying `mes_caller_slot`.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__` for `size_t`, no plain `long`
 //! at contract positions, no `typedef enum`). Contracts are synthetic trusted
 //! test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::member_handoff;
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -124,13 +127,14 @@ fn clang_available() -> bool {
 
 fn analyze_row(source: &str, function: &str) -> LegacyFunctionSummary {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         function,
         &contracts(),
+        &format!("entry: {function}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -254,4 +258,56 @@ fn standalone_alloc_and_free_certifies_safe_without_mes_caller_slot() {
         !member_handoff::premise_carried(&row),
         "standalone alloc/free should not carry mes_caller_slot: {row:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_effect_stores_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_effect_stores_boundary",
+        "per-case",
+        "member_effect_stores_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "member_effect_stores_boundary.qv",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "storing_borrowed_pointer_into_formal_member_stays_non_safe",
+                storing_borrowed_pointer_into_formal_member_stays_non_safe as fn(),
+            ),
+            (
+                "double_storing_overwriting_member_slot_stays_non_safe",
+                double_storing_overwriting_member_slot_stays_non_safe as fn(),
+            ),
+            (
+                "storing_released_pointer_into_formal_member_stays_non_safe",
+                storing_released_pointer_into_formal_member_stays_non_safe as fn(),
+            ),
+            (
+                "storing_through_non_formal_or_rebound_or_multihop_root_stays_non_safe",
+                storing_through_non_formal_or_rebound_or_multihop_root_stays_non_safe as fn(),
+            ),
+            (
+                "caller_of_handoff_callee_stays_non_safe_because_summary_is_withheld",
+                caller_of_handoff_callee_stays_non_safe_because_summary_is_withheld as fn(),
+            ),
+            (
+                "clean_single_hop_owned_handoff_certifies_safe_under_mes_caller_slot",
+                clean_single_hop_owned_handoff_certifies_safe_under_mes_caller_slot as fn(),
+            ),
+            (
+                "standalone_alloc_and_free_certifies_safe_without_mes_caller_slot",
+                standalone_alloc_and_free_certifies_safe_without_mes_caller_slot as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_effect_stores_boundary.verdicts.lock"
+    ));
 }

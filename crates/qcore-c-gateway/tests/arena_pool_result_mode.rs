@@ -32,21 +32,23 @@
 //!      fail-closed `Unknown`.
 //! - Positive controls:
 //!   5. Allocating one or multiple blocks from a live arena, using them while
-//!      the arena is live, and destroying the arena cleanly certifies `Safe`
-//!      with certificate recheck.
+//!   the arena is live, and destroying the arena cleanly certifies `Safe`
+//!   with certificate recheck.
 //!   6. Calling `arena_alloc((struct Arena *)0, 64)` under `ArenaOrOwned` and
-//!      freeing the standalone heap result with `q_free(p)` certifies `Safe`.
+//!   freeing the standalone heap result with `q_free(p)` certifies `Safe`.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no hosted headers). Contracts are synthetic
 //! trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -138,13 +140,14 @@ fn contracts() -> ResourceContracts {
 
 fn analyze(body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionSummary) {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .expect("fixture must parse and analyze");
     let program = match &result {
@@ -655,4 +658,79 @@ int subject(void) {
         "calling uncontracted arena_reset must stay fail-closed Unknown: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/arena_pool_result_mode.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "arena_pool_result_mode",
+        "subject",
+        "arena_pool_result_mode",
+        &verdict_lock::canonical_contracts_sha256(&[("arena_pool_result_mode.qv", CONTRACTS_TEXT)]),
+        &[
+            (
+                "positive_arena_or_owned_alloc_use_destroy_certifies_safe",
+                positive_arena_or_owned_alloc_use_destroy_certifies_safe as fn(),
+            ),
+            (
+                "positive_arena_or_owned_multiple_allocs_use_destroy_certifies_safe",
+                positive_arena_or_owned_multiple_allocs_use_destroy_certifies_safe as fn(),
+            ),
+            (
+                "positive_interior_arena_alloc_use_destroy_certifies_safe",
+                positive_interior_arena_alloc_use_destroy_certifies_safe as fn(),
+            ),
+            (
+                "positive_arena_or_owned_null_arena_freed_certifies_safe",
+                positive_arena_or_owned_null_arena_freed_certifies_safe as fn(),
+            ),
+            (
+                "negative_free_arena_or_owned_result_is_non_safe",
+                negative_free_arena_or_owned_result_is_non_safe as fn(),
+            ),
+            (
+                "negative_free_arena_or_owned_alias_is_non_safe",
+                negative_free_arena_or_owned_alias_is_non_safe as fn(),
+            ),
+            (
+                "negative_free_interior_arena_result_is_non_safe",
+                negative_free_interior_arena_result_is_non_safe as fn(),
+            ),
+            (
+                "negative_use_after_arena_destroy_arena_or_owned_is_non_safe",
+                negative_use_after_arena_destroy_arena_or_owned_is_non_safe as fn(),
+            ),
+            (
+                "negative_use_after_arena_destroy_interior_is_non_safe",
+                negative_use_after_arena_destroy_interior_is_non_safe as fn(),
+            ),
+            (
+                "negative_deref_after_arena_destroy_is_non_safe",
+                negative_deref_after_arena_destroy_is_non_safe as fn(),
+            ),
+            (
+                "negative_leak_arena_itself_arena_or_owned_is_unsafe_leak",
+                negative_leak_arena_itself_arena_or_owned_is_unsafe_leak as fn(),
+            ),
+            (
+                "negative_leak_arena_itself_interior_is_unsafe_leak",
+                negative_leak_arena_itself_interior_is_unsafe_leak as fn(),
+            ),
+            (
+                "negative_alloc_from_destroyed_arena_is_non_safe",
+                negative_alloc_from_destroyed_arena_is_non_safe as fn(),
+            ),
+            (
+                "negative_uncontracted_arena_reset_is_unknown",
+                negative_uncontracted_arena_reset_is_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/arena_pool_result_mode.verdicts.lock"));
 }

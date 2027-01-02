@@ -1,0 +1,170 @@
+{
+  "cases": {
+    "contracted_neutral_inner_callees_in_printf_family_certify_safe#01": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b8eb58e50b925523ee93060cb07da16153eb1c956c858a25fbf33683eefef3b4",
+      "verdict": "Safe"
+    },
+    "contracted_neutral_inner_callees_in_printf_family_certify_safe#02": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e382524c4df1cebb6f5e19b37e335404dc8e78575dba27ce98a23cd75dc4081d",
+      "verdict": "Safe"
+    },
+    "contracted_neutral_inner_callees_in_printf_family_certify_safe#03": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4f0ce15470b36f4bebf1803be0b3e8a31c62e49273da967d6a4ae103a7a5691b",
+      "verdict": "Safe"
+    },
+    "contracted_neutral_inner_callees_in_printf_family_certify_safe#04": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c2764f757e29912328dd294543e6c7341d3280cab6603df429221fa61902b28f",
+      "verdict": "Safe"
+    },
+    "contracted_neutral_inner_callees_in_printf_family_certify_safe#05": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "24bf96e53efa20818f109732a3bba4fc1c2b0d334c84d0401c2b96c82b7abc11",
+      "verdict": "Safe"
+    },
+    "contracted_neutral_inner_callees_in_printf_family_certify_safe#06": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a47d7c343655b30ac6877be70fccce0769e98172c5065e9412daf09bc5e1ba00",
+      "verdict": "Safe"
+    },
+    "indirect_inner_missing_tail_and_conflicting_siblings_stay_unknown#01": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `cb` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c98df6243fe47c8c654ce6ab9160098be5e12feebf35bcf11f08a714ad78f1d2",
+      "verdict": "Unknown"
+    },
+    "indirect_inner_missing_tail_and_conflicting_siblings_stay_unknown#02": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `r_err2str` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0130ca0508d5703a17851ea6cf41b06779e92f9796164d0ceca3613206840769",
+      "verdict": "Unknown"
+    },
+    "indirect_inner_missing_tail_and_conflicting_siblings_stay_unknown#03": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `r_rec_count` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3c70a0d12ab121a676bcd5fabc5b16b98a3c43924888098534f635608f40488f",
+      "verdict": "Unknown"
+    },
+    "indirect_inner_missing_tail_and_conflicting_siblings_stay_unknown#04": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `r_rec_release_code` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "06c0bb25148e869773a098c5dfb7e2973f9d3691519bdc4fe9a8e628b6aceeb5",
+      "verdict": "Unknown"
+    },
+    "uncontracted_expr_wrapped_variadic_arg_inner_callee_stays_unknown#01": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_count` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "47b2d8a709c403451d6125081eed88fb49b36e9c39a8737a4a98b1f47b1d7d11",
+      "verdict": "Unknown"
+    },
+    "uncontracted_expr_wrapped_variadic_arg_inner_callee_stays_unknown#02": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_count` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d2ea1b2c859ad9f4a7e064edc71c7d4ac83f1dd6033830e854d6b43b36c75229",
+      "verdict": "Unknown"
+    },
+    "uncontracted_expr_wrapped_variadic_arg_inner_callee_stays_unknown#03": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_count` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "944f62fd104cecfe87e7d0ad78f0a8d1c63cccec96276610adaea99acb3fdb18",
+      "verdict": "Unknown"
+    },
+    "uncontracted_whole_variadic_arg_inner_callee_stays_unknown#01": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_err2str` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2a0db190ff8397c6efac3985635163bcb4cc1f99bc561339d36b5758c9cb9188",
+      "verdict": "Unknown"
+    },
+    "uncontracted_whole_variadic_arg_inner_callee_stays_unknown#02": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_count` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "990c7d5d179fd2f123a359174234c8d01c306bd2bc4dc5a1a44ade7ec400794a",
+      "verdict": "Unknown"
+    },
+    "uncontracted_whole_variadic_arg_inner_callee_stays_unknown#03": {
+      "contracts": "printf_nested_inner_callees",
+      "contracts_sha256": "df2062e8659a5019f581d5debe6e8fdf96c788cef91d3753dce24a89729e984c",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `r_err2str` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bb84e54170934bc39316ed6e6c0c8debf28ab36a2a69e8535f9d8ddbb5da37c5",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "printf_nested_inner_callees"
+}

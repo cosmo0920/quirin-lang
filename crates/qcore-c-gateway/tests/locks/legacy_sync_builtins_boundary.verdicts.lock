@@ -1,0 +1,125 @@
+{
+  "cases": {
+    "positive_control_c11_atomic_fetch_add_relaxed_certifies_safe#01": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "29b7899747051e0416883733837f37050dbceca0a072b53c4ae1e17b6bd04a21",
+      "verdict": "Safe"
+    },
+    "route_g_refuses_legacy_sync_builtins_fail_closed#01": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_fetch_and_add_4` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dc89c6f486dcc85bd4c27efc572d2fb335fae70ce434b977dc03f5aba13b08e2",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_legacy_sync_builtins_fail_closed#02": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_add_and_fetch_4` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "135cab4ade023bc5521733d53cc1c6597cd6159937f044a8c4c32f35754a27c9",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_legacy_sync_builtins_fail_closed#03": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_val_compare_and_swap_4` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "921891b105c9b0bab8e6565a44224cd1fb51df33f5aba59575c135006c52b745",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_legacy_sync_builtins_fail_closed#04": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_bool_compare_and_swap_4` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7918e4d5a716a290f9e83b5013ec6ddb2ec949809d3c50f0ece22738b07ce548",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_legacy_sync_builtins_fail_closed#05": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_lock_test_and_set_4` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dd5fab2049dea49a18cf5f34907865bb8d3a8225fc291d27ba524f39c03f97a7",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_legacy_sync_builtins_fail_closed#06": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"legacy `__sync_synchronize` is a GCC full barrier with no C11 memory order and is not routed to the weak-memory model (CG28)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fd94709da5450493f5cce4d86112dbca131514f2e73d35d8e7698686f9959275",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_sized_legacy_sync_width_variants_fail_closed#01": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_fetch_and_add_1` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df6480bd35ab819eb4c725577699e99fc4a609d114d650f3849881b3a7ff98b4",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_sized_legacy_sync_width_variants_fail_closed#02": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_fetch_and_add_2` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1980b7a3a688a608c4fc207d05ab8f5610d30ce1128f5280721c3822ca62f9ea",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_sized_legacy_sync_width_variants_fail_closed#03": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_fetch_and_add_8` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2d1cb4b60af21a8d52dedb37f02d23772e8dd08f94b14e5b4947d5b05149faa9",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_sized_legacy_sync_width_variants_fail_closed#04": {
+      "contracts": "legacy_sync_builtins_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unlisted atomic form `__sync_fetch_and_add_4` (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "23945be0f8a188f314aa6f83006dc958a8f60d9861330ac9360c3ec1b1b70a50",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "legacy_sync_builtins_boundary"
+}

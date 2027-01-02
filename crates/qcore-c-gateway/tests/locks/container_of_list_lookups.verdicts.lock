@@ -1,0 +1,133 @@
+{
+  "cases": {
+    "container_of_over_formal_list_link_stays_fail_closed#01": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "193cd7dc7be91b587594413448fdc9224e11f1a7b622431be0eae9e721ac1468",
+      "verdict": "Unknown"
+    },
+    "container_of_over_formal_list_link_stays_fail_closed#02": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1ffb1f379a6c7398ae19144acec1d54172ad496ff4e8d3503b1efee886caf8d0",
+      "verdict": "Unknown"
+    },
+    "container_of_over_list_lookup_followed_by_free_stays_fail_closed#01": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "178d39204490b3ad500fbd6fdca9666c1d35b4b9bc88c2b1c16b9e7eacdb654c",
+      "verdict": "Unknown"
+    },
+    "container_of_over_list_lookup_followed_by_free_stays_fail_closed#02": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8b2cde5514da6e9966a7471eae8d9c3ee360339d26e58fcbccdecb069c1abff2",
+      "verdict": "Unknown"
+    },
+    "container_of_over_loaded_list_head_link_stays_fail_closed#01": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "07f92158fb7acbc22d04f36e9627b636168df143f3c7013b5ff7fd4218b74077",
+      "verdict": "Unknown"
+    },
+    "container_of_over_loaded_list_head_link_stays_fail_closed#02": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "350513c2f108c25aa34aa664dfa1e9b47d8299f0e10e882ceb30687d5e426f1b",
+      "verdict": "Unknown"
+    },
+    "container_of_over_loaded_list_head_link_stays_fail_closed#03": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"n\" }",
+        "Unsupported { description: \"`__builtin_offsetof` is the Clang extension node OffsetOfExpr, which no resource contract or route models\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4692bf61df5ed77e54a6dc8b2b22d9749c8a3b8fbd4715f4bc3d9432bea2f77a",
+      "verdict": "Unknown"
+    },
+    "positive_control_container_of_with_established_member_provenance_certifies_safe#01": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9bd3c461f003a285b7aa449de7a403fbc29f3754c9599b4b9cf4332527c8ca41",
+      "verdict": "Safe"
+    },
+    "positive_controls_direct_node_access_and_direct_alloc_free_certify_safe#01": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "217c11dc87e217c3c6ee1f3deae9522404f1b445956ba1218edbf1a78e33f51d",
+      "verdict": "Safe"
+    },
+    "positive_controls_direct_node_access_and_direct_alloc_free_certify_safe#02": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d1185da864ad1f3f6f53c1a23f6b81ddfc9f38279bad6ed35656a9f0f9dd3064",
+      "verdict": "Safe"
+    },
+    "positive_controls_direct_node_access_and_direct_alloc_free_certify_safe#03": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "188fa3a0b55370653d00a9a525f2caf36b140abcb80ba1216610e9c80c9afe95",
+      "verdict": "Safe"
+    },
+    "positive_controls_direct_node_access_and_direct_alloc_free_certify_safe#04": {
+      "contracts": "container_of_list_lookups",
+      "contracts_sha256": "51ae21612cdab2336dc49ea8c7d62fc7789a9b8dd056459db611e8ea5c6dbbd6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "522f72400b915bfaae1ea10ab11f30f4dd5fae9a911ea5cd8bb742d559f70ed1",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "container_of_list_lookups"
+}

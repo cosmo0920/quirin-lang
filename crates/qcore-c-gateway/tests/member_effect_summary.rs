@@ -29,13 +29,15 @@
 //! the ordinary table, and a direct call is lowered under it only where the
 //! caller's own check reads the call as the release of each member.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::c_frontend_identity::CTargetTriple;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, CFrontendFlag, CPreprocessorOption, LegacyDiagnosticKind,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -114,7 +116,8 @@ fn leaves_in(
     text: &str,
     preprocessor_options: Vec<CPreprocessorOption>,
 ) -> (AnalysisStatus, Vec<String>) {
-    let outcome = analyze_unrestricted_c11(
+    let recorded = format!("entry: {entry}; options: {preprocessor_options:?}");
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: text,
             preprocessor_options,
@@ -122,6 +125,7 @@ fn leaves_in(
         },
         entry,
         &contracts(),
+        &recorded,
     )
     .unwrap_or_else(|error| panic!("fixture rejected: {error:?}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -298,11 +302,16 @@ fn every_other_shape_keeps_its_refusal() {
         "rebound",
         "void rebound(struct o *opts) {\n  opts = opts->next;\n  free(opts->a);\n}",
     );
-    // A stored value that reads memory, and a chain below the member.
-    assert_leaves(
+    // A stored value that reads memory is a non-owning store (deliberate pin
+    // update, card W45-SUB-OBJECT-STORE-VALUE-SHAPES); a release through the
+    // copy is not. A chain below the member keeps the gate.
+    assert_safe(
         "copy",
         "void copy(struct o *c, struct o *d) {\n  c->a = d->b;\n}",
-        &[GATE.to_owned()],
+    );
+    assert_not_safe(
+        "copy_release",
+        "void copy_release(struct o *c, struct o *d) {\n  c->a = d->b;\n  free(c->a);\n  free(d->b);\n}",
     );
     assert_leaves(
         "chain",
@@ -477,11 +486,17 @@ fn a_released_member_is_never_used_or_released_again_by_a_caller() {
         found.contains(&"call to uncontracted function `pair`".to_owned()),
         "{found:?}"
     );
-    // A callee that touches a member this body released before the call.
-    assert_refused(
+    // A callee that touches a member this body released before the call. Card
+    // CG11-UNREAD-POINTER-PLACES: `clear_a` stores a pointer member of its
+    // caller's object, so it publishes no summary and the call is uncontracted.
+    let (status, found) = leaves(
         "touched_after",
         "void clear_a(struct o *p) {\n  free(p->a);\n  p->b = NULL;\n}\nvoid touched_after(struct o *x) {\n  free(x->b);\n  clear_a(x);\n}",
-        "clear_a",
+    );
+    assert_eq!(status, AnalysisStatus::Unknown, "{found:?}");
+    assert!(
+        found.contains(&"call to uncontracted function `clear_a`".to_owned()),
+        "{found:?}"
     );
 }
 
@@ -498,13 +513,20 @@ fn every_other_reader_of_an_effect_function_sees_no_contract() {
         ),
         "clear1",
     );
-    // A call through a pointer, and a call in a return.
-    assert_not_safe(
-        "through_pointer",
-        &format!(
-            "{CLEAR1}void through_pointer(struct o *x) {{\n  void (*fp)(struct o *) = clear1;\n  fp(x);\n  free(x);\n}}"
-        ),
-    );
+    // A call through a local pointer initialised with the function carries its
+    // effect (deliberate pin update, card CG22-INLINE-FNPTR-LOCAL-DECLARATION):
+    // the parent's release is `Safe`, and a second release, a second call and a
+    // read of the released member are not.
+    let through = |tail: &str| {
+        format!(
+            "{CLEAR1}void through_pointer(struct o *x) {{\n  void (*fp)(struct o *) = clear1;\n  fp(x);\n  {tail}\n}}"
+        )
+    };
+    assert_safe("through_pointer", &through("free(x);"));
+    for tail in ["free(x->a);", "fp(x);", "clear1(x);", "x->b = x->a;"] {
+        assert_not_safe("through_pointer", &through(tail));
+    }
+    // A call in a return.
     assert_not_safe(
         "in_return",
         "int clear2(struct o *opts) {\n  free(opts->a);\n  return 0;\n}\nint in_return(struct o *x) {\n  return clear2(x);\n}",
@@ -578,4 +600,77 @@ fn the_ucrt_malloc_declaration_binds_only_at_its_llp64_width() {
          __declspec(dllimport) void * __cdecl __cdecl malloc(size_t _Size);",
         "(abi-unreadable-declaration)",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_effect_summary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_effect_summary",
+        "per-case",
+        "member_effect_summary",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "libc/memory.qv",
+                include_str!("../../../providers/quirin-provider-libc/contracts/libc/memory.qv"),
+            ),
+            ("fixture/member_effect.qv", EXTRA),
+        ]),
+        &[
+            (
+                "a_member_release_through_a_kept_formal_is_named_and_stays_unknown",
+                a_member_release_through_a_kept_formal_is_named_and_stays_unknown as fn(),
+            ),
+            (
+                "rule_5k_still_admits_a_member_release_before_the_parents",
+                rule_5k_still_admits_a_member_release_before_the_parents as fn(),
+            ),
+            (
+                "a_custody_store_into_a_formal_member_is_named_and_stays_unknown",
+                a_custody_store_into_a_formal_member_is_named_and_stays_unknown as fn(),
+            ),
+            (
+                "an_embedded_member_address_at_a_release_is_named",
+                an_embedded_member_address_at_a_release_is_named as fn(),
+            ),
+            (
+                "every_other_shape_keeps_its_refusal",
+                every_other_shape_keeps_its_refusal as fn(),
+            ),
+            (
+                "a_body_releasing_members_of_a_kept_formal_is_safe",
+                a_body_releasing_members_of_a_kept_formal_is_safe as fn(),
+            ),
+            (
+                "the_body_check_keeps_every_other_member_use_refused",
+                the_body_check_keeps_every_other_member_use_refused as fn(),
+            ),
+            (
+                "a_caller_that_releases_the_parent_afterwards_reads_the_effect",
+                a_caller_that_releases_the_parent_afterwards_reads_the_effect as fn(),
+            ),
+            (
+                "a_caller_that_keeps_the_parent_states_the_effect_in_turn",
+                a_caller_that_keeps_the_parent_states_the_effect_in_turn as fn(),
+            ),
+            (
+                "a_released_member_is_never_used_or_released_again_by_a_caller",
+                a_released_member_is_never_used_or_released_again_by_a_caller as fn(),
+            ),
+            (
+                "every_other_reader_of_an_effect_function_sees_no_contract",
+                every_other_reader_of_an_effect_function_sees_no_contract as fn(),
+            ),
+            (
+                "the_ucrt_malloc_declaration_binds_only_at_its_llp64_width",
+                the_ucrt_malloc_declaration_binds_only_at_its_llp64_width as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/member_effect_summary.verdicts.lock"));
 }

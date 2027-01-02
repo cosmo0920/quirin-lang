@@ -1,0 +1,152 @@
+{
+  "cases": {
+    "contracted_single_descriptor_with_borrow_and_lt_zero_exit_certifies_safe#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e919dde84928ec0a85609a89ed6cdbf4100e1baa75ce917fe778622d4327e4a9",
+      "verdict": "Safe"
+    },
+    "contracted_single_descriptor_with_ge_zero_guard_certifies_safe#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a2bdc3e9a03e6485afb3eb4e5647ccf0fae17d2a698f7ee0a7bc3c33ecb8678f",
+      "verdict": "Safe"
+    },
+    "fcntl_at_declared_f_setfd_literal_premise_certifies_safe#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "14689dc3825f91b457c18878e1bf2cb8d7b00dcdf8cf838de332a249adf8b6b4",
+      "verdict": "Safe"
+    },
+    "fcntl_dupfd_creator_command_stays_unknown#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "UnknownAlias { variable: \"dup_fd\" }",
+        "Unsupported { description: \"call to `k_fcntl` outside its declared literal-argument premise\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1eabb518ceb089a0bef35db009c767ad5f1a6d708273f0363b199e9b78d4fb9b",
+      "verdict": "Unknown"
+    },
+    "fcntl_non_literal_variable_command_stays_unknown#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_fcntl` outside its declared literal-argument premise\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c51d6e40a032b286f5aa8e47353e0434a55f7907c6d36c0000ae7519a19bd378",
+      "verdict": "Unknown"
+    },
+    "fcntl_other_literal_command_stays_unknown#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "Unsupported { description: \"call to `k_fcntl` outside its declared literal-argument premise\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4f67c58e83a78b495204e29ea107c8a173b922b14e8a700a5cacc278e1ed3b32",
+      "verdict": "Unknown"
+    },
+    "leaked_descriptor_is_unsafe#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eebabe431c659372badec83f735f4f2d3fd72a07cbb5d7b89d8781b8e93ef76d",
+      "verdict": "Unsafe"
+    },
+    "pipe_array_out_slot_stays_unknown#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `k_pipe` in branch condition\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8f60961fde3f969abe67769f868c20d13144c6ca7cffb8c57bc4d6148876adf7",
+      "verdict": "Unknown"
+    },
+    "uncontracted_descriptor_wrapper_stays_unknown#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"call to uncontracted function `k_open_wrapper`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6c7a56a10c48fcac3891a13808407bfd47fac4ac5e55069c4e482ed1f670f03e",
+      "verdict": "Unknown"
+    },
+    "uncontracted_in_place_lifecycle_stays_unknown#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `k_glob` in branch condition\" }",
+        "Unsupported { description: \"call to uncontracted function `k_globfree`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "feb5cd642acfc7890e03ca0809a2c16f881151b4b47fb903de33920aa2b3acf0",
+      "verdict": "Unknown"
+    },
+    "uncontracted_pointer_sentinel_mmap_stays_unknown#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `k_mmap`\" }",
+        "Unsupported { description: \"call to uncontracted function `k_munmap`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4d2b0c880b3193530a6a50c2aaef132d10a5421b13b34421683805a41a7266ef",
+      "verdict": "Unknown"
+    },
+    "uncontracted_status_conditioned_out_list_stays_unknown#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `k_freeaddrinfo`\" }",
+        "Unsupported { description: \"call to uncontracted function `k_getaddrinfo` in branch condition\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3b0aeb6a97ab0a567b50fb0d1279108684fe9bd6f4641e593c7d927a75b785e3",
+      "verdict": "Unknown"
+    },
+    "unguarded_descriptor_close_is_unsafe#01": {
+      "contracts": "descriptor_refused_shapes",
+      "contracts_sha256": "6c094267e14d91f1ce379c6a639b9d4264ee57af450e536aba455feee89c1134",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ad4dee136772e3448f901c284112aa8708fee6c8936b3f87f5bb7ac4eacf5c56",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "descriptor_refused_shapes"
+}

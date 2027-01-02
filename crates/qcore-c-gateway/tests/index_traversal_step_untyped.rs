@@ -23,11 +23,14 @@
 //! hosted headers, no line-number pins, and each test function in its own
 //! `source` string).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -68,13 +71,14 @@ fn contracts() -> ResourceContracts {
 }
 
 fn analyze(source: &str, function: &str) -> AnalysisStatus {
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source,
             ..Default::default()
         },
         function,
         &contracts(),
+        &format!("entry: {function}"),
     )
     .unwrap_or_else(|err| panic!("fixture `{function}` rejected by Clang: {err:?}\n{source}"));
     match result {
@@ -263,4 +267,69 @@ fn stepping_sole_name_of_tracked_allocation_stays_refused() {
             x_free(p);\n\
         }\n";
     assert_ne!(analyze(source, "w"), AnalysisStatus::Safe);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/index_traversal_step_untyped.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "index_traversal_step_untyped",
+        "per-case",
+        "index_traversal_step_untyped",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "index_traversal_step_untyped.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "size_type_counter_steps_alongside_function_pointer_local_certify",
+                size_type_counter_steps_alongside_function_pointer_local_certify as fn(),
+            ),
+            (
+                "typedef_scalar_counter_steps_alongside_struct_with_callback_certify",
+                typedef_scalar_counter_steps_alongside_struct_with_callback_certify as fn(),
+            ),
+            (
+                "single_level_const_and_restrict_pointer_steps_alongside_opaque_local_certify",
+                single_level_const_and_restrict_pointer_steps_alongside_opaque_local_certify
+                    as fn(),
+            ),
+            (
+                "tracked_allocation_alias_pointer_step_alongside_opaque_local_certifies",
+                tracked_allocation_alias_pointer_step_alongside_opaque_local_certifies as fn(),
+            ),
+            (
+                "void_pointer_step_stays_refused",
+                void_pointer_step_stays_refused as fn(),
+            ),
+            (
+                "double_pointer_step_stays_refused",
+                double_pointer_step_stays_refused as fn(),
+            ),
+            (
+                "volatile_counter_step_stays_refused",
+                volatile_counter_step_stays_refused as fn(),
+            ),
+            (
+                "atomic_counter_step_stays_refused",
+                atomic_counter_step_stays_refused as fn(),
+            ),
+            (
+                "descriptor_counter_step_stays_refused",
+                descriptor_counter_step_stays_refused as fn(),
+            ),
+            (
+                "stepping_sole_name_of_tracked_allocation_stays_refused",
+                stepping_sole_name_of_tracked_allocation_stays_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/index_traversal_step_untyped.verdicts.lock"
+    ));
 }

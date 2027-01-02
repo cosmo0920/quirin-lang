@@ -50,12 +50,15 @@
 //! plain `long` at contract positions, no `typedef enum`). Contracts are
 //! synthetic trusted test assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, ContractTrust, LegacyProgramSummary, ResourceContracts,
     ResourceParameterMode, ResourceSummaryRecord, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -126,13 +129,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -179,11 +183,7 @@ fn assert_non_safe_helper_and_caller(label: &str, body: &str, helper: &str) {
     );
 }
 
-fn assert_safe_with_summary(
-    label: &str,
-    body: &str,
-    helper: &str,
-) -> Vec<ResourceSummaryRecord> {
+fn assert_safe_with_summary(label: &str, body: &str, helper: &str) -> Vec<ResourceSummaryRecord> {
     let result = analyze(body);
     let certificate = match result {
         UnrestrictedLegacyResult::Safe(certificate) => certificate,
@@ -475,4 +475,66 @@ int w(void) {
 }",
         "make_fresh_rc",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/out_parameter_borrowed_slot.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "out_parameter_borrowed_slot",
+        "w",
+        "out_parameter_borrowed_slot",
+        &verdict_lock::canonical_contracts_sha256(&[("out_parameter_borrowed_slot.qv", CONTRACTS)]),
+        &[
+            (
+                "borrowed_formal_written_to_out_slot_stays_non_safe",
+                borrowed_formal_written_to_out_slot_stays_non_safe as fn(),
+            ),
+            (
+                "caller_freeing_borrowed_formal_out_slot_stays_non_safe",
+                caller_freeing_borrowed_formal_out_slot_stays_non_safe as fn(),
+            ),
+            (
+                "borrowed_local_alias_written_to_out_slot_and_freed_by_caller_stays_non_safe",
+                borrowed_local_alias_written_to_out_slot_and_freed_by_caller_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "derived_borrowed_alias_written_to_out_slot_and_freed_by_caller_stays_non_safe",
+                derived_borrowed_alias_written_to_out_slot_and_freed_by_caller_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "borrowed_interior_pointer_written_to_out_slot_and_freed_by_caller_stays_non_safe",
+                borrowed_interior_pointer_written_to_out_slot_and_freed_by_caller_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "borrowed_struct_members_and_string_literal_out_slots_stay_non_safe",
+                borrowed_struct_members_and_string_literal_out_slots_stay_non_safe as fn(),
+            ),
+            (
+                "fresh_nonnull_allocation_out_slot_publishes_validated_summary_and_certifies_safe",
+                fresh_nonnull_allocation_out_slot_publishes_validated_summary_and_certifies_safe
+                    as fn(),
+            ),
+            (
+                "fresh_or_null_allocation_out_slot_publishes_validated_summary_and_certifies_safe",
+                fresh_or_null_allocation_out_slot_publishes_validated_summary_and_certifies_safe
+                    as fn(),
+            ),
+            (
+                "relational_fresh_allocation_out_slot_certifies_safe",
+                relational_fresh_allocation_out_slot_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/out_parameter_borrowed_slot.verdicts.lock"
+    ));
 }

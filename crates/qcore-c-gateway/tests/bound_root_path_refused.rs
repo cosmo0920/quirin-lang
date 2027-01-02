@@ -27,11 +27,14 @@
 //! `typedef enum`, one `subject` function per `source` string). Contracts are
 //! synthetic trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -111,13 +114,14 @@ struct Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -349,4 +353,46 @@ fn bound_root_from_non_null_borrowed_call_without_refusal_certifies_safe() {
             "bound root from non-null borrowed call without refusal must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/bound_root_path_refused.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "bound_root_path_refused",
+        "subject",
+        "bound_root_path_refused",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "bound_root_path_refused.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "bound_root_after_uncontracted_call_stays_refused",
+                bound_root_after_uncontracted_call_stays_refused as fn(),
+            ),
+            (
+                "bound_root_after_refused_indirect_write_stays_refused",
+                bound_root_after_refused_indirect_write_stays_refused as fn(),
+            ),
+            (
+                "bound_root_after_branch_join_with_one_refused_arm_stays_refused",
+                bound_root_after_branch_join_with_one_refused_arm_stays_refused as fn(),
+            ),
+            (
+                "bound_root_rebound_through_refused_expression_stays_refused",
+                bound_root_rebound_through_refused_expression_stays_refused as fn(),
+            ),
+            (
+                "bound_root_from_non_null_borrowed_call_without_refusal_certifies_safe",
+                bound_root_from_non_null_borrowed_call_without_refusal_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/bound_root_path_refused.verdicts.lock"));
 }

@@ -44,12 +44,15 @@
 //! plain `long` at contract positions, no `typedef enum`). Contracts are
 //! synthetic trusted test assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, ContractTrust, LegacyProgramSummary, ResourceContracts,
     ResourceParameterMode, ResourceSummaryRecord, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -108,13 +111,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -439,4 +443,65 @@ void w(void) {
         record.contract.parameters,
         vec![ResourceParameterMode::Released { nullable: true }]
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_custody_through_formal_parent.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_custody_through_formal_parent",
+        "w",
+        "member_custody_through_formal_parent",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "member_custody_through_formal_parent.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "kept_parent_member_release_stays_non_safe_for_caller",
+                kept_parent_member_release_stays_non_safe_for_caller as fn(),
+            ),
+            (
+                "kept_parent_member_release_and_clear_stays_non_safe_for_caller",
+                kept_parent_member_release_and_clear_stays_non_safe_for_caller as fn(),
+            ),
+            (
+                "kept_parent_member_address_release_stays_non_safe",
+                kept_parent_member_address_release_stays_non_safe as fn(),
+            ),
+            (
+                "kept_parent_store_owned_allocation_stays_non_safe",
+                kept_parent_store_owned_allocation_stays_non_safe as fn(),
+            ),
+            (
+                "kept_parent_store_owned_local_pointer_stays_non_safe",
+                kept_parent_store_owned_local_pointer_stays_non_safe as fn(),
+            ),
+            (
+                "kept_parent_store_formal_pointer_stays_non_safe_for_local_caller",
+                kept_parent_store_formal_pointer_stays_non_safe_for_local_caller as fn(),
+            ),
+            (
+                "kept_parent_double_member_release_stays_non_safe",
+                kept_parent_double_member_release_stays_non_safe as fn(),
+            ),
+            (
+                "scalar_reading_helper_publishes_borrowed_summary_and_certifies_caller_safe",
+                scalar_reading_helper_publishes_borrowed_summary_and_certifies_caller_safe
+                    as fn(),
+            ),
+            (
+                "destructor_releasing_member_and_parent_certifies_caller_safe",
+                destructor_releasing_member_and_parent_certifies_caller_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_custody_through_formal_parent.verdicts.lock"
+    ));
 }

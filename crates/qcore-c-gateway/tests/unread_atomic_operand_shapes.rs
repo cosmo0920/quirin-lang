@@ -35,8 +35,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_atomic_ast_available, g};
+use clang_gap::clang_atomic_ast_available;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 fn assert_fail_closed_unknown(source: &str) {
     let run = g(source);
@@ -156,4 +169,56 @@ fn route_g_admits_direct_scalar_fetch_add_positive_control() {
         run.safe(),
         "direct scalar `__atomic_fetch_add` must certify Safe with certificate recheck: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/unread_atomic_operand_shapes.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_atomic_ast_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "unread_atomic_operand_shapes",
+        "subject",
+        "unread_atomic_operand_shapes",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "route_g_refuses_named_atomic_rmw_fail_closed",
+                route_g_refuses_named_atomic_rmw_fail_closed as fn(),
+            ),
+            (
+                "route_g_refuses_atomic_test_and_set_fail_closed",
+                route_g_refuses_atomic_test_and_set_fail_closed as fn(),
+            ),
+            (
+                "route_g_refuses_effectful_atomic_operand_fail_closed",
+                route_g_refuses_effectful_atomic_operand_fail_closed as fn(),
+            ),
+            (
+                "route_g_refuses_by_pointer_generic_atomics_fail_closed",
+                route_g_refuses_by_pointer_generic_atomics_fail_closed as fn(),
+            ),
+            (
+                "route_g_refuses_pointer_valued_atomics_fail_closed",
+                route_g_refuses_pointer_valued_atomics_fail_closed as fn(),
+            ),
+            (
+                "route_g_admits_direct_scalar_fetch_add_positive_control",
+                route_g_admits_direct_scalar_fetch_add_positive_control as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/unread_atomic_operand_shapes.verdicts.lock"
+    ));
 }

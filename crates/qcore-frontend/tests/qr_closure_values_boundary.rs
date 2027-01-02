@@ -153,12 +153,8 @@ fn closure_passed_as_function_argument_is_refused_fail_closed() {
 
 #[test]
 fn closure_returned_as_value_is_refused_fail_closed() {
-    assert_operator_refused_closure_value(&task_module(
-        "return |copy x| -> i32 { return x; };",
-    ));
-    assert_operator_refused_closure_value(&task_module(
-        "return || -> i32 { return 1; };",
-    ));
+    assert_operator_refused_closure_value(&task_module("return |copy x| -> i32 { return x; };"));
+    assert_operator_refused_closure_value(&task_module("return || -> i32 { return 1; };"));
 }
 
 #[test]

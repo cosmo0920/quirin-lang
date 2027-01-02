@@ -1,0 +1,163 @@
+{
+  "cases": {
+    "borrowed_compound_literal_actual_remains_safe#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8ecf8e93b5f938652f301fbf368945126415c7bd06601a7eed29b9fe0ea1fcbf",
+      "verdict": "Safe"
+    },
+    "compound_literal_assigned_to_pointer_stays_refused#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dc8762412ecdb412dcb82b5889393b592e6a03f6f0bea9fe0663a50df9323cdf",
+      "verdict": "Unknown"
+    },
+    "compound_literal_assigned_to_pointer_stays_refused#02": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9190ac897ed2f109c3946b8933466b4a04db8de16420aca128958a4591a10ddc",
+      "verdict": "Unknown"
+    },
+    "compound_literal_passed_to_uncontracted_callee_stays_refused#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3f64a5870e7f5462700b677bb16833c58c15e4dd5b8bc3ca9321a3930bd01572",
+      "verdict": "Unknown"
+    },
+    "copying_struct_from_call_stays_refused#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `make_pair`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5f0f38dceba2b9175bcb95a92665805de098f017adccb342cb3d64bfe269b0a7",
+      "verdict": "Unknown"
+    },
+    "copying_struct_from_call_stays_refused#02": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `make_pair`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "895e0db0875c1ef45ec97cf2b6fd2d4d37cd602f6c9b94a9ef6039669b6b5e8e",
+      "verdict": "Unknown"
+    },
+    "copying_struct_from_conditional_stays_refused#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fc482b3138a5364f8fc21373f5a1479a0ff4bc6375c8f0b1a7f29ab7037dcc24",
+      "verdict": "Unknown"
+    },
+    "copying_struct_from_conditional_stays_refused#02": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9e85f9cbe73f98f09525dff3fbf16afa3bdead9634fe6c4bd434932da77c07c1",
+      "verdict": "Unknown"
+    },
+    "custody_free_statement_copies_remain_safe#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3caa7ad4078acbbc0689600395162f5e79747a3dd9aa2b1c23a16a0979b2cfea",
+      "verdict": "Safe"
+    },
+    "custody_free_statement_copies_remain_safe#02": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f2c9dbdc48af0e035617d02a6276e3599476b93fc777fbebb9dc72acc380f0dc",
+      "verdict": "Safe"
+    },
+    "custody_free_statement_copies_remain_safe#03": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8c6aa1b28e6dc67cceb4acecf7bba788fcc12883cc94fc4d96236546647213c5",
+      "verdict": "Safe"
+    },
+    "passing_struct_by_value_to_callee_stays_refused#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df7e2b740161d498930a164093330de03bb31e1df26d935df6f2911c330b6fe4",
+      "verdict": "Unknown"
+    },
+    "passing_struct_by_value_to_callee_stays_refused#02": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `consume_pair`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b632064f986972e9659625bece95ada56a8c369d90afa8584dd1ccbdd0095d5b",
+      "verdict": "Unknown"
+    },
+    "returning_address_of_compound_literal_stays_refused#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "110b0eec04751da3580ee7fc6545a67c98b73582827f2c547541de29c7199d2e",
+      "verdict": "Unknown"
+    },
+    "returning_struct_by_value_stays_refused#01": {
+      "contracts": "aggregate_value_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f618b16b1556554fc60af5f3e72d309c7ada95fa7b26d277b71cd632eae7495a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "aggregate_value_positions"
+}

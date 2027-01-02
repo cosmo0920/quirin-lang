@@ -1,0 +1,49 @@
+{
+  "cases": {
+    "route_g_certifies_balanced_va_start_va_arg_va_end#01": {
+      "contracts": "route_t_variadics_boundary",
+      "contracts_sha256": "6ab8f76ccaff5196b8dda0b02642320dd763587f4fbf34e931eb7b483e06ccf5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "39bbb376261d88a3861f4c7c52c6834de81287986759588faa711ee4ce42967f",
+      "verdict": "Safe"
+    },
+    "route_g_certifies_parameter_va_list_read#01": {
+      "contracts": "route_t_variadics_boundary",
+      "contracts_sha256": "6ab8f76ccaff5196b8dda0b02642320dd763587f4fbf34e931eb7b483e06ccf5",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a7d177f63fdcfdd54bf3c8709f8d0bf9b224a55cefeeb597d32a75a314442db3",
+      "verdict": "Safe"
+    },
+    "route_g_refuses_early_return_skipping_va_end#01": {
+      "contracts": "route_t_variadics_boundary",
+      "contracts_sha256": "6ab8f76ccaff5196b8dda0b02642320dd763587f4fbf34e931eb7b483e06ccf5",
+      "diagnostics": [
+        "Unsupported { description: \"va_list protocol refused: `ap` may reach a function exit without `va_end`\" }",
+        "Unsupported { description: \"va_list protocol refused: `ap` may reach a function exit without `va_end`\" }",
+        "Unsupported { description: \"va_list protocol refused: `ap` may reach a function exit without `va_end`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ad385bcd5fb9167cbb3c57f319482b8c7e571c53977ed80235e00af4984da4ce",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_unbalanced_va_start_without_va_end#01": {
+      "contracts": "route_t_variadics_boundary",
+      "contracts_sha256": "6ab8f76ccaff5196b8dda0b02642320dd763587f4fbf34e931eb7b483e06ccf5",
+      "diagnostics": [
+        "Unsupported { description: \"va_list protocol refused: `ap` may reach a function exit without `va_end`\" }",
+        "Unsupported { description: \"va_list protocol refused: `ap` may reach a function exit without `va_end`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1ffa9481409799a3a30dec612ad0b4301b3c58b52c7eb8816a364f97565125de",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "route_t_variadics_boundary"
+}

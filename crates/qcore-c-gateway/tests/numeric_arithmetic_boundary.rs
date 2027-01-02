@@ -38,6 +38,9 @@
 //! positions, no `typedef enum`) and checked under both LP64
 //! (`x86_64-pc-linux-gnu`) and LLP64 (`x86_64-pc-windows-msvc`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::c_numeric::{Fault, Status};
 use qcore_c_gateway::c_numeric_obligations::{
     FunctionNumeric, NumericTarget, NumericVerdict, analyze_numeric_obligations,
@@ -74,10 +77,16 @@ fn analyze_subject(body: &str, target: NumericTarget<'_>) -> FunctionNumeric {
     };
     let report = analyze_numeric_obligations(&unit, target)
         .unwrap_or_else(|error| panic!("numeric analysis failed for `{body}`: {error}"));
-    report
+    let function = report
         .function("subject")
         .unwrap_or_else(|| panic!("no `subject` function in `{body}`"))
-        .clone()
+        .clone();
+    verdict_lock::record_running_case(
+        &format!("// target: {target:?}\n{source}"),
+        &format!("{:?}", function.verdict),
+        function.refused.clone(),
+    );
+    function
 }
 
 fn faults_with(function: &FunctionNumeric, status: Status) -> Vec<Fault> {
@@ -168,14 +177,8 @@ fn constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe() {
             "int subject(void) { return 2147483647 + 1; }",
             Fault::SignedOverflow,
         ),
-        (
-            "int subject(void) { return 1 / 0; }",
-            Fault::DivisionByZero,
-        ),
-        (
-            "int subject(void) { return 1 << 32; }",
-            Fault::ShiftCount,
-        ),
+        ("int subject(void) { return 1 / 0; }", Fault::DivisionByZero),
+        ("int subject(void) { return 1 << 32; }", Fault::ShiftCount),
     ];
     for (body, expected_fault) in cases {
         for target in TARGETS {
@@ -205,11 +208,55 @@ fn constant_in_range_arithmetic_certifies_safe() {
             let f = analyze_subject(body, target);
             assert_eq!(f.verdict, NumericVerdict::Safe, "{target:?}: {f:?}");
             assert!(f.refused.is_empty(), "{target:?}: {f:?}");
-            assert!(faults_with(&f, Status::Open).is_empty(), "{target:?}: {f:?}");
+            assert!(
+                faults_with(&f, Status::Open).is_empty(),
+                "{target:?}: {f:?}"
+            );
             assert!(
                 faults_with(&f, Status::Violated).is_empty(),
                 "{target:?}: {f:?}"
             );
         }
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/numeric_arithmetic_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "numeric_arithmetic_boundary",
+        "subject",
+        "numeric_arithmetic_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "unguarded_signed_addition_stays_non_safe",
+                unguarded_signed_addition_stays_non_safe as fn(),
+            ),
+            (
+                "unguarded_division_and_modulo_stay_non_safe",
+                unguarded_division_and_modulo_stay_non_safe as fn(),
+            ),
+            (
+                "unguarded_left_shift_stays_non_safe",
+                unguarded_left_shift_stays_non_safe as fn(),
+            ),
+            (
+                "constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe",
+                constant_signed_overflow_div_by_zero_and_invalid_shift_stay_non_safe as fn(),
+            ),
+            (
+                "constant_in_range_arithmetic_certifies_safe",
+                constant_in_range_arithmetic_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/numeric_arithmetic_boundary.verdicts.lock"
+    ));
 }

@@ -1,0 +1,95 @@
+{
+  "cases": {
+    "character_formal_store_alongside_out_slot_stays_unknown#01": {
+      "contracts": "out_slot_scalar_call_value",
+      "contracts_sha256": "cef6fb7faaa178ac92da912c001dd1756359014eee352406bf2414c9b42ba20a",
+      "diagnostics": [
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "be8489eac0b11f44eb68d674b5f830529dfd882a39546a323ab438ad821cd70e",
+      "verdict": "Unknown"
+    },
+    "direct_call_valued_pointer_store_alongside_out_slot_stays_unknown#01": {
+      "contracts": "out_slot_scalar_call_value",
+      "contracts_sha256": "cef6fb7faaa178ac92da912c001dd1756359014eee352406bf2414c9b42ba20a",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `get_ptr`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8f83dc623fbc7edd74aacf56eed63a00f348510842f6c7b8c597bfee1d412f43",
+      "verdict": "Unknown"
+    },
+    "local_call_valued_pointer_store_alongside_out_slot_stays_unknown#01": {
+      "contracts": "out_slot_scalar_call_value",
+      "contracts_sha256": "cef6fb7faaa178ac92da912c001dd1756359014eee352406bf2414c9b42ba20a",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `get_ptr`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "be281901e7cde9d56359f27d5e96617b1b483446e94642744ba4dc6249021377",
+      "verdict": "Unknown"
+    },
+    "macro_local_plain_scalar_store_alongside_out_slot_stays_unknown#01": {
+      "contracts": "out_slot_scalar_call_value",
+      "contracts_sha256": "cef6fb7faaa178ac92da912c001dd1756359014eee352406bf2414c9b42ba20a",
+      "diagnostics": [
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6372d104d6a68c2a4cf73dc2c92aa6026a9b880c1164828d5a5eeb7bd3281b69",
+      "verdict": "Unknown"
+    },
+    "macro_local_pointer_store_with_call_value_stays_unknown#01": {
+      "contracts": "out_slot_scalar_call_value",
+      "contracts_sha256": "cef6fb7faaa178ac92da912c001dd1756359014eee352406bf2414c9b42ba20a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"dstptr\" }",
+        "Unsupported { description: \"call to uncontracted function `swap_val`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bf66c4c57c648851cdaaafe4b76bc55459ee624891d8ed3830a0563dd7bc21c4",
+      "verdict": "Unknown"
+    },
+    "macro_local_pointer_store_with_call_value_stays_unknown#02": {
+      "contracts": "out_slot_scalar_call_value",
+      "contracts_sha256": "cef6fb7faaa178ac92da912c001dd1756359014eee352406bf2414c9b42ba20a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"dstptr\" }",
+        "Unsupported { description: \"call to uncontracted function `swap_val`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fc847e3f8e548c19b34c0c48800dcd8d15ee2d70077a44f2aa265b61ab5c405f",
+      "verdict": "Unknown"
+    },
+    "plain_formal_scalar_store_alongside_out_slot_certifies_safe#01": {
+      "contracts": "out_slot_scalar_call_value",
+      "contracts_sha256": "cef6fb7faaa178ac92da912c001dd1756359014eee352406bf2414c9b42ba20a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dd8714b65cfa5df2598f4ba48d76f57f5ddae5b5d8eeb5878c709e6b9dc6baf1",
+      "verdict": "Safe"
+    },
+    "standalone_plain_formal_scalar_store_certifies_safe#01": {
+      "contracts": "out_slot_scalar_call_value",
+      "contracts_sha256": "cef6fb7faaa178ac92da912c001dd1756359014eee352406bf2414c9b42ba20a",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7faa037360b7070c3719255edb5fdc77fc273a4f37f8ddb9730678851a3ede02",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "out_slot_scalar_call_value"
+}

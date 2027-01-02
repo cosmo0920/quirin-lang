@@ -316,14 +316,11 @@
     "an_assignment_used_as_a_value_keeps_its_answer#05": {
       "contracts": "parenthesised_member_write",
       "contracts_sha256": "39490ef30b06b9e5765ba2a34155290cbee310c2a15689d80e15e40e9d1f132e",
-      "diagnostics": [
-        "unknown_alias:p",
-        "unsupported:unmodeled expression may mutate a formal resource identity"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "QCore.SubObjectStoreMemberResolved",
       "source_sha256": "1b472f8f539439cd35a062ddf2d0d672abc097d8900d71971397a73c141d12ac",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "an_assignment_used_as_a_value_keeps_its_answer#06": {
       "contracts": "parenthesised_member_write",

@@ -53,13 +53,40 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
-use qcore_c_gateway::null_deref::{NullFunctionRow, NullUnitReport, analyze_null_c11};
+use qcore_c_gateway::null_deref::{NullFunctionRow, NullUnitReport};
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
+
+/// Runs the null consumer, and reports each analysed function to the lock replay.
+fn analyze_null_c11(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+) -> Result<qcore_c_gateway::null_deref::NullUnitReport, String> {
+    let report = qcore_c_gateway::null_deref::analyze_null_c11(unit, functions, resource, bounds)?;
+    for row in &report.functions {
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {}\n// contracts: {resource:?} {bounds:?}\n{}",
+                row.function, unit.source
+            ),
+            row.verdict,
+            row.checks
+                .iter()
+                .map(|check| check.outcome.to_string())
+                .collect(),
+        );
+    }
+    Ok(report)
+}
 
 // LLP64-safe: `__SIZE_TYPE__` matches `usize` on both LP64 Linux and LLP64 Windows.
 const DECLARATIONS: &str = "\
@@ -281,10 +308,7 @@ fn explicit_null_guard_inside_call_result_branch_certifies_safe() {
     }
     let row = subject(EXPLICIT_GUARD_INSIDE_BRANCH);
     assert_eq!(row.verdict, "Safe", "{row:#?}");
-    assert!(
-        row.checks.iter().all(|c| c.outcome == "proved"),
-        "{row:#?}"
-    );
+    assert!(row.checks.iter().all(|c| c.outcome == "proved"), "{row:#?}");
 }
 
 #[test]
@@ -317,4 +341,58 @@ fn declared_range_excluding_branch_arm_certifies_safe() {
             .contains(&"path-search:infeasible".to_owned()),
         "{row:#?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_triage_call_result_achievability.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_triage_call_result_achievability",
+        "per-case",
+        "null_triage_call_result_achievability",
+        &verdict_lock::canonical_contracts_sha256(&[("nd_resource.qv", RESOURCE_QV)]),
+        &[
+            (
+                "unconstrained_eq_zero_call_result_stays_unresolved_and_non_safe",
+                unconstrained_eq_zero_call_result_stays_unresolved_and_non_safe as fn(),
+            ),
+            (
+                "unconstrained_gt_zero_call_result_stays_unresolved_and_non_safe",
+                unconstrained_gt_zero_call_result_stays_unresolved_and_non_safe as fn(),
+            ),
+            (
+                "nullable_alloc_under_unconstrained_eq_zero_call_result_stays_unresolved_and_non_safe",
+                nullable_alloc_under_unconstrained_eq_zero_call_result_stays_unresolved_and_non_safe
+                    as fn(),
+            ),
+            (
+                "bounded_non_excluding_range_still_stays_unresolved_and_non_safe",
+                bounded_non_excluding_range_still_stays_unresolved_and_non_safe as fn(),
+            ),
+            (
+                "switch_on_unconstrained_call_result_stays_unresolved_and_non_safe",
+                switch_on_unconstrained_call_result_stays_unresolved_and_non_safe as fn(),
+            ),
+            (
+                "explicit_null_guard_inside_call_result_branch_certifies_safe",
+                explicit_null_guard_inside_call_result_branch_certifies_safe as fn(),
+            ),
+            (
+                "explicit_null_guard_before_call_result_branch_certifies_safe",
+                explicit_null_guard_before_call_result_branch_certifies_safe as fn(),
+            ),
+            (
+                "declared_range_excluding_branch_arm_certifies_safe",
+                declared_range_excluding_branch_arm_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_triage_call_result_achievability.verdicts.lock"
+    ));
 }

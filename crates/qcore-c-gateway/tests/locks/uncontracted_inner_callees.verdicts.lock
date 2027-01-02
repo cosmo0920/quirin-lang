@@ -1,0 +1,132 @@
+{
+  "cases": {
+    "contracted_nested_calls_certify_safe#01": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c551ce77079e93c06529d4ba024e053182caa02dac1acd64e3a4abc969b259d1",
+      "verdict": "Safe"
+    },
+    "contracted_nested_calls_certify_safe#02": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9956162a7d7a690bb8e3246b8ccd996cbe8b1220c4ca8da5b8793beffb66e8ad",
+      "verdict": "Safe"
+    },
+    "contracted_nested_calls_certify_safe#03": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "28de6fce87c2e9a985c5cee1f3ceb8a9aec2215cc2e053b74f787efb72fe5b0d",
+      "verdict": "Safe"
+    },
+    "deeply_nested_innermost_uncontracted_callee_is_unknown#01": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `mid` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a97cc76ac94a79025d5dc41851110ef54ee35b60358ebd0d24b4801248300263",
+      "verdict": "Unknown"
+    },
+    "deeply_nested_innermost_uncontracted_callee_is_unknown#02": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `r_wrap` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7da68d12ce8631d4310562eb8b98e50f9a37d998a23cf1bbee3760dc93459850",
+      "verdict": "Unknown"
+    },
+    "deeply_nested_innermost_uncontracted_callee_is_unknown#03": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `r_wrap` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "30af8ba38c307e7498ac0fc0e48af740b3329f059e651bc6f3ad0fbe80ffa921",
+      "verdict": "Unknown"
+    },
+    "uncontracted_inner_callee_in_return_position_is_unknown#01": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_i` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e8200ce71bce1c21f38b1cd22e5bf08d7cecc7f6fc7f0d2429de47b9c4ce79e0",
+      "verdict": "Unknown"
+    },
+    "uncontracted_inner_callee_in_return_position_is_unknown#02": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_get` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0aa38a2aa9bf3ec46b87af5bed3fadf5876ad3d893e92dfe29569f56c28e0fe3",
+      "verdict": "Unknown"
+    },
+    "uncontracted_inner_callee_in_statement_position_is_unknown#01": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_get` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cb9624ee6d1c3d713ac8979a3f2b166c683b53dd7c1746e4e85cdfc7b203d436",
+      "verdict": "Unknown"
+    },
+    "uncontracted_inner_callee_in_statement_position_is_unknown#02": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_i` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "14c544ace7ac619dec1f3abf25bcb1d69edf1f056aaf1d0c0b1a2a451ef699ca",
+      "verdict": "Unknown"
+    },
+    "uncontracted_inner_callee_receiving_tracked_pointer_is_unknown#01": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_touch` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c0da9427b8f59c6d96b04ad99fe7032cf96315b71bf8ba61982b0c8535bf6ee1",
+      "verdict": "Unknown"
+    },
+    "uncontracted_inner_callee_receiving_tracked_pointer_is_unknown#02": {
+      "contracts": "uncontracted_inner_callees",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `r_borrow_code` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "482a011dc71b8f8b75e89d36eb57eb2b433f3be80f2d9b91fccd96967ae92eb5",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "uncontracted_inner_callees"
+}

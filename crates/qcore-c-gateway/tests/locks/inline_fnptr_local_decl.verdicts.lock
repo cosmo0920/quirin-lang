@@ -1,0 +1,127 @@
+{
+  "cases": {
+    "address_of_declared_function_initialized_inline_fnptr_local_is_safe#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ff78f674577c0da8cb60fb4f5b7789e9d818ec982f68cc3813b8d4b6239826ab",
+      "verdict": "Safe"
+    },
+    "call_initialized_inline_fnptr_local_refuses_fail_closed#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [
+        "Unsupported { description: \"inline function-pointer local declaration has an unmodeled initializer\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ce71cf02fc62203c64977f136490880232655042eedc8429707f85b853d0a9d1",
+      "verdict": "Unknown"
+    },
+    "calling_null_inline_fnptr_local_refuses_fail_closed#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `f`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "71eba10f2ba211eef8db9c7abb21fcef9e03a925f40038f9852252f5df903654",
+      "verdict": "Unknown"
+    },
+    "calling_uncontracted_inline_fnptr_local_refuses_fail_closed#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `helper`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bee901f56fd221dbcdc83ec3a1db5b4d7c7073604a344a7b5d6b5f63386dc341",
+      "verdict": "Unknown"
+    },
+    "cast_null_initialized_inline_fnptr_local_is_safe#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "257244c7ed0af542b08c9d6a51360673001ffd997fc32f4687493167300e0acb",
+      "verdict": "Safe"
+    },
+    "declared_function_initialized_inline_fnptr_local_is_safe#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e9994e074c1052b6de04fa98cea5754fbcbb6e85cdd9339c7ab95123205454da",
+      "verdict": "Safe"
+    },
+    "fp_formal_initialized_inline_fnptr_local_is_safe#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f7bfbc2f10adae855a52957161f5dab7c395d9fd000e78e25f1a945a80ac286e",
+      "verdict": "Safe"
+    },
+    "leaking_allocation_alongside_inline_fnptr_local_refuses_fail_closed#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5b17c0bf1094d36df4b8219d400b5333e89bf150b5890aa3fa1dfc962d85c22f",
+      "verdict": "Unsafe"
+    },
+    "null_initialized_inline_fnptr_local_is_safe#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "862779c97d74bd42ad5f5db5da0089b9feaa504c47e32bb4aacdb977a832d1d9",
+      "verdict": "Safe"
+    },
+    "shadowing_formal_with_inline_fnptr_local_refuses_fail_closed#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [
+        "Unsupported { description: \"local declaration may shadow a formal resource identity\" }",
+        "Unsupported { description: \"local declaration may shadow a formal resource identity: `s` is not one declaration\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "35922118b60d60fc856d53d45d1552fa8ef2a0eff2dbe7e53fdc3b3e95954141",
+      "verdict": "Unknown"
+    },
+    "storing_inline_fnptr_local_into_tracked_record_refuses_fail_closed#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4fea33b20065e1b67de9a176d28360d15ac6a42218518176e4248d766dba840b",
+      "verdict": "Unknown"
+    },
+    "uninitialized_inline_fnptr_local_is_safe#01": {
+      "contracts": "inline_fnptr_local_decl",
+      "contracts_sha256": "ff68edf7b521774823f892dae2df69fc9abca176ef2b3066cf17885fed3694e0",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "26d7587ddcdfe8b93e0b23da3691ab74611dc77fd5ed3043378ecf1126c258d0",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "inline_fnptr_local_decl"
+}

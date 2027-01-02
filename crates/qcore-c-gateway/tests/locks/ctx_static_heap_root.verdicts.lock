@@ -1,0 +1,160 @@
+{
+  "cases": {
+    "publish_into_other_static_pointer_forms_stays_unknown#01": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& ext_ptr -> list`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f78831f43bbf6917e37b79ba3ebd8fd0c96c93a140157cc3f13afffff2cb217c",
+      "verdict": "Unknown"
+    },
+    "publish_into_other_static_pointer_forms_stays_unknown#02": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`g_list_ptr`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ef5dd06862734b6fd77256abea5edc17eab7b76b74d0e70d1d68ed02f9a09cf1",
+      "verdict": "Unknown"
+    },
+    "publish_into_other_static_pointer_forms_stays_unknown#03": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_outer.ptr\" }",
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& g_outer . ptr -> list`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5b3a069a3ea0082e224335f9ce90079d0f9bbc4cd943a17e52dc7438e0b07a13",
+      "verdict": "Unknown"
+    },
+    "publish_into_other_static_pointer_forms_stays_unknown#04": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_ptr\" }",
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& local -> list`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e41b0cdcacddb709097a6c25ff6b0e8806021ffc5ef5873b4a383fad0e92b718",
+      "verdict": "Unknown"
+    },
+    "publish_into_rebound_formal_or_local_struct_stays_unknown#01": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [
+        "UnknownAlias { variable: \"other\" }",
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& h -> list`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ce7f95605b3b803eae8161276b4f3db30ba70ac1f9152e0b63e367a44bdb1c30",
+      "verdict": "Unknown"
+    },
+    "publish_into_rebound_formal_or_local_struct_stays_unknown#02": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& local . list`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cff218d8dac1ca830436b9df51acf1ad6705f439029ef2de5a37638a669ea4f6",
+      "verdict": "Unknown"
+    },
+    "publish_into_static_object_certifies_safe#01": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aa1c04be7c4b61a2bae2c531a3813111b4648483197a887c7e0aff30d2fb0960",
+      "verdict": "Safe"
+    },
+    "publish_into_static_object_certifies_safe#02": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fe99aa41028e2f323c0972c1a79302ca587b7646d3c973f2784bf025a87b456c",
+      "verdict": "Safe"
+    },
+    "publish_into_static_object_certifies_safe#03": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a05fbe9392a5dadfb4d0606bf6a578ecc8adfe69438b57e8274f877e6f8213ea",
+      "verdict": "Safe"
+    },
+    "publish_into_static_pointer_heap_root_stays_unknown#01": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& g_ptr -> list`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "64c3d18adfa22bbaf35abc77858e15d929e0a6ac1033cc9feb428d889f5c503e",
+      "verdict": "Unknown"
+    },
+    "publish_into_static_pointer_heap_root_then_free_stays_non_safe#01": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [
+        "Unsupported { description: \"publication by `mk_list_add` into a container this function does not show outlives it (`& g_ptr -> list`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d5af603aea1f043b471bd0e513177b4446a9350412f8f535b5383b18c4a77781",
+      "verdict": "Unknown"
+    },
+    "publish_into_unrebound_formal_certifies_safe#01": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "331240f65913d14ae75500192f20ab317debb6626f937560f918e0277573e430",
+      "verdict": "Safe"
+    },
+    "publish_into_unrebound_formal_certifies_safe#02": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c1ae9079ee8db6ade539f7556890d3262e9964690e20f21f2aadc658b9352001",
+      "verdict": "Safe"
+    },
+    "publish_then_unlink_then_free_certifies_safe#01": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "535bb5413e70a7d9f3f9b6c62782d986bbf5f14520eba2ba9c3e4d4674fdf873",
+      "verdict": "Safe"
+    },
+    "publish_then_unlink_then_free_certifies_safe#02": {
+      "contracts": "ctx_static_heap_root",
+      "contracts_sha256": "fef3b5997b16722e72fce3e62ed140751300e29ebc7825deceb57067616d9518",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "285489a8179f17f4fe6543bb3cf4c8c28fc036d39b3123be4ec813735923c08d",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ctx_static_heap_root"
+}

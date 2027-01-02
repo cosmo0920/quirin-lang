@@ -33,11 +33,14 @@
 //! `typedef enum`, one `subject` function per `source` string). Contracts are
 //! synthetic trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -129,13 +132,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -267,4 +271,51 @@ fn cast_wrapping_uncontracted_call_stays_refused() {
         let outcome = run(source);
         assert!(!outcome.safe(), "{source}: {outcome:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/cast_and_query_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "cast_and_query_residuals",
+        "subject",
+        "cast_and_query_residuals",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "cast_and_query_residuals.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "positive_controls_constant_type_queries_certify_safe",
+                positive_controls_constant_type_queries_certify_safe as fn(),
+            ),
+            (
+                "positive_controls_value_preserving_casts_on_borrowed_and_released_calls_certify_safe",
+                positive_controls_value_preserving_casts_on_borrowed_and_released_calls_certify_safe
+                    as fn(),
+            ),
+            (
+                "pointer_to_integer_cast_of_tracked_pointer_stays_refused",
+                pointer_to_integer_cast_of_tracked_pointer_stays_refused as fn(),
+            ),
+            (
+                "integer_to_pointer_cast_at_custody_position_stays_refused",
+                integer_to_pointer_cast_at_custody_position_stays_refused as fn(),
+            ),
+            (
+                "vla_sizeof_and_alignof_runtime_evaluated_operands_stay_refused",
+                vla_sizeof_and_alignof_runtime_evaluated_operands_stay_refused as fn(),
+            ),
+            (
+                "cast_wrapping_uncontracted_call_stays_refused",
+                cast_wrapping_uncontracted_call_stays_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/cast_and_query_residuals.verdicts.lock"));
 }

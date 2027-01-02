@@ -1,0 +1,257 @@
+{
+  "cases": {
+    "negative_aggregate_initialized_with_uncontracted_or_acquiring_call_stays_refused#01": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "43cfc48a47caa8dd4e292abe1973f3ce1c0f1747ef0021f340893469f82388f7",
+      "verdict": "Unknown"
+    },
+    "negative_aggregate_initialized_with_uncontracted_or_acquiring_call_stays_refused#02": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e14753677b26e0fb31c9454e3ca278d341d0c3cbf79dc9e9cf7d7683c5dd1ce5",
+      "verdict": "Unknown"
+    },
+    "negative_aggregate_initialized_with_uncontracted_or_acquiring_call_stays_refused#03": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_plain`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6b889fbdd49a861aa29a43c73e35a5e746650a8f4cdaab74f7980cd6940762d6",
+      "verdict": "Unknown"
+    },
+    "negative_aggregate_initialized_with_uncontracted_or_acquiring_call_stays_refused#04": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_struct`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8ad0925b9964c053ce7c5bd190f5be7ce03706640b76a1ddbf0151afd3233855",
+      "verdict": "Unknown"
+    },
+    "negative_aggregate_initialized_with_uncontracted_or_acquiring_call_stays_refused#05": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3363966a5bd234c18449867555eb5697dadb5216a4403a33fdd55e1590bf1f2c",
+      "verdict": "Unknown"
+    },
+    "negative_initialized_multi_declarator_aggregate_stays_refused#01": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "885c6c6454d87423bad5a5c636c247dc28649b32a01337f0ee7e692146767762",
+      "verdict": "Unknown"
+    },
+    "negative_initialized_multi_declarator_aggregate_stays_refused#02": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a8350b23a76dc6784b4258aaf4a27e3f316d26e4c6b5e9e8404004afb7f457ff",
+      "verdict": "Unknown"
+    },
+    "negative_initialized_multi_declarator_aggregate_stays_refused#03": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cf77b4c21c0f34a8da9eb677226aa93eebec160b1d2f206561c462500969dd45",
+      "verdict": "Unknown"
+    },
+    "negative_multi_declarator_pointer_with_acquisition_stays_refused#01": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "654045f0d74e034a369c14b6bf7fe37c8ce043ad53246f8357bd00809e2bb25d",
+      "verdict": "Unsafe"
+    },
+    "negative_multi_declarator_pointer_with_acquisition_stays_refused#02": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4610672f0f9bff21972950441eadc46e595b5eb9cc9807e9a148c1ca89c8db02",
+      "verdict": "Unsafe"
+    },
+    "negative_multi_declarator_pointer_with_acquisition_stays_refused#03": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"initialized multi-declarator declaration is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "af2d619b309250da6d7f417d7a3fd652cb45e1a58b806f419879b408a9318077",
+      "verdict": "Unknown"
+    },
+    "negative_multi_declarator_pointer_with_acquisition_stays_refused#04": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"initialized multi-declarator declaration is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dd2f4b5fd4fd2cd7d0dccca24eb186c136588356e4a724d2edefbcd4be156719",
+      "verdict": "Unknown"
+    },
+    "negative_multi_declarator_pointer_with_acquisition_stays_refused#05": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"q\" }",
+        "Unsupported { description: \"initialized multi-declarator declaration is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dde6a91c0df1d38e47700a7ecb9ccabe5392fbe6bad5b2f9323dcb9691a1cbc0",
+      "verdict": "Unknown"
+    },
+    "negative_non_automatic_and_static_aggregate_declarations_stay_refused#01": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f137279383c10d0973b5b7adff935f64775ad6202bcc81ce4f1459993e4b19b0",
+      "verdict": "Unknown"
+    },
+    "negative_non_automatic_and_static_aggregate_declarations_stay_refused#02": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "42166b9001a7a39a353d1eebd4c4cd7e9c051286a1573fb1858f04e6c5ac5cfc",
+      "verdict": "Unknown"
+    },
+    "negative_non_automatic_and_static_aggregate_declarations_stay_refused#03": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "136ec85272ab9dda7b581bb55c79d349b6f242ec8a6ccb03160ef85092e3779b",
+      "verdict": "Unknown"
+    },
+    "negative_non_automatic_and_static_aggregate_declarations_stay_refused#04": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2ead8baa246922fa59810f1875c8b12195e217d631fffc1bf9c162f443a95fec",
+      "verdict": "Unknown"
+    },
+    "negative_non_automatic_and_static_aggregate_declarations_stay_refused#05": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6fca033aa24c1cd8cae7b35cac1baf49b5d2f897e6ff2bc7bdfe22309cc94123",
+      "verdict": "Unknown"
+    },
+    "positive_single_automatic_aggregate_zero_init_certifies_safe#01": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "db55e2907b16f7c77753ced619daddab7d3263bfa3f86c6cd6611dce34dcf4ea",
+      "verdict": "Safe"
+    },
+    "positive_single_automatic_aggregate_zero_init_certifies_safe#02": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7664e47bb86e6303da1c2a358dcc24db60a10dc844d0968dcc4211cf10d182c1",
+      "verdict": "Safe"
+    },
+    "positive_single_automatic_aggregate_zero_init_certifies_safe#03": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5da30ee907a898bfba3630742997354bbd12b35796296f6aceebbd711c2ecffd",
+      "verdict": "Safe"
+    },
+    "positive_uninitialized_multi_declarator_scalar_certifies_safe#01": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f1d46a6af703c841511c9598e24d19295d23818952432832127cbe13767e1c41",
+      "verdict": "Safe"
+    },
+    "positive_uninitialized_multi_declarator_scalar_certifies_safe#02": {
+      "contracts": "aggregate_declaration_forms",
+      "contracts_sha256": "247bc90590292d6c4bee8d51eacabadc1c2a2e1e91e7603032e641ea88459f47",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7995d5ae58b59fd0e0566915606e010fb19fc6503b5b35f2b39a47f41e869eaa",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "aggregate_declaration_forms"
+}

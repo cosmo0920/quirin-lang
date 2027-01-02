@@ -1,0 +1,273 @@
+{
+  "cases": {
+    "braced_initializer_with_identity_carrying_leaf_refuses_fail_closed#01": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "905ade01802f0e6e908dac82c2866c9fe4ea6b7d57f5d172499adff22c965b3a",
+      "verdict": "Unknown"
+    },
+    "braced_initializer_with_identity_carrying_leaf_refuses_fail_closed#02": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c1358b90651fde21a117956f81017e0ef2357c7cc55ad4dadc86ca28d8c08419",
+      "verdict": "Unknown"
+    },
+    "braced_initializer_with_identity_carrying_leaf_refuses_fail_closed#03": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "54824d113641f635daaf9a66e764a58de20badb6c1d670880b0f2fac0db19da8",
+      "verdict": "Unknown"
+    },
+    "braced_initializer_with_identity_carrying_leaf_refuses_fail_closed#04": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f94d94a6dccb68b9a80fc4bd5d9d3d71a31995a967c996a5c1aeedaaec417287",
+      "verdict": "Unknown"
+    },
+    "braced_initializer_with_identity_carrying_leaf_refuses_fail_closed#05": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f80d5fd4278e5e117fe9b59f9201302f7d86584c41abd245cb9c97c64531ecab",
+      "verdict": "Unknown"
+    },
+    "braced_initializer_with_identity_carrying_leaf_refuses_fail_closed#06": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c0e964941ac68b59ab7ed082b6502b1a3d5039a743a2f586805fd78f23bea6c3",
+      "verdict": "Unknown"
+    },
+    "braced_initializer_with_identity_carrying_leaf_refuses_fail_closed#07": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b99ec0f776a00a92a7ce490ff3867457fb13fe287feee36569cee21360d6445c",
+      "verdict": "Unknown"
+    },
+    "pure_scalar_struct_copies_certify_safe#01": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8d646cd49694e923dee83623d5f2ea91c46404de823effb033258954c0a4a1be",
+      "verdict": "Safe"
+    },
+    "pure_scalar_struct_copies_certify_safe#02": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5dfcae2d78fbc08a9556ec041346bc8ec47683334599bc4441bc18ee79e4a4d1",
+      "verdict": "Safe"
+    },
+    "pure_scalar_struct_copies_certify_safe#03": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "683df46d11caf279b1c7b6a0409749fe5c23473e60033bb8365c71a2407704dc",
+      "verdict": "Safe"
+    },
+    "pure_scalar_struct_copies_certify_safe#04": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fad7db24e00df95d9cb5d98f8d76c02ba5ef30338ae5e5c7e0a44b5109878b69",
+      "verdict": "Safe"
+    },
+    "pure_scalar_struct_copies_certify_safe#05": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c2a2a7a78b1500ffdba608a68561ab3a512616aff3c6ad12ae74e7f72fe39d1a",
+      "verdict": "Safe"
+    },
+    "scalar_only_and_zero_braced_initializers_certify_safe#01": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6e149089a6ebc412746885163e3bec8fefadcc18135cb2b16860397cb3f7b614",
+      "verdict": "Safe"
+    },
+    "scalar_only_and_zero_braced_initializers_certify_safe#02": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f60f03d03b666a844416ee2f50edbda301a6a4307145ada8b096964aed975354",
+      "verdict": "Safe"
+    },
+    "scalar_only_and_zero_braced_initializers_certify_safe#03": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "32a2608b3317ba273614246fc1500d124ae3e7d3a8e3462909da2dee5673e1e3",
+      "verdict": "Safe"
+    },
+    "scalar_only_and_zero_braced_initializers_certify_safe#04": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a2a4a6d77f88bfcabf47e46e2c90708de8e0deb16bc290fcd8d8d90a5633d88d",
+      "verdict": "Safe"
+    },
+    "scalar_only_and_zero_braced_initializers_certify_safe#05": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "49e78ab807ff92d92f2de3a4c6ca613563fd16772f4f9b250f8a822761a38c09",
+      "verdict": "Safe"
+    },
+    "whole_copy_of_nested_struct_with_pointer_member_refuses_fail_closed#01": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2054c45c92fd3ddea559083276e2b5cc798f8f6bbf1246103fecd54db31a5beb",
+      "verdict": "Unknown"
+    },
+    "whole_copy_of_nested_struct_with_pointer_member_refuses_fail_closed#02": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "457b3346fc97034eb2ba45691d9c94e7762d6ac444429c4dcc9616bdbeaa514f",
+      "verdict": "Unknown"
+    },
+    "whole_copy_of_nested_struct_with_pointer_member_refuses_fail_closed#03": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0d03c5a2817c48b29d02182a5cd79b5680e533db2026c29ece5cde4174eef2c1",
+      "verdict": "Unknown"
+    },
+    "whole_copy_of_nested_struct_with_pointer_member_refuses_fail_closed#04": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "79e375c2a8d31c38baf9c95516eee9276c55a28254f3ac9ac61bfb7f74ba6893",
+      "verdict": "Unknown"
+    },
+    "whole_copy_of_struct_with_pointer_member_refuses_fail_closed#01": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "89d4c7bdb85dd56e23edb2735ddf898859356b05ac5a49ed636a87dcd2f6ccaf",
+      "verdict": "Unknown"
+    },
+    "whole_copy_of_struct_with_pointer_member_refuses_fail_closed#02": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1585af2067bc89a46324ca2d3e2f8369cc2a18804ebdc5f3c32ac8578aeac524",
+      "verdict": "Unknown"
+    },
+    "whole_copy_of_struct_with_pointer_member_refuses_fail_closed#03": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b130910f83778b85ff26c0b78d4276992a4ca9d3fb45fbdbfc0b481d67281736",
+      "verdict": "Unknown"
+    },
+    "whole_copy_of_struct_with_pointer_member_refuses_fail_closed#04": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ff6ac1d206e704fa659d9c0dc35c7a52c65f3eeef0c3ce95e7cd114c54021cac",
+      "verdict": "Unknown"
+    },
+    "whole_copy_of_struct_with_pointer_member_refuses_fail_closed#05": {
+      "contracts": "aggregate_pointer_copy_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "64a3bbc024b16fe9db678403bfef45deea3c31975c2d3a689fb28c3e2cf1bb49",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "aggregate_pointer_copy_boundary"
+}

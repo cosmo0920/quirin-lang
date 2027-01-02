@@ -1,0 +1,87 @@
+{
+  "cases": {
+    "calling_fp_param_refuses_fail_closed#01": {
+      "contracts": "function_pointer_parameter_closure",
+      "contracts_sha256": "9bb5c7062d6643ebf86985afe5c3732c53330f24eed4f4b5b97e6c9aa23dbe8b",
+      "diagnostics": [
+        "Unsupported { description: \"call through unguarded nullable function-pointer formal `g`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6a01a5502f8f6fa419c543a81b7b80f639cd1b743bb291e237f862c6aa0e0fff",
+      "verdict": "Unknown"
+    },
+    "fp_param_after_struct_formal_allows_scalar_write#01": {
+      "contracts": "function_pointer_parameter_closure",
+      "contracts_sha256": "9bb5c7062d6643ebf86985afe5c3732c53330f24eed4f4b5b97e6c9aa23dbe8b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bc4e2fe8f38a0182cd02fdbfc85d3f441746fb6c5d65ed33e25a1ee8f1d4c964",
+      "verdict": "Safe"
+    },
+    "fp_param_before_struct_formal_allows_scalar_write#01": {
+      "contracts": "function_pointer_parameter_closure",
+      "contracts_sha256": "9bb5c7062d6643ebf86985afe5c3732c53330f24eed4f4b5b97e6c9aa23dbe8b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "863c78dc11488b62d4160a47e5773bbe23c0d3b2a88fd75de96b5c038e463f8b",
+      "verdict": "Safe"
+    },
+    "freed_tracked_base_alongside_fp_param_refuses_fail_closed#01": {
+      "contracts": "function_pointer_parameter_closure",
+      "contracts_sha256": "9bb5c7062d6643ebf86985afe5c3732c53330f24eed4f4b5b97e6c9aa23dbe8b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "933e1f4971fc0da0b62cceadeabf1a92a0a3ab00fed97df292ac8dc6c8e47ebf",
+      "verdict": "Unknown"
+    },
+    "reading_sibling_field_in_condition_and_return_alongside_fp_param#01": {
+      "contracts": "function_pointer_parameter_closure",
+      "contracts_sha256": "9bb5c7062d6643ebf86985afe5c3732c53330f24eed4f4b5b97e6c9aa23dbe8b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "607b18dcff49a3515032ad9ae780bd639c1d16bfe7e3a6d7c651197319b6c366",
+      "verdict": "Safe"
+    },
+    "storing_fp_param_into_tracked_record_refuses_fail_closed#01": {
+      "contracts": "function_pointer_parameter_closure",
+      "contracts_sha256": "9bb5c7062d6643ebf86985afe5c3732c53330f24eed4f4b5b97e6c9aa23dbe8b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7b9068f32820fca6f7533c2af3df1a4339df0ce30490aadae0814ae54ebebb90",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_base_alongside_fp_param_refuses_fail_closed#01": {
+      "contracts": "function_pointer_parameter_closure",
+      "contracts_sha256": "9bb5c7062d6643ebf86985afe5c3732c53330f24eed4f4b5b97e6c9aa23dbe8b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }",
+        "UnknownAlias { variable: \"s\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0ab3bd13062f89e689d4299c4c0c9883bef57ddd4e7c584c9029b6366d633f83",
+      "verdict": "Unknown"
+    },
+    "variadic_fp_param_alongside_struct_formal_allows_scalar_write#01": {
+      "contracts": "function_pointer_parameter_closure",
+      "contracts_sha256": "9bb5c7062d6643ebf86985afe5c3732c53330f24eed4f4b5b97e6c9aa23dbe8b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5e68cbdb857ea1681ac705d199d95cb231e96dd039c4676aaf46632fe39349ab",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "function_pointer_parameter_closure"
+}

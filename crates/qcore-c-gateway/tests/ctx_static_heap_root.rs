@@ -50,11 +50,14 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -138,10 +141,12 @@ fn clang_available() -> bool {
 }
 
 fn load_contracts() -> ResourceContracts {
-    let sources: BTreeMap<String, String> =
-        [("test/ctx_static_heap_root.qv".to_owned(), ALLOC_AND_LIST_QV.to_owned())]
-            .into_iter()
-            .collect();
+    let sources: BTreeMap<String, String> = [(
+        "test/ctx_static_heap_root.qv".to_owned(),
+        ALLOC_AND_LIST_QV.to_owned(),
+    )]
+    .into_iter()
+    .collect();
     load_resource_contract_sources(&sources).expect("test .qv contract module loads")
 }
 
@@ -162,13 +167,14 @@ impl Run {
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
     let text = format!("{HEADERS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -382,4 +388,54 @@ fn publish_then_unlink_then_free_certifies_safe() {
         let run = run_subject(source, &contracts);
         assert_eq!(run.status, AnalysisStatus::Safe, "{source}: {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ctx_static_heap_root.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ctx_static_heap_root",
+        "subject",
+        "ctx_static_heap_root",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "test/ctx_static_heap_root.qv",
+            ALLOC_AND_LIST_QV,
+        )]),
+        &[
+            (
+                "publish_into_static_pointer_heap_root_stays_unknown",
+                publish_into_static_pointer_heap_root_stays_unknown as fn(),
+            ),
+            (
+                "publish_into_other_static_pointer_forms_stays_unknown",
+                publish_into_other_static_pointer_forms_stays_unknown as fn(),
+            ),
+            (
+                "publish_into_static_pointer_heap_root_then_free_stays_non_safe",
+                publish_into_static_pointer_heap_root_then_free_stays_non_safe as fn(),
+            ),
+            (
+                "publish_into_rebound_formal_or_local_struct_stays_unknown",
+                publish_into_rebound_formal_or_local_struct_stays_unknown as fn(),
+            ),
+            (
+                "publish_into_unrebound_formal_certifies_safe",
+                publish_into_unrebound_formal_certifies_safe as fn(),
+            ),
+            (
+                "publish_into_static_object_certifies_safe",
+                publish_into_static_object_certifies_safe as fn(),
+            ),
+            (
+                "publish_then_unlink_then_free_certifies_safe",
+                publish_then_unlink_then_free_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ctx_static_heap_root.verdicts.lock"));
 }

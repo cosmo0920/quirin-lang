@@ -43,7 +43,7 @@
 //!      without a null check stays non-`Safe`.
 //! - Positive controls:
 //!   9. Null-checking `s->ptr` before reading/using it after a conditional
-//!      reset or an intervening call certifies `Safe` (null-deref).
+//!   reset or an intervening call certifies `Safe` (null-deref).
 //!  10. Freeing `p` before setting `p = 0` (`q_free(p); p = 0;`) certifies
 //!      `Safe` with certificate recheck (custody).
 //!  11. Null-checking `s->ptr` in a scalar-reading helper alongside tracked
@@ -54,11 +54,14 @@
 //! contract positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions loaded with `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_c_gateway::null_deref::{NullFunctionRow, NullUnitReport, analyze_null_c11};
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
@@ -185,13 +188,14 @@ struct CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{CUSTODY_DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &load_resources(),
+        "",
     )
     .unwrap_or_else(|error| panic!("custody fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -474,4 +478,76 @@ fn null_checked_member_read_beside_freed_and_reset_pointer_certifies_safe() {
          }",
     );
     assert_eq!(run.status, AnalysisStatus::Safe, "{run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_member_exit_store_obj_id.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_member_exit_store_obj_id",
+        "subject",
+        "null_member_exit_store_obj_id",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "null_member_exit_store_obj_id.qv",
+            RESOURCE_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "exit_store_withdraws_stability_and_forgets_non_null_persistence",
+                exit_store_withdraws_stability_and_forgets_non_null_persistence as fn(),
+            ),
+            (
+                "exit_store_to_stable_member_is_recorded_as_non_discharged_violation",
+                exit_store_to_stable_member_is_recorded_as_non_discharged_violation as fn(),
+            ),
+            (
+                "deref_directly_after_exit_store_without_null_check_stays_non_safe",
+                deref_directly_after_exit_store_without_null_check_stays_non_safe as fn(),
+            ),
+            (
+                "deref_after_conditional_reset_without_null_check_stays_non_safe",
+                deref_after_conditional_reset_without_null_check_stays_non_safe as fn(),
+            ),
+            (
+                "deref_after_intervening_call_without_stability_stays_non_safe",
+                deref_after_intervening_call_without_stability_stays_non_safe as fn(),
+            ),
+            (
+                "scope_entry_without_stability_forgets_member_across_call",
+                scope_entry_without_stability_forgets_member_across_call as fn(),
+            ),
+            (
+                "resetting_struct_member_holding_live_alloc_without_free_stays_non_safe",
+                resetting_struct_member_holding_live_alloc_without_free_stays_non_safe as fn(),
+            ),
+            (
+                "resetting_local_pointer_holding_live_alloc_without_free_stays_non_safe",
+                resetting_local_pointer_holding_live_alloc_without_free_stays_non_safe as fn(),
+            ),
+            (
+                "deref_after_member_null_reset_in_custody_stays_non_safe",
+                deref_after_member_null_reset_in_custody_stays_non_safe as fn(),
+            ),
+            (
+                "null_checking_member_before_deref_after_potential_reset_certifies_safe",
+                null_checking_member_before_deref_after_potential_reset_certifies_safe as fn(),
+            ),
+            (
+                "freeing_pointer_before_resetting_to_null_certifies_safe",
+                freeing_pointer_before_resetting_to_null_certifies_safe as fn(),
+            ),
+            (
+                "null_checked_member_read_beside_freed_and_reset_pointer_certifies_safe",
+                null_checked_member_read_beside_freed_and_reset_pointer_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_member_exit_store_obj_id.verdicts.lock"
+    ));
 }

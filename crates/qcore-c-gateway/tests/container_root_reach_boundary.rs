@@ -36,21 +36,24 @@
 //!      (`c_push(p, c); q_free(c);`) stays non-`Safe` (`Unknown`).
 //! - Positive controls:
 //!   7. Publication of an owned allocation into an unrebound formal container
-//!      via contracted `c_push` certifies `Safe` with certificate recheck.
+//!   via contracted `c_push` certifies `Safe` with certificate recheck.
 //!   8. Publication into a member of an unrebound formal container
-//!      (`&c->head`) and into a single-write local derived from an unrebound
-//!      formal (`struct Container *d = c; c_push(p, d);`) certify `Safe` with
-//!      certificate recheck.
+//!   (`&c->head`) and into a single-write local derived from an unrebound
+//!   formal (`struct Container *d = c; c_push(p, d);`) certify `Safe` with
+//!   certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__` for `size_t`, no plain `long`
 //! at contract positions, no `typedef enum`). Contracts are synthetic trusted
 //! test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -148,13 +151,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -412,4 +416,60 @@ void subject(struct Container *c) {
             "publication into unrebound formal chain must have no diagnostics:\n{source}\n{run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/container_root_reach_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "container_root_reach_boundary",
+        "subject",
+        "container_root_reach_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "container_root_reach_boundary.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "rebound_container_formal_before_push_stays_non_safe",
+                rebound_container_formal_before_push_stays_non_safe as fn(),
+            ),
+            (
+                "overwritten_derived_container_pointer_before_push_stays_non_safe",
+                overwritten_derived_container_pointer_before_push_stays_non_safe as fn(),
+            ),
+            (
+                "container_loaded_from_uncontracted_call_stays_non_safe",
+                container_loaded_from_uncontracted_call_stays_non_safe as fn(),
+            ),
+            (
+                "local_unattached_container_out_of_scope_stays_non_safe",
+                local_unattached_container_out_of_scope_stays_non_safe as fn(),
+            ),
+            (
+                "pointer_valued_global_container_stays_non_safe",
+                pointer_valued_global_container_stays_non_safe as fn(),
+            ),
+            (
+                "formal_container_released_in_body_stays_non_safe",
+                formal_container_released_in_body_stays_non_safe as fn(),
+            ),
+            (
+                "publication_into_unrebound_formal_container_certifies_safe",
+                publication_into_unrebound_formal_container_certifies_safe as fn(),
+            ),
+            (
+                "publication_into_unrebound_formal_member_and_derived_local_certifies_safe",
+                publication_into_unrebound_formal_member_and_derived_local_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/container_root_reach_boundary.verdicts.lock"
+    ));
 }

@@ -27,8 +27,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_atomic_ast_available, g, t_refusal};
+use clang_gap::{clang_atomic_ast_available, t_refusal};
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 #[test]
 fn route_g_refuses_legacy_sync_builtins_fail_closed() {
@@ -162,4 +175,48 @@ fn positive_control_c11_atomic_fetch_add_relaxed_certifies_safe() {
         run.safe(),
         "positive control `__atomic_fetch_add` must certify Safe with rechecked certificate: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/legacy_sync_builtins_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_atomic_ast_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "legacy_sync_builtins_boundary",
+        "subject",
+        "legacy_sync_builtins_boundary",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "route_g_refuses_legacy_sync_builtins_fail_closed",
+                route_g_refuses_legacy_sync_builtins_fail_closed as fn(),
+            ),
+            (
+                "route_g_refuses_sized_legacy_sync_width_variants_fail_closed",
+                route_g_refuses_sized_legacy_sync_width_variants_fail_closed as fn(),
+            ),
+            (
+                "route_t_refuses_legacy_sync_builtins_fail_closed",
+                route_t_refuses_legacy_sync_builtins_fail_closed as fn(),
+            ),
+            (
+                "positive_control_c11_atomic_fetch_add_relaxed_certifies_safe",
+                positive_control_c11_atomic_fetch_add_relaxed_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/legacy_sync_builtins_boundary.verdicts.lock"
+    ));
 }

@@ -36,40 +36,38 @@
       "source_sha256": "5a6cc88f4da5addb18476697045ddcaf5a0aeabc3caaf356cff106795b6f36ac",
       "verdict": "Safe"
     },
-    "a_comma_store_through_a_released_record_keeps_an_older_refusal#01": {
+    "a_comma_store_through_a_released_record_is_accused#01": {
       "contracts": "scalar_statement_forms",
       "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
       "diagnostics": [
-        "unsupported:indirect memory access is outside the resource projection",
-        "unsupported:unmodeled expression may mutate a formal resource identity"
+        "UseAfterRelease",
+        "unknown_alias:r",
+        "unsupported:indirect memory access is outside the resource projection"
       ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "6f7ec0ed56d7b0a30ac76755d4bc1a255fac5a28ce3300f1153f1f880320124d",
-      "verdict": "Unknown"
+      "verdict": "Unsafe"
     },
     "a_comma_store_through_a_resource_record_keeps_an_older_refusal#01": {
       "contracts": "scalar_statement_forms",
       "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
       "diagnostics": [
-        "unsupported:indirect memory access is outside the resource projection",
-        "unsupported:unmodeled expression may mutate a formal resource identity"
+        "unsupported:indirect memory access is outside the resource projection"
       ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "8eb583780e8757772a12c0f6666876ea73b0f99e3437501b9e744cdffb06b043",
       "verdict": "Unknown"
     },
-    "a_comma_with_a_pointer_step_keeps_its_refusal#01": {
+    "a_comma_with_a_pointer_step_is_read_as_its_operands_in_order#01": {
       "contracts": "scalar_statement_forms",
       "contracts_sha256": "2218337d18a3e298f012abbf4333f9c779cc34524deed85d873bf270cf06ea0c",
-      "diagnostics": [
-        "unsupported:unmodeled increment or decrement expression"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "QCore.ForClauseSequences",
       "source_sha256": "2e2bcb46ff34319200c633e3cc6d8b4fce679dc137cf4b653d7876f4e562ea70",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "a_comma_with_a_volatile_operand_keeps_its_refusal#01": {
       "contracts": "scalar_statement_forms",
@@ -270,6 +268,16 @@
       "rule_citation": null,
       "source_sha256": "2b14a4ef85b790404a32c138635b24a59c52b5c3308749b76a43290452513c07",
       "verdict": "Unknown"
+    }
+  },
+  "retired_cases": {
+    "a_comma_store_through_a_released_record_keeps_an_older_refusal#01": {
+      "reason": "renamed, and the verdict changed from Unknown to Unsafe: a for-clause comma is read as its operands in order (CG02-FOR-CLAUSE-SEQUENCES); the program is pinned as `a_comma_store_through_a_released_record_is_accused#01`",
+      "rule_citation": "QCore.ForClauseSequences"
+    },
+    "a_comma_with_a_pointer_step_keeps_its_refusal#01": {
+      "reason": "renamed, and the verdict changed from Unknown to Safe: a for-clause comma is read as its operands in order (CG02-FOR-CLAUSE-SEQUENCES); the program is pinned as `a_comma_with_a_pointer_step_is_read_as_its_operands_in_order#01`",
+      "rule_citation": "QCore.ForClauseSequences"
     }
   },
   "schema_version": 1,

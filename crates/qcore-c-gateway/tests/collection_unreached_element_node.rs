@@ -26,11 +26,14 @@
 //! All synthetic C declarations use `__SIZE_TYPE__` (never plain `long` or
 //! `unsigned long` at contract positions) for LLP64 (Windows MSVC) parity.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -80,13 +83,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .expect("unrestricted C11 analysis completes")
 }
@@ -220,4 +224,68 @@ fn reachable_unresolved_element_null_test_applies_fallback() {
         "reachable unresolved BranchOnElementNull on caller's array",
         "void w(char **v) { if (v[0]) { x_note(v); } }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/collection_unreached_element_node.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "collection_unreached_element_node",
+        "w",
+        "collection_unreached_element_node",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "collection_unreached_element_node.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "unreached_element_store_on_pruned_null_branch_is_unknown",
+                unreached_element_store_on_pruned_null_branch_is_unknown as fn(),
+            ),
+            (
+                "unreached_element_release_on_pruned_null_branch_is_unknown",
+                unreached_element_release_on_pruned_null_branch_is_unknown as fn(),
+            ),
+            (
+                "unreached_element_null_test_on_pruned_null_branch_is_unknown",
+                unreached_element_null_test_on_pruned_null_branch_is_unknown as fn(),
+            ),
+            (
+                "unreached_element_store_after_return_is_unknown",
+                unreached_element_store_after_return_is_unknown as fn(),
+            ),
+            (
+                "unreached_element_release_after_return_is_unknown",
+                unreached_element_release_after_return_is_unknown as fn(),
+            ),
+            (
+                "unreached_element_null_test_after_return_is_unknown",
+                unreached_element_null_test_after_return_is_unknown as fn(),
+            ),
+            (
+                "reachable_resolved_collection_body_certifies_safe",
+                reachable_resolved_collection_body_certifies_safe as fn(),
+            ),
+            (
+                "reachable_unresolved_element_store_applies_fallback",
+                reachable_unresolved_element_store_applies_fallback as fn(),
+            ),
+            (
+                "reachable_unresolved_element_release_applies_fallback",
+                reachable_unresolved_element_release_applies_fallback as fn(),
+            ),
+            (
+                "reachable_unresolved_element_null_test_applies_fallback",
+                reachable_unresolved_element_null_test_applies_fallback as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/collection_unreached_element_node.verdicts.lock"
+    ));
 }

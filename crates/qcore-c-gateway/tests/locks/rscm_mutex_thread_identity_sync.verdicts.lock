@@ -1,0 +1,101 @@
+{
+  "cases": {
+    "contracted_mutex_lock_on_released_heap_mutex_is_unsafe#01": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [
+        "UnknownAlias { variable: \"m\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fbc28b0ae14304af5aca95a6fdb7c2aa07aef4d53aa0fdb2f2da338595155ed0",
+      "verdict": "Unknown"
+    },
+    "contracted_mutex_lock_unlock_around_balanced_alloc_free_certifies_safe#01": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "3abf9ee4bf71058f4f38c80ea7d0c84e21d4c9459e6c0fa8aaed48a9544dda6e",
+      "verdict": "Safe"
+    },
+    "contracted_mutex_lock_unlock_does_not_discharge_leak#01": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0289164075c3bf72b62c890e8a42533489ba0e1e6492439a4ef4c6245b64ffe6",
+      "verdict": "Unsafe"
+    },
+    "contracted_thread_identity_and_mutex_sync_balanced_certifies_safe#01": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "05b5b308cd557366b3c2023540397871e5d3a4b207d8229819167ddf0d01491e",
+      "verdict": "Safe"
+    },
+    "uncontracted_mutex_and_thread_identity_calls_stay_unknown#01": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_mutex_lock`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "061202cad62d95b4e0e5a0cf905fc0ad50d6fbff2c709cb95135b49ca3aa4f16",
+      "verdict": "Unknown"
+    },
+    "uncontracted_mutex_and_thread_identity_calls_stay_unknown#02": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_mutex_unlock`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "45cc2a08daf9f632b38e26979b600ea6862918b8490197084fd0f2330955c69e",
+      "verdict": "Unknown"
+    },
+    "uncontracted_mutex_and_thread_identity_calls_stay_unknown#03": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_self`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c63399b47c6c83a2f36f44150c9aa14594f76c598b69a845a7a58c78e5a4671e",
+      "verdict": "Unknown"
+    },
+    "uncontracted_mutex_and_thread_identity_calls_stay_unknown#04": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_equal`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "73c2274185321b03baf35a68e38b1d949a1802e477b6564f2a1597f2fcb5675a",
+      "verdict": "Unknown"
+    },
+    "undischarged_thread_sync_stays_unknown_and_unsupported_ops_are_rejected#01": {
+      "contracts": "rscm_mutex_thread_identity_sync",
+      "contracts_sha256": "b780b9754e586d15d4415d48e0d6863c42b643e09acd02885d4274765d87c4e1",
+      "diagnostics": [
+        "Unsupported { description: \"call to `pthread_cond_signal` outside its declared thread-synchronization obligation (no derived thread, predicate loop or join on this route)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9dfd97837cde8fb9db6a7c38997957cff2c662bf69ff7dc090ac9478253b211b",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "rscm_mutex_thread_identity_sync"
+}

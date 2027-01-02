@@ -208,15 +208,24 @@ fn rule_71_keeps_every_real_address_of_the_name() {
     if !clang_available() {
         return;
     }
-    // `a && &(rk)`: three `&`, the last a unary address of `rk`.
-    assert_keeps_the_gate(
+    // `a && &(rk)`: three `&`, the last a unary address of `rk`. Deliberate
+    // pin update, card W44-INDEX-TRAVERSAL-CONDITION-ADDRESS: the address is
+    // only compared, so it reads no memory and escapes nowhere.
+    assert_safe(
         "int subject(kafka_t *rk, int x) { if (x && &(rk) != 0) return 1; \
          return el_count(&rk->rk_conf.assignors); }",
     );
-    // `& (rk)` as an actual: the address of `rk`.
-    assert_keeps_the_gate(
+    // `& (rk)` as an actual: the address of `rk`, so `rk` is no longer known
+    // after the uncontracted call.
+    let descriptions = assert_not_safe(
         "void keep(kafka_t **p); int subject(kafka_t *rk) { keep(&(rk)); \
          return el_count(&rk->rk_conf.assignors); }",
+    );
+    assert!(
+        descriptions
+            .iter()
+            .any(|d| d.contains("UnknownAlias") && d.contains("rk")),
+        "{descriptions:?}"
     );
 }
 

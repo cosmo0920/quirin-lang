@@ -35,18 +35,21 @@
 //!      freed before `s->a = 1;`) stays non-`Safe`.
 //! - Positive control:
 //!   5. Formal `struct S *s` passed only to a contracted `Borrowed` callee
-//!      (`r_borrow_code(s); s->a = 1;`) certifies `Safe` with certificate
-//!      recheck.
+//!   (`r_borrow_code(s); s->a = 1;`) certifies `Safe` with certificate
+//!   recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -126,13 +129,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -262,4 +266,48 @@ fn formal_passed_only_to_contracted_borrowed_callee_certifies_safe() {
             "formal passed only to contracted Borrowed callee must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/alias_callee_borrowed_closure.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "alias_callee_borrowed_closure",
+        "subject",
+        "alias_callee_borrowed_closure",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "alias_callee_borrowed_closure.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "formal_passed_to_uncontracted_call_before_member_store_stays_non_safe",
+                formal_passed_to_uncontracted_call_before_member_store_stays_non_safe as fn(),
+            ),
+            (
+                "formal_address_passed_to_call_before_member_store_stays_non_safe",
+                formal_address_passed_to_call_before_member_store_stays_non_safe as fn(),
+            ),
+            (
+                "formal_passed_to_release_before_member_store_stays_non_safe",
+                formal_passed_to_release_before_member_store_stays_non_safe as fn(),
+            ),
+            (
+                "formal_reassigned_from_alloc_stays_non_safe",
+                formal_reassigned_from_alloc_stays_non_safe as fn(),
+            ),
+            (
+                "formal_passed_only_to_contracted_borrowed_callee_certifies_safe",
+                formal_passed_only_to_contracted_borrowed_callee_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/alias_callee_borrowed_closure.verdicts.lock"
+    ));
 }

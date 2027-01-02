@@ -21,8 +21,24 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g_function(source: &str, function: &str) -> G {
+    let run = clang_gap::g_function(source, function);
+    verdict_lock::record_running_case(
+        &format!(
+            "// entry: {function}\n{}\n{source}\n",
+            clang_gap::DECLARATIONS
+        ),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 /// Positive controls: scalar `_Atomic` stores of a scalar formal or literal
 /// through a pointer formal are routed through rule 11i and certify `Safe`
@@ -76,7 +92,10 @@ fn pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe() {
         "void w(int v) { _Atomic int *a = q_maybe_alloc(); *a = v; q_nullable_free(a); }",
         "w",
     );
-    assert!(!unchecked_nullable_alloc.safe(), "{unchecked_nullable_alloc:?}");
+    assert!(
+        !unchecked_nullable_alloc.safe(),
+        "{unchecked_nullable_alloc:?}"
+    );
 
     // Storing through a known-null branch of a nullable allocation.
     let null_branch = g_function(
@@ -104,4 +123,44 @@ fn non_atomic_pointer_out_parameter_check_is_unchanged() {
         run.unknown() && run.refused("store through `*a` without an out-parameter contract"),
         "{run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/atomic_formal_value_store.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "atomic_formal_value_store",
+        "w",
+        "atomic_formal_value_store",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "scalar_atomic_formal_value_stores_are_safe",
+                scalar_atomic_formal_value_stores_are_safe as fn(),
+            ),
+            (
+                "pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe",
+                pointer_freed_nullable_and_descriptor_atomic_stores_stay_non_safe as fn(),
+            ),
+            (
+                "non_atomic_pointer_out_parameter_check_is_unchanged",
+                non_atomic_pointer_out_parameter_check_is_unchanged as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/atomic_formal_value_store.verdicts.lock"
+    ));
 }

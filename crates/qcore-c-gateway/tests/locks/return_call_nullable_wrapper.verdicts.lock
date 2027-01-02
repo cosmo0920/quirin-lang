@@ -1,0 +1,101 @@
+{
+  "cases": {
+    "direct_null_on_error_path_under_nonnull_contract_stays_unknown#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Borrowed, Borrowed], result: Owned { nullable: true }, null_when_param_null: {0} }, declared: ResourceFunctionContract { parameters: [Borrowed, Borrowed], result: Owned { nullable: false } } }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7f803f4c724c98925cd7a27b663183a2a747d9e3e9ce34c73eb592ce5b164e30",
+      "verdict": "Unknown"
+    },
+    "direct_null_on_error_path_under_nullable_contract_certifies_safe#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7f803f4c724c98925cd7a27b663183a2a747d9e3e9ce34c73eb592ce5b164e30",
+      "verdict": "Safe"
+    },
+    "forward_nullable_allocator_under_nonnull_contract_stays_unknown#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Borrowed], result: Owned { nullable: true } }, declared: ResourceFunctionContract { parameters: [Borrowed], result: Owned { nullable: false } } }",
+        "Unsupported { description: \"possibly-null resource `__qcore_returned_value` returned under a non-null result mode\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "87ce91d75eddb56428d332a3318a08472349d4a9f28ae803ce39b11f3925daa7",
+      "verdict": "Unknown"
+    },
+    "forward_nullable_allocator_under_nullable_contract_certifies_safe#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "87ce91d75eddb56428d332a3318a08472349d4a9f28ae803ce39b11f3925daa7",
+      "verdict": "Safe"
+    },
+    "local_initialized_null_on_error_path_under_nonnull_contract_stays_unknown#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Borrowed, Borrowed], result: Owned { nullable: true }, null_when_param_null: {0} }, declared: ResourceFunctionContract { parameters: [Borrowed, Borrowed], result: Owned { nullable: false } } }",
+        "Unsupported { description: \"possibly-null resource `p` returned under a non-null result mode\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea02a6f53308b8c4f9bbe417a7c941e9eed1b318f370681fef6786591bdc99bc",
+      "verdict": "Unknown"
+    },
+    "local_initialized_null_on_error_path_under_nullable_contract_certifies_safe#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea02a6f53308b8c4f9bbe417a7c941e9eed1b318f370681fef6786591bdc99bc",
+      "verdict": "Safe"
+    },
+    "null_on_error_and_nullable_callee_under_nonnull_contract_stays_unknown#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [
+        "SummaryConflict { inferred: ResourceFunctionContract { parameters: [Borrowed, Borrowed], result: Owned { nullable: true }, null_when_param_null: {0} }, declared: ResourceFunctionContract { parameters: [Borrowed, Borrowed], result: Owned { nullable: false } } }",
+        "Unsupported { description: \"possibly-null resource `__qcore_returned_value` returned under a non-null result mode\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c333e4cea3545714cc407b6e327360523093a901890f7bffac055e62c47e376a",
+      "verdict": "Unknown"
+    },
+    "null_on_error_and_nullable_callee_under_nullable_contract_certifies_safe#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c333e4cea3545714cc407b6e327360523093a901890f7bffac055e62c47e376a",
+      "verdict": "Safe"
+    },
+    "uncontracted_nullable_wrapper_with_prior_refusal_stays_unknown#01": {
+      "contracts": "return_call_nullable_wrapper",
+      "contracts_sha256": "4658261d6b626cfee967ed946742c0a19152b272bbfa88fee0dc7e381dfb8065",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `z_uncontracted_check` in branch condition\" }",
+        "Unsupported { description: \"possibly-null resource `__qcore_returned_value` returned under a non-null result mode\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "effd05c0088c2aa77e0db41f05cf18ad07403ae7af3391cbdf15ecfd1efe4670",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "return_call_nullable_wrapper"
+}

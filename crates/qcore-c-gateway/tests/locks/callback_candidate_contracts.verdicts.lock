@@ -1,0 +1,90 @@
+{
+  "cases": {
+    "closed_candidate_set_all_borrowed_certifies_safe#01": {
+      "contracts": "callback_candidate_contracts",
+      "contracts_sha256": "1ed5dbeb5c7bfca2106e859393a19a1e9d4fd65980f2961ef40e478e8bf7520b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "da15bc1fd41ef82be27e55654b6b38d8e5dea28b2b4d9ce7469e3916596e8e75",
+      "verdict": "Safe"
+    },
+    "closed_candidate_set_all_borrowed_certifies_safe#02": {
+      "contracts": "callback_candidate_contracts",
+      "contracts_sha256": "1ed5dbeb5c7bfca2106e859393a19a1e9d4fd65980f2961ef40e478e8bf7520b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a82f9f66d63600005eedc5f1d32e349c3fe6946368f9c6eeb9620640208cad44",
+      "verdict": "Safe"
+    },
+    "closed_candidate_set_all_borrowed_certifies_safe#03": {
+      "contracts": "callback_candidate_contracts",
+      "contracts_sha256": "1ed5dbeb5c7bfca2106e859393a19a1e9d4fd65980f2961ef40e478e8bf7520b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1aa4e67001b3530d0a27f672eefadf1a988afef404cc78589994966907d5af78",
+      "verdict": "Safe"
+    },
+    "closed_candidate_set_with_releasing_candidate_and_caller_free_is_unsafe#01": {
+      "contracts": "callback_candidate_contracts",
+      "contracts_sha256": "1ed5dbeb5c7bfca2106e859393a19a1e9d4fd65980f2961ef40e478e8bf7520b",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 9 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "54af3b6b572a58016c87532f4846dd998f374df73abd6fd89b1ef94d2a09b21d",
+      "verdict": "Unsafe"
+    },
+    "closed_candidate_set_with_releasing_candidate_and_caller_free_is_unsafe#02": {
+      "contracts": "callback_candidate_contracts",
+      "contracts_sha256": "1ed5dbeb5c7bfca2106e859393a19a1e9d4fd65980f2961ef40e478e8bf7520b",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 9 }",
+        "UnknownAlias { variable: \"TABLE/p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7c7415d861e20079abfdffebe163f3b89767ea5d5cdda747f3e971ba717d4f37",
+      "verdict": "Unsafe"
+    },
+    "closed_local_with_uncontracted_candidate_stays_unknown#01": {
+      "contracts": "callback_candidate_contracts",
+      "contracts_sha256": "1ed5dbeb5c7bfca2106e859393a19a1e9d4fd65980f2961ef40e478e8bf7520b",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_cb`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "979ffacc4f625f7714a3be4a0ac260a6a7d5f9fabeda41cc7f55917785cd89fa",
+      "verdict": "Unknown"
+    },
+    "closed_local_with_uncontracted_candidate_stays_unknown#02": {
+      "contracts": "callback_candidate_contracts",
+      "contracts_sha256": "1ed5dbeb5c7bfca2106e859393a19a1e9d4fd65980f2961ef40e478e8bf7520b",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_cb`\" }",
+        "Unsupported { description: \"inline function-pointer local declaration has an unmodeled initializer\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0ccdfd8ca394893e599b2514a67ba8a4043a6632c175156d2c9ce04a15f33431",
+      "verdict": "Unknown"
+    },
+    "static_const_table_with_uncontracted_entry_stays_unknown#01": {
+      "contracts": "callback_candidate_contracts",
+      "contracts_sha256": "1ed5dbeb5c7bfca2106e859393a19a1e9d4fd65980f2961ef40e478e8bf7520b",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_cb`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c08a9575d61a9b33ceb8455b4481de41156998014fba5cd30f6031381060df41",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callback_candidate_contracts"
+}

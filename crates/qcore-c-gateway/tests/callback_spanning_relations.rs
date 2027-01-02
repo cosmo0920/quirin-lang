@@ -52,17 +52,32 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
-use clang_gap::{clang_available, g};
+use clang_gap::clang_available;
 use qcore_c_gateway::index_extent::{
     BoundsFunctionRow, BoundsUnitReport, analyze_bounds_c11, check_bounds_report, row_verdict,
 };
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
-use qcore_core::index_extent::{BoundsVerdict, Count, Facts, IndexFact, PointerFact, Standing, Unit};
+use qcore_core::index_extent::{
+    BoundsVerdict, Count, Facts, IndexFact, PointerFact, Standing, Unit,
+};
 use qcore_core::index_extent_frames::{CallFrame, FrameMode, FrameTouch};
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // LLP64-safe declarations: use __SIZE_TYPE__ for size_t, never plain long.
 const BOUNDS_DECLS: &str = "\
@@ -103,7 +118,10 @@ fn load_contracts(text: &str) -> BoundsContracts {
     .expect("bounds fixture contracts load")
 }
 
-fn analyze_bounds(source: &str, contracts: &BoundsContracts) -> (BoundsUnitReport, BoundsFunctionRow) {
+fn analyze_bounds(
+    source: &str,
+    contracts: &BoundsContracts,
+) -> (BoundsUnitReport, BoundsFunctionRow) {
     let text = format!("{BOUNDS_DECLS}\n{source}\n");
     let unit = C11TranslationUnit {
         source: &text,
@@ -216,7 +234,10 @@ fn bounds_local_array_pointer_across_indirect_callback_stays_unknown() {
         "{slot_row:#?}"
     );
     assert_ne!(slot_row.verdict, "Safe");
-    assert!(has_reason(&slot_row, "bounds-missing-extent"), "{slot_row:#?}");
+    assert!(
+        has_reason(&slot_row, "bounds-missing-extent"),
+        "{slot_row:#?}"
+    );
 }
 
 #[test]
@@ -352,7 +373,11 @@ fn positive_controls_fixed_array_after_pure_scalar_call_and_contracted_read_only
         "void subject(void) { int a[4]; int v = pure_scalar(1); a[0] = v; }",
         &empty,
     );
-    assert_eq!(row_verdict(&array_row), BoundsVerdict::Safe, "{array_row:#?}");
+    assert_eq!(
+        row_verdict(&array_row),
+        BoundsVerdict::Safe,
+        "{array_row:#?}"
+    );
     assert_eq!(array_row.verdict, "Safe");
 
     // Pointer to a source-established fixed array written after a pure scalar call.
@@ -387,4 +412,25 @@ fn positive_control_custody_contracted_read_only_borrow_certifies_safe() {
         run.safe(),
         "clean contracted read-only borrow before q_free must certify Safe, got {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callback_spanning_relations.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("callback_spanning_relations","subject","callback_spanning_relations",&{
+        let sources = clang_gap::contract_sources();
+        let sources = sources
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str()))
+            .collect::<Vec<_>>();
+        verdict_lock::canonical_contracts_sha256(&sources)
+    },&[("pure_unstated_call_frame_withdraws_non_source_and_keeps_source_extent", pure_unstated_call_frame_withdraws_non_source_and_keeps_source_extent as fn()),("bounds_local_array_pointer_across_indirect_callback_stays_unknown", bounds_local_array_pointer_across_indirect_callback_stays_unknown as fn()),("bounds_allocated_pointer_loses_non_source_extent_across_callback_and_uncontracted_call", bounds_allocated_pointer_loses_non_source_extent_across_callback_and_uncontracted_call as fn()),("bounds_declared_param_extent_lost_across_indirect_callback", bounds_declared_param_extent_lost_across_indirect_callback as fn()),("custody_open_callback_on_live_allocation_stays_unknown", custody_open_callback_on_live_allocation_stays_unknown as fn()),("positive_controls_fixed_array_after_pure_scalar_call_and_contracted_read_only_certify_safe", positive_controls_fixed_array_after_pure_scalar_call_and_contracted_read_only_certify_safe as fn()),("positive_control_custody_contracted_read_only_borrow_certifies_safe", positive_control_custody_contracted_read_only_borrow_certifies_safe as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/callback_spanning_relations.verdicts.lock"
+    ));
 }

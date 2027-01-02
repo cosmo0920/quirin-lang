@@ -36,11 +36,14 @@
 //! contract positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions loaded with `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -113,13 +116,14 @@ struct CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -367,4 +371,48 @@ fn plain_direct_contracted_call_in_condition_certifies_safe() {
             res.diagnostics
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/condition_call_refused_shapes.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "condition_call_refused_shapes",
+        "subject",
+        "condition_call_refused_shapes",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "condition_call_refused_shapes.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "indirect_member_call_in_condition_stays_unknown",
+                indirect_member_call_in_condition_stays_unknown as fn(),
+            ),
+            (
+                "gnu_statement_expression_with_call_in_condition_stays_unknown",
+                gnu_statement_expression_with_call_in_condition_stays_unknown as fn(),
+            ),
+            (
+                "increment_beside_call_in_condition_leaf_stays_unknown",
+                increment_beside_call_in_condition_leaf_stays_unknown as fn(),
+            ),
+            (
+                "fp_formal_and_shadowed_callee_in_condition_stay_unknown",
+                fp_formal_and_shadowed_callee_in_condition_stay_unknown as fn(),
+            ),
+            (
+                "plain_direct_contracted_call_in_condition_certifies_safe",
+                plain_direct_contracted_call_in_condition_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/condition_call_refused_shapes.verdicts.lock"
+    ));
 }

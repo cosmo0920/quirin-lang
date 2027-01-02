@@ -32,8 +32,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_available, g};
+use clang_gap::clang_available;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 const CLEANUP_REFUSAL: &str =
     "a `cleanup` attribute's call at every exit of its scope is not modelled";
@@ -123,10 +136,9 @@ fn cleanup_on_goto_refuses_fail_closed() {
     if !clang_available() {
         return;
     }
-    for source in [
-        "void subject(int flag) { { __attribute__((cleanup(cleanup_ptr))) void *p = q_alloc(); \
-         if (flag) goto done; q_observe(p); } done: cg_sink(flag); }",
-    ] {
+    {
+        let source = "void subject(int flag) { { __attribute__((cleanup(cleanup_ptr))) void *p = q_alloc(); \
+         if (flag) goto done; q_observe(p); } done: cg_sink(flag); }";
         assert_cleanup_refused(source);
     }
 }
@@ -174,4 +186,56 @@ fn positive_controls_explicit_manual_release_without_cleanup_remain_safe() {
             "positive control must certify Safe with rechecked certificate: {source}\n{run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/cleanup_scope_exits_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "cleanup_scope_exits_boundary",
+        "subject",
+        "cleanup_scope_exits_boundary",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "cleanup_on_normal_fallthrough_refuses_fail_closed",
+                cleanup_on_normal_fallthrough_refuses_fail_closed as fn(),
+            ),
+            (
+                "cleanup_on_early_return_refuses_fail_closed",
+                cleanup_on_early_return_refuses_fail_closed as fn(),
+            ),
+            (
+                "cleanup_on_loop_break_refuses_fail_closed",
+                cleanup_on_loop_break_refuses_fail_closed as fn(),
+            ),
+            (
+                "cleanup_on_goto_refuses_fail_closed",
+                cleanup_on_goto_refuses_fail_closed as fn(),
+            ),
+            (
+                "cleanup_in_nested_block_refuses_fail_closed",
+                cleanup_in_nested_block_refuses_fail_closed as fn(),
+            ),
+            (
+                "positive_controls_explicit_manual_release_without_cleanup_remain_safe",
+                positive_controls_explicit_manual_release_without_cleanup_remain_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/cleanup_scope_exits_boundary.verdicts.lock"
+    ));
 }

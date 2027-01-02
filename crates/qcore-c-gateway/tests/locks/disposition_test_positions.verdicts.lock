@@ -1,0 +1,130 @@
+{
+  "cases": {
+    "compound_connectives_refuse_fail_closed#01": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "28614e3310c99fcc93e36ba594e2f3c546858929a99d1794118593e7e88f4c50",
+      "verdict": "Unknown"
+    },
+    "compound_connectives_refuse_fail_closed#02": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eb00b9faa0429f5a90a92bf0a3f2655cc154089424ea9e21ea329d0cc187bc1b",
+      "verdict": "Unknown"
+    },
+    "compound_connectives_refuse_fail_closed#03": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "11f71369749f7227ff1627639a2d665c8b8a7dd730a1520c386090a5ecb168b9",
+      "verdict": "Unknown"
+    },
+    "immediate_assign_then_if_certifies_safe_with_rechecked_certificate#01": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "902e7a28c485a1ef62523133880a64a6bb9ab89c3a19170c168e93e5d48c6b2e",
+      "verdict": "Safe"
+    },
+    "intervening_statement_between_assign_and_if_refuses_fail_closed#01": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to `f` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "13b475ea4f5ba30c7b8ae5f9f5e29dd36bc5cfe38327079ff9a760977d7d1309",
+      "verdict": "Unknown"
+    },
+    "loop_conditions_refuse_fail_closed#01": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in loop condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0c9dec15f05f5ca4899b685ddc1d509b42209668342d091e218b3dbdf2368335",
+      "verdict": "Unknown"
+    },
+    "loop_conditions_refuse_fail_closed#02": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in for-loop condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "501f1580b79a3e317804d2501f7f9fe4ce8e3d33d206de36cb641fbb963879c6",
+      "verdict": "Unknown"
+    },
+    "loop_conditions_refuse_fail_closed#03": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in do-while condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "06bd8581c71fc1f4ef94e9adaaa1b7aced5edd2ec41242f5017465c87d41e98a",
+      "verdict": "Unknown"
+    },
+    "switch_selector_refuses_fail_closed#01": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in switch expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a447928b4efa40a2fbffe7ae4a97d2a1ec858e525610d1fa1618c3a9867e71a",
+      "verdict": "Unknown"
+    },
+    "untested_call_refuses_fail_closed#01": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [
+        "Unsupported { description: \"call to `f` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "087873a93e66cb1b38afdca4735fdb02705146b09dc7e0e1f5c1110c07c9dee3",
+      "verdict": "Unknown"
+    },
+    "whole_if_call_certifies_safe_with_rechecked_certificate#01": {
+      "contracts": "disposition_test_positions",
+      "contracts_sha256": "0cc3b38ae8e8e523877668ffe876c72c17cd8431f42e43832fc2b05544e02b0f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "59b6a1ef1ae447a543e82dd5b2cd35ad33f6b8fcd830222f1f61ea35d0b1c75a",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "disposition_test_positions"
+}

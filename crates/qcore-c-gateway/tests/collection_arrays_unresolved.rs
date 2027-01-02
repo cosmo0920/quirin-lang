@@ -56,11 +56,14 @@
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -153,13 +156,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -551,4 +555,81 @@ void subject(size_t n) {
         run.diagnostics.is_empty(),
         "nonnull `void **` direct-free control must emit no diagnostics: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/collection_arrays_unresolved.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "collection_arrays_unresolved",
+        "subject",
+        "collection_arrays_unresolved",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "collection_arrays_unresolved.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "unguarded_nullable_t_ptr_ptr_append_store_stays_unknown",
+                unguarded_nullable_t_ptr_ptr_append_store_stays_unknown as fn(),
+            ),
+            (
+                "unguarded_nullable_t_ptr_ptr_store_and_return_stays_unknown",
+                unguarded_nullable_t_ptr_ptr_store_and_return_stays_unknown as fn(),
+            ),
+            (
+                "unmodeled_dynamic_index_store_and_free_outer_stays_unknown",
+                unmodeled_dynamic_index_store_and_free_outer_stays_unknown as fn(),
+            ),
+            (
+                "unmodeled_dynamic_index_store_and_return_stays_unknown",
+                unmodeled_dynamic_index_store_and_return_stays_unknown as fn(),
+            ),
+            (
+                "uncounted_dynamic_index_store_and_free_outer_stays_non_safe",
+                uncounted_dynamic_index_store_and_free_outer_stays_non_safe as fn(),
+            ),
+            (
+                "dynamic_index_release_of_stored_element_stays_unknown",
+                dynamic_index_release_of_stored_element_stays_unknown as fn(),
+            ),
+            (
+                "dynamic_index_expression_release_stays_unknown",
+                dynamic_index_expression_release_stays_unknown as fn(),
+            ),
+            (
+                "stored_owned_element_with_outer_only_free_is_unsafe_leak",
+                stored_owned_element_with_outer_only_free_is_unsafe_leak as fn(),
+            ),
+            (
+                "counted_loop_stored_elements_with_outer_only_free_is_unsafe_leak",
+                counted_loop_stored_elements_with_outer_only_free_is_unsafe_leak as fn(),
+            ),
+            (
+                "caller_receiving_filled_t_ptr_ptr_from_helper_and_freeing_outer_stays_unknown",
+                caller_receiving_filled_t_ptr_ptr_from_helper_and_freeing_outer_stays_unknown
+                    as fn(),
+            ),
+            (
+                "empty_nullable_t_ptr_ptr_allocated_with_q_calloc_and_freed_certifies_safe",
+                empty_nullable_t_ptr_ptr_allocated_with_q_calloc_and_freed_certifies_safe as fn(),
+            ),
+            (
+                "empty_nullable_t_ptr_ptr_freed_on_both_branches_certifies_safe",
+                empty_nullable_t_ptr_ptr_freed_on_both_branches_certifies_safe as fn(),
+            ),
+            (
+                "empty_nonnull_t_ptr_ptr_allocated_with_q_calloc_and_freed_certifies_safe",
+                empty_nonnull_t_ptr_ptr_allocated_with_q_calloc_and_freed_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/collection_arrays_unresolved.verdicts.lock"
+    ));
 }

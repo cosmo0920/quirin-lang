@@ -476,3 +476,49 @@ fn verdict_lock_helper_self_checks() {
     let errs = compare_against_lock("other", &base_lock, &exact).unwrap_err();
     assert!(errs.iter().any(|e| e.contains("suite mismatch")));
 }
+
+/// Run the unrestricted C11 route and report its answer to the running replay
+/// (a no-op elsewhere): the program verdict, with the diagnostics of every
+/// function. `note` names what the source does not show, such as the entry
+/// function or a contract one case adds; empty when there is nothing to say.
+pub fn analyze_recorded_c11(
+    unit: &qcore_c_gateway::legacy_c::C11TranslationUnit<'_>,
+    entry: &str,
+    contracts: &qcore_c_gateway::legacy_c::ResourceContracts,
+    note: &str,
+) -> Result<
+    qcore_c_gateway::legacy_c::UnrestrictedLegacyResult,
+    qcore_c_gateway::legacy_c::LegacyCError,
+> {
+    use qcore_c_gateway::legacy_c::{UnrestrictedLegacyResult, analyze_unrestricted_c11};
+    let result = analyze_unrestricted_c11(unit, entry, contracts)?;
+    let (verdict, summary) = match &result {
+        UnrestrictedLegacyResult::Safe(certificate) => ("Safe", Some(&certificate.summary)),
+        UnrestrictedLegacyResult::Unsafe(summary) => ("Unsafe", Some(summary)),
+        UnrestrictedLegacyResult::Unknown { partial, .. } => ("Unknown", partial.as_ref()),
+    };
+    let diagnostics = summary
+        .into_iter()
+        .flat_map(|summary| summary.functions.values())
+        .flat_map(|function| &function.diagnostics)
+        .map(|diagnostic| format!("{:?}", diagnostic.kind))
+        .collect();
+    let source = if note.is_empty() {
+        unit.source.to_owned()
+    } else {
+        format!("// {note}\n{}", unit.source)
+    };
+    record_running_case(&source, verdict, diagnostics);
+    Ok(result)
+}
+
+/// Report a route that admits or refuses a source, rather than deciding a
+/// verdict, to the running replay (a no-op elsewhere). An admission is recorded
+/// as `Safe` and a refusal as `Unknown` with its reason, so the lock gate asks
+/// for a rule citation before a pinned refusal may become an admission.
+pub fn record_admission<T, E: std::fmt::Debug>(source: &str, outcome: &Result<T, E>) {
+    match outcome {
+        Ok(_) => record_running_case(source, "Safe", Vec::new()),
+        Err(reason) => record_running_case(source, "Unknown", vec![format!("{reason:?}")]),
+    }
+}

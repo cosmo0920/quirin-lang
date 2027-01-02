@@ -1,0 +1,134 @@
+{
+  "cases": {
+    "balanced_holder_create_destroy_without_member_retention_certifies_safe#01": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9ec18ba5cbad682d64405cb80c35ad136271067fbc66982a074b8a4959447d47",
+      "verdict": "Safe"
+    },
+    "balanced_holder_create_destroy_without_member_retention_certifies_safe#02": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6dc039cdcffc625bf9ba052dac0a79473258c0b4fc3358a342b3080bf67f007c",
+      "verdict": "Safe"
+    },
+    "independent_local_release_without_store_certifies_safe#01": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a0b56b2836b729dbffc5b6054b8a2009db3c361e1fba139829345a855f6ae9c6",
+      "verdict": "Safe"
+    },
+    "plain_holder_free_with_retained_member_stays_non_safe#01": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bb88caedc95e29fc0ee206987a8a56b9cf06ad49e34a82dd3b2fd9f62bd2c6b8",
+      "verdict": "Unknown"
+    },
+    "plain_holder_free_with_retained_member_stays_non_safe#02": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "57ae0dd76f07648ecf61b64c94b4a55ea592831bab75e6f8bd0e4a2c60363c55",
+      "verdict": "Unknown"
+    },
+    "separate_member_free_with_member_releasing_destructor_stays_non_safe#01": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "UnknownAlias { variable: \"h/h->p\" }",
+        "Unsupported { description: \"call to uncontracted function `h_destroy_member`\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "00201491302b03cd96d78eecb60d199674d25cb764ddbbf909d2144e8f03f678",
+      "verdict": "Unknown"
+    },
+    "separate_member_free_with_member_releasing_destructor_stays_non_safe#02": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3eff21fb17ab24734017327c4502ed0b1a1d74da503fccb2e23e7fc448271747",
+      "verdict": "Unknown"
+    },
+    "separate_member_free_with_member_releasing_destructor_stays_non_safe#03": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "UnknownAlias { variable: \"h/b\" }",
+        "UnknownAlias { variable: \"h/h->p\" }",
+        "Unsupported { description: \"call to uncontracted function `h_destroy_member`\" }",
+        "Unsupported { description: \"call to uncontracted function `make_holder`\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dbb26fd6438eabb8030a7aeeec57feda469dc946ef34333ef22581f9a717ebc5",
+      "verdict": "Unknown"
+    },
+    "separate_member_free_with_member_releasing_destructor_stays_non_safe#04": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "UnknownAlias { variable: \"h/h->p\" }",
+        "Unsupported { description: \"call to uncontracted function `h_destroy_member`\" }",
+        "Unsupported { description: \"call to uncontracted function `make_holder`\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0a57a528b3a5d6d41068887920a8f9e0d202dec16453b37fd9d24b50e21e6a31",
+      "verdict": "Unknown"
+    },
+    "uncontracted_holder_destructor_stays_unknown#01": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_destroy`\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "786ad2ef2cd772bc6ca5343e7ec7ff0587130bb9d6611ff14695b63fe9d86278",
+      "verdict": "Unknown"
+    },
+    "uncontracted_holder_destructor_stays_unknown#02": {
+      "contracts": "result_holder_destructor_effect",
+      "contracts_sha256": "a10d8aab14265b3d3859e45c7ca352e653c600d0b3e5f9e7a70e2e411c743e8e",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_destroy`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c73e809e6b7aa19d9fa71e9bd8e2b5765efccab4974475517ea5d5fdf6d6fb92",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "result_holder_destructor_effect"
+}

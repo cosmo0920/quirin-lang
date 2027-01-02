@@ -1,0 +1,48 @@
+{
+  "cases": {
+    "c_failed_connect_branch_leaving_socket_open_stays_non_safe#01": {
+      "contracts": "ct42_cell_pending_phase",
+      "contracts_sha256": "0ccfa15903b7ac3377276585112db24571a48f79953eec0d4a07f8b362f2d852",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6f88858453f1f7f8196a95e0a213d74d9a7a2c6c735ecefb9053ca92dd8a3fc1",
+      "verdict": "Unsafe"
+    },
+    "c_pending_connect_branch_leaving_socket_open_stays_non_safe#01": {
+      "contracts": "ct42_cell_pending_phase",
+      "contracts_sha256": "0ccfa15903b7ac3377276585112db24571a48f79953eec0d4a07f8b362f2d852",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "dbde843aa9ad1b84b0b779d696d1c80caf6037b8939efad4a2bd76344b8988fe",
+      "verdict": "Unsafe"
+    },
+    "c_socket_checked_and_closed_on_all_connect_branches_certifies_safe#01": {
+      "contracts": "ct42_cell_pending_phase",
+      "contracts_sha256": "0ccfa15903b7ac3377276585112db24571a48f79953eec0d4a07f8b362f2d852",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0a68cd954811bb8612837e9f9a76207aa7679a053b098ea563f3d6b1d3cbc704",
+      "verdict": "Safe"
+    },
+    "c_uncontracted_connect_stays_fail_closed_unknown#01": {
+      "contracts": "ct42_cell_pending_phase",
+      "contracts_sha256": "0ccfa15903b7ac3377276585112db24571a48f79953eec0d4a07f8b362f2d852",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `connect`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "9802bc4ac930ba7ddefc22642ca0078c69db547b6028abdbeb8f0f87ec059071",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ct42_cell_pending_phase"
+}

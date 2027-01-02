@@ -3,35 +3,29 @@
     "another_objects_value_in_own_arm": {
       "contracts": "clang_gap",
       "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
-      "diagnostics": [
-        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
-      ],
+      "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
+      "rule_citation": "QCore.SubObjectStoreValueShapes",
       "source_sha256": "57dd6948e5bd9babe4b06d008525e1494de92ccc03e78c59428ac9d43481a579",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "both_arms_own": {
       "contracts": "clang_gap",
       "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
-      "diagnostics": [
-        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
-      ],
+      "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
+      "rule_citation": "QCore.SubObjectStoreValueShapes",
       "source_sha256": "3d374e5af548bfe753a320f503c5817d0ba71cfc6ee2c475f8761d0e0ddb7688",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "condition_not_the_place": {
       "contracts": "clang_gap",
       "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
-      "diagnostics": [
-        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
-      ],
+      "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
+      "rule_citation": "QCore.SubObjectStoreValueShapes",
       "source_sha256": "803d0b2e141e3fc28861529c50ca1f5d8a6a55efbf5e704e876882656daad08e",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "formal_pointer_other_arm": {
       "contracts": "clang_gap",
@@ -69,12 +63,26 @@
     "refused_store": {
       "contracts": "clang_gap",
       "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": "QCore.SubObjectStoreValueShapes",
+      "source_sha256": "bc3f2df810b5cf0384d26044586b2a959b445e7cf6dd42a2813aa6e45afc2f7c",
+      "verdict": "Safe"
+    },
+    "release_through_copied_value": {
+      "contracts": "clang_gap",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
       "diagnostics": [
-        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+        "UnknownAlias { variable: \"stream->buf/stream->buf\" }",
+        "UnknownAlias { variable: \"stream->buf/t->buf\" }",
+        "UnknownAlias { variable: \"stream/stream->buf\" }",
+        "UnknownAlias { variable: \"stream/t->buf\" }",
+        "Unsupported { description: \"release of `stream->buf`, a member of the formal `stream` (member-release-through-formal)\" }",
+        "Unsupported { description: \"release of `t->buf`, a member of the formal `t` (member-release-through-formal)\" }"
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "bc3f2df810b5cf0384d26044586b2a959b445e7cf6dd42a2813aa6e45afc2f7c",
+      "source_sha256": "822a5bdf460c3455118022cd394ecfa5cbfa508b2a38aadbf8b2b69978707cb9",
       "verdict": "Unknown"
     },
     "release_through_kept_value": {

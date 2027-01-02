@@ -1,0 +1,106 @@
+{
+  "cases": {
+    "destructor_releasing_member_and_parent_certifies_caller_safe#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "55946d8e9c8cf22df0c5e59a03faf43e24ff082a896aad6dec095a3d3c8e5474",
+      "verdict": "Safe"
+    },
+    "kept_parent_double_member_release_stays_non_safe#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [
+        "UnknownAlias { variable: \"parent->child/parent->child\" }",
+        "Unsupported { description: \"call to uncontracted function `drop_child_twice`\" }",
+        "Unsupported { description: \"release of `parent->child`, a member of the formal `parent` (member-release-through-formal)\" }",
+        "Unsupported { description: \"release of `parent->child`, a member of the formal `parent` (member-release-through-formal)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0309735e6155124c99f8f2e14a8e9ecba67ca40359068e1dc0d78b4afabf5bdf",
+      "verdict": "Unknown"
+    },
+    "kept_parent_member_address_release_stays_non_safe#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `drop_child_addr`\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "307b69795510b9b0e7a6e3e262014afd47f8f0b155f0e8708437fd9847385559",
+      "verdict": "Unknown"
+    },
+    "kept_parent_member_release_and_clear_stays_non_safe_for_caller#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `clear_child`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4dce07bc2ce8df44abde5fbc8fdc8db47f14d7ecdc5c523e9d3dceb7487f99e3",
+      "verdict": "Unknown"
+    },
+    "kept_parent_member_release_stays_non_safe_for_caller#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [
+        "Unsupported { description: \"call to `drop_child`, whose summary releases members of an argument, outside the caller's member-effect premises (member-effect-call-refused)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a06b3e0e54ce29c4df4513a2390b75638d7542c6cfbe54f33bfcdbd4f0800f70",
+      "verdict": "Unknown"
+    },
+    "kept_parent_store_formal_pointer_stays_non_safe_for_local_caller#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [
+        "UnknownAlias { variable: \"parent/buf\" }",
+        "Unsupported { description: \"call to `store_formal_child` retains `buf` in `parent->child`, whose lifetime this body does not decide against it (retention-undecided)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "68bdd00e8e9a8b1ec8b15a5fe4c36fdeb8c8486d7af2d5c85e133a5cf43d0ed1",
+      "verdict": "Unknown"
+    },
+    "kept_parent_store_owned_allocation_stays_non_safe#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `store_owned_child`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e0b20ad8e4edfa37b2459d3b7a8d5cb5313ac5fdaf6f5b0f2ed2f1c52e6f7502",
+      "verdict": "Unknown"
+    },
+    "kept_parent_store_owned_local_pointer_stays_non_safe#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `store_local_child`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2faf5f7ce90fc7816556be563cc4824f720f21947e17935265ffde70e564567a",
+      "verdict": "Unknown"
+    },
+    "scalar_reading_helper_publishes_borrowed_summary_and_certifies_caller_safe#01": {
+      "contracts": "member_custody_through_formal_parent",
+      "contracts_sha256": "3f2afaf9d4ed560902e15340e22104f38a3dd2f8ecfddb1c2b1da1ceda65e883",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "09256c7a453204d81a73cfef5d98b9a860880d47be67b2b230df5938b6ddab09",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_custody_through_formal_parent"
+}

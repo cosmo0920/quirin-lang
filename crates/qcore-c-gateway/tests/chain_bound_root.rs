@@ -20,10 +20,13 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`, no
 //! plain `long`/`unsigned long` at contract positions, no `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -89,13 +92,14 @@ fn clang_available() -> bool {
 
 fn status_of(body: &str) -> &'static str {
     let source = format!("{DECLARATIONS}\n{body}");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     match &result {
@@ -345,4 +349,72 @@ fn bound_untracked_root_after_uncontracted_call_or_address_taken_refuses() {
              return 0;\n\
          }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/chain_bound_root.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "chain_bound_root",
+        "w",
+        "chain_bound_root",
+        &verdict_lock::canonical_contracts_sha256(&[("chain_bound_root.qv", CONTRACTS)]),
+        &[
+            (
+                "bound_untracked_root_chain_in_statement_condition_and_borrowed_call_is_safe",
+                bound_untracked_root_chain_in_statement_condition_and_borrowed_call_is_safe
+                    as fn(),
+            ),
+            (
+                "bound_untracked_root_chain_in_fp_test_and_sub_object_store_is_safe",
+                bound_untracked_root_chain_in_fp_test_and_sub_object_store_is_safe as fn(),
+            ),
+            (
+                "null_checked_derived_bound_untracked_root_chain_is_safe",
+                null_checked_derived_bound_untracked_root_chain_is_safe as fn(),
+            ),
+            (
+                "null_checked_live_allocated_root_embedded_chain_is_safe",
+                null_checked_live_allocated_root_embedded_chain_is_safe as fn(),
+            ),
+            (
+                "null_checked_live_allocated_root_with_live_linked_child_chain_is_safe",
+                null_checked_live_allocated_root_with_live_linked_child_chain_is_safe as fn(),
+            ),
+            (
+                "unchecked_nullable_bound_untracked_root_refuses",
+                unchecked_nullable_bound_untracked_root_refuses as fn(),
+            ),
+            (
+                "unchecked_nullable_allocated_root_refuses",
+                unchecked_nullable_allocated_root_refuses as fn(),
+            ),
+            (
+                "freed_allocated_root_chain_refuses",
+                freed_allocated_root_chain_refuses as fn(),
+            ),
+            (
+                "freed_intermediate_link_under_live_tracked_root_refuses",
+                freed_intermediate_link_under_live_tracked_root_refuses as fn(),
+            ),
+            (
+                "unchecked_unbound_intermediate_link_under_live_tracked_root_refuses",
+                unchecked_unbound_intermediate_link_under_live_tracked_root_refuses as fn(),
+            ),
+            (
+                "null_stored_intermediate_link_under_bound_untracked_root_refuses",
+                null_stored_intermediate_link_under_bound_untracked_root_refuses as fn(),
+            ),
+            (
+                "bound_untracked_root_after_uncontracted_call_or_address_taken_refuses",
+                bound_untracked_root_after_uncontracted_call_or_address_taken_refuses as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/chain_bound_root.verdicts.lock"));
 }

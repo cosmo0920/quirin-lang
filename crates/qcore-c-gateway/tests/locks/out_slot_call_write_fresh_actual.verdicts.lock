@@ -1,0 +1,116 @@
+{
+  "cases": {
+    "borrowed_memcpy_into_fresh_buffer_after_out_store_poisons_and_stays_non_safe#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "25b9b079daf0e27eafce2c817631775508c44934d9209095775501da2758c4f1",
+      "verdict": "Unknown"
+    },
+    "borrowed_memcpy_into_fresh_buffer_before_out_store_certifies_safe#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fd8141d3b86790dc8af8a04e3d8196fac4784afb8a2f4cd989eb679d7a7cf737",
+      "verdict": "Safe"
+    },
+    "borrowed_memset_of_fresh_buffer_after_out_store_poisons_and_stays_non_safe#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "35b6820cd2a98e773cdc644c6ad8f5f33b3927e4ba5d7e7e40e78ab6841c65d8",
+      "verdict": "Unknown"
+    },
+    "borrowed_memset_of_fresh_buffer_before_out_store_certifies_safe#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fc522278cfc0ff665ae34e1cb1ba175c31e84223c2cf9fe9bcd1a2bbe34e664e",
+      "verdict": "Safe"
+    },
+    "clean_fresh_object_used_before_store_and_released_after_certifies_safe#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "25901e0790e85527f1d721b99a50e56e3e8c8ab999779541162b42f54f4187b8",
+      "verdict": "Safe"
+    },
+    "copied_fresh_object_released_after_out_store_still_poisons#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"b/r()\" }",
+        "UnknownAlias { variable: \"q\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c5f3a560af3079f8cdb17d8ba7e7f56a2d941678f2fa1a52ea799a1e2aefeffa",
+      "verdict": "Unknown"
+    },
+    "non_releasing_call_on_clean_fresh_object_after_out_store_poisons#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "87262c5dfc4538ac016a976f4049758d1b44dc4580db02b47b3698a7c8796b88",
+      "verdict": "Unknown"
+    },
+    "unclean_fresh_object_constructed_with_caller_pointer_still_poisons#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"o\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "11cb50627fc4ce75945f60239846378bde7f3bb3911f8ed9167e765b7fe7c7c5",
+      "verdict": "Unknown"
+    },
+    "uncontracted_write_call_on_fresh_buffer_after_out_store_stays_non_safe#01": {
+      "contracts": "out_slot_call_write_fresh_actual",
+      "contracts_sha256": "c2e22d20b6cd5de5546482afa8ea21c65589734bd269ed2ca815c07a53d2da20",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `r` in branch condition\" }",
+        "Unsupported { description: \"call to uncontracted function `x_uncontracted_write`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "59df29cb937958b78b547cd3af209e7fc435db022ecaaa7756af7599b303ba9a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "out_slot_call_write_fresh_actual"
+}

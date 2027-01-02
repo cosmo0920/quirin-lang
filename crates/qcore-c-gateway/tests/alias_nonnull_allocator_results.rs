@@ -32,19 +32,22 @@
 //!      non-null arm after a NULL check) stays non-`Safe` (`Unsafe` / `Leak`).
 //! - Positive controls:
 //!   4. NULL-checked nullable allocator (`if (!s) return; s->a = 1; q_free(s);`
-//!      and guarded branches) certifies `Safe` with certificate recheck.
+//!   and guarded branches) certifies `Safe` with certificate recheck.
 //!   5. Nonnull allocator (`struct S *s = q_alloc(); s->a = 1; q_free(s);`)
-//!      certifies `Safe` with certificate recheck.
+//!   certifies `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -135,13 +138,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -281,4 +285,48 @@ fn nonnull_allocator_certifies_safe() {
             "nonnull allocator must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/alias_nonnull_allocator_results.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "alias_nonnull_allocator_results",
+        "subject",
+        "alias_nonnull_allocator_results",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "alias_nonnull_allocator_results.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "unchecked_deref_of_nullable_allocator_stays_non_safe",
+                unchecked_deref_of_nullable_allocator_stays_non_safe as fn(),
+            ),
+            (
+                "unchecked_nullable_allocator_to_nonnull_release_stays_non_safe",
+                unchecked_nullable_allocator_to_nonnull_release_stays_non_safe as fn(),
+            ),
+            (
+                "leaked_nullable_allocator_result_stays_non_safe",
+                leaked_nullable_allocator_result_stays_non_safe as fn(),
+            ),
+            (
+                "null_checked_nullable_allocator_certifies_safe",
+                null_checked_nullable_allocator_certifies_safe as fn(),
+            ),
+            (
+                "nonnull_allocator_certifies_safe",
+                nonnull_allocator_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/alias_nonnull_allocator_results.verdicts.lock"
+    ));
 }

@@ -1,0 +1,37 @@
+{
+  "cases": {
+    "positive_acyclic_do_while_zero_accepted_on_t_and_safe_on_g#01": {
+      "contracts": "loop_recursion_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cbca18230fb94e09c42eb8eb2ef8e16330948b90bb2e2bc0aabc8d081db5e332",
+      "verdict": "Safe"
+    },
+    "route_g_leaking_while_loop_stays_non_safe#01": {
+      "contracts": "loop_recursion_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "95370afd46c1154d2e949dc9d976296d5cb64c385452efbab6f277292f64c639",
+      "verdict": "Unsafe"
+    },
+    "route_g_unguarded_recursion_stays_non_safe#01": {
+      "contracts": "loop_recursion_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0c57a7188d3ebdbcd47978f20336209a3607717a328f18212da738e3308a3e34",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "loop_recursion_residuals"
+}

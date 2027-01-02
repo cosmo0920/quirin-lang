@@ -1089,8 +1089,9 @@ fn cg22_designator_actual_and_builtin_are_distinguished_from_indirect_calls() {
     assert_ne!(designator.reason(), builtin.reason());
 
     // Direct call continues to elaborate normally.
-    let direct = run("int helper(int a); int subject(int a) { int x = 0; x = helper(a); return x; }")
-        .expect("direct call elaborates");
+    let direct =
+        run("int helper(int a); int subject(int a) { int x = 0; x = helper(a); return x; }")
+            .expect("direct call elaborates");
     assert!(
         direct
             .graph

@@ -28,10 +28,13 @@
 //! Fixtures use `__SIZE_TYPE__` (no plain `long`, no `typedef enum`) so every
 //! contract position reads identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -80,13 +83,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -218,4 +222,71 @@ fn sequenced_writes_across_two_allocations_is_safe() {
          struct x_pair *b = x_alloc(8); \
          a->x = b->y; b->y++; x_free(a); x_free(b); return 0; }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/cross_object_path_pairs.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "cross_object_path_pairs",
+        "w",
+        "cross_object_path_pairs",
+        &verdict_lock::canonical_contracts_sha256(&[("cross_object_path_pairs.qcore", CONTRACTS)]),
+        &[
+            (
+                "unsequenced_write_and_postinc_same_field_two_formals_refuses",
+                unsequenced_write_and_postinc_same_field_two_formals_refuses as fn(),
+            ),
+            (
+                "unsequenced_write_and_postinc_distinct_fields_two_formals_refuses",
+                unsequenced_write_and_postinc_distinct_fields_two_formals_refuses as fn(),
+            ),
+            (
+                "unsequenced_two_assignments_in_addition_two_formals_refuses",
+                unsequenced_two_assignments_in_addition_two_formals_refuses as fn(),
+            ),
+            (
+                "unsequenced_two_assignments_distinct_fields_in_addition_refuses",
+                unsequenced_two_assignments_distinct_fields_in_addition_refuses as fn(),
+            ),
+            (
+                "unsequenced_write_and_read_in_addition_two_formals_refuses",
+                unsequenced_write_and_read_in_addition_two_formals_refuses as fn(),
+            ),
+            (
+                "unsequenced_call_arguments_modifying_two_formals_refuses",
+                unsequenced_call_arguments_modifying_two_formals_refuses as fn(),
+            ),
+            (
+                "unsequenced_write_and_postinc_two_distinct_allocations_refuses",
+                unsequenced_write_and_postinc_two_distinct_allocations_refuses as fn(),
+            ),
+            (
+                "sequenced_read_then_increment_across_two_formals_is_safe",
+                sequenced_read_then_increment_across_two_formals_is_safe as fn(),
+            ),
+            (
+                "sequenced_writes_across_two_formals_is_safe",
+                sequenced_writes_across_two_formals_is_safe as fn(),
+            ),
+            (
+                "comma_sequenced_writes_across_two_formals_is_safe",
+                comma_sequenced_writes_across_two_formals_is_safe as fn(),
+            ),
+            (
+                "unsequenced_distinct_fields_of_same_base_is_safe",
+                unsequenced_distinct_fields_of_same_base_is_safe as fn(),
+            ),
+            (
+                "sequenced_writes_across_two_allocations_is_safe",
+                sequenced_writes_across_two_allocations_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/cross_object_path_pairs.verdicts.lock"));
 }

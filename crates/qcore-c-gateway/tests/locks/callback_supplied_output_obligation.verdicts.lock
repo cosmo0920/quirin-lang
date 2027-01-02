@@ -1,0 +1,103 @@
+{
+  "cases": {
+    "callback_slot_candidate_body_writing_owned_out_stays_non_safe#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [
+        "Unsupported { description: \"call to `invoke_out_slot`: callback `cb_body_writes_out` (from `cb_body_writes_out`) is not custody-neutral per call (callback-effectful)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "92ccaf7348d0c90e644e9dbb8cdc428614cbba63a4f3554f66bb0e020baf9135",
+      "verdict": "Unknown"
+    },
+    "callback_slot_candidate_returning_owned_pointer_stays_non_safe#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [
+        "Unsupported { description: \"call to `invoke_ret_slot`: callback `cb_return_owned` (from `cb_return_owned`) is not custody-neutral per call (callback-effectful)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f92dc751b1485ccdc897bf9142a8f6c6e1b875aa29f8684680f62d8dfd67d463",
+      "verdict": "Unknown"
+    },
+    "callback_slot_candidate_with_nonnull_out_obligation_stays_non_safe#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [
+        "Unsupported { description: \"call to `invoke_out_slot`: callback `cb_out_nonnull` (from `cb_out_nonnull`) is not custody-neutral per call (callback-effectful)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8d86b3982d5d393f659643961d9ce0f16df50ebc96d111b2a79a0a91f836c483",
+      "verdict": "Unknown"
+    },
+    "callback_slot_candidate_with_nullable_out_obligation_stays_non_safe#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [
+        "Unsupported { description: \"call to `invoke_out_slot`: callback `cb_out_nullable` (from `cb_out_nullable`) is not custody-neutral per call (callback-effectful)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "08ffaa7dda7d31985a588d36e4ae83ddeb012a69ce69033c8df518bd6d813ae1",
+      "verdict": "Unknown"
+    },
+    "callback_slot_mixed_borrowed_and_out_candidates_stays_non_safe#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [
+        "UnknownAlias { variable: \"cb_out_nonnull\" }",
+        "UnknownAlias { variable: \"cb_pure_borrowed\" }",
+        "Unsupported { description: \"call to `invoke_out_slot`: callback `cb_out_nonnull` (from `cb`) is not custody-neutral per call (callback-effectful)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d218243a90a886832d2f01d611969105c834439ac77b7ca74cb77b61bc1beef",
+      "verdict": "Unknown"
+    },
+    "callback_slot_uncontracted_out_candidate_stays_non_safe#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [
+        "Unsupported { description: \"call to `invoke_out_slot`: callback `cb_uncontracted_out` (from `cb_uncontracted_out`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "00386b4e45abae7c43907ada4f69e5929130988aeb608860ed0bddc9ff9df469",
+      "verdict": "Unknown"
+    },
+    "direct_contracted_out_alloc_followed_by_free_certifies_safe#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "23a98246d041065fa083b1a0b71098ac5b8fd8b7af29ed0527c316cafa22c57e",
+      "verdict": "Safe"
+    },
+    "direct_contracted_out_alloc_without_free_is_unsafe_leak#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [
+        "Leak { acquisition_line: 15 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fce1bf276e9e850416dc44be69648315445e0e09cfbec5e35dba6ed1977610d6",
+      "verdict": "Unsafe"
+    },
+    "pure_borrowed_callback_slot_invocation_certifies_safe#01": {
+      "contracts": "callback_supplied_output_obligation",
+      "contracts_sha256": "98662a92e3dd27857df1aecd9a65313b25e142f3fb7d26169fd2cdc781bb4df4",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea8b6b1851fda6e3a662c77256387b35f11590a0e842929ce2af70adb0830eba",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callback_supplied_output_obligation"
+}

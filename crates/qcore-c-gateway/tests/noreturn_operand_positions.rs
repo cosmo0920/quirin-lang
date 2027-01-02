@@ -23,12 +23,14 @@ use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::clang_available;
 
@@ -125,13 +127,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{PRELUDE}\n{source}\n");
-    let outcome = match analyze_unrestricted_c11(
+    let outcome = match verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     ) {
         Ok(outcome) => outcome,
         Err(error) => {
@@ -195,15 +198,18 @@ fn statement_position_noreturn_checks_precondition_and_attribute() {
     if !clang_available() {
         return;
     }
-    let use_after_free = run(
-        "void subject(void) { void *p = x_alloc(); x_free(p); x_abort_with(p); }",
-    );
+    let use_after_free =
+        run("void subject(void) { void *p = x_alloc(); x_free(p); x_abort_with(p); }");
     assert!(!use_after_free.safe(), "{use_after_free:?}");
 
     let unestablished = run(
         "void subject(x_size_t n) { void *p = x_maybe_alloc(n); if (!p) { x_abort_plain(); } x_free(p); }",
     );
-    assert_eq!(unestablished.status, AnalysisStatus::Unknown, "{unestablished:?}");
+    assert_eq!(
+        unestablished.status,
+        AnalysisStatus::Unknown,
+        "{unestablished:?}"
+    );
 }
 
 /// Ternary `?:` arm holding a no-return call never hides a leak on the
@@ -242,15 +248,19 @@ fn logical_operand_noreturn_is_sound_over_approximation() {
     if !clang_available() {
         return;
     }
-    let and_leaking = run(
-        "void subject(int c) { void *p = x_alloc(); int x = c && (x_abort(), 1); (void)x; }",
+    let and_leaking =
+        run("void subject(int c) { void *p = x_alloc(); int x = c && (x_abort(), 1); (void)x; }");
+    assert!(
+        !and_leaking.safe(),
+        "must not hide leak in &&: {and_leaking:?}"
     );
-    assert!(!and_leaking.safe(), "must not hide leak in &&: {and_leaking:?}");
 
-    let or_leaking = run(
-        "void subject(int c) { void *p = x_alloc(); int x = c || (x_abort(), 1); (void)x; }",
+    let or_leaking =
+        run("void subject(int c) { void *p = x_alloc(); int x = c || (x_abort(), 1); (void)x; }");
+    assert!(
+        !or_leaking.safe(),
+        "must not hide leak in ||: {or_leaking:?}"
     );
-    assert!(!or_leaking.safe(), "must not hide leak in ||: {or_leaking:?}");
 
     let and_unmodeled = run(
         "void subject(int c) { void *p = x_alloc(); int x = c && (x_abort(), x_opaque()); (void)x; x_free(p); }",
@@ -279,7 +289,10 @@ fn comma_operand_noreturn_is_sound_over_approximation() {
     let leaking = run(
         "void subject(int c) { void *p = x_alloc(); if (c) { int x = (x_abort(), 0); (void)x; } }",
     );
-    assert!(!leaking.safe(), "must not hide leak across comma operand: {leaking:?}");
+    assert!(
+        !leaking.safe(),
+        "must not hide leak across comma operand: {leaking:?}"
+    );
 
     let unmodeled_opaque = run(
         "void subject(void) { void *p = x_alloc(); int x = (x_abort(), x_opaque()); (void)x; x_free(p); }",
@@ -305,10 +318,12 @@ fn return_operand_noreturn_is_sound_over_approximation() {
     if !clang_available() {
         return;
     }
-    let leaking = run(
-        "int subject(int c) { void *p = x_alloc(); if (c) return (x_abort(), 0); return 1; }",
+    let leaking =
+        run("int subject(int c) { void *p = x_alloc(); if (c) return (x_abort(), 0); return 1; }");
+    assert!(
+        !leaking.safe(),
+        "must not hide leak in return operand: {leaking:?}"
     );
-    assert!(!leaking.safe(), "must not hide leak in return operand: {leaking:?}");
 
     let unmodeled_opaque = run(
         "int subject(int c) { void *p = x_alloc(); if (c) return (x_abort(), x_opaque()); x_free(p); return 1; }",
@@ -318,8 +333,58 @@ fn return_operand_noreturn_is_sound_over_approximation() {
         "must not promote unmodeled return operand to Safe: {unmodeled_opaque:?}"
     );
 
-    let nonlocal_return = run(
-        "int subject(void) { void *p = x_alloc(); return x_nonlocal(p); }",
+    let nonlocal_return = run("int subject(void) { void *p = x_alloc(); return x_nonlocal(p); }");
+    assert_eq!(
+        nonlocal_return.status,
+        AnalysisStatus::Unknown,
+        "{nonlocal_return:?}"
     );
-    assert_eq!(nonlocal_return.status, AnalysisStatus::Unknown, "{nonlocal_return:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/noreturn_operand_positions.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "noreturn_operand_positions",
+        "subject",
+        "noreturn_operand_positions",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "noreturn_operand_positions.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "statement_position_noreturn_guard_is_safe_with_certificate_recheck",
+                statement_position_noreturn_guard_is_safe_with_certificate_recheck as fn(),
+            ),
+            (
+                "statement_position_noreturn_checks_precondition_and_attribute",
+                statement_position_noreturn_checks_precondition_and_attribute as fn(),
+            ),
+            (
+                "ternary_operand_noreturn_is_sound_over_approximation",
+                ternary_operand_noreturn_is_sound_over_approximation as fn(),
+            ),
+            (
+                "logical_operand_noreturn_is_sound_over_approximation",
+                logical_operand_noreturn_is_sound_over_approximation as fn(),
+            ),
+            (
+                "comma_operand_noreturn_is_sound_over_approximation",
+                comma_operand_noreturn_is_sound_over_approximation as fn(),
+            ),
+            (
+                "return_operand_noreturn_is_sound_over_approximation",
+                return_operand_noreturn_is_sound_over_approximation as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/noreturn_operand_positions.verdicts.lock"
+    ));
 }

@@ -24,10 +24,13 @@
 //! function definition per `source` string, so every contract position reads
 //! identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -74,13 +77,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -263,4 +267,71 @@ fn shadowing_formal_with_inline_fnptr_local_refuses_fail_closed() {
              (void)s;\n\
          }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/inline_fnptr_local_decl.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "inline_fnptr_local_decl",
+        "w",
+        "inline_fnptr_local_decl",
+        &verdict_lock::canonical_contracts_sha256(&[("inline_fnptr_local_decl.qcore", CONTRACTS)]),
+        &[
+            (
+                "null_initialized_inline_fnptr_local_is_safe",
+                null_initialized_inline_fnptr_local_is_safe as fn(),
+            ),
+            (
+                "cast_null_initialized_inline_fnptr_local_is_safe",
+                cast_null_initialized_inline_fnptr_local_is_safe as fn(),
+            ),
+            (
+                "uninitialized_inline_fnptr_local_is_safe",
+                uninitialized_inline_fnptr_local_is_safe as fn(),
+            ),
+            (
+                "declared_function_initialized_inline_fnptr_local_is_safe",
+                declared_function_initialized_inline_fnptr_local_is_safe as fn(),
+            ),
+            (
+                "address_of_declared_function_initialized_inline_fnptr_local_is_safe",
+                address_of_declared_function_initialized_inline_fnptr_local_is_safe as fn(),
+            ),
+            (
+                "fp_formal_initialized_inline_fnptr_local_is_safe",
+                fp_formal_initialized_inline_fnptr_local_is_safe as fn(),
+            ),
+            (
+                "calling_null_inline_fnptr_local_refuses_fail_closed",
+                calling_null_inline_fnptr_local_refuses_fail_closed as fn(),
+            ),
+            (
+                "calling_uncontracted_inline_fnptr_local_refuses_fail_closed",
+                calling_uncontracted_inline_fnptr_local_refuses_fail_closed as fn(),
+            ),
+            (
+                "call_initialized_inline_fnptr_local_refuses_fail_closed",
+                call_initialized_inline_fnptr_local_refuses_fail_closed as fn(),
+            ),
+            (
+                "storing_inline_fnptr_local_into_tracked_record_refuses_fail_closed",
+                storing_inline_fnptr_local_into_tracked_record_refuses_fail_closed as fn(),
+            ),
+            (
+                "leaking_allocation_alongside_inline_fnptr_local_refuses_fail_closed",
+                leaking_allocation_alongside_inline_fnptr_local_refuses_fail_closed as fn(),
+            ),
+            (
+                "shadowing_formal_with_inline_fnptr_local_refuses_fail_closed",
+                shadowing_formal_with_inline_fnptr_local_refuses_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/inline_fnptr_local_decl.verdicts.lock"));
 }

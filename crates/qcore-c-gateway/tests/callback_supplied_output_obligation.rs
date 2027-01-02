@@ -45,16 +45,19 @@
 //!      output stays `Unknown` (`callback-uncontracted`, never `Safe`).
 //! - Positive controls:
 //!   8. Direct contracted `out_alloc(&out)` followed by `q_free(out)` certifies
-//!      `Safe` with certificate recheck.
+//!   `Safe` with certificate recheck.
 //!   9. Direct contracted `out_alloc(&out)` without `q_free(out)` is caught as
-//!      `Unsafe` (`Leak`).
+//!   `Unsafe` (`Leak`).
 //!   10. Pure borrowed callback slot invocation (`cb_pure_borrowed`) alongside
-//!       tracked allocation (`q_alloc`/`q_free`) certifies `Safe` with
-//!       certificate recheck.
+//!   tracked allocation (`q_alloc`/`q_free`) certifies `Safe` with
+//!   certificate recheck.
 //!
 //! All C fixtures are strictly LLP64-safe (`__SIZE_TYPE__`, no plain `long` at
 //! contract positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions loaded with `.qv` extension.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
@@ -63,7 +66,7 @@ use qcore_c_gateway::callback_contracts::{
 };
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::callback::CallbackActual;
@@ -209,13 +212,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -487,4 +491,68 @@ fn pure_borrowed_callback_slot_invocation_certifies_safe() {
         AnalysisStatus::Safe,
         "pure borrowed callback candidate must certify Safe: {res:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callback_supplied_output_obligation.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "callback_supplied_output_obligation",
+        "subject",
+        "callback_supplied_output_obligation",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "callback_supplied_output_obligation.qv",
+            CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "classify_and_decide_refuse_supplied_output_obligations",
+                classify_and_decide_refuse_supplied_output_obligations as fn(),
+            ),
+            (
+                "callback_slot_candidate_with_nonnull_out_obligation_stays_non_safe",
+                callback_slot_candidate_with_nonnull_out_obligation_stays_non_safe as fn(),
+            ),
+            (
+                "callback_slot_candidate_with_nullable_out_obligation_stays_non_safe",
+                callback_slot_candidate_with_nullable_out_obligation_stays_non_safe as fn(),
+            ),
+            (
+                "callback_slot_candidate_body_writing_owned_out_stays_non_safe",
+                callback_slot_candidate_body_writing_owned_out_stays_non_safe as fn(),
+            ),
+            (
+                "callback_slot_candidate_returning_owned_pointer_stays_non_safe",
+                callback_slot_candidate_returning_owned_pointer_stays_non_safe as fn(),
+            ),
+            (
+                "callback_slot_mixed_borrowed_and_out_candidates_stays_non_safe",
+                callback_slot_mixed_borrowed_and_out_candidates_stays_non_safe as fn(),
+            ),
+            (
+                "callback_slot_uncontracted_out_candidate_stays_non_safe",
+                callback_slot_uncontracted_out_candidate_stays_non_safe as fn(),
+            ),
+            (
+                "direct_contracted_out_alloc_followed_by_free_certifies_safe",
+                direct_contracted_out_alloc_followed_by_free_certifies_safe as fn(),
+            ),
+            (
+                "direct_contracted_out_alloc_without_free_is_unsafe_leak",
+                direct_contracted_out_alloc_without_free_is_unsafe_leak as fn(),
+            ),
+            (
+                "pure_borrowed_callback_slot_invocation_certifies_safe",
+                pure_borrowed_callback_slot_invocation_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/callback_supplied_output_obligation.verdicts.lock"
+    ));
 }

@@ -1,0 +1,88 @@
+{
+  "cases": {
+    "descriptor_copied_and_joined_across_loop_keeps_obligation#01": {
+      "contracts": "index_traversal_descriptor_predicate",
+      "contracts_sha256": "225afc1feeef2df0b2e8a3f54662e7b9b5f2e17e7a472104d63c7ce0f05d7b42",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ae18e909fd1b46d9d383c04aeea8e49a5aee5d4253fe542235c96a5f9364c032",
+      "verdict": "Safe"
+    },
+    "descriptor_copied_and_joined_across_loop_keeps_obligation#02": {
+      "contracts": "index_traversal_descriptor_predicate",
+      "contracts_sha256": "225afc1feeef2df0b2e8a3f54662e7b9b5f2e17e7a472104d63c7ce0f05d7b42",
+      "diagnostics": [
+        "Leak { acquisition_line: 3 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a271d970ab825b66fa980680a7df5ac90b83a93860aad04d8d168b5d083b48c3",
+      "verdict": "Unsafe"
+    },
+    "descriptor_one_sided_target_free_join_and_return_refuses#01": {
+      "contracts": "index_traversal_descriptor_predicate",
+      "contracts_sha256": "225afc1feeef2df0b2e8a3f54662e7b9b5f2e17e7a472104d63c7ce0f05d7b42",
+      "diagnostics": [
+        "UnknownAlias { variable: \"copy\" }",
+        "UnknownAlias { variable: \"copy\" }",
+        "UnknownAlias { variable: \"fd\" }",
+        "UnknownAlias { variable: \"fd\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a5dce0c48815adc7bb8cd2af1564fa3d4e4373abebc128784a6e217569d57656",
+      "verdict": "Unknown"
+    },
+    "descriptor_unbound_copy_refuses_scalar_copy_exemption#01": {
+      "contracts": "index_traversal_descriptor_predicate",
+      "contracts_sha256": "225afc1feeef2df0b2e8a3f54662e7b9b5f2e17e7a472104d63c7ce0f05d7b42",
+      "diagnostics": [
+        "UnknownAlias { variable: \"a\" }",
+        "UnknownAlias { variable: \"a\" }",
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"fd\" }",
+        "UnknownAlias { variable: \"fd\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c028b707d7d7f91ade39b6669184efc875e45b40df2022f3ed8865f4a0275d00",
+      "verdict": "Unknown"
+    },
+    "opened_descriptor_joined_with_sentinel_across_branch_never_certifies_unguarded#01": {
+      "contracts": "index_traversal_descriptor_predicate",
+      "contracts_sha256": "225afc1feeef2df0b2e8a3f54662e7b9b5f2e17e7a472104d63c7ce0f05d7b42",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3ea95750b3ddc44ccb6403d265ffd18678c8353f15a8fe3f55894bda0b6c06d6",
+      "verdict": "Unknown"
+    },
+    "opened_descriptor_joined_with_sentinel_across_branch_never_certifies_unguarded#02": {
+      "contracts": "index_traversal_descriptor_predicate",
+      "contracts_sha256": "225afc1feeef2df0b2e8a3f54662e7b9b5f2e17e7a472104d63c7ce0f05d7b42",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "539ea973f2f43110edb42bb8f91989a439e5d3ee4d7b31abb281891c6ddcbedc",
+      "verdict": "Unknown"
+    },
+    "ordinary_non_descriptor_scalar_counters_and_copies_certify#01": {
+      "contracts": "index_traversal_descriptor_predicate",
+      "contracts_sha256": "225afc1feeef2df0b2e8a3f54662e7b9b5f2e17e7a472104d63c7ce0f05d7b42",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "db7b1f9ca1c83d7dbc0a0766aa32f8a3a096131cda4573de3d5fc1564374a464",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "index_traversal_descriptor_predicate"
+}

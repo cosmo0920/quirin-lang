@@ -35,11 +35,14 @@
 //! `usize` contract position, with no plain `long`/`unsigned long` and no
 //! `typedef enum`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -108,13 +111,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -200,9 +204,9 @@ fn assert_fail_closed_no_out_summary(label: &str, body: &str, extra_r_diag: Opti
 
     let r_diags = diagnostic_keys(prog, "r");
     assert!(
-        r_diags
-            .iter()
-            .any(|diag| diag == "unsupported:store through `*out` without an out-parameter contract"),
+        r_diags.iter().any(
+            |diag| diag == "unsupported:store through `*out` without an out-parameter contract"
+        ),
         "{label}: expected `r` to refuse `*out` without publishing an out-slot summary, got {r_diags:?}"
     );
     if let Some(expected_diag) = extra_r_diag {
@@ -455,4 +459,66 @@ fn copied_fresh_object_released_after_out_store_still_poisons() {
          }",
         None,
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/out_slot_call_write_fresh_actual.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "out_slot_call_write_fresh_actual",
+        "w",
+        "out_slot_call_write_fresh_actual",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "out_slot_call_write_fresh_actual.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "borrowed_memcpy_into_fresh_buffer_before_out_store_certifies_safe",
+                borrowed_memcpy_into_fresh_buffer_before_out_store_certifies_safe as fn(),
+            ),
+            (
+                "borrowed_memset_of_fresh_buffer_before_out_store_certifies_safe",
+                borrowed_memset_of_fresh_buffer_before_out_store_certifies_safe as fn(),
+            ),
+            (
+                "clean_fresh_object_used_before_store_and_released_after_certifies_safe",
+                clean_fresh_object_used_before_store_and_released_after_certifies_safe as fn(),
+            ),
+            (
+                "uncontracted_write_call_on_fresh_buffer_after_out_store_stays_non_safe",
+                uncontracted_write_call_on_fresh_buffer_after_out_store_stays_non_safe as fn(),
+            ),
+            (
+                "borrowed_memcpy_into_fresh_buffer_after_out_store_poisons_and_stays_non_safe",
+                borrowed_memcpy_into_fresh_buffer_after_out_store_poisons_and_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "borrowed_memset_of_fresh_buffer_after_out_store_poisons_and_stays_non_safe",
+                borrowed_memset_of_fresh_buffer_after_out_store_poisons_and_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "non_releasing_call_on_clean_fresh_object_after_out_store_poisons",
+                non_releasing_call_on_clean_fresh_object_after_out_store_poisons as fn(),
+            ),
+            (
+                "unclean_fresh_object_constructed_with_caller_pointer_still_poisons",
+                unclean_fresh_object_constructed_with_caller_pointer_still_poisons as fn(),
+            ),
+            (
+                "copied_fresh_object_released_after_out_store_still_poisons",
+                copied_fresh_object_released_after_out_store_still_poisons as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/out_slot_call_write_fresh_actual.verdicts.lock"
+    ));
 }

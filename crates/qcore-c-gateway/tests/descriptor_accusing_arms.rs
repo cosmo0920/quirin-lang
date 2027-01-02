@@ -35,12 +35,14 @@
 //! `long`, no `typedef enum`). The synthetic `fd_*`/`stream_*`/`heap_*`
 //! contracts promote nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnostic, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, ResourceKind, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, ResourceKind, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -137,13 +139,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -233,9 +236,7 @@ fn assert_use_after_close(label: &str, body: &str, expected_kind: ResourceKind) 
         _ => None,
     });
     let (diag_line, acq_line) = matched.unwrap_or_else(|| {
-        panic!(
-            "{label}: expected UseAfterClose({expected_kind:?}), got {diagnostics:?}\n{body}"
-        )
+        panic!("{label}: expected UseAfterClose({expected_kind:?}), got {diagnostics:?}\n{body}")
     });
     assert!(
         acq_line > 0 && diag_line > acq_line,
@@ -580,4 +581,87 @@ fn ambiguous_cross_branch_distinct_kinds_refuses_fail_closed() {
             .any(|d| matches!(d.kind, LegacyDiagnosticKind::KindMismatchedRelease { .. })),
         "multi-target ambiguous release must refuse rather than accuse KindMismatchedRelease: {diagnostics:?}\n{body}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/descriptor_accusing_arms.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "descriptor_accusing_arms",
+        "w",
+        "descriptor_accusing_arms",
+        &verdict_lock::canonical_contracts_sha256(&[("descriptor_accusing_arms.qcore", CONTRACTS)]),
+        &[
+            (
+                "heap_pointer_freed_by_stream_close_accuses_kind_mismatch",
+                heap_pointer_freed_by_stream_close_accuses_kind_mismatch as fn(),
+            ),
+            (
+                "stream_handle_freed_by_heap_free_accuses_kind_mismatch",
+                stream_handle_freed_by_heap_free_accuses_kind_mismatch as fn(),
+            ),
+            (
+                "cross_branch_kind_mismatch_on_else_release_accuses_kind_mismatch",
+                cross_branch_kind_mismatch_on_else_release_accuses_kind_mismatch as fn(),
+            ),
+            (
+                "cross_branch_conditional_stream_freed_by_heap_free_accuses_kind_mismatch",
+                cross_branch_conditional_stream_freed_by_heap_free_accuses_kind_mismatch as fn(),
+            ),
+            (
+                "copied_alias_mismatched_release_accuses_kind_mismatch",
+                copied_alias_mismatched_release_accuses_kind_mismatch as fn(),
+            ),
+            (
+                "descriptor_read_after_close_accuses_use_after_close",
+                descriptor_read_after_close_accuses_use_after_close as fn(),
+            ),
+            (
+                "stream_flush_after_close_accuses_use_after_close",
+                stream_flush_after_close_accuses_use_after_close as fn(),
+            ),
+            (
+                "branch_joined_descriptor_close_then_use_accuses_use_after_close",
+                branch_joined_descriptor_close_then_use_accuses_use_after_close as fn(),
+            ),
+            (
+                "branch_joined_stream_close_then_flush_accuses_use_after_close",
+                branch_joined_stream_close_then_flush_accuses_use_after_close as fn(),
+            ),
+            (
+                "aliased_descriptor_use_after_close_accuses_use_after_close",
+                aliased_descriptor_use_after_close_accuses_use_after_close as fn(),
+            ),
+            (
+                "matching_descriptor_open_use_close_certifies_safe",
+                matching_descriptor_open_use_close_certifies_safe as fn(),
+            ),
+            (
+                "matching_stream_open_flush_close_certifies_safe",
+                matching_stream_open_flush_close_certifies_safe as fn(),
+            ),
+            (
+                "matching_heap_alloc_and_free_certifies_safe",
+                matching_heap_alloc_and_free_certifies_safe as fn(),
+            ),
+            (
+                "matching_descriptor_stream_and_heap_together_certifies_safe",
+                matching_descriptor_stream_and_heap_together_certifies_safe as fn(),
+            ),
+            (
+                "unchecked_sentinel_descriptor_stays_non_safe",
+                unchecked_sentinel_descriptor_stays_non_safe as fn(),
+            ),
+            (
+                "ambiguous_cross_branch_distinct_kinds_refuses_fail_closed",
+                ambiguous_cross_branch_distinct_kinds_refuses_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/descriptor_accusing_arms.verdicts.lock"));
 }

@@ -1,0 +1,61 @@
+{
+  "cases": {
+    "gateway_c_balanced_contracted_mutex_crossing_certifies_safe#01": {
+      "contracts": "mutex_share_cross_arm_c_revival",
+      "contracts_sha256": "b6a25ecd61d7b11c010442c8055dc9e91912514f3bc26ebc1b0e8503b407ab23",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b0c7394f2c45259a27ba81e3c85d253b37b3c991afbc5cdaa1ce37532815f931",
+      "verdict": "Safe"
+    },
+    "gateway_c_uncontracted_non_mutex_and_mutex_sync_crossings_stay_unknown#01": {
+      "contracts": "mutex_share_cross_arm_c_revival",
+      "contracts_sha256": "b6a25ecd61d7b11c010442c8055dc9e91912514f3bc26ebc1b0e8503b407ab23",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_rwlock_rdlock`\" }",
+        "Unsupported { description: \"call to uncontracted function `pthread_rwlock_unlock`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8923f633313419843862a4243acfd7f07459db5c2e4ba36a2bd9edcb9e353606",
+      "verdict": "Unknown"
+    },
+    "gateway_c_uncontracted_non_mutex_and_mutex_sync_crossings_stay_unknown#02": {
+      "contracts": "mutex_share_cross_arm_c_revival",
+      "contracts_sha256": "b6a25ecd61d7b11c010442c8055dc9e91912514f3bc26ebc1b0e8503b407ab23",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `pthread_mutex_lock`\" }",
+        "Unsupported { description: \"call to uncontracted function `pthread_mutex_unlock`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4f95aac68b820451fd64001aeb2f412ea7d5c10650343e2a629cdcebb4aef165",
+      "verdict": "Unknown"
+    },
+    "gateway_parallel_matching_mutex_crossing_is_safe#01": {
+      "contracts": "mutex_share_cross_arm_c_revival",
+      "contracts_sha256": "b6a25ecd61d7b11c010442c8055dc9e91912514f3bc26ebc1b0e8503b407ab23",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "100d36a0414402cdf6d340301d55c2d8c4300d8af21db9f683462516faf10953",
+      "verdict": "Safe"
+    },
+    "gateway_parallel_mismatched_non_mutex_lock_protocol_is_refused_fail_closed#01": {
+      "contracts": "mutex_share_cross_arm_c_revival",
+      "contracts_sha256": "b6a25ecd61d7b11c010442c8055dc9e91912514f3bc26ebc1b0e8503b407ab23",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"worker_rwlock_mismatch\", unit_path: \"rwlock_protocol_mismatch.c\", line: 14, verdict: Unknown, severity: None, kind: Unmodeled { reason: \"address of member `lock` passed to a call at line 14, and 1 more in this function\" } }",
+        "ParallelDiagnostic { function: \"worker_rwlock_mismatch\", unit_path: \"rwlock_protocol_mismatch.c\", line: 15, verdict: Unsafe, severity: None, kind: UnguardedAccess { field: \"payload\", required_lock: \"lock\", kind: Read } }",
+        "ParallelDiagnostic { function: \"worker_rwlock_mismatch\", unit_path: \"rwlock_protocol_mismatch.c\", line: 15, verdict: Unsafe, severity: None, kind: UnguardedAccess { field: \"payload\", required_lock: \"lock\", kind: Write } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5e87d12223bb77ca8f234e835ea3034085dd8dee609b30e6910183928c50e606",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "mutex_share_cross_arm_c_revival"
+}

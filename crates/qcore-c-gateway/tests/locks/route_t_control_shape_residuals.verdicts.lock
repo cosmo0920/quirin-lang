@@ -1,0 +1,176 @@
+{
+  "cases": {
+    "backward_goto_is_refused_fail_closed_on_route_t#01": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source control `goto backward` has a back-edge, and the CG09 control-shape consumer supplies no invariant or summary for it (CG27)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3f50d2308b00ec6587c0152a90609a0821afab0d9dbab0fa274472d7a8f9e472",
+      "verdict": "Unknown"
+    },
+    "backward_goto_is_refused_fail_closed_on_route_t#02": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source control `goto backward` has a back-edge, and the CG09 control-shape consumer supplies no invariant or summary for it (CG27)\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "51f748104d92cc5fb576c457c8ce7fd5353108aeb462e00f84167f345566771e",
+      "verdict": "Unknown"
+    },
+    "duffs_device_nested_case_is_refused_fail_closed_on_route_t#01": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"case label outside its switch body's top level\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "05eafc73b156a90764417cd5bb097790f1a5abb961f8a1515810fb58531f6944",
+      "verdict": "Unknown"
+    },
+    "duffs_device_nested_case_is_refused_fail_closed_on_route_t#02": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"case label outside its switch body's top level\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a2cf8839abc57c5e3f0456479588bcc96b3186242e7ab0b0239acf76ca1ba6cf",
+      "verdict": "Unknown"
+    },
+    "gnu_case_range_is_refused_fail_closed_on_route_t#01": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"GNU case range is outside route T\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "18a75671facef593ef752638ce709a67fbd39572d25c2cdca8c011a80264d314",
+      "verdict": "Unknown"
+    },
+    "goto_into_inner_scope_is_refused_fail_closed_on_route_t#01": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"goto target is not a later statement of an enclosing block\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "19c69db1141d864b0c14cb0d936abbc70bebcf40fbf801170d2243b53c7324d1",
+      "verdict": "Unknown"
+    },
+    "goto_into_inner_scope_is_refused_fail_closed_on_route_t#02": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"goto target is not a later statement of an enclosing block\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a6fdb8bcfbf9045931e6200b2411361a42884fc72d7467bc6116ef3f7a83917a",
+      "verdict": "Unknown"
+    },
+    "goto_into_inner_scope_is_refused_fail_closed_on_route_t#03": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"goto target is not a later statement of an enclosing block\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "34b51dfa8e4c88b3f28749c988fa13851503343738ed841c79002327971dd9a4",
+      "verdict": "Unknown"
+    },
+    "goto_skipping_local_declaration_is_refused_fail_closed_on_route_t#01": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"goto skips a declaration in its target scope\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "59d1fb48e38c3e45e910535db2fd635f633c00afe689f0baa0934a8f0253d746",
+      "verdict": "Unknown"
+    },
+    "legacy_admission_refuses_even_structured_switch_and_forward_goto#01": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source control `switch` is not admitted by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e9b2f739ec4c52167083bd50d5a348e0c1b0686e4fb5013a2deb7f99590685cb",
+      "verdict": "Unknown"
+    },
+    "legacy_admission_refuses_even_structured_switch_and_forward_goto#02": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"typed-source control `goto` is not admitted by the legacy typed-source consumer\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d28f93cef5a2a6570860bfa69bea18a1dcb8ebe8835cab345c88e5a7c0cbdaeb",
+      "verdict": "Unknown"
+    },
+    "positive_controls_clean_switch_and_forward_goto_are_accepted_on_route_t#01": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0371a5c3f3ec5910680c58251c9b2f5533fae8d33e3e74b84e1a4ec1afa61213",
+      "verdict": "Safe"
+    },
+    "positive_controls_clean_switch_and_forward_goto_are_accepted_on_route_t#02": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7537e501992524a5e49651ff1ab1da840522fdf63f36a480aa19d9d9f6254279",
+      "verdict": "Safe"
+    },
+    "positive_controls_clean_switch_and_forward_goto_are_accepted_on_route_t#03": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "84738e27fab44784bd76290994cc044e106c0cb0df9132c2b13f5e0b5e179e8a",
+      "verdict": "Safe"
+    },
+    "switch_top_level_declaration_and_label_are_refused_fail_closed_on_route_t#01": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"declaration at a switch body's top level\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df2772a39a8a78493073fab55a9d84b15f1d84bcd0f90b8b4c24eca25720c99e",
+      "verdict": "Unknown"
+    },
+    "switch_top_level_declaration_and_label_are_refused_fail_closed_on_route_t#02": {
+      "contracts": "route_t_control_shape_residuals",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "\"label at a switch body's top level\""
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8c4c90ad52eb4113e9ed2a33ec28003617cfa893bd913348e3ce5fb2eef39857",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "route_t_control_shape_residuals"
+}

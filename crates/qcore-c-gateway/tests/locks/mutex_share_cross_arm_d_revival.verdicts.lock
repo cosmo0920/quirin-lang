@@ -1,0 +1,26 @@
+{
+  "cases": {
+    "gateway_parallel_matching_single_payload_crossing_is_safe#01": {
+      "contracts": "mutex_share_cross_arm_d_revival",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "51e21f299aea7c73ef6cbf50251c09cf980c803d2a57d1eb8124cf3499b7d5ca",
+      "verdict": "Safe"
+    },
+    "gateway_parallel_unregistered_payload_crossing_is_refused_fail_closed#01": {
+      "contracts": "mutex_share_cross_arm_d_revival",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "ParallelDiagnostic { function: \"worker_mismatched_payload\", unit_path: \"arm_d_mismatch.c\", line: 12, verdict: Unsafe, severity: None, kind: UnsynchronizedRace { field: \"unregistered_payload\", other_function: \"run_parent\", other_line: 19 } }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f0e5d121441b44d2ebd292b78c561a1199ff07043aa723562cd0e18e9ab91ccf",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "mutex_share_cross_arm_d_revival"
+}

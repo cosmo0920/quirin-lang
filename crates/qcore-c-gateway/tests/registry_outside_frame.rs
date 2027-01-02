@@ -39,18 +39,21 @@
 //! - Positive control:
 //!   5. In-frame local function pointer `int (*fn)(void *) = r_borrow_code;
 //!      fn(p);`, `int (*const fn)(void *) = r_borrow_code; fn(p);`, and direct
-//!      contracted call `r_borrow_code(p);` certify `Safe` with certificate
-//!      recheck.
+//!   contracted call `r_borrow_code(p);` certify `Safe` with certificate
+//!   recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -152,13 +155,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -305,4 +309,46 @@ fn in_frame_local_contracted_fnptr_certifies_safe() {
             "in-frame local contracted fnptr or direct call must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/registry_outside_frame.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "registry_outside_frame",
+        "subject",
+        "registry_outside_frame",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "registry_outside_frame.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "formal_registry_member_stays_unknown_despite_same_tu_registration",
+                formal_registry_member_stays_unknown_despite_same_tu_registration as fn(),
+            ),
+            (
+                "formal_registry_table_element_stays_unknown_despite_same_tu_registration",
+                formal_registry_table_element_stays_unknown_despite_same_tu_registration as fn(),
+            ),
+            (
+                "mutable_file_scope_static_fnptr_stays_unknown",
+                mutable_file_scope_static_fnptr_stays_unknown as fn(),
+            ),
+            (
+                "formal_by_value_registry_member_stays_unknown",
+                formal_by_value_registry_member_stays_unknown as fn(),
+            ),
+            (
+                "in_frame_local_contracted_fnptr_certifies_safe",
+                in_frame_local_contracted_fnptr_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/registry_outside_frame.verdicts.lock"));
 }

@@ -1,0 +1,143 @@
+{
+  "cases": {
+    "null_checked_derived_deref_and_nonnull_call_certify_safe#01": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cddaaf7955e5604254bce937c7fc2b06c121236b747d19c7fe577d84be352714",
+      "verdict": "Safe"
+    },
+    "null_checked_derived_deref_and_nonnull_call_certify_safe#02": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e0a4ddb0885c6e712297203f685405cb2e1978f89334125a172bb6d64ae9c6fb",
+      "verdict": "Safe"
+    },
+    "null_checked_derived_deref_and_nonnull_call_certify_safe#03": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "481375022f7de1a3185b1c911a058f6fc569f5926631b54c2dfc610b5c7cfcec",
+      "verdict": "Safe"
+    },
+    "null_literal_local_deref_stays_non_safe#01": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "66bd96d9253b8f67b3e29575d27700d08d62fde13993475e3172634551829ecc",
+      "verdict": "Unknown"
+    },
+    "null_literal_local_deref_stays_non_safe#02": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2dd372322d94bc6ab8a90ab695267bf56951fb87b2f99d8d0d9e6ab71a1d8e12",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_deref_stays_non_safe_in_custody#01": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "41f5636480498b90bfdf1afb4cbb06d1caf1e7bc4f8e676209cdbc088a0a279e",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_deref_stays_non_safe_in_custody#02": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "638b92e1c6e110a2559fcf664bbf75f1ca5c06fd60477a7417c6fe7f4adf1459",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_deref_stays_non_safe_in_custody#03": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a7c191678e674941884d4e0ca58cdc7f924b2e73eea301beec9dd90768751f66",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_deref_stays_non_safe_in_custody#04": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0590b74387f4bff6f38d65b8c442ecd73d0b4b5f8d23d1bc06206a92475e2455",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_to_nonnull_contract_stays_non_safe#01": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8a6b66a6da4ede040238f555f540080ee6bb6e845f283dc75d04c28e4cc3e7d6",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_to_nonnull_contract_stays_non_safe#02": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ea4481c6d19059daf526fd44f61f8a131cb80cd9ff12a4a168a539c3e74a3052",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_to_nonnull_contract_stays_non_safe#03": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ad5f15d1f7dc6ff2955dcf299cc524afeda6d87d7acd7867d8d53f5626007ba4",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_to_nonnull_contract_stays_non_safe#04": {
+      "contracts": "null_custody_premise_residuals",
+      "contracts_sha256": "042ff08f05b1ffda8217d5b05a0f3b8da3d7ae2fa85d280e7e0503366743211a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"d\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "72db65acaab6c85d5ba6eae8473e6b7f95d13d8fd6bf5df9647b792684b6dc66",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "null_custody_premise_residuals"
+}

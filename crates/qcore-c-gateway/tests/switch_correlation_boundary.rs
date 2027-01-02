@@ -41,11 +41,14 @@
 //! Every fixture is LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic test assumptions.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -93,8 +96,7 @@ fn contracts() -> ResourceContracts {
         "switch_correlation_boundary.qcore".to_owned(),
         CONTRACTS_TEXT.to_owned(),
     )]);
-    load_resource_contract_sources(&files)
-        .expect("CG20 switch-correlation-boundary contracts load")
+    load_resource_contract_sources(&files).expect("CG20 switch-correlation-boundary contracts load")
 }
 
 fn clang_available() -> bool {
@@ -128,13 +130,14 @@ impl Run {
 
 fn run_subject(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -344,4 +347,52 @@ fn proved_rule_11qc_correlated_guard_certifies_safe() {
         res.safe(),
         "proved rule 11qc correlated guard must certify Safe: {source}\n{res:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/switch_correlation_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "switch_correlation_boundary",
+        "subject",
+        "switch_correlation_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "switch_correlation_boundary.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "two_separate_switches_correlated_by_tag_stay_non_safe",
+                two_separate_switches_correlated_by_tag_stay_non_safe as fn(),
+            ),
+            (
+                "constant_switch_value_does_not_prune_cases",
+                constant_switch_value_does_not_prune_cases as fn(),
+            ),
+            (
+                "arithmetic_and_flag_correlation_across_branches_stays_non_safe",
+                arithmetic_and_flag_correlation_across_branches_stays_non_safe as fn(),
+            ),
+            (
+                "complementary_flag_release_and_disjunction_stay_non_safe",
+                complementary_flag_release_and_disjunction_stay_non_safe as fn(),
+            ),
+            (
+                "single_switch_with_balanced_cases_certifies_safe",
+                single_switch_with_balanced_cases_certifies_safe as fn(),
+            ),
+            (
+                "proved_rule_11qc_correlated_guard_certifies_safe",
+                proved_rule_11qc_correlated_guard_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/switch_correlation_boundary.verdicts.lock"
+    ));
 }

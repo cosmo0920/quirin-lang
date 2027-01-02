@@ -1,0 +1,147 @@
+{
+  "cases": {
+    "route_g_admits_direct_scalar_fetch_add_positive_control#01": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "29b7899747051e0416883733837f37050dbceca0a072b53c4ae1e17b6bd04a21",
+      "verdict": "Safe"
+    },
+    "route_g_refuses_atomic_test_and_set_fail_closed#01": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `__atomic_test_and_set` accesses a union arm (or a member of a record not resolved to a struct), a bit-field, or a cast pointer view; mixed-size and overlapping accesses are outside the weak-memory model (G1-WM-MIXED-SIZE-ROUTE-CONTROL)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "87eaaecf5fb9b6eae430954df29d1438377e37d3053279295071d66a9330da0d",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_atomic_test_and_set_fail_closed#02": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `__atomic_test_and_set` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "49e28a0046838a0b58a026feb83c2ca39ab960d8ec4c95cfdfdfffa42afc416d",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_atomic_test_and_set_fail_closed#03": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `__atomic_test_and_set` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a9b3acb9021011fefd20886c692941839ccd4e7e7ffb7beaf0870f9f719a620f",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_by_pointer_generic_atomics_fail_closed#01": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"generic by-pointer atomic `__atomic_load` is not routed to the weak-memory model (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8c6f8c081f39ae32b2df9038823c90e17361f7b63305c542fb656d38b5ea78e5",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_by_pointer_generic_atomics_fail_closed#02": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"generic by-pointer atomic `__atomic_store` is not routed to the weak-memory model (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a25ba25c66c781001066e9cb8b43bd99b7a64ecc228681339a370e44b1a0e872",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_by_pointer_generic_atomics_fail_closed#03": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"generic by-pointer atomic `__atomic_exchange` is not routed to the weak-memory model (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "81326f254b3fe1191a1422f1c60a25b273b6cffb6571e0afaf4d8d77b9ab22c9",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_effectful_atomic_operand_fail_closed#01": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `__atomic_fetch_add` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b6ab5539add62958fa1d602c01bd9fe32050bffedf9a6587fc8983f5b11327c9",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_named_atomic_rmw_fail_closed#01": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic increment or decrement` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4fb0e549678b3c2d04e29299891e984a8ce6f2b07167aa6ecab6d08ff2ecb7aa",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_named_atomic_rmw_fail_closed#02": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic compound assignment` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c8712cb9bad392e563dee8c5010a78dc1ee02e8edea9f25858f8858b7fda6adc",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_named_atomic_rmw_fail_closed#03": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `_Atomic increment or decrement` has an operand shape the atomic route does not read (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5b7987b5ac941f855e393f063e40537458cf8bb9e1b93e70a9164f0c8ea9c6cb",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_pointer_valued_atomics_fail_closed#01": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `__atomic_exchange_n`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3d120432e9be202ca8edeec437f61479be0b3f2c862bcba0a5e90749a2025ced",
+      "verdict": "Unknown"
+    },
+    "route_g_refuses_pointer_valued_atomics_fail_closed#02": {
+      "contracts": "unread_atomic_operand_shapes",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"atomic `__atomic_exchange_n` of a pointer or aggregate value is not routed to the weak-memory model (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d098950d0dbf4f5c8ea53fd0818b02bc324ba1981ccc993f1068e0b7cdfe5f0a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "unread_atomic_operand_shapes"
+}

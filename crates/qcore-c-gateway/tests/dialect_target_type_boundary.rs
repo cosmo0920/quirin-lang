@@ -40,13 +40,26 @@ use qcore_c_gateway::c_frontend_identity::{
 };
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, CCompilerDialect, CFrontendFlag, CPreprocessorOption,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{DECLARATIONS, clang_available, contracts, g, t_refusal};
+use clang_gap::{DECLARATIONS, clang_available, contracts, t_refusal};
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // ---------------------------------------------------------------------------
 // Negative fail-closed control 1: _Complex double and ImaginaryLiteral
@@ -192,9 +205,7 @@ fn unsupported_dialect_target_abi_and_semantic_flag_identities_are_refused() {
     // conflicting target selections stay refused.
     let ilp32_triple = CTargetTriple::parse("i686-pc-linux-gnu").unwrap();
     assert_eq!(ilp32_triple.data_model(), Some(CDataModel::Ilp32));
-    assert!(
-        CTargetIdentity::admit_flags([&CFrontendFlag::Target(ilp32_triple.clone())]).is_err()
-    );
+    assert!(CTargetIdentity::admit_flags([&CFrontendFlag::Target(ilp32_triple.clone())]).is_err());
 
     let x32_triple = CTargetTriple::parse("x86_64-pc-linux-gnux32").unwrap();
     assert_eq!(x32_triple.data_model(), Some(CDataModel::Ilp32));
@@ -257,7 +268,7 @@ fn ilp32_target_and_c23_differences_refuse_in_gateway() {
     );
 
     // ILP32 target flag stays refused at gateway entry (Err or Unknown, never Safe).
-    let ilp32_res = analyze_unrestricted_c11(
+    let ilp32_res = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &clean,
             dialect: CCompilerDialect::C11,
@@ -268,6 +279,7 @@ fn ilp32_target_and_c23_differences_refuse_in_gateway() {
         },
         "subject",
         &contracts(),
+        "",
     );
     assert!(
         !matches!(ilp32_res, Ok(UnrestrictedLegacyResult::Safe(_))),
@@ -279,7 +291,7 @@ fn ilp32_target_and_c23_differences_refuse_in_gateway() {
         "{DECLARATIONS}\n\
          void subject(void) {{ void *p = q_alloc(); if (p == nullptr) return; q_free(p); }}\n"
     );
-    let c23_res = analyze_unrestricted_c11(
+    let c23_res = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &c23_nullptr,
             dialect: CCompilerDialect::C23,
@@ -287,6 +299,7 @@ fn ilp32_target_and_c23_differences_refuse_in_gateway() {
         },
         "subject",
         &contracts(),
+        "",
     );
     assert!(
         !matches!(c23_res, Ok(UnrestrictedLegacyResult::Safe(_))),
@@ -298,7 +311,7 @@ fn ilp32_target_and_c23_differences_refuse_in_gateway() {
         "{DECLARATIONS}\n\
          int subject(void) {{ void *p = q_alloc(); int n = 1'000; q_free(p); return n; }}\n"
     );
-    let sep_res = analyze_unrestricted_c11(
+    let sep_res = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &c23_sep,
             dialect: CCompilerDialect::C23,
@@ -306,6 +319,7 @@ fn ilp32_target_and_c23_differences_refuse_in_gateway() {
         },
         "subject",
         &contracts(),
+        "",
     );
     assert!(
         !matches!(sep_res, Ok(UnrestrictedLegacyResult::Safe(_))),
@@ -334,7 +348,7 @@ fn positive_control_standard_c11_size_type_alloc_free_certifies_safe() {
              q_free(q);\n\
          }}\n"
     );
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             dialect: CCompilerDialect::C11,
@@ -342,12 +356,12 @@ fn positive_control_standard_c11_size_type_alloc_free_certifies_safe() {
         },
         "subject",
         &contracts(),
+        "",
     )
     .expect("standard C11 fixture must analyze");
     match outcome {
         UnrestrictedLegacyResult::Safe(certificate) => {
-            check_legacy_safety_certificate(&certificate)
-                .expect("Safe certificate must recheck");
+            check_legacy_safety_certificate(&certificate).expect("Safe certificate must recheck");
         }
         other => panic!("expected Safe for standard C11 __SIZE_TYPE__ fixture, got {other:?}"),
     }
@@ -358,4 +372,52 @@ fn positive_control_standard_c11_size_type_alloc_free_certifies_safe() {
         minimal.safe(),
         "standard C11 __SIZE_TYPE__ alloc/free must certify Safe, got {minimal:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/dialect_target_type_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "dialect_target_type_boundary",
+        "subject",
+        "dialect_target_type_boundary",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "complex_types_and_imaginary_literals_are_refused_fail_closed",
+                complex_types_and_imaginary_literals_are_refused_fail_closed as fn(),
+            ),
+            (
+                "gnu_vector_size_and_bitint_extensions_are_refused_fail_closed",
+                gnu_vector_size_and_bitint_extensions_are_refused_fail_closed as fn(),
+            ),
+            (
+                "unsupported_dialect_target_abi_and_semantic_flag_identities_are_refused",
+                unsupported_dialect_target_abi_and_semantic_flag_identities_are_refused as fn(),
+            ),
+            (
+                "ilp32_target_and_c23_differences_refuse_in_gateway",
+                ilp32_target_and_c23_differences_refuse_in_gateway as fn(),
+            ),
+            (
+                "positive_control_standard_c11_size_type_alloc_free_certifies_safe",
+                positive_control_standard_c11_size_type_alloc_free_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/dialect_target_type_boundary.verdicts.lock"
+    ));
 }

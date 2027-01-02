@@ -33,18 +33,21 @@
 //!      `Safe`).
 //! - Positive control:
 //!   4. Closed local `fn = c ? r_borrow_code : r_borrow_code_b; fn(p);` where
-//!      both candidates are contracted `Borrowed` certifies `Safe` with
-//!      certificate recheck.
+//!   both candidates are contracted `Borrowed` certifies `Safe` with
+//!   certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -158,13 +161,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -200,11 +204,9 @@ fn closed_local_with_uncontracted_candidate_stays_unknown() {
     // Typedef local `cb_code_t fn = c ? r_borrow_code : uncontracted_cb; fn(p);`
     // rewrites to a branch over both candidates; the uncontracted arm keeps
     // the join at `Unknown` (never `Safe`).
-    let res = run(
-        "void subject(int c) { void *p = q_alloc(); \
+    let res = run("void subject(int c) { void *p = q_alloc(); \
          cb_code_t fn = c ? r_borrow_code : uncontracted_cb; \
-         fn(p); q_free(p); }",
-    );
+         fn(p); q_free(p); }");
     assert!(
         res.unknown() && !res.safe(),
         "closed local with uncontracted candidate must stay Unknown: {res:?}"
@@ -217,11 +219,9 @@ fn closed_local_with_uncontracted_candidate_stays_unknown() {
     // Inline function-pointer local `int (*fn)(void *)` with conditional
     // selection between a contracted and uncontracted candidate also stays
     // fail-closed `Unknown` (never `Safe`).
-    let inline = run(
-        "void subject(int c) { void *p = q_alloc(); \
+    let inline = run("void subject(int c) { void *p = q_alloc(); \
          int (*fn)(void *) = c ? r_borrow_code : uncontracted_cb; \
-         fn(p); q_free(p); }",
-    );
+         fn(p); q_free(p); }");
     assert!(
         inline.unknown() && !inline.safe(),
         "inline fnptr local with uncontracted candidate must stay Unknown: {inline:?}"
@@ -262,11 +262,9 @@ fn closed_candidate_set_with_releasing_candidate_and_caller_free_is_unsafe() {
         return;
     }
     // Local conditional candidate set: `{r_borrow_code, r_release_code}` + `q_free(p)`.
-    let local_res = run(
-        "void subject(int c) { void *p = q_alloc(); \
+    let local_res = run("void subject(int c) { void *p = q_alloc(); \
          cb_code_t fn = c ? r_borrow_code : r_release_code; \
-         fn(p); q_free(p); }",
-    );
+         fn(p); q_free(p); }");
     assert!(
         local_res.unsafe_() && !local_res.safe(),
         "releasing candidate + caller free must be Unsafe: {local_res:?}"
@@ -317,4 +315,44 @@ fn closed_candidate_set_all_borrowed_certifies_safe() {
             "closed candidate set where all candidates are Borrowed must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callback_candidate_contracts.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "callback_candidate_contracts",
+        "subject",
+        "callback_candidate_contracts",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "callback_candidate_contracts.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "closed_local_with_uncontracted_candidate_stays_unknown",
+                closed_local_with_uncontracted_candidate_stays_unknown as fn(),
+            ),
+            (
+                "static_const_table_with_uncontracted_entry_stays_unknown",
+                static_const_table_with_uncontracted_entry_stays_unknown as fn(),
+            ),
+            (
+                "closed_candidate_set_with_releasing_candidate_and_caller_free_is_unsafe",
+                closed_candidate_set_with_releasing_candidate_and_caller_free_is_unsafe as fn(),
+            ),
+            (
+                "closed_candidate_set_all_borrowed_certifies_safe",
+                closed_candidate_set_all_borrowed_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/callback_candidate_contracts.verdicts.lock"
+    ));
 }

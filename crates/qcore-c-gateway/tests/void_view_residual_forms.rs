@@ -40,10 +40,13 @@
 //! Fixtures use `__SIZE_TYPE__` (no plain `long`, no `typedef enum`) so every
 //! contract position reads identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -93,13 +96,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -238,4 +242,75 @@ fn untracked_void_formal_direct_scalar_view_is_safe() {
         "`return *(const int *)p;`",
         "int w(const void *p) { return *(const int *)p; }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/void_view_residual_forms.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "void_view_residual_forms",
+        "w",
+        "void_view_residual_forms",
+        &verdict_lock::canonical_contracts_sha256(&[("void_view_residual_forms.qcore", CONTRACTS)]),
+        &[
+            (
+                "char_ptr_arithmetic_view_refuses",
+                char_ptr_arithmetic_view_refuses as fn(),
+            ),
+            (
+                "char_ptr_arithmetic_view_in_return_refuses",
+                char_ptr_arithmetic_view_in_return_refuses as fn(),
+            ),
+            (
+                "chained_assignment_as_value_through_void_view_refuses",
+                chained_assignment_as_value_through_void_view_refuses as fn(),
+            ),
+            (
+                "view_over_call_result_refuses",
+                view_over_call_result_refuses as fn(),
+            ),
+            (
+                "double_indirection_store_over_void_ptr_ptr_pun_refuses",
+                double_indirection_store_over_void_ptr_ptr_pun_refuses as fn(),
+            ),
+            (
+                "double_indirection_pointer_store_through_void_view_refuses",
+                double_indirection_pointer_store_through_void_view_refuses as fn(),
+            ),
+            (
+                "double_indirection_store_over_tracked_void_ptr_refuses",
+                double_indirection_store_over_tracked_void_ptr_refuses as fn(),
+            ),
+            (
+                "scalar_view_over_tracked_alloc_identity_refuses",
+                scalar_view_over_tracked_alloc_identity_refuses as fn(),
+            ),
+            (
+                "member_view_over_tracked_alloc_identity_refuses",
+                member_view_over_tracked_alloc_identity_refuses as fn(),
+            ),
+            (
+                "view_over_loaded_link_of_tracked_owner_refuses",
+                view_over_loaded_link_of_tracked_owner_refuses as fn(),
+            ),
+            (
+                "untracked_void_formal_typed_alias_view_is_safe",
+                untracked_void_formal_typed_alias_view_is_safe as fn(),
+            ),
+            (
+                "untracked_void_formal_direct_member_view_is_safe",
+                untracked_void_formal_direct_member_view_is_safe as fn(),
+            ),
+            (
+                "untracked_void_formal_direct_scalar_view_is_safe",
+                untracked_void_formal_direct_scalar_view_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/void_view_residual_forms.verdicts.lock"));
 }

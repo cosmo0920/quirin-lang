@@ -1,0 +1,200 @@
+{
+  "cases": {
+    "address_taken_root_stays_refused#01": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1618ab659ee4cd5b1d2c09eeb039c3ab67b808952de3235ed0f91df0486720e7",
+      "verdict": "Unknown"
+    },
+    "address_taken_root_stays_refused#02": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "765cf6c93675ed4272f8cb23c110376b0f9d5cb432702ffbb3c8210cb09a8179",
+      "verdict": "Unknown"
+    },
+    "freed_tracked_root_stays_refused#01": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "10a6ce139e9791cfed0f618ed14b5eda6e60c0d4981756ef279065deb0b74408",
+      "verdict": "Unknown"
+    },
+    "freed_tracked_root_stays_refused#02": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "UseAfterRelease { acquisition_line: 11 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6c6b91825eee55d6274ff1ebd9ac99f6de16c1bb056ee45a365e8e4faccc4cdf",
+      "verdict": "Unsafe"
+    },
+    "freed_tracked_root_stays_refused#03": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b56527e730f3633a143a4186d287a653bbb2f1b4e4877d9d8428f26bafe6d26f",
+      "verdict": "Unknown"
+    },
+    "multi_target_branch_joined_tracked_root_with_partial_release_stays_refused#01": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }",
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r/a\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "43cf4c98295fb678aadfbf67268fcb0939c59da5cf5ac60f206a15df740cb6a7",
+      "verdict": "Unsafe"
+    },
+    "multi_target_branch_joined_tracked_root_with_partial_release_stays_refused#02": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }",
+        "Leak { acquisition_line: 13 }",
+        "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r/b\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b6dbfc959e7d42142fbadd4ca187b29b5ad2aac5bd6cbf9358d5c97d9587b13c",
+      "verdict": "Unsafe"
+    },
+    "non_null_borrowed_result_root_certifies_safe#01": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "72c9f4bd5afcf702c3bb7cc216d6442aac371fcd1922c362e395b4a7bfce12f5",
+      "verdict": "Safe"
+    },
+    "non_null_borrowed_result_root_certifies_safe#02": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0a23593d0947f99c34d9c05754391a9e37c493e00962ed89b2cd250d6e1bca9c",
+      "verdict": "Safe"
+    },
+    "null_checked_live_tracked_root_certifies_safe#01": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "636ca660ab395616e74af78ff3bf5cf9c5a77a33d72142880c150c7a2a945f09",
+      "verdict": "Safe"
+    },
+    "rooted_place_bound_root_stays_refused#01": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5d290cff31681c81076224356b0ae41ec156596b40b8d6bdf6e47e42c4ca03a9",
+      "verdict": "Unknown"
+    },
+    "rooted_place_bound_root_stays_refused#02": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c4a96465e8ace363bdcfd9455b4f99915aac94ddf0d636999294d864bb56566e",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_root_stays_refused#01": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "79a31c29c8395f90636bc1fb72d940e0fecf098774ddd0d001e233a48240f6e9",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_root_stays_refused#02": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "853725d58bee151ab2015ff0a003df23688e3b3a8879b4d20aef1674150dcdfe",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_derived_root_stays_refused#03": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "58ac806b822953bd0f5dea7ed19e2092a19517698749a6bd267d12707dffa7b3",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_tracked_root_stays_refused#01": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `r` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8f7ec492424b6ca0801042dceb75bd7cdb6e5d7db13275ae0bf209cfb7ab1b32",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_tracked_root_stays_refused#02": {
+      "contracts": "bound_root_nullable_or_tracked",
+      "contracts_sha256": "3ae25b50cc3b45356fb54f184c7c6f74a0dc49cc704339302b615a320d87b72d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"nullable resource `r` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7030c47a36000dee9e19a24a0f21364be961e434b635a227534ed339dd677401",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "bound_root_nullable_or_tracked"
+}

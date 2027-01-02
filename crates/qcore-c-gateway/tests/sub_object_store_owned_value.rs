@@ -27,10 +27,13 @@
 //! Fixtures use `__SIZE_TYPE__` (no plain `long`, no `typedef enum`) so every
 //! contract position reads identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -93,13 +96,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -260,4 +264,88 @@ fn storing_static_none_call_result_into_scalar_member_is_safe() {
         "`r->count = x_len(s);`",
         "void w(struct x_rec *r, const char *s) { r->count = x_len(s); }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/sub_object_store_owned_value.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "sub_object_store_owned_value",
+        "w",
+        "sub_object_store_owned_value",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "sub_object_store_owned_value.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "storing_owned_call_result_into_local_struct_refuses",
+                storing_owned_call_result_into_local_struct_refuses as fn(),
+            ),
+            (
+                "storing_owned_call_result_into_tracked_struct_refuses",
+                storing_owned_call_result_into_tracked_struct_refuses as fn(),
+            ),
+            (
+                "storing_owned_local_pointer_into_local_struct_refuses",
+                storing_owned_local_pointer_into_local_struct_refuses as fn(),
+            ),
+            (
+                "storing_owned_local_pointer_into_tracked_struct_refuses",
+                storing_owned_local_pointer_into_tracked_struct_refuses as fn(),
+            ),
+            (
+                "storing_owned_local_pointer_into_tracked_struct_parenthesised_refuses",
+                storing_owned_local_pointer_into_tracked_struct_parenthesised_refuses as fn(),
+            ),
+            (
+                "storing_aliased_owned_pointer_into_local_struct_refuses",
+                storing_aliased_owned_pointer_into_local_struct_refuses as fn(),
+            ),
+            (
+                "storing_aliased_owned_pointer_into_caller_record_refuses",
+                storing_aliased_owned_pointer_into_caller_record_refuses as fn(),
+            ),
+            (
+                "storing_derived_pointer_into_local_struct_refuses",
+                storing_derived_pointer_into_local_struct_refuses as fn(),
+            ),
+            (
+                "storing_derived_pointer_into_tracked_struct_refuses",
+                storing_derived_pointer_into_tracked_struct_refuses as fn(),
+            ),
+            (
+                "storing_derived_pointer_into_caller_record_refuses",
+                storing_derived_pointer_into_caller_record_refuses as fn(),
+            ),
+            (
+                "releasing_after_storing_into_caller_visible_record_refuses",
+                releasing_after_storing_into_caller_visible_record_refuses as fn(),
+            ),
+            (
+                "storing_null_into_pointer_member_is_safe",
+                storing_null_into_pointer_member_is_safe as fn(),
+            ),
+            (
+                "storing_string_literal_into_pointer_member_is_safe",
+                storing_string_literal_into_pointer_member_is_safe as fn(),
+            ),
+            (
+                "storing_static_none_call_result_into_pointer_member_is_safe",
+                storing_static_none_call_result_into_pointer_member_is_safe as fn(),
+            ),
+            (
+                "storing_static_none_call_result_into_scalar_member_is_safe",
+                storing_static_none_call_result_into_scalar_member_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/sub_object_store_owned_value.verdicts.lock"
+    ));
 }

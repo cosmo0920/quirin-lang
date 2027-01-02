@@ -31,19 +31,22 @@
 //!      `ref_new()` without `ref_drop(p)`) stays non-`Safe`.
 //! - Positive controls:
 //!   4. Balanced local `ref_keep(p); ref_drop(p);` (and through the kept
-//!      result, and with nullable drop) and balanced local
-//!      `void *p = ref_new(); ref_drop(p);` certify `Safe` (with certificate
-//!      recheck).
+//!   result, and with nullable drop) and balanced local
+//!   `void *p = ref_new(); ref_drop(p);` certify `Safe` (with certificate
+//!   recheck).
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -165,13 +168,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -354,4 +358,42 @@ fn balanced_local_keep_and_drop_certifies_safe() {
             "balanced local reference keep/acquire and drop must certify Safe: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/refcount_member_drop.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "refcount_member_drop",
+        "subject",
+        "refcount_member_drop",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "refcount_member_drop.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "member_reference_drop_in_destructor_stays_non_safe",
+                member_reference_drop_in_destructor_stays_non_safe as fn(),
+            ),
+            (
+                "member_reference_drop_under_null_guard_stays_non_safe",
+                member_reference_drop_under_null_guard_stays_non_safe as fn(),
+            ),
+            (
+                "unbalanced_local_keep_without_drop_stays_non_safe",
+                unbalanced_local_keep_without_drop_stays_non_safe as fn(),
+            ),
+            (
+                "balanced_local_keep_and_drop_certifies_safe",
+                balanced_local_keep_and_drop_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/refcount_member_drop.verdicts.lock"));
 }

@@ -26,10 +26,13 @@
 //! Fixtures use `__SIZE_TYPE__` (no plain `long`, no `typedef enum`) so every
 //! contract position reads identically on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -88,13 +91,14 @@ fn clang_available() -> bool {
 
 fn analyze_fn(entry: &str, body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         &contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -241,4 +245,59 @@ fn caller_of_undeclared_local_variadic_helper_with_freed_arg_is_not_safe() {
          x_free(p); \
          local_var_helper(1, p); }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/pointer_va_arg_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "pointer_va_arg_boundary",
+        "per-case",
+        "pointer_va_arg_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[("pointer_va_arg_boundary.qcore", CONTRACTS)]),
+        &[
+            (
+                "pointer_va_arg_tested_and_observed_borrowed_is_safe",
+                pointer_va_arg_tested_and_observed_borrowed_is_safe as fn(),
+            ),
+            (
+                "pointer_va_arg_loop_observed_borrowed_is_safe",
+                pointer_va_arg_loop_observed_borrowed_is_safe as fn(),
+            ),
+            (
+                "pointer_va_arg_beside_owned_allocation_is_safe",
+                pointer_va_arg_beside_owned_allocation_is_safe as fn(),
+            ),
+            (
+                "releasing_pointer_va_arg_is_not_safe",
+                releasing_pointer_va_arg_is_not_safe as fn(),
+            ),
+            (
+                "releasing_pointer_va_arg_after_null_test_is_not_safe",
+                releasing_pointer_va_arg_after_null_test_is_not_safe as fn(),
+            ),
+            (
+                "returning_pointer_va_arg_is_not_safe",
+                returning_pointer_va_arg_is_not_safe as fn(),
+            ),
+            (
+                "storing_pointer_va_arg_into_struct_member_is_not_safe",
+                storing_pointer_va_arg_into_struct_member_is_not_safe as fn(),
+            ),
+            (
+                "caller_of_undeclared_local_variadic_helper_with_owned_arg_is_not_safe",
+                caller_of_undeclared_local_variadic_helper_with_owned_arg_is_not_safe as fn(),
+            ),
+            (
+                "caller_of_undeclared_local_variadic_helper_with_freed_arg_is_not_safe",
+                caller_of_undeclared_local_variadic_helper_with_freed_arg_is_not_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/pointer_va_arg_boundary.verdicts.lock"));
 }

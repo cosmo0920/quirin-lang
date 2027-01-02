@@ -1,0 +1,57 @@
+{
+  "cases": {
+    "deref_after_member_null_reset_in_custody_stays_non_safe#01": {
+      "contracts": "null_member_exit_store_obj_id",
+      "contracts_sha256": "da650aed668338d054bedd082907e996c77da1652595c7b3b6a3f092d96dc101",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s->next\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5add19aa7219f3601da03c7c4ae6b2efbdcd2150a053d4341bec79f80e1f83f4",
+      "verdict": "Unknown"
+    },
+    "freeing_pointer_before_resetting_to_null_certifies_safe#01": {
+      "contracts": "null_member_exit_store_obj_id",
+      "contracts_sha256": "da650aed668338d054bedd082907e996c77da1652595c7b3b6a3f092d96dc101",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2dbe0d71d523e0daf7c642faa5c9a496aff87703873c3de4d2c5ee7af9cf1f1b",
+      "verdict": "Safe"
+    },
+    "null_checked_member_read_beside_freed_and_reset_pointer_certifies_safe#01": {
+      "contracts": "null_member_exit_store_obj_id",
+      "contracts_sha256": "da650aed668338d054bedd082907e996c77da1652595c7b3b6a3f092d96dc101",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "35f4eda5647db3a6446c865e99baafce3f547cac0964645ed08df7584c47ea34",
+      "verdict": "Safe"
+    },
+    "resetting_local_pointer_holding_live_alloc_without_free_stays_non_safe#01": {
+      "contracts": "null_member_exit_store_obj_id",
+      "contracts_sha256": "da650aed668338d054bedd082907e996c77da1652595c7b3b6a3f092d96dc101",
+      "diagnostics": [
+        "Leak { acquisition_line: 6 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "33171247ce170ee20393f853d521a38558ac20bba7cc756855b7a57e68984341",
+      "verdict": "Unsafe"
+    },
+    "resetting_struct_member_holding_live_alloc_without_free_stays_non_safe#01": {
+      "contracts": "null_member_exit_store_obj_id",
+      "contracts_sha256": "da650aed668338d054bedd082907e996c77da1652595c7b3b6a3f092d96dc101",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4567bfb0f65c5bc986e217ce3704e3d76d3c554339a3b12123a40f43de33c61b",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "null_member_exit_store_obj_id"
+}

@@ -30,15 +30,28 @@ use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{G, clang_available, g};
+use clang_gap::G;
+use clang_gap::clang_available;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 const HELPER_CONTRACT: &str = "module contract;\n\
 extern fn helper_v(format: ptr<const, u8>, list: va_list) -> unit\n\
@@ -70,13 +83,14 @@ fn with_helper() -> ResourceContracts {
 
 fn run_with_helper(source: &str) -> LegacyFunctionSummary {
     let text = format!("{}\n{STDARG}{source}\n", clang_gap::DECLARATIONS);
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &with_helper(),
+        "contracts: with helper",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &result {
@@ -127,10 +141,8 @@ fn do_while_zero_start_and_end_is_safe() {
     if !clang_available() {
         return;
     }
-    let run = va(
-        "int subject(int n, ...) { va_list ap; int x = 0; \
-         do { va_start(ap, n); x = va_arg(ap, int); va_end(ap); } while (0); return x; }",
-    );
+    let run = va("int subject(int n, ...) { va_list ap; int x = 0; \
+         do { va_start(ap, n); x = va_arg(ap, int); va_end(ap); } while (0); return x; }");
     assert!(run.safe(), "{run:?}");
 }
 
@@ -180,11 +192,9 @@ fn do_while_non_literal_condition_retains_back_edge_for_start() {
     if !clang_available() {
         return;
     }
-    let run = va(
-        "int subject(int cond, ...) { va_list ap; int x = 0; \
+    let run = va("int subject(int cond, ...) { va_list ap; int x = 0; \
          do { va_start(ap, cond); x = va_arg(ap, int); } while (cond); \
-         va_end(ap); return x; }",
-    );
+         va_end(ap); return x; }");
     assert!(run.unknown(), "{run:?}");
     assert!(
         run.refused(&protocol(
@@ -232,10 +242,8 @@ fn missing_va_end_inside_do_while_zero_is_refused() {
     if !clang_available() {
         return;
     }
-    let run = va(
-        "int subject(int n, ...) { va_list ap; int x = 0; \
-         do { va_start(ap, n); x = va_arg(ap, int); } while (0); return x; }",
-    );
+    let run = va("int subject(int n, ...) { va_list ap; int x = 0; \
+         do { va_start(ap, n); x = va_arg(ap, int); } while (0); return x; }");
     assert!(run.unknown(), "{run:?}");
     assert!(
         run.refused(&protocol("`ap` may reach a function exit without `va_end`")),
@@ -248,10 +256,8 @@ fn double_va_start_inside_do_while_zero_is_refused() {
     if !clang_available() {
         return;
     }
-    let run = va(
-        "void subject(int n, ...) { va_list ap; \
-         do { va_start(ap, n); va_start(ap, n); va_end(ap); } while (0); }",
-    );
+    let run = va("void subject(int n, ...) { va_list ap; \
+         do { va_start(ap, n); va_start(ap, n); va_end(ap); } while (0); }");
     assert!(run.unknown(), "{run:?}");
     assert!(
         run.refused(&protocol(
@@ -266,10 +272,8 @@ fn va_arg_after_va_end_inside_do_while_zero_is_refused() {
     if !clang_available() {
         return;
     }
-    let run = va(
-        "int subject(int n, ...) { va_list ap; int x = 0; \
-         do { va_start(ap, n); va_end(ap); x = va_arg(ap, int); } while (0); return x; }",
-    );
+    let run = va("int subject(int n, ...) { va_list ap; int x = 0; \
+         do { va_start(ap, n); va_end(ap); x = va_arg(ap, int); } while (0); return x; }");
     assert!(run.unknown(), "{run:?}");
     assert!(
         run.refused(&protocol(
@@ -284,11 +288,9 @@ fn inner_block_va_list_and_conditional_event_stay_refused() {
     if !clang_available() {
         return;
     }
-    let inner_decl = va(
-        "int subject(int n, ...) { int x = 0; \
+    let inner_decl = va("int subject(int n, ...) { int x = 0; \
          do { va_list ap; va_start(ap, n); x = va_arg(ap, int); va_end(ap); } while (0); \
-         return x; }",
-    );
+         return x; }");
     assert!(inner_decl.unknown(), "{inner_decl:?}");
     assert!(
         inner_decl.refused(&protocol(
@@ -308,4 +310,69 @@ fn inner_block_va_list_and_conditional_event_stay_refused() {
         )),
         "{conditional:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/va_protocol_do_while_zero.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "va_protocol_do_while_zero",
+        "subject",
+        "va_protocol_do_while_zero",
+        &verdict_lock::canonical_contracts_sha256(&[("helper_v.qcore", HELPER_CONTRACT)]),
+        &[
+            (
+                "do_while_zero_va_arg_is_safe",
+                do_while_zero_va_arg_is_safe as fn(),
+            ),
+            (
+                "do_while_zero_start_and_end_is_safe",
+                do_while_zero_start_and_end_is_safe as fn(),
+            ),
+            (
+                "do_while_zero_helper_forwarding_is_safe",
+                do_while_zero_helper_forwarding_is_safe as fn(),
+            ),
+            (
+                "do_while_parenthesised_and_suffixed_zero_is_safe",
+                do_while_parenthesised_and_suffixed_zero_is_safe as fn(),
+            ),
+            (
+                "do_while_non_literal_condition_retains_back_edge_for_start",
+                do_while_non_literal_condition_retains_back_edge_for_start as fn(),
+            ),
+            (
+                "do_while_non_literal_condition_retains_back_edge_for_forwarding",
+                do_while_non_literal_condition_retains_back_edge_for_forwarding as fn(),
+            ),
+            (
+                "do_while_nonzero_literal_retains_back_edge",
+                do_while_nonzero_literal_retains_back_edge as fn(),
+            ),
+            (
+                "missing_va_end_inside_do_while_zero_is_refused",
+                missing_va_end_inside_do_while_zero_is_refused as fn(),
+            ),
+            (
+                "double_va_start_inside_do_while_zero_is_refused",
+                double_va_start_inside_do_while_zero_is_refused as fn(),
+            ),
+            (
+                "va_arg_after_va_end_inside_do_while_zero_is_refused",
+                va_arg_after_va_end_inside_do_while_zero_is_refused as fn(),
+            ),
+            (
+                "inner_block_va_list_and_conditional_event_stay_refused",
+                inner_block_va_list_and_conditional_event_stay_refused as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/va_protocol_do_while_zero.verdicts.lock"
+    ));
 }

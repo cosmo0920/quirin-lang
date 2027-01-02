@@ -1,0 +1,105 @@
+{
+  "cases": {
+    "negative_alloc_from_destroyed_arena_is_non_safe#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "31453895e0d821e8192a3278ca5648cbdef6c61f4ace5d26027bb2a18c63556c",
+      "verdict": "Unknown"
+    },
+    "negative_deref_interior_after_arena_destroy_is_unsafe_use_after_release#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p/a\" }",
+        "UseAfterRelease { acquisition_line: 12 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e470b69e488d8bd9435a25b7ea34d0d5c7b5416faca3fb3eba6a3c72cb7d1611",
+      "verdict": "Unsafe"
+    },
+    "negative_free_interior_pointer_directly_is_unsafe_invalid_release#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 12 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bd15c12d9416c036e175b080ac99fba369209913545199b4571b3730ee360cd4",
+      "verdict": "Unsafe"
+    },
+    "negative_free_null_checked_interior_pointer_is_unsafe_invalid_release#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 12 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4ed8bfbe2d7435dad93d0ac0d68bbf5def2534acf340419fc08c9383262ebecc",
+      "verdict": "Unsafe"
+    },
+    "negative_leak_arena_is_unsafe_leak#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }",
+        "Leak { acquisition_line: 12 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ff572f769c8aa26a021822747a264a554385e45249902c14c774b02c91e09968",
+      "verdict": "Unsafe"
+    },
+    "negative_unchecked_nullable_interior_deref_is_non_safe#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8b6998d3bbdd35b954e0373a8a81644b4a66644c1451e7ac4862163b029dd2b5",
+      "verdict": "Unknown"
+    },
+    "negative_use_interior_after_arena_destroy_is_unsafe_use_after_release#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p/a\" }",
+        "UseAfterRelease { acquisition_line: 12 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "755cca3368141fdf20bb6fa75b4d79d00d1b99e6fb83a45351c8bda4c6524725",
+      "verdict": "Unsafe"
+    },
+    "positive_multiple_interior_allocs_null_checked_and_destroy_certifies_safe#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6fdf134a7040d949f02719a488e318c149f739c9f0f9b9d4ccb9b25966163aa2",
+      "verdict": "Safe"
+    },
+    "positive_null_checked_interior_deref_use_and_destroy_certifies_safe#01": {
+      "contracts": "arena_interior_reading",
+      "contracts_sha256": "e2e191afdfec05d25c66308b260ffa4712ccc3f3f5e772111c309f9dcc57730c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "712db5f240b72ea9660d32dae3426a00a7646f52d0bd7e4f93216c476ed24498",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "arena_interior_reading"
+}

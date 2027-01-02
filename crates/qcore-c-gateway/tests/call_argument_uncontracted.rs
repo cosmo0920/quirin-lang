@@ -29,28 +29,31 @@
 //!   5. Whole-call return `return uncontracted_int(s->count);` stays `Unknown`.
 //! - Negative fail-closed controls (with tracked allocations in the caller):
 //!   6. `uncontracted_int(s->count)` alongside live `q_box_alloc()`/`q_box_free()`
-//!      stays `Unknown`.
+//!   stays `Unknown`.
 //!   7. `uncontracted_int(arr[i])` alongside live `q_alloc()`/`q_free()`
-//!      stays `Unknown`.
+//!   stays `Unknown`.
 //!   8. `uncontracted_ptr(s->ptr)` alongside live `q_box_alloc()`/`q_box_free()`
-//!      stays `Unknown`.
+//!   stays `Unknown`.
 //!   9. `uncontracted_int(*p)` alongside live `q_alloc()`/`q_free()`
-//!      stays `Unknown`.
+//!   stays `Unknown`.
 //! - Positive controls:
 //!   10. `r_use_int(s->count)` (both unbound formal and live tracked record)
-//!       certifies `Safe` with certificate recheck.
+//!   certifies `Safe` with certificate recheck.
 //!   11. `r_use_int(arr[i])` (both without and with tracked allocation)
-//!       certifies `Safe` with certificate recheck.
+//!   certifies `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -153,13 +156,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -473,4 +477,72 @@ void subject(int *arr, int i) {
             "passing arr[i] to contracted callee ({label}) must certify Safe: {run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/call_argument_uncontracted.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "call_argument_uncontracted",
+        "subject",
+        "call_argument_uncontracted",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "call_argument_uncontracted.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "scalar_member_to_uncontracted_callee_without_tracked_alloc_stays_unknown",
+                scalar_member_to_uncontracted_callee_without_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "subscript_to_uncontracted_callee_without_tracked_alloc_stays_unknown",
+                subscript_to_uncontracted_callee_without_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "pointer_member_to_uncontracted_callee_without_tracked_alloc_stays_unknown",
+                pointer_member_to_uncontracted_callee_without_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "deref_to_uncontracted_callee_without_tracked_alloc_stays_unknown",
+                deref_to_uncontracted_callee_without_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "whole_call_return_with_indirect_read_to_uncontracted_callee_stays_unknown",
+                whole_call_return_with_indirect_read_to_uncontracted_callee_stays_unknown as fn(),
+            ),
+            (
+                "scalar_member_to_uncontracted_callee_with_tracked_alloc_stays_unknown",
+                scalar_member_to_uncontracted_callee_with_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "subscript_to_uncontracted_callee_with_tracked_alloc_stays_unknown",
+                subscript_to_uncontracted_callee_with_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "pointer_member_to_uncontracted_callee_with_tracked_alloc_stays_unknown",
+                pointer_member_to_uncontracted_callee_with_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "deref_to_uncontracted_callee_with_tracked_alloc_stays_unknown",
+                deref_to_uncontracted_callee_with_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "scalar_member_to_contracted_callee_certifies_safe",
+                scalar_member_to_contracted_callee_certifies_safe as fn(),
+            ),
+            (
+                "subscript_to_contracted_callee_certifies_safe",
+                subscript_to_contracted_callee_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/call_argument_uncontracted.verdicts.lock"
+    ));
 }

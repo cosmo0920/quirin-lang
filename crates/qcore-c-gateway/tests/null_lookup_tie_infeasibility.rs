@@ -20,13 +20,40 @@
 //! All C fixtures avoid LP64-only types (`long`, `unsigned long`, `typedef
 //! enum`) so they read identically on Linux (LP64) and Windows (LLP64).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
-use qcore_c_gateway::null_deref::{NullFunctionRow, analyze_null_c11};
+use qcore_c_gateway::null_deref::NullFunctionRow;
 use qcore_contract::bounds_contract::BoundsContracts;
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
+
+/// Runs the null consumer, and reports each analysed function to the lock replay.
+fn analyze_null_c11(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+) -> Result<qcore_c_gateway::null_deref::NullUnitReport, String> {
+    let report = qcore_c_gateway::null_deref::analyze_null_c11(unit, functions, resource, bounds)?;
+    for row in &report.functions {
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {}\n// contracts: {resource:?} {bounds:?}\n{}",
+                row.function, unit.source
+            ),
+            row.verdict,
+            row.checks
+                .iter()
+                .map(|check| check.outcome.to_string())
+                .collect(),
+        );
+    }
+    Ok(report)
+}
 
 const DECLARATIONS: &str = "\
 struct entry { int val; struct entry *next; };
@@ -117,10 +144,7 @@ fn unproved_flag_guard_without_null_check_stays_non_safe() {
     );
     assert_ne!(row.verdict, "Safe", "{row:#?}");
     assert_eq!(row.verdict, "Unsafe", "{row:#?}");
-    assert!(
-        row.triage.iter().any(|t| t.status == "finding"),
-        "{row:#?}"
-    );
+    assert!(row.triage.iter().any(|t| t.status == "finding"), "{row:#?}");
     assert!(
         row.checks
             .iter()
@@ -242,10 +266,7 @@ fn direct_null_guard_on_untied_lookup_certifies_safe() {
     );
     assert_eq!(row.verdict, "Safe", "{row:#?}");
     assert!(row.triage.is_empty(), "{row:#?}");
-    assert!(
-        row.checks.iter().all(|c| c.outcome == "proved"),
-        "{row:#?}"
-    );
+    assert!(row.checks.iter().all(|c| c.outcome == "proved"), "{row:#?}");
 }
 
 /// Positive control: a direct `if (!p) return 0;` guard on a tied nullable
@@ -266,8 +287,53 @@ fn direct_null_guard_on_tied_lookup_certifies_safe() {
     );
     assert_eq!(row.verdict, "Safe", "{row:#?}");
     assert!(row.triage.is_empty(), "{row:#?}");
-    assert!(
-        row.checks.iter().all(|c| c.outcome == "proved"),
-        "{row:#?}"
+    assert!(row.checks.iter().all(|c| c.outcome == "proved"), "{row:#?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_lookup_tie_infeasibility.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_lookup_tie_infeasibility",
+        "per-case",
+        "null_lookup_tie_infeasibility",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "null_lookup_tie_infeasibility.qv",
+            RESOURCE,
+        )]),
+        &[
+            (
+                "unproved_flag_guard_without_null_check_stays_non_safe",
+                unproved_flag_guard_without_null_check_stays_non_safe as fn(),
+            ),
+            (
+                "correlated_count_guard_without_null_check_stays_unknown",
+                correlated_count_guard_without_null_check_stays_unknown as fn(),
+            ),
+            (
+                "tied_place_non_null_guard_without_direct_check_stays_unknown",
+                tied_place_non_null_guard_without_direct_check_stays_unknown as fn(),
+            ),
+            (
+                "tied_place_null_arm_without_direct_check_stays_unsafe",
+                tied_place_null_arm_without_direct_check_stays_unsafe as fn(),
+            ),
+            (
+                "direct_null_guard_on_untied_lookup_certifies_safe",
+                direct_null_guard_on_untied_lookup_certifies_safe as fn(),
+            ),
+            (
+                "direct_null_guard_on_tied_lookup_certifies_safe",
+                direct_null_guard_on_tied_lookup_certifies_safe as fn(),
+            ),
+        ],
     );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_lookup_tie_infeasibility.verdicts.lock"
+    ));
 }

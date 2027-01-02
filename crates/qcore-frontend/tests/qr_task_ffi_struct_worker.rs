@@ -19,7 +19,9 @@
 
 use std::collections::BTreeMap;
 
-use qcore_core::ffi::{CFieldFact, CFieldShape, CStructFacts, CheckedStruct, ListedField, ListedFieldType};
+use qcore_core::ffi::{
+    CFieldFact, CFieldShape, CStructFacts, CheckedStruct, ListedField, ListedFieldType,
+};
 use qcore_core::scalar_types::{PointerWidth, RecordedTarget, ScalarType};
 use qcore_core::scoped_tasks::TaskOutcome;
 use qcore_core::task_execution::{
@@ -132,10 +134,7 @@ fn imported_ffi_struct_task_module_selects_ffi_route_ahead_of_tasks() {
         has_source_ffi(&parsed),
         "module declaring `struct!` must select `source.ffi.v1` ahead of task routes"
     );
-    assert!(
-        has_source_tasks(&parsed),
-        "module also contains task forms"
-    );
+    assert!(has_source_tasks(&parsed), "module also contains task forms");
     let imports = check_source_imports(&parsed).expect("both required imports are present");
     assert!(imports.ffi());
     assert!(imports.concurrency());

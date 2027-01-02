@@ -23,11 +23,14 @@
 //! at contract positions, no `typedef enum`) and one isolated translation unit
 //! per test case.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -80,7 +83,9 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!("skipping Clang-dependent CG05-ELABORATOR-FOOTPRINTLESS-CALLS test: {reason}");
+            eprintln!(
+                "skipping Clang-dependent CG05-ELABORATOR-FOOTPRINTLESS-CALLS test: {reason}"
+            );
             false
         }
     }
@@ -105,13 +110,14 @@ impl Run {
 
 fn run_subject(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -298,4 +304,56 @@ int subject(void *p) {
         run.safe(),
         "x += r_borrow_code(p) should certify Safe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/elaborator_footprintless_calls.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "elaborator_footprintless_calls",
+        "subject",
+        "elaborator_footprintless_calls",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "elaborator_footprintless_calls.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "uncontracted_call_in_comma_statement_is_refused",
+                uncontracted_call_in_comma_statement_is_refused as fn(),
+            ),
+            (
+                "uncontracted_call_in_compound_assignment_is_refused",
+                uncontracted_call_in_compound_assignment_is_refused as fn(),
+            ),
+            (
+                "uncontracted_call_in_cast_sequence_is_refused",
+                uncontracted_call_in_cast_sequence_is_refused as fn(),
+            ),
+            (
+                "uncontracted_call_in_elaborated_condition_is_refused",
+                uncontracted_call_in_elaborated_condition_is_refused as fn(),
+            ),
+            (
+                "uncontracted_call_in_elaborated_return_is_refused",
+                uncontracted_call_in_elaborated_return_is_refused as fn(),
+            ),
+            (
+                "contracted_calls_in_elaborated_comma_sequence_certify_safe",
+                contracted_calls_in_elaborated_comma_sequence_certify_safe as fn(),
+            ),
+            (
+                "contracted_call_in_elaborated_compound_assignment_certifies_safe",
+                contracted_call_in_elaborated_compound_assignment_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/elaborator_footprintless_calls.verdicts.lock"
+    ));
 }

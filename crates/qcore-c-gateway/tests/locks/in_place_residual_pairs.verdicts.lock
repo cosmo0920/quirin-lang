@@ -1,0 +1,150 @@
+{
+  "cases": {
+    "declared_balanced_in_place_pair_is_safe#01": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ca9698aa30695c26855f2816eaf7713d90fea27be0b1cef2de5ea4720b89f451",
+      "verdict": "Safe"
+    },
+    "declared_balanced_in_place_pair_is_safe#02": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "666fb05d7bed1771b602e86bb157604e0219cd1e0b8c129185b1531d72b6aa6e",
+      "verdict": "Safe"
+    },
+    "declared_balanced_in_place_pair_is_safe#03": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4b861ffc9f0ee299054da5763926aaff6d0fcb024a1eda6a5abd245e05906b51",
+      "verdict": "Safe"
+    },
+    "declared_in_place_double_destroy_is_double_release#01": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 18 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "48cb13af9dcc54930737eed5b0388e7e61f6f0b7ea78a3298ce698b333415dda",
+      "verdict": "Unsafe"
+    },
+    "declared_in_place_double_destroy_is_double_release#02": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 18 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dee161c97938d536f43d3c0e57183f7c2284d0d3e04114e31bee4f56baba0c0f",
+      "verdict": "Unsafe"
+    },
+    "declared_in_place_missing_destroy_is_leak#01": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8f36e5893f61e8e5f373c9720dd5940d1e84fef9cae6cdb3b8e735b3efa1f12d",
+      "verdict": "Unsafe"
+    },
+    "declared_in_place_missing_destroy_is_leak#02": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "Leak { acquisition_line: 18 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "93e63987732e0b5fc44998804005ce68e76826441d8be70edba8775d1d31b8ca",
+      "verdict": "Unsafe"
+    },
+    "mismatched_destroy_is_never_safe#01": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "KindMismatchedRelease { acquisition_line: 18, acquired: DynamicLibrary, released: Heap }",
+        "Leak { acquisition_line: 18 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4a80311122c9f92a138a983fc276747a1362d8fa629b0b57f4f39c6421d75d5b",
+      "verdict": "Unsafe"
+    },
+    "mismatched_destroy_is_never_safe#02": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }",
+        "Unsupported { description: \"tracked in-place object `m` named outside its declarator, a `sizeof` operand or a declared in-place position (rule 11v (6))\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8d1587ea7120405046d4edccddec21f2c5615cbf068a3c2ca9aab2f0b3bdaf52",
+      "verdict": "Unknown"
+    },
+    "mismatched_destroy_is_never_safe#03": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "UnknownAlias { variable: \"m\" }",
+        "Unsupported { description: \"in-place actual `m` of `my_in_place_init` is carried by no call node (rule 11v (6))\" }",
+        "Unsupported { description: \"in-place initialiser status not held by a plain, not address-taken name (rule 11v)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cec4b417f4e6d8ad9109df37c7d6ab260fc4ae06807746aaaed75a10e1c93396",
+      "verdict": "Unknown"
+    },
+    "undeclared_in_place_pairs_stay_unknown#01": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `custom_lock_destroy`\" }",
+        "Unsupported { description: \"call to uncontracted function `custom_lock_init`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "97d3cfdabd8f5f70219a1f9e25dc6c91c4a22568d346f2045708f2fb3491a6ba",
+      "verdict": "Unknown"
+    },
+    "undeclared_in_place_pairs_stay_unknown#02": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `custom_lock_destroy`\" }",
+        "Unsupported { description: \"call to uncontracted function `custom_lock_init`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "35561178b7fe50bb60eaeb79f0af5df4f914d5d25bfd46d93ff0033886bfb443",
+      "verdict": "Unknown"
+    },
+    "undeclared_in_place_pairs_stay_unknown#03": {
+      "contracts": "in_place_residual_pairs",
+      "contracts_sha256": "a6f43d61e0d346aed00d1683dfa37a91ad093888e13846b169d990571319d5f0",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `mtx_destroy`\" }",
+        "Unsupported { description: \"call to uncontracted function `mtx_init`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7d3c616b53e453fd6de1c5aaa3fcd36bc9399360a283c542b8bf737e93843845",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "in_place_residual_pairs"
+}

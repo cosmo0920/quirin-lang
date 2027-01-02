@@ -33,17 +33,20 @@
 //!      casted, or pointer-arithmetic access) across a declared mutex crossing.
 //! - Positive controls:
 //!   6. Modeled `TransferKind::ProtectedResource` admits `ShareUnderMutex`
-//!      under `ShareProtocol::CheckedMutex`, contrasting with the other two
-//!      kinds fed by `lower_declared_share` (`MutexGeneration` and `Unmodeled`).
+//!   under `ShareProtocol::CheckedMutex`, contrasting with the other two
+//!   kinds fed by `lower_declared_share` (`MutexGeneration` and `Unmodeled`).
 //!   7. Gateway C parallel-race analysis returns `ParallelVerdict::Safe` for
-//!      the matching modeled place (`ctx->payload` guarded by `&ctx->lock`).
+//!   the matching modeled place (`ctx->payload` guarded by `&ctx->lock`).
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`, no `typedef enum`, and no hosted `#include`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
-use qcore_c_gateway::parallel_race::{ParallelVerdict, analyze_c_units_parallel};
+use qcore_c_gateway::parallel_race::ParallelVerdict;
 use qcore_contract::parallel_contract::{
     ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
 };
@@ -52,6 +55,28 @@ use qcore_core::transfer::{
     TransferClass, TransferKind, TransferMode, TransferRefusal, admits, admits_aggregate,
     admits_aggregate_capture, admits_capture, of_declared_type, transferable,
 };
+
+/// Analyzes the units, and reports the case to the lock replay.
+fn analyze_c_units_parallel(
+    units: &[(String, String)],
+    contracts: &ParallelContractTable,
+) -> qcore_c_gateway::parallel_race::ParallelAuditReport {
+    let report = qcore_c_gateway::parallel_race::analyze_c_units_parallel(units, contracts);
+    let source = units
+        .iter()
+        .map(|(name, text)| format!("// unit: {name}\n{text}"))
+        .collect::<String>();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", report.verdict),
+        report
+            .diagnostics
+            .iter()
+            .map(|one| format!("{one:?}"))
+            .collect(),
+    );
+    report
+}
 
 fn parallel_contracts_with_worker(worker_qv: &str) -> ParallelContractTable {
     let mut table = builtin_parallel_contracts().expect("builtin parallel contracts");
@@ -322,4 +347,54 @@ int run_parent(struct modeled_box *ctx) {
         report.diagnostics
     );
     assert!(report.worker_entries.contains("worker_modeled_place"));
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/mutex_share_cross_unmodeled_place.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "mutex_share_cross_unmodeled_place",
+        "per-case",
+        "mutex_share_cross_unmodeled_place",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "unmodeled_place_is_never_transferable_and_refused_under_all_modes",
+                unmodeled_place_is_never_transferable_and_refused_under_all_modes as fn(),
+            ),
+            (
+                "unmodeled_place_at_declared_mutex_share_crossing_refuses_every_received_kind",
+                unmodeled_place_at_declared_mutex_share_crossing_refuses_every_received_kind
+                    as fn(),
+            ),
+            (
+                "every_unmodeled_declared_type_tag_refuses_mutex_share_crossing",
+                every_unmodeled_declared_type_tag_refuses_mutex_share_crossing as fn(),
+            ),
+            (
+                "aggregate_with_unmodeled_place_at_mutex_share_crossing_is_refused",
+                aggregate_with_unmodeled_place_at_mutex_share_crossing_is_refused as fn(),
+            ),
+            (
+                "gateway_parallel_unmodeled_places_at_mutex_crossing_stay_non_safe",
+                gateway_parallel_unmodeled_places_at_mutex_crossing_stay_non_safe as fn(),
+            ),
+            (
+                "modeled_protected_resource_at_declared_mutex_share_crossing_succeeds",
+                modeled_protected_resource_at_declared_mutex_share_crossing_succeeds as fn(),
+            ),
+            (
+                "gateway_parallel_modeled_place_at_declared_mutex_crossing_is_safe",
+                gateway_parallel_modeled_place_at_declared_mutex_crossing_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/mutex_share_cross_unmodeled_place.verdicts.lock"
+    ));
 }

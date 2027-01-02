@@ -1,0 +1,125 @@
+{
+  "cases": {
+    "complex_types_and_imaginary_literals_are_refused_fail_closed#01": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `_Complex double` (complex) is not adopted (CG30)\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f191718afc53fda3418b3c01cd40db2f209668a782d284204d354ab04fedb2d0",
+      "verdict": "Unknown"
+    },
+    "complex_types_and_imaginary_literals_are_refused_fail_closed#02": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `_Complex double` (complex) is not adopted (CG30)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "353954fff4d2506790879ac566e61cbc163706517208d415c1882c15f0f46061",
+      "verdict": "Unknown"
+    },
+    "complex_types_and_imaginary_literals_are_refused_fail_closed#03": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `_Complex double` (complex) is not adopted (CG30)\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2866436ed3b489005a5cbc7ea6761e9da42152fd03b2c758e97843c04b720ac9",
+      "verdict": "Unknown"
+    },
+    "gnu_vector_size_and_bitint_extensions_are_refused_fail_closed#01": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `__attribute__((__vector_size__(4 * sizeof(int)))) int` (vector) is not adopted (CG30)\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3ad8350591ff708c0394680d28d27202a96bc656b5a2f37ae914701c9b056bda",
+      "verdict": "Unknown"
+    },
+    "gnu_vector_size_and_bitint_extensions_are_refused_fail_closed#02": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `__attribute__((__vector_size__(4 * sizeof(int)))) int` (vector) is not adopted (CG30)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cae6d56bb5d997a9d6be347fd42714f0049df64b1c27a3fb4e18335ac48f179b",
+      "verdict": "Unknown"
+    },
+    "gnu_vector_size_and_bitint_extensions_are_refused_fail_closed#03": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"C extension type `_BitInt(12)` (bit-precise integer) is not adopted (CG30)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "94b104e9973479051f36e406e231c96be9e7832b9337dfa9e6c48fb73c948a94",
+      "verdict": "Unknown"
+    },
+    "ilp32_target_and_c23_differences_refuse_in_gateway#01": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2fff4c2d09e09a3b20ac058a44050e41fd7fd522ed4b77bb3338f8045e3c1647",
+      "verdict": "Unknown"
+    },
+    "ilp32_target_and_c23_differences_refuse_in_gateway#02": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"`nullptr` (c23-nullptr) is a registered c23 difference that is not adopted (CG30)\" }",
+        "Unsupported { description: \"call to uncontracted function `qcore_dialect_refused__c23_nullptr`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "179ad6e14477143c440f1d8c3aa4f6ee24efed8898708bad6fe11d67e6c9453f",
+      "verdict": "Unknown"
+    },
+    "ilp32_target_and_c23_differences_refuse_in_gateway#03": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8fa9e1d063aff15c3cf79b59b97dbbd8e9719a879cb9355c22eb603da56c908b",
+      "verdict": "Unknown"
+    },
+    "positive_control_standard_c11_size_type_alloc_free_certifies_safe#01": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "01240039eee772f5efef93138f34f3ef2ad06247b9905226d3c37f5a52db05de",
+      "verdict": "Safe"
+    },
+    "positive_control_standard_c11_size_type_alloc_free_certifies_safe#02": {
+      "contracts": "dialect_target_type_boundary",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "89fd1a46865b4ac27b5cc26fdfc06be3221ca0d077daacd41b79901ce36328bf",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "dialect_target_type_boundary"
+}

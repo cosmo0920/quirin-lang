@@ -40,11 +40,14 @@
 //! headers). Each test function is analyzed in its own translation unit because
 //! `analyze_unrestricted_c11` analyzes the whole TU.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, ExitCustody, LegacyDiagnosticKind, LegacyFunctionSummary,
-    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -120,13 +123,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -471,4 +475,44 @@ fn fail_closed_negative_controls_are_never_safe() {
              return &ctx->chunk;\n\
          }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/return_position_accusing_arm.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "return_position_accusing_arm",
+        "subject",
+        "return_position_accusing_arm",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "return_position_accusing_arm.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "accusing_direct_field_and_chain_returns_report_leak",
+                accusing_direct_field_and_chain_returns_report_leak as fn(),
+            ),
+            (
+                "accusing_conditional_and_early_exit_returns_report_leak",
+                accusing_conditional_and_early_exit_returns_report_leak as fn(),
+            ),
+            (
+                "safe_controls_transfer_and_cleanup_before_chain_return",
+                safe_controls_transfer_and_cleanup_before_chain_return as fn(),
+            ),
+            (
+                "fail_closed_negative_controls_are_never_safe",
+                fail_closed_negative_controls_are_never_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/return_position_accusing_arm.verdicts.lock"
+    ));
 }

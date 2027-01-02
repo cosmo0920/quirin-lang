@@ -38,6 +38,9 @@
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long`, no
 //! `typedef enum`, one `subject` function per `source` string).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::index_extent::{
     BoundsFunctionRow, BoundsUnitReport, analyze_bounds_c11, check_bounds_report, row_verdict,
 };
@@ -82,6 +85,7 @@ fn analyze(source: &str) -> (BoundsUnitReport, BoundsFunctionRow) {
         .row("subject")
         .unwrap_or_else(|| panic!("`subject` missing from bounds report: {report:#?}"))
         .clone();
+    verdict_lock::record_running_case(&text, row.verdict, row.reasons.clone());
     (report, row)
 }
 
@@ -186,8 +190,7 @@ fn off_by_one_guarded_range_stays_unknown() {
     if !clang_available() {
         return;
     }
-    let (_, row) =
-        analyze("void subject(int i) { int a[8]; if (i >= 0 && i <= 8) { a[i] = 1; } }");
+    let (_, row) = analyze("void subject(int i) { int a[8]; if (i >= 0 && i <= 8) { a[i] = 1; } }");
     assert_eq!(row_verdict(&row), BoundsVerdict::Unknown, "{row:#?}");
     assert_ne!(row.verdict, "Safe");
     assert!(has_reason(&row, "bounds-range-not-contained"), "{row:#?}");
@@ -245,8 +248,58 @@ fn tightly_guarded_signed_index_certifies_safe() {
     if !clang_available() {
         return;
     }
-    let (_, row) =
-        analyze("void subject(int i) { int a[8]; if (i >= 0 && i < 8) { a[i] = 1; } }");
+    let (_, row) = analyze("void subject(int i) { int a[8]; if (i >= 0 && i < 8) { a[i] = 1; } }");
     assert_eq!(row_verdict(&row), BoundsVerdict::Safe, "{row:#?}");
     assert_eq!(row.verdict, "Safe");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/bounds_symbolic_ranges.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "bounds_symbolic_ranges",
+        "subject",
+        "bounds_symbolic_ranges",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "pure_symbolic_range_boundary_decisions",
+                pure_symbolic_range_boundary_decisions as fn(),
+            ),
+            (
+                "unguarded_symbolic_parameter_index_stays_unknown",
+                unguarded_symbolic_parameter_index_stays_unknown as fn(),
+            ),
+            (
+                "upper_only_guarded_signed_index_stays_unknown",
+                upper_only_guarded_signed_index_stays_unknown as fn(),
+            ),
+            (
+                "lower_only_guarded_signed_index_stays_unknown",
+                lower_only_guarded_signed_index_stays_unknown as fn(),
+            ),
+            (
+                "off_by_one_guarded_range_stays_unknown",
+                off_by_one_guarded_range_stays_unknown as fn(),
+            ),
+            (
+                "nonlinear_arithmetic_index_stays_unknown",
+                nonlinear_arithmetic_index_stays_unknown as fn(),
+            ),
+            (
+                "canonical_bounded_loop_certifies_safe",
+                canonical_bounded_loop_certifies_safe as fn(),
+            ),
+            (
+                "tightly_guarded_signed_index_certifies_safe",
+                tightly_guarded_signed_index_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/bounds_symbolic_ranges.verdicts.lock"));
 }

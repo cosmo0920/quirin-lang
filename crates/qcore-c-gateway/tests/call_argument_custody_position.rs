@@ -25,11 +25,14 @@
 //! they read identically on LP64 Linux and LLP64 Windows MSVC. Each test passes
 //! one subject function per `source` string.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -166,13 +169,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> LegacyFunctionSummary {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &result {
@@ -449,4 +453,60 @@ fn indirect_actuals_at_variadic_tail_certify_safe() {
         "Declared variadic data tail with `p->count` and `p->buf`",
         "void w(struct x_node *p) { x_log(\"%d %s\", p->count, p->buf); }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/call_argument_custody_position.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "call_argument_custody_position",
+        "w",
+        "call_argument_custody_position",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "call_argument_custody_position.qcore",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "indirect_actuals_at_owned_position_stay_refused",
+                indirect_actuals_at_owned_position_stay_refused as fn(),
+            ),
+            (
+                "indirect_actuals_at_consumed_position_stay_refused",
+                indirect_actuals_at_consumed_position_stay_refused as fn(),
+            ),
+            (
+                "indirect_actuals_at_released_position_stay_refused",
+                indirect_actuals_at_released_position_stay_refused as fn(),
+            ),
+            (
+                "indirect_actuals_at_out_position_stay_refused",
+                indirect_actuals_at_out_position_stay_refused as fn(),
+            ),
+            (
+                "indirect_actuals_at_stored_position_stay_refused",
+                indirect_actuals_at_stored_position_stay_refused as fn(),
+            ),
+            (
+                "indirect_actuals_at_removed_position_stay_refused",
+                indirect_actuals_at_removed_position_stay_refused as fn(),
+            ),
+            (
+                "indirect_actuals_at_borrowed_position_certify_safe",
+                indirect_actuals_at_borrowed_position_certify_safe as fn(),
+            ),
+            (
+                "indirect_actuals_at_variadic_tail_certify_safe",
+                indirect_actuals_at_variadic_tail_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/call_argument_custody_position.verdicts.lock"
+    ));
 }

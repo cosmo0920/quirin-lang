@@ -24,10 +24,13 @@
 //! function per `source` string so every contract position reads identically
 //! on LP64 Linux and LLP64 Windows.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -70,13 +73,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -255,4 +259,95 @@ fn unpunned_const_union_pointer_read_is_safe() {
         "const union pointer read when no sibling or whole union is written or addressed",
         "void w(const union u_val *u) { u_observe(u->ptr); }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/union_punning_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "union_punning_boundary",
+        "w",
+        "union_punning_boundary",
+        &verdict_lock::canonical_contracts_sha256(&[("union_punning_boundary.qcore", CONTRACTS)]),
+        &[
+            (
+                "pointer_read_after_other_member_write_refuses",
+                pointer_read_after_other_member_write_refuses as fn(),
+            ),
+            (
+                "pointer_read_before_other_member_write_refuses",
+                pointer_read_before_other_member_write_refuses as fn(),
+            ),
+            (
+                "pointer_read_with_other_member_write_in_other_branch_refuses",
+                pointer_read_with_other_member_write_in_other_branch_refuses as fn(),
+            ),
+            (
+                "pointer_read_with_other_member_compound_assign_refuses",
+                pointer_read_with_other_member_compound_assign_refuses as fn(),
+            ),
+            (
+                "pointer_read_with_other_member_increment_refuses",
+                pointer_read_with_other_member_increment_refuses as fn(),
+            ),
+            (
+                "pointer_read_with_other_member_prefix_decrement_refuses",
+                pointer_read_with_other_member_prefix_decrement_refuses as fn(),
+            ),
+            (
+                "pointer_read_with_other_member_address_taken_refuses",
+                pointer_read_with_other_member_address_taken_refuses as fn(),
+            ),
+            (
+                "pointer_read_with_whole_union_write_refuses",
+                pointer_read_with_whole_union_write_refuses as fn(),
+            ),
+            (
+                "const_union_pointer_read_with_whole_union_address_taken_refuses",
+                const_union_pointer_read_with_whole_union_address_taken_refuses as fn(),
+            ),
+            (
+                "pointer_read_with_other_member_offset_write_refuses",
+                pointer_read_with_other_member_offset_write_refuses as fn(),
+            ),
+            (
+                "pointer_hop_read_with_other_member_write_refuses",
+                pointer_hop_read_with_other_member_write_refuses as fn(),
+            ),
+            (
+                "pointer_read_with_other_instance_same_union_write_refuses",
+                pointer_read_with_other_instance_same_union_write_refuses as fn(),
+            ),
+            (
+                "unpunned_union_scalar_read_is_safe",
+                unpunned_union_scalar_read_is_safe as fn(),
+            ),
+            (
+                "union_scalar_read_after_scalar_write_is_safe",
+                union_scalar_read_after_scalar_write_is_safe as fn(),
+            ),
+            (
+                "unpunned_union_pointer_read_is_safe",
+                unpunned_union_pointer_read_is_safe as fn(),
+            ),
+            (
+                "unpunned_union_pointer_read_observed_is_safe",
+                unpunned_union_pointer_read_observed_is_safe as fn(),
+            ),
+            (
+                "unpunned_union_pointer_hop_read_is_safe",
+                unpunned_union_pointer_hop_read_is_safe as fn(),
+            ),
+            (
+                "unpunned_const_union_pointer_read_is_safe",
+                unpunned_const_union_pointer_read_is_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/union_punning_boundary.verdicts.lock"));
 }

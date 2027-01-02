@@ -1,0 +1,102 @@
+{
+  "cases": {
+    "return_nested_value_member_from_untracked_formal_certifies_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "436f303ca390a97fba3c32211fb9dbe04fc9e4929d5f32692bab25033567b017",
+      "verdict": "Safe"
+    },
+    "return_pointer_field_on_tracked_base_without_release_stays_non_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [
+        "Leak { acquisition_line: 22 }",
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b3276ae6376ebef63f43710124060340cb8895be4cb061cc2bdc1abbeee3ef97",
+      "verdict": "Unsafe"
+    },
+    "return_scalar_field_from_freed_struct_stays_non_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"s\" }",
+        "UseAfterRelease { acquisition_line: 22 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "88c553f6093179b759b89aad2941261e75956ffc4ab2d147945ddca6971249b8",
+      "verdict": "Unsafe"
+    },
+    "return_scalar_field_from_unchecked_nullable_alloc_stays_non_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [
+        "Leak { acquisition_line: 22 }",
+        "UnknownAlias { variable: \"s\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a4277dab1d923a7a706ab2563231d8202ad1b4be6f94f526c0dc0a30d3b8f3c7",
+      "verdict": "Unsafe"
+    },
+    "return_through_untyped_pointer_chain_stays_non_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "23eeb67fb87e158fab83580db706156e582b7caa5a8087ef33599490d8ae151e",
+      "verdict": "Unknown"
+    },
+    "return_through_void_cast_offset_on_tracked_pointer_stays_non_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "27039b9a1035448f7d4626e4f9d9defbf544dfcb308f59ada444afac151d006e",
+      "verdict": "Unknown"
+    },
+    "return_typed_scalar_member_chain_from_untracked_formal_certifies_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b1a091bdb13b5e13f260d1ad38a12a80b8cbf6087a41ca3e1e9168a4609c3f50",
+      "verdict": "Safe"
+    },
+    "return_typed_scalar_member_from_untracked_formal_certifies_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e1bb0ac39e0712122d6eed45bde27434b13c75cdb909eb0417fec2e615056f78",
+      "verdict": "Safe"
+    },
+    "return_union_punned_pointer_member_stays_non_safe#01": {
+      "contracts": "return_typed_member_reach",
+      "contracts_sha256": "0589fecd34de239718f2d7e8399529e86d452a632d4f10180fa05fe688d4494e",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "91e7743f9e819b00ee50c4dd03e998e0c7f2e01339a1a02a28fc6b159b9a8426",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "return_typed_member_reach"
+}

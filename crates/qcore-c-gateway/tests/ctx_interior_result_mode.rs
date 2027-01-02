@@ -52,12 +52,14 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -159,13 +161,14 @@ fn contracts() -> ResourceContracts {
 fn analyze_entry(entry: &str, body: &str) -> LegacyFunctionSummary {
     let source = format!("{DECLARATIONS}\n{body}\n");
     let contracts = contracts();
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         &contracts,
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -575,4 +578,16 @@ void subject(void *c) {
         "expected no diagnostics, got {:?}",
         row.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ctx_interior_result_mode.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("ctx_interior_result_mode","per-case","ctx_interior_result_mode",&verdict_lock::canonical_contracts_sha256(&[("ctx_interior_result_mode.qv", CONTRACTS_QV)]),&[("freeing_interior_result_while_parent_live_stays_unsafe", freeing_interior_result_while_parent_live_stays_unsafe as fn()),("freeing_interior_result_of_formal_parent_stays_non_safe", freeing_interior_result_of_formal_parent_stays_non_safe as fn()),("consuming_interior_result_stays_non_safe", consuming_interior_result_stays_non_safe as fn()),("using_interior_result_after_parent_free_stays_unsafe", using_interior_result_after_parent_free_stays_unsafe as fn()),("borrowing_interior_result_without_freeing_parent_leaks", borrowing_interior_result_without_freeing_parent_leaks as fn()),("positive_control_borrow_interior_while_parent_live_then_free_parent_certifies_safe", positive_control_borrow_interior_while_parent_live_then_free_parent_certifies_safe as fn()),("positive_control_chained_interior_borrow_while_parent_live_then_free_parent_certifies_safe", positive_control_chained_interior_borrow_while_parent_live_then_free_parent_certifies_safe as fn()),("positive_control_discard_interior_result_then_free_parent_certifies_safe", positive_control_discard_interior_result_then_free_parent_certifies_safe as fn()),("positive_control_borrow_interior_of_formal_parent_certifies_safe", positive_control_borrow_interior_of_formal_parent_certifies_safe as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ctx_interior_result_mode.verdicts.lock"));
 }

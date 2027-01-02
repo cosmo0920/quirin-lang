@@ -21,6 +21,9 @@
 //!
 //! LLP64-safe: uses `int` and `void *` (never plain `long` or `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -70,8 +73,24 @@ fn load_contracts(extra: &[(&str, &str)]) -> ResourceContracts {
     load_resource_contract_sources(&sources).expect("fixture contracts load")
 }
 
+/// Analyse `source` and report `subject`'s row to the verdict lock.
 fn analyse(source: &str, contracts: &ResourceContracts) -> LegacyProgramSummary {
-    analyze_legacy_c_translation_unit(source, "subject", contracts).expect("fixture analyses")
+    let summary =
+        analyze_legacy_c_translation_unit(source, "subject", contracts).expect("fixture analyses");
+    let declared: Vec<&str> = ["local_destroy", "local_rec"]
+        .into_iter()
+        .filter(|name| contracts.functions().contains_key(*name))
+        .collect();
+    let row = &summary.functions["subject"];
+    verdict_lock::record_running_case(
+        &format!("// added contracts: {declared:?}\n{source}"),
+        &format!("{:?}", row.status),
+        row.diagnostics
+            .iter()
+            .map(|diagnostic| format!("{:?}", diagnostic.kind))
+            .collect(),
+    );
+    summary
 }
 
 fn status(summary: &LegacyProgramSummary, function: &str) -> AnalysisStatus {
@@ -370,4 +389,69 @@ void subject(struct node *n) {
         "{:?}",
         descriptions(&summary, "subject")
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/sr5_declared_release_shallow.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "sr5_declared_release_shallow",
+        "subject",
+        "sr5_declared_release_shallow",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("base.qcore", BASE_CONTRACTS),
+            ("local_destroy.qcore", LOCAL_DESTROY_DECLARED_CONTRACT),
+            ("local_rec.qcore", LOCAL_REC_DECLARED_CONTRACT),
+        ]),
+        &[
+            (
+                "bodiless_shallow_declared_release_is_safe_under_p_b08_shallow",
+                bodiless_shallow_declared_release_is_safe_under_p_b08_shallow as fn(),
+            ),
+            (
+                "local_cascading_destructor_is_caught_as_double_release",
+                local_cascading_destructor_is_caught_as_double_release as fn(),
+            ),
+            (
+                "declared_contract_does_not_hide_local_cascading_destructor",
+                declared_contract_does_not_hide_local_cascading_destructor as fn(),
+            ),
+            (
+                "local_conditional_cascading_destructor_is_caught",
+                local_conditional_cascading_destructor_is_caught as fn(),
+            ),
+            (
+                "local_non_cascading_shallow_destructor_is_safe",
+                local_non_cascading_shallow_destructor_is_safe as fn(),
+            ),
+            (
+                "local_destructor_of_disjoint_member_is_safe",
+                local_destructor_of_disjoint_member_is_safe as fn(),
+            ),
+            (
+                "local_cascading_destructor_through_helper_call_is_caught",
+                local_cascading_destructor_through_helper_call_is_caught as fn(),
+            ),
+            (
+                "local_cascading_destructor_through_member_alias_is_refused",
+                local_cascading_destructor_through_member_alias_is_refused as fn(),
+            ),
+            (
+                "local_cascading_destructor_through_base_alias_is_refused",
+                local_cascading_destructor_through_base_alias_is_refused as fn(),
+            ),
+            (
+                "recursive_local_destructor_is_refused_fail_closed",
+                recursive_local_destructor_is_refused_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/sr5_declared_release_shallow.verdicts.lock"
+    ));
 }

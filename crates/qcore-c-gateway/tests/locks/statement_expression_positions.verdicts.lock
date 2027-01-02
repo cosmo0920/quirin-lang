@@ -1,0 +1,141 @@
+{
+  "cases": {
+    "statement_expression_as_call_actual_refuses_fail_closed#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f01484909397db62635a2c1a306762453336f57c7bd6255a5911391d239740d1",
+      "verdict": "Unknown"
+    },
+    "statement_expression_as_call_actual_refuses_fail_closed#02": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ba1b6e9b877a9a96e997ac611134a390cebd8229919eb5b0ab5f8875b7775e9f",
+      "verdict": "Unknown"
+    },
+    "statement_expression_assigned_to_struct_member_refuses_fail_closed#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f76717699f70372803f4b21d6a5112d46929c043cdc5ca81601e91df0bcb7f1c",
+      "verdict": "Unknown"
+    },
+    "statement_expression_discarded_position_admitted_safe#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0dc87fd54872a4021f2fad1c671267b2a2f03be460e1e913da44bda78c3c7976",
+      "verdict": "Safe"
+    },
+    "statement_expression_in_binary_operand_refuses_fail_closed#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bfe39ca5667aba3885c071b400df2e79d576a88150bd6f1f5080d1c7f431ef4e",
+      "verdict": "Unknown"
+    },
+    "statement_expression_in_binary_operand_refuses_fail_closed#02": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "046321294372c02ac4a4e2a1abdde153b6219027cf2f721ee2a650e04b3d05ab",
+      "verdict": "Unknown"
+    },
+    "statement_expression_in_ternary_arm_refuses_fail_closed#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ba3002fe20c096d30453e845dc8c4a5ab6aeac197b67ed30e843ea4f8c9d2d35",
+      "verdict": "Unknown"
+    },
+    "statement_expression_in_ternary_arm_refuses_fail_closed#02": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "55c5e3b9259a292d916bdc52b44b21ef4224e169c3dd41040a2054fcc8a2026e",
+      "verdict": "Unknown"
+    },
+    "statement_expression_under_cast_refuses_fail_closed#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2ef485a0828fd4ed36b491793b4cfe4da3890b4d358c8688ea80fede42baa6fb",
+      "verdict": "Unknown"
+    },
+    "statement_expression_under_cast_refuses_fail_closed#02": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9414ac5a2e7fe2a042d20d55d586e4f4d1c18db7a08f9145c4ac80ebc15f9f4d",
+      "verdict": "Unknown"
+    },
+    "statement_expression_whole_named_assign_admitted_safe#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fa59dedad70bc53c3c59d4f9c9560c187d4855b4b5b647844c7ad9123d0ad3cb",
+      "verdict": "Safe"
+    },
+    "statement_expression_whole_return_admitted_safe#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8853f1651836ffdb80c1ac55c026a53b23758f50d3bbf15d8ebe763cd0b33fb8",
+      "verdict": "Safe"
+    },
+    "statement_expression_whole_single_decl_init_admitted_safe#01": {
+      "contracts": "statement_expression_positions",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "22db1f2d68834dcbefc964dfb6f79c7282da05771ae795d4e9fe60c8c296b613",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "statement_expression_positions"
+}

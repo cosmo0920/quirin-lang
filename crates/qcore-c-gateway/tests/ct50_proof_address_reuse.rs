@@ -31,19 +31,21 @@
 //!      non-`Safe`.
 //! - Positive controls (must certify `Safe` with certificate recheck):
 //!   6. Using and freeing only the fresh allocation `q` after `q_free(p)`
-//!      certifies `Safe`.
+//!   certifies `Safe`.
 //!   7. Rebinding the variable `p` itself to a fresh `q_alloc(8)` after
-//!      `q_free(p)`, then using and freeing `p`, certifies `Safe`.
+//!   `q_free(p)`, then using and freeing `p`, certifies `Safe`.
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`/`unsigned long`, no `typedef enum`, and no hosted
 //! `#include`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    C11TranslationUnit, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -110,7 +112,7 @@ fn analyze_subject(body: &str) -> UnrestrictedLegacyResult {
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, "subject", &contracts())
+    let result = verdict_lock::analyze_recorded_c11(&unit, "subject", &contracts(), "")
         .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &result {
         check_legacy_safety_certificate(certificate)
@@ -310,4 +312,54 @@ fn rebound_pointer_variable_with_fresh_allocation_certifies_safe() {
         matches!(result, UnrestrictedLegacyResult::Safe(_)),
         "rebinding p to a fresh q_alloc(8) after q_free(p) and using+freeing p must certify Safe, got {result:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ct50_proof_address_reuse.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ct50_proof_address_reuse",
+        "subject",
+        "ct50_proof_address_reuse",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "ct50_proof_address_reuse.qv",
+            ADDRESS_REUSE_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "stale_borrowed_use_after_free_and_fresh_alloc_stays_non_safe",
+                stale_borrowed_use_after_free_and_fresh_alloc_stays_non_safe as fn(),
+            ),
+            (
+                "stale_borrowed_use_under_pointer_equality_guard_stays_non_safe",
+                stale_borrowed_use_under_pointer_equality_guard_stays_non_safe as fn(),
+            ),
+            (
+                "stale_double_free_after_fresh_alloc_stays_non_safe",
+                stale_double_free_after_fresh_alloc_stays_non_safe as fn(),
+            ),
+            (
+                "stale_free_under_pointer_equality_guard_stays_non_safe",
+                stale_free_under_pointer_equality_guard_stays_non_safe as fn(),
+            ),
+            (
+                "stale_dereference_after_free_and_fresh_alloc_stays_non_safe",
+                stale_dereference_after_free_and_fresh_alloc_stays_non_safe as fn(),
+            ),
+            (
+                "fresh_allocation_only_use_and_free_certifies_safe",
+                fresh_allocation_only_use_and_free_certifies_safe as fn(),
+            ),
+            (
+                "rebound_pointer_variable_with_fresh_allocation_certifies_safe",
+                rebound_pointer_variable_with_fresh_allocation_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ct50_proof_address_reuse.verdicts.lock"));
 }

@@ -31,21 +31,24 @@
 //!      declared `live_set([1, MAX]) absent_set(0)` decides the `> 0` dead edge.
 //! - Positive controls:
 //!   7. `int fd = open_fd(); if (fd >= 0) { close_fd(fd); }` certifies `Safe`
-//!      with certificate recheck.
+//!   with certificate recheck.
 //!   8. `int fd = open_fd(); if (fd < 0) return; close_fd(fd);` certifies `Safe`
-//!      with certificate recheck.
+//!   with certificate recheck.
 //!   9. Equivalent exact sentinel splits (`fd != -1`, `fd == -1`, `fd > -1`,
-//!      `fd <= -1`, `!(fd >= 0)`) certify `Safe` with certificate recheck.
+//!   `fd <= -1`, `!(fd >= 0)`) certify `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -112,7 +115,9 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!("skipping Clang-dependent CELL-RESULT-SET-DESCRIPTOR-ZERO-POLICY test: {reason}");
+            eprintln!(
+                "skipping Clang-dependent CELL-RESULT-SET-DESCRIPTOR-ZERO-POLICY test: {reason}"
+            );
             false
         }
     }
@@ -132,13 +137,14 @@ fn summary_of(result: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 
 fn analyze(entry: &str, body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         &contracts(),
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -350,4 +356,53 @@ fn exact_descriptor_guards_certify_safe() {
             other => panic!("expected Safe verdict, got: {other:?}\n{body}"),
         }
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/cell_descriptor_zero_policy.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "cell_descriptor_zero_policy",
+        "per-case",
+        "cell_descriptor_zero_policy",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "cell_descriptor_zero_policy.qv",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "gt_zero_guard_leaks_descriptor_zero_and_never_certifies_safe",
+                gt_zero_guard_leaks_descriptor_zero_and_never_certifies_safe as fn(),
+            ),
+            (
+                "le_zero_early_return_leaks_descriptor_zero_and_never_certifies_safe",
+                le_zero_early_return_leaks_descriptor_zero_and_never_certifies_safe as fn(),
+            ),
+            (
+                "untested_close_stays_non_safe",
+                untested_close_stays_non_safe as fn(),
+            ),
+            ("double_close_is_unsafe", double_close_is_unsafe as fn()),
+            (
+                "null_shaped_descriptor_tests_never_certify_safe",
+                null_shaped_descriptor_tests_never_certify_safe as fn(),
+            ),
+            (
+                "posix_cell_live_set_refuses_gt_zero_dead_edge_on_descriptor_zero",
+                posix_cell_live_set_refuses_gt_zero_dead_edge_on_descriptor_zero as fn(),
+            ),
+            (
+                "exact_descriptor_guards_certify_safe",
+                exact_descriptor_guards_certify_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/cell_descriptor_zero_policy.verdicts.lock"
+    ));
 }

@@ -25,12 +25,14 @@
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__` where needed, no plain `long`,
 //! no `typedef enum`, no hosted headers, one `w` function per source).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary, ResourceContracts,
-    ResourceKind, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceKind, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
@@ -82,13 +84,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS} {body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -187,8 +190,14 @@ fn dlfcn_contracts_pin_handle_kind_and_untracked_dlsym_return() {
     assert!(matches!(dlclose.result, ResourceReturnMode::None));
 
     let dlsym = loaded.contract("dlsym").expect("dlsym declared");
-    assert!(matches!(dlsym.parameters[0], ResourceParameterMode::Borrowed));
-    assert!(matches!(dlsym.parameters[1], ResourceParameterMode::Borrowed));
+    assert!(matches!(
+        dlsym.parameters[0],
+        ResourceParameterMode::Borrowed
+    ));
+    assert!(matches!(
+        dlsym.parameters[1],
+        ResourceParameterMode::Borrowed
+    ));
     assert!(matches!(dlsym.result, ResourceReturnMode::None));
 }
 
@@ -238,7 +247,10 @@ fn free_on_dlsym_return_refuses_fail_closed() {
     }
     let body = "void w(void) { void *h = dlopen(\"lib.so\", 0); void *sym; if (!h) return; sym = dlsym(h, \"fn\"); free(sym); dlclose(h); }";
     let (status, keys) = outcome(body);
-    assert_eq!(status, "Unknown", "free(sym) must refuse fail-closed: {keys:?}");
+    assert_eq!(
+        status, "Unknown",
+        "free(sym) must refuse fail-closed: {keys:?}"
+    );
     assert!(
         keys.iter().any(|k| k == "unknown_alias:sym"),
         "expected unknown_alias:sym on untracked dlsym return, got {keys:?}"
@@ -256,4 +268,50 @@ fn guarded_dlopen_dlsym_dlclose_is_safe_with_certificate_recheck() {
         "Safe",
         &[],
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/dlsym_symbol_lifetime.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "dlsym_symbol_lifetime",
+        "w",
+        "dlsym_symbol_lifetime",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("libc/dlfcn.qv", DLFCN_CONTRACTS),
+            ("stdlib_free.qv", FREE_CONTRACT),
+        ]),
+        &[
+            (
+                "dlfcn_contracts_pin_handle_kind_and_untracked_dlsym_return",
+                dlfcn_contracts_pin_handle_kind_and_untracked_dlsym_return as fn(),
+            ),
+            (
+                "dlsym_after_dlclose_accuses_use_after_close",
+                dlsym_after_dlclose_accuses_use_after_close as fn(),
+            ),
+            (
+                "free_on_dlopen_handle_accuses_kind_mismatched_release",
+                free_on_dlopen_handle_accuses_kind_mismatched_release as fn(),
+            ),
+            (
+                "missing_dlclose_accuses_leak",
+                missing_dlclose_accuses_leak as fn(),
+            ),
+            (
+                "free_on_dlsym_return_refuses_fail_closed",
+                free_on_dlsym_return_refuses_fail_closed as fn(),
+            ),
+            (
+                "guarded_dlopen_dlsym_dlclose_is_safe_with_certificate_recheck",
+                guarded_dlopen_dlsym_dlclose_is_safe_with_certificate_recheck as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/dlsym_symbol_lifetime.verdicts.lock"));
 }

@@ -29,9 +29,12 @@
 //! `if` branches keep their path sensitivity unchanged, and the proved-invariant
 //! `do { q_free(p); } while (flag);` boundary pinned by `scalar_route_exit_edge`
 //! is preserved. The theorems are `QCore.ScalarRouteBackEdge`.
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    UnrestrictedLegacyResult,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -87,13 +90,14 @@ impl Run {
 
 fn run(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("valid fixture rejected by Clang: {error:?}\n{source}"));
     let summary = match outcome {
@@ -250,10 +254,8 @@ fn unmodeled_loop_body_retains_body_edge_and_reports_violations() {
         double_release.diagnostics
     );
 
-    let leak = run(
-        "void subject(void) { int flag = 0; (void)flag; \
-         while (flag) { z_void(); void *r = q_alloc(); (void)r; return; } }",
-    );
+    let leak = run("void subject(void) { int flag = 0; (void)flag; \
+         while (flag) { z_void(); void *r = q_alloc(); (void)r; return; } }");
     assert_ne!(
         leak.status,
         AnalysisStatus::Safe,
@@ -325,4 +327,102 @@ fn ordinary_if_branches_keep_path_sensitivity() {
             run.diagnostics
         );
     }
+}
+
+/// A body that only clears the tested pointer keeps it null, so the edge that
+/// assumes it non-null stays pruned
+/// (`QCore.ScalarRouteBackEdge.a_clearing_body_never_takes_the_non_null_edge`).
+#[test]
+fn a_body_that_only_clears_the_tested_pointer_keeps_the_edge_pruned() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "int n) { void *p = q_alloc(); do { q_free(p); p = 0; } while (p && n); }",
+        "int n) { (void)n; void *p = q_alloc(); do { q_free(p); p = 0; } while (p != 0); }",
+        "int n) { void *p = q_alloc(); while (p && n) { q_free(p); p = 0; } if (p) q_free(p); }",
+    ] {
+        let run = run(&format!("void subject({body}"));
+        assert_eq!(
+            run.status,
+            AnalysisStatus::Safe,
+            "{body}: {:?}",
+            run.diagnostics
+        );
+    }
+}
+
+/// The exception covers clears only: a body that can make the pointer non-null
+/// again, never clears it, or clears it only after a second release is not
+/// Safe.
+#[test]
+fn a_body_that_can_leave_the_tested_pointer_non_null_is_never_safe() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        "int n) { void *p = q_alloc(); do { q_free(p); p = 0; if (n) { p = q_alloc(); } } while (p && n); }",
+        "int n) { void *p = q_alloc(); do { q_free(p); } while (p && n); }",
+        "int n) { void *p = q_alloc(); do { q_free(p); q_free(p); p = 0; } while (p && n); }",
+        "int n) { void *p = q_alloc(); do { p = 0; } while (p && n); }",
+        "int n) { void *p = q_alloc(); do { q_free(p); if (n) { p = 0; } } while (p); }",
+    ] {
+        let run = run(&format!("void subject({body}"));
+        assert_ne!(
+            run.status,
+            AnalysisStatus::Safe,
+            "{body}: {:?}",
+            run.diagnostics
+        );
+    }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/scalar_route_back_edge.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "scalar_route_back_edge",
+        "subject",
+        "scalar_route_back_edge",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "q_base.qcore",
+            include_str!("fixtures/contracts/q_base.qv"),
+        )]),
+        &[
+            (
+                "volatile_loop_header_retains_body_edge_for_double_release_and_leak",
+                volatile_loop_header_retains_body_edge_for_double_release_and_leak as fn(),
+            ),
+            (
+                "body_mutated_scalar_loop_header_retains_body_edge",
+                body_mutated_scalar_loop_header_retains_body_edge as fn(),
+            ),
+            (
+                "unmodeled_loop_body_retains_body_edge_and_reports_violations",
+                unmodeled_loop_body_retains_body_edge_and_reports_violations as fn(),
+            ),
+            (
+                "address_taken_scalar_loop_header_retains_body_edge",
+                address_taken_scalar_loop_header_retains_body_edge as fn(),
+            ),
+            (
+                "ordinary_if_branches_keep_path_sensitivity",
+                ordinary_if_branches_keep_path_sensitivity as fn(),
+            ),
+            (
+                "a_body_that_only_clears_the_tested_pointer_keeps_the_edge_pruned",
+                a_body_that_only_clears_the_tested_pointer_keeps_the_edge_pruned as fn(),
+            ),
+            (
+                "a_body_that_can_leave_the_tested_pointer_non_null_is_never_safe",
+                a_body_that_can_leave_the_tested_pointer_non_null_is_never_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/scalar_route_back_edge.verdicts.lock"));
 }

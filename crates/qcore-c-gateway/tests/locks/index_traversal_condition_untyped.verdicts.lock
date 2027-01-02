@@ -1,0 +1,154 @@
+{
+  "cases": {
+    "bitfield_member_access_in_condition_stays_non_safe#01": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b3f2515d4138ef12a2e41c7e997e144264409024833ffe4b7b83d19c4ec1909d",
+      "verdict": "Unknown"
+    },
+    "bitfield_member_access_in_condition_stays_non_safe#02": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in loop condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "78f211869b55570cba32ced179eeed5a502f061e12364f003141fae2beb15c35",
+      "verdict": "Unknown"
+    },
+    "computed_byte_pointer_offset_in_condition_stays_non_safe#01": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "UnknownAlias { variable: \"raw\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "36b16616c843358c5a252bfed56676d703d0638fe33eb4b7fe3650a82c517dd8",
+      "verdict": "Unknown"
+    },
+    "computed_byte_pointer_offset_in_condition_stays_non_safe#02": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in for-loop condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "95c64185b7f1b83cf9db86e43ffce48b2937fc3555bca1312f636128f478d573",
+      "verdict": "Unknown"
+    },
+    "typed_scalar_element_and_deref_conditions_certify_safe#01": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8e60122d26b3830347fd67ed891496adf7d7844ba535b6b034b641310e858259",
+      "verdict": "Safe"
+    },
+    "typed_scalar_element_and_deref_conditions_certify_safe#02": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1490cd611f309e34a748190db96be83efe8c234ca28a5a59226ba9ec09371d09",
+      "verdict": "Safe"
+    },
+    "typed_scalar_member_on_complete_struct_certifies_safe#01": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cd6f9e4fd24b1ed4e83a8238235f9d308f8556bb99145af64f77ebe21e01664b",
+      "verdict": "Safe"
+    },
+    "typed_scalar_member_on_complete_struct_certifies_safe#02": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0e67c24601588568ca512851acaf0b78373ed87ee2d59d13d6f7e2f81ceb8269",
+      "verdict": "Safe"
+    },
+    "unclassified_multi_star_indexed_access_in_condition_stays_non_safe#01": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a38a7923c782fd73c8963bff0438a295ec068bdccfdc3ecb1045f6295d6e90f",
+      "verdict": "Unknown"
+    },
+    "unclassified_multi_star_indexed_access_in_condition_stays_non_safe#02": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in for-loop condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d13c74436ee6987abcdc97ea8e43061a1632b8a040a18a78e2bd26998e12ac65",
+      "verdict": "Unknown"
+    },
+    "union_member_access_in_condition_stays_non_safe#01": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "UnknownAlias { variable: \"u\" }",
+        "UnknownAlias { variable: \"u\" }",
+        "Unsupported { description: \"resource call with a formal embedded in an unmodeled expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7b3393ff86f545df954eb02b79a1a3aca0db930580ec7a339085217587755678",
+      "verdict": "Unknown"
+    },
+    "union_member_access_in_condition_stays_non_safe#02": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in branch condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bd25eeeb297162d3827629b9244d3316f0bf145b87ae3a7658e4332907f6033a",
+      "verdict": "Unknown"
+    },
+    "untyped_void_pointer_cast_in_condition_stays_non_safe#01": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "UnknownAlias { variable: \"raw\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aea0f4d7e5f20bc1e2884a7ddee2de449ad3f5b03a377ebe8ca09bb0a419dc93",
+      "verdict": "Unknown"
+    },
+    "untyped_void_pointer_cast_in_condition_stays_non_safe#02": {
+      "contracts": "index_traversal_condition_untyped",
+      "contracts_sha256": "537b18e149e0da4a55f174154fc1e8732de3fea453de96a7c5f2c1eaac8a8387",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in loop condition\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c9d3e1fc2d8ae43d7e0116e7f763773ca50266722e306032f445e586161ab532",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "index_traversal_condition_untyped"
+}

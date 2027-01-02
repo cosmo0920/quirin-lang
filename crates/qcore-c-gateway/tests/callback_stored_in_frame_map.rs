@@ -37,20 +37,23 @@
 //!      `AnalysisStatus::Unknown`.
 //! - Positive controls (without and with tracked allocations):
 //!   5. Calling the same contracted helper `q_observe(p)` directly certifies
-//!      `AnalysisStatus::Safe` with certificate recheck.
+//!   `AnalysisStatus::Safe` with certificate recheck.
 //!   6. Calling a rule 13y direct-invocation wrapper (`invoke_direct(cb, p)`
-//!      calling `cb(p)` directly) with `q_observe` certifies
-//!      `AnalysisStatus::Safe` with certificate recheck.
+//!   calling `cb(p)` directly) with `q_observe` certifies
+//!   `AnalysisStatus::Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -188,13 +191,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -533,4 +537,67 @@ void subject(void) {
             "{label} must validate under rule 13y and certify Safe: {run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callback_stored_in_frame_map.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "callback_stored_in_frame_map",
+        "subject",
+        "callback_stored_in_frame_map",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("callback_stored_in_frame_map.qv", BASE_CONTRACTS_TEXT),
+            (
+                "callback_stored_in_frame_map.wrapper_contracts_text.qv",
+                WRAPPER_CONTRACTS_TEXT,
+            ),
+        ]),
+        &[
+            (
+                "mutable_frame_struct_map_without_tracked_alloc_stays_unknown",
+                mutable_frame_struct_map_without_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "mutable_frame_struct_map_with_tracked_alloc_stays_unknown",
+                mutable_frame_struct_map_with_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "mutable_frame_array_map_without_tracked_alloc_stays_unknown",
+                mutable_frame_array_map_without_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "mutable_frame_array_map_with_tracked_alloc_stays_unknown",
+                mutable_frame_array_map_with_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "formal_callback_stored_in_frame_map_without_tracked_alloc_stays_unknown",
+                formal_callback_stored_in_frame_map_without_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "formal_callback_stored_in_frame_map_with_tracked_alloc_stays_unknown",
+                formal_callback_stored_in_frame_map_with_tracked_alloc_stays_unknown as fn(),
+            ),
+            (
+                "rule_13y_withdraws_invoked_clause_when_body_stores_cb_in_frame_map",
+                rule_13y_withdraws_invoked_clause_when_body_stores_cb_in_frame_map as fn(),
+            ),
+            (
+                "direct_contracted_helper_call_certifies_safe",
+                direct_contracted_helper_call_certifies_safe as fn(),
+            ),
+            (
+                "direct_invocation_wrapper_validates_and_certifies_safe",
+                direct_invocation_wrapper_validates_and_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/callback_stored_in_frame_map.verdicts.lock"
+    ));
 }

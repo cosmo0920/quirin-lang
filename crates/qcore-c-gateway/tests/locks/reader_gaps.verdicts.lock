@@ -34,20 +34,18 @@
     "rule_71_keeps_every_real_address_of_the_name#01": {
       "contracts": "q_base+indirect_sole+embedded_list+reader_gaps",
       "contracts_sha256": "fc3fec97d34b64c514b7873b8451e1e288cc8df7f24e5209f388c79426ccc295",
-      "diagnostics": [
-        "indirect memory access is outside the resource projection"
-      ],
+      "diagnostics": [],
       "entry": "subject",
-      "rule_citation": null,
+      "rule_citation": "QCore.IndexTraversalConditionAddress",
       "source_sha256": "c95fd2a499a824b42b48f9431ce2a909c487e8e1f9a7469a52b7df13e78a89ad",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "rule_71_keeps_every_real_address_of_the_name#02": {
       "contracts": "q_base+indirect_sole+embedded_list+reader_gaps",
       "contracts_sha256": "fc3fec97d34b64c514b7873b8451e1e288cc8df7f24e5209f388c79426ccc295",
       "diagnostics": [
-        "call to uncontracted function `keep`",
-        "indirect memory access is outside the resource projection"
+        "UnknownAlias { variable: \"rk\" }",
+        "call to uncontracted function `keep`"
       ],
       "entry": "subject",
       "rule_citation": null,

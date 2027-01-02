@@ -1,0 +1,26 @@
+{
+  "cases": {
+    "clang_unrestricted_route_holds_deferred_clause_and_certifies_unmarked_control#01": {
+      "contracts": "review_position_precise_hold",
+      "contracts_sha256": "d92c7300350caf8efe2ea7c62322b0957d4aef71dc849c67cf9fe65a09854bbf",
+      "diagnostics": [
+        "Unsupported { description: \"call to `rp_close` whose declared contract awaits human review (awaiting-human-review)\" }"
+      ],
+      "entry": "w_balanced",
+      "rule_citation": null,
+      "source_sha256": "7d12c0b30e06019dd1159089398df7aad011fff835ac4ab6c0477fdc763f3ef2",
+      "verdict": "Unknown"
+    },
+    "clang_unrestricted_route_holds_deferred_clause_and_certifies_unmarked_control#02": {
+      "contracts": "review_position_precise_hold",
+      "contracts_sha256": "d92c7300350caf8efe2ea7c62322b0957d4aef71dc849c67cf9fe65a09854bbf",
+      "diagnostics": [],
+      "entry": "w_balanced",
+      "rule_citation": null,
+      "source_sha256": "66847e4e2461b1c208f13f8bff7c4880ea43ff161611b6de2f48ede47bea0ed1",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "review_position_precise_hold"
+}

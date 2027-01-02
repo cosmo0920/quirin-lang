@@ -30,16 +30,19 @@
 //!      second payload under the first mutex's guard) is refused fail-closed.
 //! - Positive controls:
 //!   4. Canonical single-wrapper, single-payload, single-mutex crossing passes
-//!      transferability, core mutex-invariant checking, certificate recheck,
-//!      `ForkJoin` trace classification, C11 emission, reference interpretation,
-//!      and gateway C parallel-race analysis.
+//!   transferability, core mutex-invariant checking, certificate recheck,
+//!   `ForkJoin` trace classification, C11 emission, reference interpretation,
+//!   and gateway C parallel-race analysis.
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of plain `long`, no `typedef enum`, and no hosted `#include`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
-use qcore_c_gateway::parallel_race::{ParallelVerdict, analyze_c_units_parallel};
+use qcore_c_gateway::parallel_race::ParallelVerdict;
 use qcore_contract::parallel_contract::{
     ParallelContractTable, builtin_parallel_contracts, load_parallel_contracts,
 };
@@ -56,6 +59,28 @@ use qcore_core::transfer::{
     AdmittedTransfer, AggregateRefusal, ShareProtocol, TransferKind, TransferMode,
     admits_aggregate, admits_aggregate_capture, admits_capture,
 };
+
+/// Analyzes the units, and reports the case to the lock replay.
+fn analyze_c_units_parallel(
+    units: &[(String, String)],
+    contracts: &ParallelContractTable,
+) -> qcore_c_gateway::parallel_race::ParallelAuditReport {
+    let report = qcore_c_gateway::parallel_race::analyze_c_units_parallel(units, contracts);
+    let source = units
+        .iter()
+        .map(|(name, text)| format!("// unit: {name}\n{text}"))
+        .collect::<String>();
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", report.verdict),
+        report
+            .diagnostics
+            .iter()
+            .map(|one| format!("{one:?}"))
+            .collect(),
+    );
+    report
+}
 
 fn single_payload_program(events: Vec<MutexInvariantEvent>) -> MutexInvariantProgram {
     let mut initial_custody = BTreeMap::new();
@@ -713,4 +738,68 @@ int run_parent(struct single_mutex_box *ctx) {
         report.diagnostics
     );
     assert!(report.worker_entries.contains("worker_single_lock"));
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/mutex_share_cross_multi.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "mutex_share_cross_multi",
+        "per-case",
+        "mutex_share_cross_multi",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "nested_unranked_lock_and_recursive_acquisition_are_refused_fail_closed",
+                nested_unranked_lock_and_recursive_acquisition_are_refused_fail_closed as fn(),
+            ),
+            (
+                "reentrant_nested_lock_of_same_mutex_is_refused_fail_closed",
+                reentrant_nested_lock_of_same_mutex_is_refused_fail_closed as fn(),
+            ),
+            (
+                "nested_spawn_crossing_is_refused_by_emission_and_interpreter",
+                nested_spawn_crossing_is_refused_by_emission_and_interpreter as fn(),
+            ),
+            (
+                "two_distinct_mutexes_protecting_same_payload_is_refused_fail_closed",
+                two_distinct_mutexes_protecting_same_payload_is_refused_fail_closed as fn(),
+            ),
+            (
+                "child_access_under_second_distinct_mutex_guard_is_refused_fail_closed",
+                child_access_under_second_distinct_mutex_guard_is_refused_fail_closed as fn(),
+            ),
+            (
+                "gateway_parallel_two_distinct_mutexes_over_shared_payload_is_unsafe",
+                gateway_parallel_two_distinct_mutexes_over_shared_payload_is_unsafe as fn(),
+            ),
+            (
+                "multi_payload_aggregate_share_under_mutex_is_refused_fail_closed",
+                multi_payload_aggregate_share_under_mutex_is_refused_fail_closed as fn(),
+            ),
+            (
+                "unguarded_reach_of_second_payload_inside_crossing_is_refused_fail_closed",
+                unguarded_reach_of_second_payload_inside_crossing_is_refused_fail_closed as fn(),
+            ),
+            (
+                "second_payload_accessed_under_first_mutex_guard_is_refused_fail_closed",
+                second_payload_accessed_under_first_mutex_guard_is_refused_fail_closed as fn(),
+            ),
+            (
+                "canonical_single_wrapper_single_payload_single_mutex_crossing_succeeds",
+                canonical_single_wrapper_single_payload_single_mutex_crossing_succeeds as fn(),
+            ),
+            (
+                "gateway_parallel_canonical_single_wrapper_single_payload_single_mutex_is_safe",
+                gateway_parallel_canonical_single_wrapper_single_payload_single_mutex_is_safe
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/mutex_share_cross_multi.verdicts.lock"));
 }

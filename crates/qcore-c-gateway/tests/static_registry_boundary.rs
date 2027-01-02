@@ -23,8 +23,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_available, g};
+use clang_gap::{G, clang_available};
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 #[test]
 fn file_scope_static_store_of_tracked_allocation_is_refused() {
@@ -38,8 +51,14 @@ fn file_scope_static_store_of_tracked_allocation_is_refused() {
     ] {
         let run = g(source);
         assert!(!run.safe(), "must never certify Safe: {source}\n{run:?}");
-        assert!(run.unknown(), "must refuse fail-closed as Unknown: {source}\n{run:?}");
-        assert!(!run.has("Leak"), "must not report a false per-call leak: {source}\n{run:?}");
+        assert!(
+            run.unknown(),
+            "must refuse fail-closed as Unknown: {source}\n{run:?}"
+        );
+        assert!(
+            !run.has("Leak"),
+            "must not report a false per-call leak: {source}\n{run:?}"
+        );
         assert!(
             run.refused_prefix("publication of a tracked resource into the static-storage object"),
             "must name static-storage publication refusal: {source}\n{run:?}"
@@ -59,8 +78,14 @@ fn extern_global_store_of_tracked_allocation_is_refused() {
     ] {
         let run = g(source);
         assert!(!run.safe(), "must never certify Safe: {source}\n{run:?}");
-        assert!(run.unknown(), "must refuse fail-closed as Unknown: {source}\n{run:?}");
-        assert!(!run.has("Leak"), "must not report a false per-call leak: {source}\n{run:?}");
+        assert!(
+            run.unknown(),
+            "must refuse fail-closed as Unknown: {source}\n{run:?}"
+        );
+        assert!(
+            !run.has("Leak"),
+            "must not report a false per-call leak: {source}\n{run:?}"
+        );
         assert!(
             run.refused_prefix("publication of a tracked resource into the static-storage object"),
             "must name static-storage publication refusal: {source}\n{run:?}"
@@ -80,8 +105,14 @@ fn function_local_static_store_of_tracked_allocation_is_refused() {
     ] {
         let run = g(source);
         assert!(!run.safe(), "must never certify Safe: {source}\n{run:?}");
-        assert!(run.unknown(), "must refuse fail-closed as Unknown: {source}\n{run:?}");
-        assert!(!run.has("Leak"), "must not report a false per-call leak: {source}\n{run:?}");
+        assert!(
+            run.unknown(),
+            "must refuse fail-closed as Unknown: {source}\n{run:?}"
+        );
+        assert!(
+            !run.has("Leak"),
+            "must not report a false per-call leak: {source}\n{run:?}"
+        );
         assert!(
             run.refused_prefix("publication of a tracked resource into the static-storage object"),
             "must name static-storage publication refusal: {source}\n{run:?}"
@@ -102,8 +133,14 @@ fn static_struct_member_store_of_tracked_allocation_is_refused() {
     ] {
         let run = g(source);
         assert!(!run.safe(), "must never certify Safe: {source}\n{run:?}");
-        assert!(run.unknown(), "must refuse fail-closed as Unknown: {source}\n{run:?}");
-        assert!(!run.has("Leak"), "must not report a false per-call leak: {source}\n{run:?}");
+        assert!(
+            run.unknown(),
+            "must refuse fail-closed as Unknown: {source}\n{run:?}"
+        );
+        assert!(
+            !run.has("Leak"),
+            "must not report a false per-call leak: {source}\n{run:?}"
+        );
         assert!(
             run.refused_prefix("publication of a tracked resource into the static-storage object"),
             "must name static-storage publication refusal: {source}\n{run:?}"
@@ -135,4 +172,50 @@ fn positive_controls_without_static_tracked_publication_remain_safe() {
             "positive control must certify Safe with rechecked certificate: {source}\n{run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/static_registry_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "static_registry_boundary",
+        "subject",
+        "static_registry_boundary",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "file_scope_static_store_of_tracked_allocation_is_refused",
+                file_scope_static_store_of_tracked_allocation_is_refused as fn(),
+            ),
+            (
+                "extern_global_store_of_tracked_allocation_is_refused",
+                extern_global_store_of_tracked_allocation_is_refused as fn(),
+            ),
+            (
+                "function_local_static_store_of_tracked_allocation_is_refused",
+                function_local_static_store_of_tracked_allocation_is_refused as fn(),
+            ),
+            (
+                "static_struct_member_store_of_tracked_allocation_is_refused",
+                static_struct_member_store_of_tracked_allocation_is_refused as fn(),
+            ),
+            (
+                "positive_controls_without_static_tracked_publication_remain_safe",
+                positive_controls_without_static_tracked_publication_remain_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/static_registry_boundary.verdicts.lock"));
 }

@@ -1,0 +1,232 @@
+{
+  "cases": {
+    "direct_contracted_helper_call_certifies_safe#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "72724191db63a0c8e33bbf244de0effc4888f47bbf8c43a095956becd3d7f301",
+      "verdict": "Safe"
+    },
+    "direct_contracted_helper_call_certifies_safe#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e0b583ebbc13e38542d9da4a0402c2152132f8735c36b98d1a35cf9d5944f2ec",
+      "verdict": "Safe"
+    },
+    "direct_invocation_wrapper_validates_and_certifies_safe#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `cb`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a8762aba63e55e0734be16ee6784ccdc0f6af0c82b30250e82f3f1ebc38e81dc",
+      "verdict": "Unknown"
+    },
+    "direct_invocation_wrapper_validates_and_certifies_safe#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `cb`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "447bd37d315c3d5e475f852c730e4011a7e04d27df5b2e277543d35bc8cb0002",
+      "verdict": "Unknown"
+    },
+    "formal_callback_stored_in_frame_map_with_tracked_alloc_stays_unknown#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "82769507302a9bc0bd2bcadff354d5c4611bbd057d73a582cdfee9fa17d0e837",
+      "verdict": "Unknown"
+    },
+    "formal_callback_stored_in_frame_map_with_tracked_alloc_stays_unknown#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d74c4bb10a15c555618accb41547aedcc3aeb5c4232ac87cfd57a2dd4aa50562",
+      "verdict": "Unknown"
+    },
+    "formal_callback_stored_in_frame_map_with_tracked_alloc_stays_unknown#03": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "33155e0f901936a43a4a60d9ac8261815308b41f4e0613c2c2d00918ec84ced1",
+      "verdict": "Unknown"
+    },
+    "formal_callback_stored_in_frame_map_without_tracked_alloc_stays_unknown#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "56cb37e573076c7a5f217549d24697b617ab9436590b721982f57d985850dfcd",
+      "verdict": "Unknown"
+    },
+    "formal_callback_stored_in_frame_map_without_tracked_alloc_stays_unknown#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cea9cc4136bcfec8efff01f725c348582b489d9fb327b28c51ed1d880cf2aca4",
+      "verdict": "Unknown"
+    },
+    "formal_callback_stored_in_frame_map_without_tracked_alloc_stays_unknown#03": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "37adfb9a37be2f9146c42d68aa1389e58e255d55681cbf872a0ea5ead5978715",
+      "verdict": "Unknown"
+    },
+    "mutable_frame_array_map_with_tracked_alloc_stays_unknown#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cb16d76053a5dfe7b2ce452e13d1c6b7be2f4129e9f6986825b3f012b137d165",
+      "verdict": "Unknown"
+    },
+    "mutable_frame_array_map_with_tracked_alloc_stays_unknown#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e979c2e3fb1f2894485bb108a0a1de86f280be50d6eec5a608a258af883bae40",
+      "verdict": "Unknown"
+    },
+    "mutable_frame_array_map_without_tracked_alloc_stays_unknown#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "77cd5e2b2b1d93d3e3cceabcda688a12cc3742a2e8715b86a7d57134e572d77d",
+      "verdict": "Unknown"
+    },
+    "mutable_frame_array_map_without_tracked_alloc_stays_unknown#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cdd9646de48228cf5ee6ef6f86822387a4bc827863424086a32af1453788222a",
+      "verdict": "Unknown"
+    },
+    "mutable_frame_struct_map_with_tracked_alloc_stays_unknown#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b029886a19bdf3f1e774c094a6c5668132076c6ee2120ca5ac3324be33f79ed0",
+      "verdict": "Unknown"
+    },
+    "mutable_frame_struct_map_with_tracked_alloc_stays_unknown#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "330945e8bdebc1df13c80e27394c19408fb1c05241b9d410e44ec2ca1b72577d",
+      "verdict": "Unknown"
+    },
+    "mutable_frame_struct_map_without_tracked_alloc_stays_unknown#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d6b523a74eac07cb85d0d8934c8ab71fecb31863d13dba3fd6e9a4cd005e7ce5",
+      "verdict": "Unknown"
+    },
+    "mutable_frame_struct_map_without_tracked_alloc_stays_unknown#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3a1b32a4b7dbaae392f6021a7399c179a4bf50dfc5db50a0d20ba9037091a8d3",
+      "verdict": "Unknown"
+    },
+    "rule_13y_withdraws_invoked_clause_when_body_stores_cb_in_frame_map#01": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"call to `invoke_via_frame_map`: its body in this unit does not validate the declared callback clause (callback-withdrawn)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3a0dea3980fa4bcdb22ee197fb2c4810737b01812bbad087b92809598185687e",
+      "verdict": "Unknown"
+    },
+    "rule_13y_withdraws_invoked_clause_when_body_stores_cb_in_frame_map#02": {
+      "contracts": "callback_stored_in_frame_map",
+      "contracts_sha256": "944ac81212e294b784dd33f06a1696b5846356259fb8bb5f0b474791fe1d2aff",
+      "diagnostics": [
+        "Unsupported { description: \"braced initializer, expression, or declaration is not modeled\" }",
+        "Unsupported { description: \"call to `invoke_via_frame_map`: its body in this unit does not validate the declared callback clause (callback-withdrawn)\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "57b7d9ffdd448002d0c92ea3b1a4848db486a1d4ed8f6463451549cbadf39cac",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callback_stored_in_frame_map"
+}

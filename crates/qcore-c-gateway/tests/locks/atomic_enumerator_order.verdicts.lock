@@ -1,0 +1,97 @@
+{
+  "cases": {
+    "g_refuses_consume_invalid_and_unevaluated_enumerator_orders#01": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"memory_order_consume load `__c11_atomic_load` is not represented by the weak-memory model (CG28)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b17720b41e386516a7adc439c88b630148ee4ff53d0c83dfafc5888bcaede149",
+      "verdict": "Unknown"
+    },
+    "g_refuses_consume_invalid_and_unevaluated_enumerator_orders#02": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"memory order of atomic `__c11_atomic_load` is not valid for its operation (C11 7.17.7)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "319b9b882a55be961841d1b8f3096afefe6b3568efce4b2307cdb36a2dc0e8f5",
+      "verdict": "Unknown"
+    },
+    "g_refuses_consume_invalid_and_unevaluated_enumerator_orders#03": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"memory order of atomic `__c11_atomic_store` is not valid for its operation (C11 7.17.7)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f28818b25f84cc3274daa737bbc56fb670ac49c12063d1026c7b99df7d653648",
+      "verdict": "Unknown"
+    },
+    "g_refuses_consume_invalid_and_unevaluated_enumerator_orders#04": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"memory order of atomic `__c11_atomic_load` is not an integer constant the atomic route evaluates (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ca40e2c28ab8920502793c84fc15775af4e79e9ef3e22592287e2e6f92a50518",
+      "verdict": "Unknown"
+    },
+    "g_refuses_consume_invalid_and_unevaluated_enumerator_orders#05": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"memory order of atomic `__c11_atomic_load` is not an integer constant the atomic route evaluates (CG19)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c897baca14b713fab190c224320932d58cbb6798266ef427e98462ea6fb29f3b",
+      "verdict": "Unknown"
+    },
+    "g_routes_standard_memory_order_enumerators#01": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5d3c858fc68f6f7dab772601ff4bd935c478cc06b942fd01bedf6122b7b1b0c9",
+      "verdict": "Safe"
+    },
+    "g_routes_standard_memory_order_enumerators#02": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b157bb52ad42c9939f5359770c887c12daa8a78e7efc9432cc7df19ab8eda10d",
+      "verdict": "Safe"
+    },
+    "g_routes_standard_memory_order_enumerators#03": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c4926a0afca6175b8d565ddaebef3cbfc4bdbb470b719c7c74623e7d043721dd",
+      "verdict": "Safe"
+    },
+    "g_routes_standard_memory_order_enumerators#04": {
+      "contracts": "atomic_enumerator_order",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7ee4e6320b1f4a09e98e46403b4472120d969b18f97c14f5650f2a65bc465fb7",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "atomic_enumerator_order"
+}

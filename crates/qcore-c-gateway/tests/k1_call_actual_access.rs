@@ -24,12 +24,14 @@
 //! type, so the typed actual (rule 10k(3), rule 10n(1)) decides and needs the
 //! never-bound premise rule 75 corrects.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -99,13 +101,14 @@ fn key(kind: &LegacyDiagnosticKind) -> String {
 
 fn outcome(body: &str) -> (&'static str, Vec<String>) {
     let source = format!("{DECLARATIONS}\n{body}");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     let status = match &result {
@@ -231,11 +234,14 @@ fn other_shapes_keep_their_refusals() {
         "Unknown",
         &[GATE],
     );
+    // Deliberate pin update, card W44-CALL-ARGUMENT-UNTYPED-ACTUAL: a scalar
+    // array member is non-pointer storage inside `*t`, so its address is read
+    // at a `Borrowed` position; after a release of `t` it is still accused.
     expect(
         "array member address",
         "long w(t_t *t) {\n d_len(&(t)->a);\n return 0;\n}",
-        "Unknown",
-        &[GATE],
+        "Safe",
+        &[],
     );
     expect(
         "custody-taking position",
@@ -263,4 +269,45 @@ fn loops_are_unchanged() {
         "long w(t_t *t, int c) {\n while (c--) {\n  d_len(&(t)->n);\n  k_free(t);\n }\n return 0;\n}",
     );
     assert_ne!(status, "Safe", "a root released in the loop body: {keys:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/k1_call_actual_access.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "k1_call_actual_access",
+        "w",
+        "k1_call_actual_access",
+        &verdict_lock::canonical_contracts_sha256(&[
+            (
+                "descriptor_generic.qv",
+                include_str!("fixtures/contracts/descriptor_generic.qv"),
+            ),
+            (
+                "derived_result_generic.qv",
+                include_str!("fixtures/contracts/derived_result_generic.qv"),
+            ),
+        ]),
+        &[
+            (
+                "a_parenthesised_member_address_is_read_as_the_plain_one",
+                a_parenthesised_member_address_is_read_as_the_plain_one as fn(),
+            ),
+            (
+                "the_plain_spelling_is_unchanged",
+                the_plain_spelling_is_unchanged as fn(),
+            ),
+            (
+                "other_shapes_keep_their_refusals",
+                other_shapes_keep_their_refusals as fn(),
+            ),
+            ("loops_are_unchanged", loops_are_unchanged as fn()),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/k1_call_actual_access.verdicts.lock"));
 }

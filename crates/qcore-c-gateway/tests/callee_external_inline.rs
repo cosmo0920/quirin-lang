@@ -32,21 +32,24 @@
 //!      summary and leave their caller fail-closed `Unknown`.
 //! - Positive controls:
 //!   4. `static inline void internal_helper(void *p) { r_borrow_code(p); }`
-//!      and `static inline void internal_free(void *p) { q_free(p); }`
-//!      (internal linkage) publish validated summaries and their callers
-//!      certify `Safe` with certificate recheck.
+//!   and `static inline void internal_free(void *p) { q_free(p); }`
+//!   (internal linkage) publish validated summaries and their callers
+//!   certify `Safe` with certificate recheck.
 //!   5. An explicit contract declared for an `inline` function governs call
-//!      sites so its caller certifies `Safe` with certificate recheck.
+//!   sites so its caller certifies `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -136,13 +139,14 @@ impl CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -309,4 +313,46 @@ void subject(void) { void *p = q_alloc(); ext_contracted_borrow(p); q_free(p); }
         res.safe(),
         "explicit contract declared for external inline callee must govern call sites and certify Safe:\n{res:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/callee_external_inline.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "callee_external_inline",
+        "subject",
+        "callee_external_inline",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "callee_external_inline.qcore",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "bare_inline_helper_publishes_no_summary_and_caller_stays_unknown",
+                bare_inline_helper_publishes_no_summary_and_caller_stays_unknown as fn(),
+            ),
+            (
+                "extern_inline_helper_publishes_no_summary_and_caller_stays_unknown",
+                extern_inline_helper_publishes_no_summary_and_caller_stays_unknown as fn(),
+            ),
+            (
+                "gnu_inline_and_prior_inline_decl_stay_unknown",
+                gnu_inline_and_prior_inline_decl_stay_unknown as fn(),
+            ),
+            (
+                "static_inline_helper_publishes_summary_and_caller_certifies_safe",
+                static_inline_helper_publishes_summary_and_caller_certifies_safe as fn(),
+            ),
+            (
+                "explicitly_contracted_external_inline_governs_call_site",
+                explicitly_contracted_external_inline_governs_call_site as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/callee_external_inline.verdicts.lock"));
 }

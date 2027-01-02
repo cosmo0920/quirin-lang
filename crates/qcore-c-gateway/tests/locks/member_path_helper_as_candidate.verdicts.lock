@@ -1,0 +1,99 @@
+{
+  "cases": {
+    "contracted_borrowed_candidate_registered_into_callback_member_certifies_safe#01": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d41a507cfb18a43b44997264e86345d99b63d6c9e2c9de1ec25b2e067658baf2",
+      "verdict": "Safe"
+    },
+    "contracted_helper_destroyer_registered_into_callback_member_stays_unknown#01": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [
+        "Unsupported { description: \"call to `dispatch_done`: callback `thr_destroy` (from `cb_ctx.on_done`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7ebcaac0d95a9e886ad459d7a597ad49f1d6b4a1331e2e7a5a74e64ff65df263",
+      "verdict": "Unknown"
+    },
+    "direct_call_of_contracted_borrowed_helper_certifies_safe#01": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8554641572203364f53384ce13ac1689f1f3309b6baae27617df8af211f3c217",
+      "verdict": "Safe"
+    },
+    "direct_call_of_contracted_helper_destroyer_certifies_safe#01": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0262b7d72a03e106ab44df1ec22da52e4b0e2e07b2fb9b45ded89519178e8b05",
+      "verdict": "Safe"
+    },
+    "direct_call_of_contracted_helper_destroyer_certifies_safe#02": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [
+        "Unsupported { description: \"call to `thr_destroy`: the callbacks stored in `thr.cb_destroy` are not a closed set of functions (no store into `thr.cb_destroy` in this unit names a function) (callback-member-open)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0262b7d72a03e106ab44df1ec22da52e4b0e2e07b2fb9b45ded89519178e8b05",
+      "verdict": "Unknown"
+    },
+    "direct_call_of_uncontracted_helper_destroyer_stays_unknown#01": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `destroy_item`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df1a0c7c6365ec04b21fd737be3685bb33f94e04511b017e195755d178d6d6f8",
+      "verdict": "Unknown"
+    },
+    "mixed_borrowed_and_contracted_helper_destroyer_member_candidates_stay_unknown#01": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [
+        "Unsupported { description: \"call to `dispatch_done`: callback `thr_destroy` (from `cb_ctx.on_done`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8974f13a61ad547a43714ad0d2b6888ede0724cbd2e2a0ff67412a004b01fbeb",
+      "verdict": "Unknown"
+    },
+    "mixed_borrowed_and_uncontracted_helper_destroyer_member_candidates_stay_unknown#01": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [
+        "Unsupported { description: \"call to `dispatch_done`: callback `destroy_item` (from `cb_ctx.on_done`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "90c5820e2aa22bdb3a39b068538380f4cd34a41c101dced3ad053fe90e01a330",
+      "verdict": "Unknown"
+    },
+    "uncontracted_helper_destroyer_registered_into_callback_member_stays_unknown#01": {
+      "contracts": "member_path_helper_as_candidate",
+      "contracts_sha256": "fbfe2187bc7d8d42f7286feedb884ba34c10609f01a67932792ea23cceeeaecf",
+      "diagnostics": [
+        "Unsupported { description: \"call to `dispatch_done`: callback `destroy_item` (from `cb_ctx.on_done`) has no contract in force (callback-uncontracted)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7714cd7b927bc335610af8a18595fa39fdd7abe64cb39517301cc5e3792399b7",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_path_helper_as_candidate"
+}

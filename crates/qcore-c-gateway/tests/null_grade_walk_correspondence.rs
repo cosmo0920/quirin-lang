@@ -21,10 +21,13 @@
 //! All C fixtures are LLP64-safe (`__SIZE_TYPE__` instead of `size_t` /
 //! `unsigned long`, no plain `long` at contract positions, no `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
-use qcore_c_gateway::null_deref::{NullFunctionRow, analyze_null_c11};
+use qcore_c_gateway::null_deref::NullFunctionRow;
 use qcore_contract::bounds_contract::{BoundsContracts, load_bounds_contract_sources};
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_core::null_deref::{
@@ -33,6 +36,30 @@ use qcore_core::null_deref::{
 };
 use qcore_core::usage::Usage;
 use qcore_schemas::contract::ResourceContracts;
+
+/// Runs the null consumer, and reports each analysed function to the lock replay.
+fn analyze_null_c11(
+    unit: &C11TranslationUnit<'_>,
+    functions: &[String],
+    resource: &ResourceContracts,
+    bounds: &BoundsContracts,
+) -> Result<qcore_c_gateway::null_deref::NullUnitReport, String> {
+    let report = qcore_c_gateway::null_deref::analyze_null_c11(unit, functions, resource, bounds)?;
+    for row in &report.functions {
+        verdict_lock::record_running_case(
+            &format!(
+                "// function: {}\n// contracts: {resource:?} {bounds:?}\n{}",
+                row.function, unit.source
+            ),
+            row.verdict,
+            row.checks
+                .iter()
+                .map(|check| check.outcome.to_string())
+                .collect(),
+        );
+    }
+    Ok(report)
+}
 
 // LLP64-safe: `__SIZE_TYPE__` matches `usize` on both LP64 Linux and LLP64 MSVC.
 const DECLARATIONS: &str = "\
@@ -124,7 +151,10 @@ fn first_and_nullness_join_and_seq_monotonicity_match_l07_usage() {
         let joined = non_null.join(other);
         assert!(!joined.is_non_null(), "join must not upgrade to NonNull");
         let outcome = check(&joined, false);
-        assert!(!outcome.discharged(), "deref of joined pointer must not discharge");
+        assert!(
+            !outcome.discharged(),
+            "deref of joined pointer must not discharge"
+        );
         let (verdict, _) = null_verdict(&[outcome], &[]);
         assert_ne!(verdict, NullVerdict::Safe);
     }
@@ -252,7 +282,9 @@ fn negative_deref_before_later_null_check_stays_non_safe() {
         "dereference before a later NULL check must stay non-Safe: {row:#?}"
     );
     assert!(
-        !row.checks.is_empty() && row.checks[0].outcome != "proved" && row.checks[0].outcome != "moved",
+        !row.checks.is_empty()
+            && row.checks[0].outcome != "proved"
+            && row.checks[0].outcome != "moved",
         "first dereference before the later check must remain undischarged: {row:#?}"
     );
 }
@@ -366,4 +398,55 @@ contract {
         declared_row.clause_standing[0].standing, "stronger-than-necessary",
         "{declared_row:#?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/null_grade_walk_correspondence.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "null_grade_walk_correspondence",
+        "per-case",
+        "null_grade_walk_correspondence",
+        &verdict_lock::canonical_contracts_sha256(&[("ngwc_resource.qv", RESOURCE_QV)]),
+        &[
+            (
+                "first_and_nullness_join_and_seq_monotonicity_match_l07_usage",
+                first_and_nullness_join_and_seq_monotonicity_match_l07_usage as fn(),
+            ),
+            (
+                "negative_branch_join_nonnull_and_null_deref_stays_non_safe",
+                negative_branch_join_nonnull_and_null_deref_stays_non_safe as fn(),
+            ),
+            (
+                "negative_branch_join_nonnull_and_maybe_deref_stays_non_safe",
+                negative_branch_join_nonnull_and_maybe_deref_stays_non_safe as fn(),
+            ),
+            (
+                "negative_deref_before_later_null_check_stays_non_safe",
+                negative_deref_before_later_null_check_stays_non_safe as fn(),
+            ),
+            (
+                "negative_partial_branch_formal_deref_does_not_infer_precondition_and_stays_non_safe",
+                negative_partial_branch_formal_deref_does_not_infer_precondition_and_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "positive_dominating_null_check_before_deref_certifies_safe",
+                positive_dominating_null_check_before_deref_certifies_safe as fn(),
+            ),
+            (
+                "positive_declared_clause_standing_and_unconditional_inference_match_first_grade",
+                positive_declared_clause_standing_and_unconditional_inference_match_first_grade
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/null_grade_walk_correspondence.verdicts.lock"
+    ));
 }

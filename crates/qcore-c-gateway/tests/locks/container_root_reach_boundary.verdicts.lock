@@ -1,0 +1,103 @@
+{
+  "cases": {
+    "container_loaded_from_uncontracted_call_stays_non_safe#01": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `get_container`\" }",
+        "Unsupported { description: \"publication by `c_push` into a container this function does not show outlives it (`c`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3683387b5aa28a53312fd6ecdc695e8790db20bca10d017c858b10842ed9f31f",
+      "verdict": "Unknown"
+    },
+    "formal_container_released_in_body_stays_non_safe#01": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"c\" }",
+        "Unsupported { description: \"publication by `c_push` into a container this function does not show outlives it (`c`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e1340ffc7b31ecdbe395aed5bf76035cefa24d89fb3ff3f383dbd68adeebd853",
+      "verdict": "Unknown"
+    },
+    "local_unattached_container_out_of_scope_stays_non_safe#01": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [
+        "Unsupported { description: \"publication by `c_push` into a container this function does not show outlives it (`& local`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d5b0cd752e9e7d5714e090838dce798d471969c4bf19f59333f57efffaa4fa6e",
+      "verdict": "Unknown"
+    },
+    "overwritten_derived_container_pointer_before_push_stays_non_safe#01": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"c\" }",
+        "Unsupported { description: \"publication by `c_push` into a container this function does not show outlives it (`d`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "87d3f8164badd1d55b48aa95405d289ab62c5d06646ec5987d7b17c846d4c14e",
+      "verdict": "Unknown"
+    },
+    "pointer_valued_global_container_stays_non_safe#01": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [
+        "Unsupported { description: \"publication by `c_push` into a container this function does not show outlives it (`global_container_ptr`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cd39a770e00e382717ce58d03b28fc71cd368b1e97065527aa9228992c8cf12d",
+      "verdict": "Unknown"
+    },
+    "publication_into_unrebound_formal_container_certifies_safe#01": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d3f811c44c486136bbd393b33bb85d21b9ccc2af170646cdecd958c8bddab700",
+      "verdict": "Safe"
+    },
+    "publication_into_unrebound_formal_member_and_derived_local_certifies_safe#01": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "82ff457a3ec54c89258eeee324ebba459012b6decd03b7b76d36e159cb18a918",
+      "verdict": "Safe"
+    },
+    "publication_into_unrebound_formal_member_and_derived_local_certifies_safe#02": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0fb1d7a3d42111771b1c948c549018a8d13311d338a124c91e9a58e08e9cad1f",
+      "verdict": "Safe"
+    },
+    "rebound_container_formal_before_push_stays_non_safe#01": {
+      "contracts": "container_root_reach_boundary",
+      "contracts_sha256": "6f79455e7b991efa505505b2d955bea4f7e0931c5a765946fe3e61791574431c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"alt\" }",
+        "Unsupported { description: \"publication by `c_push` into a container this function does not show outlives it (`c`)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "19660aa252009ea1b16f20091fd1cbac8ef9f5f5715610689b751a0d6e73cc8f",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "container_root_reach_boundary"
+}

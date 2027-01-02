@@ -22,6 +22,9 @@
 //! `extract_atomic_publication_source`, while canonical release-store /
 //! acquire-load publication succeeds.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use qcore_c_gateway::atomic_publication_source::{
     AtomicPublicationExecutionBounds, AtomicPublicationOrder, AtomicPublicationSourceCertificate,
     AtomicPublicationSourceProfile, AtomicPublicationSourceRefusal,
@@ -57,7 +60,7 @@ fn clang_atomic_ast_available() -> bool {
 fn check(
     source: &str,
 ) -> Result<AtomicPublicationSourceCertificate, AtomicPublicationSourceRefusal> {
-    extract_atomic_publication_source(
+    let outcome = extract_atomic_publication_source(
         &C11TranslationUnit {
             source,
             ..Default::default()
@@ -73,7 +76,9 @@ fn check(
             publisher_invocations: 1,
             successful_consumer_invocations: 1,
         },
-    )
+    );
+    verdict_lock::record_admission(source, &outcome);
+    outcome
 }
 
 #[test]
@@ -260,4 +265,53 @@ int consume(void) {
             "atomic `__atomic_compare_exchange_n` is routed to the weak-memory model but is not a publication shape this route decides (CG19-PUBLICATION-ONE-FLAG-ONE-PAYLOAD)".into()
         ))
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/arithmetic_rmw_value_domain.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_atomic_ast_available()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "arithmetic_rmw_value_domain",
+        "per-case",
+        "arithmetic_rmw_value_domain",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "positive_canonical_c11_release_store_acquire_load_succeeds",
+                positive_canonical_c11_release_store_acquire_load_succeeds as fn(),
+            ),
+            (
+                "positive_canonical_gnu_release_store_acquire_load_succeeds",
+                positive_canonical_gnu_release_store_acquire_load_succeeds as fn(),
+            ),
+            (
+                "negative_publisher_c11_atomic_fetch_add_refused_fail_closed",
+                negative_publisher_c11_atomic_fetch_add_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_publisher_gnu_atomic_fetch_add_refused_fail_closed",
+                negative_publisher_gnu_atomic_fetch_add_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_consumer_c11_atomic_fetch_sub_refused_fail_closed",
+                negative_consumer_c11_atomic_fetch_sub_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_publisher_c11_atomic_exchange_refused_fail_closed",
+                negative_publisher_c11_atomic_exchange_refused_fail_closed as fn(),
+            ),
+            (
+                "negative_publisher_gnu_atomic_compare_exchange_n_refused_fail_closed",
+                negative_publisher_gnu_atomic_compare_exchange_n_refused_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/arithmetic_rmw_value_domain.verdicts.lock"
+    ));
 }

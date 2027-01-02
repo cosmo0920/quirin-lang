@@ -1,0 +1,317 @@
+{
+  "cases": {
+    "indirect_actuals_at_borrowed_position_certify_safe#01": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cb9c03d430edd4bcd52ac7c77041e67e00896f2b4180510446044d345bbb4f28",
+      "verdict": "Safe"
+    },
+    "indirect_actuals_at_borrowed_position_certify_safe#02": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c5118368e356ed2b543f5c791e081a1322236de670f06f670b69513683c917b8",
+      "verdict": "Safe"
+    },
+    "indirect_actuals_at_borrowed_position_certify_safe#03": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "307fa0d501ba5a85156456f25c4af9aaf63ec8cfc60a10cc4a25742e328e1b79",
+      "verdict": "Safe"
+    },
+    "indirect_actuals_at_consumed_position_stay_refused#01": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2a396d8189af7c2ae10da9670bb90657f4f7789f0b7e8ca9367d86197ebfaeb3",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_consumed_position_stay_refused#02": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "965a8a446176041ae49bf9aa058311a29b09b16921a509c2d9746c0ff18bf150",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_consumed_position_stay_refused#03": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "53c2b8123a6f07ca12788fe066210ac9034b7d5fa9732d78ed3027eb6d8e1ad4",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_consumed_position_stay_refused#04": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2c138d874727aee2f6a83a0d1817ad70c5c4bda9e8a255c1d90af5b94e7e26fb",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_out_position_stay_refused#01": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "039a4cde6dea5d5c2e2f19ff84b8879c3343ac01f1545799459417e2f534d9ec",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_out_position_stay_refused#02": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "726762731ebb7b668cf14248f625a118e1c0d0b91ae4a39492e30906294b8ec5",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_out_position_stay_refused#03": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "13ae7e7f0d63b0cad27c11605200cde5f44430e7fdccabd51f8c18b1116f2be8",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_out_position_stay_refused#04": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f118753fde5e342769c3d3facfe49cf0bded2b39ea0cf236363c3d56303f7736",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_out_position_stay_refused#05": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c9dec4b61f92281b5c9ac5601b27b0ca8b14e33e7799d4bae88bb58c7bc01882",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_owned_position_stay_refused#01": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cfcaed49e6e2cc31aa8c93b45b7c3deeaceff21940ae8d4aa3f7da32050b31f2",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_owned_position_stay_refused#02": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "02f16d990abffbb351c693bb7051f08d423aff0a1a597cbb47ed004a63ea0583",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_owned_position_stay_refused#03": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "356809b90f3bc93545eb49344a690f42a3e76db30233c3bc2f204685f0bd5e49",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_owned_position_stay_refused#04": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4b1808e1f407ff07aef01b59b28773c50b1163d5514e4a4fb24cfcb7c379758d",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_released_position_stay_refused#01": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"release of `p->buf`, a member of the formal `p` (member-release-through-formal)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8dbb2b8881ca1ac6b077cf2537267996d86f2db7ca97645d78983c5da015a997",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_released_position_stay_refused#02": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d01ff29693f0d6ae0a30f738b32f9c4b5241f11afc68e1e900869d231afff73d",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_released_position_stay_refused#03": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f0980fb3c12c4e60a0a76395caa7ea813380766727c42f43d443f776b60bc7b3",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_released_position_stay_refused#04": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f37d428523c3b52e4fd689e61a9605969e9f78a2a49642fe25e042b572d55fa6",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_removed_position_stay_refused#01": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4e92939227cfa420b9bd32b5f2124f279257f903cefebf7d436e4f8ed243fb1b",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_removed_position_stay_refused#02": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9d98f88cf802e43a95185d49d590f6822d7569d09261651e131ae365688b5497",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_removed_position_stay_refused#03": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b65000403e805e3ce9b26e56fba81bf88f1c6c43ae33414d061a6e18487287e0",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_removed_position_stay_refused#04": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "aeca8be5ebbc2fe255c1afbac0ecf7ec9690924964478074322e0e32908b241f",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_stored_position_stay_refused#01": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "efbf1bc4661f4c1dd6a991df90b53715d8bb4a87cddf3e8a9d2754f0491a7595",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_stored_position_stay_refused#02": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "59d93b7e723b164e0527868c855694a0aae9218b7927d95bd57b1ab336ebeed5",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_stored_position_stay_refused#03": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a32d587a2c79112aa4fc0409628146dd08bfebbee5927f4216ba8434405a9a86",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_stored_position_stay_refused#04": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a854bfe95fc83df832806159589f5fbe58f7f546a59b067cf1bc2621d8bbd516",
+      "verdict": "Unknown"
+    },
+    "indirect_actuals_at_variadic_tail_certify_safe#01": {
+      "contracts": "call_argument_custody_position",
+      "contracts_sha256": "cb0ee1b61dd155fc3ed422d24b94e584f53a470fc81a003329ea7546487a153b",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "667d8aae9796ad891602ae991ec5381e9dc8d9e5e28206b965d5ccc9a9ca0101",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "call_argument_custody_position"
+}

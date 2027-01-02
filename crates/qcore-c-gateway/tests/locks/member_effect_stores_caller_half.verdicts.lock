@@ -1,0 +1,88 @@
+{
+  "cases": {
+    "caller_calling_pure_scalar_init_helper_and_freeing_box_certifies_safe#01": {
+      "contracts": "member_effect_stores_caller_half",
+      "contracts_sha256": "657a1861999fba38078af6d4b5c8d6b5f839dfdeb4aab9f820f6c0061288687f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1b1b6474f88559b62b5dc84c5d9644dc38cdbd553096ccae9074b7938ea66b2a",
+      "verdict": "Safe"
+    },
+    "caller_directly_allocating_and_freeing_both_item_and_box_certifies_safe#01": {
+      "contracts": "member_effect_stores_caller_half",
+      "contracts_sha256": "657a1861999fba38078af6d4b5c8d6b5f839dfdeb4aab9f820f6c0061288687f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e7a184080ac5200dba5b14b6f65244c616989b93bcd4c3479e7f3bf415f48adc",
+      "verdict": "Safe"
+    },
+    "formal_parent_caller_cascading_handoff_helper_stays_unknown#01": {
+      "contracts": "member_effect_stores_caller_half",
+      "contracts_sha256": "657a1861999fba38078af6d4b5c8d6b5f839dfdeb4aab9f820f6c0061288687f",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill_box`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "80e658a2510de9c22ca56089dc7a40c6aadeeaf4cec5a3c1ccf16aaf829de72d",
+      "verdict": "Unknown"
+    },
+    "fresh_box_caller_calling_direct_handoff_helper_and_freeing_only_box_stays_unknown#01": {
+      "contracts": "member_effect_stores_caller_half",
+      "contracts_sha256": "657a1861999fba38078af6d4b5c8d6b5f839dfdeb4aab9f820f6c0061288687f",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill_box`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6a142c83744555bc772bf15293463a3c6b858c45d3b4f2e6c748491c12fc7a48",
+      "verdict": "Unknown"
+    },
+    "fresh_box_caller_calling_local_acq_handoff_helper_and_freeing_only_box_stays_unknown#01": {
+      "contracts": "member_effect_stores_caller_half",
+      "contracts_sha256": "657a1861999fba38078af6d4b5c8d6b5f839dfdeb4aab9f820f6c0061288687f",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill_box_local`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c48b3874879fcf3750393bd5fc4068f0de3b578d8716dd9d95df05e15597f8ac",
+      "verdict": "Unknown"
+    },
+    "handoff_helper_body_alone_certifies_safe_under_mes_caller_slot_premise#01": {
+      "contracts": "member_effect_stores_caller_half",
+      "contracts_sha256": "657a1861999fba38078af6d4b5c8d6b5f839dfdeb4aab9f820f6c0061288687f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6b4d92b5dd651756c0724eb26a157fd102c04461feaa26497bd11a0f6e1ca72f",
+      "verdict": "Safe"
+    },
+    "nested_member_handoff_helper_caller_freeing_only_outer_stays_unknown#01": {
+      "contracts": "member_effect_stores_caller_half",
+      "contracts_sha256": "657a1861999fba38078af6d4b5c8d6b5f839dfdeb4aab9f820f6c0061288687f",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill_outer`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4e36ea929f0768d9161b2eeeeea19888e7f98c48e047898039066bb8803a29cf",
+      "verdict": "Unknown"
+    },
+    "stack_local_box_caller_calling_handoff_helper_without_freeing_item_stays_unknown#01": {
+      "contracts": "member_effect_stores_caller_half",
+      "contracts_sha256": "657a1861999fba38078af6d4b5c8d6b5f839dfdeb4aab9f820f6c0061288687f",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `fill_box`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a13bfd81e24aef3267afa82bde3ea5ffe891080ffc771a672597280259e1c59",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_effect_stores_caller_half"
+}

@@ -1,0 +1,219 @@
+{
+  "cases": {
+    "negative_controls_complex_places_at_releasing_formal_refuse#01": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"release of `s->p`, a member of the formal `s` (member-release-through-formal)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1ad6741e680b9c0535457ad3f37e4e7d90c942afecfd38ea52a703baf1166573",
+      "verdict": "Unknown"
+    },
+    "negative_controls_complex_places_at_releasing_formal_refuse#02": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dbde62841646403d4ce5378fe311dd81a8dba14986e9afc1aad660cc082affb4",
+      "verdict": "Unknown"
+    },
+    "negative_controls_complex_places_at_releasing_formal_refuse#03": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3a2b9d6e1e93217e1c2f99e7e274956533b946dc2465f048e86f62bfed23d139",
+      "verdict": "Unknown"
+    },
+    "negative_controls_complex_places_at_releasing_formal_refuse#04": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "efff579abfa00744dcc4337b906be4f5ad64682d177874f765575e4be844d801",
+      "verdict": "Unknown"
+    },
+    "negative_controls_double_dereference_at_releasing_formal_refuse#01": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b5f5a1bdf1aeebddfe83545ae320d9473825a9aab84ac2cb84ec448720259d23",
+      "verdict": "Unknown"
+    },
+    "negative_controls_double_dereference_at_releasing_formal_refuse#02": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e396edf65174eaceadb64f80e14b807123c31b83fd1628cbe484bf68f9247840",
+      "verdict": "Unknown"
+    },
+    "negative_controls_integer_to_pointer_cast_at_releasing_formal_refuse#01": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "29e7f258971bbddcb548dcbc3671206812db4f17d7effcd209ded9d92010bc48",
+      "verdict": "Unknown"
+    },
+    "negative_controls_integer_to_pointer_cast_at_releasing_formal_refuse#02": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "57291b1bc4b9a4fe944c5d9d5e56a3352a83838bd02fbbccf4533cd7c8b54669",
+      "verdict": "Unknown"
+    },
+    "negative_controls_integer_to_pointer_cast_at_releasing_formal_refuse#03": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "35f85bc7480f2e0378bd4aec1e88c33b0c94c87a1f0bf07eb2a7a6dc78c8023d",
+      "verdict": "Unknown"
+    },
+    "negative_controls_mismatched_custody_actuals_refuse#01": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cb99e631e4dcad9d069a81f5c37c5084f4d0a328ab2dea2a9248cc5eafbb2aee",
+      "verdict": "Unknown"
+    },
+    "negative_controls_mismatched_custody_actuals_refuse#02": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f5986d88a99e59de7bb31634eaecd214b7e25f01bac838388862bcdcc45cd270",
+      "verdict": "Unknown"
+    },
+    "negative_controls_mismatched_custody_actuals_refuse#03": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8a042863d6ec9b5f90253aeda3578486ff2fe6a2fe7ef7c79da10ccd57d147eb",
+      "verdict": "Unknown"
+    },
+    "negative_controls_pointer_arithmetic_offset_at_releasing_formal_refuse#01": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ef6607b9b0e09d66601759c5119e4b92871df5be4340ab03be0ffc9a343939b8",
+      "verdict": "Unknown"
+    },
+    "negative_controls_pointer_arithmetic_offset_at_releasing_formal_refuse#02": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "17c2e2175effd55d5bd64da9ba4d2609e504e12a626fa6af213a320bc87eb5c3",
+      "verdict": "Unknown"
+    },
+    "negative_controls_pointer_arithmetic_offset_at_releasing_formal_refuse#03": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `q_free`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e9b82c837868f939ebe24a71d3b622c17d99fdba87bcafa63c0aa7596233f44b",
+      "verdict": "Unknown"
+    },
+    "positive_controls_value_preserving_cast_and_plain_name_certify_safe#01": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e6bdd0e7eaf2746c5852e36c369349ba9148ab21cfd09f0c4fcd7ad53e3be5e8",
+      "verdict": "Safe"
+    },
+    "positive_controls_value_preserving_cast_and_plain_name_certify_safe#02": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "74e8e4d4f3fcbdcd53bbc1d38ebe3a3cbf8abd843972bc2a3cd410122f9ef4a7",
+      "verdict": "Safe"
+    },
+    "positive_controls_value_preserving_cast_and_plain_name_certify_safe#03": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fdc014e5dfda85b057856839156bf6df6c2091569b78f418697809aff290e5f8",
+      "verdict": "Safe"
+    },
+    "positive_controls_value_preserving_cast_and_plain_name_certify_safe#04": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fda5647f3e082564662dae0ad886f28d9f7fcd6d63cb248ed6085ca07164de6e",
+      "verdict": "Safe"
+    },
+    "positive_controls_value_preserving_cast_and_plain_name_certify_safe#05": {
+      "contracts": "typed_substitution_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 14 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "793a53818545a237a4bf79aaae7e51e6138e0424239d49de27a2add062138879",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "typed_substitution_residuals"
+}

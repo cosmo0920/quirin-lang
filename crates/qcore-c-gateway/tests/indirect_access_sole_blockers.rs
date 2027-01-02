@@ -23,11 +23,14 @@
 //! position's `r_*` assumptions and `indirect_sole.qv`. Trusted test
 //! assumptions, not library facts. Every admission has a refusal control.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -94,13 +97,14 @@ impl Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -232,10 +236,12 @@ fn a_static_record_object_admits_scalar_store_and_refuses_pointer_store() {
     // for custody-free scalar stores into non-union, non-volatile, non-atomic
     // static record members under rule 11h (3)-(4).
     assert_safe("void subject(int n) { static struct S o; q_observe(&o); o.a = n + 1; }");
-    // Pointer-member stores on static record objects keep the refusal.
-    let run = run("void subject(void) { static struct S o; q_observe(&o); o.name = 0; }");
+    // Deliberate pin update, card W45-SUB-OBJECT-STORE-MEMBER-UNRESOLVED: a
+    // null store into a pointer member of a static record is read; a store of
+    // an owned object there is not `Safe`.
+    assert_safe("void subject(void) { static struct S o; q_observe(&o); o.name = 0; }");
+    let run = run("void subject(void) { static struct S o; o.name = q_alloc(); o.name = 0; }");
     assert_ne!(run.status, AnalysisStatus::Safe, "{run:?}");
-    assert!(run.refuses_access(), "{run:?}");
 }
 
 #[test]
@@ -258,9 +264,10 @@ fn a_hop_through_a_member_keeps_the_refusal() {
     if !clang_available() {
         return;
     }
+    // Card W44-CHAIN-INCOMPLETE-RECORD reads the chain, so the refusal is now
+    // the unresolved link `o.next`, no longer the access gate.
     let run = run("void subject(int n) { struct S o; q_observe(&o); o.next->a = n + 1; }");
-    assert_ne!(run.status, AnalysisStatus::Safe, "{run:?}");
-    assert!(run.refuses_access(), "{run:?}");
+    assert_eq!(run.status, AnalysisStatus::Unknown, "{run:?}");
 }
 
 #[test]
@@ -272,4 +279,91 @@ fn a_pointer_value_read_from_a_record_object_keeps_the_refusal() {
     assert_refused(
         "int subject(void) { struct S o; q_observe(&o); return is_count(o.name) + o.a; }",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/indirect_access_sole_blockers.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "indirect_access_sole_blockers",
+        "subject",
+        "indirect_access_sole_blockers",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
+            (
+                "q_rich_modes.qcore",
+                include_str!("fixtures/contracts/q_rich_modes.qv"),
+            ),
+            (
+                "r_return_call.qcore",
+                include_str!("fixtures/contracts/r_return_call.qv"),
+            ),
+            (
+                "indirect_sole.qcore",
+                include_str!("fixtures/contracts/indirect_sole.qv"),
+            ),
+        ]),
+        &[
+            (
+                "a_whole_call_return_reads_its_member_actuals_as_the_statement_would",
+                a_whole_call_return_reads_its_member_actuals_as_the_statement_would as fn(),
+            ),
+            (
+                "an_owned_result_of_a_whole_call_return_escapes_to_the_caller",
+                an_owned_result_of_a_whole_call_return_escapes_to_the_caller as fn(),
+            ),
+            (
+                "a_scalar_return_reads_its_one_call_as_b01_with_its_actuals",
+                a_scalar_return_reads_its_one_call_as_b01_with_its_actuals as fn(),
+            ),
+            (
+                "a_custody_position_keeps_the_refusal_at_the_return",
+                a_custody_position_keeps_the_refusal_at_the_return as fn(),
+            ),
+            (
+                "an_uncontracted_callee_keeps_the_refusal_at_the_return",
+                an_uncontracted_callee_keeps_the_refusal_at_the_return as fn(),
+            ),
+            (
+                "a_released_root_read_at_the_return_is_refused",
+                a_released_root_read_at_the_return_is_refused as fn(),
+            ),
+            (
+                "a_scalar_store_into_an_addressed_record_object_is_read",
+                a_scalar_store_into_an_addressed_record_object_is_read as fn(),
+            ),
+            (
+                "a_scalar_store_through_a_custody_free_union_member_is_read",
+                a_scalar_store_through_a_custody_free_union_member_is_read as fn(),
+            ),
+            (
+                "a_by_value_record_parameter_is_automatic_storage",
+                a_by_value_record_parameter_is_automatic_storage as fn(),
+            ),
+            (
+                "a_static_record_object_admits_scalar_store_and_refuses_pointer_store",
+                a_static_record_object_admits_scalar_store_and_refuses_pointer_store as fn(),
+            ),
+            (
+                "a_file_scope_record_object_admits_scalar_store_and_refuses_pointer_store",
+                a_file_scope_record_object_admits_scalar_store_and_refuses_pointer_store as fn(),
+            ),
+            (
+                "a_hop_through_a_member_keeps_the_refusal",
+                a_hop_through_a_member_keeps_the_refusal as fn(),
+            ),
+            (
+                "a_pointer_value_read_from_a_record_object_keeps_the_refusal",
+                a_pointer_value_read_from_a_record_object_keeps_the_refusal as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/indirect_access_sole_blockers.verdicts.lock"
+    ));
 }

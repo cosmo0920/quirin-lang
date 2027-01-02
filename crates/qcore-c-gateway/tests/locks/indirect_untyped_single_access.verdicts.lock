@@ -1,0 +1,145 @@
+{
+  "cases": {
+    "cast_of_void_pointer_single_access_stays_non_safe#01": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "UnknownAlias { variable: \"raw\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "62e172302019054cf387d721848147fd0b1694a584138cd650ce8f6633c2bee1",
+      "verdict": "Unknown"
+    },
+    "cast_of_void_pointer_single_access_stays_non_safe#02": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6c8128fe554bda1ee2c01c4a00173876b9c74425e19b91d0d7bbc678de55e679",
+      "verdict": "Unknown"
+    },
+    "cast_of_void_pointer_single_access_stays_non_safe#03": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3af893a34a0fded1eb25cb50d79e80bf3551ec0824eda7e3d9b373b2b1283d17",
+      "verdict": "Unknown"
+    },
+    "cast_of_void_pointer_single_access_stays_non_safe#04": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"unrecognized assignment destination\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1bf5ab3bd8965c108e5e052a14ab19d414416437dce6a3256a6e3e7db8f78ab4",
+      "verdict": "Unknown"
+    },
+    "dereference_of_computed_char_offset_stays_non_safe#01": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a553f52edb0285f1a1e6a53f787cdb294f34db4b176917477bd76807b333e30a",
+      "verdict": "Unknown"
+    },
+    "dereference_of_computed_char_offset_stays_non_safe#02": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"unrecognized assignment destination\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "23a309ff79ed95facc536545c7178c4b356f4cbd45294e844d354661d07d38c3",
+      "verdict": "Unknown"
+    },
+    "dereference_of_computed_char_offset_stays_non_safe#03": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "UnknownAlias { variable: \"item\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8c7e9f75c20d51917a07736b374af25c2b8ffb4e7d656a29f5dc4cbfaa3ffaa9",
+      "verdict": "Unknown"
+    },
+    "fully_typed_scalar_member_read_write_certifies_safe#01": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "daf046f25478c68ea5cc43513d42dac44f36f4b20776f71f9e5b177dcaa77100",
+      "verdict": "Safe"
+    },
+    "fully_typed_scalar_member_read_write_certifies_safe#02": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2ea3efef9e8eb4e76bca2cb210720f49d2868626493417c35dbe87dee9182f7a",
+      "verdict": "Safe"
+    },
+    "incomplete_union_or_unclassified_member_access_stays_non_safe#01": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "baa9c452ad9966a9e20352deb3ca27b32dbb06c1d494325508db616e1adcf72b",
+      "verdict": "Unknown"
+    },
+    "incomplete_union_or_unclassified_member_access_stays_non_safe#02": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "17e3dbda5c85541c6b4bf0a28994bc851c6a7da4d9e0732667963c5662efe5ae",
+      "verdict": "Unknown"
+    },
+    "incomplete_union_or_unclassified_member_access_stays_non_safe#03": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "738bf30e0b3c44b73aa241120926ecdda06ba0d3a8e96390ba572a6cb6310dd6",
+      "verdict": "Unknown"
+    },
+    "incomplete_union_or_unclassified_member_access_stays_non_safe#04": {
+      "contracts": "indirect_untyped_single_access",
+      "contracts_sha256": "23198c714732287546643b3205b7f676b83a2ee422addc3da6edd4ac032e4572",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "73753223cb35a1f1e7cf28094dbf76c80df57162239dbfe99e5eb44a7ebb9df1",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "indirect_untyped_single_access"
+}

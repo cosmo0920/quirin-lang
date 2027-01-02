@@ -167,7 +167,6 @@ const ASSIGNMENT: &str = "unsupported:unsupported assignment expression";
 const BRACED: &str = "unsupported:braced initializer, expression, or declaration is not modeled";
 const STEP: &str = "unsupported:unmodeled increment or decrement expression";
 const INDIRECT: &str = "unsupported:indirect memory access is outside the resource projection";
-const MUTATE: &str = "unsupported:unmodeled expression may mutate a formal resource identity";
 
 // -- Admitted: steps and compound assignments ---------------------------------
 
@@ -321,12 +320,14 @@ fn a_comma_of_three_forms_in_either_clause_is_read_in_order() {
 }
 
 #[test]
-fn a_comma_with_a_pointer_step_keeps_its_refusal() {
+fn a_comma_with_a_pointer_step_is_read_as_its_operands_in_order() {
+    // Deliberate pin update, card CG02-FOR-CLAUSE-SEQUENCES: the clause is its
+    // operands in order, each decided as it is alone.
     expect(
-        "`j--, p++`: a pointer step is not this rule's, so the whole clause refuses",
+        "`j--, p++`: a pointer step beside a scalar step",
         "int w(char *p) { int j; for (j = 5; j > 0; j--, p++) { } return j; }",
-        "Unknown",
-        &[STEP],
+        "Safe",
+        &[],
     );
 }
 
@@ -365,23 +366,25 @@ fn a_comma_store_through_a_local_record_member_is_a_typed_path() {
 #[test]
 fn a_comma_store_through_a_resource_record_keeps_an_older_refusal() {
     expect(
-        "`j--, r->count += 1` through a tracked record: an older route refuses the clause \
-         with a refusal rule 41 never reads, so the rule is not asked",
+        "`j--, r->count += 1` through a tracked record: read in order (card \
+         CG02-FOR-CLAUSE-SEQUENCES), the store keeps the access refusal",
         "void w(void) { struct x_rec *r; __typeof__(r) q = 0; int j; r = x_record(); \
          for (j = 3; j > 0; j--, r->count += 1) { } x_record_free(r); (void) q; }",
         "Unknown",
-        &[INDIRECT, MUTATE],
+        &[INDIRECT],
     );
 }
 
 #[test]
-fn a_comma_store_through_a_released_record_keeps_an_older_refusal() {
+fn a_comma_store_through_a_released_record_is_accused() {
+    // Deliberate pin update, card CG02-FOR-CLAUSE-SEQUENCES: the store is read
+    // in order, so the use after the release is found (was `Unknown`).
     expect(
         "`j--, r->count += 1` after the record's release: never admitted",
         "void w(void) { struct x_rec *r; __typeof__(r) q = 0; int j; r = x_record(); \
          x_record_free(r); for (j = 3; j > 0; j--, r->count += 1) { } (void) q; }",
-        "Unknown",
-        &[INDIRECT, MUTATE],
+        "Unsafe",
+        &["UseAfterRelease", "unknown_alias:r", INDIRECT],
     );
 }
 
@@ -529,8 +532,8 @@ fn verdict_lock_matches() {
                 a_comma_of_three_forms_in_either_clause_is_read_in_order,
             ),
             (
-                "a_comma_with_a_pointer_step_keeps_its_refusal",
-                a_comma_with_a_pointer_step_keeps_its_refusal,
+                "a_comma_with_a_pointer_step_is_read_as_its_operands_in_order",
+                a_comma_with_a_pointer_step_is_read_as_its_operands_in_order,
             ),
             (
                 "a_comma_with_a_volatile_operand_keeps_its_refusal",
@@ -549,8 +552,8 @@ fn verdict_lock_matches() {
                 a_comma_store_through_a_resource_record_keeps_an_older_refusal,
             ),
             (
-                "a_comma_store_through_a_released_record_keeps_an_older_refusal",
-                a_comma_store_through_a_released_record_keeps_an_older_refusal,
+                "a_comma_store_through_a_released_record_is_accused",
+                a_comma_store_through_a_released_record_is_accused,
             ),
             (
                 "a_shadowed_name_keeps_its_refusal",

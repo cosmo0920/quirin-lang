@@ -40,11 +40,14 @@
 //! no hosted headers). Contracts are synthetic `.qv` test assumptions mirroring
 //! `providers/quirin-provider-libc/contracts/libc/dlfcn.qv`.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts, ResourceKind,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::{ResourceParameterMode, ResourceReturnMode};
@@ -127,13 +130,14 @@ struct SubjectRun {
 
 fn analyze_subject(body: &str) -> SubjectRun {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
 
@@ -409,4 +413,64 @@ fn guarded_dlopen_multiple_dlsym_and_dlclose_certifies_safe() {
         "expected zero diagnostics on multiple-lookup positive control, got {:?}",
         run.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/libc_dlsym_handle_lifetime.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "libc_dlsym_handle_lifetime",
+        "w",
+        "libc_dlsym_handle_lifetime",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "libc_dlsym_handle_lifetime.qv",
+            HANDLE_LIFETIME_CONTRACTS,
+        )]),
+        &[
+            (
+                "contracts_pin_dynamic_library_handle_and_untracked_dlsym_return",
+                contracts_pin_dynamic_library_handle_and_untracked_dlsym_return as fn(),
+            ),
+            (
+                "leaking_dlopen_handle_accuses_leak_and_is_not_safe",
+                leaking_dlopen_handle_accuses_leak_and_is_not_safe as fn(),
+            ),
+            (
+                "dlsym_after_dlclose_accuses_use_after_close_and_is_not_safe",
+                dlsym_after_dlclose_accuses_use_after_close_and_is_not_safe as fn(),
+            ),
+            (
+                "invoking_dlsym_fn_ptr_local_after_dlclose_stays_non_safe",
+                invoking_dlsym_fn_ptr_local_after_dlclose_stays_non_safe as fn(),
+            ),
+            (
+                "invoking_dlsym_fn_ptr_cast_after_dlclose_stays_non_safe",
+                invoking_dlsym_fn_ptr_cast_after_dlclose_stays_non_safe as fn(),
+            ),
+            (
+                "freeing_dlsym_result_with_q_free_fails_closed",
+                freeing_dlsym_result_with_q_free_fails_closed as fn(),
+            ),
+            (
+                "freeing_dlopen_handle_with_q_free_accuses_kind_mismatch",
+                freeing_dlopen_handle_with_q_free_accuses_kind_mismatch as fn(),
+            ),
+            (
+                "guarded_dlopen_dlsym_dlclose_certifies_safe",
+                guarded_dlopen_dlsym_dlclose_certifies_safe as fn(),
+            ),
+            (
+                "guarded_dlopen_multiple_dlsym_and_dlclose_certifies_safe",
+                guarded_dlopen_multiple_dlsym_and_dlclose_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/libc_dlsym_handle_lifetime.verdicts.lock"
+    ));
 }

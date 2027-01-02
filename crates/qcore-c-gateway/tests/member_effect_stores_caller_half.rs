@@ -47,12 +47,15 @@
 //! plain `long` at contract positions, no `typedef enum`). Contracts are
 //! synthetic trusted test assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, ContractTrust, LegacyFunctionSummary, LegacyProgramSummary,
     ResourceContracts, ResourceParameterMode, ResourceSummaryRecord, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_c_gateway::member_handoff;
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -104,13 +107,14 @@ fn clang_available() -> bool {
 
 fn analyze(body: &str) -> UnrestrictedLegacyResult {
     let source = format!("{DECLARATIONS}\n{body}");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -156,7 +160,10 @@ fn assert_caller_stays_unknown(label: &str, body: &str, helper: &str) {
     );
 }
 
-fn assert_safe_subject(label: &str, body: &str) -> (LegacyFunctionSummary, Vec<ResourceSummaryRecord>) {
+fn assert_safe_subject(
+    label: &str,
+    body: &str,
+) -> (LegacyFunctionSummary, Vec<ResourceSummaryRecord>) {
     let result = analyze(body);
     let certificate = match result {
         UnrestrictedLegacyResult::Safe(certificate) => certificate,
@@ -355,4 +362,63 @@ void subject(struct q_box *b) {
         member_handoff::premise_carried(&summary),
         "admitted member hand-off body must carry `mes_caller_slot`: {summary:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_effect_stores_caller_half.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_effect_stores_caller_half",
+        "subject",
+        "member_effect_stores_caller_half",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "member_effect_stores_caller_half.qv",
+            CONTRACTS,
+        )]),
+        &[
+            (
+                "fresh_box_caller_calling_direct_handoff_helper_and_freeing_only_box_stays_unknown",
+                fresh_box_caller_calling_direct_handoff_helper_and_freeing_only_box_stays_unknown
+                    as fn(),
+            ),
+            (
+                "fresh_box_caller_calling_local_acq_handoff_helper_and_freeing_only_box_stays_unknown",
+                fresh_box_caller_calling_local_acq_handoff_helper_and_freeing_only_box_stays_unknown
+                    as fn(),
+            ),
+            (
+                "stack_local_box_caller_calling_handoff_helper_without_freeing_item_stays_unknown",
+                stack_local_box_caller_calling_handoff_helper_without_freeing_item_stays_unknown
+                    as fn(),
+            ),
+            (
+                "formal_parent_caller_cascading_handoff_helper_stays_unknown",
+                formal_parent_caller_cascading_handoff_helper_stays_unknown as fn(),
+            ),
+            (
+                "nested_member_handoff_helper_caller_freeing_only_outer_stays_unknown",
+                nested_member_handoff_helper_caller_freeing_only_outer_stays_unknown as fn(),
+            ),
+            (
+                "caller_directly_allocating_and_freeing_both_item_and_box_certifies_safe",
+                caller_directly_allocating_and_freeing_both_item_and_box_certifies_safe as fn(),
+            ),
+            (
+                "caller_calling_pure_scalar_init_helper_and_freeing_box_certifies_safe",
+                caller_calling_pure_scalar_init_helper_and_freeing_box_certifies_safe as fn(),
+            ),
+            (
+                "handoff_helper_body_alone_certifies_safe_under_mes_caller_slot_premise",
+                handoff_helper_body_alone_certifies_safe_under_mes_caller_slot_premise as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/member_effect_stores_caller_half.verdicts.lock"
+    ));
 }

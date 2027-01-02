@@ -53,6 +53,20 @@ const ADMITTED_STORES: &[(&str, &str)] = &[
         "self_or_null_void_place",
         "void subject(pb_istream_t *stream) { stream->state = stream->state ? stream->state : 0; }",
     ),
+    // Deliberate pin update, card W45-SUB-OBJECT-STORE-VALUE-SHAPES: every
+    // arm is a literal or a non-owning member read.
+    (
+        "another_objects_value_in_own_arm",
+        "void subject(pb_istream_t *stream, pb_istream_t *t) { stream->buf = stream->buf ? t->buf : \"x\"; }",
+    ),
+    (
+        "condition_not_the_place",
+        "void subject(pb_istream_t *stream, int n) { stream->buf = n ? stream->buf : \"x\"; }",
+    ),
+    (
+        "both_arms_own",
+        "void subject(pb_istream_t *stream) { stream->buf = stream->buf ? stream->buf : stream->buf; }",
+    ),
 ];
 
 const ADMITTED_RETURNS: &[(&str, &str)] = &[
@@ -72,27 +86,18 @@ const ADMITTED_RETURNS: &[(&str, &str)] = &[
         "return_string_store_negative_constant",
         "int subject(pb_istream_t *stream) { return (stream->errmsg = \"x\"), -1; }",
     ),
+    // Deliberate pin update, card W45-SUB-OBJECT-STORE-VALUE-SHAPES.
+    (
+        "refused_store",
+        "int subject(pb_istream_t *stream, pb_istream_t *t) { return (stream->buf = t->buf), 0; }",
+    ),
 ];
 
 /// A value that may add a reference: `Unknown`, the statement's refusal.
-const REFUSED_STORES: &[(&str, &str)] = &[
-    (
-        "formal_pointer_other_arm",
-        "void subject(pb_istream_t *stream, char *b) { stream->buf = stream->buf ? stream->buf : b; }",
-    ),
-    (
-        "another_objects_value_in_own_arm",
-        "void subject(pb_istream_t *stream, pb_istream_t *t) { stream->buf = stream->buf ? t->buf : \"x\"; }",
-    ),
-    (
-        "condition_not_the_place",
-        "void subject(pb_istream_t *stream, int n) { stream->buf = n ? stream->buf : \"x\"; }",
-    ),
-    (
-        "both_arms_own",
-        "void subject(pb_istream_t *stream) { stream->buf = stream->buf ? stream->buf : stream->buf; }",
-    ),
-];
+const REFUSED_STORES: &[(&str, &str)] = &[(
+    "formal_pointer_other_arm",
+    "void subject(pb_istream_t *stream, char *b) { stream->buf = stream->buf ? stream->buf : b; }",
+)];
 
 /// Another return shape: `Unknown`, the return's refusal.
 const REFUSED_RETURNS: &[(&str, &str)] = &[
@@ -103,10 +108,6 @@ const REFUSED_RETURNS: &[(&str, &str)] = &[
     (
         "non_constant_value",
         "int subject(pb_istream_t *stream, int n) { return (stream->errmsg = \"x\"), n; }",
-    ),
-    (
-        "refused_store",
-        "int subject(pb_istream_t *stream, pb_istream_t *t) { return (stream->buf = t->buf), 0; }",
     ),
     (
         "two_stores",
@@ -127,6 +128,10 @@ const NEVER_SAFE: &[(&str, &str)] = &[
     (
         "released_formal_owner_return",
         "int subject(pb_istream_t *stream) { q_free(stream); return (stream->errmsg = (stream)->errmsg ? (stream)->errmsg : (\"x\")), 0; }",
+    ),
+    (
+        "release_through_copied_value",
+        "void subject(pb_istream_t *stream, pb_istream_t *t) { stream->buf = t->buf; q_free(t->buf); q_free(stream->buf); }",
     ),
     (
         "release_through_kept_value",
@@ -302,7 +307,7 @@ fn verdict_lock_matches() {
     }
     record_case("summary_callee", "fail", SUMMARY);
     record_case("summary_caller", "subject", SUMMARY);
-    assert_eq!(session.len(), 26);
+    assert_eq!(session.len(), 27);
     session.verify_or_emit(include_str!(
         "locks/k3_self_or_literal_errmsg_store.verdicts.lock"
     ));

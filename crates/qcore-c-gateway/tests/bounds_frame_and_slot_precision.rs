@@ -35,6 +35,9 @@
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long`, no
 //! `typedef enum`).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::index_extent::{
@@ -96,6 +99,11 @@ fn analyze_with_contracts(
         .row("subject")
         .unwrap_or_else(|| panic!("`subject` missing from bounds report: {report:#?}"))
         .clone();
+    verdict_lock::record_running_case(
+        &format!("// contracts: {contracts:?}\n{text}"),
+        row.verdict,
+        row.reasons.clone(),
+    );
     (report, row)
 }
 
@@ -343,9 +351,49 @@ fn direct_fixed_size_automatic_array_loop_write_certifies_safe() {
     if !clang_available() {
         return;
     }
-    let (_, row) = analyze(
-        "void subject(void) { int a[4]; for (int i = 0; i < 4; i++) { a[i] = 1; } }",
-    );
+    let (_, row) =
+        analyze("void subject(void) { int a[4]; for (int i = 0; i < 4; i++) { a[i] = 1; } }");
     assert_eq!(row_verdict(&row), BoundsVerdict::Safe, "{row:#?}");
     assert_eq!(row.verdict, "Safe");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/bounds_frame_and_slot_precision.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "bounds_frame_and_slot_precision",
+        "subject",
+        "bounds_frame_and_slot_precision",
+        &verdict_lock::canonical_contracts_sha256(&[]),
+        &[
+            (
+                "pure_frame_loop_and_slot_invalidation_fail_closed",
+                pure_frame_loop_and_slot_invalidation_fail_closed as fn(),
+            ),
+            (
+                "local_helper_without_declared_frame_never_infers_summary",
+                local_helper_without_declared_frame_never_infers_summary as fn(),
+            ),
+            (
+                "loop_with_unmodeled_call_does_not_preserve_non_source_extent",
+                loop_with_unmodeled_call_does_not_preserve_non_source_extent as fn(),
+            ),
+            (
+                "reallocated_pointer_and_moving_slot_get_no_inferred_extent",
+                reallocated_pointer_and_moving_slot_get_no_inferred_extent as fn(),
+            ),
+            (
+                "direct_fixed_size_automatic_array_loop_write_certifies_safe",
+                direct_fixed_size_automatic_array_loop_write_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/bounds_frame_and_slot_precision.verdicts.lock"
+    ));
 }

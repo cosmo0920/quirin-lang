@@ -1,0 +1,104 @@
+{
+  "cases": {
+    "admitted_store_base_readback_recovers_stored_identity_is_safe#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7a9c25832c42ef66bf4cf5eae5611e5bf4de525c13462f583293901b451d4581",
+      "verdict": "Safe"
+    },
+    "array_element_direct_void_readback_release_refuses#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4ce0d996c5286e2ba3cff30e3111b7f8d3213b94f81f661732b452a1d5571218",
+      "verdict": "Unknown"
+    },
+    "array_element_pointer_void_readback_release_refuses#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7d2da8e1bb9275314c658e98660235ee5c0fffff91a702244de12239b23721c4",
+      "verdict": "Unknown"
+    },
+    "formal_owner_typed_readback_borrowed_observe_is_safe#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "00ca732a8de15f9166bff3902368f2f2da7678e7ba0cc1d145d50176db74128a",
+      "verdict": "Safe"
+    },
+    "formal_owner_typed_readback_release_refuses#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f289cc3fe72e6af073ac46548c9f57a27716174be88d160bac0b06384e52ef1e",
+      "verdict": "Unknown"
+    },
+    "formal_owner_void_readback_borrowed_observe_is_safe#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "19fa6d19c13b9f8fd8ebbc1e6135e513a16db5f175b070eec042ebf2ef2d081d",
+      "verdict": "Safe"
+    },
+    "formal_owner_void_readback_release_refuses#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7097fc3f9e4165965cc8604a3f916f5c253cf2dc4efa06b6a93f93ef0e51a1f8",
+      "verdict": "Unknown"
+    },
+    "readback_after_intervening_uncontracted_call_refuses#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `uncontracted_touch`\" }",
+        "Unsupported { description: \"release of `h` through `x_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "df0f95c77e42c02133067615f55bed83670f133742e7a511186ed4b8021e6820",
+      "verdict": "Unknown"
+    },
+    "readback_after_owner_reaches_another_callee_refuses#01": {
+      "contracts": "void_view_readback_boundary",
+      "contracts_sha256": "dd1ed53a04871f57831f9c3169a8260aa8f7aa825581229832ffc8dc4790820c",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"release of `h` through `x_free` with linked fields; sub-field custody is unmodeled\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0655750ba9a5411ae64af5f769d8fcf4ee1c46b94fabda6753968f5b0a0055e9",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "void_view_readback_boundary"
+}

@@ -1,0 +1,75 @@
+{
+  "cases": {
+    "clean_null_guarded_static_destructor_certifies_caller_safe#01": {
+      "contracts": "callee_destructor_summary",
+      "contracts_sha256": "faa0a255ea5b2662dce26b6cd89a971f37bc1111aff681f9c1c6b2f64191ea33",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f7515851dc1ac908fb3928be5be1e837254c5f059f4f5a8aa05bacee03c8093c",
+      "verdict": "Safe"
+    },
+    "clean_static_destructor_certifies_caller_safe#01": {
+      "contracts": "callee_destructor_summary",
+      "contracts_sha256": "faa0a255ea5b2662dce26b6cd89a971f37bc1111aff681f9c1c6b2f64191ea33",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cf945cb9b6ff3459ad5006672b5ba5b2550050b220cc984d45879db0fbcd28a3",
+      "verdict": "Safe"
+    },
+    "conditional_skip_of_free_publishes_no_destructor_summary#01": {
+      "contracts": "callee_destructor_summary",
+      "contracts_sha256": "faa0a255ea5b2662dce26b6cd89a971f37bc1111aff681f9c1c6b2f64191ea33",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `local_destroy`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c4ab9a802e8a7cf3ad78a2131053788bd2acb033e8d5f20470b8a4d0898f1a21",
+      "verdict": "Unknown"
+    },
+    "inline_asm_before_free_publishes_no_destructor_summary#01": {
+      "contracts": "callee_destructor_summary",
+      "contracts_sha256": "faa0a255ea5b2662dce26b6cd89a971f37bc1111aff681f9c1c6b2f64191ea33",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `local_destroy`\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0731c37c0a9f65104c6c06fc58adb5674f1ee959be4c6dd42a578e69b0e6f4b3",
+      "verdict": "Unknown"
+    },
+    "uncontracted_call_after_free_publishes_no_destructor_summary#01": {
+      "contracts": "callee_destructor_summary",
+      "contracts_sha256": "faa0a255ea5b2662dce26b6cd89a971f37bc1111aff681f9c1c6b2f64191ea33",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `local_destroy`\" }",
+        "Unsupported { description: \"call to uncontracted function `opaque_ext`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0fa8e28e03ec4ef602b7714321232a387a9b9e7bdec61ca3bb47c5b9e6c5f197",
+      "verdict": "Unknown"
+    },
+    "uncontracted_call_before_free_publishes_no_destructor_summary#01": {
+      "contracts": "callee_destructor_summary",
+      "contracts_sha256": "faa0a255ea5b2662dce26b6cd89a971f37bc1111aff681f9c1c6b2f64191ea33",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `local_destroy`\" }",
+        "Unsupported { description: \"call to uncontracted function `opaque_ext`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e3e19b7f2626c9565084dfd86333181258896e09bc53cbf9f79958f3ff90409c",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callee_destructor_summary"
+}

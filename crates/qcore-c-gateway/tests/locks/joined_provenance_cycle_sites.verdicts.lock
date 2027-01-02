@@ -1,0 +1,78 @@
+{
+  "cases": {
+    "acyclic_conditional_alloc_and_guarded_free_certifies_safe#01": {
+      "contracts": "joined_provenance_cycle_sites",
+      "contracts_sha256": "60c90dff30b4aebc3edc35bf3a209aad0b33fcad5188a4f0c9a9bc7e016b7dd6",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f035046b71a2f9f9708f13ee695346fba200467800f502c48df9b249b15368e7",
+      "verdict": "Safe"
+    },
+    "loop_born_conditional_alloc_freed_on_separate_flag_stays_non_safe#01": {
+      "contracts": "joined_provenance_cycle_sites",
+      "contracts_sha256": "60c90dff30b4aebc3edc35bf3a209aad0b33fcad5188a4f0c9a9bc7e016b7dd6",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b71200fb1f00e6293a77229d95ec1fdce357d9616a77eb8924621ed1d66b829f",
+      "verdict": "Unsafe"
+    },
+    "loop_born_conditional_alloc_in_loop_and_post_loop_flag_free_stays_non_safe#01": {
+      "contracts": "joined_provenance_cycle_sites",
+      "contracts_sha256": "60c90dff30b4aebc3edc35bf3a209aad0b33fcad5188a4f0c9a9bc7e016b7dd6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"loop re-acquisition: an earlier generation that may be live is still held\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8a6ad069091c32c4d6bbcf4581e16c228efc731352460a5c53cef8fa9efac8c3",
+      "verdict": "Unknown"
+    },
+    "loop_born_conditional_alloc_joining_external_never_settles_release#01": {
+      "contracts": "joined_provenance_cycle_sites",
+      "contracts_sha256": "60c90dff30b4aebc3edc35bf3a209aad0b33fcad5188a4f0c9a9bc7e016b7dd6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"external\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "44319e3391f10dc8c14efc087b2d2899d91138bd9ec6681dd8870c7293c34670",
+      "verdict": "Unknown"
+    },
+    "loop_born_conditional_alloc_overwrite_stays_non_safe#01": {
+      "contracts": "joined_provenance_cycle_sites",
+      "contracts_sha256": "60c90dff30b4aebc3edc35bf3a209aad0b33fcad5188a4f0c9a9bc7e016b7dd6",
+      "diagnostics": [
+        "Leak { acquisition_line: 8 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "16dcad7869cabc1fc6ac2c4dedcba0fea70ad6359803ddb424f3a5d6c6dc9e62",
+      "verdict": "Unsafe"
+    },
+    "off_cycle_conditional_alloc_with_trailing_loop_certifies_safe#01": {
+      "contracts": "joined_provenance_cycle_sites",
+      "contracts_sha256": "60c90dff30b4aebc3edc35bf3a209aad0b33fcad5188a4f0c9a9bc7e016b7dd6",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "af3a7a83766ecf93a319aa785c0b3c7d015e63ad6a04351ad119e6af4d5b9ed6",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "joined_provenance_cycle_sites"
+}

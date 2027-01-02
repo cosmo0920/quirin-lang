@@ -1,0 +1,199 @@
+{
+  "cases": {
+    "assignment_inside_boolean_connective_operand_stays_non_safe#01": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_i`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "74cb1b77a3fbc579a64ef099197094f80407152c2d318e6ee25ca571590498b5",
+      "verdict": "Unknown"
+    },
+    "assignment_inside_boolean_connective_operand_stays_non_safe#02": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_i`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0080034eb7927c80f6582c77aabaa0fa013e887c7085fc15ef774a9e51fcc2c4",
+      "verdict": "Unknown"
+    },
+    "assignment_inside_boolean_connective_operand_stays_non_safe#03": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "73c11fb3d777b6b60a8a5aac18cb53dbc3ee9450d3c079b3f191ce59b7021222",
+      "verdict": "Unknown"
+    },
+    "gnu_omitted_middle_with_unmodeled_or_impure_operand_stays_non_safe#01": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "645ffecf83a7b49417fb960fe1caf652afddb3948d0fdb3efe352f7a6365528e",
+      "verdict": "Unknown"
+    },
+    "gnu_omitted_middle_with_unmodeled_or_impure_operand_stays_non_safe#02": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "adf5e7548df177fdda9b76e900af6571bd811df0a72d43bc9853754e01ab5aa0",
+      "verdict": "Unknown"
+    },
+    "gnu_omitted_middle_with_unmodeled_or_impure_operand_stays_non_safe#03": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"multiple scalar writes in one expression are not modeled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d31be6d0addce66ddf5c0acf3d86e6e6514cf8edf9b9c29b8291a1d324a8e564",
+      "verdict": "Unknown"
+    },
+    "pure_scalar_value_connectives_certify_safe#01": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3addbf42cf60f3acd4a00fb36c633b4d239c39e9567a20798e369aec6d55a020",
+      "verdict": "Safe"
+    },
+    "pure_scalar_value_connectives_certify_safe#02": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "89c80d5c0bd73e4ff46344f0ba8b8d66dd2bf2086bfa58544d7315a10154383b",
+      "verdict": "Safe"
+    },
+    "pure_scalar_value_connectives_certify_safe#03": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9c0b9c784ec924bcfc540c3fb6785d4c4fd04cc26f98d3af2d474fb94f64736d",
+      "verdict": "Safe"
+    },
+    "refused_conditional_inside_call_actual_stays_non_safe#01": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `opaque` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5afc7f58e138cbea59991a92b6a729c923f68d39c27eabb2e19083dfbc3f7a36",
+      "verdict": "Unknown"
+    },
+    "refused_conditional_inside_call_actual_stays_non_safe#02": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2cc5c8639a1e784b685d0941109653547c26e728f9bcaa97ad39645c3e1be92b",
+      "verdict": "Unknown"
+    },
+    "refused_conditional_inside_call_actual_stays_non_safe#03": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `r_borrow_code` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "39bb5df6854688afc514d66b5f1fd0f2ed85f697e9210d8f5b95679625db2f43",
+      "verdict": "Unknown"
+    },
+    "tracked_allocation_or_partial_release_in_conditional_stays_non_safe#01": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a3d62478affd32bf443d7d6e7d2cc9475a8556e5df49de5fc3e9581a4b320413",
+      "verdict": "Unsafe"
+    },
+    "tracked_allocation_or_partial_release_in_conditional_stays_non_safe#02": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"q\" }",
+        "Unsupported { description: \"nullable resource `q` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2bcd37d20b3e2bf9166c765ae01be21359c0c48a3fc24ce208c56459622f04da",
+      "verdict": "Unknown"
+    },
+    "tracked_allocation_or_partial_release_in_conditional_stays_non_safe#03": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Leak { acquisition_line: 13 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7393a65605b2112d948b73e83ba110fbe3cbb6e89573e86c91b057f223779920",
+      "verdict": "Unsafe"
+    },
+    "uncontracted_call_in_conditional_arm_stays_non_safe#01": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c139e9e9495856de34ff420ce8329dfc10ee9dc6cce42b4e563e9b1b85be9c5b",
+      "verdict": "Unknown"
+    },
+    "uncontracted_call_in_conditional_arm_stays_non_safe#02": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aa9e124ae1c321160d86f27fefa48b96f30d6694bb5d848266a5d2c7a9cc817e",
+      "verdict": "Unknown"
+    },
+    "uncontracted_call_in_conditional_arm_stays_non_safe#03": {
+      "contracts": "value_connective_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled call, aggregate or indirect access in return expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "58cf2e670fdb82e08cdf27b5b7e65642bc4531bfc35a7a1b3640eece7cc3512a",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "value_connective_residuals"
+}

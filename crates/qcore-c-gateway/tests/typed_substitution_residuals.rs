@@ -38,8 +38,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // LLP64-safe record declaration (`__SIZE_TYPE__`, no plain `long`, no `typedef enum`).
 const S: &str = "\
@@ -228,4 +241,56 @@ fn negative_controls_mismatched_custody_actuals_refuse() {
         let run = gs(body);
         assert!(!run.safe(), "{id}: expected non-Safe, got {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/typed_substitution_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "typed_substitution_residuals",
+        "subject",
+        "typed_substitution_residuals",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "positive_controls_value_preserving_cast_and_plain_name_certify_safe",
+                positive_controls_value_preserving_cast_and_plain_name_certify_safe as fn(),
+            ),
+            (
+                "negative_controls_complex_places_at_releasing_formal_refuse",
+                negative_controls_complex_places_at_releasing_formal_refuse as fn(),
+            ),
+            (
+                "negative_controls_integer_to_pointer_cast_at_releasing_formal_refuse",
+                negative_controls_integer_to_pointer_cast_at_releasing_formal_refuse as fn(),
+            ),
+            (
+                "negative_controls_pointer_arithmetic_offset_at_releasing_formal_refuse",
+                negative_controls_pointer_arithmetic_offset_at_releasing_formal_refuse as fn(),
+            ),
+            (
+                "negative_controls_double_dereference_at_releasing_formal_refuse",
+                negative_controls_double_dereference_at_releasing_formal_refuse as fn(),
+            ),
+            (
+                "negative_controls_mismatched_custody_actuals_refuse",
+                negative_controls_mismatched_custody_actuals_refuse as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/typed_substitution_residuals.verdicts.lock"
+    ));
 }

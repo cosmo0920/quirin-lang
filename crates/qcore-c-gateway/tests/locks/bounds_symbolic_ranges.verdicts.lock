@@ -1,0 +1,90 @@
+{
+  "cases": {
+    "canonical_bounded_loop_certifies_safe#01": {
+      "contracts": "bounds_symbolic_ranges",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "21ec1d4634a7666beb29700455cb0e52242fa56d0db6316dc8455babb7d88ed1",
+      "verdict": "Safe"
+    },
+    "lower_only_guarded_signed_index_stays_unknown#01": {
+      "contracts": "bounds_symbolic_ranges",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-range-not-contained: a[Range { lo: 0, hi: Const(2147483648) }] of Const(8) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d714801f136f5f26617a916120a523e1461d401b7029971bb7faeee88684cb92",
+      "verdict": "Unknown"
+    },
+    "nonlinear_arithmetic_index_stays_unknown#01": {
+      "contracts": "bounds_symbolic_ranges",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(8) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "998e5aa2ed6204aa797c858a6b898c09e23e10241b6c6254fc1517432ae81b36",
+      "verdict": "Unknown"
+    },
+    "nonlinear_arithmetic_index_stays_unknown#02": {
+      "contracts": "bounds_symbolic_ranges",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(8) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aa5bcb20aad74046df23fc152e20dca23ef7e086d36b3b350616ed3d062b89fa",
+      "verdict": "Unknown"
+    },
+    "off_by_one_guarded_range_stays_unknown#01": {
+      "contracts": "bounds_symbolic_ranges",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-range-not-contained: a[Range { lo: 0, hi: Const(9) }] of Const(8) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "380c97de8e2d7d1c08695ca991e76b42f71a7f8da63ad3abb60777a2c9e4af06",
+      "verdict": "Unknown"
+    },
+    "tightly_guarded_signed_index_certifies_safe#01": {
+      "contracts": "bounds_symbolic_ranges",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "335459d13ba2797cf8b8ca0cfabab3d505b757180f8829f5596e4deef15b8a6b",
+      "verdict": "Safe"
+    },
+    "unguarded_symbolic_parameter_index_stays_unknown#01": {
+      "contracts": "bounds_symbolic_ranges",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(8) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ba3c8ab0b58d9cb2989514ee7b125bd47147c6b5bd1bef9680d3ab808c04a1ad",
+      "verdict": "Unknown"
+    },
+    "upper_only_guarded_signed_index_stays_unknown#01": {
+      "contracts": "bounds_symbolic_ranges",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-range-not-contained: a[Range { lo: -2147483648, hi: Const(8) }] of Const(8) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "acf5c4bdf95328964a7b145d10a413daecd33e827a7994f2d150ed623342cfc1",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "bounds_symbolic_ranges"
+}

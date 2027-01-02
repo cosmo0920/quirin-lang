@@ -32,11 +32,14 @@
 //! positions, no `typedef enum`, one `subject` function per `source` string).
 //! Contracts are synthetic trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -119,13 +122,14 @@ struct Run {
 
 fn run(source: &str) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -316,4 +320,42 @@ fn generic_selecting_release_on_freed_pointer_is_unsafe() {
             "expected DoubleRelease diagnostic: {source}\n{res:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/generic_token_ast_match.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "generic_token_ast_match",
+        "subject",
+        "generic_token_ast_match",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "generic_token_ast_match.qcore",
+            CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "clean_generic_selecting_contracted_call_or_scalar_certifies_safe",
+                clean_generic_selecting_contracted_call_or_scalar_certifies_safe as fn(),
+            ),
+            (
+                "generic_rewritten_statement_with_typed_store_or_connective_stays_unknown",
+                generic_rewritten_statement_with_typed_store_or_connective_stays_unknown as fn(),
+            ),
+            (
+                "generic_controlling_expression_release_does_not_prevent_leak",
+                generic_controlling_expression_release_does_not_prevent_leak as fn(),
+            ),
+            (
+                "generic_selecting_release_on_freed_pointer_is_unsafe",
+                generic_selecting_release_on_freed_pointer_is_unsafe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/generic_token_ast_match.verdicts.lock"));
 }

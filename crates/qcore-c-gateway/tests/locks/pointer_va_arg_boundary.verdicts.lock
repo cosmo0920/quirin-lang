@@ -1,0 +1,101 @@
+{
+  "cases": {
+    "caller_of_undeclared_local_variadic_helper_with_freed_arg_is_not_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `local_var_helper`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "94a742135182acf632a82adf9b31b128d9d8e77ef0f69462e0aec896c25466d9",
+      "verdict": "Unknown"
+    },
+    "caller_of_undeclared_local_variadic_helper_with_owned_arg_is_not_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `local_var_helper`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f8cef2b210e7c2efa45f0e39bfe346579dac2d96e30821741c29cace0e221137",
+      "verdict": "Unknown"
+    },
+    "pointer_va_arg_beside_owned_allocation_is_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6bd1ff48d2313d58adb2628763ab5cf3e3f7c855677fd2f732f6577e3247f5cf",
+      "verdict": "Safe"
+    },
+    "pointer_va_arg_loop_observed_borrowed_is_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7a8aaea456a8a19e68f1389e6e5e644fa5f793592f99cc21588060b73e2a95b5",
+      "verdict": "Safe"
+    },
+    "pointer_va_arg_tested_and_observed_borrowed_is_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "89028a2e6a4834be500e91a3e5f969a7dbbe5c69a0278bd08b2a8736073f0e67",
+      "verdict": "Safe"
+    },
+    "releasing_pointer_va_arg_after_null_test_is_not_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"va_list operation refused: the `va_arg` pointer stored into `p` is not into an automatic pointer local\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1fede81a35ed556db1c62ea6d4b97b9609ca4200e7c0913387881071283efefe",
+      "verdict": "Unknown"
+    },
+    "releasing_pointer_va_arg_is_not_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"va_list operation refused: the `va_arg` pointer stored into `p` is not into an automatic pointer local\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bdbee96452bd8f909bb17ea4b87f0f8d71a41107108a69f2611ea4e1204ded0f",
+      "verdict": "Unknown"
+    },
+    "returning_pointer_va_arg_is_not_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d987cd9f9d7b0e7bfd8b0b40bec112df0eb7786b3e0d578b1e42d0cfac7bce97",
+      "verdict": "Unknown"
+    },
+    "storing_pointer_va_arg_into_struct_member_is_not_safe#01": {
+      "contracts": "pointer_va_arg_boundary",
+      "contracts_sha256": "94543c5236ce841522e4782c352bcc78ed752f0b27df139d9a5d2accf687081a",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e12c1495764eeb39bddd34755585cc1b7b1225eaabc5dd37958c6393c0f2f802",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "pointer_va_arg_boundary"
+}

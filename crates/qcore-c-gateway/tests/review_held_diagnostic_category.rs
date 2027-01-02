@@ -43,21 +43,23 @@
 //!      without dropping held-call attribution.
 //! - Positive controls:
 //!   5. The same standalone callee (`k_noop()`) without a review hold emits no
-//!      diagnostics and certifies `Safe` with certificate recheck.
+//!   diagnostics and certifies `Safe` with certificate recheck.
 //!   6. The same callees alongside a live tracked allocation (`k_close` and
-//!      `k_inspect` + `q_free`) without a review hold emit no diagnostics and
-//!      certify `Safe` with certificate recheck.
+//!   `k_inspect` + `q_free`) without a review hold emit no diagnostics and
+//!   certify `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__` for `size_t`, no plain `long`
 //! at contract positions, no `typedef enum`). Contracts are synthetic trusted
 //! test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
-    held_call, hold_description,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate, held_call, hold_description,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::reason::ReasonCategory;
@@ -230,13 +232,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -301,7 +304,10 @@ void subject(void) {
         "held call must emit LegacyDiagnosticKind::Unsupported with held-call attribution: {run:?}"
     );
     assert_eq!(run.held_callees(), ["k_noop"]);
-    assert!(!run.has_violation(), "held call must not accuse a violation: {run:?}");
+    assert!(
+        !run.has_violation(),
+        "held call must not accuse a violation: {run:?}"
+    );
     let reason = run
         .unit_reason
         .as_deref()
@@ -328,7 +334,10 @@ void subject(void) {
 }
 ";
     for (label, contracts) in [
-        ("contract-level hold on k_close", contract_level_held("k_close")),
+        (
+            "contract-level hold on k_close",
+            contract_level_held("k_close"),
+        ),
         ("clause-level hold on k_close", clause_level_held_k_close()),
     ] {
         let run = run_subject(balanced_close, &contracts);
@@ -376,12 +385,15 @@ void subject(void) {
         "held borrow must emit Unsupported with held-call attribution: {run:?}"
     );
     assert_eq!(run.held_callees(), ["k_inspect"]);
-    assert!(!run.has_violation(), "held borrow must not accuse a violation: {run:?}");
+    assert!(
+        !run.has_violation(),
+        "held borrow must not accuse a violation: {run:?}"
+    );
 }
 
 #[test]
 fn review_held_call_alongside_unreleased_live_allocation_yields_unknown_with_unsupported_diagnostic()
-{
+ {
     if !clang_available() {
         return;
     }
@@ -511,4 +523,18 @@ void subject(void) {
             "unheld contracted calls beside live allocation must emit no diagnostics:\n{source}\n{run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/review_held_diagnostic_category.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("review_held_diagnostic_category","subject","review_held_diagnostic_category",&verdict_lock::canonical_contracts_sha256(&[("review_held_diagnostic_category.qv", BASE_CONTRACTS_TEXT)]),&[("standalone_contract_level_review_held_call_emits_unsupported_and_stays_non_safe", standalone_contract_level_review_held_call_emits_unsupported_and_stays_non_safe as fn()),("review_held_call_alongside_live_tracked_allocation_emits_unsupported_and_stays_non_safe", review_held_call_alongside_live_tracked_allocation_emits_unsupported_and_stays_non_safe as fn()),("review_held_call_alongside_unreleased_live_allocation_yields_unknown_with_unsupported_diagnostic", review_held_call_alongside_unreleased_live_allocation_yields_unknown_with_unsupported_diagnostic as fn()),("review_held_call_alongside_uncontracted_call_yields_unknown_and_keeps_held_attribution", review_held_call_alongside_uncontracted_call_yields_unknown_and_keeps_held_attribution as fn()),("unheld_contracted_standalone_call_emits_no_diagnostics_and_certifies_safe", unheld_contracted_standalone_call_emits_no_diagnostics_and_certifies_safe as fn()),("unheld_contracted_calls_alongside_live_allocation_emit_no_diagnostics_and_certify_safe", unheld_contracted_calls_alongside_live_allocation_emit_no_diagnostics_and_certify_safe as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/review_held_diagnostic_category.verdicts.lock"
+    ));
 }

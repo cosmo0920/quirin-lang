@@ -40,12 +40,14 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -185,13 +187,14 @@ fn load_contracts(qv_source: &str) -> ResourceContracts {
 fn analyze_entry(entry: &str, body: &str, qv_source: &str) -> LegacyFunctionSummary {
     let source = format!("{DECLARATIONS}\n{body}\n");
     let contracts = load_contracts(qv_source);
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         &contracts,
+        &format!("entry: {entry}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -263,11 +266,14 @@ void subject(void) {
         row_without_free.diagnostics
     );
     assert!(
-        row_without_free.diagnostics.iter().any(|diagnostic| matches!(
-            &diagnostic.kind,
-            LegacyDiagnosticKind::Unsupported { description }
-                if description.contains("pthread_create")
-        )),
+        row_without_free
+            .diagnostics
+            .iter()
+            .any(|diagnostic| matches!(
+                &diagnostic.kind,
+                LegacyDiagnosticKind::Unsupported { description }
+                    if description.contains("pthread_create")
+            )),
         "expected unsupported diagnostic naming `pthread_create`, got {:?}",
         row_without_free.diagnostics
     );
@@ -414,4 +420,49 @@ void subject(void) {
         "expected no diagnostics, got {:?}",
         row.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/rscm_thread_spawn_libc_callbacks.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "rscm_thread_spawn_libc_callbacks",
+        "per-case",
+        "rscm_thread_spawn_libc_callbacks",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "rscm_thread_spawn_libc_callbacks.qv",
+            BASE_CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "uncontracted_pthread_create_with_owned_arg_stays_fail_closed",
+                uncontracted_pthread_create_with_owned_arg_stays_fail_closed as fn(),
+            ),
+            (
+                "borrowed_pthread_create_without_free_stays_non_safe",
+                borrowed_pthread_create_without_free_stays_non_safe as fn(),
+            ),
+            (
+                "sync_callback_pthread_create_with_unmodeled_or_effectful_worker_stays_non_safe",
+                sync_callback_pthread_create_with_unmodeled_or_effectful_worker_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "positive_control_direct_alloc_then_free_certifies_safe",
+                positive_control_direct_alloc_then_free_certifies_safe as fn(),
+            ),
+            (
+                "positive_control_direct_alloc_borrowed_helper_then_free_certifies_safe",
+                positive_control_direct_alloc_borrowed_helper_then_free_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/rscm_thread_spawn_libc_callbacks.verdicts.lock"
+    ));
 }

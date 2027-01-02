@@ -1,0 +1,157 @@
+{
+  "cases": {
+    "bitwise_opaque_index_write_stays_unknown#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e19235eab306cda4e6d985c7496641818e5b127dd209dce74feb48f0e075cb3e",
+      "verdict": "Unknown"
+    },
+    "call_indexed_fixed_array_write_stays_unknown#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "67323a152419ad5da5997fb55861843bf0cc19ab10a8f02530a06caabdcc5028",
+      "verdict": "Unknown"
+    },
+    "comma_expression_index_write_stays_unknown#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ccb5fc8b9cf462e9ded69ca3f0a1ffd5d25cf2ee4bb3c056446e743b2b2ee1e0",
+      "verdict": "Unknown"
+    },
+    "conditional_and_assignment_index_writes_stay_unknown#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "12d34000a157b9ed89082ccdca9d24697f6b614badaebe54c615aed200f696df",
+      "verdict": "Unknown"
+    },
+    "conditional_and_assignment_index_writes_stay_unknown#02": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7393cdaac04e72e2d909488821306287a749b45c48038da8f88879aaafa05380",
+      "verdict": "Unknown"
+    },
+    "do_while_post_condition_never_guards_first_iteration_write#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ecbcd370224abe2b6e827526d72fa745b7057f8caeb09a150465a653e0d7d35a",
+      "verdict": "Unknown"
+    },
+    "do_while_post_condition_never_guards_first_iteration_write#02": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a5008d5089262498d6bc61c0cab5654b676938f17f26342304709752634eddc4",
+      "verdict": "Unknown"
+    },
+    "fixed_array_clean_constant_write_certifies_safe#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b79cbf56f9796812ca31a3f960203f3f2099d3778373f05082e41729136e4599",
+      "verdict": "Safe"
+    },
+    "fixed_array_clean_loop_bounded_write_certifies_safe#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "99b26146dea2989f67532b2567e23f5de927c7b86f4ab2e824f1e47db637ac32",
+      "verdict": "Safe"
+    },
+    "goto_label_control_flow_fixed_array_write_stays_unknown#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "11fde0f1a907694c3f4abf915631cf238ceeb96d08630d6f3abab773c456e7ea",
+      "verdict": "Unknown"
+    },
+    "multidimensional_and_compound_literal_opaque_writes_stay_unknown#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: m[Unknown] of Const(2) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "319ca89e11b93d911831c381aea65a3becac5319baf79785d692f4abdaa07942",
+      "verdict": "Unknown"
+    },
+    "multidimensional_and_compound_literal_opaque_writes_stay_unknown#02": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: CompoundLiteralExpr[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "494407477050ce2fd7753342c6ef675df6ed0737b5eee33e7ae5f6de6a2f7ef0",
+      "verdict": "Unknown"
+    },
+    "switch_control_flow_fixed_array_write_stays_unknown#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6ab12e8368bd83fdfc9f9fce04898425a7fd2ee72f828b3b1b109b2843811b43",
+      "verdict": "Unknown"
+    },
+    "unread_generic_selection_index_stays_unknown_unsupported_form#01": {
+      "contracts": "bounds_unsupported_forms",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "bounds-unsupported-form: expression `GenericSelectionExpr`",
+        "bounds-unsupported-range: a[Unknown] of Const(4) elements"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f9f6ca3af6206c7d716659890f646c4dae25dbcbd3a9d8484c0879da63a98908",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "bounds_unsupported_forms"
+}

@@ -1,0 +1,93 @@
+{
+  "cases": {
+    "negative_cleanup_attribute_in_comma_for_init_refuses#01": {
+      "contracts": "for_clause_sequences",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"q\" }",
+        "Unsupported { description: \"a `cleanup` attribute's call at every exit of its scope is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5dbdc39c4e743100eceac4b1aa1f8172870c3d693e4fc2836edcfad509e06681",
+      "verdict": "Unknown"
+    },
+    "negative_descriptor_increment_in_comma_inc_refuses#01": {
+      "contracts": "for_clause_sequences",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"fd\" }",
+        "Unsupported { description: \"nullable resource `fd` used by a non-null contract\" }",
+        "Unsupported { description: \"unmodeled expression may mutate a formal resource identity\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3d15f8c1336625dc173f4e88db959840374ce811f8fed32004dd80b5adefabb4",
+      "verdict": "Unknown"
+    },
+    "negative_sole_tracked_allocation_step_in_comma_inc_refuses#01": {
+      "contracts": "for_clause_sequences",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a96701ba4a3bf02a20d827b862e954f9a435a7cc3078cf21afe0fd9eb14235e3",
+      "verdict": "Unknown"
+    },
+    "negative_uncontracted_call_in_comma_inc_refuses#01": {
+      "contracts": "for_clause_sequences",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7f2082c20047af6ec42422ee4a70fd2bcd80c6a2fa828ae3cd21cb77cf64e4e2",
+      "verdict": "Unknown"
+    },
+    "negative_volatile_counter_in_comma_inc_refuses#01": {
+      "contracts": "for_clause_sequences",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f4f978affd86862b612891c27303505729bff1ae67550692ae75d941395e3dba",
+      "verdict": "Unknown"
+    },
+    "positive_decl_comma_init_and_compound_inc_is_safe#01": {
+      "contracts": "for_clause_sequences",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6d9d28b2b2a025f1bc6b7dd287258ca4e9fa87280d6062df1be80b6f2dec7f46",
+      "verdict": "Safe"
+    },
+    "positive_expr_comma_init_and_inc_is_safe#01": {
+      "contracts": "for_clause_sequences",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b1ad06c645826f30ab5d66841d7665667b621896c7ddd62ff7c58c5d798e41d1",
+      "verdict": "Safe"
+    },
+    "positive_pointer_copy_step_in_comma_inc_is_safe#01": {
+      "contracts": "for_clause_sequences",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9cd82a7ff447a7ed1820f31543a309809ff4d7ca4c7252c990bf3f68b1a6b1f8",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "for_clause_sequences"
+}

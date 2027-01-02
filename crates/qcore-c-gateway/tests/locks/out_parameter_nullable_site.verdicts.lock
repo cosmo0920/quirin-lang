@@ -1,0 +1,120 @@
+{
+  "cases": {
+    "mixed_nonnull_and_unchecked_nullable_exits_stay_refused#01": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `fill_mixed` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6e05921ca7054c9a8cb06733dca5f4abade8e00a6b3c5c061a399618505f4943",
+      "verdict": "Unknown"
+    },
+    "nonnull_allocation_out_slot_certifies_safe_and_detects_caller_leak#01": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "e31a833dd104b6dabf4b994f98a0f62469c351fb13f63042e170e0ed418a5961",
+      "verdict": "Safe"
+    },
+    "nonnull_allocation_out_slot_certifies_safe_and_detects_caller_leak#02": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "32f01cd55e92e20b09ae92e3ee8ee3b3ddddeada007c26996818d899212bd6de",
+      "verdict": "Safe"
+    },
+    "nonnull_allocation_out_slot_certifies_safe_and_detects_caller_leak#03": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "51bfd9bd63ae807eef4c28fdae1dd8074a2e1bf570d9840ab27134d5aaf57b95",
+      "verdict": "Unsafe"
+    },
+    "null_checked_nullable_allocation_with_null_const_on_failure_certifies_safe#01": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c84b396e9dda9db8ef53593fe440ac95635e70b6e94368f732d53e150f0d083e",
+      "verdict": "Safe"
+    },
+    "null_checked_nullable_allocation_with_status_return_certifies_safe#01": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b862333bcc3b0e3ccc3b728c19f6e25a2104191c572d1f2fae719a6ee049ecc2",
+      "verdict": "Safe"
+    },
+    "relational_success_class_with_unchecked_nullable_site_stays_refused#01": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `fill_rel_unchecked` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5ffcc45441278a8c9dfe1dbe50b9dd5198ef8229292b558a342e53fcc4dbb974",
+      "verdict": "Unknown"
+    },
+    "single_exit_unchecked_nullable_store_refused_even_when_caller_null_checks#01": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `write_unchecked` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "582d8a18260d110ff540e6fafe77324f88017250b02c0317cf49f41f29cbfcfa",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_direct_store_publishes_no_summary_and_caller_stays_non_safe#01": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `fill_direct`\" }",
+        "Unsupported { description: \"owned result of resource API `q_alloc_nullable` stored through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "91e1438fe5bc3c85e7e6a504a9a5a93058b491eb2bd9c3f2c246d831b0e3dff6",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_local_store_publishes_no_summary_and_caller_stays_non_safe#01": {
+      "contracts": "out_parameter_nullable_site",
+      "contracts_sha256": "385b33e6178ec4df0a3162c2da066896720cbb6056d50b1842baf33fd84315ba",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b\" }",
+        "Unsupported { description: \"call to uncontracted function `fill_unchecked`\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4b2c6d624423937e715d93ace9d36be2c433f209d28152b90db78514cb04fcba",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "out_parameter_nullable_site"
+}

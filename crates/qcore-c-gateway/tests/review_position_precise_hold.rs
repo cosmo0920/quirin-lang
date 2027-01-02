@@ -44,13 +44,16 @@
 //! plain `long` at contract positions, no `typedef enum`). Contracts are
 //! synthetic trusted test assumptions loaded with the `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, LegacyFunctionSummary,
     LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_legacy_c_translation_unit, analyze_unrestricted_c11, check_legacy_safety_certificate,
-    held_call, hold_description,
+    analyze_legacy_c_translation_unit, check_legacy_safety_certificate, held_call,
+    hold_description,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -277,7 +280,11 @@ fn deferred_clause_holds_every_call_site_across_multiple_callers() {
 fn deferred_clause_on_double_close_stays_unknown_and_never_accuses() {
     let bare = load_qv(BARE_CONTRACTS);
     assert_eq!(
-        function_summary(&analyze_unit(CALLER_DOUBLE_CLOSE, "w_double", &bare), "w_double").status,
+        function_summary(
+            &analyze_unit(CALLER_DOUBLE_CLOSE, "w_double", &bare),
+            "w_double"
+        )
+        .status,
         AnalysisStatus::Unsafe,
         "bare contract must diagnose the double close"
     );
@@ -295,8 +302,7 @@ fn deferred_clause_on_double_close_stays_unknown_and_never_accuses() {
     assert!(
         w.diagnostics.iter().all(|diagnostic| matches!(
             diagnostic.kind,
-            LegacyDiagnosticKind::Unsupported { .. }
-                | LegacyDiagnosticKind::UnknownAlias { .. }
+            LegacyDiagnosticKind::Unsupported { .. } | LegacyDiagnosticKind::UnknownAlias { .. }
         )),
         "held call must not allege a violation: {:?}",
         w.diagnostics
@@ -336,13 +342,9 @@ contract {
         ("contract-level", contract_level),
         ("clause-level", clause_level),
     ] {
-        let files = BTreeMap::from([(
-            "quant_variant_review.qv".to_owned(),
-            text.to_owned(),
-        )]);
-        let err = load_resource_contract_sources(&files).expect_err(
-            "quant variant combined with a review marker must be rejected fail-closed",
-        );
+        let files = BTreeMap::from([("quant_variant_review.qv".to_owned(), text.to_owned())]);
+        let err = load_resource_contract_sources(&files)
+            .expect_err("quant variant combined with a review marker must be rejected fail-closed");
         assert!(
             err.contains("review marker"),
             "{label}: unexpected rejection message: {err}"
@@ -407,8 +409,9 @@ fn clang_unrestricted_route_holds_deferred_clause_and_certifies_unmarked_control
         BARE_CONTRACTS,
         "ensures normal resource_borrowed(flags);",
     ));
-    let held_result = analyze_unrestricted_c11(&unit, "w_balanced", &deferred)
-        .expect("Clang analyzes held unit");
+    let held_result =
+        verdict_lock::analyze_recorded_c11(&unit, "w_balanced", &deferred, "contracts: deferred")
+            .expect("Clang analyzes held unit");
     assert!(
         !matches!(held_result, UnrestrictedLegacyResult::Safe(_)),
         "Clang route must never certify Safe while a clause review marker is active: {held_result:?}"
@@ -416,8 +419,9 @@ fn clang_unrestricted_route_holds_deferred_clause_and_certifies_unmarked_control
 
     // Positive control: unmarked contract certifies Safe and rechecks its certificate.
     let bare = load_qv(BARE_CONTRACTS);
-    let safe_result = analyze_unrestricted_c11(&unit, "w_balanced", &bare)
-        .expect("Clang analyzes unmarked unit");
+    let safe_result =
+        verdict_lock::analyze_recorded_c11(&unit, "w_balanced", &bare, "contracts: bare")
+            .expect("Clang analyzes unmarked unit");
     match safe_result {
         UnrestrictedLegacyResult::Safe(certificate) => {
             check_legacy_safety_certificate(&certificate)
@@ -425,4 +429,57 @@ fn clang_unrestricted_route_holds_deferred_clause_and_certifies_unmarked_control
         }
         other => panic!("unmarked positive control must certify Safe via Clang: {other:?}"),
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/review_position_precise_hold.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "review_position_precise_hold",
+        "w_balanced",
+        "review_position_precise_hold",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "review_position_precise_hold.qv",
+            BARE_CONTRACTS,
+        )]),
+        &[
+            (
+                "deferred_non_load_bearing_scalar_and_return_clauses_hold_call_site",
+                deferred_non_load_bearing_scalar_and_return_clauses_hold_call_site as fn(),
+            ),
+            (
+                "deferred_auxiliary_pointer_clause_holds_call_site_passing_null",
+                deferred_auxiliary_pointer_clause_holds_call_site_passing_null as fn(),
+            ),
+            (
+                "deferred_clause_holds_every_call_site_across_multiple_callers",
+                deferred_clause_holds_every_call_site_across_multiple_callers as fn(),
+            ),
+            (
+                "deferred_clause_on_double_close_stays_unknown_and_never_accuses",
+                deferred_clause_on_double_close_stays_unknown_and_never_accuses as fn(),
+            ),
+            (
+                "quant_variant_with_review_marker_is_rejected_fail_closed",
+                quant_variant_with_review_marker_is_rejected_fail_closed as fn(),
+            ),
+            (
+                "clearing_review_markers_certifies_safe_on_all_positive_controls",
+                clearing_review_markers_certifies_safe_on_all_positive_controls as fn(),
+            ),
+            (
+                "clang_unrestricted_route_holds_deferred_clause_and_certifies_unmarked_control",
+                clang_unrestricted_route_holds_deferred_clause_and_certifies_unmarked_control
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/review_position_precise_hold.verdicts.lock"
+    ));
 }

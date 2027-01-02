@@ -1,0 +1,99 @@
+{
+  "cases": {
+    "fts_recipe_count_shape_is_safe#01": {
+      "contracts": "local_pointer_array_store",
+      "contracts_sha256": "1f6f78b2c47a9e0288e53528f5e792e1d6e765005a4b67cadb865ebcb0484d98",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cd7040807c688791399b8eefd0b1211048d0839f935da676a511a875ff349dbd",
+      "verdict": "Safe"
+    },
+    "fts_report_policy_error_shape_is_safe#01": {
+      "contracts": "local_pointer_array_store",
+      "contracts_sha256": "1f6f78b2c47a9e0288e53528f5e792e1d6e765005a4b67cadb865ebcb0484d98",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "467575436a43f51543592a748ef16a55801e058e17cc5670d06fc9768db697ba",
+      "verdict": "Safe"
+    },
+    "negative_controls_stay_fail_closed#01": {
+      "contracts": "local_pointer_array_store",
+      "contracts_sha256": "1f6f78b2c47a9e0288e53528f5e792e1d6e765005a4b67cadb865ebcb0484d98",
+      "diagnostics": [
+        "Leak { acquisition_line: 32 }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "d76f3bd5b3c0095a254e896a3f7805ca27d146eaf07ba55ed72a7d0936820ef1",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#02": {
+      "contracts": "local_pointer_array_store",
+      "contracts_sha256": "1f6f78b2c47a9e0288e53528f5e792e1d6e765005a4b67cadb865ebcb0484d98",
+      "diagnostics": [
+        "Leak { acquisition_line: 32 }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "f335c908ec87fd7d35acdae1389c4fe03e57bdf4a68fb3c086ea826399235594",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#03": {
+      "contracts": "local_pointer_array_store",
+      "contracts_sha256": "1f6f78b2c47a9e0288e53528f5e792e1d6e765005a4b67cadb865ebcb0484d98",
+      "diagnostics": [
+        "Leak { acquisition_line: 32 }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ec2f72fcd6cc0694ad4470ab341271d0f9c6d393c274595291ab2368dbef4ed1",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#04": {
+      "contracts": "local_pointer_array_store",
+      "contracts_sha256": "1f6f78b2c47a9e0288e53528f5e792e1d6e765005a4b67cadb865ebcb0484d98",
+      "diagnostics": [
+        "Leak { acquisition_line: 32 }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fd0190ffbbeb8ddd56b590b844943540cfe222dce3dce2f20590e6c6832723c5",
+      "verdict": "Unsafe"
+    },
+    "negative_controls_stay_fail_closed#05": {
+      "contracts": "local_pointer_array_store",
+      "contracts_sha256": "1f6f78b2c47a9e0288e53528f5e792e1d6e765005a4b67cadb865ebcb0484d98",
+      "diagnostics": [
+        "Leak { acquisition_line: 32 }",
+        "UnknownAlias { variable: \"ctx\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4a43ed46ae9de07e6dc1d65b039686ede79bc588f64765de2a70f5920c6c79b3",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "local_pointer_array_store"
+}

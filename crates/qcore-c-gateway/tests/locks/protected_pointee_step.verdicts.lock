@@ -217,7 +217,7 @@
       "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
       "diagnostics": [
         "unknown_alias:p",
-        "unsupported:unmodeled expression may mutate a formal resource identity"
+        "unknown_alias:q"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -353,24 +353,20 @@
     "every_other_shape_keeps_its_refusal#03": {
       "contracts": "protected_pointee_step",
       "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
-      "diagnostics": [
-        "unsupported:unmodeled expression may mutate a formal resource identity"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "QCore.ForClauseSequences",
       "source_sha256": "7dedfa0e46e4881fe1708e198f55a42d4117a7fb0afe917e4f4bf933e3c2bee6",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "every_other_shape_keeps_its_refusal#04": {
       "contracts": "protected_pointee_step",
       "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
-      "diagnostics": [
-        "unsupported:unmodeled expression may mutate a formal resource identity"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "QCore.ForClauseSequences",
       "source_sha256": "c7bcaa2aa31053c62f1fa8ac7aca35fa1d9c3b359d7ca1dd815f200e7e690a75",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "every_other_shape_keeps_its_refusal#05": {
       "contracts": "protected_pointee_step",

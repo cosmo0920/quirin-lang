@@ -20,11 +20,12 @@
 //! All synthetic fixtures use LLP64-safe types (`__SIZE_TYPE__`, `int`, no
 //! plain `long` at contract positions, no `typedef enum`, no hosted headers).
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
-use qcore_c_gateway::legacy_c::{
-    C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-};
+use qcore_c_gateway::legacy_c::{C11TranslationUnit, ResourceContracts, UnrestrictedLegacyResult};
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
 const CONTRACTS: &str = "\
@@ -71,18 +72,21 @@ fn contracts() -> ResourceContracts {
 
 fn run_fn(body: &str, name: &str) -> (&'static str, String) {
     let source = format!("{DECLARATIONS}\n{body}");
-    let result = analyze_unrestricted_c11(
+    let result = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         name,
         &contracts(),
+        &format!("entry: {name}"),
     )
     .expect("unrestricted C11 analysis must run");
     match result {
         UnrestrictedLegacyResult::Safe(_) => ("Safe", String::new()),
-        UnrestrictedLegacyResult::Unknown { reason, partial, .. } => (
+        UnrestrictedLegacyResult::Unknown {
+            reason, partial, ..
+        } => (
             "Unknown",
             format!("{reason:?} | partial={:?}", partial.map(|p| p.functions)),
         ),
@@ -180,4 +184,37 @@ void freed_base_member_read_refused(struct runtime *ctx) {
             "{name} must NOT be Safe (fail-closed), got Safe ({diag})"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/local_pointer_array_store.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "local_pointer_array_store",
+        "per-case",
+        "local_pointer_array_store",
+        &verdict_lock::canonical_contracts_sha256(&[("local_pointer_array_store.qv", CONTRACTS)]),
+        &[
+            (
+                "fts_recipe_count_shape_is_safe",
+                fts_recipe_count_shape_is_safe as fn(),
+            ),
+            (
+                "fts_report_policy_error_shape_is_safe",
+                fts_report_policy_error_shape_is_safe as fn(),
+            ),
+            (
+                "negative_controls_stay_fail_closed",
+                negative_controls_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/local_pointer_array_store.verdicts.lock"
+    ));
 }

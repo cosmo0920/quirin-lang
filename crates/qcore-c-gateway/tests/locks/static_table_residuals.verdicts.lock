@@ -1,0 +1,178 @@
+{
+  "cases": {
+    "mutating_or_stepping_static_pointer_buffer_is_refused_fail_closed#01": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "39e0a447c0131470c27b31980a4d4fa7fd89c804a12623b1cc14544702a58d39",
+      "verdict": "Unknown"
+    },
+    "mutating_or_stepping_static_pointer_buffer_is_refused_fail_closed#02": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b5763c7d2213b3dc25a796cb01b36b1244de593c18573ec489ea7d6620d42492",
+      "verdict": "Unknown"
+    },
+    "mutating_or_stepping_static_pointer_buffer_is_refused_fail_closed#03": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"g_buf\" }",
+        "Unsupported { description: \"store through `*cursor` without an out-parameter contract\" }",
+        "Unsupported { description: \"unmodeled increment or decrement expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "16a8527a14d30e5336a493199d546ea4b092bba4202b65c5d29447915188be64",
+      "verdict": "Unknown"
+    },
+    "mutating_or_stepping_static_pointer_buffer_is_refused_fail_closed#04": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "84eb3c2c0d3b67146bd910e5579805a7f56f52ae2c3a2871e0ce0af91f077358",
+      "verdict": "Unknown"
+    },
+    "mutating_or_stepping_static_pointer_buffer_is_refused_fail_closed#05": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"buf\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e956e1fb2aadac23438fe72a5b8a1f8f38f0a43e50dd195904e849cf39f831d7",
+      "verdict": "Unknown"
+    },
+    "positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe#01": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f41fa6028900d01aa79733b7d7a9a70c1a96cd719525d173681997454d127d1a",
+      "verdict": "Safe"
+    },
+    "positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe#02": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "43b52d2b5881c7518cd0fe295cac252094fad9af41c91ae700ea59882da42f03",
+      "verdict": "Safe"
+    },
+    "positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe#03": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "244c55b9beabdb42b7830312cbc87a516c9bd419112db2dc42312319cbd998ba",
+      "verdict": "Safe"
+    },
+    "positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe#04": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "632a4f003a5c22ff2c6a1a86efbcaab83ee2b00dde8acb3d8eb616c360c71ee0",
+      "verdict": "Safe"
+    },
+    "positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe#05": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f6ae6908994b3aeff012f42d5eb764fdd3f21b633429d8c01766b28effa05bf4",
+      "verdict": "Safe"
+    },
+    "positive_controls_tagged_static_scalar_tables_and_borrowed_addresses_are_safe#06": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "375f17615df940e8855950ceeb95fc94996a9f13c75c24c647f7f06049174e2c",
+      "verdict": "Safe"
+    },
+    "storing_owned_allocation_into_static_pointer_array_is_refused_fail_closed#01": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_ptrs` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "29cb45e0bd3d1c95e6801541c03665af0c07229299937e92306539267fce8e74",
+      "verdict": "Unknown"
+    },
+    "storing_owned_allocation_into_static_pointer_array_is_refused_fail_closed#02": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_ptrs` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0b8f3908f6ec6a0c56fd0755a56722961fbf7563a3bb8910267f2f39e57230c3",
+      "verdict": "Unknown"
+    },
+    "storing_owned_allocation_into_static_pointer_array_is_refused_fail_closed#03": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }",
+        "Unsupported { description: \"publication of a tracked resource into the static-storage object `g_ptrs` is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "00e24edd85568a7b3dfb59fa27db019a082a64421e694f698feb95f636dd8b85",
+      "verdict": "Unknown"
+    },
+    "volatile_static_flag_deciding_release_is_refused_fail_closed#01": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3a02ee7a412f1169dff84a4cb7ab2e69761e74126ce161cfc07be764fb7de4c9",
+      "verdict": "Unknown"
+    },
+    "volatile_static_flag_deciding_release_is_refused_fail_closed#02": {
+      "contracts": "static_table_residuals",
+      "contracts_sha256": "44966ebd5f9703ff2edd2fb075385891fe0e1f4b01c2bb5f37dfb51b58856683",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"custody decision on a volatile read: the branch's arms differ in custody and the value may change asynchronously (rule 11h)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3c0cef83ebc23945650d9258b0831006f5e81b535427719eb10e1f0b334635b3",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "static_table_residuals"
+}

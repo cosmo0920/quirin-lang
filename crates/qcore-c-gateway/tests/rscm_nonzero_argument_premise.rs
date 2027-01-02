@@ -40,27 +40,30 @@
 //!      conservatively refused as `Unknown` under rule 94's named-object discipline.
 //! - Positive controls:
 //!   10. Guarded `if (x != 0u) { r = __builtin_clz(x); }` and `__builtin_ctz(x)`,
-//!       plus 64-bit `__builtin_clzll(x)` and `__builtin_ctzll(x)`, certify `Safe`
-//!       with certificate recheck.
+//!   plus 64-bit `__builtin_clzll(x)` and `__builtin_ctzll(x)`, certify `Safe`
+//!   with certificate recheck.
 //!   11. Constant nonzero bound to a stable `const unsigned int one = 1u;` under
-//!       a nonzero guard (`if (one != 0u)` and `one != 0u ? __builtin_clz(one) : 0`)
-//!       certifies `Safe` with certificate recheck.
+//!   a nonzero guard (`if (one != 0u)` and `one != 0u ? __builtin_clz(one) : 0`)
+//!   certifies `Safe` with certificate recheck.
 //!   12. Closed-unit entry premise called from a guarded caller (`if (n != 0u)`)
-//!       certifies `Safe` with certificate recheck.
+//!   certifies `Safe` with certificate recheck.
 //!   13. `__builtin_popcount(x)` (both on an unguarded parameter `x` and on `0u`)
-//!       requires no nonzero guard and certifies `Safe` with certificate recheck.
+//!   requires no nonzero guard and certifies `Safe` with certificate recheck.
 //!   14. Forgetting `q_free` alongside a guarded `__builtin_clz(x)` is still
-//!       caught as `Unsafe` (`Leak`).
+//!   caught as `Unsafe` (`Leak`).
 //!
 //! All C fixtures are strictly LLP64-safe (`__SIZE_TYPE__`, no plain `long` at
 //! contract positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions loaded with `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -146,13 +149,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -262,7 +266,11 @@ fn zero_literal_builtin_clz_and_ctz_stay_unknown() {
              }}"
         );
         let run = run_subject(&body);
-        assert_eq!(run.status, AnalysisStatus::Unknown, "{builtin}(0u): {run:?}");
+        assert_eq!(
+            run.status,
+            AnalysisStatus::Unknown,
+            "{builtin}(0u): {run:?}"
+        );
         assert!(
             run.has_refusal(builtin),
             "expected refusal mentioning `{builtin}`, got {run:?}"
@@ -481,7 +489,11 @@ fn builtin_popcount_requires_no_nonzero_guard_and_certifies_safe() {
              return r;\n\
          }",
     );
-    assert_eq!(zero_literal.status, AnalysisStatus::Safe, "{zero_literal:?}");
+    assert_eq!(
+        zero_literal.status,
+        AnalysisStatus::Safe,
+        "{zero_literal:?}"
+    );
 }
 
 #[test]
@@ -504,4 +516,76 @@ fn guarded_builtin_clz_still_catches_leak_as_unsafe() {
         run.has_leak(),
         "expected Leak diagnostic when q_free is omitted, got {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/rscm_nonzero_argument_premise.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "rscm_nonzero_argument_premise",
+        "subject",
+        "rscm_nonzero_argument_premise",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "rscm_nonzero_argument_premise.qv",
+            CONTRACTS_QV,
+        )]),
+        &[
+            (
+                "unguarded_builtin_clz_stays_unknown",
+                unguarded_builtin_clz_stays_unknown as fn(),
+            ),
+            (
+                "unguarded_builtin_ctz_stays_unknown",
+                unguarded_builtin_ctz_stays_unknown as fn(),
+            ),
+            (
+                "unguarded_builtin_clzll_and_ctzll_stay_unknown",
+                unguarded_builtin_clzll_and_ctzll_stay_unknown as fn(),
+            ),
+            (
+                "zero_literal_builtin_clz_and_ctz_stay_unknown",
+                zero_literal_builtin_clz_and_ctz_stay_unknown as fn(),
+            ),
+            (
+                "wrong_edge_and_mutated_and_narrowed_operands_stay_unknown",
+                wrong_edge_and_mutated_and_narrowed_operands_stay_unknown as fn(),
+            ),
+            (
+                "entry_premise_unguarded_caller_stays_unknown",
+                entry_premise_unguarded_caller_stays_unknown as fn(),
+            ),
+            (
+                "bare_nonzero_literal_clz_is_conservatively_unknown_under_rule_94",
+                bare_nonzero_literal_clz_is_conservatively_unknown_under_rule_94 as fn(),
+            ),
+            (
+                "guarded_builtin_clz_and_ctz_certify_safe",
+                guarded_builtin_clz_and_ctz_certify_safe as fn(),
+            ),
+            (
+                "guarded_const_nonzero_clz_certifies_safe",
+                guarded_const_nonzero_clz_certifies_safe as fn(),
+            ),
+            (
+                "entry_premise_guarded_caller_certifies_safe",
+                entry_premise_guarded_caller_certifies_safe as fn(),
+            ),
+            (
+                "builtin_popcount_requires_no_nonzero_guard_and_certifies_safe",
+                builtin_popcount_requires_no_nonzero_guard_and_certifies_safe as fn(),
+            ),
+            (
+                "guarded_builtin_clz_still_catches_leak_as_unsafe",
+                guarded_builtin_clz_still_catches_leak_as_unsafe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/rscm_nonzero_argument_premise.verdicts.lock"
+    ));
 }

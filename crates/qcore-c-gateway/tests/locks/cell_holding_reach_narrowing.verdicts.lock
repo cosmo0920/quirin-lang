@@ -1,0 +1,70 @@
+{
+  "cases": {
+    "disjoint_borrowed_helper_before_guard_sequence_certifies_safe#01": {
+      "contracts": "cell_holding_reach_narrowing",
+      "contracts_sha256": "5049a6ba89faf28568805333a15963231e28cb6092d0d872c80709dad6ee5210",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1c8a780706279f41c829359638579080faf0d590c817dad0f25e40a0c5b54e8b",
+      "verdict": "Safe"
+    },
+    "disjoint_borrowed_helper_while_holding_certifies_safe#01": {
+      "contracts": "cell_holding_reach_narrowing",
+      "contracts_sha256": "5049a6ba89faf28568805333a15963231e28cb6092d0d872c80709dad6ee5210",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ae4a6898d20b2c038f3b7b55447414009fc0debb8b835ede77cc4d025fb65f97",
+      "verdict": "Safe"
+    },
+    "disjoint_nonframed_call_inside_release_window_stays_unknown#01": {
+      "contracts": "cell_holding_reach_narrowing",
+      "contracts_sha256": "5049a6ba89faf28568805333a15963231e28cb6092d0d872c80709dad6ee5210",
+      "diagnostics": [
+        "Unsupported { description: \"`r` (a `struct proto_rec`) does not keep its declared cell protocol here (descriptor-cell-protocol-broken)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "7cb0b446b78899ad463b63a8840161ebe5d6807835a5faa71717f8e0ed1553f3",
+      "verdict": "Unknown"
+    },
+    "passing_protocol_record_to_nonframed_call_between_guard_and_release_stays_unknown#01": {
+      "contracts": "cell_holding_reach_narrowing",
+      "contracts_sha256": "5049a6ba89faf28568805333a15963231e28cb6092d0d872c80709dad6ee5210",
+      "diagnostics": [
+        "Unsupported { description: \"call to `mk_event_channel_destroy`: descriptor cell `(Interior(\\\"r\\\", [\\\"event\\\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)\" }",
+        "Unsupported { description: \"descriptor cell `argument 1 of borrowed_helper` is not decided (descriptor-cell-undecided)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "cbfc0e14f0bb99d7870b8b3b6211d4e7126baceedb96e6650474496b321b1671",
+      "verdict": "Unknown"
+    },
+    "passing_unread_actual_between_guard_and_release_stays_unknown#01": {
+      "contracts": "cell_holding_reach_narrowing",
+      "contracts_sha256": "5049a6ba89faf28568805333a15963231e28cb6092d0d872c80709dad6ee5210",
+      "diagnostics": [
+        "Unsupported { description: \"call to `mk_event_channel_destroy`: descriptor cell `(Interior(\\\"r\\\", [\\\"event\\\"], true) as mk_event).fd` is not decided (descriptor-cell-guard-undecided)\" }",
+        "Unsupported { description: \"descriptor cell `argument 1 of borrowed_helper` is not decided (descriptor-cell-undecided)\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "837fc3351aa746a8ee2ccd8213acfe0849dae70257b734a8b3b2f544927bc821",
+      "verdict": "Unknown"
+    },
+    "uncontracted_helper_inside_release_window_stays_unknown#01": {
+      "contracts": "cell_holding_reach_narrowing",
+      "contracts_sha256": "5049a6ba89faf28568805333a15963231e28cb6092d0d872c80709dad6ee5210",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `uncontracted_helper`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "af72e90eec734167d0f777bc1034340d4a62b5ebce782f189f2bc969a93c8f81",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "cell_holding_reach_narrowing"
+}

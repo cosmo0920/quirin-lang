@@ -31,21 +31,24 @@
 //!      `SiteDisposition::Released`.
 //! - Positive controls:
 //!   4. Acyclic conditional acquire/release
-//!      (`void *p = 0; if (c) { p = q_alloc(); } if (p) { q_free(p); }`)
-//!      certifies `Safe` with certificate recheck.
+//!   (`void *p = 0; if (c) { p = q_alloc(); } if (p) { q_free(p); }`)
+//!   certifies `Safe` with certificate recheck.
 //!   5. Off-cycle conditional acquire/release with a separate trailing loop
-//!      that does not rebind `p` certifies `Safe` with certificate recheck.
+//!   that does not rebind `p` certifies `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`, no system `#include`, no pinned line
 //! numbers). Contracts are synthetic trusted test assumptions, not library
 //! facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, ResourceContracts, SiteDisposition,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -89,8 +92,9 @@ fn analyze(name: &str, body: &str) -> (UnrestrictedLegacyResult, LegacyFunctionS
         source: &source,
         ..Default::default()
     };
-    let result = analyze_unrestricted_c11(&unit, name, &contracts)
-        .expect("C11 translation unit should parse and analyze");
+    let result =
+        verdict_lock::analyze_recorded_c11(&unit, name, &contracts, &format!("entry: {name}"))
+            .expect("C11 translation unit should parse and analyze");
     let program = match &result {
         UnrestrictedLegacyResult::Safe(cert) => &cert.summary,
         UnrestrictedLegacyResult::Unsafe(program)
@@ -321,4 +325,53 @@ void off_cycle_alloc_with_trailing_loop(int c, int n) {
         "Safe off-cycle conditional alloc should carry zero diagnostics: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/joined_provenance_cycle_sites.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "joined_provenance_cycle_sites",
+        "per-case",
+        "joined_provenance_cycle_sites",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "synthetic/joined_provenance_cycle_sites.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "loop_born_conditional_alloc_overwrite_stays_non_safe",
+                loop_born_conditional_alloc_overwrite_stays_non_safe as fn(),
+            ),
+            (
+                "loop_born_conditional_alloc_freed_on_separate_flag_stays_non_safe",
+                loop_born_conditional_alloc_freed_on_separate_flag_stays_non_safe as fn(),
+            ),
+            (
+                "loop_born_conditional_alloc_in_loop_and_post_loop_flag_free_stays_non_safe",
+                loop_born_conditional_alloc_in_loop_and_post_loop_flag_free_stays_non_safe
+                    as fn(),
+            ),
+            (
+                "loop_born_conditional_alloc_joining_external_never_settles_release",
+                loop_born_conditional_alloc_joining_external_never_settles_release as fn(),
+            ),
+            (
+                "acyclic_conditional_alloc_and_guarded_free_certifies_safe",
+                acyclic_conditional_alloc_and_guarded_free_certifies_safe as fn(),
+            ),
+            (
+                "off_cycle_conditional_alloc_with_trailing_loop_certifies_safe",
+                off_cycle_conditional_alloc_with_trailing_loop_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/joined_provenance_cycle_sites.verdicts.lock"
+    ));
 }

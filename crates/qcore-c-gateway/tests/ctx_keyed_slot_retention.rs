@@ -53,11 +53,14 @@
 //! `typedef enum`, no `#include`). Synthetic trusted test contracts use the
 //! `.qv` extension.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::contract::ResourceContracts;
@@ -122,9 +125,7 @@ fn clang_available() -> bool {
                 std::env::var_os("QCORE_CLANG").is_none(),
                 "explicit QCORE_CLANG configuration is invalid: {reason}"
             );
-            eprintln!(
-                "skipping Clang-dependent CTX-C1-KEYED-SLOT-RETENTION test: {reason}"
-            );
+            eprintln!("skipping Clang-dependent CTX-C1-KEYED-SLOT-RETENTION test: {reason}");
             false
         }
     }
@@ -163,13 +164,14 @@ impl Run {
 
 fn run_subject(source: &str, contracts: &ResourceContracts) -> Run {
     let text = format!("{HEADERS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         contracts,
+        "contracts: the case's own set",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -376,4 +378,59 @@ fn automatic_key_delete_before_free_certifies_safe() {
                   pthread_setspecific(k, p); } pthread_key_delete(k); q_free(p); } }";
     let run = run_subject(source, &contracts);
     assert_eq!(run.status, AnalysisStatus::Safe, "{source}: {run:?}");
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ctx_keyed_slot_retention.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ctx_keyed_slot_retention",
+        "subject",
+        "ctx_keyed_slot_retention",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("test/alloc.qv", ALLOC_CONTRACTS_QV),
+            ("test/borrowed_setspecific.qv", BORROWED_SETSPECIFIC_QV),
+            ("libc/threads.qv", LIBC_THREADS_QV),
+        ]),
+        &[
+            (
+                "uncontracted_setspecific_with_owned_alloc_stays_non_safe",
+                uncontracted_setspecific_with_owned_alloc_stays_non_safe as fn(),
+            ),
+            (
+                "borrowed_setspecific_without_free_stays_unsafe_leak",
+                borrowed_setspecific_without_free_stays_unsafe_leak as fn(),
+            ),
+            (
+                "global_retention_untracked_keys_stay_non_safe",
+                global_retention_untracked_keys_stay_non_safe as fn(),
+            ),
+            (
+                "non_null_destructor_key_create_stays_unknown",
+                non_null_destructor_key_create_stays_unknown as fn(),
+            ),
+            (
+                "freeing_owned_alloc_while_held_by_automatic_key_stays_non_safe",
+                freeing_owned_alloc_while_held_by_automatic_key_stays_non_safe as fn(),
+            ),
+            (
+                "freeing_getspecific_result_stays_unknown",
+                freeing_getspecific_result_stays_unknown as fn(),
+            ),
+            (
+                "direct_q_alloc_and_q_free_certifies_safe",
+                direct_q_alloc_and_q_free_certifies_safe as fn(),
+            ),
+            (
+                "automatic_key_delete_before_free_certifies_safe",
+                automatic_key_delete_before_free_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ctx_keyed_slot_retention.verdicts.lock"));
 }

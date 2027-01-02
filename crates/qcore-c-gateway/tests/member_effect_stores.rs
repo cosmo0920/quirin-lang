@@ -22,13 +22,26 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyFunctionSummary, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_c_gateway::member_handoff;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 const S: &str = "struct I { char *buf; long len; };\n\
 struct S { char *buf; struct I in; void *any; struct S *next; long n; };\n\
@@ -37,13 +50,14 @@ void use(char *b); void q_take(struct S *s);\n";
 /// The row of `function` and whether its unit was decided `Safe`.
 fn row(source: &str, function: &str) -> LegacyFunctionSummary {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         function,
         &contracts(),
+        &format!("entry: {function}"),
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -145,8 +159,11 @@ fn a_near_miss_keeps_the_refusal() {
         "void subject(struct S *p, struct S *r) { p->buf = q_alloc(); q_free(r->buf); }",
         // A write through another object after the store (it may alias).
         "void subject(struct S *p, struct S *r) { p->buf = q_alloc(); r->buf = 0; }",
-        // A value read from memory or an integer cast.
-        "void subject(struct S *p, struct S *r) { p->buf = r->buf; }",
+        // A value read from memory and then released, or an integer cast. The
+        // plain copy `p->buf = r->buf` is a non-owning store (card
+        // W45-SUB-OBJECT-STORE-VALUE-SHAPES, deliberate pin update).
+        "void subject(struct S *p, struct S *r) { p->buf = r->buf; q_free(r->buf); }",
+        "void subject(struct S *p, struct S *r) { p->buf = r->buf; q_free(p->buf); }",
         "void subject(struct S *p) { char *l = q_alloc(); p->n = (long) l; }",
     ] {
         let run = gs(body);
@@ -252,4 +269,58 @@ fn the_premise_is_a_formula_never_prose() {
         "mes_caller_slot: forall (#o: obj) { (#mes_holds(#mes_place,#o) => !#mes_owed(#o)) }"
     );
     assert_eq!(member_handoff::validated(), Ok(()));
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/member_effect_stores.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "member_effect_stores",
+        "per-case",
+        "member_effect_stores",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "a_hand_off_into_a_formals_member_is_admitted_under_the_premise",
+                a_hand_off_into_a_formals_member_is_admitted_under_the_premise as fn(),
+            ),
+            (
+                "a_near_miss_keeps_the_refusal",
+                a_near_miss_keeps_the_refusal as fn(),
+            ),
+            (
+                "the_trace_state_setter_follows_its_tree",
+                the_trace_state_setter_follows_its_tree as fn(),
+            ),
+            (
+                "a_caller_of_an_admitted_body_stays_non_safe",
+                a_caller_of_an_admitted_body_stays_non_safe as fn(),
+            ),
+            (
+                "a_member_release_beside_a_hand_off_publishes_no_effect",
+                a_member_release_beside_a_hand_off_publishes_no_effect as fn(),
+            ),
+            (
+                "a_verdict_lacking_the_premise_is_refused",
+                a_verdict_lacking_the_premise_is_refused as fn(),
+            ),
+            (
+                "the_premise_is_a_formula_never_prose",
+                the_premise_is_a_formula_never_prose as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/member_effect_stores.verdicts.lock"));
 }

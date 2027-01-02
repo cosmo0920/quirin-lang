@@ -1,0 +1,99 @@
+{
+  "cases": {
+    "cleanly_matched_declared_tail_statements_certify_safe#01": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1d298116432a4c12fbb05cb470f889d45d998c450214482f63dce872320cfe7f",
+      "verdict": "Safe"
+    },
+    "cleanly_matched_declared_tail_statements_certify_safe#02": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a2153c71ff1ee7bb504d7c3937e69cd0ddaf57668cf2ea13ea81311e2ceb56b6",
+      "verdict": "Safe"
+    },
+    "cleanly_matched_declared_tail_statements_certify_safe#03": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a19fa79c3e8ae656478a9b176a72ec40b3f437ffb6e5a4e2ba43d3d6013b4829",
+      "verdict": "Safe"
+    },
+    "tail_in_comma_expression_and_ambiguous_same_line_calls_stay_non_safe#01": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [
+        "Unsupported { description: \"resource call with a formal embedded in an unmodeled expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d39275f51bfc7f8c84cede1659da59aa995c781b8cfe849b3857feb871b13953",
+      "verdict": "Unknown"
+    },
+    "tail_in_comma_expression_and_ambiguous_same_line_calls_stay_non_safe#02": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `cg_fmt` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ce0cb80d469be52db327ff710485b9f5dfee54f10d1ba4eb41b49830e2c32fdf",
+      "verdict": "Unknown"
+    },
+    "tail_with_freed_pointer_stays_non_safe#01": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7e3f1c765bfcc025b62c61eab2b37ae1bb899753329eb3a919b8f0a96a820b42",
+      "verdict": "Unknown"
+    },
+    "tail_with_generic_macro_stays_non_safe#01": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "65f95290008d2298e3941cb589eb9acdd3d963f2a4a61fc496c3b3e7a823ba78",
+      "verdict": "Unknown"
+    },
+    "tail_with_pointer_arithmetic_stays_non_safe#01": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1d36cc99260f8a3b8d4c654257553bc7d25b82a803c5a9a6529f3f6e307f3e1a",
+      "verdict": "Unknown"
+    },
+    "tail_with_uncontracted_call_stays_non_safe#01": {
+      "contracts": "variadic_tail_unmatched",
+      "contracts_sha256": "d8ef73e3d0211da8a1923587be2281e2296fa25993855798d5424780b054a64d",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `uncontracted_int` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c814b06b308d34057fa71d62c6235cc8a64c330db86ba0b66d42876b782c018e",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "variadic_tail_unmatched"
+}

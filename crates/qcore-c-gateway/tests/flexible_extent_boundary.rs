@@ -21,12 +21,25 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
-use clang_gap::{clang_available, g};
+use clang_gap::clang_available;
 use qcore_c_gateway::layout_extents::{
     FlexExtent, FlexRefusal, LayoutReport, flexible_extent, layout_report,
 };
 use qcore_c_gateway::legacy_c::C11TranslationUnit;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 fn report_with_alloc(source: &str, allocation: Option<u128>) -> LayoutReport {
     layout_report(
@@ -137,7 +150,9 @@ fn pkt_u8_flexible_extent_refuses_unestablished_and_below_member_and_admits_esta
     };
     assert_eq!(fact.record, "struct pkt");
     assert_eq!(fact.member, "data");
-    let offset = fact.offset.expect("Clang reports offsetof(struct pkt, data)");
+    let offset = fact
+        .offset
+        .expect("Clang reports offsetof(struct pkt, data)");
     let width = fact.width.expect("Clang reports sizeof(unsigned char)");
     assert_eq!((offset, width), (4, 1));
     assert_eq!(
@@ -228,14 +243,7 @@ fn pkt_i32_flexible_extent_refuses_unestablished_and_below_member_and_admits_est
     }
 
     // Established size >= offsetof(struct pkt_i32, items) -> exact count (including trailing padding).
-    for (size, expected) in [
-        (4u128, 0u128),
-        (7, 0),
-        (8, 1),
-        (20, 4),
-        (22, 4),
-        (35, 7),
-    ] {
+    for (size, expected) in [(4u128, 0u128), (7, 0), (8, 1), (20, 4), (22, 4), (35, 7)] {
         let established = report_with_alloc(PKT_I32_FORMAL, Some(size));
         assert_eq!(
             established.flexible[0].extent,
@@ -267,4 +275,23 @@ fn custody_remains_separate_from_unestablished_flexible_extent() {
             "scalar flexible-array read through formal pointer is custody-neutral: {source}\n{run:?}"
         );
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/flexible_extent_boundary.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("flexible_extent_boundary","subject","flexible_extent_boundary",&{
+        let sources = clang_gap::contract_sources();
+        let sources = sources
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str()))
+            .collect::<Vec<_>>();
+        verdict_lock::canonical_contracts_sha256(&sources)
+    },&[("unestablished_size_always_refuses_size_not_established", unestablished_size_always_refuses_size_not_established as fn()),("zero_width_and_below_member_refuse_fail_closed", zero_width_and_below_member_refuse_fail_closed as fn()),("established_size_at_or_above_offset_satisfies_no_overrun_and_maximality", established_size_at_or_above_offset_satisfies_no_overrun_and_maximality as fn()),("pkt_u8_flexible_extent_refuses_unestablished_and_below_member_and_admits_established", pkt_u8_flexible_extent_refuses_unestablished_and_below_member_and_admits_established as fn()),("pkt_i32_flexible_extent_refuses_unestablished_and_below_member_and_admits_established", pkt_i32_flexible_extent_refuses_unestablished_and_below_member_and_admits_established as fn()),("custody_remains_separate_from_unestablished_flexible_extent", custody_remains_separate_from_unestablished_flexible_extent as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/flexible_extent_boundary.verdicts.lock"));
 }

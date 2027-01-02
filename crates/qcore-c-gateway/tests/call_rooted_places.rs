@@ -21,11 +21,14 @@
 //! at contract positions, no `typedef enum`) and one isolated translation unit
 //! per test case.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -101,13 +104,14 @@ impl Run {
 
 fn run_subject(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -244,4 +248,43 @@ void subject(void *r) {
         run.safe(),
         "struct S *s = get_rec(r); s->a = 1 should certify Safe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/call_rooted_places.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "call_rooted_places",
+        "subject",
+        "call_rooted_places",
+        &verdict_lock::canonical_contracts_sha256(&[("call_rooted_places.qv", CONTRACTS)]),
+        &[
+            (
+                "member_write_through_call_result_is_refused",
+                member_write_through_call_result_is_refused as fn(),
+            ),
+            (
+                "member_read_through_call_result_is_refused",
+                member_read_through_call_result_is_refused as fn(),
+            ),
+            (
+                "dereference_write_through_call_result_is_refused",
+                dereference_write_through_call_result_is_refused as fn(),
+            ),
+            (
+                "array_subscript_write_with_call_index_is_refused",
+                array_subscript_write_with_call_index_is_refused as fn(),
+            ),
+            (
+                "local_binding_of_call_result_then_member_write_certifies_safe",
+                local_binding_of_call_result_then_member_write_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/call_rooted_places.verdicts.lock"));
 }

@@ -137,13 +137,11 @@
     "an_address_keeps_every_custody_and_root_refusal#03": {
       "contracts": "access_path_position_residuals",
       "contracts_sha256": "60b112eeeab29fbb661177d24478bf5548c48280ea3293c95f753854ba5db492",
-      "diagnostics": [
-        "unsupported:indirect memory access is outside the resource projection"
-      ],
+      "diagnostics": [],
       "entry": "w",
-      "rule_citation": null,
+      "rule_citation": "QCore.CallArgumentUntypedActual",
       "source_sha256": "1e9081b35236f6ffd7b20f480161541a633e5a182c99d725ce94e435c3a63870",
-      "verdict": "Unknown"
+      "verdict": "Safe"
     },
     "an_address_keeps_every_custody_and_root_refusal#04": {
       "contracts": "access_path_position_residuals",
@@ -188,6 +186,29 @@
       "source_sha256": "c6847b0cc7f5226162bb196c4afd2a9055b4e287be919e80f5b4ed744653dd54",
       "verdict": "Unsafe"
     },
+    "an_address_keeps_every_custody_and_root_refusal#08": {
+      "contracts": "access_path_position_residuals",
+      "contracts_sha256": "60b112eeeab29fbb661177d24478bf5548c48280ea3293c95f753854ba5db492",
+      "diagnostics": [
+        "unknown_alias:q",
+        "use_after_release"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fbb04bf121ec84f23d61d080471766b7c35198c3f3c6aebb24051551cd6294e4",
+      "verdict": "Unsafe"
+    },
+    "an_address_keeps_every_custody_and_root_refusal#09": {
+      "contracts": "access_path_position_residuals",
+      "contracts_sha256": "60b112eeeab29fbb661177d24478bf5548c48280ea3293c95f753854ba5db492",
+      "diagnostics": [
+        "unknown_alias:q"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6e40cbf3d73e7c85c112be8876db0f0398548cdcf1da04dc99079e139d7652f7",
+      "verdict": "Unknown"
+    },
     "an_address_of_a_member_at_a_borrowed_position_certifies#01": {
       "contracts": "access_path_position_residuals",
       "contracts_sha256": "60b112eeeab29fbb661177d24478bf5548c48280ea3293c95f753854ba5db492",
@@ -210,12 +231,13 @@
       "contracts": "access_path_position_residuals",
       "contracts_sha256": "60b112eeeab29fbb661177d24478bf5548c48280ea3293c95f753854ba5db492",
       "diagnostics": [
-        "unsupported:indirect memory access is outside the resource projection"
+        "unknown_alias:q",
+        "use_after_release"
       ],
       "entry": "w",
       "rule_citation": null,
       "source_sha256": "6e5520d3b77bd87fa90f5e6a80986dfbc1ec0175a0e42a00a783c96bdff1bc51",
-      "verdict": "Unknown"
+      "verdict": "Unsafe"
     },
     "an_anonymous_enumeration_member_is_a_scalar_only_inline_in_a_struct#01": {
       "contracts": "access_path_position_residuals",
@@ -334,12 +356,21 @@
     "an_operand_repeated_on_its_line_is_matched_inside_its_condition#03": {
       "contracts": "access_path_position_residuals",
       "contracts_sha256": "60b112eeeab29fbb661177d24478bf5548c48280ea3293c95f753854ba5db492",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": "QCore.ChainIncompleteRecord",
+      "source_sha256": "dafdf8f971c3a3d067c205ff62edeebf6ea5578f845ff3e064f270f872a93776",
+      "verdict": "Safe"
+    },
+    "an_operand_repeated_on_its_line_is_matched_inside_its_condition#04": {
+      "contracts": "access_path_position_residuals",
+      "contracts_sha256": "60b112eeeab29fbb661177d24478bf5548c48280ea3293c95f753854ba5db492",
       "diagnostics": [
-        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+        "unknown_alias:q->head.first"
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "dafdf8f971c3a3d067c205ff62edeebf6ea5578f845ff3e064f270f872a93776",
+      "source_sha256": "1cfe72da0f0171d33ddcf7348fa0e6f02a54b1c3a6686d0d890d6671bc2890d2",
       "verdict": "Unknown"
     }
   },

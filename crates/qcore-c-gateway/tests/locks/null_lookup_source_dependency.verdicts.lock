@@ -1,0 +1,139 @@
+{
+  "cases": {
+    "absent_allocator_contract_fails_closed_non_safe#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "6f47a5bf3435c72dd773a12a6c617311774da3de8455bd67861c35a8a1a997cd",
+      "verdict": "Unknown"
+    },
+    "absent_lookup_contract_fails_closed_non_safe#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "b43f8b136118b31c785412ca8e22435280e436baa8df79b903aee42158ccfe80",
+      "verdict": "Unknown"
+    },
+    "declared_nonnull_allocator_certifies_unguarded_deref_safe#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "33ec137eeb6b3f767fdacf94ae63e85ec397b9d9563c026e3c9a505dd3dce1ca",
+      "verdict": "Safe"
+    },
+    "declared_nonnull_lookup_with_nonnull_base_certifies_safe#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c14a108959b18cb8346bef0fae803962b6105f94cce12feddc3e0e722f02ec9e",
+      "verdict": "Safe"
+    },
+    "explicit_null_guard_on_allocator_certifies_safe_without_nonnull_contract#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4b031af64251f132d77d2c4642014c7efdd761f3d5e4ed9ba0601636f68c3e86",
+      "verdict": "Safe"
+    },
+    "explicit_null_guard_on_allocator_certifies_safe_without_nonnull_contract#02": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "54835691d7c486661052e9b2d78c44444eba05ca2ea1fc2e81cde917fe04dc0e",
+      "verdict": "Safe"
+    },
+    "explicit_null_guard_on_lookup_certifies_safe_without_nonnull_contract#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "0c05fad22555d5a9a1369abb419ee377465547d3ed24e2c4a4fa76bcd04409b7",
+      "verdict": "Safe"
+    },
+    "explicit_null_guard_on_lookup_certifies_safe_without_nonnull_contract#02": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "c6c1569baa61797872367a5b8fb5a84c55e26822eefdcc83f3d7b46fed483268",
+      "verdict": "Safe"
+    },
+    "nonnull_lookup_on_nullable_base_fails_closed_non_safe#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "candidate"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a88fb9bb22797c21d0fa08fbf62c8170629ddd0655f933da9c36948f01898af6",
+      "verdict": "Unknown"
+    },
+    "weakened_nullable_allocator_contract_fails_closed_non_safe#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "finding"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4278a2221789b81ffc76048e48618e0808538e88268736c408637c89a57167df",
+      "verdict": "Unsafe"
+    },
+    "weakened_nullable_lookup_contract_fails_closed_non_safe#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "finding"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8badb90e728197e0e13769f2c49013744a969a4fc179fab8afeb171884aa3f9d",
+      "verdict": "Unsafe"
+    },
+    "weakened_nullable_lookup_under_correlated_guard_stays_unknown#01": {
+      "contracts": "null_lookup_source_dependency",
+      "contracts_sha256": "9a49878ccb6041a8cb6dcbb130426f3ea03332972471fcf7758d938ba5ae1c7d",
+      "diagnostics": [
+        "candidate",
+        "proved"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ca8043656bcacedd96d783da66378b9affe81755a79f2ee89d9dcf1a12e242c8",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "null_lookup_source_dependency"
+}

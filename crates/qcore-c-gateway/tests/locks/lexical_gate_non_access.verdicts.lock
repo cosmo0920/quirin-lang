@@ -1,0 +1,143 @@
+{
+  "cases": {
+    "negative_braced_statement_expression_stays_unknown#01": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_i`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1e729bed3efab05e8be0b1521f05a4ba2982d61e749c740a434cf8f0aebc50ea",
+      "verdict": "Unknown"
+    },
+    "negative_braced_statement_expression_stays_unknown#02": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_i`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "07d0ae64888459481b1468df5e06b0c24a9ba2a4525b73485921ecf80b0b9168",
+      "verdict": "Unknown"
+    },
+    "negative_braced_statement_expression_stays_unknown#03": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `opaque_i`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "159595b3bafbdd079f08cd87ecfc3041340ae45f5823315caa54fada3a6c4c95",
+      "verdict": "Unknown"
+    },
+    "negative_gnu_label_value_stays_unknown#01": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "Unsupported { description: \"a label's address (`&&label`) is the operand of a computed goto, which is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "aafbe9ea1093a23e0cea0ec1f4d23447869734139a880ffd4de1228c567874a7",
+      "verdict": "Unknown"
+    },
+    "negative_gnu_label_value_stays_unknown#02": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "Unsupported { description: \"a label's address (`&&label`) is the operand of a computed goto, which is not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "37d3a7d816856c62724fabe9b4d5c8cf5a8e2690e278501984d0a0b720860bdb",
+      "verdict": "Unknown"
+    },
+    "negative_inline_asm_stays_unknown#01": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "63e70590b630d7462de064515861e9890fb0c5185b4460dc3e8172422d343445",
+      "verdict": "Unknown"
+    },
+    "negative_inline_asm_stays_unknown#02": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }",
+        "Unsupported { description: \"inline assembly is an opaque boundary: its clobbers and memory effects are not modelled\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "52b2be6197ecba5479bb26aaaf2e41bedff20616b1d09ba8899fb2c24132bb20",
+      "verdict": "Unknown"
+    },
+    "negative_opaque_pointer_to_integer_arithmetic_stays_unknown#01": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "929fbe4f6ea4bd9af62d7e6083f07bd02918169ab8f38dbd6f605fcbfcfb8127",
+      "verdict": "Unknown"
+    },
+    "negative_opaque_pointer_to_integer_arithmetic_stays_unknown#02": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f02838d766a6f073c004dc1f9e74626eb3129326a00ae76d6917da099436493e",
+      "verdict": "Unknown"
+    },
+    "positive_clean_local_scalar_arithmetic_certifies_safe#01": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "854816c636695d1837956cfbf1ebef8dad25ceeb12c48d9957a601ea6e37f751",
+      "verdict": "Safe"
+    },
+    "positive_clean_local_scalar_arithmetic_certifies_safe#02": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7e89084ce2c397cc0becdedc6f750907034c0187b0d88670d984245ae4c4437e",
+      "verdict": "Safe"
+    },
+    "positive_clean_typed_scalar_member_write_certifies_safe#01": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b5a46cadbeef6ffac0c6cd3cb827f6b25284fe95cff134fe5f25ae6e265c1304",
+      "verdict": "Safe"
+    },
+    "positive_clean_typed_scalar_member_write_certifies_safe#02": {
+      "contracts": "lexical_gate_non_access",
+      "contracts_sha256": "11134f027eb736eaab922b1e8014ba02152eb3692b7c55657e4ee76ba8e5ad30",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b983105e9cc7272c7468c2c406b4b8306b7b8e021c0f39a4644639f9610890ab",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "lexical_gate_non_access"
+}

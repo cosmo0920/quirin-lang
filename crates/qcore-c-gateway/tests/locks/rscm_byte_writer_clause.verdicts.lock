@@ -1,0 +1,141 @@
+{
+  "cases": {
+    "byte_writer_on_released_buffer_stays_unsafe#01": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "a6846b8b1278673fcff63a4a613b93caf3a58ea3f6001fc3b6d0e1f4b34e057c",
+      "verdict": "Unknown"
+    },
+    "byte_writer_on_released_buffer_stays_unsafe#02": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "64c1c1d776e9b075381f26c76c219a8fc20577b1157d51037ecaa7d52617846a",
+      "verdict": "Unknown"
+    },
+    "memcpy_into_tracked_pointer_local_address_stays_unknown#01": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "ee245bd1fb8fddc6a9e2c7944fe74766068caa00d53c13ccbbb10031e4459491",
+      "verdict": "Unknown"
+    },
+    "memcpy_overwriting_active_out_slot_after_store_stays_unknown#01": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `producer` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "8bd6c25859d207aca004b4ae4b2d8819066dfe4aa49f3c088093da714db72edb",
+      "verdict": "Unknown"
+    },
+    "memcpy_overwriting_active_out_slot_after_store_stays_unknown#02": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `producer` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "5aabace4783d6926cc1452a9e883a82eef6e3e8516d39cc8de565daf9beb9ca0",
+      "verdict": "Unknown"
+    },
+    "memcpy_overwriting_active_out_slot_after_store_stays_unknown#03": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `producer` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "1da4c1892e67a17ba4397258635c888d1aa3e7aa89afb171eeb81395f3f27ad3",
+      "verdict": "Unknown"
+    },
+    "memcpy_overwriting_active_out_slot_after_store_stays_unknown#04": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call to uncontracted function `producer` in branch condition\" }",
+        "Unsupported { description: \"store through `*out` without an out-parameter contract\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "309b3f6cf65868ae283d75b7f7be9d9cb6818f3461cdb1db8feb5860449bba6c",
+      "verdict": "Unknown"
+    },
+    "positive_control_contracted_memcpy_and_memmove_on_live_buffer_then_free_certifies_safe#01": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "4754440d926a9a959270a6812e6645da54fce1f1e3d0c71a4c8171ee253aeadb",
+      "verdict": "Safe"
+    },
+    "positive_control_contracted_memset_before_out_store_certifies_safe#01": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "2f7844018a14ba633444b5de797fa511957f7692668c9c655dfa0a429e2b89f1",
+      "verdict": "Safe"
+    },
+    "positive_control_contracted_memset_on_live_buffer_then_free_certifies_safe#01": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "30c1e5b3774ba61b27a32d5d8d8ace3084b7a2cf84362434f8ed19a2daa3057d",
+      "verdict": "Safe"
+    },
+    "uncontracted_custom_byte_writers_stay_unknown#01": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `my_memcpy`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "fae9b268245d39f7ed7fbf42f7da8ae96700ac4eefd3f9df17781a58ecb58884",
+      "verdict": "Unknown"
+    },
+    "uncontracted_custom_byte_writers_stay_unknown#02": {
+      "contracts": "rscm_byte_writer_clause",
+      "contracts_sha256": "902c430dba9de9798aa758e4227fc96572bb8429e7b6f4be1dbcb62f44a9f7e2",
+      "diagnostics": [
+        "Unsupported { description: \"call to uncontracted function `my_memset`\" }"
+      ],
+      "entry": "per-case",
+      "rule_citation": null,
+      "source_sha256": "bfe25b0b26803eefe670195fd107b718fac5c9939d727c72e50c2a565e161399",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "rscm_byte_writer_clause"
+}

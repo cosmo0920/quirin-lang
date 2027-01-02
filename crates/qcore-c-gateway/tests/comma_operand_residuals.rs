@@ -38,8 +38,21 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use clang_gap::*;
+
+/// Route G, reported to `verdict_lock_matches`'s replay (a no-op elsewhere).
+fn g(source: &str) -> clang_gap::G {
+    let run = clang_gap::g(source);
+    verdict_lock::record_running_case(
+        &format!("{}\n{source}\n", clang_gap::DECLARATIONS),
+        &format!("{:?}", run.status),
+        run.diagnostics.clone(),
+    );
+    run
+}
 
 // LLP64-safe record and prototype declarations (no plain `long`, no `typedef enum`).
 const S: &str = "\
@@ -282,4 +295,50 @@ fn negative_controls_unmodeled_conditional_and_shape_residuals_refuse() {
         let run = gs(body);
         assert!(!run.safe(), "{id}: must refuse fail-closed, got {run:?}");
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/comma_operand_residuals.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "comma_operand_residuals",
+        "subject",
+        "comma_operand_residuals",
+        &{
+            let sources = clang_gap::contract_sources();
+            let sources = sources
+                .iter()
+                .map(|(name, text)| (name.as_str(), text.as_str()))
+                .collect::<Vec<_>>();
+            verdict_lock::canonical_contracts_sha256(&sources)
+        },
+        &[
+            (
+                "positive_controls_nanopb_pb_return_error_and_literal_store_certify_safe",
+                positive_controls_nanopb_pb_return_error_and_literal_store_certify_safe as fn(),
+            ),
+            (
+                "negative_controls_tracked_freed_or_unresolved_owner_refuse",
+                negative_controls_tracked_freed_or_unresolved_owner_refuse as fn(),
+            ),
+            (
+                "negative_controls_non_constant_or_unmodeled_right_operand_refuse",
+                negative_controls_non_constant_or_unmodeled_right_operand_refuse as fn(),
+            ),
+            (
+                "negative_controls_non_admitted_pointer_values_refuse",
+                negative_controls_non_admitted_pointer_values_refuse as fn(),
+            ),
+            (
+                "negative_controls_unmodeled_conditional_and_shape_residuals_refuse",
+                negative_controls_unmodeled_conditional_and_shape_residuals_refuse as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/comma_operand_residuals.verdicts.lock"));
 }

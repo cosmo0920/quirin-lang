@@ -33,22 +33,25 @@
 //!      stays non-`Safe` (`Unsafe` with `LegacyDiagnosticKind::Leak`).
 //! - Positive controls:
 //!   6. Completed `source.socket.v1` stream connection (`connect` + `accept` +
-//!      `close` on all sockets) succeeds in `derive_socket_cells` and
-//!      `check_socket_cells`, shares one cell for `(client, server)` (refusing
-//!      `disjoint client server` at `Q664`), and admits `disjoint client listener`.
+//!   `close` on all sockets) succeeds in `derive_socket_cells` and
+//!   `check_socket_cells`, shares one cell for `(client, server)` (refusing
+//!   `disjoint client server` at `Q664`), and admits `disjoint client listener`.
 //!   7. C11 gateway: a socket opened, checked `>= 0` (early return on `< 0`),
-//!      passed to contracted `connect`, and closed on every branch (connected,
-//!      `EINPROGRESS`, and hard error) certifies `Safe` and passes independent
-//!      certificate recheck.
+//!   passed to contracted `connect`, and closed on every branch (connected,
+//!   `EINPROGRESS`, and hard error) certifies `Safe` and passes independent
+//!   certificate recheck.
 //!
 //! Every C fixture is standalone and LLP64-safe: it uses `__SIZE_TYPE__`
 //! instead of `size_t` / plain `long`, no `typedef enum`, and no hosted `#include`.
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts, UnrestrictedLegacyResult,
-    analyze_unrestricted_c11, check_legacy_safety_certificate,
+    check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_core::disjoint_footprint::FootprintDiagnostic;
@@ -269,13 +272,14 @@ fn analyze_fixture(
     body: &str,
 ) -> UnrestrictedLegacyResult {
     let source = format!("{C_PRELUDE}\n{body}\n");
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         entry,
         contracts,
+        &format!("entry: {entry}; contracts: the case's own set"),
     )
     .expect("gateway analysis returns a verdict")
 }
@@ -447,4 +451,50 @@ int connect_all_branches_closed(const unsigned char *addr, unsigned int addr_len
             "socket opened, checked >= 0, and closed on all connect branches must certify Safe, got {other:?}"
         ),
     }
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/ct42_cell_pending_phase.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "ct42_cell_pending_phase",
+        "per-case",
+        "ct42_cell_pending_phase",
+        &verdict_lock::canonical_contracts_sha256(&[
+            ("ct42_pending_socket.qv", SOCKET_AND_CLOSE_QV),
+            ("ct42_pending_connect.qv", CONNECT_QV),
+        ]),
+        &[
+            (
+                "surviving_pending_connect_is_refused_by_cell_derivation",
+                surviving_pending_connect_is_refused_by_cell_derivation as fn(),
+            ),
+            (
+                "accepted_connection_derives_shared_cell_and_admits_listener_disjointness",
+                accepted_connection_derives_shared_cell_and_admits_listener_disjointness as fn(),
+            ),
+            (
+                "c_pending_connect_branch_leaving_socket_open_stays_non_safe",
+                c_pending_connect_branch_leaving_socket_open_stays_non_safe as fn(),
+            ),
+            (
+                "c_uncontracted_connect_stays_fail_closed_unknown",
+                c_uncontracted_connect_stays_fail_closed_unknown as fn(),
+            ),
+            (
+                "c_failed_connect_branch_leaving_socket_open_stays_non_safe",
+                c_failed_connect_branch_leaving_socket_open_stays_non_safe as fn(),
+            ),
+            (
+                "c_socket_checked_and_closed_on_all_connect_branches_certifies_safe",
+                c_socket_checked_and_closed_on_all_connect_branches_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/ct42_cell_pending_phase.verdicts.lock"));
 }

@@ -25,11 +25,14 @@
 //! `long`/`unsigned long` at contract positions, no `typedef enum`, and no
 //! hosted headers.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyCfg, LegacyDiagnosticKind, LegacyInstruction,
-    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
+    LegacyProgramSummary, ResourceContracts, UnrestrictedLegacyResult,
     check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
@@ -166,13 +169,14 @@ fn summary_of(outcome: &UnrestrictedLegacyResult) -> &LegacyProgramSummary {
 
 fn analyze(body: &str) -> Run {
     let source = format!("{DECLARATIONS}\n{body}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &source,
             ..Default::default()
         },
         "subject",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("valid fixture rejected by Clang: {error:?}\n{source}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -654,4 +658,120 @@ fn unchecked_nullable_base_in_for_increment_clause_refuses() {
         }",
     );
     assert_ne!(run.status, AnalysisStatus::Safe, "{:?}", run.diagnostics);
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/call_argument_non_statement.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "call_argument_non_statement",
+        "subject",
+        "call_argument_non_statement",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "call_argument_non_statement.qcore",
+            CONTRACTS_SOURCE,
+        )]),
+        &[
+            (
+                "return_call_with_borrowed_member_read_certifies",
+                return_call_with_borrowed_member_read_certifies as fn(),
+            ),
+            (
+                "return_scalar_expr_call_with_borrowed_member_read_certifies",
+                return_scalar_expr_call_with_borrowed_member_read_certifies as fn(),
+            ),
+            (
+                "if_condition_call_with_borrowed_member_read_certifies",
+                if_condition_call_with_borrowed_member_read_certifies as fn(),
+            ),
+            (
+                "for_condition_call_with_borrowed_member_read_certifies",
+                for_condition_call_with_borrowed_member_read_certifies as fn(),
+            ),
+            (
+                "for_init_clause_call_with_borrowed_member_read_certifies",
+                for_init_clause_call_with_borrowed_member_read_certifies as fn(),
+            ),
+            (
+                "for_increment_clause_call_with_borrowed_member_read_certifies",
+                for_increment_clause_call_with_borrowed_member_read_certifies as fn(),
+            ),
+            (
+                "for_all_three_clauses_with_borrowed_member_reads_certify",
+                for_all_three_clauses_with_borrowed_member_reads_certify as fn(),
+            ),
+            (
+                "releasing_callee_in_return_refuses",
+                releasing_callee_in_return_refuses as fn(),
+            ),
+            (
+                "releasing_callee_in_if_condition_refuses",
+                releasing_callee_in_if_condition_refuses as fn(),
+            ),
+            (
+                "releasing_callee_in_for_clause_refuses",
+                releasing_callee_in_for_clause_refuses as fn(),
+            ),
+            (
+                "uncontracted_callee_in_return_refuses",
+                uncontracted_callee_in_return_refuses as fn(),
+            ),
+            (
+                "uncontracted_callee_in_if_condition_refuses",
+                uncontracted_callee_in_if_condition_refuses as fn(),
+            ),
+            (
+                "uncontracted_callee_in_for_clause_refuses",
+                uncontracted_callee_in_for_clause_refuses as fn(),
+            ),
+            (
+                "freed_base_in_return_is_accused",
+                freed_base_in_return_is_accused as fn(),
+            ),
+            (
+                "freed_base_in_if_condition_is_accused",
+                freed_base_in_if_condition_is_accused as fn(),
+            ),
+            (
+                "freed_base_in_for_condition_is_accused",
+                freed_base_in_for_condition_is_accused as fn(),
+            ),
+            (
+                "freed_base_in_for_init_clause_is_accused",
+                freed_base_in_for_init_clause_is_accused as fn(),
+            ),
+            (
+                "freed_base_in_for_increment_clause_is_accused",
+                freed_base_in_for_increment_clause_is_accused as fn(),
+            ),
+            (
+                "unchecked_nullable_base_in_return_refuses",
+                unchecked_nullable_base_in_return_refuses as fn(),
+            ),
+            (
+                "unchecked_nullable_base_in_if_condition_refuses",
+                unchecked_nullable_base_in_if_condition_refuses as fn(),
+            ),
+            (
+                "unchecked_nullable_base_in_for_condition_refuses",
+                unchecked_nullable_base_in_for_condition_refuses as fn(),
+            ),
+            (
+                "unchecked_nullable_base_in_for_init_clause_refuses",
+                unchecked_nullable_base_in_for_init_clause_refuses as fn(),
+            ),
+            (
+                "unchecked_nullable_base_in_for_increment_clause_refuses",
+                unchecked_nullable_base_in_for_increment_clause_refuses as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/call_argument_non_statement.verdicts.lock"
+    ));
 }

@@ -1,0 +1,177 @@
+{
+  "cases": {
+    "comma_operand_noreturn_is_sound_over_approximation#01": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }",
+        "Unsupported { description: \"no-return call `x_abort` is not the whole discarded call of its node, so its path cannot end there (rule 15y)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c25139287b6c8a38d730d54178f32d5c3bc1147805f13097de1a7b9a4bc248bb",
+      "verdict": "Unsafe"
+    },
+    "comma_operand_noreturn_is_sound_over_approximation#02": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `x_opaque` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a22860df1f8dfb317133a3accad74e315d1618b7a1c898b5e13690821a7c8d4a",
+      "verdict": "Unknown"
+    },
+    "comma_operand_noreturn_is_sound_over_approximation#03": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"no-return call `x_abort_plain` is not the whole discarded call of its node, so its path cannot end there (rule 15y)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a9164a177b2c712133b6bf2d7678510fc43a295d8fe3afb49049a38792dd7b0b",
+      "verdict": "Unknown"
+    },
+    "logical_operand_noreturn_is_sound_over_approximation#01": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }",
+        "Unsupported { description: \"no-return call `x_abort` is not the whole discarded call of its node, so its path cannot end there (rule 15y)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "348ac59039b1f5c04017ae8aa4d804284e761325042759c217d390765b3552b9",
+      "verdict": "Unsafe"
+    },
+    "logical_operand_noreturn_is_sound_over_approximation#02": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }",
+        "Unsupported { description: \"no-return call `x_abort` is not the whole discarded call of its node, so its path cannot end there (rule 15y)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dafac1f4d5af0a64971c09b4a142b474f6eb2323fceb00022fa64051fb6614e2",
+      "verdict": "Unsafe"
+    },
+    "logical_operand_noreturn_is_sound_over_approximation#03": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `x_opaque` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f459f90fd7d786bd3378231957fd55741d53c1b2843bbd3c72e3135916997efa",
+      "verdict": "Unknown"
+    },
+    "logical_operand_noreturn_is_sound_over_approximation#04": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `x_opaque` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1aec90cef6c5cde8667c1b7f746567121287e14b78e88374964db4e04259238f",
+      "verdict": "Unknown"
+    },
+    "return_operand_noreturn_is_sound_over_approximation#01": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "76a92130b7cb8e2773e942af64645f0e2dcc2f2c70d9053ff1dcb5443faa8220",
+      "verdict": "Unsafe"
+    },
+    "return_operand_noreturn_is_sound_over_approximation#02": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Unsupported { description: \"non-local exit call `x_nonlocal` (`resource_non_local_exit()`) may abandon live caller resources; non-local exits are not modelled as path ends\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3277a8352b50b21b8eba8f7759f8a32fdc8ea963e972d38883c9d53f988b5c3d",
+      "verdict": "Unknown"
+    },
+    "statement_position_noreturn_checks_precondition_and_attribute#01": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "567a6b2f050cdf65ad60cd4d901eccac14b4ae9c4954ae9ee33396974b9545f2",
+      "verdict": "Unknown"
+    },
+    "statement_position_noreturn_checks_precondition_and_attribute#02": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"no-return contract of `x_abort_plain` not established at this call: its declaration here is not `noreturn`\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9884bb3f07ca18aa3a072f7a87feea777c78fbee235681db8389fadd30ef11c8",
+      "verdict": "Unknown"
+    },
+    "statement_position_noreturn_guard_is_safe_with_certificate_recheck#01": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9ab3b471471c13103270d0a11e3fb32ca5d94db6d2a8b0d7407fe7c4613ed26d",
+      "verdict": "Safe"
+    },
+    "ternary_operand_noreturn_is_sound_over_approximation#01": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }",
+        "Unsupported { description: \"no-return call `x_abort` is not the whole discarded call of its node, so its path cannot end there (rule 15y)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a9cc1c268c3192a9cf8bdf5ae8fa8c0151d087a7261cb75d9e14f9390925d489",
+      "verdict": "Unsafe"
+    },
+    "ternary_operand_noreturn_is_sound_over_approximation#02": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "Unsupported { description: \"nested call `x_opaque` inside a modeled call is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6e79d4eb2def67a44dcab8773ac4044505aba647fa8347f5ba2efe31d40461a3",
+      "verdict": "Unknown"
+    },
+    "ternary_operand_noreturn_is_sound_over_approximation#03": {
+      "contracts": "noreturn_operand_positions",
+      "contracts_sha256": "7a60cfdefad23fc85e0acb55ae367d7284384bbebcc0e3038a13b7ee26c69377",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"no-return call `x_abort_plain` is not the whole discarded call of its node, so its path cannot end there (rule 15y)\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "742eb0511ddb404108216f458dd865043958fdef21b20126af0b3f977adce899",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "noreturn_operand_positions"
+}

@@ -39,20 +39,23 @@
 //!      condition stays `Unknown` with named refusal.
 //! - Positive controls:
 //!   9. Contracted borrowed callee `r_borrow_code(p)` in `if`, `while`, `for`,
-//!      `do-while`, and `&&`/`||` conditions certifies `Safe` with certificate
-//!      recheck.
+//!   `do-while`, and `&&`/`||` conditions certifies `Safe` with certificate
+//!   recheck.
 //!   10. Validated local helper (`static int clean_helper(void *p)`) called in
-//!       `if` condition certifies `Safe` with certificate recheck.
+//!   `if` condition certifies `Safe` with certificate recheck.
 //!
 //! All fixtures are LLP64-safe (`__SIZE_TYPE__`, no plain `long` at contract
 //! positions, no `typedef enum`). Contracts are synthetic trusted test
 //! assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -131,13 +134,14 @@ impl SubjectRun {
 
 fn run_subject(source: &str) -> SubjectRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -187,7 +191,9 @@ int subject(void *p) {
         "uncontracted callee in if condition must stay Unknown: {run:?}"
     );
     assert!(
-        run.has_unsupported("call to uncontracted function `uncontracted_check` in branch condition"),
+        run.has_unsupported(
+            "call to uncontracted function `uncontracted_check` in branch condition"
+        ),
         "expected named branch-condition uncontracted refusal: {run:?}"
     );
 }
@@ -291,7 +297,9 @@ int subject(void *p) {
         "uncontracted callee in && condition must stay Unknown: {run:?}"
     );
     assert!(
-        run.has_unsupported("call to uncontracted function `uncontracted_check` in branch condition"),
+        run.has_unsupported(
+            "call to uncontracted function `uncontracted_check` in branch condition"
+        ),
         "expected named branch-condition uncontracted refusal for &&: {run:?}"
     );
 }
@@ -316,7 +324,9 @@ int subject(void *p) {
         "uncontracted callee in || condition must stay Unknown: {run:?}"
     );
     assert!(
-        run.has_unsupported("call to uncontracted function `uncontracted_check` in branch condition"),
+        run.has_unsupported(
+            "call to uncontracted function `uncontracted_check` in branch condition"
+        ),
         "expected named branch-condition uncontracted refusal for ||: {run:?}"
     );
 }
@@ -341,7 +351,9 @@ int subject(void *p, int flag) {
         "uncontracted callee in ternary condition must stay Unknown: {run:?}"
     );
     assert!(
-        run.has_unsupported("call to uncontracted function `uncontracted_check` in branch condition"),
+        run.has_unsupported(
+            "call to uncontracted function `uncontracted_check` in branch condition"
+        ),
         "expected named branch-condition uncontracted refusal for ?:: {run:?}"
     );
 }
@@ -371,7 +383,9 @@ int subject(void *p) {
         "unvalidated local helper in if condition must stay Unknown: {run:?}"
     );
     assert!(
-        run.has_unsupported("call to uncontracted function `unvalidated_helper` in branch condition"),
+        run.has_unsupported(
+            "call to uncontracted function `unvalidated_helper` in branch condition"
+        ),
         "expected named branch-condition refusal for unvalidated local helper: {run:?}"
     );
 }
@@ -491,4 +505,68 @@ int subject(void) {
         AnalysisStatus::Safe,
         "validated local helper in if condition must certify Safe: {run:?}"
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/condition_call_uncontracted.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "condition_call_uncontracted",
+        "subject",
+        "condition_call_uncontracted",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "condition_call_uncontracted.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "uncontracted_call_in_if_condition_stays_unknown",
+                uncontracted_call_in_if_condition_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_call_in_while_condition_stays_unknown",
+                uncontracted_call_in_while_condition_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_call_in_for_condition_stays_unknown",
+                uncontracted_call_in_for_condition_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_call_in_do_while_condition_stays_unknown",
+                uncontracted_call_in_do_while_condition_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_call_in_short_circuit_and_stays_unknown",
+                uncontracted_call_in_short_circuit_and_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_call_in_short_circuit_or_stays_unknown",
+                uncontracted_call_in_short_circuit_or_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_call_in_ternary_condition_stays_unknown",
+                uncontracted_call_in_ternary_condition_stays_unknown as fn(),
+            ),
+            (
+                "unvalidated_local_helper_in_if_condition_stays_unknown",
+                unvalidated_local_helper_in_if_condition_stays_unknown as fn(),
+            ),
+            (
+                "contracted_borrowed_callee_in_conditions_certifies_safe",
+                contracted_borrowed_callee_in_conditions_certifies_safe as fn(),
+            ),
+            (
+                "validated_local_helper_in_if_condition_certifies_safe",
+                validated_local_helper_in_if_condition_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/condition_call_uncontracted.verdicts.lock"
+    ));
 }

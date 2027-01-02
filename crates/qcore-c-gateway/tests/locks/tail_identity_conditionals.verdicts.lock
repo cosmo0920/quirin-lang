@@ -1,0 +1,212 @@
+{
+  "cases": {
+    "address_taken_or_tracked_condition_conditional_refuses_fail_closed#01": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dec2db43f11898b8d139ce12457075e2995f8ca0b415e2b1f0eacb1091005f3e",
+      "verdict": "Unknown"
+    },
+    "address_taken_or_tracked_condition_conditional_refuses_fail_closed#02": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"nullable resource `p` used by a non-null contract\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a2eb3a062c172ea0a20b286ef2e2c590950cddf8b553b0426ae8f56ebeb0d32c",
+      "verdict": "Unknown"
+    },
+    "address_taken_or_tracked_condition_conditional_refuses_fail_closed#03": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "21a6b46e50d280d6b708fb1e9e79f5304769f9367d403dd53940c83bdc1e2de0",
+      "verdict": "Unknown"
+    },
+    "address_taken_or_tracked_condition_conditional_refuses_fail_closed#04": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt_borrowed` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a312164cda58161a295c308f5cb07a6ce2eb59d48f5e0ba5c5538f8ec48ddc03",
+      "verdict": "Unknown"
+    },
+    "address_taken_or_tracked_condition_conditional_refuses_fail_closed#05": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "21a6b46e50d280d6b708fb1e9e79f5304769f9367d403dd53940c83bdc1e2de0",
+      "verdict": "Unknown"
+    },
+    "address_taken_or_tracked_condition_conditional_refuses_fail_closed#06": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt_borrowed` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a157ab0717f24347797ff5bfe6a5fec47c0cd502a90e5c7d69b982e5c2cd8c5b",
+      "verdict": "Unknown"
+    },
+    "owned_arm_identity_conditional_refuses_fail_closed#01": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "749b580d7809d5f7713eaca2580ad36f71f7cb3c790e074a2cc74e80010467f5",
+      "verdict": "Unknown"
+    },
+    "owned_arm_identity_conditional_refuses_fail_closed#02": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e75935777f43acd3f768fa183cb0e4dcde86b519b420061e78937b0dba74e0ba",
+      "verdict": "Unknown"
+    },
+    "owned_arm_identity_conditional_refuses_fail_closed#03": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"b/a\" }",
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "034c39f990974b67f0a50cbba0bdfdd41a4391a3c0b35385442f8f7c8f988b55",
+      "verdict": "Unknown"
+    },
+    "owned_arm_identity_conditional_refuses_fail_closed#04": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt_borrowed` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a157ab0717f24347797ff5bfe6a5fec47c0cd502a90e5c7d69b982e5c2cd8c5b",
+      "verdict": "Unknown"
+    },
+    "pure_data_conditionals_certify_safe#01": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "45b319961c0b8a99e0bde8c681661c1df4ea08b10bb5b1b68a446ccc169f0f0d",
+      "verdict": "Safe"
+    },
+    "pure_data_conditionals_certify_safe#02": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "43a4c59989e32bfd4928db554f2bc0cdd6f9eceff8c0865f42622a2d650d3e00",
+      "verdict": "Safe"
+    },
+    "pure_data_conditionals_certify_safe#03": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "68fcb1137a059e65db03a8ed835739edfbb6f7698a7da4ce78a047d255fba155",
+      "verdict": "Safe"
+    },
+    "pure_data_conditionals_certify_safe#04": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "99ac2d50a4063cba9a88161b02292c847f810a76a3bc7b23079702df4f1fc869",
+      "verdict": "Safe"
+    },
+    "pure_data_conditionals_certify_safe#05": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9a8cd48c5b9ba98a166fe9ab528ae8e8fc830af9350691a9ed6f7ef319226a40",
+      "verdict": "Safe"
+    },
+    "self_fallback_identity_conditional_refuses_fail_closed#01": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c6420bb812034e34e78a781c012acd8aa3e675f37b82b1842d88d027cd2f1858",
+      "verdict": "Unknown"
+    },
+    "self_fallback_identity_conditional_refuses_fail_closed#02": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4fe7f7cc5255382b9a7cf7ab6e85e64eff03f0f5b00483820329f1a11c10917f",
+      "verdict": "Unknown"
+    },
+    "self_fallback_identity_conditional_refuses_fail_closed#03": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt` are outside the resource projection\" }",
+        "Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "93ad2ffcaa20be8003b8c886042a7b4be15268d9155d9b991e786d664d08a382",
+      "verdict": "Unknown"
+    },
+    "self_fallback_identity_conditional_refuses_fail_closed#04": {
+      "contracts": "tail_identity_conditionals",
+      "contracts_sha256": "96cf0d4f894d79e679e1b0b99e4050074e30146105778bc91b36daf20cbb3f7b",
+      "diagnostics": [
+        "Unsupported { description: \"arguments beyond the declared parameters of `log_fmt_borrowed` are outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2510143a0d7093ac3578956ca079cd37e75e87ed413ec5e00d42fbaed91ad177",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "tail_identity_conditionals"
+}

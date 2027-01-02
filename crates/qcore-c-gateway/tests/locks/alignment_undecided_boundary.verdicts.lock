@@ -1,0 +1,139 @@
+{
+  "cases": {
+    "char_buffer_offset_cast_to_stricter_pointer_stays_refused_and_undecided#01": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [
+        "Unsupported { description: \"unrecognized assignment destination\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "df3f81c6929af21977c3cae39b1ab9f0959d3e8eca79ba6482f9362c0a1817cb",
+      "verdict": "Unknown"
+    },
+    "char_buffer_offset_cast_to_stricter_pointer_stays_refused_and_undecided#02": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [
+        "Unsupported { description: \"unrecognized assignment destination\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b15afc3d8dd916c970e0b54deb6b971863782ed24a0685b82d1883cba8213aa1",
+      "verdict": "Unknown"
+    },
+    "char_buffer_offset_cast_to_stricter_pointer_stays_refused_and_undecided#03": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "be4177e361f035141d8179779354c6ff8be12a9f594e77ff730f2707cd5b7240",
+      "verdict": "Unknown"
+    },
+    "char_buffer_offset_cast_to_stricter_pointer_stays_refused_and_undecided#04": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8c5260f8fc1d3da4720dfc34dba82f0cfed60f2c3b1c0149504ac0bf4ddb7b8f",
+      "verdict": "Unknown"
+    },
+    "direct_char_pointer_and_integer_address_casts_to_stricter_pointer_stay_refused#01": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "91fc9f596f2ec8bbfce11369384cf43f3e7da4aa20ee945c7356ff49660491aa",
+      "verdict": "Unknown"
+    },
+    "direct_char_pointer_and_integer_address_casts_to_stricter_pointer_stay_refused#02": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [
+        "Unsupported { description: \"unrecognized assignment destination\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2c5d902c76265cbbb39cf4e98081d159f2006d05b0747b20547466d6604d2533",
+      "verdict": "Unknown"
+    },
+    "misaligned_constant_and_unaligned_scaled_offsets_stay_non_proved#01": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [
+        "Unsupported { description: \"unrecognized assignment destination\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c614d40d9f7a7db188e5bdf8ddbdee75c3a8739692d6077ed0de8c586dd3484f",
+      "verdict": "Unknown"
+    },
+    "misaligned_constant_and_unaligned_scaled_offsets_stay_non_proved#02": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [
+        "Unsupported { description: \"unrecognized assignment destination\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0b8ed9655e4a747b392732f3f8398af78a10a854962908d1e5c036db06fc1057",
+      "verdict": "Unknown"
+    },
+    "positive_controls_same_type_and_byte_access_certify_safe#01": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6b6936441418c66c07b69c1d4d69bc31e9ddd85091dc65d26a65eb4ba8c59aa9",
+      "verdict": "Safe"
+    },
+    "positive_controls_same_type_and_byte_access_certify_safe#02": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0fa708161c044a2b9ea4c328bd6cd51440ba85e3d0a70664468735327bf545ca",
+      "verdict": "Safe"
+    },
+    "positive_controls_same_type_and_byte_access_certify_safe#03": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "dbf1284d544ee6ce6fc9ef151907442220d9745e3262849044f9405f79ea4ce7",
+      "verdict": "Safe"
+    },
+    "positive_controls_same_type_and_byte_access_certify_safe#04": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d08de55eea18026daa872b4e4816e2fc305b3fd13d33646f1dc54cdfb28611bf",
+      "verdict": "Safe"
+    },
+    "positive_controls_same_type_and_byte_access_certify_safe#05": {
+      "contracts": "alignment_undecided_boundary",
+      "contracts_sha256": "edef0d02fd42b8518028d0fedc3505c73c69b064b3edee5712eaa7ac7fc1ad6f",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "32ff0eaffaa616b002318442356bb5178db4e3de7023ad01c08f15612f26d2ec",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "alignment_undecided_boundary"
+}

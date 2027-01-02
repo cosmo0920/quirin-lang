@@ -28,11 +28,14 @@
 //! `long` at contract positions, no `typedef enum`). Contracts are synthetic
 //! trusted test assumptions, not library facts.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
-    UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
+    UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -126,13 +129,14 @@ struct CustodyRun {
 
 fn run_custody(source: &str) -> CustodyRun {
     let text = format!("{DECLARATIONS}\n{source}\n");
-    let outcome = analyze_unrestricted_c11(
+    let outcome = verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source: &text,
             ..Default::default()
         },
         "subject",
         &resource_contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     if let UnrestrictedLegacyResult::Safe(certificate) = &outcome {
@@ -516,4 +520,80 @@ int subject(const char *path) {
         "expected no diagnostics on Safe `k_fcntl(..., 2, 1)`: {:?}",
         run.diagnostics
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/descriptor_refused_shapes.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite(
+        "descriptor_refused_shapes",
+        "subject",
+        "descriptor_refused_shapes",
+        &verdict_lock::canonical_contracts_sha256(&[(
+            "descriptor_refused_shapes.qv",
+            RESOURCE_CONTRACTS_TEXT,
+        )]),
+        &[
+            (
+                "pipe_array_out_slot_stays_unknown",
+                pipe_array_out_slot_stays_unknown as fn(),
+            ),
+            (
+                "fcntl_dupfd_creator_command_stays_unknown",
+                fcntl_dupfd_creator_command_stays_unknown as fn(),
+            ),
+            (
+                "fcntl_other_literal_command_stays_unknown",
+                fcntl_other_literal_command_stays_unknown as fn(),
+            ),
+            (
+                "fcntl_non_literal_variable_command_stays_unknown",
+                fcntl_non_literal_variable_command_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_descriptor_wrapper_stays_unknown",
+                uncontracted_descriptor_wrapper_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_status_conditioned_out_list_stays_unknown",
+                uncontracted_status_conditioned_out_list_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_in_place_lifecycle_stays_unknown",
+                uncontracted_in_place_lifecycle_stays_unknown as fn(),
+            ),
+            (
+                "uncontracted_pointer_sentinel_mmap_stays_unknown",
+                uncontracted_pointer_sentinel_mmap_stays_unknown as fn(),
+            ),
+            (
+                "leaked_descriptor_is_unsafe",
+                leaked_descriptor_is_unsafe as fn(),
+            ),
+            (
+                "unguarded_descriptor_close_is_unsafe",
+                unguarded_descriptor_close_is_unsafe as fn(),
+            ),
+            (
+                "contracted_single_descriptor_with_ge_zero_guard_certifies_safe",
+                contracted_single_descriptor_with_ge_zero_guard_certifies_safe as fn(),
+            ),
+            (
+                "contracted_single_descriptor_with_borrow_and_lt_zero_exit_certifies_safe",
+                contracted_single_descriptor_with_borrow_and_lt_zero_exit_certifies_safe as fn(),
+            ),
+            (
+                "fcntl_at_declared_f_setfd_literal_premise_certifies_safe",
+                fcntl_at_declared_f_setfd_literal_premise_certifies_safe as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/descriptor_refused_shapes.verdicts.lock"
+    ));
 }

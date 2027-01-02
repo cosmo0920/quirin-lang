@@ -40,12 +40,14 @@
 //! is placed in its own `source` string. The synthetic `x_*` contracts promote
 //! nothing.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, LegacyDiagnostic, LegacyDiagnosticKind, LegacyProgramSummary,
-    ResourceContracts, UnrestrictedLegacyResult, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    ResourceContracts, UnrestrictedLegacyResult, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
@@ -95,13 +97,14 @@ fn clang_available() -> bool {
 }
 
 fn analyze(source: &str) -> UnrestrictedLegacyResult {
-    analyze_unrestricted_c11(
+    verdict_lock::analyze_recorded_c11(
         &C11TranslationUnit {
             source,
             ..Default::default()
         },
         "w",
         &contracts(),
+        "",
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{source}"))
 }
@@ -597,4 +600,18 @@ fn variable_offset_step_handed_to_release_refuses_without_accusing() {
          }",
         "unknown_alias:p",
     );
+}
+
+/// Every case above, replayed and pinned by
+/// `locks/index_traversal_accusing_arm.verdicts.lock`. The inline assertions stay as written.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(qcore_c_gateway::clang_command().is_ok()) {
+        return;
+    }
+    let session = verdict_lock::replay_suite("index_traversal_accusing_arm","w","index_traversal_accusing_arm",&verdict_lock::canonical_contracts_sha256(&[("index_traversal_accusing_arm.qcore", CONTRACTS)]),&[("release_of_post_incremented_copy_accuses_invalid_release", release_of_post_incremented_copy_accuses_invalid_release as fn()),("release_of_pre_incremented_copy_accuses_invalid_release", release_of_pre_incremented_copy_accuses_invalid_release as fn()),("release_of_forward_offset_pointer_accuses_invalid_release", release_of_forward_offset_pointer_accuses_invalid_release as fn()),("release_of_loop_stepped_forward_pointer_accuses_invalid_release", release_of_loop_stepped_forward_pointer_accuses_invalid_release as fn()),("release_of_compound_plus_stepped_pointer_accuses_invalid_release", release_of_compound_plus_stepped_pointer_accuses_invalid_release as fn()),("dereference_read_of_stepped_pointer_after_base_free_accuses_use_after_release", dereference_read_of_stepped_pointer_after_base_free_accuses_use_after_release as fn()),("condition_read_of_stepped_pointer_after_base_free_accuses_use_after_release", condition_read_of_stepped_pointer_after_base_free_accuses_use_after_release as fn()),("subscript_read_of_stepped_pointer_after_base_free_accuses_use_after_release", subscript_read_of_stepped_pointer_after_base_free_accuses_use_after_release as fn()),("store_through_stepped_pointer_after_base_free_accuses_use_after_release", store_through_stepped_pointer_after_base_free_accuses_use_after_release as fn()),("borrowed_callee_with_forward_stepped_pointer_after_base_free_accuses_use_after_release", borrowed_callee_with_forward_stepped_pointer_after_base_free_accuses_use_after_release as fn()),("borrowed_callee_with_loop_stepped_pointer_after_base_free_accuses_use_after_release", borrowed_callee_with_loop_stepped_pointer_after_base_free_accuses_use_after_release as fn()),("branch_joined_partial_release_of_base_before_stepped_read_accuses_use_after_release", branch_joined_partial_release_of_base_before_stepped_read_accuses_use_after_release as fn()),("release_of_stepped_pointer_after_base_free_accuses_use_after_release", release_of_stepped_pointer_after_base_free_accuses_use_after_release as fn()),("walking_stepped_copy_while_base_live_then_freeing_base_is_safe", walking_stepped_copy_while_base_live_then_freeing_base_is_safe as fn()),("borrowed_callee_on_stepped_copy_while_base_live_then_freeing_base_is_safe", borrowed_callee_on_stepped_copy_while_base_live_then_freeing_base_is_safe as fn()),("reallocated_base_with_fresh_stepped_copy_is_safe", reallocated_base_with_fresh_stepped_copy_is_safe as fn()),("conditional_step_handed_to_release_refuses_without_accusing", conditional_step_handed_to_release_refuses_without_accusing as fn()),("loop_starting_at_base_handed_to_release_refuses_without_accusing", loop_starting_at_base_handed_to_release_refuses_without_accusing as fn()),("backward_step_handed_to_release_refuses_without_accusing", backward_step_handed_to_release_refuses_without_accusing as fn()),("variable_offset_step_handed_to_release_refuses_without_accusing", variable_offset_step_handed_to_release_refuses_without_accusing as fn()),]);
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/index_traversal_accusing_arm.verdicts.lock"
+    ));
 }
