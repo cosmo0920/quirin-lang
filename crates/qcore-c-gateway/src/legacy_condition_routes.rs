@@ -322,27 +322,70 @@ impl Parser<'_> {
                 // Card AG3-FUNCTION-POINTER-MEMBER-TEST: a function-pointer
                 // member truth or NULL test in a condition is a custody-neutral
                 // typed read carrying each dereferenced base's obligation.
-                let mut fp_test = crate::function_pointer_member_test::condition_test(
+                if let Some(mut fp_test) = crate::function_pointer_member_test::condition_test(
+                    &texts,
+                    &self.typed_model,
+                    &self.typed_types,
+                    &self.typed_bases,
+                ) {
+                    super::bound_untracked_store_address_route::mark_scalar_chains(
+                        self,
+                        &mut fp_test.chains,
+                    );
+                    return Some(Box::new(LegacyInstruction::IndirectScalarAccess {
+                        typed_alternative: None,
+                        alias_reads: fp_test
+                            .bases
+                            .iter()
+                            .filter_map(|base| self.read_alias(Some(base)))
+                            .collect(),
+                        bases: fp_test.bases,
+                        destination: None,
+                        frame: None,
+                        chains: fp_test.chains,
+                        borrowed_destination: false,
+                        readback: None,
+                    }));
+                }
+                // Card W43-INDEX-TRAVERSAL-CONDITION-ADDRESS: read-only
+                // pointer-equality/inequality comparison against the address
+                // of an addressable non-union struct member (`p != &base->f`,
+                // `p == &obj.f`, `p != &a->b->f`).
+                if Token::contains_step(condition) {
+                    return None;
+                }
+                let mut addr_plan = crate::index_traversal::condition_address_comparison(
                     &texts,
                     &self.typed_model,
                     &self.typed_types,
                     &self.typed_bases,
                 )?;
+                if self.descriptor_names.contains(&addr_plan.pointer)
+                    || self.descriptor_names.contains(&addr_plan.root)
+                {
+                    return None;
+                }
                 super::bound_untracked_store_address_route::mark_scalar_chains(
                     self,
-                    &mut fp_test.chains,
+                    &mut addr_plan.chains,
                 );
+                let alias_reads = addr_plan
+                    .bases
+                    .iter()
+                    .filter_map(|base| self.read_alias(Some(base)))
+                    .collect();
+                let bases = addr_plan
+                    .bases
+                    .into_iter()
+                    .filter(|base| !self.is_local_address_pointer(base))
+                    .collect();
                 return Some(Box::new(LegacyInstruction::IndirectScalarAccess {
                     typed_alternative: None,
-                    alias_reads: fp_test
-                        .bases
-                        .iter()
-                        .filter_map(|base| self.read_alias(Some(base)))
-                        .collect(),
-                    bases: fp_test.bases,
+                    alias_reads,
+                    bases,
                     destination: None,
                     frame: None,
-                    chains: fp_test.chains,
+                    chains: addr_plan.chains,
                     borrowed_destination: false,
                     readback: None,
                 }));

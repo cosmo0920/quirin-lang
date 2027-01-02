@@ -119,6 +119,24 @@ pub(crate) struct ConditionWritePlan {
     pub(crate) assigned_local: Option<String>,
 }
 
+/// Card **W43-INDEX-TRAVERSAL-CONDITION-ADDRESS**: one recognised read-only
+/// pointer-equality/inequality comparison against the address of an
+/// addressable non-union struct member (`p != &base->field`,
+/// `p == &base->field`, `&base->field != p`, `p != &obj.field`,
+/// `p != &a->b->head`, optionally parenthesized).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ConditionAddressPlan {
+    /// The declared pointer operand `p`.
+    pub(crate) pointer: String,
+    /// The root record pointer or record object name (`base` or `obj`).
+    pub(crate) root: String,
+    /// Dereferenced root base (present iff the root is dereferenced via `->`).
+    pub(crate) bases: Vec<String>,
+    /// Multi-hop member chain obligations (empty for single-hop `base->field`
+    /// and `obj.field`).
+    pub(crate) chains: Vec<crate::indirect_chain_access::AccessChain>,
+}
+
 /// Strip parentheses that enclose the whole run.
 fn strip_enclosing<'a, 'b>(mut texts: &'b [&'a str]) -> &'b [&'a str] {
     while texts.len() >= 2 && texts[0] == "(" && closes_at(texts, 0) == Some(texts.len() - 1) {
@@ -1145,6 +1163,198 @@ pub(crate) fn read_only_formal(function: &serde_json::Value, name: &str) -> bool
 /// `QCore.IndexTraversal.formalStepEligible`, after exact self-step matching.
 pub(crate) fn formal_step_eligible(scalar_pointer: bool, fixed: bool, read_only: bool) -> bool {
     scalar_pointer && !fixed && read_only
+}
+
+/// Card **W43-INDEX-TRAVERSAL-CONDITION-ADDRESS**: whether `field` of complete
+/// non-union struct `tag` is an addressable non-union member (scalar, complete
+/// non-union embedded struct, or fixed-size non-pointer-element array).
+fn is_addressable_non_union_member(model: &TypedAccessModel, tag: &str, field: &str) -> bool {
+    if !model.record_definition_is_complete(tag) {
+        return false;
+    }
+    model.scalar_field(tag, field)
+        || model
+            .record_field(tag, field)
+            .is_some_and(|embedded| model.record_definition_is_complete(embedded))
+        || model.scalar_array_field(tag, field)
+        || model
+            .record_array_field(tag, field)
+            .is_some_and(|embedded| model.record_definition_is_complete(embedded))
+}
+
+/// Parse an address-of-member operand `&base->field`, `&obj.field`, or
+/// `&a->b->field` (optionally parenthesized around the operand, the place, or
+/// a plain root identifier).
+fn parse_member_address(
+    operand: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    untracked_bases: &crate::borrowed_actual::UntrackedBases,
+) -> Option<(
+    String,
+    Vec<String>,
+    Vec<crate::indirect_chain_access::AccessChain>,
+)> {
+    let operand = strip_enclosing(operand);
+    let rest = operand.strip_prefix(&["&"])?;
+    if rest.is_empty() || rest[0] == "&" {
+        return None;
+    }
+    let place = strip_enclosing(rest);
+    if place.is_empty() {
+        return None;
+    }
+    // Normalise a parenthesised plain root identifier: `(base)->...` or
+    // `(obj).field` -> `base->...` / `obj.field`. Any non-identifier inside
+    // parens (e.g. `(list + 1)->head`, `(*p).head`) stays refused.
+    let normalized_vec: Vec<&str>;
+    let place: &[&str] = if place[0] == "(" {
+        let close = closes_at(place, 0)?;
+        let [root] = strip_enclosing(&place[1..close]) else {
+            return None;
+        };
+        if !is_name(root) {
+            return None;
+        }
+        let mut rebuilt = Vec::with_capacity(1 + place.len() - (close + 1));
+        rebuilt.push(*root);
+        rebuilt.extend_from_slice(&place[close + 1..]);
+        normalized_vec = rebuilt;
+        &normalized_vec
+    } else {
+        place
+    };
+
+    // Single-hop `base -> field` or `obj . field`.
+    match place {
+        [base, "-", ">", field] if is_name(base) && is_name(field) => {
+            let ty = types
+                .declared_type(base)
+                .or_else(|| model.file_scope_declared_type(base))?;
+            let crate::typed_field_access::DeclaredType::RecordPointer(tag) = ty else {
+                return None;
+            };
+            if !is_addressable_non_union_member(model, tag, field) {
+                return None;
+            }
+            return Some(((*base).to_owned(), vec![(*base).to_owned()], Vec::new()));
+        }
+        [obj, ".", field] if is_name(obj) && is_name(field) => {
+            let ty = types
+                .declared_type(obj)
+                .or_else(|| model.file_scope_declared_type(obj))?;
+            let crate::typed_field_access::DeclaredType::Record(tag) = ty else {
+                return None;
+            };
+            if !is_addressable_non_union_member(model, tag, field) {
+                return None;
+            }
+            return Some(((*obj).to_owned(), Vec::new(), Vec::new()));
+        }
+        _ => {}
+    }
+
+    // Multi-hop bounded member chain (`&a->b->head`, `&obj.inner.head`).
+    let chain = crate::indirect_chain_access::parse_chain(place, 0, model, types).ok()?;
+    if chain.end != place.len() || !chain.addressable_non_union {
+        return None;
+    }
+    let root = chain.root.clone();
+    let bases = if chain.dereferenced_root {
+        vec![root.clone()]
+    } else {
+        Vec::new()
+    };
+    let access_chain = crate::indirect_chain_access::AccessChain {
+        root_never_bound: untracked_bases.never_bound(&chain.root),
+        root_bound_untracked: false,
+        root_untracked_only: false,
+        root: chain.root,
+        dereferenced_root: chain.dereferenced_root,
+        links: chain.links,
+        member: chain.member,
+    };
+    Some((root, bases, vec![access_chain]))
+}
+
+/// Card **W43-INDEX-TRAVERSAL-CONDITION-ADDRESS**: recognise a read-only
+/// pointer-equality/inequality comparison (`p != &base->field`,
+/// `p == &base->field`, `&base->field != p`, `p != &obj.field`,
+/// `p != &a->b->head`, optionally parenthesized) in a controlling expression.
+///
+/// Calls, braces, writes, increments/decrements, non-equality operators,
+/// union members, undeclared pointers, and pointer-arithmetic address
+/// expressions stay strictly refused fail-closed.
+pub(crate) fn condition_address_comparison(
+    texts: &[&str],
+    model: &TypedAccessModel,
+    types: &FunctionTypes,
+    untracked_bases: &crate::borrowed_actual::UntrackedBases,
+) -> Option<ConditionAddressPlan> {
+    if !types.is_readable()
+        || texts
+            .iter()
+            .any(|text| matches!(*text, "{" | "}" | ";" | "," | "?" | ":"))
+        || texts
+            .windows(2)
+            .any(|pair| pair == ["+", "+"] || pair == ["-", "-"])
+    {
+        return None;
+    }
+    let mut slice = strip_enclosing(texts);
+    while let Some(rest) = slice.strip_prefix(&["!"]) {
+        if rest.first() == Some(&"(") && closes_at(rest, 0) == Some(rest.len() - 1) {
+            slice = strip_enclosing(rest);
+        } else {
+            break;
+        }
+    }
+    // Locate the unique top-level `==` or `!=` operator.
+    let mut depth = 0usize;
+    let mut op_index = None;
+    let mut index = 0usize;
+    while index < slice.len() {
+        match slice[index] {
+            "(" | "[" => depth += 1,
+            ")" | "]" => depth = depth.checked_sub(1)?,
+            "=" | "!" if depth == 0 && slice.get(index + 1) == Some(&"=") => {
+                if op_index.replace(index).is_some() {
+                    return None;
+                }
+                index += 2;
+                continue;
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    if depth != 0 {
+        return None;
+    }
+    let op = op_index?;
+    let left = strip_enclosing(&slice[..op]);
+    let right = strip_enclosing(&slice[op + 2..]);
+    if left.is_empty() || right.is_empty() {
+        return None;
+    }
+
+    let try_pair = |ptr_side: &[&str], addr_side: &[&str]| -> Option<ConditionAddressPlan> {
+        let [ptr_name] = ptr_side else {
+            return None;
+        };
+        if !is_name(ptr_name) || types.pointer_kind(ptr_name).is_none() {
+            return None;
+        }
+        let (root, bases, chains) = parse_member_address(addr_side, model, types, untracked_bases)?;
+        Some(ConditionAddressPlan {
+            pointer: (*ptr_name).to_owned(),
+            root,
+            bases,
+            chains,
+        })
+    };
+
+    try_pair(left, right).or_else(|| try_pair(right, left))
 }
 
 #[cfg(test)]
