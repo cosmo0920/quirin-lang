@@ -235,7 +235,7 @@ impl TypeNames {
         }
     }
 
-    fn is_type(&self, name: &str) -> bool {
+    pub(super) fn is_type(&self, name: &str) -> bool {
         self.names.contains(name)
     }
 }

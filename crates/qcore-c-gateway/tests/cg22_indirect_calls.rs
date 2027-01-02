@@ -44,13 +44,12 @@ fn a_local_pointer_with_one_definition_is_its_candidate() {
                  void subject(int c) { void *p = q_alloc(); cb_t f = q_free; \
                  if (c) f = q_nullable_free; f(p); }");
     assert!(run.safe(), "{run:?}");
-    // The declaration of a local with an inline function-pointer declarator
-    // is refused by the statement classifier before any call is read
-    // (`CG22-INLINE-FNPTR-LOCAL-DECLARATION`): the call is resolved, the
-    // declaration is not.
+    // Card CG22-INLINE-FNPTR-LOCAL-DECLARATION: a local declared with an
+    // inline function-pointer declarator (`void (*f)(void *) = q_free;`) is
+    // no longer misclassified as a call to `void`; the declaration lowers as
+    // custody-neutral `NoOp` and the resolved call `f(p)` -> `q_free(p)` is Safe.
     let run = g("void subject(void) { void *p = q_alloc(); void (*f)(void *) = q_free; f(p); }");
-    assert!(run.unknown(), "{run:?}");
-    assert!(run.refused(&uncontracted("void")), "{run:?}");
+    assert!(run.safe(), "{run:?}");
     assert!(run.calls.iter().any(|call| call == "q_free"), "{run:?}");
 }
 

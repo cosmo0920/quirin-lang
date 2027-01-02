@@ -254,6 +254,12 @@ mod typed_declaration_gate;
 #[path = "legacy_call_not_declarator.rs"]
 mod call_not_declarator;
 
+// Card CG22-INLINE-FNPTR-LOCAL-DECLARATION: a local declared with an inline
+// function-pointer declarator (`void (*f)(void *) = 0;`) is not a call to its
+// leading type keyword. One thin hook in `classify_simple_base`.
+#[path = "inline_fnptr_local_decl.rs"]
+mod inline_fnptr_local_decl;
+
 // Card FB-CHUNK-LIFECYCLE (rule 90): a static function's integer formal every
 // call in the unit fixes to a constant, read at that constant where the body
 // tests it. One thin hook in `build_function_cfg_with`.

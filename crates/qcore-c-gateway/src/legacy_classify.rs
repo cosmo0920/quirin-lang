@@ -1888,6 +1888,16 @@ impl Parser<'_> {
                 writes: self.refused_writes(&texts),
             };
         }
+        // Card CG22-INLINE-FNPTR-LOCAL-DECLARATION: a local declared with an
+        // inline function-pointer declarator (`void (*f)(void *) = 0;`,
+        // `int (*cb)(int);`, `void (*f)(void *) = g;`) is not a call to its
+        // leading type keyword (`void`/`int`/etc.). Lower custody-neutral
+        // initializers to `NoOp`; refuse any other initializer fail-closed.
+        if !nested_assignment
+            && let Some(instruction) = self.inline_fnptr_local_decl(tokens, &texts, assignment)
+        {
+            return instruction;
+        }
         // Fixed scalar queries are data, but their numerical result is not
         // modeled. Overwrite any old scalar/null fact with OpaqueValue rather
         // than leaving it stale or binding the predicate's marker as a value.
